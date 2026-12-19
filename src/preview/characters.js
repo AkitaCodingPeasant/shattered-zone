@@ -8,6 +8,7 @@ import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
 import { meleeMotion } from '../game/meleeMotion.js';
+import { BOSSES, makeBossPreview, poseIronFists } from './bosses.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -30,7 +31,7 @@ const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
-const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色' };
+const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss' };
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
@@ -116,10 +117,13 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, weaponId, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
-  if (old) {
+  if (boss) {
+    mesh = makeBossPreview(boss);
+    weaponId = BOSSES[boss].weaponId;
+  } else if (old) {
     mesh = makeCharacter(f.color, faction === 'player' ? 'player' : 'swordsman');
     if (faction !== 'player') addFactionGear(mesh, faction);
     setArmorModel(mesh, armorItems(armor));
@@ -141,7 +145,7 @@ function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
     mesh.add(shape);
     return shape;
   });
-  return { mesh, old, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  return { mesh, old, boss, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function clearLayout() {
@@ -150,6 +154,12 @@ function clearLayout() {
       shape.geometry.dispose();
       shape.material.dispose();
     }
+  }
+  for (const child of layoutGroup.children) {
+    if (!child.isMesh) continue; // 地上的文字標籤
+    child.geometry.dispose();
+    child.material.map.dispose();
+    child.material.dispose();
   }
   scene.remove(layoutGroup);
   layoutGroup = new THREE.Group();
@@ -193,6 +203,17 @@ function buildLayout() {
       layoutGroup.add(label(id ? ITEMS[id].name : '空手', c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
     });
     cols *= 1.3; rows *= 1.4;
+  } else if (ui.mode === 'boss') {
+    cols = 3; rows = 1;
+    const addBoss = (id, x) => {
+      const boss = BOSSES[id];
+      place(makeActor({ boss: id }), x, 0);
+      layoutGroup.add(label(boss.name, x, 1.27, 0.27, boss.color));
+    };
+    addBoss('josh', 0);
+    place(makeActor({ faction: 'player', armor: SETS[1].ids, weaponId: null }), DX, 0);
+    layoutGroup.add(label('一般角色', DX, 1.27, 0.25));
+    addBoss('ironFist', 2 * DX);
   } else if (ui.mode === 'single') {
     cols = 1; rows = 1;
     place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: wid, seed: 0 }), 0, 0);
@@ -207,6 +228,7 @@ function buildLayout() {
     layoutGroup.add(label('新版', -1.9, DZ * 1.2));
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
+  $('regular-options').hidden = ui.mode === 'boss';
   syncMeleeControls();
 }
 
@@ -427,6 +449,7 @@ function frame(now) {
     } else {
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, st.attackMotion);
       poseChibi(a.mesh, st);
+      if (a.boss === 'ironFist') poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
       a.attackShapes.forEach((shape, index) => {
@@ -445,4 +468,4 @@ buildLayout();
 resize();
 camGame();
 requestAnimationFrame(frame);
-window.__preview = { ui, actors, buildLayout, camGame, camNear, camera, controls };
+window.__preview = { ui, get actors() { return actors; }, buildLayout, camGame, camNear, camera, controls };
