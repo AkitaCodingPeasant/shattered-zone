@@ -7,7 +7,7 @@ import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
-import { MELEE_ATTACKS, meleeAttackAt } from './meleeAttacks.js';
+import { meleeMotion } from '../game/meleeMotion.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -133,7 +133,7 @@ function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
-  const moves = old ? [] : MELEE_ATTACKS[weaponId] ?? [];
+  const moves = old ? [] : w?.def.combo ?? [];
   const attackShapes = moves.map((attack) => {
     const shape = makeMeleeShape(attack, 0xffca60, 0);
     shape.visible = false;
@@ -312,6 +312,25 @@ function meleeAt(a, st, t) {
   return st;
 }
 
+/** 逐段展示完整收招，攻擊模型、時間和範圍與戰局共用。 */
+function meleeAttackAt(combo, time, selected) {
+  const steps = selected < 0 ? combo : [combo[selected]];
+  const duration = steps.reduce((total, step) => total + step.windup + step.recover, 0);
+  let elapsed = time % (duration + 0.55);
+  for (const [index, step] of steps.entries()) {
+    const impactAge = elapsed - step.windup;
+    if (impactAge < step.recover) {
+      const motion = meleeMotion(impactAge < 0
+        ? { s: step, phase: 'windup', k: elapsed / step.windup }
+        : { s: step, phase: 'recover', k: impactAge / step.recover });
+      const opacity = impactAge < 0 ? 0.08 + 0.18 * elapsed / step.windup : 0.62 * Math.max(0, 1 - impactAge / 0.18);
+      return { index: selected < 0 ? index : selected, motion, opacity };
+    }
+    elapsed -= step.windup + step.recover;
+  }
+  return null;
+}
+
 // ---------- UI ----------
 function buttons(el, map, key, after) {
   el.innerHTML = Object.entries(map).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
@@ -332,7 +351,7 @@ function syncMeleeControls() {
   $('melee-actions').hidden = !meleeWeaponIds.length;
   const select = $('melee-step');
   const previous = select.value;
-  const individual = meleeWeaponIds.flatMap((id) => MELEE_ATTACKS[id].map((attack, index) => {
+  const individual = meleeWeaponIds.flatMap((id) => ITEMS[id].weapon.combo.map((attack, index) => {
     const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
     return new Option(name, `${id}:${index}`);
   }));
@@ -384,7 +403,7 @@ function frame(now) {
   const attacks = new Map();
   for (const id of meleeWeaponIds) {
     if (!selectedWeapon || id === selectedWeapon) {
-      attacks.set(id, meleeAttackAt(MELEE_ATTACKS[id], ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
+      attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
     }
   }
   for (const a of actors) {

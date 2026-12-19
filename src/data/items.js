@@ -3,6 +3,7 @@ import { randInt } from '../core/util.js';
 import { RUNES, ENGRAVES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
+import { MELEE_ATTACKS } from './meleeAttacks.js';
 
 export const CAT_COLOR = { weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
 export const CAT_NAME = { weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
@@ -68,18 +69,14 @@ export const ITEMS = {
     name: '長劍', cat: 'weapon', value: 1600, stack: 1,
     weapon: {
       kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3,
-      combo: [
-        { damage: 34, range: 2.3, arc: 1.9, windup: 0.10, recover: 0.22, lunge: 0.4 },
-        { damage: 34, range: 2.3, arc: 1.9, windup: 0.10, recover: 0.22, lunge: 0.4 },
-        { damage: 55, range: 2.5, arc: 2.8, windup: 0.22, recover: 0.42, lunge: 0.7, heavy: true },
-      ],
+      combo: MELEE_ATTACKS.longsword,
     },
   },
   spear: {
     name: '長槍', cat: 'weapon', value: 1400, stack: 1,
     weapon: {
       kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4,
-      combo: [{ damage: 48, range: 3.4, width: 0.55, pierce: true, windup: 0.24, recover: 0.4, lunge: 0.6, knock: 0.8, stagger: 0.3 }],
+      combo: MELEE_ATTACKS.spear,
     },
   },
   // ---------- 短武器 ----------
@@ -91,11 +88,7 @@ export const ITEMS = {
     name: '短刀', cat: 'weapon', value: 500, stack: 1,
     weapon: {
       kind: 'melee', slot: 'side', noise: 2, backstab: 3, pen: 1, backstabPierce: true,
-      combo: [
-        { damage: 22, range: 1.7, arc: 1.3, windup: 0.07, recover: 0.2, lunge: 0.3, knock: 0.3, stagger: 0.18 },
-        { damage: 22, range: 1.7, arc: 1.3, windup: 0.07, recover: 0.2, lunge: 0.3, knock: 0.3, stagger: 0.18 },
-        { damage: 30, range: 1.8, arc: 1.5, windup: 0.1, recover: 0.35, lunge: 0.5, heavy: true, knock: 0.7, stagger: 0.35 },
-      ],
+      combo: MELEE_ATTACKS.dagger,
     },
   },
   handxbow: {

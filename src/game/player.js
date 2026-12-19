@@ -6,6 +6,7 @@ import { Inventory } from '../core/inventory.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
@@ -693,27 +694,34 @@ export class Player {
     // ---- 動作（雙手、武器） ----
     const w = this.weapon;
     const sp = this.spell;
+    const moving = !!(stepX || stepZ);
+    const melee = sp
+      // 劍氣也沿用這把武器的最後一招，節奏由符文決定。
+      ? (sp.t < sp.s.windup
+        ? { phase: 'windup', k: sp.t / sp.s.windup, step: 2, s: sp.s }
+        : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
+      : w?.meleePose();
+    const attackMotion = meleeMotion(melee);
     this.recoilAnim *= Math.exp(-14 * dt);
     if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }
     const st = {
       time: this.raid.elapsed,
-      moving: this.moving ? 1 : 0,
+      moving: moving ? 1 : 0,
+      running: moving && this.sprinting && !melee,
       aimK: w && w.kind !== 'melee' ? this.aimK : 0,
       recoil: this.recoilAnim,
       reload: w && w.reloading ? w.reloadProgress : null,
       cycle: w && w.cycling ? w.cycleProgress : null,
       draw: w && w.kind === 'bow' ? w.drawK : 0,
-      melee: sp
-        // 劍氣：重擊的揮砍動作
-        ? (sp.t < sp.s.windup
-          ? { phase: 'windup', k: sp.t / sp.s.windup, step: 2, s: sp.s }
-          : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
-        : w ? w.meleePose() : null,
+      melee,
+      attackMotion,
       heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,
     };
-    u.inner.rotation.set(0, 0, 0);
+    u.feet.rotation.set(0, 0, 0);
+    if (this.skill.moving) poseChibiFeet(this.mesh);
+    else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);
     // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）
@@ -722,12 +730,8 @@ export class Player {
       const a = Math.atan2(this.skill.act.dx, this.skill.act.dz) - this.yaw;
       ROLL_AXIS.set(Math.cos(a), 0, -Math.sin(a));
       u.inner.quaternion.setFromAxisAngle(ROLL_AXIS, roll);
+      u.feet.quaternion.copy(u.inner.quaternion);
     }
-    u.feet.rotation.set(0, 0, 0);
-    if (this.skill.moving) {
-      poseChibiFeet(this.mesh, 0, 0, 0, 0);
-      if (roll) u.feet.quaternion.copy(u.inner.quaternion);
-    } else poseChibiFeet(this.mesh, dt, stepX, stepZ);
     // 受傷紅、無敵藍；癒合綠、連舞紫（慢慢閃爍）
     const pulse = 0.6 + 0.4 * Math.sin(this.raid.elapsed * 6);
     if (this.hurtT > 0) tintChibiHex(this.mesh, 0x661111);

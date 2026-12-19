@@ -5,6 +5,7 @@ import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
+import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
@@ -175,9 +176,12 @@ export class Enemy {
     this.mesh.add(this.statusMark);
     // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線
     if (this.isMelee) {
-      this.telegraph = makeMeleeShape(this.weapon.def.combo[0], 0xff2020, 0.3);
-      this.telegraph.visible = false;
-      this.mesh.add(this.telegraph);
+      this.telegraphs = this.weapon.def.combo.map((step) => {
+        const shape = makeMeleeShape(step, 0xff2020, 0.3);
+        shape.visible = false;
+        this.mesh.add(shape);
+        return shape;
+      });
     } else {
       this.aimLine = makeAimLine();
       this.mesh.add(this.aimLine);
@@ -229,6 +233,7 @@ export class Enemy {
 
   update(dt) {
     if (this.dead) return;
+    this.running = false;
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
@@ -608,6 +613,7 @@ export class Enemy {
     }
     const step = Math.min(d, speed * this.moveMul * dt);
     this.raid.world.move(this.pos, (dx / d) * step, (dz / d) * step, this.radius);
+    this.running = speed === this.t.run;
     if (!(this.state === 'combat' && this.sees)) this.face(Math.atan2(dx, dz), dt, 7);
     return false;
   }
@@ -620,10 +626,10 @@ export class Enemy {
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
     const roll = rolling ? sk.progress * Math.PI * 2 : 0;
-    u.inner.rotation.x = rolling ? roll : this.staggerT > 0 ? -0.28 : 0;
-    if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
-    else poseChibiFeet(this.mesh, dt, stepX, stepZ);
     const pose = this.weapon.meleePose(this.t.windupMul);
+    const attackMotion = meleeMotion(pose);
+    if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
+    else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
     if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);
     else {
@@ -634,34 +640,35 @@ export class Enemy {
     this.indicator.userData.set(ind);
     updateStatusMark(this.statusMark, this.status);
 
-    this.poseBody(dt, pose, stepX, stepZ);
-    if (this.telegraph) {
-      const on = pose && pose.phase === 'windup';
-      this.telegraph.visible = !!on;
-      if (on) this.telegraph.material.opacity = 0.15 + 0.35 * pose.k;
-    }
+    this.poseBody(dt, pose, attackMotion, !!(stepX || stepZ));
+    if (rolling) u.inner.rotation.x = roll;
+    else if (this.staggerT > 0) u.inner.rotation.x = -0.28;
+    this.telegraphs?.forEach((shape, index) => {
+      shape.visible = pose?.phase === 'windup' && pose.step === index;
+      if (shape.visible) shape.material.opacity = 0.15 + 0.35 * pose.k;
+    });
     if (this.aimLine) this.updateAimLine();
   }
 
-  /** 雙手與武器的動作（poseChibi 會重設 inner 的轉向，所以翻滾、硬直後仰要在這之後再套一次） */
-  poseBody(dt, pose, stepX, stepZ) {
-    const w = this.weapon, u = this.mesh.userData;
+  /** 雙手、武器和軀幹的動作。 */
+  poseBody(dt, pose, attackMotion, moving) {
+    const w = this.weapon;
     const ranged = w.kind !== 'melee';
     const want = ranged && (this.aimT != null || (this.state === 'combat' && this.sees)) ? 1 : 0;
     this.aimAnim += (want - this.aimAnim) * (1 - Math.exp(-8 * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
-    const rx = u.inner.rotation.x;
     poseChibi(this.mesh, {
       time: this.raid.elapsed + this.animT0,
-      moving: stepX || stepZ ? 1 : 0,
+      moving: moving ? 1 : 0,
+      running: moving && this.running && !pose,
       aimK: this.aimAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,
       cycle: w.cycling ? w.cycleProgress : null,
       draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.t.aimTime) : 0,
       melee: pose,
+      attackMotion,
     });
-    u.inner.rotation.x = rx;
   }
 
   /** 出手前的白光強度 0～1：近戰前搖、遠程瞄準剩下 WARN_TIME 秒內亮起並淡出 */
@@ -701,7 +708,7 @@ export class Enemy {
     this.indicator.userData.set(null);
     this.status.clear();
     this.statusMark.visible = false;
-    if (this.telegraph) this.telegraph.visible = false;
+    this.telegraphs?.forEach((shape) => { shape.visible = false; });
     if (this.aimLine) this.aimLine.visible = false;
     const u = this.mesh.userData;
     u.inner.rotation.x = 0;

@@ -106,7 +106,7 @@ export class Weapon {
   // ---------- 近戰 ----------
   /**
    * 近戰流程（每一段）：前搖 windup → 出刀（判定）→ 收刀 recover
-   *  - 揮砍中任何時候點擊都會被記住（queued），收刀到 CHAIN_AT 就接下一段
+   *  - 揮砍中任何時候點擊都會被記住（queued），收刀到招式的接招點就接下一段
    *  - 收刀過了 CHAIN_AT 可被移動取消；結束後 COMBO_WINDOW 秒內再出手會接續連段
    *  - 突進（lunge）在出刀前後 LUNGE_WIN 秒內平滑推進
    */
@@ -133,7 +133,7 @@ export class Weapon {
     const m = this.melee;
     if (!m || !m.hit) return false;
     const s = this.def.combo[m.step];
-    return m.t >= this._windup(s) + s.recover * CHAIN_AT;
+    return m.t >= this._windup(s) + s.recover * (s.chainAt ?? CHAIN_AT);
   }
 
   _windup(s) { return s.windup * (this._wm || 1); }
@@ -159,7 +159,7 @@ export class Weapon {
       if (ov > 0) out.lunge = s.lunge * ov / (b - a);
     }
     if (!m.hit && m.t >= windup) { m.hit = true; out.strike = s; }
-    const chainAt = windup + s.recover * (earlyChain ? CHAIN_AT : 1);
+    const chainAt = windup + s.recover * (earlyChain ? (s.chainAt ?? CHAIN_AT) : 1);
     if (m.queued && m.hit && m.t >= chainAt) {
       const next = m.step + 1;
       if (next < this.def.combo.length) { m.step = next; m.t = 0; m.hit = false; m.queued = false; }
