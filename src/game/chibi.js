@@ -51,15 +51,16 @@ function part(g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   return o;
 }
 /** 繞 y 軸的旋轉體：pts = [[半徑, 世界高度], ...]（由下往上） */
-const lathe = (key, pts, seg = 16) => geo(`lathe:${key}`, () => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg));
+const lathe = (key, pts, seg = 16, frontGap = 0) => geo(`lathe:${key}`, () =>
+  new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, frontGap / 2, Math.PI * 2 - frontGap));
 const sphere = (r, ws = 14, hs = 10, ...rest) => geo(`sph:${r},${ws},${hs},${rest}`, () => new THREE.SphereGeometry(r, ws, hs, ...rest));
 const torus = (r, t, rs = 8, ts = 20) => geo(`tor:${r},${t}`, () => new THREE.TorusGeometry(r, t, rs, ts));
 const boxG = (w, h, d) => geo(`box:${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
 const cyl = (rt, rb, h, s = 12, open = false, ts = 0, tl = Math.PI * 2) => geo(`cyl:${rt},${rb},${h},${s},${open},${ts},${tl}`, () => new THREE.CylinderGeometry(rt, rb, h, s, 1, open, ts, tl));
 
 /** 盔甲殼：旋轉體貼著軀幹（套上 BODY_SCALE），座標用世界高度 */
-function shell(key, pts, m) {
-  const o = part(lathe(key, pts), m, 0, Y(0));
+function shell(key, pts, m, frontGap = 0) {
+  const o = part(lathe(key, pts, 16, frontGap), m, 0, Y(0));
   o.scale.set(...BODY_SCALE);
   return o;
 }
@@ -372,16 +373,25 @@ const BODY_LOOKS = {
     },
   },
   robe: {
-    glove: 'cloth', waist: 0.325, tabZ: 0.335,
+    glove: 'cloth',
     build: () => {
-      const m = mat('aRobe', 0xc9cfe2, { r: 0.6, m: 0.05, e: 0x151a26, side: THREE.DoubleSide });
-      const trim = mat('aRobeTrim', 0xe8ecf5, { r: 0.25, m: 0.7, e: 0x1a2440 });
-      const rune = mat('aRobeRune', 0x8fc8ff, { r: 0.3, e: 0x3a7ad0 });
+      const m = mat('aRobe', 0xb08a48, { r: 0.92, side: THREE.DoubleSide });
+      const trim = mat('aRobeTrim', 0xd9cdb1, { r: 0.65, m: 0.2, side: THREE.DoubleSide });
+      const gap = 0.94;
+      const gown = [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]];
+      const mantle = [[0.37, 0.66], [0.355, 0.74], [0.3, 0.84], [0.2, 0.93]];
+      const edge = (name, profile, side) => part(geo(`${name}Edge${side}`, () => {
+        const a = side * gap / 2;
+        const points = profile.map(([r, h]) => new THREE.Vector3(
+          Math.sin(a) * r * BODY_SCALE[0], Y(h), Math.cos(a) * r * BODY_SCALE[2]));
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, 0.012, 5, false);
+      }), trim);
       return [
-        shell('robe', [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]], m),
-        shell('capelet', [[0.37, 0.66], [0.355, 0.74], [0.3, 0.84], [0.2, 0.93]], m),
-        ring(0.4, 0.022, trim, 0.04), ring(0.37, 0.018, trim, 0.66),
-        ring(0.3, 0.022, rune, 0.52),
+        shell('robe', gown, m, gap),
+        shell('capelet', mantle, m, gap),
+        shell('robeHem', [[0.403, 0.033], [0.397, 0.059]], trim, gap),
+        shell('capeletHem', [[0.374, 0.66], [0.369, 0.685]], trim, gap),
+        ...[-1, 1].flatMap((side) => [edge('robe', gown, side), edge('capelet', mantle, side)]),
       ];
     },
   },
@@ -436,10 +446,12 @@ export function setChibiArmor(char, armor) {
   const parts = body.build();
   if (headDef && HEAD_LOOKS[headDef.look]) parts.push(...HEAD_LOOKS[headDef.look](u));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
-  // 陣營色腰帶＋前襬：穿什麼盔甲都看得到
-  const accent = mat(`accent${u.accent}`, u.accent, { r: 0.85 });
-  g.add(ring(body.waist, 0.034, accent, 0.43),
-    part(boxG(0.16, 0.22, 0.025), accent, 0, Y(0.3), body.tabZ, -0.12));
+  // 陣營色腰帶＋前襬，開襟法袍則露出內衣。
+  if (body.waist) {
+    const accent = mat(`accent${u.accent}`, u.accent, { r: 0.85 });
+    g.add(ring(body.waist, 0.034, accent, 0.43),
+      part(boxG(0.16, 0.22, 0.025), accent, 0, Y(0.3), body.tabZ, -0.12));
+  }
   u.inner.add(g);
   u.armorGroup = g;
   u.matsDirty = true;
