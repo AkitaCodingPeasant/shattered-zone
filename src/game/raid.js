@@ -84,7 +84,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, ui, onEnd, mapId }) {
+  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -127,7 +127,7 @@ export class Raid {
     this.vision = new Vision(renderer, this.world);
 
     // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
-    const spawn = pick(map.playerSpawns);
+    const spawn = spawnAt || pick(map.playerSpawns); // spawnAt：地圖編輯器「從這裡試玩」指定的格子
     // 撤離點離出生點 120 公尺以上
     const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > 120);
     this.extracts = shuffle(far).slice(0, 2).map((e) => this.makeExtract(e));

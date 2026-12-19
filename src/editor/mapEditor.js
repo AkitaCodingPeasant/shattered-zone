@@ -1,45 +1,30 @@
 /**
- * 地圖編輯器（開發用，npm run dev 後開 /editor.html）。
- * 編輯 src/data/maps/<id>/layout.txt（配置）與 height.txt（高度），每格 1 公尺。網址 ?map=<id> 選地圖。
- * 檢查用遊戲本身的解析器（terrain.js）與物件佔地規則（footprints.js），結果跟遊戲一致。
- * 地圖用 fetch 讀取（不用 import），存檔後頁面不會被熱更新重新整理，復原紀錄會保留。
+ * 地圖編輯器（開發用，npm run dev 後開 /editor.html，網址 ?map=<id> 選地圖）。
+ * 編輯 src/data/maps/<id>/ 的 layout.txt（配置）、height.txt（高度）、objects.js（物件），每格 1 公尺。
+ * 讀寫透過開發伺服器 API（tools/mapEditorServer.js），存檔後編輯器頁面不會被熱更新重新整理，復原紀錄會保留。
+ *   state.js       狀態與復原      tools.js     格子工具、剪貼簿、改尺寸
+ *   objectsEdit.js 物件模式        render.js    繪製、小地圖      analysis.js  檢查與分區統計
  */
-import { parseTerrain, FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN } from '../data/terrain.js';
-import { placeObjects, footprintCells } from '../data/footprints.js';
-import { MAPS, mapInfo } from '../data/maps/index.js';
-
-// 目前編輯的地圖與它的物件
-const MAP_ID = mapInfo(new URLSearchParams(location.search).get('map') || '').id;
-const OBJECTS = import.meta.glob('../data/maps/*/objects.js', { eager: true });
-const { DISTRICTS = [], PLAYER_SPAWNS = [], EXTRACTS = [], CRATES = [], ENEMY_SPAWNS = [], PROPS = [] } = OBJECTS[`../data/maps/${MAP_ID}/objects.js`] || {};
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS } from '../data/terrain.js';
+import {
+  S, inb, gridOf, textOf, beginEdit, commitEdit, cancelEdit, touchGrid, undo, redo, cloneObjs, isDigit,
+  parseObjects, serializeObjects,
+} from './state.js';
+import {
+  HEIGHT_OPS, brushCells, thickLine, rectCells, floodCells, applyBrush, normRect, copyRegion, transformClip,
+  floatOrigin, pasteClip, resizeMap,
+} from './tools.js';
+import { analyze } from './analysis.js';
+import { initRender, rebuildBase, draw, view, layoutColor, heightColor, FLOOR_NAMES, WALL_NAMES, STAIR_GLYPH } from './render.js';
+import {
+  OBJECT_TYPES, objPointerDown, objPointerMove, objPointerUp, objDragging, objKey, ghostCells, renderProps, initProps, hitTest,
+} from './objectsEdit.js';
 
 const $ = (id) => document.getElementById(id);
+const cv = $('cv');
+initRender(cv, $('mini'));
 
 // ---------- 調色盤 ----------
-const FLOOR_COLORS = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
-const FLOOR_NAMES = {
-  '.': '泥土', ':': '街道', ';': '廣場', ',': '草地', _: '木地板', a: '軍械庫地板', d: '碼頭', b: '磚地',
-  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘',
-};
-const WALL_NAMES = { '#': '外牆', W: '城牆', B: '石造建築', T: '木造建築', A: '軍械庫', R: '廢墟牆', c: '矮掩體', M: '高山', '*': '密林' };
-const WALL_COLORS = ['#666d76', '#8d8a84', '#aaa39b', '#af9a80', '#8c9bab', '#928e7f', '#b6aa97', '#5e564c', '#2f4a2c'];
-const STAIR_GLYPH = { '^': '↑', v: '↓', '<': '←', '>': '→' };
-
-const layoutColor = (ch) => {
-  const w = WALL_CHARS[ch];
-  if (w) return WALL_COLORS[w.style];
-  const f = FLOOR_CHARS[ch];
-  return f ? FLOOR_COLORS[TERRAIN[f]] : '#ff00ff';
-};
-const heightColor = (hc) => {
-  if (hc in STAIR_DIRS) return '#c9a86a';
-  if (hc === '/') return '#8fae7a';
-  const n = hc.charCodeAt(0) - 48;
-  if (n < 0 || n > 9) return '#ff00ff';
-  const v = Math.round(30 + n * 22);
-  return `rgb(${v},${v},${Math.round(v * 1.08)})`;
-};
-
 const LAYOUT_BRUSHES = [
   ...Object.keys(FLOOR_CHARS).map((ch) => ({ ch, name: FLOOR_NAMES[ch] || ch })),
   ...Object.keys(WALL_CHARS).map((ch) => ({ ch, name: WALL_NAMES[ch] || ch })),
@@ -48,139 +33,104 @@ const HEIGHT_BRUSHES = [
   ...'0123456789'.split('').map((ch) => ({ ch, name: `第 ${ch} 層` })),
   ...Object.keys(STAIR_DIRS).map((ch) => ({ ch, name: `階梯 ${STAIR_GLYPH[ch]}` })),
   { ch: '/', name: '斜坡（自動內插）' },
+  ...Object.entries(HEIGHT_OPS).map(([ch, name]) => ({ ch, name })),
 ];
 
-// ---------- 狀態 ----------
-const S = {
-  W: 0, H: 0,
-  L: null, Hm: null,            // 二維字元陣列
-  mode: 'layout',               // layout | height
-  brush: { layout: ':', height: '4' },
-  tool: 'brush',
-  size: 1,
-  zoom: 4, ox: 0, oy: 0,        // 每格像素、畫面左上角對應的世界座標（格）
-  undo: [], redo: [],
-  stroke: null,                 // 目前這一筆的修改 Map<i, [oldL, oldH]>
-  rect: null,                   // 拉矩形中 { x0, y0, x1, y1 }
-  hover: null,
-  errorCells: new Set(),
-  dirty: false,
-};
+// ---------- 工具預覽 ----------
+let preview = {};
+const redraw = () => { draw(preview); if (S.L) updateStatus(); };
 
-// 地圖選單：換地圖＝重新載入頁面
-$('map-select').innerHTML = MAPS.map((m) => `<option value="${m.id}" ${m.id === MAP_ID ? 'selected' : ''}>${m.name}（${m.id}）</option>`).join('');
-$('map-select').onchange = (e) => {
-  if (S.dirty && !confirm('還沒存檔，確定要換地圖？')) { e.target.value = MAP_ID; return; }
-  location.search = `?map=${e.target.value}`;
+// ---------- 內容改變 ----------
+let checkTimer = 0;
+S.onChange = () => {
+  rebuildBase();
+  redraw();
+  renderProps();
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(runCheck, 150);
 };
-document.title = `地圖編輯器：${mapInfo(MAP_ID).name} — 灰區撤離`;
-
-const cv = $('cv');
-const ctx = cv.getContext('2d');
+function runCheck() {
+  try {
+    S.analysis = analyze();
+  } catch (e) {
+    S.analysis = null;
+    $('errors').innerHTML = '';
+    $('errors').append(Object.assign(document.createElement('div'), { textContent: `檢查失敗：${e.message}` }));
+    return;
+  }
+  rebuildBase();
+  renderErrors();
+  renderStats();
+  redraw();
+}
 
 // ---------- 讀檔 ----------
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  let j;
+  try { j = await r.json(); } catch { throw new Error('開發伺服器沒有回應（要用 npm run dev 開編輯器）'); }
+  if (!j.ok) throw new Error(j.error);
+  return j;
+}
+async function loadMapList() {
+  S.maps = (await api('/__map/list')).maps;
+  const want = new URLSearchParams(location.search).get('map');
+  S.info = S.maps.find((m) => m.id === want) || S.maps[0];
+  S.id = S.info.id;
+  fillMapSelect();
+  document.title = `地圖編輯器：${S.info.name} — 灰區撤離`;
+}
+function fillMapSelect() {
+  $('map-select').innerHTML = S.maps.map((m) => `<option value="${m.id}" ${m.id === S.id ? 'selected' : ''}>${m.name}（${m.id}）</option>`).join('');
+}
 async function load() {
-  const get = (f) => fetch(`/src/data/maps/${MAP_ID}/${f}?t=${Date.now()}`).then((r) => r.text());
-  const [lt, ht] = await Promise.all([get('layout.txt'), get('height.txt')]);
+  const j = await api(`/__map/load?map=${S.id}`);
   const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
-  S.L = rows(lt).map((r) => r.split(''));
-  S.Hm = rows(ht).map((r) => r.split(''));
+  S.L = rows(j.layout).map((r) => r.split(''));
+  S.Hm = rows(j.height).map((r) => r.split(''));
   S.H = S.L.length; S.W = S.L[0].length;
-  S.undo = []; S.redo = [];
-  S.dirty = false;
+  const { objs, header } = await parseObjects(j.objects);
+  S.O = objs; S.objectsHeader = header;
+  S.undo = []; S.redo = []; S.edit = null;
+  S.sel = null; S.floating = null; S.objSel = [];
+  S.dirty = false; S.objDirty = false;
   fitView();
-  validate();
-  draw();
+  S.onChange();
+  runCheck();
 }
-
-const textOf = (grid) => grid.map((r) => r.join('')).join('\n') + '\n';
-
-// ---------- 檢查 ----------
-function validate() {
-  const t = parseTerrain(textOf(S.L), textOf(S.Hm));
-  placeObjects(t, PROPS, CRATES);
-  const errs = [...t.errors];
-  const onSolid = (label, x, y) => { if (t.solid[y * t.W + x]) errs.push(`${label}站在實心格上 (${x}, ${y})`); };
-  for (const [x, y] of PLAYER_SPAWNS) onSolid('出生點', x, y);
-  for (const e of EXTRACTS) onSolid(`撤離點「${e.name}」`, e.x, e.y);
-  for (const [x, y] of ENEMY_SPAWNS) onSolid('敵人點', x, y);
-  S.errorCells.clear();
-  const box = $('errors');
-  if (!errs.length) { box.innerHTML = '<span class="ok">沒有錯誤</span>'; return; }
-  box.innerHTML = '';
-  for (const e of errs.slice(0, 200)) {
-    const m = e.match(/\((\d+), (\d+)\)/);
-    const div = document.createElement('div');
-    div.textContent = e;
-    if (m) {
-      const x = +m[1], y = +m[2];
-      S.errorCells.add(y * S.W + x);
-      div.onclick = () => { centerOn(x, y); draw(); };
-    }
-    box.appendChild(div);
-  }
-  if (errs.length > 200) box.appendChild(Object.assign(document.createElement('div'), { textContent: `…還有 ${errs.length - 200} 個` }));
-}
-
-// ---------- 編輯 ----------
-const layerOf = () => (S.mode === 'layout' ? S.L : S.Hm);
-function setCell(x, y, ch) {
-  if (x < 0 || y < 0 || x >= S.W || y >= S.H) return;
-  const grid = layerOf();
-  if (grid[y][x] === ch) return;
-  const i = y * S.W + x;
-  if (!S.stroke.has(i)) S.stroke.set(i, [S.L[y][x], S.Hm[y][x]]);
-  grid[y][x] = ch;
-}
-function paintAt(x, y) {
-  const r = S.size - 1, lo = -Math.floor(r / 2), hi = lo + r;
-  for (let dy = lo; dy <= hi; dy++) for (let dx = lo; dx <= hi; dx++) setCell(x + dx, y + dy, S.brush[S.mode]);
-}
-function endStroke() {
-  if (!S.stroke) return;
-  if (S.stroke.size) {
-    const after = new Map();
-    for (const i of S.stroke.keys()) after.set(i, [S.L[(i / S.W) | 0][i % S.W], S.Hm[(i / S.W) | 0][i % S.W]]);
-    S.undo.push({ before: S.stroke, after });
-    if (S.undo.length > 200) S.undo.shift();
-    S.redo = [];
-    S.dirty = true;
-    validate();
-  }
-  S.stroke = null;
-}
-function applyCells(cells) {
-  for (const [i, [l, h]] of cells) { S.L[(i / S.W) | 0][i % S.W] = l; S.Hm[(i / S.W) | 0][i % S.W] = h; }
-}
-function undo() { const s = S.undo.pop(); if (!s) return; applyCells(s.before); S.redo.push(s); S.dirty = true; validate(); draw(); }
-function redo() { const s = S.redo.pop(); if (!s) return; applyCells(s.after); S.undo.push(s); S.dirty = true; validate(); draw(); }
 
 // ---------- 存檔 ----------
 async function save() {
   const msg = $('save-msg');
   try {
-    const r = await fetch('/__map/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ map: MAP_ID, layout: textOf(S.L), height: textOf(S.Hm) }),
+    await api('/__map/save', {
+      map: S.id, layout: textOf(S.L), height: textOf(S.Hm),
+      objects: S.objDirty ? serializeObjects(S.O, S.objectsHeader, S.info.name) : undefined,
     });
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error);
-    S.dirty = false;
+    S.dirty = false; S.objDirty = false;
     msg.textContent = `已存回專案（${new Date().toLocaleTimeString()}）`;
+    return true;
   } catch (e) {
-    msg.textContent = `存檔失敗：${e.message}（只有 npm run dev 時能存回專案，可改用「下載」）`;
+    msg.textContent = `存檔失敗：${e.message}`;
+    return false;
+  } finally {
+    redraw();
   }
-  updateStatus();
 }
 function download() {
-  for (const [name, grid] of [['layout.txt', S.L], ['height.txt', S.Hm]]) {
+  const files = [['layout.txt', textOf(S.L)], ['height.txt', textOf(S.Hm)], ['objects.js', serializeObjects(S.O, S.objectsHeader, S.info.name)]];
+  for (const [name, text] of files) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([textOf(grid)], { type: 'text/plain' }));
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
   }
+}
+async function playtest() {
+  const at = S.hover && inb(...S.hover) ? S.hover : viewCenter();
+  if (S.dirty && !(await save())) return;
+  open(`/?test=${S.id}&x=${at[0]}&y=${at[1]}`, '_blank');
 }
 
 // ---------- 視角 ----------
@@ -188,7 +138,7 @@ function resize() {
   const r = cv.getBoundingClientRect();
   cv.width = r.width * devicePixelRatio;
   cv.height = r.height * devicePixelRatio;
-  draw();
+  redraw();
 }
 function fitView() {
   const r = cv.getBoundingClientRect();
@@ -196,254 +146,472 @@ function fitView() {
   S.ox = (S.W - r.width / S.zoom) / 2;
   S.oy = (S.H - r.height / S.zoom) / 2;
 }
-function centerOn(x, y) {
+function centerOn(x, y, zoomIn = true) {
   const r = cv.getBoundingClientRect();
-  S.zoom = Math.max(S.zoom, 14);
+  if (zoomIn) S.zoom = Math.max(S.zoom, 14);
   S.ox = x + 0.5 - r.width / S.zoom / 2;
   S.oy = y + 0.5 - r.height / S.zoom / 2;
 }
-const toCell = (e) => {
+function viewCenter() {
   const r = cv.getBoundingClientRect();
-  return [Math.floor(S.ox + (e.clientX - r.left) / S.zoom), Math.floor(S.oy + (e.clientY - r.top) / S.zoom)];
+  return [Math.floor(S.ox + r.width / S.zoom / 2), Math.floor(S.oy + r.height / S.zoom / 2)];
+}
+const toWorld = (e) => {
+  const r = cv.getBoundingClientRect();
+  return [S.ox + (e.clientX - r.left) / S.zoom, S.oy + (e.clientY - r.top) / S.zoom];
 };
 
-// ---------- 繪製 ----------
-function draw() {
-  if (!S.L) return;
-  const dpr = devicePixelRatio, z = S.zoom;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const vw = cv.width / dpr, vh = cv.height / dpr;
-  ctx.fillStyle = '#101214';
-  ctx.fillRect(0, 0, vw, vh);
-  const x0 = Math.max(0, Math.floor(S.ox)), y0 = Math.max(0, Math.floor(S.oy));
-  const x1 = Math.min(S.W, Math.ceil(S.ox + vw / z)), y1 = Math.min(S.H, Math.ceil(S.oy + vh / z));
-  const px = (x) => (x - S.ox) * z, py = (y) => (y - S.oy) * z;
-  const shade = $('show-height').checked;
-
-  for (let y = y0; y < y1; y++) {
-    for (let x = x0; x < x1; x++) {
-      const l = S.L[y][x], h = S.Hm[y][x];
-      const X = px(x), Y = py(y), sz = Math.ceil(z);
-      if (S.mode === 'layout') {
-        ctx.fillStyle = layoutColor(l);
-        ctx.fillRect(X, Y, sz, sz);
-        if (shade && !WALL_CHARS[l]) {
-          const n = h in STAIR_DIRS ? 3 : h.charCodeAt(0) - 48;
-          ctx.fillStyle = `rgba(255,236,200,${Math.min(0.3, n * 0.035)})`;
-          ctx.fillRect(X, Y, sz, sz);
-        }
-      } else {
-        ctx.fillStyle = heightColor(h);
-        ctx.fillRect(X, Y, sz, sz);
-        if (WALL_CHARS[l]) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(X, Y, sz, sz); }
-      }
-      if (z >= 10 && (S.mode === 'height' || h in STAIR_DIRS)) {
-        ctx.fillStyle = S.mode === 'height' ? '#000c' : '#fff';
-        ctx.font = `${Math.floor(z * 0.6)}px monospace`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(STAIR_GLYPH[h] || h, X + z / 2, Y + z / 2 + 1);
-      }
-    }
-  }
-  // 高度交界：相鄰兩格高度不同就畫深色線（階梯除外）
-  if (z >= 3) {
-    ctx.fillStyle = 'rgba(0,0,0,0.7)';
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const a = S.Hm[y][x];
-      if (a in STAIR_DIRS) continue;
-      if (x + 1 < S.W && !(S.Hm[y][x + 1] in STAIR_DIRS) && Math.abs(a.charCodeAt(0) - S.Hm[y][x + 1].charCodeAt(0)) >= 1) ctx.fillRect(px(x + 1) - 1, py(y), 2, z);
-      if (y + 1 < S.H && !(S.Hm[y + 1][x] in STAIR_DIRS) && Math.abs(a.charCodeAt(0) - S.Hm[y + 1][x].charCodeAt(0)) >= 1) ctx.fillRect(px(x), py(y + 1) - 1, z, 2);
-    }
-  }
-  if ($('show-grid').checked && z >= 6) {
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = x0; x <= x1; x++) { ctx.moveTo(px(x) + 0.5, py(y0)); ctx.lineTo(px(x) + 0.5, py(y1)); }
-    for (let y = y0; y <= y1; y++) { ctx.moveTo(px(x0), py(y) + 0.5); ctx.lineTo(px(x1), py(y) + 0.5); }
-    ctx.stroke();
-    // 每 10 格一條較明顯的線，方便數座標
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.beginPath();
-    for (let x = Math.ceil(x0 / 10) * 10; x <= x1; x += 10) { ctx.moveTo(px(x) + 0.5, py(y0)); ctx.lineTo(px(x) + 0.5, py(y1)); }
-    for (let y = Math.ceil(y0 / 10) * 10; y <= y1; y += 10) { ctx.moveTo(px(x0), py(y) + 0.5); ctx.lineTo(px(x1), py(y) + 0.5); }
-    ctx.stroke();
-  }
-  if ($('show-objects').checked) drawObjects(px, py, z);
-  // 錯誤格
-  ctx.strokeStyle = '#ff3b3b';
-  ctx.lineWidth = 2;
-  for (const i of S.errorCells) {
-    const x = i % S.W, y = (i / S.W) | 0;
-    ctx.strokeRect(px(x) - 1, py(y) - 1, Math.max(4, z) + 2, Math.max(4, z) + 2);
-  }
-  // 拉矩形、游標
-  if (S.rect) {
-    const { x0: a, y0: b, x1: c, y1: d } = S.rect;
-    ctx.strokeStyle = '#ffd34d';
-    ctx.strokeRect(px(Math.min(a, c)), py(Math.min(b, d)), (Math.abs(c - a) + 1) * z, (Math.abs(d - b) + 1) * z);
-  } else if (S.hover && S.tool !== 'pick') {
-    const r = S.size - 1, lo = -Math.floor(r / 2);
-    ctx.strokeStyle = 'rgba(255,211,77,0.8)';
-    ctx.strokeRect(px(S.hover[0] + lo), py(S.hover[1] + lo), S.size * z, S.size * z);
-  }
-  updateStatus();
-}
-
-function drawObjects(px, py, z) {
-  const cellFill = { '#': 'rgba(220,70,60,0.55)', o: 'rgba(230,160,60,0.5)', '.': 'rgba(255,255,255,0.12)' };
-  const drawFp = (kind, x, y, turn, label) => {
-    const fp = footprintCells(kind, x, y, turn);
-    for (const [cx, cy, ch] of fp.cells) { ctx.fillStyle = cellFill[ch]; ctx.fillRect(px(cx), py(cy), z, z); }
-    if (z >= 8) {
-      ctx.fillStyle = '#fff';
-      ctx.font = `${Math.max(9, Math.floor(z * 0.45))}px system-ui`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, px(fp.cx), py(fp.cz));
-    }
-  };
-  for (const [kind, x, y, turn = 0] of PROPS) drawFp(kind, x, y, turn, kind);
-  for (const [x, y, kind] of CRATES) drawFp(kind, x, y, 0, kind);
-  const dot = (x, y, color, r) => {
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(px(x + 0.5), py(y + 0.5), Math.max(r, z * 0.4), 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke();
-  };
-  for (const [x, y, fixed] of ENEMY_SPAWNS) dot(x, y, fixed ? '#ff2a2a' : '#ff7a6a', fixed ? 4 : 3);
-  for (const [x, y] of PLAYER_SPAWNS) dot(x, y, '#5fb0ff', 4);
-  ctx.font = 'bold 12px system-ui';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  for (const e of EXTRACTS) {
-    dot(e.x, e.y, '#5dff8a', 5);
-    ctx.fillStyle = '#5dff8a';
-    ctx.fillText(e.name, px(e.x + 0.5), py(e.y) - 4);
-  }
-  ctx.font = 'bold 15px system-ui';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#000';
-  ctx.fillStyle = '#ebdfca';
-  for (const d of DISTRICTS) { ctx.strokeText(d.name, px(d.x), py(d.y)); ctx.fillText(d.name, px(d.x), py(d.y)); }
-}
-
+// ---------- 介面 ----------
 function updateStatus() {
   const h = S.hover;
   let s = `${S.W}×${S.H}　縮放 ${S.zoom.toFixed(1)}`;
-  if (h && h[0] >= 0 && h[1] >= 0 && h[0] < S.W && h[1] < S.H) {
+  if (h && inb(h[0], h[1])) {
     const l = S.L[h[1]][h[0]], hc = S.Hm[h[1]][h[0]];
     s += `　(${h[0]}, ${h[1]})　${FLOOR_NAMES[l] || WALL_NAMES[l] || l} '${l}'　高度 '${hc}'`;
+    const A = S.analysis;
+    if (A && A.district.length === S.W * S.H) { const d = S.O.DISTRICTS[A.district[h[1] * S.W + h[0]]]; if (d) s += `　${d.name}`; }
   }
+  if (S.sel) s += `　選取 ${S.sel.x1 - S.sel.x0 + 1}×${S.sel.y1 - S.sel.y0 + 1}`;
   if (S.dirty) s += '　● 未存檔';
   $('status').textContent = s;
+  const fb = $('floatbar');
+  if (S.floating) {
+    fb.style.display = 'block';
+    fb.textContent = `擺放${S.floating.name ? `印章「${S.floating.name}」` : '剪貼簿'}（${S.floating.w}×${S.floating.h}）：R 旋轉　H 左右翻　V 上下翻　左鍵放下　右鍵／Esc 結束`;
+  } else fb.style.display = 'none';
 }
-
-// ---------- 介面 ----------
 function buildPalette() {
   const box = $('palette');
   box.innerHTML = '';
-  const list = S.mode === 'layout' ? LAYOUT_BRUSHES : HEIGHT_BRUSHES;
+  $('palette-title').textContent = S.mode === 'objects' ? '物件' : '筆刷';
+  const list = S.mode === 'layout' ? LAYOUT_BRUSHES : S.mode === 'height' ? HEIGHT_BRUSHES : OBJECT_TYPES.map((t) => ({ ch: t.id, name: t.name, color: t.color }));
   for (const b of list) {
     const el = document.createElement('div');
     el.className = 'chip' + (S.brush[S.mode] === b.ch ? ' on' : '');
-    const color = S.mode === 'layout' ? layoutColor(b.ch) : heightColor(b.ch);
-    el.innerHTML = `<span class="sw" style="background:${color}"></span>${b.name} <code>${b.ch}</code>`;
+    const color = b.color || (S.mode === 'layout' ? layoutColor(b.ch) : heightColor(b.ch));
+    el.innerHTML = `<span class="sw" style="background:${color}"></span>${b.name}${S.mode !== 'objects' && !b.ch.startsWith('@') ? ` <code>${b.ch}</code>` : ''}`;
+    el.title = b.name;
     el.onclick = () => { S.brush[S.mode] = b.ch; buildPalette(); };
     box.appendChild(el);
   }
 }
 function setMode(m) {
+  if (m !== S.mode) { endFloating(); preview = {}; }
   S.mode = m;
-  $('mode-layout').classList.toggle('on', m === 'layout');
-  $('mode-height').classList.toggle('on', m === 'height');
+  for (const k of ['layout', 'height', 'objects']) $(`mode-${k}`).classList.toggle('on', m === k);
+  const obj = m === 'objects';
+  $('sec-tools').hidden = obj; $('sec-clip').hidden = obj; $('sec-stamps').hidden = obj;
+  $('sec-objprops').hidden = !obj;
   buildPalette();
-  draw();
+  renderProps();
+  rebuildBase();
+  redraw();
 }
 function setTool(t) {
   S.tool = t;
   for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
+  redraw();
+}
+function setSize(n) {
+  S.size = Math.max(1, Math.min(25, n));
+  $('size').value = S.size; $('size-v').textContent = S.size;
+  redraw();
 }
 function pick(x, y) {
-  if (x < 0 || y < 0 || x >= S.W || y >= S.H) return;
-  S.brush[S.mode] = layerOf()[y][x];
+  if (!inb(x, y)) return;
+  S.brush[S.mode] = gridOf(S.mode)[y][x];
   buildPalette();
 }
 
-$('mode-layout').onclick = () => setMode('layout');
-$('mode-height').onclick = () => setMode('height');
+function renderErrors() {
+  const A = S.analysis, box = $('errors');
+  box.innerHTML = '';
+  const errs = A.errors.filter((e) => e.level === 'error'), warns = A.errors.filter((e) => e.level === 'warn');
+  const pct = A.open ? ((A.reachN / A.open) * 100).toFixed(1) : 0;
+  $('err-sum').textContent = `錯誤 ${errs.length}　警告 ${warns.length}`;
+  const head = document.createElement('p');
+  head.className = 'help';
+  head.style.margin = '0 0 4px';
+  head.textContent = `從出生點走得到 ${pct}% 的可走格子。物件：道具 ${A.counts.PROPS}、箱子 ${A.counts.CRATES}、敵人點 ${A.counts.ENEMY_SPAWNS}、出生點 ${A.counts.PLAYER_SPAWNS}、撤離點 ${A.counts.EXTRACTS}`;
+  box.appendChild(head);
+  if (!A.errors.length) { box.appendChild(Object.assign(document.createElement('span'), { className: 'ok', textContent: '沒有錯誤' })); return; }
+  for (const e of [...errs, ...warns].slice(0, 300)) {
+    const div = document.createElement('div');
+    if (e.level === 'warn') div.className = 'warn';
+    div.textContent = e.msg;
+    const m = e.msg.match(/\((\d+), (\d+)\)/);
+    if (m) div.onclick = () => { centerOn(+m[1], +m[2]); redraw(); };
+    box.appendChild(div);
+  }
+  if (A.errors.length > 300) box.appendChild(Object.assign(document.createElement('div'), { textContent: `…還有 ${A.errors.length - 300} 個` }));
+}
+const CRATE_SHORT = { crate: '木', medical: '醫', weapon: '武', safe: '保' };
+function renderStats() {
+  const A = S.analysis, box = $('stats');
+  if (!A.stats.length) { box.innerHTML = '<div class="help">還沒有分區（物件模式放「分區名稱」）</div>'; return; }
+  const rows = A.stats.map((s, k) => {
+    const crates = Object.entries(s.crates).map(([kind, n]) => `${CRATE_SHORT[kind] || kind}${n}`).join(' ');
+    const dens = s.area ? ((s.crateN / s.area) * 1000).toFixed(1) : '0';
+    return `<tr class="click" data-k="${k}" title="${crates || '沒有箱子'}"><td>${s.name}</td><td>${s.area}</td><td>${s.crateN}</td><td>${dens}</td><td>${s.enemies}${s.guards ? `+${s.guards}` : ''}</td><td>${s.extracts}</td><td>${s.spawns}</td></tr>`;
+  });
+  box.innerHTML = `<table><tr><th>分區</th><th title="可走格數">面積</th><th>箱</th><th title="每千格箱子數">密度</th><th title="敵人點＋衛兵隊長點">敵</th><th title="撤離點">撤</th><th title="玩家出生點">生</th></tr>${rows.join('')}</table>`;
+  for (const tr of box.querySelectorAll('tr.click')) tr.onclick = () => { const d = S.O.DISTRICTS[+tr.dataset.k]; centerOn(d.x, d.y, false); redraw(); };
+}
+
+// ---------- 選取與剪貼簿 ----------
+const pasteOpt = () => ({
+  layout: $('paste-layout').checked, height: $('paste-height').checked, relative: $('paste-relative').checked,
+  objects: $('paste-objects').checked, wallsOnly: $('paste-walls').checked,
+});
+function copySel() { if (S.sel) { S.clip = copyRegion(S.sel); flash(`已複製 ${S.clip.w}×${S.clip.h}`); } }
+function fillSel() {
+  if (!S.sel || S.mode === 'objects') return;
+  beginEdit();
+  applyBrush(rectCells(S.sel), newStroke(S.sel.x0, S.sel.y0));
+  commitEdit();
+}
+function cutSel() { if (S.sel) { copySel(); fillSel(); } }
+function startPaste(clip) {
+  if (!clip) return;
+  if (S.mode === 'objects') setMode('layout');
+  S.floating = cloneObjs(clip);
+  redraw();
+}
+function endFloating() { if (S.floating) { S.floating = null; redraw(); } }
+function placeFloating() {
+  const fl = S.floating;
+  if (!fl || !S.hover) return;
+  const [ox, oy] = floatOrigin(fl, S.hover[0], S.hover[1]);
+  beginEdit();
+  pasteClip(fl, ox, oy, pasteOpt());
+  if (!commitEdit()) cancelEdit();
+}
+function transformFloating(kind) { if (S.floating) { S.floating = transformClip(S.floating, kind); redraw(); } }
+function flash(text) { $('save-msg').textContent = text; }
+
+// ---------- 建築印章 ----------
+let stamps = [];
+async function loadStamps() {
+  try { stamps = (await api('/__map/stamps')).stamps; } catch { stamps = []; }
+  renderStamps();
+}
+async function saveStamps() {
+  try { await api('/__map/stamps', { stamps }); } catch (e) { flash(`印章存檔失敗：${e.message}`); }
+  renderStamps();
+}
+function renderStamps() {
+  const box = $('stamps');
+  box.innerHTML = '';
+  $('stamps-empty').style.display = stamps.length ? 'none' : '';
+  stamps.forEach((st, n) => {
+    const el = document.createElement('div');
+    el.className = 'stamp';
+    el.title = `${st.name}（${st.w}×${st.h}）`;
+    const c = document.createElement('canvas');
+    c.width = st.w; c.height = st.h;
+    const g = c.getContext('2d');
+    for (let y = 0; y < st.h; y++) for (let x = 0; x < st.w; x++) {
+      if (st.L[y][x] === ' ') continue;
+      g.fillStyle = layoutColor(st.L[y][x]); g.fillRect(x, y, 1, 1);
+    }
+    el.append(c, Object.assign(document.createElement('div'), { textContent: st.name }));
+    const x = Object.assign(document.createElement('span'), { className: 'x', textContent: '×', title: '刪除印章' });
+    x.onclick = (e) => { e.stopPropagation(); if (confirm(`刪除印章「${st.name}」？`)) { stamps.splice(n, 1); saveStamps(); } };
+    el.append(x);
+    el.onclick = () => startPaste(st);
+    box.appendChild(el);
+  });
+}
+async function saveStamp() {
+  if (!S.sel) { flash('先用「選取」工具框出要存的範圍'); return; }
+  const v = await ask('存成印章', [{ key: 'name', label: '名稱', value: `建築 ${stamps.length + 1}` }]);
+  if (!v) return;
+  stamps.push({ name: v.name || `建築 ${stamps.length + 1}`, ...copyRegion(S.sel) });
+  saveStamps();
+}
+
+// ---------- 對話框 ----------
+/** 簡單表單：fields [{ key, label, value, type?, options? }] → 值或 null（取消） */
+function ask(title, fields, okText = '確定') {
+  const dlg = $('dlg'), form = $('dlg-form');
+  form.innerHTML = `<h4>${title}</h4>` + fields.map((f) => {
+    const input = f.options
+      ? `<select name="${f.key}">${Object.entries(f.options).map(([v, n]) => `<option value="${v}" ${v === String(f.value) ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+      : `<input name="${f.key}" type="${f.type || 'text'}" value="${String(f.value ?? '').replace(/"/g, '&quot;')}">`;
+    return `<label><span>${f.label}</span>${input}</label>`;
+  }).join('') + `<div class="row"><button value="cancel" formnovalidate>取消</button><button value="ok" class="on">${okText}</button></div>`;
+  for (const el of form.querySelectorAll('input,select')) el.addEventListener('keydown', (e) => e.stopPropagation());
+  dlg.showModal();
+  form.querySelector('input,select')?.focus();
+  return new Promise((res) => {
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'ok') return res(null);
+      res(Object.fromEntries(fields.map((f) => [f.key, form.elements[f.key].value.trim()])));
+    };
+  });
+}
+const OUTSIDE = { none: '什麼都不畫', sea: '一整片海' };
+/** 要離開這張地圖前：有未存檔的修改就問要不要先存（取消＝不離開） */
+async function saveBeforeLeave() {
+  if (!S.dirty) return true;
+  if (!confirm('目前的地圖有未存檔的修改，要先存檔嗎？（取消＝不繼續）')) return false;
+  return save();
+}
+async function newMap(copy) {
+  if (!(await saveBeforeLeave())) return;
+  const fields = [
+    { key: 'id', label: '代號（英文小寫）', value: copy ? `${S.id}2` : '' },
+    { key: 'name', label: '名稱', value: copy ? `${S.info.name}（複製）` : '' },
+  ];
+  if (!copy) fields.push(
+    { key: 'W', label: '寬（格）', value: 240, type: 'number' },
+    { key: 'H', label: '高（格）', value: 184, type: 'number' },
+    { key: 'fill', label: '地面字元', value: '.' },
+    { key: 'level', label: '高度', value: '2' },
+    { key: 'outside', label: '地圖外面', value: 'none', options: OUTSIDE },
+  );
+  const v = await ask(copy ? `複製「${S.info.name}」` : '新增地圖', fields, copy ? '複製' : '建立');
+  if (!v) return;
+  try {
+    await api('/__map/create', copy ? { ...v, copyFrom: S.id } : v);
+    S.dirty = false;
+    location.search = `?map=${v.id}`;
+  } catch (e) { alert(e.message); }
+}
+async function mapSettings() {
+  const m = S.info;
+  const v = await ask(`地圖設定：${m.id}`, [
+    { key: 'name', label: '名稱', value: m.name },
+    { key: 'desc', label: '說明', value: m.desc || '' },
+    { key: 'raidMin', label: '戰局時間（分）', value: Math.round((m.raidTime || 900) / 60), type: 'number' },
+    { key: 'enemyCount', label: '敵人數量', value: m.enemyCount ?? 45, type: 'number' },
+    { key: 'outside', label: '地圖外面', value: m.outside || 'none', options: OUTSIDE },
+  ]);
+  if (!v) return;
+  try {
+    const j = await api('/__map/settings', { id: m.id, name: v.name, desc: v.desc, raidTime: +v.raidMin * 60, enemyCount: v.enemyCount, outside: v.outside });
+    S.maps = j.maps; S.info = S.maps.find((x) => x.id === S.id);
+    fillMapSelect();
+    flash('地圖設定已存檔');
+  } catch (e) { alert(e.message); }
+}
+async function resizeDialog() {
+  const v = await ask(`改尺寸（現在 ${S.W}×${S.H}）：正數＝往外加、負數＝裁掉`, [
+    { key: 'top', label: '北邊（上）', value: 0, type: 'number' },
+    { key: 'bottom', label: '南邊（下）', value: 0, type: 'number' },
+    { key: 'left', label: '西邊（左）', value: 0, type: 'number' },
+    { key: 'right', label: '東邊（右）', value: 0, type: 'number' },
+    { key: 'fill', label: '新格子的配置', value: S.L[0][0] },
+    { key: 'level', label: '新格子的高度', value: isDigit(S.Hm[0][0]) ? S.Hm[0][0] : '0' },
+  ], '套用');
+  if (!v) return;
+  try {
+    touchGrid();
+    resizeMap(+v.top || 0, +v.bottom || 0, +v.left || 0, +v.right || 0, v.fill || '.', isDigit(v.level) ? v.level : '0');
+    S.sel = null;
+    commitEdit();
+    fitView();
+    redraw();
+  } catch (e) { cancelEdit(); alert(e.message); }
+}
+
+// ---------- 按鈕 ----------
+$('map-select').onchange = (e) => {
+  if (S.dirty && !confirm('還沒存檔，確定要換地圖？')) { e.target.value = S.id; return; }
+  location.search = `?map=${e.target.value}`;
+};
+$('map-new').onclick = () => newMap(false);
+$('map-copy').onclick = () => newMap(true);
+$('map-settings').onclick = mapSettings;
+$('map-resize').onclick = resizeDialog;
+for (const k of ['layout', 'height', 'objects']) $(`mode-${k}`).onclick = () => setMode(k);
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
-$('size').oninput = (e) => { S.size = +e.target.value; $('size-v').textContent = S.size; draw(); };
-for (const id of ['show-grid', 'show-objects', 'show-height']) $(id).onchange = draw;
+$('size').oninput = (e) => setSize(+e.target.value);
+const VIEW_BOXES = { 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
+for (const [id, key] of Object.entries(VIEW_BOXES)) $(id).onchange = (e) => { view[key] = e.target.checked; rebuildBase(); redraw(); };
 $('save').onclick = save;
 $('download').onclick = download;
+$('playtest').onclick = playtest;
 $('reload').onclick = () => { if (!S.dirty || confirm('放棄未存檔的修改並重新讀取？')) load(); };
+$('sel-copy').onclick = copySel;
+$('sel-cut').onclick = cutSel;
+$('sel-paste').onclick = () => startPaste(S.clip);
+$('sel-fill').onclick = fillSel;
+$('sel-none').onclick = () => { S.sel = null; redraw(); };
+$('stamp-save').onclick = saveStamp;
+initProps(redraw);
 
 // ---------- 滑鼠 ----------
 let panning = null, spaceDown = false;
+let stroke = null;   // 筆刷這一筆 { done, flat, seed, last }
+let dragTool = null; // 直線／矩形／選取拖曳中 { x0, y0, x1, y1 }
+const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && isDigit(S.Hm[y][x]) ? S.Hm[y][x] : '0', seed: (Math.random() * 10000) | 0 });
+
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
   cv.setPointerCapture(e.pointerId);
-  const [x, y] = toCell(e);
+  const [fx, fy] = toWorld(e), x = Math.floor(fx), y = Math.floor(fy);
   if (e.button === 1 || (e.button === 0 && spaceDown)) { panning = { sx: e.clientX, sy: e.clientY, ox: S.ox, oy: S.oy }; return; }
-  if (e.button === 2 || (e.button === 0 && S.tool === 'pick')) { pick(x, y); return; }
+  if (e.button === 2) {
+    if (S.floating) { endFloating(); return; }
+    if (S.mode === 'objects') {
+      const hit = hitTest(fx, fy);
+      if (hit) {
+        const id = hit.k === 'PROPS' ? hit.o[0] : hit.k === 'CRATES' ? hit.o[2] : hit.k === 'ENEMY_SPAWNS' ? (hit.o[2] ? 'guard' : 'enemy')
+          : { PLAYER_SPAWNS: 'spawn', EXTRACTS: 'extract', DISTRICTS: 'district' }[hit.k];
+        S.brush.objects = id; buildPalette();
+      }
+      return;
+    }
+    pick(x, y);
+    return;
+  }
   if (e.button !== 0) return;
-  S.stroke = new Map();
-  if (S.tool === 'rect') S.rect = { x0: x, y0: y, x1: x, y1: y };
-  else paintAt(x, y);
-  draw();
+  if (S.mode === 'objects') { objPointerDown(e, x, y, fx, fy); redraw(); return; }
+  if (S.floating) { placeFloating(); return; }
+  switch (S.tool) {
+    case 'pick': pick(x, y); return;
+    case 'brush':
+      beginEdit();
+      stroke = { ...newStroke(x, y), last: [x, y] };
+      applyBrush(brushCells(x, y), stroke);
+      rebuildBase();
+      break;
+    case 'fill':
+      beginEdit();
+      applyBrush(floodCells(x, y, S.mode), newStroke(x, y));
+      commitEdit();
+      return;
+    default: // line、rect、hollow、select
+      dragTool = { x0: x, y0: y, x1: x, y1: y };
+      updateDragPreview();
+  }
+  redraw();
 });
+function updateDragPreview() {
+  const d = dragTool;
+  if (S.tool === 'line') preview = { cells: thickLine(d.x0, d.y0, d.x1, d.y1) };
+  else if (S.tool === 'rect' || S.tool === 'hollow') preview = { cells: rectCells(d, S.tool === 'hollow') };
+  else if (S.tool === 'select') preview = { box: d };
+}
 cv.addEventListener('pointermove', (e) => {
   if (panning) {
     S.ox = panning.ox - (e.clientX - panning.sx) / S.zoom;
     S.oy = panning.oy - (e.clientY - panning.sy) / S.zoom;
-    draw();
+    redraw();
     return;
   }
-  const [x, y] = toCell(e);
+  const [fx, fy] = toWorld(e), x = Math.floor(fx), y = Math.floor(fy);
+  const moved = !S.hover || S.hover[0] !== x || S.hover[1] !== y;
   S.hover = [x, y];
-  if (S.stroke && S.tool === 'brush') paintAt(x, y);
-  if (S.rect) { S.rect.x1 = x; S.rect.y1 = y; }
-  draw();
+  if (S.mode === 'objects') {
+    if (objDragging()) {
+      const box = objPointerMove(x, y, fx, fy);
+      preview = box ? { box } : {};
+    } else preview = { ghost: hitTest(fx, fy) ? null : ghostCells(x, y) };
+    redraw();
+    return;
+  }
+  if (!moved) return;
+  if (stroke) {
+    applyBrush(thickLine(stroke.last[0], stroke.last[1], x, y), stroke);
+    stroke.last = [x, y];
+    rebuildBase();
+  }
+  if (dragTool) { dragTool.x1 = x; dragTool.y1 = y; updateDragPreview(); }
+  redraw();
 });
 cv.addEventListener('pointerup', () => {
   if (panning) { panning = null; return; }
-  if (S.rect) {
-    const { x0, y0, x1, y1 } = S.rect;
-    for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
-      for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) setCell(x, y, S.brush[S.mode]);
-    S.rect = null;
+  if (S.mode === 'objects') { objPointerUp(); preview = {}; redraw(); return; }
+  if (stroke) { stroke = null; commitEdit(); }
+  if (dragTool) {
+    const d = dragTool;
+    dragTool = null;
+    if (S.tool === 'select') {
+      S.sel = d.x0 === d.x1 && d.y0 === d.y1 ? null : normRect(d);
+      if (S.sel) S.sel = { x0: Math.max(0, S.sel.x0), y0: Math.max(0, S.sel.y0), x1: Math.min(S.W - 1, S.sel.x1), y1: Math.min(S.H - 1, S.sel.y1) };
+    } else {
+      beginEdit();
+      applyBrush(preview.cells || [], newStroke(d.x0, d.y0));
+      commitEdit();
+    }
+    preview = {};
   }
-  endStroke();
-  draw();
+  redraw();
 });
-cv.addEventListener('pointerleave', () => { S.hover = null; draw(); });
+cv.addEventListener('pointerleave', () => { S.hover = null; if (S.mode === 'objects') preview = {}; redraw(); });
 cv.addEventListener('wheel', (e) => {
   e.preventDefault();
   const r = cv.getBoundingClientRect();
   const mx = e.clientX - r.left, my = e.clientY - r.top;
   const wx = S.ox + mx / S.zoom, wy = S.oy + my / S.zoom;
-  S.zoom = Math.min(48, Math.max(1, S.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  S.zoom = Math.min(48, Math.max(0.5, S.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
   S.ox = wx - mx / S.zoom; S.oy = wy - my / S.zoom;
-  draw();
+  redraw();
 }, { passive: false });
+
+// 小地圖：點或拖曳跳過去
+const mini = $('mini');
+let miniDrag = false;
+const miniJump = (e) => {
+  const r = mini.getBoundingClientRect();
+  centerOn(((e.clientX - r.left) / r.width) * S.W, ((e.clientY - r.top) / r.height) * S.H, false);
+  redraw();
+};
+mini.addEventListener('pointerdown', (e) => { miniDrag = true; mini.setPointerCapture(e.pointerId); miniJump(e); });
+mini.addEventListener('pointermove', (e) => { if (miniDrag) miniJump(e); });
+mini.addEventListener('pointerup', () => { miniDrag = false; });
 
 // ---------- 鍵盤 ----------
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
-  const k = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
-  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
+  const tag = e.target.tagName;
+  if ((tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') || tag === 'SELECT' || $('dlg').open) return;
+  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
+  if (ctrl && k === 's') { e.preventDefault(); save(); return; }
   if (e.code === 'Space') { spaceDown = true; cv.style.cursor = 'grab'; e.preventDefault(); return; }
-  if (e.key === 'Tab') { e.preventDefault(); setMode(S.mode === 'layout' ? 'height' : 'layout'); return; }
-  if (k === 'b') setTool('brush');
-  else if (k === 'r') setTool('rect');
-  else if (k === 'i') setTool('pick');
-  else if (k === '[') { S.size = Math.max(1, S.size - 1); $('size').value = S.size; $('size-v').textContent = S.size; draw(); }
-  else if (k === ']') { S.size = Math.min(9, S.size + 1); $('size').value = S.size; $('size-v').textContent = S.size; draw(); }
+  if (e.key === 'Tab') { e.preventDefault(); setMode({ layout: 'height', height: 'objects', objects: 'layout' }[S.mode]); return; }
+  if (k === '1' || k === '2' || k === '3') { setMode(['layout', 'height', 'objects'][+k - 1]); return; }
+  if (e.key === 'Home') { fitView(); redraw(); return; }
+  if (k === 'p') { playtest(); return; }
+  if (k === '[') { setSize(S.size - 1); return; }
+  if (k === ']') { setSize(S.size + 1); return; }
+  if (S.mode === 'objects') {
+    if (objKey(e)) { e.preventDefault(); redraw(); }
+    return;
+  }
+  if (S.floating) {
+    if (k === 'r') return transformFloating('rot');
+    if (k === 'h') return transformFloating('fh');
+    if (k === 'v' && !ctrl) return transformFloating('fv');
+    if (e.key === 'Escape') return endFloating();
+  }
+  if (ctrl && k === 'c') { e.preventDefault(); copySel(); return; }
+  if (ctrl && k === 'x') { e.preventDefault(); cutSel(); return; }
+  if (ctrl && k === 'v') { e.preventDefault(); startPaste(S.clip); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { fillSel(); return; }
+  if (e.key === 'Escape') { S.sel = null; redraw(); return; }
+  const tool = { b: 'brush', l: 'line', r: 'rect', o: 'hollow', f: 'fill', s: 'select', i: 'pick' }[k];
+  if (tool && !ctrl) setTool(tool);
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceDown = false; cv.style.cursor = ''; } });
 addEventListener('beforeunload', (e) => { if (S.dirty) e.preventDefault(); });
 addEventListener('resize', resize);
 
-resize();
-buildPalette();
-load();
+// 開發時讓主控台／測試腳本看得到編輯器狀態
+window.__editor = { S, redraw, centerOn };
+
+// ---------- 開始 ----------
+(async () => {
+  try {
+    await loadMapList();
+    resize();
+    setMode('layout');
+    await Promise.all([load(), loadStamps()]);
+  } catch (e) {
+    $('save-msg').textContent = `讀取失敗：${e.message}`;
+    console.error(e);
+  }
+})();

@@ -1,0 +1,231 @@
+/**
+ * 地圖編輯器的物件模式：放置、選取、拖曳、旋轉、刪除道具／箱子／點位／分區，以及屬性面板。
+ *   左鍵點空地＝放目前選的物件；點物件＝選取（Ctrl／Shift 加選），拖曳＝移動
+ *   Shift＋拖曳空地＝框選；R 旋轉道具；Delete 刪除；方向鍵微調；Esc 取消選取
+ */
+import { S, OBJ, OBJECT_KEYS, PROP_KINDS, CRATE_KINDS, beginEdit, touchObjects, commitEdit, cancelEdit, cloneObjs, footprintSize } from './state.js';
+import { OBJECT_NAMES, objBounds, fpOf } from './render.js';
+import { footprintCells } from '../data/footprints.js';
+
+/** 物件調色盤 */
+export const OBJECT_TYPES = [
+  ...PROP_KINDS.map((kind) => ({ id: kind, k: 'PROPS', name: OBJECT_NAMES[kind] || kind, color: '#c98a5a', make: (x, y) => [kind, x, y, 0] })),
+  ...CRATE_KINDS.map((kind) => ({ id: kind, k: 'CRATES', name: OBJECT_NAMES[kind] || kind, color: '#d8463c', make: (x, y) => [x, y, kind] })),
+  { id: 'enemy', k: 'ENEMY_SPAWNS', name: '敵人點', color: '#ff7a6a', make: (x, y) => [x, y] },
+  { id: 'guard', k: 'ENEMY_SPAWNS', name: '衛兵隊長點', color: '#ff2a2a', make: (x, y) => [x, y, 'guard'] },
+  { id: 'spawn', k: 'PLAYER_SPAWNS', name: '玩家出生點', color: '#5fb0ff', make: (x, y) => [x, y] },
+  { id: 'extract', k: 'EXTRACTS', name: '撤離點', color: '#5dff8a', make: (x, y) => ({ x, y, name: `撤離點 ${S.O.EXTRACTS.length + 1}` }) },
+  { id: 'district', k: 'DISTRICTS', name: '分區名稱', color: '#ebdfca', make: (x, y) => ({ name: '新分區', x, y }) },
+];
+const typeOf = (id) => OBJECT_TYPES.find((t) => t.id === id) || OBJECT_TYPES[0];
+const COVER_KINDS = { '': '（依名稱）', sandbag: '沙包', wood: '木製路障', stone: '矮石牆', farm: '田園（石牆＋乾草堆）' };
+
+/** 新物件的左上角：佔地範圍以滑鼠為中心 */
+function anchorFor(type, cx, cy) {
+  if (type.k === 'PROPS' || type.k === 'CRATES') {
+    const [w, h] = footprintSize(type.id, 0);
+    return [cx - Math.floor((w - 1) / 2), cy - Math.floor((h - 1) / 2)];
+  }
+  return [cx, cy];
+}
+
+/** (fx, fy)（格子座標，可以有小數）點到哪個物件：點位 > 道具與箱子 > 分區名稱 */
+export function hitTest(fx, fy) {
+  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'ENEMY_SPAWNS', 'CRATES', 'PROPS', 'DISTRICTS'];
+  const pad = Math.max(0, 6 / S.zoom - 0.5);
+  for (const k of order) {
+    const list = S.O[k];
+    for (let n = list.length - 1; n >= 0; n--) {
+      const o = list[n];
+      if (k === 'PROPS' || k === 'CRATES') {
+        if (fpOf(k, o).cells.some(([x, y]) => fx >= x && fx < x + 1 && fy >= y && fy < y + 1)) return { k, o };
+        continue;
+      }
+      const [a, b, c, d] = objBounds(k, o);
+      if (fx >= a - pad && fx < c + pad && fy >= b - pad && fy < d + pad) return { k, o };
+    }
+  }
+  return null;
+}
+
+/** 物件虛影：[[x, y, 能不能放]] */
+export function ghostCells(cx, cy) {
+  const type = typeOf(S.brush.objects), [x, y] = anchorFor(type, cx, cy);
+  const t = S.analysis && S.analysis.t;
+  const free = (a, b) => a >= 0 && b >= 0 && a < S.W && b < S.H && !(t && t.W === S.W && t.solid[b * S.W + a]);
+  if (type.k === 'PROPS' || type.k === 'CRATES') {
+    return footprintCells(type.id, x, y, 0).cells.map(([a, b, ch]) => [a, b, ch === '.' || free(a, b)]);
+  }
+  return [[x, y, free(x, y)]];
+}
+
+// ---------- 滑鼠 ----------
+let drag = null; // { kind: 'move', sx, sy, start: [[sel, x, y]] } | { kind: 'box', x0, y0, x1, y1 }
+
+export function objPointerDown(e, cx, cy, fx, fy) {
+  const hit = hitTest(fx, fy);
+  const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+  if (hit) {
+    const already = S.objSel.findIndex((s) => s.o === hit.o);
+    if (additive) {
+      if (already >= 0) { S.objSel.splice(already, 1); renderProps(); return; }
+      S.objSel.push(hit);
+    } else if (already < 0) S.objSel = [hit];
+    renderProps();
+    beginEdit(); touchObjects();
+    drag = { kind: 'move', sx: cx, sy: cy, start: S.objSel.map((s) => [s, ...OBJ[s.k].get(s.o)]) };
+    return;
+  }
+  if (e.shiftKey) { drag = { kind: 'box', x0: fx, y0: fy, x1: fx, y1: fy }; return; }
+  // 放新物件
+  const type = typeOf(S.brush.objects), [x, y] = anchorFor(type, cx, cy);
+  if (x < 0 || y < 0 || x >= S.W || y >= S.H) return;
+  beginEdit(); touchObjects();
+  const o = type.make(x, y);
+  S.O[type.k].push(o);
+  commitEdit();
+  S.objSel = [{ k: type.k, o }];
+  renderProps();
+}
+export function objPointerMove(cx, cy, fx, fy) {
+  if (!drag) return null;
+  if (drag.kind === 'move') {
+    const dx = cx - drag.sx, dy = cy - drag.sy;
+    for (const [s, x, y] of drag.start) OBJ[s.k].set(s.o, x + dx, y + dy);
+    return null;
+  }
+  drag.x1 = fx; drag.y1 = fy;
+  return { x0: Math.floor(Math.min(drag.x0, fx)), y0: Math.floor(Math.min(drag.y0, fy)), x1: Math.floor(Math.max(drag.x0, fx)), y1: Math.floor(Math.max(drag.y0, fy)) };
+}
+export function objPointerUp() {
+  if (!drag) return;
+  if (drag.kind === 'move') commitEdit();
+  else {
+    const a = Math.min(drag.x0, drag.x1), b = Math.min(drag.y0, drag.y1), c = Math.max(drag.x0, drag.x1), d = Math.max(drag.y0, drag.y1);
+    for (const k of OBJECT_KEYS) for (const o of S.O[k]) {
+      const [x0, y0, x1, y1] = objBounds(k, o);
+      if (x1 > a && x0 < c && y1 > b && y0 < d && !S.objSel.some((s) => s.o === o)) S.objSel.push({ k, o });
+    }
+    renderProps();
+  }
+  drag = null;
+}
+export const objDragging = () => !!drag;
+
+// ---------- 鍵盤 ----------
+export function objKey(e) {
+  const k = e.key;
+  if (!S.objSel.length) return false;
+  if (k === 'Delete' || k === 'Backspace') { deleteSelected(); return true; }
+  if (k === 'Escape') { S.objSel = []; renderProps(); return true; }
+  if (k === 'r' || k === 'R') { rotateSelected(); return true; }
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+  if (arrows) {
+    const n = e.shiftKey ? 10 : 1;
+    beginEdit(); touchObjects();
+    for (const s of S.objSel) { const [x, y] = OBJ[s.k].get(s.o); OBJ[s.k].set(s.o, x + arrows[0] * n, y + arrows[1] * n); }
+    commitEdit();
+    return true;
+  }
+  if ((e.ctrlKey || e.metaKey) && (k === 'd' || k === 'D')) { duplicateSelected(); return true; }
+  return false;
+}
+export function deleteSelected() {
+  if (!S.objSel.length) return;
+  beginEdit(); touchObjects();
+  for (const { k, o } of S.objSel) { const i = S.O[k].indexOf(o); if (i >= 0) S.O[k].splice(i, 1); }
+  S.objSel = [];
+  commitEdit();
+  renderProps();
+}
+/** 旋轉選取的道具（順時針 90°，中心不動） */
+export function rotateSelected() {
+  const props = S.objSel.filter((s) => s.k === 'PROPS');
+  if (!props.length) return;
+  beginEdit(); touchObjects();
+  for (const { o } of props) {
+    const [w, h] = footprintSize(o[0], o[3] || 0);
+    const cx = o[1] + w / 2, cy = o[2] + h / 2;
+    o[3] = ((o[3] || 0) + 3) % 4;
+    o[1] = Math.round(cx - h / 2); o[2] = Math.round(cy - w / 2);
+  }
+  commitEdit();
+  renderProps();
+}
+/** 複製選取的物件（往右下偏移 2 格） */
+function duplicateSelected() {
+  beginEdit(); touchObjects();
+  const next = [];
+  for (const { k, o } of S.objSel) {
+    const c = cloneObjs(o), [x, y] = OBJ[k].get(c);
+    OBJ[k].set(c, x + 2, y + 2);
+    S.O[k].push(c);
+    next.push({ k, o: c });
+  }
+  commitEdit();
+  S.objSel = next;
+  renderProps();
+}
+
+// ---------- 屬性面板 ----------
+const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區' };
+let onPropsChange = () => {};
+export function initProps(cb) { onPropsChange = cb; }
+
+/** 改選取物件的屬性（一次修改＝一筆復原紀錄） */
+function edit(fn) {
+  beginEdit(); touchObjects();
+  fn();
+  if (!commitEdit()) cancelEdit();
+  renderProps();
+  onPropsChange();
+}
+
+export function renderProps() {
+  const box = document.getElementById('obj-props');
+  if (!box) return;
+  const sel = S.objSel;
+  if (!sel.length) { box.innerHTML = '<div class="help">沒有選取物件</div>'; return; }
+  if (sel.length > 1) {
+    const n = {};
+    for (const s of sel) n[KIND_LABEL[s.k]] = (n[KIND_LABEL[s.k]] || 0) + 1;
+    box.innerHTML = `<div>已選取 ${sel.length} 個：${Object.entries(n).map(([a, b]) => `${a} ${b}`).join('、')}</div>
+      <div class="row" style="margin-top:4px"><button data-act="rot">旋轉道具 (R)</button><button data-act="del">刪除 (Del)</button></div>`;
+  } else {
+    const { k, o } = sel[0];
+    const [x, y] = OBJ[k].get(o);
+    let html = `<div><b>${KIND_LABEL[k]}</b>　(${x}, ${y})</div>`;
+    if (k === 'PROPS') {
+      html += `<label>種類 <select data-f="kind">${PROP_KINDS.map((p) => `<option value="${p}" ${p === o[0] ? 'selected' : ''}>${OBJECT_NAMES[p] || p}</option>`).join('')}</select></label>
+        <label>轉向 <select data-f="turn">${[0, 1, 2, 3].map((t) => `<option value="${t}" ${t === (o[3] || 0) ? 'selected' : ''}>${['朝南', '朝東', '朝北', '朝西'][t]}</option>`).join('')}</select></label>`;
+    } else if (k === 'CRATES') {
+      html += `<label>種類 <select data-f="kind">${CRATE_KINDS.map((p) => `<option value="${p}" ${p === o[2] ? 'selected' : ''}>${OBJECT_NAMES[p]}</option>`).join('')}</select></label>`;
+    } else if (k === 'ENEMY_SPAWNS') {
+      html += `<label><input type="checkbox" data-f="guard" ${o[2] ? 'checked' : ''}> 一定生成衛兵隊長</label>`;
+    } else if (k === 'EXTRACTS') {
+      html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>`;
+    } else if (k === 'DISTRICTS') {
+      html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
+        <label>掩體材質 <select data-f="cover">${Object.entries(COVER_KINDS).map(([v, n]) => `<option value="${v}" ${(o.cover || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    }
+    html += `<div class="row" style="margin-top:4px">${k === 'PROPS' ? '<button data-act="rot">旋轉 (R)</button>' : ''}<button data-act="del">刪除 (Del)</button></div>`;
+    box.innerHTML = html;
+    for (const el of box.querySelectorAll('[data-f]')) {
+      el.onchange = () => edit(() => {
+        const f = el.dataset.f, v = el.type === 'checkbox' ? el.checked : el.value;
+        if (k === 'PROPS' && f === 'kind') o[0] = v;
+        else if (k === 'PROPS' && f === 'turn') o[3] = +v;
+        else if (k === 'CRATES') o[2] = v;
+        else if (f === 'guard') { if (v) o[2] = 'guard'; else o.length = 2; }
+        else if (f === 'name') o.name = v.trim() || o.name;
+        else if (f === 'cover') { if (v) o.cover = v; else delete o.cover; }
+      });
+      // 文字框打字時不要觸發快捷鍵
+      el.addEventListener('keydown', (ev) => ev.stopPropagation());
+    }
+  }
+  for (const b of box.querySelectorAll('[data-act]')) {
+    b.onclick = () => { if (b.dataset.act === 'del') deleteSelected(); else rotateSelected(); onPropsChange(); };
+  }
+}
+const escapeAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

@@ -7,68 +7,155 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; height: 100vh; display: flex; font: 13px system-ui, sans-serif; color: #ddd; background: #16181b; overflow: hidden; }
-    #side { width: 270px; padding: 10px; overflow-y: auto; background: #202328; border-right: 1px solid #353a41; }
-    #side h3 { margin: 14px 0 6px; font-size: 12px; color: #9aa3ad; letter-spacing: 1px; }
+    #side { width: 290px; padding: 10px; overflow-y: auto; background: #202328; border-right: 1px solid #353a41; flex: none; }
+    #side h3 { margin: 14px 0 6px; font-size: 12px; color: #9aa3ad; letter-spacing: 1px; display: flex; justify-content: space-between; align-items: center; }
     #view { flex: 1; position: relative; }
-    canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+    #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+    #mini { position: absolute; right: 10px; bottom: 10px; width: 240px; border: 1px solid #000; box-shadow: 0 2px 10px #0008; cursor: pointer; background: #101214; }
     .row { display: flex; flex-wrap: wrap; gap: 4px; }
-    button, .chip { background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 4px 7px; cursor: pointer; font: inherit; }
+    button, .chip, select, input { background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 4px 7px; font: inherit; }
+    button, .chip { cursor: pointer; }
+    button:hover, .chip:hover { border-color: #6c7682; }
     button.on, .chip.on { border-color: #ffd34d; background: #3d3a2a; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    input[type=checkbox], input[type=range] { padding: 0; }
     .chip { display: flex; align-items: center; gap: 5px; padding: 3px 6px; }
+    .chip code { color: #9aa3ad; }
     .sw { width: 14px; height: 14px; border-radius: 2px; border: 1px solid #0006; flex: none; }
     #status { position: absolute; left: 8px; bottom: 6px; background: #000a; padding: 4px 8px; border-radius: 4px; pointer-events: none; }
-    #errors { max-height: 200px; overflow-y: auto; font-size: 12px; color: #ff9a8a; }
-    #errors div { cursor: pointer; padding: 1px 0; }
+    #floatbar { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: #000c; padding: 5px 10px; border-radius: 4px; display: none; }
+    #errors { max-height: 220px; overflow-y: auto; font-size: 12px; }
+    #errors div { cursor: pointer; padding: 1px 0; color: #ff9a8a; }
+    #errors div.warn { color: #ffcf7a; }
     #errors div:hover { color: #fff; }
     .ok { color: #7ddc8a; }
     label { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+    label input:not([type]), label select { flex: 1; min-width: 0; }
     .help { color: #8b939c; font-size: 12px; line-height: 1.6; }
+    .section[hidden] { display: none; }
+    #stamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .stamp { background: #2c3037; border: 1px solid #444b55; border-radius: 4px; padding: 3px; cursor: pointer; position: relative; font-size: 11px; text-align: center; overflow: hidden; }
+    .stamp:hover { border-color: #ffd34d; }
+    .stamp canvas { width: 100%; height: 56px; image-rendering: pixelated; display: block; object-fit: contain; background: #101214; }
+    .stamp .x { position: absolute; right: 2px; top: 0; color: #aaa; padding: 0 3px; }
+    .stamp .x:hover { color: #ff7a6a; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    td, th { padding: 2px 3px; text-align: right; border-bottom: 1px solid #2f343b; }
+    td:first-child, th:first-child { text-align: left; }
+    th { color: #9aa3ad; font-weight: normal; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { color: #fff; }
+    dialog { background: #202328; color: #ddd; border: 1px solid #4a515b; border-radius: 6px; padding: 14px 16px; min-width: 320px; }
+    dialog::backdrop { background: #0008; }
+    dialog h4 { margin: 0 0 10px; }
+    dialog label { justify-content: space-between; }
+    dialog label span { flex: none; width: 110px; }
+    dialog .row { justify-content: flex-end; margin-top: 12px; }
   </style>
 </head>
 <body>
   <div id="side">
-    <select id="map-select" style="width:100%;margin-bottom:8px;background:#2c3037;color:#ddd;border:1px solid #444b55;border-radius:4px;padding:3px;font:inherit"></select>
-    <div class="row">
-      <button id="mode-layout" class="on">配置圖</button>
-      <button id="mode-height">高度圖</button>
+    <h3>地圖</h3>
+    <select id="map-select" style="width:100%"></select>
+    <div class="row" style="margin-top:4px">
+      <button id="map-new">新增</button>
+      <button id="map-copy">複製</button>
+      <button id="map-settings">設定</button>
+      <button id="map-resize">改尺寸</button>
     </div>
-    <h3>筆刷</h3>
+
+    <h3>編輯</h3>
+    <div class="row">
+      <button id="mode-layout" class="on">配置圖 (1)</button>
+      <button id="mode-height">高度圖 (2)</button>
+      <button id="mode-objects">物件 (3)</button>
+    </div>
+
+    <div class="section" id="sec-tools">
+      <h3>工具</h3>
+      <div class="row">
+        <button data-tool="brush" class="on" title="拖曳畫">筆刷 B</button>
+        <button data-tool="line" title="拖曳拉直線，粗細＝筆刷大小">直線 L</button>
+        <button data-tool="rect" title="拖曳拉實心矩形">矩形 R</button>
+        <button data-tool="hollow" title="拖曳拉空心矩形（房子外牆），厚度＝筆刷大小">空心框 O</button>
+        <button data-tool="fill" title="填滿相連的同一種格子；有選取範圍時只填範圍內">填滿 F</button>
+        <button data-tool="select" title="拖曳選取範圍，再複製／剪下／存成印章">選取 S</button>
+        <button data-tool="pick" title="也可以直接按右鍵">吸管 I</button>
+      </div>
+      <label>筆刷大小 <input id="size" type="range" min="1" max="25" value="1"> <span id="size-v">1</span></label>
+    </div>
+
+    <h3 id="palette-title">筆刷</h3>
     <div class="row" id="palette"></div>
-    <h3>工具</h3>
-    <div class="row">
-      <button data-tool="brush" class="on">筆刷 (B)</button>
-      <button data-tool="rect">矩形 (R)</button>
-      <button data-tool="pick">吸管 (I)</button>
+
+    <div class="section" id="sec-objprops" hidden>
+      <h3>選取的物件</h3>
+      <div id="obj-props"></div>
     </div>
-    <label>筆刷大小 <input id="size" type="range" min="1" max="9" value="1"> <span id="size-v">1</span></label>
+
+    <div class="section" id="sec-clip">
+      <h3>選取與貼上</h3>
+      <div class="row">
+        <button id="sel-copy" title="Ctrl+C">複製</button>
+        <button id="sel-cut" title="Ctrl+X：複製後用目前筆刷填滿">剪下</button>
+        <button id="sel-paste" title="Ctrl+V">貼上</button>
+        <button id="sel-fill" title="Delete：用目前筆刷填滿選取範圍">填滿選取</button>
+        <button id="sel-none" title="Esc">取消選取</button>
+      </div>
+      <div class="help" style="margin-top:4px">貼上時：R 旋轉、H 左右翻、V 上下翻、左鍵放下（可連續放）、右鍵或 Esc 結束</div>
+      <label><input type="checkbox" id="paste-layout" checked> 貼配置圖</label>
+      <label><input type="checkbox" id="paste-height" checked> 貼高度圖</label>
+      <label><input type="checkbox" id="paste-relative" checked> 高度跟著目標地面調整</label>
+      <label><input type="checkbox" id="paste-objects" checked> 連物件一起貼</label>
+      <label><input type="checkbox" id="paste-walls"> 只貼牆、窗戶與掩體</label>
+    </div>
+
+    <div class="section" id="sec-stamps">
+      <h3>建築印章 <button id="stamp-save" title="把選取範圍存成印章">存成印章</button></h3>
+      <div id="stamps"></div>
+      <div class="help" id="stamps-empty">先用「選取」框一棟房子，再按「存成印章」。點印章就能拿來蓋。</div>
+    </div>
+
     <h3>顯示</h3>
     <label><input type="checkbox" id="show-grid" checked> 格線</label>
     <label><input type="checkbox" id="show-objects" checked> 物件與佔地</label>
-    <label><input type="checkbox" id="show-height" checked> 高度明暗</label>
+    <label><input type="checkbox" id="show-shade" checked> 配置圖顯示高度明暗</label>
+    <label><input type="checkbox" id="show-overlay"> 疊加另一層（高度圖上看到配置）</label>
+    <label><input type="checkbox" id="show-gaps" checked> 高低差：<span style="color:#ff9a2a">2 層</span>／<span style="color:#ff3b3b">3 層以上</span></label>
+    <label><input type="checkbox" id="show-unreach"> 從出生點走不到的地方（紅）</label>
+    <label><input type="checkbox" id="show-districts"> 分區邊界</label>
+
     <h3>檔案</h3>
     <div class="row">
       <button id="save">存回專案 (Ctrl+S)</button>
+      <button id="playtest" title="存檔後在新分頁開戰局，從游標（或畫面中央）出生">從這裡試玩 (P)</button>
       <button id="download">下載</button>
       <button id="reload">重新讀取</button>
     </div>
     <div id="save-msg" class="help"></div>
-    <h3>檢查</h3>
+
+    <h3>檢查 <span id="err-sum" class="help"></span></h3>
     <div id="errors"></div>
+
+    <h3>分區統計</h3>
+    <div id="stats"></div>
+
     <h3>操作</h3>
     <div class="help">
-      左鍵：畫／拉矩形<br>
-      右鍵：吸取格子<br>
-      中鍵或空白鍵＋拖曳：平移<br>
-      滾輪：縮放<br>
-      Ctrl+Z / Ctrl+Y：復原／重做<br>
-      Tab：切換配置圖／高度圖<br>
-      物件（道具、箱子、點位）在 src/data/maps/&lt;地圖&gt;/objects.js 編輯，這裡只顯示
+      左鍵：使用工具　右鍵：吸取（物件模式：吸取物件種類）<br>
+      中鍵或空白鍵＋拖曳：平移　滾輪：縮放　點小地圖：跳過去<br>
+      Ctrl+Z / Ctrl+Y：復原／重做　Tab：切換編輯層<br>
+      [ ]：筆刷大小　Home：看整張地圖<br>
+      物件模式：點空地放物件、點物件選取（Ctrl 加選）、拖曳移動、Shift＋拖曳框選、R 旋轉、Del 刪除、方向鍵微調（Shift 一次 10 格）、Ctrl+D 複製
     </div>
   </div>
   <div id="view">
     <canvas id="cv"></canvas>
+    <canvas id="mini"></canvas>
+    <div id="floatbar"></div>
     <div id="status"></div>
   </div>
+  <dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
   <script type="module" src="/src/editor/mapEditor.js"></script>
 </body>
 </html>

@@ -33,6 +33,11 @@ const input = new Input(renderer.domElement);
 const raidUI = new RaidUI();
 
 let save = loadSave();
+// 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>，直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
+const testQ = new URLSearchParams(location.search);
+const TEST = import.meta.env.DEV && testQ.has('test')
+  ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y') ? [+testQ.get('x'), +testQ.get('y')] : null }
+  : null;
 let raid = null;
 let state = 'menu'; // menu | stash | raid | result
 let paused = false;
@@ -61,7 +66,7 @@ async function deploy() {
     loadout.skill = save.skill;
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
-    nextRaid = new Raid({ renderer, loadout, ui: raidUI, onEnd: onRaidEnd, mapId: save.map });
+    nextRaid = new Raid({ renderer, loadout, ui: raidUI, onEnd: onRaidEnd, mapId: TEST ? TEST.map : save.map, spawnAt: TEST?.spawn });
     await nextRaid.prewarm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
@@ -81,6 +86,16 @@ async function deploy() {
 }
 
 function onRaidEnd(res) {
+  if (TEST) {
+    // 試玩不影響存檔
+    const old = raid;
+    raid = null;
+    requestAnimationFrame(() => old.dispose());
+    state = 'result';
+    renderResult(res);
+    showScreen('result');
+    return;
+  }
   const st = save.stats;
   st.raids++;
   st.kills += res.kills;
@@ -187,6 +202,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showScreen('menu');
+if (TEST) { goStash(); deploy(); }
 
 // 開發模式下暴露狀態，方便在主控台除錯
 if (import.meta.env.DEV) {
