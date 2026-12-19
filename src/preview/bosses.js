@@ -183,7 +183,7 @@ let joshParts, ironParts;
 export function makeBossPreview(id) {
   if (id === 'josh') {
     joshParts ??= { armor: joshArmor(), repeater: joshRepeater() };
-    const char = makeChibi({ tunic: 0x423931, accent: 0x674630, skin: 1, hair: 2 });
+    const char = makeChibi({ tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });
     char.userData.inner.add(joshParts.armor.clone());
     setChibiWeapon(char, BOSSES.josh.weaponId);
     char.userData.weaponMesh.add(joshParts.repeater.clone());
@@ -194,12 +194,14 @@ export function makeBossPreview(id) {
     boot: slab(0.145, 0.075, 0.167, 0.021, silver, 0, 0.004, 0.041),
   };
   const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
-  const { inner, head, hands, boots } = char.userData;
+  const { inner, head, hands, boots, hairMesh } = char.userData;
   char.scale.set(1.34, 1.25, 1.29);
   head.scale.set(1 / char.scale.x, 1 / char.scale.y, 1 / char.scale.z);
   head.position.y -= 0.08;
-  for (const part of head.children) if (part.userData.hair) part.visible = false;
-  head.add(ironParts.helmet.clone());
+  hairMesh.visible = false;
+  const helmet = ironParts.helmet.clone();
+  head.add(helmet);
+  char.userData.helmetMesh = helmet;
   inner.add(ironParts.armor.clone());
   hands.r.add(ironParts.fist.clone());
   hands.l.add(ironParts.fist.clone());

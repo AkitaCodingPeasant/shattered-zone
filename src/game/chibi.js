@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './models.js';
 import { ARMOR } from '../data/armor.js';
+import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 
 /**
  * 大頭玩具兵風角色（玩家與敵人都用這個；舊的 models.js makeCharacter 只留給預覽頁的新舊對照）。
@@ -74,7 +75,6 @@ function ring(r, t, m, worldY, tiltZ = 0) {
 
 const C = {
   skin: [0xf1c9a5, 0xe3b088, 0xc68a5b, 0x9a6440],
-  hair: [0x3b2a1e, 0x6b4a2b, 0x1d1a18, 0xa0703a, 0x8a857c],
   boot: 0x3a2618,
 };
 const lighten = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k).getHex();
@@ -85,7 +85,7 @@ const darken = (hex, k) => new THREE.Color(hex).multiplyScalar(1 - k).getHex();
 // =========================================================
 /**
  * opts：tunic 衣服顏色、accent 陣營色（腰帶、前襬、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
- *       skin / hair 顏色序號（不填隨機）
+ *       skin / hair 顏色序號（不填隨機）、hairStyle 髮型
  */
 export function makeChibi(opts = {}) {
   const root = new THREE.Group();
@@ -96,7 +96,6 @@ export function makeChibi(opts = {}) {
   root.add(inner, feet);
 
   const skinHex = C.skin[opts.skin ?? Math.floor(Math.random() * C.skin.length)];
-  const hairHex = C.hair[opts.hair ?? Math.floor(Math.random() * C.hair.length)];
   const skin = mat(`skin${skinHex}`, skinHex, { r: 0.75 });
   const tunicHex = opts.tunic ?? 0x4f91ad;
   const tunic = mat(`tunic${tunicHex}`, tunicHex, { r: 0.85 });
@@ -115,9 +114,7 @@ export function makeChibi(opts = {}) {
     e.scale.set(1, 1.35, 0.55);
     return e;
   });
-  const hair = part(sphere(0.313, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), mat(`hair${hairHex}`, hairHex, { r: 0.9 }), 0, 0.01, -0.015, -0.42);
-  hair.userData.hair = true;
-  head.add(face, ...eyes, hair);
+  head.add(face, ...eyes);
   inner.add(torso, head);
 
   // 靴子
@@ -158,8 +155,26 @@ export function makeChibi(opts = {}) {
     inner.add(c);
     root.userData.gear.push(c);
   }
+  setChibiHair(root, opts.hairStyle, opts.hair ?? Math.floor(Math.random() * HAIR_COLORS.length));
   setChibiArmor(root, []);
   return root;
+}
+
+export function setChibiHair(char, style = 'cropped', color = 0) {
+  const u = char.userData;
+  if (!Object.hasOwn(HAIR_STYLES, style)) style = 'cropped';
+  if (!Number.isInteger(color) || !HAIR_COLORS[color]) color = 0;
+  if (u.hairStyle === style && u.hairColor === color) return;
+  const hair = makeChibiHair(style, color);
+  if (u.hairMesh) {
+    hair.visible = u.hairMesh.visible;
+    u.hairMesh.removeFromParent();
+  }
+  u.head.add(hair);
+  u.hairMesh = hair;
+  u.hairStyle = style;
+  u.hairColor = color;
+  u.matsDirty = true;
 }
 
 // ---------- 整隻角色上色（受傷閃紅、預警白光、死亡變暗） ----------
@@ -462,8 +477,8 @@ export function setChibiArmor(char, armor) {
   const helmet = !!headDef;
   u.inner.traverse((o) => {
     if (o.userData.hat) o.visible = !helmet;
-    if (o.userData.hair) o.visible = !helmet || headDef.look === 'circlet';
   });
+  u.hairMesh.visible = !helmet || headDef.look === 'circlet';
 }
 
 // =========================================================

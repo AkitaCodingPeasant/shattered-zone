@@ -6,7 +6,8 @@ import { ARMOR } from '../data/armor.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+import { makeChibi, setChibiArmor, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossPreview, poseIronFists } from './bosses.js';
 import { IRON_FIST_ATTACKS, ironFistMotionAt } from './ironFistMotion.js';
@@ -32,10 +33,11 @@ const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
-const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss' };
+const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+const hairPreview = { style: '', color: '', ironHelmet: true };
 let meleeWeaponIds = [];
 let meleeTime = 0;
 
@@ -118,7 +120,7 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, boss, weaponId, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, weaponId, hairStyle, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
   if (boss) {
@@ -131,7 +133,8 @@ function makeActor({ faction, armor, boss, weaponId, old = false, seed = 0 }) {
     setWeaponModel(mesh, weaponId);
   } else {
     mesh = makeChibi({
-      tunic: f.color, faction, skin: faction === 'player' ? 0 : seed % 4, hair: faction === 'player' ? 1 : (seed * 7) % 5,
+      tunic: f.color, faction, skin: faction === 'player' ? 0 : seed % 4,
+      hair: faction === 'player' ? 1 : (seed * 7) % HAIR_COLORS.length, hairStyle,
     });
     setChibiArmor(mesh, armorItems(armor));
     setChibiWeapon(mesh, weaponId);
@@ -146,7 +149,20 @@ function makeActor({ faction, armor, boss, weaponId, old = false, seed = 0 }) {
     mesh.add(shape);
     return shape;
   });
-  return { mesh, old, boss, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  const defaultHair = [mesh.userData.hairStyle, mesh.userData.hairColor];
+  return { mesh, old, boss, defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+}
+
+function updateHairPreview() {
+  for (const { mesh, old, boss, defaultHair: [style, color] } of actors) {
+    if (old) continue;
+    const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
+    setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
+    if (boss === 'ironFist') {
+      mesh.userData.helmetMesh.visible = hairPreview.ironHelmet;
+      mesh.userData.hairMesh.visible = !hairPreview.ironHelmet;
+    }
+  }
 }
 
 function clearLayout() {
@@ -215,6 +231,14 @@ function buildLayout() {
     place(makeActor({ faction: 'player', armor: SETS[1].ids, weaponId: null }), DX, 0);
     layoutGroup.add(label('一般角色', DX, 1.27, 0.25));
     addBoss('ironFist', 2 * DX);
+  } else if (ui.mode === 'hair') {
+    const styles = Object.entries(HAIR_STYLES);
+    cols = styles.length; rows = 1;
+    styles.forEach(([hairStyle, name], index) => {
+      const x = index * DX;
+      place(makeActor({ faction: 'player', armor: [null, null], weaponId: null, hairStyle }), x, 0);
+      layoutGroup.add(label(name, x, 1.12, 0.26));
+    });
   } else if (ui.mode === 'single') {
     cols = 1; rows = 1;
     place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: wid, seed: 0 }), 0, 0);
@@ -229,7 +253,10 @@ function buildLayout() {
     layoutGroup.add(label('新版', -1.9, DZ * 1.2));
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
-  $('regular-options').hidden = ui.mode === 'boss';
+  $('regular-options').hidden = ui.mode === 'boss' || ui.mode === 'hair';
+  $('boss-hair-options').hidden = ui.mode !== 'boss';
+  $('hair-style-options').hidden = ui.mode === 'hair';
+  updateHairPreview();
   syncMeleeControls();
 }
 
@@ -395,6 +422,11 @@ $('weapon').innerHTML = ['', ...WEAPON_IDS].map((id) => `<option value="${id}" $
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
 $('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
 $('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
+$('hair-style').replaceChildren(new Option('依角色設定', ''), ...Object.entries(HAIR_STYLES).map(([id, name]) => new Option(name, id)));
+$('hair-color').replaceChildren(new Option('依角色設定', ''), ...HAIR_COLORS.map(({ name }, index) => new Option(name, index)));
+$('hair-style').onchange = (e) => { hairPreview.style = e.target.value; updateHairPreview(); };
+$('hair-color').onchange = (e) => { hairPreview.color = e.target.value; updateHairPreview(); };
+$('iron-helmet').onchange = (e) => { hairPreview.ironHelmet = e.target.checked; updateHairPreview(); };
 $('yaw').oninput = (e) => { ui.yaw = +e.target.value; };
 $('spin').onchange = (e) => { ui.spin = e.target.checked; };
 const syncFreeze = () => {

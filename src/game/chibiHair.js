@@ -1,0 +1,123 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const HAIR_STYLES = {
+  cropped: '平頭',
+  sidePart: '側分短髮',
+  tousled: '亂短髮',
+  tied: '後梳束髮',
+  shoulder: '肩長髮',
+};
+
+export const HAIR_COLORS = [
+  { name: '深栗色', hex: 0x4c2e21 },
+  { name: '棕色', hex: 0x775032 },
+  { name: '黑色', hex: 0x242026 },
+  { name: '暖金色', hex: 0xb1834a },
+  { name: '銀灰色', hex: 0x96959e },
+];
+
+const geometryByStyle = new Map();
+const materialByColor = new Map();
+
+function surface(positions, index) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 以頭部為基準，+z 是額頭。邊緣內縮進頭皮，讓髮際線貼合球形頭部。
+function scalp(rim, height = 1) {
+  const positions = [], index = [];
+  const sides = 40, rows = 14;
+  for (let row = 0; row <= rows; row++) {
+    for (let side = 0; side <= sides; side++) {
+      const a = side * Math.PI * 2 / sides;
+      const polar = Math.max(0.001, rim(a) * row / rows);
+      const r = row === rows ? 0.294 : 0.314;
+      positions.push(r * Math.sin(polar) * Math.sin(a), r * Math.cos(polar) * height, r * Math.sin(polar) * Math.cos(a));
+      if (row && side) {
+        const i = row * (sides + 1) + side, prev = i - sides - 1;
+        index.push(prev - 1, i - 1, prev, prev, i - 1, i);
+      }
+    }
+  }
+  return surface(positions, index);
+}
+
+// 橢圓截面的髮束沿曲線收尖，順著梳髮方向做出表面起伏。
+function strand(coords, width, depth) {
+  const path = new THREE.CatmullRomCurve3(coords.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const rows = 10, sides = 10;
+  const frame = path.computeFrenetFrames(rows, false);
+  const positions = [], index = [];
+  for (let row = 0; row <= rows; row++) {
+    const t = row / rows, p = path.getPointAt(t);
+    const taper = Math.max(0.023, Math.sin(Math.PI * t) ** 0.64 * (1.13 - 0.42 * t));
+    const u = frame.normals[row], v = frame.binormals[row];
+    for (let side = 0; side <= sides; side++) {
+      const a = side * 2 * Math.PI / sides;
+      const s = Math.cos(a) * width * taper, b = Math.sin(a) * depth * taper;
+      positions.push(p.x + s * u.x + b * v.x, p.y + s * u.y + b * v.y, p.z + s * u.z + b * v.z);
+      if (row && side) {
+        const i = row * (sides + 1) + side, prev = i - sides - 1;
+        index.push(prev - 1, prev, i - 1, prev, i, i - 1);
+      }
+    }
+  }
+  return surface(positions, index);
+}
+
+const BUILD = {
+  cropped: () => [scalp((a) => 1.02 + 0.47 * (1 - Math.cos(a)) / 2, 0.995)],
+  sidePart: () => [
+    scalp((a) => 1.12 + 0.39 * (1 - Math.cos(a)) / 2 + 0.11 * Math.sin(a), 1.03),
+    strand([[-0.245, 0.116, 0.185], [-0.105, 0.273, 0.19], [0.061, 0.284, 0.17], [0.233, 0.13, 0.205]], 0.078, 0.055),
+    strand([[-0.2, 0.215, 0.13], [-0.06, 0.311, 0.044], [0.127, 0.286, 0.027], [0.267, 0.133, 0.075]], 0.065, 0.054),
+  ],
+  tousled: () => [
+    scalp((a) => 1.21 + 0.32 * (1 - Math.cos(a)) / 2 + 0.08 * Math.cos(a * 3), 1.05),
+    strand([[-0.19, 0.204, -0.045], [-0.15, 0.308, 0.025], [-0.21, 0.37, 0.125]], 0.074, 0.062),
+    strand([[-0.055, 0.269, -0.104], [0.015, 0.341, -0.038], [0.093, 0.407, 0.09]], 0.094, 0.067),
+    strand([[0.11, 0.253, -0.083], [0.185, 0.293, 0.004], [0.289, 0.317, 0.073]], 0.078, 0.062),
+    strand([[0.105, 0.287, 0.13], [0.062, 0.25, 0.227], [-0.052, 0.096, 0.294]], 0.089, 0.056),
+  ],
+  tied: () => [
+    scalp((a) => 0.96 + 0.94 * (1 - Math.cos(a)) / 2, 1.04),
+    ...[-1, 1].map((s) => strand([[s * 0.14, 0.194, 0.219], [s * 0.155, 0.28, 0.045],
+      [s * 0.119, 0.248, -0.178], [s * 0.067, 0.081, -0.304]], 0.083, 0.046)),
+    strand([[0, 0.12, -0.276], [-0.017, 0.041, -0.347], [-0.054, -0.082, -0.398], [-0.094, -0.201, -0.422]], 0.09, 0.07),
+    strand([[-0.16, 0.211, 0.196], [-0.235, 0.135, 0.214], [-0.263, 0.025, 0.156]], 0.05, 0.035),
+  ],
+  shoulder: () => [
+    scalp((a) => 1.17 + 1.42 * (1 - Math.cos(a)) / 2, 1.05),
+    ...[-1, 1].flatMap((s) => [
+      strand([[s * 0.115, 0.254, 0.139], [s * 0.257, 0.126, 0.147],
+        [s * 0.295, -0.061, 0.108], [s * 0.223, -0.3, 0.097]], 0.092, 0.065),
+      strand([[s * 0.164, 0.222, -0.125], [s * 0.235, 0.037, -0.237],
+        [s * 0.246, -0.167, -0.233], [s * 0.183, -0.358, -0.206]], 0.112, 0.085),
+    ]),
+    strand([[0, 0.223, -0.193], [-0.024, -0.065, -0.284], [0.023, -0.262, -0.277],
+      [-0.028, -0.366, -0.238]], 0.174, 0.076),
+  ],
+};
+
+export function makeChibiHair(style, color) {
+  if (!geometryByStyle.has(style)) {
+    const parts = BUILD[style]();
+    const geometry = mergeGeometries(parts);
+    for (const part of parts) part.dispose();
+    geometry.userData.shared = true;
+    geometryByStyle.set(style, geometry);
+  }
+  if (!materialByColor.has(color)) {
+    const material = new THREE.MeshStandardMaterial({ color: HAIR_COLORS[color].hex, roughness: 0.84 });
+    material.userData.shared = true;
+    materialByColor.set(color, material);
+  }
+  const hair = new THREE.Mesh(geometryByStyle.get(style), materialByColor.get(color));
+  hair.castShadow = true;
+  return hair;
+}
