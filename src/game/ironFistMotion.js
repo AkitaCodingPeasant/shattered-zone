@@ -1,7 +1,9 @@
+import { RUNES } from '../data/runes.js';
+
 const zero = [0, 0, 0];
 const ready = {
   l: zero, r: zero, lTurn: zero, rTurn: zero, body: zero, torso: zero,
-  frontFoot: zero, backFoot: zero,
+  frontFoot: zero, backFoot: zero, head: zero,
 };
 
 export const IRON_FIST_ATTACKS = [
@@ -46,18 +48,60 @@ export const IRON_FIST_ATTACKS = [
   },
 ];
 
+const ATTACK_RATE = { punch: 2, slam: 4, leap: 2 };
+const leapImpact = IRON_FIST_ATTACKS[2].hitAt;
+const leapWindup = leapImpact - RUNES.quake.air;
+export const IRON_FIST_TAKEOFF = leapWindup / ATTACK_RATE.leap;
+const leapLanding = IRON_FIST_TAKEOFF + RUNES.quake.air;
+export const IRON_FIST_STUN_DURATION = 1.3;
+const wallStun = {
+  front: 0,
+  frames: [
+    [0, ready],
+    [0.12, { l: [-0.12, 0.06, -0.13], r: [0.11, 0.08, -0.17], lTurn: [-0.32, 0, 0.25], rTurn: [-0.31, 0, -0.27],
+      body: [0, -0.065, -0.15], torso: [-0.44, 0.12, 0.12], head: [-0.19, 0.12, 0.16],
+      frontFoot: [-0.072, 0.047, 0.08], backFoot: [0.115, 0, -0.21] }],
+    [0.34, { l: [0.205, 0.27, 0.007], r: [0.085, -0.21, -0.08], lTurn: [-0.66, 0.24, 0.4],
+      body: [-0.078, -0.16, -0.035], torso: [0.24, -0.11, 0.22], head: [0.23, -0.26, -0.2],
+      frontFoot: [-0.09, 0, 0.14], backFoot: [0.13, 0, -0.2] }],
+    [0.72, { l: [0.16, 0.24, 0.03], r: [0.059, -0.27, -0.05], lTurn: [-0.47, 0.29, 0.28],
+      body: [0.055, -0.18, -0.07], torso: [0.28, 0.1, -0.16], head: [0.31, 0.3, 0.21],
+      frontFoot: [-0.09, 0, 0.14], backFoot: [0.13, 0, -0.2] }],
+    [1.07, { l: [0.055, 0.09, -0.02], r: [0.03, -0.12, -0.06],
+      body: [0.022, -0.071, -0.04], torso: [0.12, -0.025, 0.047], head: [0.085, -0.11, -0.085],
+      frontFoot: [-0.056, 0, 0.07], backFoot: [0.065, 0.035, -0.086] }],
+    [IRON_FIST_STUN_DURATION, ready],
+  ],
+};
+
+export function ironFistStunMotionAt(elapsed) {
+  return ironFistFrame(wallStun, elapsed);
+}
+
+const previewMoves = IRON_FIST_ATTACKS.map((clip, index) => {
+  const kind = index === 2 ? 'leap' : 'punch';
+  const airborne = kind === 'leap' ? RUNES.quake.air : 0;
+  return { clip, kind, duration: (clip.frames.at(-1)[0] - airborne) / ATTACK_RATE[kind] + airborne };
+});
+
+/** 縮短跳躍的蓄力和收招，滯空時間沿用玩家震地擊。 */
+export function ironFistAttackTime(kind, elapsed) {
+  if (kind !== 'leap' || elapsed < IRON_FIST_TAKEOFF) return elapsed * ATTACK_RATE[kind];
+  if (elapsed < leapLanding) return leapWindup + elapsed - IRON_FIST_TAKEOFF;
+  return leapImpact + (elapsed - leapLanding) * ATTACK_RATE.leap;
+}
+
 /** 直接從預覽時間取樣，單招、完整連段和定格使用同一組姿勢。 */
 export function ironFistMotionAt(time, selected = -1) {
-  const moves = selected < 0 ? IRON_FIST_ATTACKS : [IRON_FIST_ATTACKS[selected]];
-  const duration = moves.reduce((sum, { frames }) => sum + frames.at(-1)[0], 0);
+  const moves = selected < 0 ? previewMoves : previewMoves.slice(selected, selected + 1);
+  const duration = moves.reduce((sum, move) => sum + move.duration, 0);
   let elapsed = time % (duration + 0.56);
-  for (const { frames, front } of moves) {
-    const end = frames.at(-1)[0];
-    if (elapsed >= end) {
-      elapsed -= end;
+  for (const move of moves) {
+    if (elapsed >= move.duration) {
+      elapsed -= move.duration;
       continue;
     }
-    return ironFistFrame({ frames, front }, elapsed);
+    return ironFistFrame(move.clip, ironFistAttackTime(move.kind, elapsed));
   }
   return null;
 }

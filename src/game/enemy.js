@@ -649,7 +649,7 @@ export class Enemy {
 
     this.poseBody(dt, pose, attackMotion, !!(stepX || stepZ));
     if (rolling) u.inner.rotation.x = roll;
-    else if (this.staggerT > 0) u.inner.rotation.x = -0.28;
+    else if (this.staggerT > 0 && !attackMotion) u.inner.rotation.x = -0.28;
     this.telegraphs?.forEach((shape, index) => {
       shape.visible = pose?.phase === 'windup' && pose.step === index;
       if (shape.visible) shape.material.opacity = 0.15 + 0.35 * pose.k;

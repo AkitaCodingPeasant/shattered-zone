@@ -212,7 +212,10 @@ export function makeBossModel(id) {
 }
 
 export function poseIronFists(char, st) {
-  const { hands, gait } = char.userData;
+  const { hands, gait, head } = char.userData;
+  const motion = st.attackMotion;
+  if (motion) head.rotation.set(...motion.head);
+  else head.rotation.set(0, 0, 0);
   if (st.moving) {
     const stride = Math.cos(gait.phase);
     const run = st.running;
@@ -232,7 +235,6 @@ export function poseIronFists(char, st) {
     l.position.set(-0.36, y(0.83) - bob, 0.28);
     l.rotation.set(-0.23, 0.22, 0.11);
   }
-  const motion = st.attackMotion;
   if (motion) {
     for (const side of ['l', 'r']) {
       const hand = hands[side];

@@ -10,7 +10,7 @@ import { makeChibi, setChibiArmor, setChibiHair, setChibiWeapon, poseChibi, pose
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists } from '../game/bossModels.js';
-import { IRON_FIST_ATTACKS, ironFistMotionAt } from '../game/ironFistMotion.js';
+import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -475,7 +475,12 @@ function frame(now) {
     const st = ui.action === 'attack' && a.attackShapes.length
       ? { time: t, moving: 0, attackMotion: attack?.motion }
       : stateFor(a, t, dt);
-    if (a.boss === 'ironFist') st.attackMotion = ironMotion;
+    if (a.boss === 'ironFist') {
+      if (ui.action === 'heal') {
+        st.heal = null;
+        st.attackMotion = ironFistStunMotionAt((ui.fixedTime ?? meleeTime) % (IRON_FIST_STUN_DURATION + 0.55));
+      } else st.attackMotion = ironMotion;
+    }
     const moveSpeed = st.moving * (st.running ? 4.4 : 3);
     const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
     // 翻滾：0.45 秒往前翻一圈
@@ -500,7 +505,8 @@ function frame(now) {
   }
   controls.update();
   renderer.render(scene, camera);
-  $('hint').textContent = `${MODES[ui.mode]} · ${ACTIONS[ui.action]} · 角色 ${actors.length}`;
+  const actionLabel = ui.mode === 'boss' && ui.action === 'heal' ? '治療／鐵拳暈眩' : ACTIONS[ui.action];
+  $('hint').textContent = `${MODES[ui.mode]} · ${actionLabel} · 角色 ${actors.length}`;
   requestAnimationFrame(frame);
 }
 

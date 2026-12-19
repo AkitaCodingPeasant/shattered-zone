@@ -223,7 +223,7 @@ export class RuneBracelet {
     const drawY = advanceQuakeLeap(this.raid.world, this.owner, L, dt);
     if (drawY == null) {
       this.leap = null;
-      this.raid.quakeLand(this.owner, this.owner.pos, L.def);
+      this.raid.groundImpact(this.owner, this.owner.pos, L.def);
     }
     return drawY;
   }

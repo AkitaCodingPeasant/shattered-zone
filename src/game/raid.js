@@ -706,10 +706,10 @@ export class Raid {
   }
 
   /**
-   * 震地擊落地：半徑內、同一高度（高低差不超過 1 層）的對手受傷並往外擊退。
-   * 掩體擋不住、沒有爆擊；傷害由中心往邊緣遞減。
+   * 砸地攻擊：同一高度的對手受傷並向外擊退，傷害隨距離在中心值與邊緣值間變化。
+   * 玩家震地擊使用法術傷害，鐵拳的物理砸擊由 def 提供穿甲與遮蔽物規則。
    */
-  quakeLand(attacker, pos, def) {
+  groundImpact(attacker, pos, def) {
     const isPlayer = attacker === this.player;
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
@@ -719,7 +719,7 @@ export class Raid {
       if (d > def.radius + t.radius || this.world.bigGap(pos.y, t.pos.y)) continue;
       if (def.blockWalls && !this.world.hasLOS(pos.x, pos.z, t.pos.x, t.pos.z, pos.y)) continue;
       const k = Math.min(1, d / def.radius);
-      this.applyDamage(t, def.dmgCenter + (def.dmgEdge - def.dmgCenter) * k, attacker, { kind: 'magic' });
+      this.applyDamage(t, def.dmgCenter + (def.dmgEdge - def.dmgCenter) * k, attacker, { kind: def.kind ?? 'magic', pen: def.pen });
       const kx = d > 0.05 ? dx : Math.sin(attacker.yaw), kz = d > 0.05 ? dz : Math.cos(attacker.yaw);
       if (t !== this.player) {
         if (!t.dead) { addKnock(t, kx, kz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
