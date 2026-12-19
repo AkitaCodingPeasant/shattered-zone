@@ -9,8 +9,8 @@ import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, mak
 import { makeChibi, setChibiArmor, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
-import { BOSSES, makeBossPreview, poseIronFists } from './bosses.js';
-import { IRON_FIST_ATTACKS, ironFistMotionAt } from './ironFistMotion.js';
+import { BOSSES, makeBossModel, poseIronFists } from '../game/bossModels.js';
+import { IRON_FIST_ATTACKS, ironFistMotionAt } from '../game/ironFistMotion.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -124,7 +124,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, old = false, see
   const f = factionOf(faction);
   let mesh;
   if (boss) {
-    mesh = makeBossPreview(boss);
+    mesh = makeBossModel(boss);
     weaponId = BOSSES[boss].weaponId;
   } else if (old) {
     mesh = makeCharacter(f.color, faction === 'player' ? 'player' : 'swordsman');

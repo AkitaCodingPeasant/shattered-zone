@@ -14,6 +14,7 @@
     <canvas id="minimap"></canvas>
     <div id="timer">10:00</div>
     <div id="extracts"></div>
+    <div id="boss-test-status" class="hidden"></div>
     <div id="msgs"></div>
     <div id="prompt" class="hidden">
       <div id="prompt-text"></div>
@@ -84,6 +85,23 @@
         <li>撤離成功：保留所有戰利品 · 陣亡：身上一切歸零</li>
       </ul>
       <button id="btn-start" class="primary">開始</button>
+      <button id="btn-boss-sim">Boss 戰模擬器</button>
+    </div>
+  </div>
+
+  <div id="boss-sim" class="screen hidden">
+    <div class="card">
+      <h2>鐵拳 Boss 戰模擬器</h2>
+      <label for="boss-sim-site">刷新點</label>
+      <select id="boss-sim-site"></select>
+      <label for="boss-sim-loadout">玩家套裝</label>
+      <select id="boss-sim-loadout"></select>
+      <label><input id="boss-sim-witch" type="checkbox"> 附近獵巫者雜兵</label>
+      <label><input id="boss-sim-hostile" type="checkbox"> 與鐵拳敵對的黑商與劫掠民</label>
+      <p class="dim small">玩家會在鐵拳的刷新點附近出現。測試使用獨立的裝備和戰績。</p>
+      <p id="boss-sim-error" class="hidden" role="alert"></p>
+      <button id="boss-sim-start" class="primary">開始模擬</button>
+      <button id="boss-sim-back">回到主選單</button>
     </div>
   </div>
 

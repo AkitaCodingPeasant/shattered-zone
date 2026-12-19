@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHIBI_CENTER_Y, makeChibi, setChibiWeapon } from '../game/chibi.js';
+import { CHIBI_CENTER_Y, makeChibi, setChibiWeapon } from './chibi.js';
 
 export const BOSSES = {
   josh: { name: '賞金獵人賈許', weaponId: 'repeater', color: '#f1c498' },
@@ -22,6 +22,8 @@ runeBlue.emissive.setHex(0x228aff);
 runeBlue.emissiveIntensity = 0.7;
 
 function mesh(geometry, mat, x, height, z) {
+  geometry.userData.shared = true;
+  mat.userData.shared = true;
   const part = new THREE.Mesh(geometry, mat);
   part.position.set(x, height, z);
   part.castShadow = true;
@@ -180,7 +182,7 @@ function ironGauntlet() {
 
 // 重建預覽時複製造型，讓幾何和材質在同一頁共用。
 let joshParts, ironParts;
-export function makeBossPreview(id) {
+export function makeBossModel(id) {
   if (id === 'josh') {
     joshParts ??= { armor: joshArmor(), repeater: joshRepeater() };
     const char = makeChibi({ tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });

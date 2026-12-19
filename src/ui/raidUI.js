@@ -41,7 +41,7 @@ function setMarkup(el, html) {
 export class RaidUI {
   constructor() {
     this.el = {
-      hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'),
+      hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
       prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
@@ -106,6 +106,8 @@ export class RaidUI {
 
   bind(raid) {
     this.raid = raid;
+    this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
+    if (raid.bossTest) this.el.bossStatus.textContent = `鐵拳 ${raid.boss.hp} / ${raid.boss.maxHp}`;
     this.msgList = [];
     this.el.msgs.innerHTML = '';
     this.el.hud.classList.remove('hidden');
@@ -230,6 +232,11 @@ export class RaidUI {
     const t = Math.max(0, Math.ceil(r.time));
     el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     el.timer.classList.toggle('danger', t <= 60);
+    if (r.bossTest) {
+      const b = r.boss;
+      const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.state === 'search' ? '返回刷新點' : b.state === 'patrol' ? '巡邏' : '交戰';
+      el.bossStatus.textContent = `鐵拳 ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} · ${detail}`;
+    }
 
     // 撤離點方向（畫面上方 = -Z）
     setMarkup(el.extracts, r.extracts.map((ex) => {

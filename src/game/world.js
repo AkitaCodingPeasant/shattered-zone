@@ -99,16 +99,20 @@ export class World {
   bigGap(ha, hb) { return Math.abs(ha - hb) >= (GAP_LEVELS - 0.25) * LEVEL_H; }
 
   /** 移動並與實心格、崖邊做圓形碰撞；y 會貼齊地面 */
-  move(pos, dx, dz, r) {
+  move(pos, dx, dz, r, stopOnBlock = false) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / MAX_STEP));
+    let blocked = false;
     for (let k = 0; k < n; k++) {
       const ref = this.cellIndex(pos.x, pos.z);
       pos.x += dx / n;
       pos.z += dz / n;
-      this.collide(pos, r, ref);
-      this.collide(pos, r, ref);
+      const first = this.collide(pos, r, ref);
+      const second = this.collide(pos, r, ref);
+      blocked ||= first || second;
+      if (stopOnBlock && blocked) break;
     }
     pos.y = this.heightAt(pos.x, pos.z);
+    return blocked;
   }
 
   /**
@@ -129,6 +133,7 @@ export class World {
 
   /** ref：移動前所在的格子。走不過去的格子（兩層以上的崖邊、階梯側面）跟牆一樣擋住 */
   collide(pos, r, ref = this.cellIndex(pos.x, pos.z)) {
+    let blocked = false;
     const [cx, cz] = this.toCell(pos.x, pos.z);
     const cur = this.inBounds(cx, cz) ? cz * this.W + cx : -1;
     const base = cur >= 0 && !this._blocked(ref, cur, pos) ? cur : ref;
@@ -143,6 +148,7 @@ export class World {
         const ddx = pos.x - px, ddz = pos.z - pz;
         const d2 = ddx * ddx + ddz * ddz;
         if (d2 >= r * r) continue;
+        blocked = true;
         if (d2 > 1e-8) {
           const d = Math.sqrt(d2);
           const push = (r - d) / d;
@@ -157,6 +163,7 @@ export class World {
         }
       }
     }
+    return blocked;
   }
 
   /** DDA 格子射線：回傳碰到第一個被阻擋格子的距離（dx,dz 需正規化） */

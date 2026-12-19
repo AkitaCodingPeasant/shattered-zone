@@ -6,7 +6,7 @@ const ready = {
 
 export const IRON_FIST_ATTACKS = [
   {
-    name: '左直拳', front: 0,
+    name: '左直拳', front: 0, hitAt: 0.26,
     frames: [
       [0, ready],
       [0.18, { l: [-0.046, 0.035, -0.13], r: [-0.025, 0.05, 0.035], torso: [-0.04, 0.24, 0.08],
@@ -19,7 +19,7 @@ export const IRON_FIST_ATTACKS = [
     ],
   },
   {
-    name: '右重拳', front: 1,
+    name: '右重拳', front: 1, hitAt: 0.42,
     frames: [
       [0, ready],
       [0.31, { r: [0.145, 0.12, -0.21], rTurn: [-0.28, 0.54, 0.25], l: [0.11, 0.03, 0.06],
@@ -32,7 +32,7 @@ export const IRON_FIST_ATTACKS = [
     ],
   },
   {
-    name: '雙拳下砸', front: 0,
+    name: '雙拳下砸', front: 0, hitAt: 0.59,
     frames: [
       [0, ready],
       [0.45, { l: [-0.054, 0.56, 0.03], r: [0.052, 0.62, 0.044], lTurn: [-1.25, 0.03, -0.18], rTurn: [-1.25, -0.03, 0.18],
@@ -57,16 +57,21 @@ export function ironFistMotionAt(time, selected = -1) {
       elapsed -= end;
       continue;
     }
-    const index = frames.findIndex(([t]) => t > elapsed);
-    const [start, from] = frames[index - 1], [stop, to] = frames[index];
-    const k = (elapsed - start) / (stop - start);
-    const blend = index === 2 ? k * k : k * k * (3 - 2 * k);
-    const motion = { front, grip: zero, blade: zero };
-    for (const [part, rest] of Object.entries(ready)) {
-      const a = from[part] ?? rest, b = to[part] ?? rest;
-      motion[part] = a.map((value, axis) => value + (b[axis] - value) * blend);
-    }
-    return motion;
+    return ironFistFrame({ frames, front }, elapsed);
   }
   return null;
+}
+
+export function ironFistFrame({ frames, front }, elapsed) {
+  const index = frames.findIndex(([t]) => t > elapsed);
+  if (index < 1) return null;
+  const [start, from] = frames[index - 1], [stop, to] = frames[index];
+  const k = (elapsed - start) / (stop - start);
+  const blend = index === 2 ? k * k : k * k * (3 - 2 * k);
+  const motion = { front, grip: zero, blade: zero };
+  for (const [part, rest] of Object.entries(ready)) {
+    const a = from[part] ?? rest, b = to[part] ?? rest;
+    motion[part] = a.map((value, axis) => value + (b[axis] - value) * blend);
+  }
+  return motion;
 }

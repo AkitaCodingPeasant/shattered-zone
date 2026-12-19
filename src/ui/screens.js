@@ -13,7 +13,7 @@ import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['menu', 'stash', 'result', 'pause'];
+const SCREENS = ['menu', 'boss-sim', 'stash', 'result', 'pause'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 
@@ -381,7 +381,18 @@ export class StashScreen {
   }
 }
 
-export function renderResult(res) {
+export function renderResult(res, bossTest = false) {
+  $('btn-result-ok').textContent = bossTest ? '回到模擬設定' : '回到倉庫';
+  if (bossTest) {
+    const down = res.outcome === 'bossDown';
+    $('result-title').textContent = down
+      ? (res.bossDefeatedByPlayer ? '你擊敗了鐵拳' : '鐵拳已被其他陣營擊敗')
+      : (res.outcome === 'mia' ? '模擬時間到' : '模擬結束');
+    $('result-title').className = down ? 'ok' : 'fail';
+    $('result-body').innerHTML = `<div class="row"><span>測試時間</span><b>${Math.round(res.elapsed)} 秒</b></div>
+      <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>`;
+    return;
+  }
   const ok = res.outcome === 'extracted';
   const title = ok ? '撤離成功' : res.outcome === 'mia' ? '行動失敗：時間耗盡' : '行動失敗：陣亡';
   $('result-title').textContent = title;

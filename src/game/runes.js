@@ -12,6 +12,24 @@ const AIM_COLOR = 0xffb347;
 const BAD_COLOR = 0xff5a4a;
 const WALL_PREVIEW = 5; // 石壁預覽最多幾格
 
+export function startQuakeLeap(world, from, to, def) {
+  return { def, t: 0, fx: from.x, fz: from.z, fy: from.y, tx: to.x, tz: to.z, ty: world.heightAt(to.x, to.z) };
+}
+
+/** 推進跳躍，回傳顯示高度；落地時回傳 null。 */
+export function advanceQuakeLeap(world, owner, leap, dt) {
+  leap.t += dt;
+  const k = Math.min(1, leap.t / leap.def.air);
+  const p = owner.pos;
+  p.set(THREE.MathUtils.lerp(leap.fx, leap.tx, k), THREE.MathUtils.lerp(leap.fy, leap.ty, k), THREE.MathUtils.lerp(leap.fz, leap.tz, k));
+  if (k < 1) return p.y + leap.def.arc * 4 * k * (1 - k);
+  p.y = world.heightAt(p.x, p.z);
+  world.collide(p, owner.radius);
+  world.collide(p, owner.radius);
+  p.y = world.heightAt(p.x, p.z);
+  return null;
+}
+
 function makeMarkers() {
   const group = new THREE.Group();
   const mat = (opacity) => new THREE.MeshBasicMaterial({
@@ -180,11 +198,7 @@ export class RuneBracelet {
     const to = this.target || { x: o.x, z: o.z };
     switch (def.type) {
       case 'leap':
-        this.leap = {
-          def, t: 0,
-          fx: o.x, fz: o.z, fy: o.y,
-          tx: to.x, tz: to.z, ty: w.heightAt(to.x, to.z),
-        };
+        this.leap = startQuakeLeap(w, o, to, def);
         break;
       case 'blink':
         this.raid.blink(this.owner, to, def);
@@ -206,21 +220,10 @@ export class RuneBracelet {
     for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     const L = this.leap;
     if (!L) return null;
-    L.t += dt;
-    const k = Math.min(1, L.t / L.def.air);
-    const p = this.owner.pos, w = this.raid.world;
-    p.x = L.fx + (L.tx - L.fx) * k;
-    p.z = L.fz + (L.tz - L.fz) * k;
-    p.y = L.fy + (L.ty - L.fy) * k;
-    const drawY = p.y + L.def.arc * 4 * k * (1 - k);
-    if (k >= 1) {
+    const drawY = advanceQuakeLeap(this.raid.world, this.owner, L, dt);
+    if (drawY == null) {
       this.leap = null;
-      p.y = w.heightAt(p.x, p.z);
-      w.collide(p, this.owner.radius);
-      w.collide(p, this.owner.radius);
-      p.y = w.heightAt(p.x, p.z);
-      this.raid.quakeLand(this.owner, p, L.def);
-      return null;
+      this.raid.quakeLand(this.owner, this.owner.pos, L.def);
     }
     return drawY;
   }

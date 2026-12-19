@@ -109,10 +109,10 @@ function rollArmor(typeId, faction) {
 }
 
 export class Enemy {
-  constructor(raid, typeId, pos, faction = 'raider') {
+  constructor(raid, typeId, pos, faction = 'raider', profile = ENEMY_TYPES[typeId]) {
     this.raid = raid;
     this.typeId = typeId;
-    this.t = ENEMY_TYPES[typeId];
+    this.t = profile;
     this.faction = faction;
     this.f = FACTIONS[faction];
     this.name = `${this.f.name}・${this.t.name}`;
@@ -145,24 +145,22 @@ export class Enemy {
     this.staggerT = 0;
     this.kbX = this.kbZ = 0;
 
-    this.weapon = new Weapon(rollWeapon(this.t.weapon, this.t.mods));
+    this.weapon = this.t.weapon ? new Weapon(rollWeapon(this.t.weapon, this.t.mods)) : null;
     // 穿甲彈：這一類裡穿甲最高的
     if (this.t.ap && this.weapon.def.ammo && Math.random() < this.t.ap) {
       const group = AMMO_GROUPS[this.weapon.def.ammo];
       this.weapon.ammoId = group.reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
     }
-    this.armor = rollArmor(typeId, faction);
+    this.armor = this.t.armor ? this.t.armor.map((id) => makeItem(id)) : rollArmor(typeId, faction);
     this.moveMul = armorMove(this.armor);
     // 視野：兵種的基礎視野 + 武器瞄具的加成（瞄準視野比原本武器多出來的部分）+ 頭盔（巨盔會遮視線）
-    this.view = this.t.view + Math.max(0, this.weapon.def.aimView - ITEMS[this.t.weapon].weapon.aimView) + armorView(this.armor);
+    this.view = this.t.view + (this.weapon ? Math.max(0, this.weapon.def.aimView - ITEMS[this.t.weapon].weapon.aimView) : 0) + armorView(this.armor);
     this.status = new StatusEffects(this);
-    this.isMelee = this.weapon.kind === 'melee';
+    this.isMelee = !this.weapon || this.weapon.kind === 'melee';
     // 敵人冷卻 ×2（維持原本的難度）
     this.skill = this.t.skill ? new Skill(this.t.skill, 2) : null;
 
-    this.mesh = makeChibi({ tunic: this.f.color, faction, captain: typeId === 'captain' });
-    setChibiArmor(this.mesh, this.armor);
-    setChibiWeapon(this.mesh, this.t.weapon);
+    this.mesh = this.makeModel();
     this.aimAnim = 0;    // 舉槍程度（動畫用）
     this.recoilAnim = 0; // 開火後座（動畫用）
     this.animT0 = Math.random() * 10; // 呼吸擺動錯開
@@ -175,17 +173,24 @@ export class Enemy {
     this.statusMark = makeStatusMark();
     this.mesh.add(this.statusMark);
     // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線
-    if (this.isMelee) {
+    if (this.weapon && this.isMelee) {
       this.telegraphs = this.weapon.def.combo.map((step) => {
         const shape = makeMeleeShape(step, 0xff2020, 0.3);
         shape.visible = false;
         this.mesh.add(shape);
         return shape;
       });
-    } else {
+    } else if (this.weapon) {
       this.aimLine = makeAimLine();
       this.mesh.add(this.aimLine);
     }
+  }
+
+  makeModel() {
+    const mesh = makeChibi({ tunic: this.f.color, faction: this.faction, captain: this.typeId === 'captain' });
+    setChibiArmor(mesh, this.armor);
+    setChibiWeapon(mesh, this.t.weapon);
+    return mesh;
   }
 
   get invuln() { return !!(this.skill && this.skill.invuln); }
@@ -240,8 +245,8 @@ export class Enemy {
     if (this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > DORMANT_RANGE) return;
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;
-    if (w.update(dt) === 'reloaded') w.mag = w.def.mag;
-    if (w.usesMag && w.mag <= 0 && !w.reloading) w.startReload(1.2);
+    if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
+    if (w?.usesMag && w.mag <= 0 && !w.reloading) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
     stepKnock(this, this.raid.world, dt);
 
@@ -378,8 +383,10 @@ export class Enemy {
   stagger(time) {
     if (this.dead) return;
     this.staggerT = Math.max(this.staggerT, time * (this.t.poise ?? 1));
-    this.weapon.melee = null;
-    this.weapon.burstLeft = 0;
+    if (this.weapon) {
+      this.weapon.melee = null;
+      this.weapon.burstLeft = 0;
+    }
     this.aimT = null;
     this.path = [];
   }
@@ -403,7 +410,7 @@ export class Enemy {
     if (!this.sees || !this.target || this.target === attacker) {
       this.target = attacker;
       this.lastKnown.copy(attacker.pos);
-      if (!this.weapon.melee && this.aimT == null) this.yaw = this.yawTo(this.lastKnown);
+      if (this.weapon && !this.weapon.melee && this.aimT == null) this.yaw = this.yawTo(this.lastKnown);
     }
     this.enterCombat();
   }
@@ -620,14 +627,14 @@ export class Enemy {
 
   syncMesh(dt, stepX, stepZ) {
     const u = this.mesh.userData;
-    this.mesh.position.set(this.pos.x, drawHeight(this, dt), this.pos.z);
+    this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
     this.mesh.rotation.y = sk && sk.moving ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
     const roll = rolling ? sk.progress * Math.PI * 2 : 0;
-    const pose = this.weapon.meleePose(this.t.windupMul);
-    const attackMotion = meleeMotion(pose);
+    const pose = this.weapon?.meleePose(this.t.windupMul);
+    const attackMotion = this.attackMotion(pose);
     if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
@@ -649,6 +656,8 @@ export class Enemy {
     });
     if (this.aimLine) this.updateAimLine();
   }
+
+  attackMotion(pose) { return meleeMotion(pose); }
 
   /** 雙手、武器和軀幹的動作。 */
   poseBody(dt, pose, attackMotion, moving) {
@@ -704,7 +713,7 @@ export class Enemy {
     this.clip.outline(false);
     this.clip.set(false);
     this.aimT = null;
-    this.weapon.cancel();
+    this.weapon?.cancel();
     this.indicator.userData.set(null);
     this.status.clear();
     this.statusMark.visible = false;
