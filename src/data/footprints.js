@@ -9,19 +9,19 @@ import { TERRAIN } from './terrain.js';
  */
 export const FOOTPRINTS = {
   tree: ['x'],
-  stall: ['oo', '##'],         // 北側只有遮棚的柱子，南側是櫃台
+  stall: ['##', '##'],
   wagon: ['##', '##'],
-  fountain: ['oo', 'oo'],
+  fountain: ['##', '##'],
   monument: ['##', '##'],
-  stack: ['##', '##'],
+  stack: ['xx', 'xx'],
   banner: ['..', '..'],
   lamp: ['..', '..'],
   bollard: ['..', '..'],
   // 箱子
-  crate: ['##'],
-  medical: ['#'],
-  weapon: ['##'],
-  safe: ['#'],
+  crate: ['xx'],
+  medical: ['x'],
+  weapon: ['xx'],
+  safe: ['x'],
 };
 
 /**
