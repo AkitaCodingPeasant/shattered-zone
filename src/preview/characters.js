@@ -5,8 +5,9 @@ import { ITEMS, makeItem, WEAPON_IDS } from '../data/items.js';
 import { ARMOR } from '../data/armor.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
-import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon } from '../game/models.js';
+import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+import { LONGSWORD_ATTACKS, longswordAt } from './longsword.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -33,6 +34,8 @@ const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', com
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+let longswordStep = -1;
+let longswordTime = 0;
 
 // ---------- 場景（燈光與遊戲相同） ----------
 const view = $('view');
@@ -130,10 +133,23 @@ function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
-  return { mesh, old, weapon: w, weaponId, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  const attackShapes = weaponId === 'longsword' && !old ? LONGSWORD_ATTACKS.map((attack) => {
+    const shape = makeMeleeShape(attack, 0xffca60, 0);
+    shape.visible = false;
+    shape.raycast = () => {};
+    mesh.add(shape);
+    return shape;
+  }) : [];
+  return { mesh, old, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function clearLayout() {
+  for (const a of actors) {
+    for (const shape of a.attackShapes) {
+      shape.geometry.dispose();
+      shape.material.dispose();
+    }
+  }
   scene.remove(layoutGroup);
   layoutGroup = new THREE.Group();
   scene.add(layoutGroup);
@@ -190,6 +206,7 @@ function buildLayout() {
     layoutGroup.add(label('新版', -1.9, DZ * 1.2));
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
+  syncLongswordControls();
 }
 
 // ---------- 鏡頭 ----------
@@ -307,8 +324,18 @@ function buttons(el, map, key, after) {
   });
   refresh();
 }
+function syncLongswordControls() {
+  $('longsword-actions').hidden = ui.action !== 'attack' || !actors.some((a) => a.attackShapes.length);
+  longswordTime = 0;
+}
 buttons($('modes'), MODES, 'mode', () => { buildLayout(); camGame(); });
-buttons($('actions'), ACTIONS, 'action');
+buttons($('actions'), ACTIONS, 'action', syncLongswordControls);
+$('longsword-step').innerHTML = '<option value="-1">完整連段</option>' + LONGSWORD_ATTACKS.map((attack, index) =>
+  `<option value="${index}">${attack.name}</option>`).join('');
+$('longsword-step').onchange = (e) => {
+  longswordStep = +e.target.value;
+  longswordTime = 0;
+};
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
@@ -343,13 +370,17 @@ function frame(now) {
   last = now;
   time += dt;
   if (ui.fixedTime != null) time = ui.fixedTime;
+  else longswordTime += dt;
   if (ui.spin) { ui.yaw = ((ui.yaw + dt * 40 + 180) % 360) - 180; $('yaw').value = ui.yaw; }
   const yaw = (ui.yaw * Math.PI) / 180;
+  const attack = $('longsword-actions').hidden ? null : longswordAt(ui.fixedTime ?? longswordTime, longswordStep);
   for (const a of actors) {
-    const t = ui.fixedTime != null ? time : time + a.t0;
+    const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
     a.mesh.rotation.y = yaw;
-    const st = stateFor(a, t, dt);
+    const st = ui.action === 'attack' && a.attackShapes.length
+      ? { time: t, moving: 0, attackMotion: attack?.motion }
+      : stateFor(a, t, dt);
     const moveSpeed = st.moving * (st.running ? 4.4 : 3);
     const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
     // 翻滾：0.45 秒往前翻一圈
@@ -361,10 +392,14 @@ function frame(now) {
       if (roll) u.inner.rotation.x = roll;
       poseFeet(a.mesh, dt, stepX, stepZ, roll);
     } else {
-      poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime);
+      poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, st.attackMotion);
       poseChibi(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
+      a.attackShapes.forEach((shape, index) => {
+        shape.visible = index === attack?.index && attack.opacity > 0;
+        if (shape.visible) shape.material.opacity = attack.opacity;
+      });
     }
   }
   controls.update();

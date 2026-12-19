@@ -527,6 +527,7 @@ const _qId = new THREE.Quaternion();
  * 擺姿勢。state：
  *  time 秒（呼吸、走路擺手用）、moving 0～1、running 跑步姿勢、aimK 瞄準程度、recoil 0～1 開火後座
  *  bodyRecoil 身體後座強度（1 = 燧發長槍開火瞬間）
+ *  attackMotion 每個部位相對於待機姿勢的局部位移與轉角
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
  *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、cast 施放 0～1
@@ -538,6 +539,7 @@ export function poseChibi(char, st = {}) {
   const mv = st.moving ?? 0;
   const aimK = st.aimK ?? 0;
   const bodyRecoil = st.bodyRecoil ?? 0;
+  const attack = st.attackMotion;
   const run = st.running ? mv : 0;
   const stride = u.gait.phase;
   const bounce = Math.abs(Math.sin(stride));
@@ -555,7 +557,13 @@ export function poseChibi(char, st = {}) {
   const hands = { r: null, l: null }; // 覆寫：{ p: inner 座標, w 權重, onWeapon 轉向跟武器 }
   let lateHands = null;               // 需要 pivot 擺好之後才算得出來的手
 
-  if (st.melee) {
+  if (attack) {
+    pos.add(_v.fromArray(attack.grip));
+    const [pitch, yaw, roll] = attack.blade;
+    rx += pitch;
+    ry += yaw;
+    rz += roll;
+  } else if (st.melee) {
     const m = meleePivot(st.melee);
     pos.z += m.dz; ry += m.ry; rz += m.rz; twist = m.twist;
   } else if (st.reload != null && st.reload < 1) {
@@ -593,6 +601,10 @@ export function poseChibi(char, st = {}) {
   u.inner.position.y = CENTER_Y + (mv
     ? Math.abs(Math.sin(t * 9)) * 0.03 * (mv - run) + bounce * 0.085 * run
     : Math.sin(t * 2.2) * 0.006);
+  if (attack) {
+    u.inner.position.add(_v.fromArray(attack.body));
+    u.inner.rotation.set(...attack.torso);
+  }
 
   // 武器座標 → inner 座標
   const W = (p, out = new THREE.Vector3()) => out.set(...p).applyMatrix4(u.pivot.matrix);
@@ -867,7 +879,7 @@ const FOOT_X = 0.13;
 const FOOT_Y = Y(0.075);
 const FOOT_Z = 0.03;
 /** 與 models.js 的 poseFeet 相同：依這一幀的位移擺腳 */
-export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime = null) {
+export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime = null, attack = null) {
   const { feet, boots, gait } = char.userData;
   const distance = Math.hypot(dx, dz);
   const speed = dt > 0 ? distance / dt : 0;
@@ -889,6 +901,11 @@ export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime 
   const lift = -Math.sin(gait.phase) * Math.hypot(gait.x, gait.z) * 0.14;
   for (let i = 0; i < boots.length; i++) {
     const side = i === 0 ? -1 : 1;
+    if (attack) {
+      const [x, y, z] = i === attack.front ? attack.frontFoot : attack.backFoot;
+      boots[i].position.set(side * FOOT_X + x, FOOT_Y + y, FOOT_Z + z);
+      continue;
+    }
     boots[i].position.set(side * (FOOT_X + 0.03 * Math.abs(gait.x)) + 0.1 * swing * gait.x * side,
       FOOT_Y + Math.max(0, side * lift), FOOT_Z + side * 0.24 * swing * gait.z);
   }
