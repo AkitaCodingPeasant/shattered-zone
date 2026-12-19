@@ -11,7 +11,6 @@ const WALL_LOOK = [
 ];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
 const WATER_DROP = 0.6;    // 水面比岸低多少
-const DIR = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
 const PALETTE = {
   wood: 0x694d39, dark: 0x453833, plank: 0x957255, stone: 0x8c8580,
   stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367,
@@ -187,18 +186,6 @@ function buildGround(scene, map) {
         }
       }
     }
-  }
-  const mainGate = map.gates.filter((gate) => gate.armory && gate.side === 'n').sort((a, b) => a.y - b.y)[0];
-  if (mainGate) {
-    const gateU = (mainGate.x + mainGate.width / 2) * step;
-    const gateV = mainGate.y * step - 3 * PX_PER_M; // 門外 3 公尺
-    ctx.fillStyle = 'rgba(54,66,77,0.68)';
-    ctx.fillRect(gateU - 15, gateV - 11, 30, 20);
-    ctx.fillRect(gateU - 10, gateV + 9, 20, 4);
-    ctx.fillStyle = 'rgba(189,155,104,0.90)';
-    ctx.fillRect(gateU - 12, gateV - 8, 24, 2);
-    ctx.fillRect(gateU - 1, gateV - 5, 3, 16);
-    ctx.fillRect(gateU - 6, gateV + 5, 13, 2);
   }
   // 燈下的暖光烘在共用地面貼圖，光源數量不隨區域增加。
   for (const p of map.props) {
@@ -649,28 +636,6 @@ function addScenery(scene, map) {
       if (kind === 'stall' && color === 'teal' && turn !== 0) ink = PALETTE.red;
       add(shape, ink, cx * CELL + dx * cos + dz * sin, ground + height,
         cz * CELL + dz * cos - dx * sin, w, h, d, yaw, pitch, roll);
-    }
-  }
-
-  for (const gate of map.gates) {
-    const yaw = DIR[gate.side];
-    const horizontal = gate.side === 'n' || gate.side === 's';
-    const span = gate.width * CELL;
-    const x = (gate.x + (horizontal ? gate.width : 1) / 2) * CELL;
-    const z = (gate.y + (horizontal ? 1 : gate.width) / 2) * CELL;
-    const g = cellHeight(map, gate.x, gate.y);
-    add(BOX, gate.armory ? 0xc0b396 : PALETTE.stone, x, g + 0.012, z, span, 0.024, Math.min(0.86, CELL * 0.86), yaw);
-    for (const side of [-1, 1]) {
-      const offset = (span / 2 + (gate.armory ? 0.18 : 0.04)) * side;
-      const face = CELL / 2 - 0.08; // 牆的外緣
-      const px = x + offset * Math.cos(yaw) + Math.sin(yaw) * face;
-      const pz = z - offset * Math.sin(yaw) + Math.cos(yaw) * face;
-      if (gate.armory) {
-        add(BOX, PALETTE.stoneLight, px, g + 1.38, pz, 0.48, 2.76, 0.53, yaw);
-        add(BOX, PALETTE.stone, px, g + 2.82, pz, 0.64, 0.16, 0.68, yaw);
-      } else {
-        add(BOX, PALETTE.stoneLight, px, g + 1.10, pz, 0.24, 2.2, 0.30, yaw);
-      }
     }
   }
 

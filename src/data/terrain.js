@@ -154,7 +154,6 @@ export function parseTerrain(layoutText, heightText) {
   const t = { W, H, floor, wallType, wallStyle, solid, opaque, cover, bridge, ramp, rampDir, slope, corner, level, top, maxLevel, errors };
   t.passOrth = new Uint8Array(N * 4);
   updatePassability(t);
-  t.gates = findDoors(t, L);
   return t;
 }
 
@@ -298,44 +297,4 @@ export function passable(t, a, b) {
   }
   const d = dy < 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
   return t.passOrth[a * 4 + d] === 1;
-}
-
-const MAX_DOOR = Math.round(6 / CELL); // 門洞最長幾格（6 公尺）
-/**
- * 找門洞：兩端都是建築牆、長度不超過 6 公尺的地面段，兩側是通道。
- * 回傳 { x, y, side, width, armory }，side 為 'n'（橫向門）或 'w'（直向門）。
- */
-function findDoors(t, L) {
-  const { W, H } = t;
-  const isBuild = (x, y) => x >= 0 && y >= 0 && x < W && y < H && t.wallType[y * W + x] === WALL_TYPE.building;
-  const isOpen = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !t.solid[y * W + x];
-  const out = [];
-  for (const horizontal of [true, false]) {
-    const [A, B] = horizontal ? [H, W] : [W, H];
-    for (let a = 0; a < A; a++) {
-      let b = 0;
-      while (b < B) {
-        const at = (k) => (horizontal ? [k, a] : [a, k]);
-        if (!isOpen(...at(b)) || !isBuild(...at(b - 1))) { b++; continue; }
-        let e = b;
-        while (e < B && isOpen(...at(e))) e++;
-        const len = e - b;
-        if (len <= MAX_DOOR && isBuild(...at(e))) {
-          let through = true;
-          for (let k = b; k < e; k++) {
-            const [x, y] = at(k);
-            const n = horizontal ? [[x, y - 1], [x, y + 1]] : [[x - 1, y], [x + 1, y]];
-            if (!n.every(([nx, ny]) => isOpen(nx, ny))) through = false;
-          }
-          if (through) {
-            const [x, y] = at(b);
-            const [ex, ey] = at(b - 1);
-            out.push({ x, y, side: horizontal ? 'n' : 'w', width: len, armory: L[ey][ex] === 'A' });
-          }
-        }
-        b = e;
-      }
-    }
-  }
-  return out;
 }
