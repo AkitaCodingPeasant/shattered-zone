@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
-import { IRON_FIST_SPAWNS } from '../data/bossSpawns.js';
+import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS, rollLoot, makeItem, fitsSlot, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, invList, weaponModList, itemDropTarget } from '../core/slots.js';
 import { Inventory } from '../core/inventory.js';
@@ -11,6 +11,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { Enemy } from './enemy.js';
 import { IronFist } from './ironFist.js';
+import { Josh } from './josh.js';
 import { FACTIONS, FACTION_IDS } from './factions.js';
 import { Effects } from './effects.js';
 import { SoundCues } from './soundCues.js';
@@ -40,6 +41,7 @@ const FACTION_WEIGHTS = FACTION_IDS.map((id) => [id, FACTIONS[id].weight]);
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh };
 
 // 箭矢與弩矢（共用幾何與材質）
 const PROJ = {
@@ -130,7 +132,10 @@ export class Raid {
     this.vision = new Vision(renderer, this.world);
 
     // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
-    const bossSite = bossTest?.site ?? pick(IRON_FIST_SPAWNS.filter((s) => s.map === info.id));
+    const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
+      .map(([id, sites]) => [id, pick(sites.filter((s) => s.map === info.id))])
+      .filter(([, site]) => site);
+    const bossSite = bossTest?.site;
     const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
     // 撤離點離出生點 120 公尺以上
     const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > 120);
@@ -155,7 +160,7 @@ export class Raid {
     this.enemies = [];
     // 敵人離出生點 40 公尺以上
     const pts = bossTest ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
-      (!bossSite || Math.hypot(s[0] - bossSite.boss[0], s[1] - bossSite.boss[1]) * CELL > 9)));
+      bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
     const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
     for (const [x, y, fixed] of anchors) {
       if (this.enemies.length >= ENEMY_COUNT) break;
@@ -171,20 +176,24 @@ export class Raid {
         scene.add(e.mesh);
       }
     }
-    if (bossSite) {
-      this.boss = new IronFist(this, this.world.cellCenter(...bossSite.boss));
-      scene.add(this.boss.mesh);
-      this.enemies.push(this.boss);
+    this.bosses = [];
+    for (const [id, site] of bossSites) {
+      const Boss = BOSS_TYPES[id];
+      const boss = new Boss(this, this.world.cellCenter(...site.boss));
+      scene.add(boss.mesh);
+      this.enemies.push(boss);
+      this.bosses.push(boss);
+      this.boss ??= boss;
       if (bossTest) {
-        this.boss.yaw = this.boss.yawTo(this.player.pos);
-        for (const spawn of bossSite.enemies) {
-          if (!(spawn.faction === 'witch' ? bossTest.witch : bossTest.hostile)) continue;
+        boss.yaw = boss.yawTo(this.player.pos);
+        for (const spawn of site.enemies) {
+          if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
           const enemy = new Enemy(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
           this.enemies.push(enemy);
           scene.add(enemy.mesh);
         }
       }
-      this.boss.syncMesh(0, 0, 0);
+      boss.syncMesh(0, 0, 0);
     }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
@@ -210,7 +219,7 @@ export class Raid {
     this.vision.update(this.player.pos, 1 / 60, this.player.sight);
 
     ui.bind(this);
-    ui.message(bossTest ? `鐵拳戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
+    ui.message(bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
   }
 
   // =========================================================
@@ -1048,6 +1057,10 @@ export class Raid {
   }
   onPlayerAttack(origin, yaw) { this.onAttack(this.player, origin, yaw); }
 
+  onPlayerReload() {
+    for (const boss of this.bosses) boss.hearReload?.(this.player);
+  }
+
   makeNoise(pos, radius) {
     for (const e of this.enemies) {
       if (!e.dead && e.pos.distanceTo(pos) < radius) e.hear(pos);
@@ -1442,6 +1455,7 @@ export class Raid {
       startValue: this.startValue,
       endValue: p.carriedValue(),
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
+      bossName: this.boss?.name,
     });
   }
 

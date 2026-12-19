@@ -19,3 +19,26 @@ export const IRON_FIST_SPAWNS = [
     ],
   },
 ];
+
+const JOSH_SPAWNS = [
+  {
+    id: 'west-green', name: '西區住宅東南綠地', map: 'harbor', boss: [176, 173], player: [176, 185],
+    enemies: [
+      { faction: 'raider', type: 'musketeer', cell: [166, 165] },
+      { faction: 'raider', type: 'swordsman', cell: [190, 172] },
+      { faction: 'witch', type: 'crossbowman', cell: [166, 177] },
+      { faction: 'merchant', type: 'swordsman', cell: [187, 182] },
+    ],
+  },
+  {
+    id: 'church', name: '教堂內部', map: 'harbor', boss: [170, 80], player: [169, 94],
+    enemies: [
+      { faction: 'raider', type: 'crossbowman', cell: [161, 78] },
+      { faction: 'raider', type: 'swordsman', cell: [172, 84] },
+      { faction: 'witch', type: 'musketeer', cell: [165, 90] },
+      { faction: 'merchant', type: 'crossbowman', cell: [175, 88] },
+    ],
+  },
+];
+
+export const BOSS_SPAWNS = { ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS };

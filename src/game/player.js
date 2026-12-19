@@ -110,7 +110,7 @@ export class Player {
       w.cancel();
       w.mag = 0;
       w.ammoId = next;
-      w.startReload();
+      if (w.startReload()) raid.onPlayerReload();
     } else {
       w.ammoId = next;
     }
@@ -600,7 +600,10 @@ export class Player {
       this.raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
       return;
     }
-    if (w.startReload()) playTone(320, 0.06, 0.06);
+    if (w.startReload()) {
+      this.raid.onPlayerReload();
+      playTone(320, 0.06, 0.06);
+    }
   }
 
   switchTo(slot) {

@@ -386,7 +386,7 @@ export function renderResult(res, bossTest = false) {
   if (bossTest) {
     const down = res.outcome === 'bossDown';
     $('result-title').textContent = down
-      ? (res.bossDefeatedByPlayer ? '你擊敗了鐵拳' : '鐵拳已被其他陣營擊敗')
+      ? (res.bossDefeatedByPlayer ? `你擊敗了${res.bossName}` : `${res.bossName}已被其他陣營擊敗`)
       : (res.outcome === 'mia' ? '模擬時間到' : '模擬結束');
     $('result-title').className = down ? 'ok' : 'fail';
     $('result-body').innerHTML = `<div class="row"><span>測試時間</span><b>${Math.round(res.elapsed)} 秒</b></div>

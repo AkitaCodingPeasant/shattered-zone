@@ -107,7 +107,7 @@ export class RaidUI {
   bind(raid) {
     this.raid = raid;
     this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
-    if (raid.bossTest) this.el.bossStatus.textContent = `鐵拳 ${raid.boss.hp} / ${raid.boss.maxHp}`;
+    if (raid.bossTest) this.el.bossStatus.textContent = `${raid.boss.name} ${raid.boss.hp} / ${raid.boss.maxHp}`;
     this.msgList = [];
     this.el.msgs.innerHTML = '';
     this.el.hud.classList.remove('hidden');
@@ -234,8 +234,10 @@ export class RaidUI {
     el.timer.classList.toggle('danger', t <= 60);
     if (r.bossTest) {
       const b = r.boss;
-      const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.state === 'search' ? '返回刷新點' : b.state === 'patrol' ? '巡邏' : '交戰';
-      el.bossStatus.textContent = `鐵拳 ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} · ${detail}`;
+      const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.weapon?.reloading ? '裝填' :
+        b.route?.kind === 'cover' ? '退入掩體' : b.route?.kind === 'angle' ? '換射角' :
+        b.state === 'search' ? '搜索／返回' : b.state === 'patrol' ? '巡邏' : '交戰';
+      el.bossStatus.textContent = `${b.name} ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} · ${detail}`;
     }
 
     // 撤離點方向（畫面上方 = -Z）

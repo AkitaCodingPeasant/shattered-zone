@@ -1,0 +1,227 @@
+import * as THREE from 'three';
+import { angleDiff } from '../core/util.js';
+import { makeItem } from '../data/items.js';
+import { BOSSES, makeBossModel } from './bossModels.js';
+import { Enemy } from './enemy.js';
+
+const PROFILE = {
+  name: BOSSES.josh.name, hp: 205, speed: 4.1, run: 5.9,
+  fov: Math.PI * 0.82, view: 32, reaction: 0.23, armor: ['armor_studded'],
+  weapon: BOSSES.josh.weaponId, skill: 'roll', loot: 'captain',
+  aimTime: 0.49, dmgMul: 1.22, autoReload: false,
+};
+const PREFERRED = 16;
+const CLOSE = 6;
+const HEARING = 9;
+const RELATIVE_DIRECTIONS = Array.from({ length: 12 }, (_, i) => i * Math.PI / 6);
+
+export class Josh extends Enemy {
+  constructor(raid, pos) {
+    super(raid, 'josh', pos, 'raider', PROFILE);
+    this.name = PROFILE.name;
+    this.isBoss = true;
+    this.weapon.item.mods = { sight: makeItem('mod_peepsight') };
+    this.weapon.ammoId = 'bolt_ap';
+    this.weapon.refresh();
+    this.skill.cdTime = 2.8;
+    this.route = null;
+    this.cue = null;
+    this.nextRouteAt = 0;
+    this.returning = false;
+  }
+
+  makeModel() { return makeBossModel('josh'); }
+
+  enterCombat() {
+    if (this.state !== 'combat') {
+      this.attackGap = 0.15;
+      this.path = [];
+      this.repathT = 0;
+      this.route = null;
+    }
+    this.state = 'combat';
+    this.returning = false;
+    this.lostT = 0;
+  }
+
+  hear(pos) {
+    if (!this.returning && this.home.distanceTo(pos) < 18) super.hear(pos);
+  }
+
+  hearReload(owner) {
+    if (this.dead || !this.hostileTo(owner) || this.pos.distanceTo(owner.pos) > HEARING) return;
+    if (this.sees && this.target !== owner) return;
+    this.cue = { owner, pos: owner.pos.clone(), until: this.raid.elapsed + 1.1 };
+    this.target = owner;
+    this.lastKnown.copy(this.cue.pos);
+    this.enterCombat();
+  }
+
+  doSearch(dt) {
+    if (!this.returning) { super.doSearch(dt); return; }
+    if (this.pos.distanceTo(this.home) > 0.7) { this.chase(dt, this.home, this.t.speed); return; }
+    this.state = 'patrol';
+    this.returning = false;
+    this.path = [];
+    this.idleT = 1;
+  }
+
+  disengage() {
+    this.target = null;
+    this.sees = false;
+    this.aimT = null;
+    this.weapon.burstLeft = 0;
+    if (this.weapon.mag === 0 && !this.weapon.reloading) this.weapon.startReload();
+    this.route = null;
+    this.cue = null;
+    this.enterSearch(this.home);
+    this.returning = true;
+  }
+
+  shotClear(from, to) {
+    const w = this.raid.world;
+    return w.hasLOS(from.x, from.z, to.x, to.z, from.y) && !w.coverBetween(from.x, from.z, to.x, to.z);
+  }
+
+  /** 在當前交戰位置旁尋找掩體或有新射角的落腳點。 */
+  planRoute(kind, threat) {
+    if (this.raid.elapsed < this.nextRouteAt) return false;
+    this.nextRouteAt = this.raid.elapsed + 0.42;
+    const world = this.raid.world, yaw = this.yawTo(threat);
+    const hiding = kind === 'cover';
+    const candidates = [];
+    for (const distance of hiding ? [3, 6, 9, 13] : [3, 5, 7]) {
+      for (const offset of RELATIVE_DIRECTIONS) {
+        const a = yaw + offset;
+        const [x, z] = world.toCell(this.pos.x + Math.sin(a) * distance, this.pos.z + Math.cos(a) * distance);
+        if (world.isSolid(x, z)) continue;
+        const pos = world.cellCenter(x, z);
+        const separation = pos.distanceTo(threat);
+        if (separation < 4 || (!hiding && separation > this.weapon.def.range)) continue;
+        if (hiding ? this.shotClear(threat, pos) : !this.shotClear(pos, threat)) continue;
+        const score = hiding ? distance : 0.7 * Math.abs(separation - PREFERRED) + distance * 0.3 - 2 * Math.abs(Math.sin(offset));
+        candidates.push({ pos, score });
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    for (const { pos } of candidates.slice(0, 5)) {
+      const path = world.findPath(this.pos, pos, this.radius);
+      if (!path?.length || path.at(-1).distanceTo(pos) > 0.55) continue;
+      if (path.reduce((sum, p, i) => sum + p.distanceTo(i ? path[i - 1] : this.pos), 0) > 19) continue;
+      this.path = path;
+      this.route = { kind, until: this.raid.elapsed + 3.7 };
+      this.aimT = null;
+      return true;
+    }
+    return false;
+  }
+
+  dodgeFrom(threat) {
+    if (!this.skill.ready || this.staggerT > 0) return false;
+    const a = this.yawTo(threat);
+    const w = this.raid.world;
+    const options = [-1, 1].map((side) => {
+      const angle = a + side * 1.87;
+      const dx = Math.sin(angle), dz = Math.cos(angle);
+      const end = this.pos.clone().add(new THREE.Vector3(dx, 0, dz).multiplyScalar(this.skill.def.dist));
+      end.y = w.heightAt(end.x, end.z);
+      return { dx, dz, end, exposed: this.shotClear(threat, end) };
+    }).sort((a, b) => Number(a.exposed) - Number(b.exposed));
+    for (const { dx, dz, end } of options) {
+      if (!w.clearPath(this.pos, end, this.radius)) continue;
+      if (!this.skill.start(dx, dz)) return false;
+      this.weapon.cancel();
+      this.aimT = null;
+      this.path = [];
+      this.route = null;
+      this.attackGap = 0.24;
+      return true;
+    }
+    return false;
+  }
+
+  onAttack(attacker, origin, yaw) {
+    if (this.dead || this.state !== 'combat' || this.target !== attacker || !this.sees) return;
+    const d = this.pos.distanceTo(origin);
+    const toward = Math.atan2(this.pos.x - origin.x, this.pos.z - origin.z);
+    if (d <= 21 && Math.abs(angleDiff(yaw, toward)) < 0.28) this.dodgeFrom(origin);
+  }
+
+  doCombat(dt) {
+    const target = this.target, w = this.weapon;
+    if (!target) { this.disengage(); return; }
+    const visible = this.sees && this.raid.world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y);
+    const heard = this.cue?.owner === target && this.cue.until > this.raid.elapsed;
+    if (visible) this.lastKnown.copy(target.pos);
+    else if (heard) this.lastKnown.copy(this.cue.pos);
+    this.lostT = visible || heard ? 0 : this.lostT + dt;
+    if (this.lostT >= 4.5 || (!visible && this.pos.distanceTo(this.home) > 45)) { this.disengage(); return; }
+
+    const threat = this.lastKnown;
+    const distance = this.pos.distanceTo(threat), yaw = this.yawTo(threat);
+    const opening = heard || (visible && !!target.weapon?.reloading);
+    const clear = visible && this.shotClear(this.pos, threat);
+    if (visible && distance < CLOSE && this.dodgeFrom(threat)) return;
+    if (w.reloading) return;
+    if (w.mag === 0 && !this.shotClear(threat, this.pos)) {
+      this.route = null;
+      this.path = [];
+      w.startReload();
+      return;
+    }
+
+    if (this.route && (this.raid.elapsed >= this.route.until || opening && clear && w.mag > 0)) {
+      this.route = null;
+      this.path = [];
+    }
+    if (this.route) {
+      if (!this.followPath(dt, this.t.run)) {
+        if (visible) this.face(yaw, dt, 7);
+        return;
+      }
+      this.route = null;
+    }
+    if (w.mag === 0) {
+      w.burstLeft = 0;
+      if (this.planRoute('cover', threat)) return;
+      w.startReload();
+      return;
+    }
+
+    if (!clear) {
+      this.aimT = null;
+      w.burstLeft = 0;
+      if (this.planRoute('angle', threat)) return;
+      // 保持距離等待對手探身；聽到裝填，或失去視線較久時才向最後線索靠近。
+      if (opening || this.lostT > 1.1 || distance > PREFERRED + 5) this.chase(dt, threat, this.t.speed);
+      else this.face(yaw, dt, 5);
+      return;
+    }
+
+    this.face(yaw, dt, this.aimT == null ? 7 : 4);
+    this.attackGap = Math.max(0, this.attackGap - dt);
+    if (w.burstLeft > 0) {
+      if (w.ready()) this.fireBurstShot(threat);
+      return;
+    }
+    if (!opening && (distance < CLOSE || distance > w.def.range)) {
+      if (!this.planRoute('angle', threat) && distance > w.def.range) this.chase(dt, threat, this.t.speed);
+      return;
+    }
+    if (distance > w.def.range || !w.ready() || (this.attackGap > 0 && !opening)) return;
+    if (Math.abs(angleDiff(this.yaw, yaw)) > 0.23) return;
+    this.aimT = (this.aimT ?? 0) + dt;
+    if (this.aimT >= (opening ? 0.21 : this.t.aimTime)) {
+      w.burstLeft = Math.min(w.mag, w.def.burst);
+      this.aimT = null;
+      this.fireBurstShot(threat);
+    }
+  }
+
+  fireBurstShot(threat) {
+    this.fire();
+    if (this.weapon.burstLeft > 0) return;
+    this.attackGap = 0.52;
+    if (this.weapon.mag > 0) this.planRoute('angle', threat);
+  }
+}

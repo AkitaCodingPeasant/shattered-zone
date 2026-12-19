@@ -246,7 +246,7 @@ export class Enemy {
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;
     if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
-    if (w?.usesMag && w.mag <= 0 && !w.reloading) w.startReload(1.2);
+    if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
     stepKnock(this, this.raid.world, dt);
 

@@ -1,6 +1,7 @@
-import { IRON_FIST_SPAWNS } from '../data/bossSpawns.js';
+import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { makeItem } from '../data/items.js';
 import { deepClone } from '../core/util.js';
+import { BOSSES } from '../game/bossModels.js';
 
 const SETS = {
   current: { name: '目前出戰裝備' },
@@ -22,16 +23,21 @@ const SETS = {
 };
 
 export function bindBossSimulator(onStart, onBack) {
+  const boss = document.getElementById('boss-sim-boss');
   const site = document.getElementById('boss-sim-site');
   const loadout = document.getElementById('boss-sim-loadout');
-  site.replaceChildren(...IRON_FIST_SPAWNS.map((s) => new Option(s.name, s.id)));
+  boss.replaceChildren(...Object.keys(BOSS_SPAWNS).map((id) => new Option(BOSSES[id].name, id)));
+  const refreshSites = () => site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s) => new Option(s.name, s.id)));
+  boss.onchange = refreshSites;
+  refreshSites();
   loadout.replaceChildren(...Object.entries(SETS).map(([id, set]) => new Option(set.name, id)));
   loadout.value = 'crossbow';
   document.getElementById('boss-sim-back').onclick = onBack;
   document.getElementById('boss-sim-start').onclick = () => onStart({
-    site: IRON_FIST_SPAWNS.find((s) => s.id === site.value),
+    bossId: boss.value,
+    site: BOSS_SPAWNS[boss.value].find((s) => s.id === site.value),
     loadoutId: loadout.value,
-    witch: document.getElementById('boss-sim-witch').checked,
+    allied: document.getElementById('boss-sim-allied').checked,
     hostile: document.getElementById('boss-sim-hostile').checked,
   });
 }
