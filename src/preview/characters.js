@@ -7,7 +7,7 @@ import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
-import { LONGSWORD_ATTACKS, longswordAt } from './longsword.js';
+import { MELEE_ATTACKS, meleeAttackAt } from './meleeAttacks.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -34,8 +34,8 @@ const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', com
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
-let longswordStep = -1;
-let longswordTime = 0;
+let meleeWeaponIds = [];
+let meleeTime = 0;
 
 // ---------- 場景（燈光與遊戲相同） ----------
 const view = $('view');
@@ -133,13 +133,14 @@ function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
-  const attackShapes = weaponId === 'longsword' && !old ? LONGSWORD_ATTACKS.map((attack) => {
+  const moves = old ? [] : MELEE_ATTACKS[weaponId] ?? [];
+  const attackShapes = moves.map((attack) => {
     const shape = makeMeleeShape(attack, 0xffca60, 0);
     shape.visible = false;
     shape.raycast = () => {};
     mesh.add(shape);
     return shape;
-  }) : [];
+  });
   return { mesh, old, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
@@ -206,7 +207,7 @@ function buildLayout() {
     layoutGroup.add(label('新版', -1.9, DZ * 1.2));
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
-  syncLongswordControls();
+  syncMeleeControls();
 }
 
 // ---------- 鏡頭 ----------
@@ -324,18 +325,24 @@ function buttons(el, map, key, after) {
   });
   refresh();
 }
-function syncLongswordControls() {
-  $('longsword-actions').hidden = ui.action !== 'attack' || !actors.some((a) => a.attackShapes.length);
-  longswordTime = 0;
+function syncMeleeControls() {
+  meleeWeaponIds = ui.action === 'attack'
+    ? [...new Set(actors.filter((a) => a.attackShapes.length).map((a) => a.weaponId))]
+    : [];
+  $('melee-actions').hidden = !meleeWeaponIds.length;
+  const select = $('melee-step');
+  const previous = select.value;
+  const individual = meleeWeaponIds.flatMap((id) => MELEE_ATTACKS[id].map((attack, index) => {
+    const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
+    return new Option(name, `${id}:${index}`);
+  }));
+  select.replaceChildren(new Option('完整播放', ''), ...individual);
+  if (individual.some((option) => option.value === previous)) select.value = previous;
+  meleeTime = 0;
 }
 buttons($('modes'), MODES, 'mode', () => { buildLayout(); camGame(); });
-buttons($('actions'), ACTIONS, 'action', syncLongswordControls);
-$('longsword-step').innerHTML = '<option value="-1">完整連段</option>' + LONGSWORD_ATTACKS.map((attack, index) =>
-  `<option value="${index}">${attack.name}</option>`).join('');
-$('longsword-step').onchange = (e) => {
-  longswordStep = +e.target.value;
-  longswordTime = 0;
-};
+buttons($('actions'), ACTIONS, 'action', syncMeleeControls);
+$('melee-step').onchange = () => { meleeTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
@@ -370,14 +377,21 @@ function frame(now) {
   last = now;
   time += dt;
   if (ui.fixedTime != null) time = ui.fixedTime;
-  else longswordTime += dt;
+  else meleeTime += dt;
   if (ui.spin) { ui.yaw = ((ui.yaw + dt * 40 + 180) % 360) - 180; $('yaw').value = ui.yaw; }
   const yaw = (ui.yaw * Math.PI) / 180;
-  const attack = $('longsword-actions').hidden ? null : longswordAt(ui.fixedTime ?? longswordTime, longswordStep);
+  const [selectedWeapon, selectedStep] = $('melee-step').value.split(':');
+  const attacks = new Map();
+  for (const id of meleeWeaponIds) {
+    if (!selectedWeapon || id === selectedWeapon) {
+      attacks.set(id, meleeAttackAt(MELEE_ATTACKS[id], ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
+    }
+  }
   for (const a of actors) {
     const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
     a.mesh.rotation.y = yaw;
+    const attack = attacks.get(a.weaponId);
     const st = ui.action === 'attack' && a.attackShapes.length
       ? { time: t, moving: 0, attackMotion: attack?.motion }
       : stateFor(a, t, dt);
