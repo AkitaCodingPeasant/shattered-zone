@@ -427,7 +427,7 @@ $('map-resize').onclick = resizeDialog;
 for (const k of ['layout', 'height', 'objects']) $(`mode-${k}`).onclick = () => setMode(k);
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('size').oninput = (e) => setSize(+e.target.value);
-const VIEW_BOXES = { 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
+const VIEW_BOXES = { 'show-edges': 'edges', 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
 for (const [id, key] of Object.entries(VIEW_BOXES)) $(id).onchange = (e) => { view[key] = e.target.checked; rebuildBase(); redraw(); };
 $('save').onclick = save;
 $('download').onclick = download;

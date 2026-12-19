@@ -51,7 +51,7 @@ function rgb(css) {
 // ---------- 底圖 ----------
 export const base = document.createElement('canvas');
 const bctx = base.getContext('2d');
-export const view = { showGrid: true, showObjects: true, shade: true, overlay: false, unreachable: false, gaps: true, districts: false, digits: true };
+export const view = { edges: true, showGrid: true, showObjects: true, shade: true, overlay: false, unreachable: false, gaps: true, districts: false, digits: true };
 
 /** 重畫底圖（每格 1 像素） */
 export function rebuildBase() {
@@ -84,6 +84,7 @@ export function rebuildBase() {
     d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
   }
   bctx.putImageData(img, 0, 0);
+  rebuildEdges();
 }
 
 // ---------- 畫面 ----------
@@ -108,7 +109,7 @@ export function draw(extra = {}) {
   const x0 = Math.max(0, Math.floor(S.ox)), y0 = Math.max(0, Math.floor(S.oy));
   const x1 = Math.min(S.W, Math.ceil(S.ox + vw / z)), y1 = Math.min(S.H, Math.ceil(S.oy + vh / z));
 
-  drawEdges(x0, y0, x1, y1, z);
+  drawEdges(z);
   if (view.showGrid && z >= 6) drawGrid(x0, y0, x1, y1);
   if (z >= 10) drawGlyphs(x0, y0, x1, y1, z);
   if (view.showObjects || S.mode === 'objects') drawObjects(z);
@@ -117,43 +118,75 @@ export function draw(extra = {}) {
   drawMini(vw, vh);
 }
 
-function drawEdges(x0, y0, x1, y1, z) {
-  if (z < 3) return;
-  const A = S.analysis && S.analysis.t.W === S.W && S.analysis.t.H === S.H ? S.analysis.t : null;
-  const Hm = S.Hm, W = S.W;
-  const lv = (x, y) => {
-    if (A) return A.level[y * W + x];
-    const c = Hm[y][x];
-    return isDigit(c) ? +c : null;
-  };
-  const gapColor = (i, j, a, b) => {
-    if (!view.gaps || !A || A.solid[i] || A.solid[j]) return null;
+// ---------- 高度交界線 ----------
+/**
+ * 高度交界線：相鄰兩格高度不同就有一條線（階梯、斜坡除外）。
+ * 內容改變時才重算，相連的同色線段合併成一長段，任何縮放都畫得出來。
+ * 分三類：0＝差 1 層（配置圖黑、高度圖青）、1＝差 2 層（橘，只有爆擊有效）、2＝差 3 層以上（紅，擋視線）。
+ * 橘、紅只算兩邊都能走的格子（牆、水旁邊的高度差不影響戰鬥），其他一律畫黑線。
+ */
+let edgeRuns = [[], [], []]; // 每類一串 [x0, y0, x1, y1]（格子座標）
+export function rebuildEdges() {
+  const { W, H, L, Hm } = S;
+  const runs = [[], [], []];
+  const lv = (x, y) => (isDigit(Hm[y][x]) ? Hm[y][x].charCodeAt(0) - 48 : null);
+  const solid = (x, y) => !!WALL_CHARS[L[y][x]] || L[y][x] === '~';
+  const kind = (ax, ay, bx, by) => {
+    const a = lv(ax, ay), b = lv(bx, by);
+    if (a == null || b == null || a === b) return -1;
     const g = Math.abs(a - b);
-    return g >= SIGHT_LEVELS ? '#ff3b3b' : g >= GAP_LEVELS ? '#ff9a2a' : null;
+    if (g === 1 || solid(ax, ay) || solid(bx, by)) return 0;
+    return g >= SIGHT_LEVELS ? 2 : g >= GAP_LEVELS ? 1 : 0;
   };
-  // 高度交界：相鄰兩格高度不同就畫線（階梯除外）；高差 2 層以上（只有爆擊有效）橘色、3 層以上（擋視線）紅色
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-    if (Hm[y][x] in STAIR_DIRS) continue;
-    const a = lv(x, y);
-    if (a == null) continue;
-    const i = y * W + x;
-    if (x + 1 < S.W && !(Hm[y][x + 1] in STAIR_DIRS)) {
-      const b = lv(x + 1, y);
-      if (b != null && Math.abs(a - b) >= 1) {
-        const c = gapColor(i, i + 1, a, b);
-        ctx.fillStyle = c || 'rgba(0,0,0,0.7)';
-        ctx.fillRect(px(x + 1) - (c ? 1.5 : 1), py(y), c ? 3 : 2, z);
-      }
-    }
-    if (y + 1 < S.H && !(Hm[y + 1][x] in STAIR_DIRS)) {
-      const b = lv(x, y + 1);
-      if (b != null && Math.abs(a - b) >= 1) {
-        const c = gapColor(i, i + W, a, b);
-        ctx.fillStyle = c || 'rgba(0,0,0,0.7)';
-        ctx.fillRect(px(x), py(y + 1) - (c ? 1.5 : 1), z, c ? 3 : 2);
+  // 直線（格子 x 與 x+1 之間），沿 y 方向合併
+  for (let x = 0; x + 1 < W; x++) {
+    let cur = -1, from = 0;
+    for (let y = 0; y <= H; y++) {
+      const k = y < H ? kind(x, y, x + 1, y) : -1;
+      if (k !== cur) {
+        if (cur >= 0) runs[cur].push(x + 1, from, x + 1, y);
+        cur = k; from = y;
       }
     }
   }
+  // 橫線（格子 y 與 y+1 之間），沿 x 方向合併
+  for (let y = 0; y + 1 < H; y++) {
+    let cur = -1, from = 0;
+    for (let x = 0; x <= W; x++) {
+      const k = x < W ? kind(x, y, x, y + 1) : -1;
+      if (k !== cur) {
+        if (cur >= 0) runs[cur].push(from, y + 1, x, y + 1);
+        cur = k; from = x;
+      }
+    }
+  }
+  edgeRuns = runs;
+}
+
+const EDGE_STYLE = [
+  { color: 'rgba(10,10,12,0.9)', halo: 'rgba(255,255,255,0.35)', extra: 0 },
+  { color: '#ff9a2a', halo: 'rgba(0,0,0,0.6)', extra: 1 },
+  { color: '#ff3b3b', halo: 'rgba(0,0,0,0.6)', extra: 1.5 },
+];
+function drawEdges(z) {
+  if (!view.edges) return;
+  // 線寬跟著縮放：縮小時 1 像素，放大時最粗 4 像素；外面加一圈對比色的光暈，深淺背景都看得清楚
+  const w = Math.max(1, Math.min(4, z * 0.14));
+  for (let k = 0; k < 3; k++) {
+    if (k > 0 && !view.gaps) continue;
+    const r = edgeRuns[k];
+    // 高度圖是灰階，差 1 層的線改用亮青色才看得清楚
+    const st = k === 0 && S.mode === 'height' ? { color: '#3fd0ff', halo: 'rgba(0,0,0,0.55)', extra: 0 } : EDGE_STYLE[k];
+    if (!r.length) continue;
+    ctx.beginPath();
+    for (let n = 0; n < r.length; n += 4) { ctx.moveTo(px(r[n]), py(r[n + 1])); ctx.lineTo(px(r[n + 2]), py(r[n + 3])); }
+    ctx.lineCap = 'square';
+    if (z >= 2) { ctx.strokeStyle = st.halo; ctx.lineWidth = w + st.extra + 2; ctx.stroke(); }
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = w + st.extra;
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
 }
 
 function drawGrid(x0, y0, x1, y1) {
