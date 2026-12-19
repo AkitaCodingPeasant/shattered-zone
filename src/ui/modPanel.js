@@ -88,22 +88,22 @@ export function statsHTML(item, preview = null) {
 }
 
 /**
- * item：武器；where：所在位置的文字；editable：能不能改（容器裡的只能看）
+ * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
  * sel：選中的槽位序號；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
  */
-export function modPanelHTML({ item, where, editable, sel, candidates, buttons }) {
+export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
   const slotCells = slots.map((k, i) => {
     const m = item.mods && item.mods[k];
-    const cls = `${i === sel ? 'sel' : ''} ${editable ? '' : 'ro'}`;
     return `<div class="mslot ${i === sel ? 'sel' : ''}"><span class="sname">${MOD_SLOTS[k]}${k === 'engrave' ? '（Q）' : ''}</span>`
-      + itemCell(m, 'mod', i, { emptyLabel: '空', cls }) + '</div>';
+      + itemCell(m, 'mod', i, { emptyLabel: '空' }) + '</div>';
   }).join('');
   const selKey = slots[sel];
   const selMod = selKey && item.mods && item.mods[selKey];
   const effects = selMod ? modEffects(selMod.id) : [];
+  const slotHint = editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : detachable ? '右鍵拆到背包 · 也可拖曳' : '查看已裝配件';
   let cands = '';
   if (editable && selKey) {
     cands = candidates.length
@@ -116,7 +116,7 @@ export function modPanelHTML({ item, where, editable, sel, candidates, buttons }
       <button class="mp-x" data-act="close">✕</button>
     </div>
     <div class="mp-stats">${statsHTML(item)}</div>
-    ${slots.length ? `<h4>配件槽 <span class="dim small">${editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : '（在容器裡，拿到身上才能改裝）'}</span></h4>
+    ${slots.length ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}
     ${selMod ? `<div class="mp-effects">${modEffects(selMod.id).length ? effects.map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.text}</span>`).join('') : ''}</div>` : ''}
     ${editable && selKey ? `<h4>可用配件・${MOD_SLOTS[selKey]} <span class="dim small">滑鼠移上去預覽數值，左鍵裝上</span></h4>${cands}` : ''}

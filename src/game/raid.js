@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
-import { ITEMS, rollLoot, makeItem, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
-import { moveItem, transfer, invList } from '../core/slots.js';
+import { ITEMS, rollLoot, makeItem, fitsSlot, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { canMoveItem, moveItem, transfer, invList, weaponModList, itemDropTarget } from '../core/slots.js';
 import { Inventory } from '../core/inventory.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
@@ -1187,7 +1187,7 @@ export class Raid {
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
    * src：bag 背包 / loot 打開的容器 / weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 改裝面板的配件槽
-   * 改裝面板打開的武器在 this.modPanel；在容器裡的武器只能看不能改。
+   * 改裝面板打開的武器在 this.modPanel。
    */
   invList(src) {
     const p = this.player;
@@ -1219,30 +1219,21 @@ export class Raid {
         set: (i, it) => p.setArmor(i, it),
         accepts: (it, i) => armorFits(it.id, i),
       };
-      case 'mod': return this.modPanel && this.modList(this.modPanel, !this.panelEditable());
+      case 'mod': return this.modPanel && this.modList(this.modPanel);
     }
     return null;
   }
 
-  /** 武器 w 的配件槽（第 i 格 = weaponSlots(w.id)[i]） */
-  modList(w, readonly = false) {
-    const slots = weaponSlots(w.id);
-    return {
-      readonly,
-      get: (i) => (w.mods && w.mods[slots[i]]) || null,
-      set: (i, it) => {
-        if (it) (w.mods ||= {})[slots[i]] = it;
-        else if (w.mods) delete w.mods[slots[i]];
-        this.afterModChange(w);
-      },
-      accepts: (it, i) => modFits(it.id, w.id, slots[i]),
-    };
-  }
-
-  /** 改裝面板的武器在玩家身上（背包或武器欄）才能改 */
-  panelEditable() {
-    const w = this.modPanel, p = this.player;
-    return !!w && (p.weapons.includes(w) || p.bag.slots.includes(w));
+  /** 身上的武器可改裝，屍體上搜出的武器可拆配件 */
+  modList(w) {
+    const p = this.player, loot = this.lootTarget;
+    const owned = p.weapons.includes(w) || p.bag.slots.includes(w);
+    const detachOnly = !owned && loot?.kind === 'body' && !w.hidden && loot.inv.slots.includes(w);
+    return weaponModList(w, (item) => this.afterModChange(item), {
+      readonly: !owned && !detachOnly,
+      detachOnly,
+      swapFallback: p.bag,
+    });
   }
 
   /** 配件變了：彈匣超過新容量的彈藥退回背包（滿了掉在地上），出戰武器重新計算數值 */
@@ -1269,18 +1260,18 @@ export class Raid {
   }
 
   canDrop(src, idx, dst, didx) {
-    const from = this.invList(src), to = this.invList(dst);
-    if (!from || !to || to.readonly || (src === dst && idx === didx)) return false;
-    const a = from.get(idx), b = to.get(didx);
-    if (!a || !to.accepts(a, didx)) return false;
-    if (b && !(b.id === a.id && ITEMS[a.id].stack > 1) && !from.accepts(b, idx)) return false;
-    return true;
+    if (!this.player.alive) return false;
+    const from = this.invList(src);
+    const [to, ti] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w));
+    return canMoveItem(from, idx, to, ti);
   }
 
   /** 拖曳放下 */
   invDrop(src, idx, dst, didx) {
     if (!this.player.alive) return;
-    if (!moveItem(this.invList(src), idx, this.invList(dst), didx)) this.ui.message('放不進這裡', '#ff8a6a');
+    const from = this.invList(src);
+    const [to, ti] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w));
+    if (!moveItem(from, idx, to, ti)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
@@ -1329,7 +1320,7 @@ export class Raid {
 
     if (kind === 'install') {
       // 候選配件：裝進面板選中的槽
-      if (this.panelEditable() && it) moveItem(list, idx, this.invList('mod'), arg);
+      if (it) moveItem(list, idx, this.invList('mod'), arg);
     } else if (kind === 'panel') {
       // 改裝面板的按鈕
       const w = this.modPanel;

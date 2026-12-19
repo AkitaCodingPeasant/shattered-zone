@@ -394,13 +394,13 @@ export class RaidUI {
     this.dd.refresh();
   }
 
-  /** 改裝面板：武器在武器欄、背包（可改）或打開的容器裡（只能看）；都找不到就關掉 */
+  /** 改裝面板跟隨武器目前所在的位置 */
   renderModPanel() {
     const r = this.raid, p = r.player, w = r.modPanel, el = this.el.invMod;
     const loot = r.lootTarget;
     const wi = w ? p.weapons.indexOf(w) : -1;
     const bi = w ? p.bag.slots.indexOf(w) : -1;
-    const li = w && loot ? loot.inv.slots.indexOf(w) : -1;
+    const li = w && !w.hidden && loot ? loot.inv.slots.indexOf(w) : -1;
     if (!w || (wi < 0 && bi < 0 && li < 0)) {
       r.modPanel = null;
       el.classList.add('hidden');
@@ -414,13 +414,14 @@ export class RaidUI {
     else { where = loot.label; buttons.push({ act: 'take', label: '拿取' }); }
     buttons.push({ act: 'close', label: '關閉' });
     const editable = li < 0;
+    const detachable = editable || loot.kind === 'body';
     const slots = weaponSlots(w.id);
     this.modSel = Math.min(this.modSel, Math.max(0, slots.length - 1));
     const key = slots[this.modSel];
     const candidates = editable && key
       ? p.bag.slots.map((it, i) => (it && modFits(it.id, w.id, key) ? { src: 'bag', idx: i, item: it } : null)).filter(Boolean)
       : [];
-    el.innerHTML = modPanelHTML({ item: w, where, editable, sel: this.modSel, candidates, buttons });
+    el.innerHTML = modPanelHTML({ item: w, where, editable, detachable, sel: this.modSel, candidates, buttons });
     el.classList.remove('hidden');
     this.previewKey = '';
   }

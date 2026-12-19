@@ -5,7 +5,7 @@ import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { MAPS, DEFAULT_MAP } from '../data/maps/index.js';
 import { Inventory } from '../core/inventory.js';
-import { moveItem, transfer, invList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, invList, weaponModList, itemDropTarget } from '../core/slots.js';
 import { writeSave, defaultSave } from '../core/save.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
@@ -188,22 +188,15 @@ export class StashScreen {
 
   /** 武器 w 的配件槽；彈匣超過新容量的彈藥退回倉庫（滿了放背包） */
   modList(c, w) {
-    const slots = weaponSlots(w.id);
-    return {
-      get: (i) => (w.mods && w.mods[slots[i]]) || null,
-      set: (i, it) => {
-        if (it) (w.mods ||= {})[slots[i]] = it;
-        else if (w.mods) delete w.mods[slots[i]];
-        const def = effectiveDef(w);
-        if (def.mag && w.mag > def.mag) {
-          const ammo = w.ammo || def.ammo;
-          const left = c.stash.add(makeItem(ammo, w.mag - def.mag));
-          if (left) c.bag.add(makeItem(ammo, left));
-          w.mag = def.mag;
-        }
-      },
-      accepts: (it, i) => modFits(it.id, w.id, slots[i]),
-    };
+    return weaponModList(w, () => {
+      const def = effectiveDef(w);
+      if (def.mag && w.mag > def.mag) {
+        const ammo = w.ammo || def.ammo;
+        const left = c.stash.add(makeItem(ammo, w.mag - def.mag));
+        if (left) c.bag.add(makeItem(ammo, left));
+        w.mag = def.mag;
+      }
+    }, { swapFallback: c.stash.slots.includes(null) ? c.stash : c.bag });
   }
 
   canDrop(src, idx, dst, didx) {
@@ -211,17 +204,16 @@ export class StashScreen {
     const c = this.ctx();
     const from = this.list(c, src);
     const a = from && from.get(idx);
-    if (!a) return false;
-    if (dst === 'shop') return true; // 出售
-    const to = this.list(c, dst);
-    if (!to || !to.accepts(a, didx)) return false;
-    const b = to.get(didx);
-    return !b || (b.id === a.id && ITEMS[a.id].stack > 1) || from.accepts(b, idx);
+    if (dst === 'shop') return !!a; // 出售
+    const [to, ti] = itemDropTarget(this.list(c, dst), didx, a, (w) => this.modList(c, w));
+    return canMoveItem(from, idx, to, ti);
   }
 
   drop(c, src, idx, dst, didx) {
     if (dst === 'shop') { this.sell(c, src, idx); return; }
-    if (!moveItem(this.list(c, src), idx, this.list(c, dst), didx)) this.flash('放不進這裡');
+    const from = this.list(c, src);
+    const [to, ti] = itemDropTarget(this.list(c, dst), didx, from?.get(idx), (w) => this.modList(c, w));
+    if (!moveItem(from, idx, to, ti)) this.flash('放不進這裡');
   }
 
   sell(c, src, idx) {
