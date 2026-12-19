@@ -5,13 +5,14 @@ import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy } from './enemy.js';
 
 const PROFILE = {
-  name: BOSSES.josh.name, hp: 205, speed: 4.1, run: 5.9,
+  name: BOSSES.josh.name, hp: 205, speed: 6.5, run: 9.3,
   fov: Math.PI * 0.82, view: 32, reaction: 0.23, armor: ['armor_studded'],
   weapon: BOSSES.josh.weaponId, skill: 'roll', loot: 'captain',
-  aimTime: 0.49, dmgMul: 1.22, autoReload: false,
+  aimTime: 0.28, dmgMul: 1.75, autoReload: false,
 };
 const PREFERRED = 16;
 const CLOSE = 6;
+const RETREAT_END = 9;
 const HEARING = 9;
 const RELATIVE_DIRECTIONS = Array.from({ length: 12 }, (_, i) => i * Math.PI / 6);
 
@@ -23,18 +24,21 @@ export class Josh extends Enemy {
     this.weapon.item.mods = { sight: makeItem('mod_peepsight') };
     this.weapon.ammoId = 'bolt_ap';
     this.weapon.refresh();
-    this.skill.cdTime = 2.8;
+    // 賈許的連射節奏只屬於這個戰鬥實例，掉落的連弩沿用物品數值。
+    this.weapon.def = { ...this.weapon.def, rpm: 200, burstGap: 0.048, cycle: 0.28 };
+    this.skill.cdTime = 1.45;
     this.route = null;
     this.cue = null;
     this.nextRouteAt = 0;
     this.returning = false;
+    this.retreating = false;
   }
 
   makeModel() { return makeBossModel('josh'); }
 
   enterCombat() {
     if (this.state !== 'combat') {
-      this.attackGap = 0.15;
+      this.attackGap = 0.1;
       this.path = [];
       this.repathT = 0;
       this.route = null;
@@ -74,6 +78,7 @@ export class Josh extends Enemy {
     if (this.weapon.mag === 0 && !this.weapon.reloading) this.weapon.startReload();
     this.route = null;
     this.cue = null;
+    this.retreating = false;
     this.enterSearch(this.home);
     this.returning = true;
   }
@@ -83,12 +88,14 @@ export class Josh extends Enemy {
     return w.hasLOS(from.x, from.z, to.x, to.z, from.y) && !w.coverBetween(from.x, from.z, to.x, to.z);
   }
 
-  /** 在當前交戰位置旁尋找掩體或有新射角的落腳點。 */
+  /** 在當前交戰位置旁尋找掩體、射角或可拉開距離的路線。 */
   planRoute(kind, threat) {
     if (this.raid.elapsed < this.nextRouteAt) return false;
     this.nextRouteAt = this.raid.elapsed + 0.42;
     const world = this.raid.world, yaw = this.yawTo(threat);
     const hiding = kind === 'cover';
+    const retreat = kind === 'retreat';
+    const currentDistance = this.pos.distanceTo(threat);
     const candidates = [];
     for (const distance of hiding ? [3, 6, 9, 13] : [3, 5, 7]) {
       for (const offset of RELATIVE_DIRECTIONS) {
@@ -98,8 +105,11 @@ export class Josh extends Enemy {
         const pos = world.cellCenter(x, z);
         const separation = pos.distanceTo(threat);
         if (separation < 4 || (!hiding && separation > this.weapon.def.range)) continue;
-        if (hiding ? this.shotClear(threat, pos) : !this.shotClear(pos, threat)) continue;
-        const score = hiding ? distance : 0.7 * Math.abs(separation - PREFERRED) + distance * 0.3 - 2 * Math.abs(Math.sin(offset));
+        const clear = hiding ? this.shotClear(threat, pos) : this.shotClear(pos, threat);
+        if (retreat ? separation < currentDistance + 0.9 : hiding === clear) continue;
+        let score = distance;
+        if (retreat) score = 0.4 * distance - separation + (clear ? 0 : 3);
+        else if (!hiding) score = 0.7 * Math.abs(separation - PREFERRED) + distance * 0.3 - 2 * Math.abs(Math.sin(offset));
         candidates.push({ pos, score });
       }
     }
@@ -107,6 +117,7 @@ export class Josh extends Enemy {
     for (const { pos } of candidates.slice(0, 5)) {
       const path = world.findPath(this.pos, pos, this.radius);
       if (!path?.length || path.at(-1).distanceTo(pos) > 0.55) continue;
+      if (retreat && path[0].distanceTo(threat) < currentDistance - 0.5) continue;
       if (path.reduce((sum, p, i) => sum + p.distanceTo(i ? path[i - 1] : this.pos), 0) > 19) continue;
       this.path = path;
       this.route = { kind, until: this.raid.elapsed + 3.7 };
@@ -134,7 +145,7 @@ export class Josh extends Enemy {
       this.aimT = null;
       this.path = [];
       this.route = null;
-      this.attackGap = 0.24;
+      this.attackGap = 0.14;
       return true;
     }
     return false;
@@ -161,7 +172,14 @@ export class Josh extends Enemy {
     const distance = this.pos.distanceTo(threat), yaw = this.yawTo(threat);
     const opening = heard || (visible && !!target.weapon?.reloading);
     const clear = visible && this.shotClear(this.pos, threat);
-    if (visible && distance < CLOSE && this.dodgeFrom(threat)) return;
+    const retreating = visible && distance < (this.retreating ? RETREAT_END : CLOSE);
+    if (retreating !== this.retreating) {
+      this.retreating = retreating;
+      this.route = null;
+      this.path = [];
+      this.nextRouteAt = 0;
+    }
+    if (retreating) { this.retreatAndFire(dt, threat, opening); return; }
     if (w.reloading) return;
     if (w.mag === 0 && !this.shotClear(threat, this.pos)) {
       this.route = null;
@@ -198,20 +216,50 @@ export class Josh extends Enemy {
       return;
     }
 
-    this.face(yaw, dt, this.aimT == null ? 7 : 4);
+    if (distance > w.def.range) {
+      if (!this.planRoute('angle', threat)) this.chase(dt, threat, this.t.speed);
+      return;
+    }
+    this.shootAt(dt, threat, opening);
+  }
+
+  retreatAndFire(dt, threat, opening) {
+    if (this.route && this.raid.elapsed >= this.route.until) {
+      this.path = [];
+      this.route = null;
+    }
+    if (!this.route) this.planRoute('retreat', threat);
+    if (this.route) {
+      if (this.followPath(dt, this.t.run)) this.route = null;
+    } else {
+      const yaw = this.yawTo(threat);
+      const step = this.t.run * this.moveMul * dt;
+      this.raid.world.move(this.pos, -Math.sin(yaw) * step, -Math.cos(yaw) * step, this.radius);
+      this.running = true;
+    }
+    if (this.weapon.mag === 0 && !this.weapon.reloading) this.weapon.startReload();
+    if (this.shotClear(this.pos, threat) && !this.weapon.reloading) this.shootAt(dt, threat, opening);
+    else {
+      this.aimT = null;
+      this.weapon.burstLeft = 0;
+      this.face(this.yawTo(threat), dt, 12);
+    }
+  }
+
+  shootAt(dt, threat, opening) {
+    const w = this.weapon;
+    const yaw = this.yawTo(threat);
+    this.face(yaw, dt, this.retreating ? 12 : this.aimT == null ? 7 : 4);
     this.attackGap = Math.max(0, this.attackGap - dt);
     if (w.burstLeft > 0) {
       if (w.ready()) this.fireBurstShot(threat);
       return;
     }
-    if (!opening && (distance < CLOSE || distance > w.def.range)) {
-      if (!this.planRoute('angle', threat) && distance > w.def.range) this.chase(dt, threat, this.t.speed);
-      return;
-    }
-    if (distance > w.def.range || !w.ready() || (this.attackGap > 0 && !opening)) return;
+    if (!w.ready() || (this.attackGap > 0 && !opening)) return;
     if (Math.abs(angleDiff(this.yaw, yaw)) > 0.23) return;
     this.aimT = (this.aimT ?? 0) + dt;
-    if (this.aimT >= (opening ? 0.21 : this.t.aimTime)) {
+    const aimTime = opening ? 0.12 : this.retreating ? 0.15 : this.t.aimTime;
+    if (this.aimT >= aimTime) {
       w.burstLeft = Math.min(w.mag, w.def.burst);
       this.aimT = null;
       this.fireBurstShot(threat);
@@ -219,9 +267,13 @@ export class Josh extends Enemy {
   }
 
   fireBurstShot(threat) {
-    this.fire();
+    // 貼身時從身前的握位發射，避免弩口已經越過目標。
+    const closeOrigin = this.retreating && this.pos.distanceTo(threat) < 1.1
+      ? this.pos.clone().add(new THREE.Vector3(0, 1, 0))
+      : undefined;
+    this.fire(closeOrigin);
     if (this.weapon.burstLeft > 0) return;
-    this.attackGap = 0.52;
-    if (this.weapon.mag > 0) this.planRoute('angle', threat);
+    this.attackGap = 0.31;
+    if (!this.retreating && this.weapon.mag > 0) this.planRoute('angle', threat);
   }
 }

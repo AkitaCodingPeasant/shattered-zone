@@ -234,7 +234,7 @@ export class RaidUI {
     el.timer.classList.toggle('danger', t <= 60);
     if (r.bossTest) {
       const b = r.boss;
-      const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.weapon?.reloading ? '裝填' :
+      const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.weapon?.reloading ? '裝填' : b.retreating ? '後撤射擊' :
         b.route?.kind === 'cover' ? '退入掩體' : b.route?.kind === 'angle' ? '換射角' :
         b.state === 'search' ? '搜索／返回' : b.state === 'patrol' ? '巡邏' : '交戰';
       el.bossStatus.textContent = `${b.name} ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} · ${detail}`;

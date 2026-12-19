@@ -516,11 +516,10 @@ export class Enemy {
     if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) this.aimT = 0;
   }
 
-  fire() {
+  fire(muzzle = muzzleOf(this.pos, this.yaw)) {
     const w = this.weapon;
     let spread = w.fire() + (this.t.aimErr || 0);
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
-    const muzzle = muzzleOf(this.pos, this.yaw);
     const s = w.shot;
     this.recoilAnim = 1;
     // 爆擊：這一發打中目標就加倍傷害、看頭盔
@@ -669,7 +668,7 @@ export class Enemy {
     poseChibi(this.mesh, {
       time: this.raid.elapsed + this.animT0,
       moving: moving ? 1 : 0,
-      running: moving && this.running && !pose,
+      running: moving && this.running && !pose && !this.retreating,
       aimK: this.aimAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,
