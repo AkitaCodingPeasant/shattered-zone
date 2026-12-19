@@ -700,7 +700,7 @@ export class Enemy {
     if (this.aimT == null) { line.visible = false; return; }
     const k = this.aimT / this.t.aimTime;
     const m = muzzleOf(this.pos, this.yaw);
-    const len = Math.max(0.5, this.raid.world.rayDist(m.x, m.z, Math.sin(this.yaw), Math.cos(this.yaw), this.weapon.def.range, this.pos.y));
+    const len = Math.max(0.5, this.raid.world.shotDist(m.x, m.z, Math.sin(this.yaw), Math.cos(this.yaw), this.weapon.def.range, this.pos.y));
     line.visible = true;
     line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, len);
     line.position.set(0.24, 1.0, 0.9 + len / 2);

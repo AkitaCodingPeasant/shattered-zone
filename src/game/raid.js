@@ -497,7 +497,7 @@ export class Raid {
     for (let i = 0; i < (def.pellets || 1); i++) {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       const dx = Math.sin(a), dz = Math.cos(a);
-      let best = this.world.rayDist(origin.x, origin.z, dx, dz, def.range, shooter.pos.y);
+      let best = this.world.shotDist(origin.x, origin.z, dx, dz, def.range, shooter.pos.y);
       // 掩體：離射手超過一格的掩體擋子彈；爆擊可以射穿，但穿過去只打得到爆擊的目標
       const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, shooter.pos.x, shooter.pos.z);
       let hit = null, behind = null, behindD = Infinity;
@@ -578,7 +578,7 @@ export class Raid {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const step = Math.min(p.speed * dt, p.range - p.dist);
-      const wallD = this.world.rayDist(p.x, p.z, p.dx, p.dz, step, p.from.y);
+      const wallD = this.world.shotDist(p.x, p.z, p.dx, p.dz, step, p.from.y);
       // 掩體：離射手超過一格的擋箭；爆擊的箭可以射穿，穿過後只打得到爆擊的目標
       const coverD = this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
       // 玩家的箭有爆擊目標，或場上有烙印目標時，可以穿過掩體（穿過後只打得到爆擊、烙印目標）；敵人的爆擊不能

@@ -3,11 +3,12 @@ import { TERRAIN } from './terrain.js';
 
 /**
  * 物件佔地（轉向 0 時，北方在上）。每個字串是一列（由北往南），每個字元一格：
- *   #  實心＋擋視線   o  實心、不擋視線（矮的東西，算掩體）   .  可通行（只是畫在這裡）
+ *   #  實心＋擋視線   o  實心、不擋視線（矮的東西，算掩體）
+ *   x  實心、不擋視線、擋子彈（貼著也射不穿）   .  可通行（只是畫在這裡）
  * 物件座標是佔地範圍的左上角；轉向 1、3 時寬高互換。模型畫在範圍中心。
  */
 export const FOOTPRINTS = {
-  tree: ['#'],
+  tree: ['x'],
   stall: ['oo', '##'],         // 北側只有遮棚的柱子，南側是櫃台
   wagon: ['##', '##'],
   fountain: ['oo', 'oo'],
@@ -68,6 +69,7 @@ export function placeObjects(t, PROPS, CRATES) {
       taken[i] = 1;
       solid[i] = 1;
       if (ch === '#') opaque[i] = 1;
+      else if (ch === 'x') { if (t.shotBlock) t.shotBlock[i] = 1; }
       else if (t.cover) t.cover[i] = 1; // 矮的東西也是掩體
     }
     return fp;

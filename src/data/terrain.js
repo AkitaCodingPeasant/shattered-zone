@@ -71,6 +71,7 @@ export function parseTerrain(layoutText, heightText) {
   const solid = new Uint8Array(N);
   const opaque = new Uint8Array(N);
   const cover = new Uint8Array(N);     // 1 = 掩體（矮掩體、窗戶）：擋路、不擋視線
+  const shotBlock = new Uint8Array(N); // 1 = 擋子彈、不擋視線、貼著也射不穿（樹）
   const bridge = new Uint8Array(N);
   const ramp = new Uint8Array(N);      // 1 = 階梯
   const rampDir = new Uint8Array(N);   // 階梯往上的方向（0～3）
@@ -151,7 +152,7 @@ export function parseTerrain(layoutText, heightText) {
   let maxLevel = 0;
   for (let i = 0; i < N; i++) maxLevel = Math.max(maxLevel, top[i]);
 
-  const t = { W, H, floor, wallType, wallStyle, solid, opaque, cover, bridge, ramp, rampDir, slope, corner, level, top, maxLevel, errors };
+  const t = { W, H, floor, wallType, wallStyle, solid, opaque, cover, shotBlock, bridge, ramp, rampDir, slope, corner, level, top, maxLevel, errors };
   t.passOrth = new Uint8Array(N * 4);
   updatePassability(t);
   return t;

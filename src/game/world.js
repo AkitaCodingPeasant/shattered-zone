@@ -221,6 +221,16 @@ export class World {
     return t2;
   }
 
+  /** 子彈用：跟 rayDist 一樣，但不擋視線、只擋子彈的格子（樹）也會擋下（貼著也射不穿、爆擊也不行） */
+  shotDist(ox, oz, dx, dz, maxDist, h = 0) {
+    const t = this.rayDist(ox, oz, dx, dz, maxDist, h);
+    const cell = this.hitCell, terrain = this.terrainHit;
+    const t2 = this._dda(this.map.shotBlock, ox, oz, dx, dz, t);
+    if (this.hitCell >= 0 && t2 < t) { this.terrainHit = false; return t2; }
+    this.hitCell = cell; this.terrainHit = terrain;
+    return t;
+  }
+
   /**
    * 從 (ox, oz) 往 (dx, dz)（需正規化）射出，碰到第一格「擋得住這位射手」的掩體（矮掩體、窗戶）的距離；沒有則 Infinity。
    * 射手站在 (sx, sz)：離射手所在格一格內（含斜角）的掩體擋不住他，貼著掩體可以射穿。
@@ -342,11 +352,12 @@ export class World {
     return false;
   }
 
-  /** 從 a 打 b 時，中間有沒有擋得住攻擊者的掩體 */
+  /** 從 a 打 b 時，中間有沒有擋得住攻擊者的掩體（含只擋子彈的樹） */
   coverBetween(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return false;
+    if (this._dda(this.map.shotBlock, ax, az, dx / d, dz / d, d) < d) return true;
     return this.coverDist(ax, az, dx / d, dz / d, d) < d;
   }
 

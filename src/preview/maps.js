@@ -519,7 +519,7 @@ function describeCell(p) {
   if (map.ramp[i]) parts.push(`階梯 ${STAIR_GLYPH[map.rampDir[i]]} ${+map.level[i].toFixed(2)}→${+map.top[i].toFixed(2)} 層`);
   else if (map.slope[i]) parts.push(`斜坡 ${+map.level[i].toFixed(1)}～${+map.top[i].toFixed(1)} 層`);
   else parts.push(`第 ${map.level[i]} 層`);
-  if (map.solid[i] && !map.wallType[i] && map.floor[i] !== TERRAIN.water) parts.push(map.opaque[i] ? '物件（擋視線）' : '物件（掩體）');
+  if (map.solid[i] && !map.wallType[i] && map.floor[i] !== TERRAIN.water) parts.push(map.opaque[i] ? '物件（擋視線）' : map.shotBlock?.[i] ? '物件（擋子彈、不擋視線）' : '物件（掩體）');
   if (ui.mode === 'full' && map.districts.length) {
     let best = null, bd = Infinity;
     for (const d of map.districts) { const dd = (d.x - x) ** 2 + (d.y - y) ** 2; if (dd < bd) { bd = dd; best = d; } }
