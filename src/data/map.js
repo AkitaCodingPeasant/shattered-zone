@@ -1,0 +1,45 @@
+﻿/**
+ * 地圖：每張地圖在 maps/<id>/（清單在 maps/index.js）。
+ * 地形來自 layout.txt（配置）與 height.txt（高度），格式說明見 terrain.js；物件在 objects.js。
+ * 座標 (x, y) 的 y 對應世界 Z。每格 1 公尺，北方為地圖上方。
+ */
+import { parseTerrain, updatePassability, TERRAIN } from './terrain.js';
+import { placeObjects } from './footprints.js';
+import { mapInfo, DEFAULT_MAP } from './maps/index.js';
+
+export { TERRAIN };
+export { FOOTPRINTS, footprintCells, placeObjects } from './footprints.js';
+export { MAPS, mapInfo, DEFAULT_MAP } from './maps/index.js';
+
+const LAYOUTS = import.meta.glob('./maps/*/layout.txt', { query: '?raw', import: 'default', eager: true });
+const HEIGHTS = import.meta.glob('./maps/*/height.txt', { query: '?raw', import: 'default', eager: true });
+const OBJECTS = import.meta.glob('./maps/*/objects.js', { eager: true });
+
+/** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、PROPS） */
+export function mapObjects(id) {
+  const o = OBJECTS[`./maps/${id}/objects.js`] || {};
+  return {
+    DISTRICTS: o.DISTRICTS || [], PLAYER_SPAWNS: o.PLAYER_SPAWNS || [], EXTRACTS: o.EXTRACTS || [],
+    CRATES: o.CRATES || [], ENEMY_SPAWNS: o.ENEMY_SPAWNS || [], PROPS: o.PROPS || [],
+  };
+}
+
+/** 用文字與物件組出地圖（遊戲、預覽器共用） */
+export function assembleMap(layoutText, heightText, objs, info = {}) {
+  const t = parseTerrain(layoutText, heightText);
+  const { props, crates } = placeObjects(t, objs.PROPS, objs.CRATES);
+  updatePassability(t); // 道具與箱子占了格子
+  return {
+    ...t, crates, props, districts: objs.DISTRICTS,
+    playerSpawns: objs.PLAYER_SPAWNS, extracts: objs.EXTRACTS, enemySpawns: objs.ENEMY_SPAWNS,
+    outside: info.outside || 'none',
+  };
+}
+
+export function buildMap(id = DEFAULT_MAP) {
+  const info = mapInfo(id);
+  const layout = LAYOUTS[`./maps/${info.id}/layout.txt`], height = HEIGHTS[`./maps/${info.id}/height.txt`];
+  const map = assembleMap(layout, height, mapObjects(info.id), info);
+  if (map.errors.length) console.warn(`地圖 ${info.id} 錯誤：\n` + map.errors.join('\n'));
+  return map;
+}

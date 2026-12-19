@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+import { RUNES, MANA, RUNE_SLOTS } from '../data/runes.js';
+import { ITEMS } from '../data/items.js';
+import { CELL } from '../config.js';
+
+/**
+ * 符文手環：3 格符文銀片（Z／X／C）、魔力、各格冷卻、施放瞄準與震地擊的跳躍。
+ * 玩家與（之後的）敵人共用；輸入由持有者決定（玩家在 player.js 讀按鍵）。
+ * 施放方式見 data/runes.js 的 type；實際效果在 raid.js（castEcho、raiseWall…）。
+ */
+const AIM_COLOR = 0xffb347;
+const BAD_COLOR = 0xff5a4a;
+const WALL_PREVIEW = 5; // 石壁預覽最多幾格
+
+function makeMarkers() {
+  const group = new THREE.Group();
+  const mat = (opacity) => new THREE.MeshBasicMaterial({
+    color: AIM_COLOR, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  });
+  // 落點：半透明圓面＋外框（半徑 1，依符文縮放）
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat(0.18));
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), mat(0.85));
+  const land = new THREE.Group();
+  land.add(fill, edge);
+  // 最遠距離：圍著角色的細圈
+  const range = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), mat(0.3));
+  // 石壁：預覽每一格
+  const cellGeo = new THREE.PlaneGeometry(CELL * 0.92, CELL * 0.92).rotateX(-Math.PI / 2);
+  const cells = [];
+  for (let i = 0; i < WALL_PREVIEW; i++) {
+    const c = new THREE.Mesh(cellGeo, mat(0.45));
+    c.visible = false;
+    cells.push(c);
+    group.add(c);
+  }
+  group.add(land, range);
+  group.traverse((o) => { o.renderOrder = 8; });
+  group.visible = false;
+  return { group, land, range, cells };
+}
+
+export class RuneBracelet {
+  /** items：3 格符文銀片（物品實例或 null） */
+  constructor(owner, raid, items = []) {
+    this.owner = owner;
+    this.raid = raid;
+    this.slots = new Array(RUNE_SLOTS).fill(null);
+    items.forEach((it, i) => { if (i < RUNE_SLOTS && it) this.slots[i] = it; });
+    this.cd = new Array(RUNE_SLOTS).fill(0);
+    this.mana = MANA.max;
+    this.maxMana = MANA.max;
+    this.aim = -1;      // 正在瞄準的格子（-1 = 沒有）
+    this.leap = null;   // 震地擊跳躍中
+    this.target = null; // 瞄準中的落點 { x, z }；鎖定型是敵人；石壁另有 wallCells
+    this.wallCells = [];
+    this.markers = makeMarkers();
+    raid.scene.add(this.markers.group);
+  }
+
+  defOf(i) {
+    const it = this.slots[i];
+    return it ? RUNES[ITEMS[it.id].rune] : null;
+  }
+  get airborne() { return !!this.leap; }
+  get aiming() { return this.aim >= 0; }
+  get aimDef() { return this.aiming ? this.defOf(this.aim) : null; }
+
+  /** 可不可以施放第 i 格：回傳 null 或不行的原因 */
+  blocker(i) {
+    const def = this.defOf(i);
+    if (!def) return '這格沒有符文';
+    if (this.cd[i] > 0) return `${def.name}冷卻中`;
+    if (this.mana < def.mana) return '魔力不足';
+    if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '生命值已滿';
+    return null;
+  }
+
+  /** 開始（或取消）瞄準第 i 格。回傳不行的原因 */
+  toggleAim(i) {
+    if (this.aim === i) { this.cancelAim(); return null; }
+    const why = this.blocker(i);
+    if (why) return why;
+    this.aim = i;
+    this.target = null;
+    return null;
+  }
+
+  cancelAim() {
+    if (this.aim < 0) return false;
+    this.aim = -1;
+    this.markers.group.visible = false;
+    return true;
+  }
+
+  /** 扣魔力、進冷卻 */
+  pay(i) {
+    const def = this.defOf(i);
+    this.mana -= def.mana;
+    this.cd[i] = def.cd || 0;
+    this.owner.castT = 0; // 施放動畫
+    return def;
+  }
+
+  /** 自身型：按下直接施放。回傳不行的原因 */
+  castSelf(i) {
+    const why = this.blocker(i);
+    if (why) return why;
+    const def = this.pay(i);
+    this.raid.castSelfRune(this.owner, def);
+    return null;
+  }
+
+  /** 更新瞄準中的落點（aimX/aimZ：滑鼠指的地面位置） */
+  updateAim(aimX, aimZ) {
+    const def = this.defOf(this.aim);
+    if (!def) { this.cancelAim(); return; }
+    const o = this.owner.pos, w = this.raid.world;
+    const { group, land, range, cells } = this.markers;
+    group.visible = true;
+    range.position.set(o.x, o.y + 0.05, o.z);
+    range.scale.setScalar(def.range);
+    land.visible = true;
+    for (const c of cells) c.visible = false;
+    let r = def.radius ?? 0.6;
+    switch (def.type) {
+      case 'leap':
+        this.target = w.leapTarget(o.x, o.z, aimX, aimZ, def.range, this.owner.radius);
+        break;
+      case 'blink':
+        this.target = w.blinkTarget(o.x, o.z, aimX, aimZ, def.range, this.owner.radius);
+        r = this.owner.radius + 0.1;
+        break;
+      case 'target': {
+        const e = this.raid.runeTargetAt(aimX, aimZ, o, def);
+        this.target = e;
+        r = 0.8;
+        if (!e) { land.visible = false; return; }
+        land.position.set(e.pos.x, e.pos.y + 0.06, e.pos.z);
+        land.scale.setScalar(r);
+        return;
+      }
+      case 'point': {
+        // 落點不超過施放距離；石壁還要擋在牆前面（不能隔牆升起）
+        let dx = aimX - o.x, dz = aimZ - o.z;
+        const d0 = Math.hypot(dx, dz) || 1;
+        dx /= d0; dz /= d0;
+        let d = Math.min(d0, def.range);
+        if (def.length) d = Math.min(d, Math.max(0, w.rayDist(o.x, o.z, dx, dz, d, o.y) - 0.5));
+        this.target = { x: o.x + dx * d, z: o.z + dz * d };
+        if (def.length) {
+          this.wallCells = this.raid.wallCellsAt(this.target, dx, dz, def.length);
+          land.visible = false;
+          this.wallCells.forEach(({ cx, cz, ok }, k) => {
+            const c = cells[k];
+            c.visible = true;
+            c.position.set((cx + 0.5) * CELL, w.cellHeight(cx, cz) + 0.07, (cz + 0.5) * CELL);
+            c.material.color.setHex(ok ? AIM_COLOR : BAD_COLOR);
+          });
+          return;
+        }
+        break;
+      }
+    }
+    land.position.set(this.target.x, w.heightAt(this.target.x, this.target.z) + 0.06, this.target.z);
+    land.scale.setScalar(r);
+  }
+
+  /** 確認施放瞄準中的符文。回傳不行的原因 */
+  confirm() {
+    const i = this.aim;
+    const why = this.blocker(i);
+    if (why) { this.cancelAim(); return why; }
+    const def = this.defOf(i);
+    // 鎖定型沒有目標、石壁沒有可用的格子：保持瞄準
+    if (def.type === 'target' && !this.target) return '沒有可以鎖定的目標';
+    if (def.length && !this.wallCells.some((c) => c.ok)) return '這裡升不起石壁';
+    this.pay(i);
+    this.cancelAim();
+    const o = this.owner.pos, w = this.raid.world;
+    const to = this.target || { x: o.x, z: o.z };
+    switch (def.type) {
+      case 'leap':
+        this.leap = {
+          def, t: 0,
+          fx: o.x, fz: o.z, fy: o.y,
+          tx: to.x, tz: to.z, ty: w.heightAt(to.x, to.z),
+        };
+        break;
+      case 'blink':
+        this.raid.blink(this.owner, to, def);
+        break;
+      case 'target':
+        this.raid.brand(this.owner, this.target, def);
+        break;
+      case 'point':
+        if (def.length) this.raid.raiseWall(this.wallCells.filter((c) => c.ok), def);
+        else this.raid.castEcho(this.owner, to, def);
+        break;
+    }
+    return null;
+  }
+
+  /** 每幀：魔力回復、冷卻、跳躍。回傳跳躍中的畫面高度（沒在跳回傳 null） */
+  update(dt) {
+    this.mana = Math.min(this.maxMana, this.mana + MANA.regen * dt);
+    for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
+    const L = this.leap;
+    if (!L) return null;
+    L.t += dt;
+    const k = Math.min(1, L.t / L.def.air);
+    const p = this.owner.pos, w = this.raid.world;
+    p.x = L.fx + (L.tx - L.fx) * k;
+    p.z = L.fz + (L.tz - L.fz) * k;
+    p.y = L.fy + (L.ty - L.fy) * k;
+    const drawY = p.y + L.def.arc * 4 * k * (1 - k);
+    if (k >= 1) {
+      this.leap = null;
+      p.y = w.heightAt(p.x, p.z);
+      w.collide(p, this.owner.radius);
+      w.collide(p, this.owner.radius);
+      p.y = w.heightAt(p.x, p.z);
+      this.raid.quakeLand(this.owner, p, L.def);
+      return null;
+    }
+    return drawY;
+  }
+
+  setSlot(i, item) { this.slots[i] = item; if (this.aim === i) this.cancelAim(); }
+
+  dispose() {
+    this.raid.scene.remove(this.markers.group);
+    const geos = new Set(), mats = new Set();
+    this.markers.group.traverse((o) => { if (o.isMesh) { geos.add(o.geometry); mats.add(o.material); } });
+    for (const g of geos) g.dispose();
+    for (const m of mats) m.dispose();
+  }
+}

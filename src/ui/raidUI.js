@@ -1,0 +1,432 @@
+import * as THREE from 'three';
+import { ITEMS, weaponSlots, modFits } from '../data/items.js';
+import { EXTRACT_TIME, CELL } from '../config.js';
+import { TERRAIN } from '../data/map.js';
+import { itemCell } from './itemCell.js';
+import { DragDrop } from './dragdrop.js';
+import { modPanelHTML, statsHTML } from './modPanel.js';
+import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
+import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
+
+/** 瞄準中的提示文字（依施放方式） */
+const AIM_HINT = {
+  target: '滑鼠移到敵人身上 · 左鍵確認 · 右鍵取消',
+  point: '左鍵確認 · 右鍵取消',
+};
+
+const $ = (id) => document.getElementById(id);
+const _white = new THREE.Color(0xffffff);
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495a68', '#685240', '#2f5465', '#4c4846', '#424538', '#4a453f', '#6e6350'];
+export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
+
+const renderedMarkup = new WeakMap();
+
+/** 容器中有東西但還沒搜到的格子 */
+const unknownCell = (idx) => `<div class="cell unknown" data-src="loot" data-idx="${idx}"><span>?</span></div>`;
+
+/** 容器中正在搜索的那一格 */
+const searchingCell = (idx) => `<div class="cell searching" data-src="loot" data-idx="${idx}">
+    <div class="nm">搜索中…</div>
+    <div class="search-bar"><i></i></div>
+  </div>`;
+
+function setMarkup(el, html) {
+  if (renderedMarkup.get(el) === html) return;
+  el.innerHTML = html;
+  renderedMarkup.set(el, html);
+}
+
+/** 戰局中的 HUD 與背包介面 */
+export class RaidUI {
+  constructor() {
+    this.el = {
+      hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'),
+      prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
+      vignette: $('vignette'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
+      invWeapons: $('inv-weapons'), invMod: $('inv-mod'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'),
+      invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
+      invValue: $('inv-value'),
+      skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
+      manaBar: $('mana-bar'), manaText: $('mana-text'), runes: $('runes'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+    };
+    this.raid = null;
+    this.dmgFlash = 0;
+    this.critFlash = 0; // 爆擊時準星閃金色的剩餘秒數
+    this.invDirty = false;
+    this.msgList = [];
+    this.modSel = 0; // 改裝面板選中的槽位
+
+    // 物品格：左鍵點擊（武器開改裝面板）、右鍵移動、左鍵拖曳
+    const live = () => this.raid && this.raid.invOpen;
+    this.dd = new DragDrop(this.el.inv, {
+      canDrag: (src, idx) => live() && this.raid.canDrag(src, idx),
+      canDrop: (src, idx, dst, didx) => live() && this.raid.canDrop(src, idx, dst, didx),
+      drop: (src, idx, dst, didx) => live() && this.raid.invDrop(src, idx, dst, didx),
+      dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
+      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint'),
+      click: (kind, src, idx, cell) => {
+        if (!live()) return;
+        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, +cell.dataset.install);
+        else if (kind === 'primary' && src === 'mod') { this.modSel = idx; this.renderInv(); }
+        else this.raid.invAction(kind, src, idx);
+      },
+    });
+    // 改裝面板的按鈕
+    this.el.invMod.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b && live()) this.raid.invAction('panel', null, 0, b.dataset.act);
+    });
+    // 滑鼠移到候選配件上：預覽裝上後的數值
+    this.el.invMod.addEventListener('mouseover', (e) => {
+      const c = e.target.closest('[data-install]');
+      const w = this.raid && this.raid.modPanel;
+      const stats = this.el.invMod.querySelector('.mp-stats');
+      if (!w || !stats) return;
+      const it = c && this.raid.invList(c.dataset.src)?.get(+c.dataset.idx);
+      const key = it ? `${c.dataset.src}${c.dataset.idx}` : '';
+      if (key === this.previewKey) return;
+      this.previewKey = key;
+      stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+c.dataset.install], id: it.id } : null);
+    });
+    $('btn-take-all').addEventListener('click', () => this.raid && this.raid.takeAll());
+    $('btn-close-inv').addEventListener('click', () => this.raid && this.raid.closeInv());
+    // 準星 = 滑鼠位置 + 後座力偏移
+    addEventListener('mousemove', (e) => this.placeCrosshair(e.clientX, e.clientY));
+  }
+
+  placeCrosshair(x, y) {
+    this.mouseX = x;
+    this.mouseY = y;
+    const o = this.raid ? this.raid.crossOffset : null;
+    if (o) { x += o.x; y += o.y; }
+    this.el.crosshair.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  bind(raid) {
+    this.raid = raid;
+    this.msgList = [];
+    this.el.msgs.innerHTML = '';
+    this.el.hud.classList.remove('hidden');
+    this.el.inv.classList.add('hidden');
+    document.body.classList.add('in-raid');
+    this.drawMinimapBase();
+  }
+
+  unbind() {
+    this.raid = null;
+    this.el.hud.classList.add('hidden');
+    this.el.inv.classList.add('hidden');
+    document.body.classList.remove('in-raid');
+  }
+
+  message(text, color = '#e8e8e8') {
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.style.color = color;
+    div.textContent = text;
+    this.el.msgs.appendChild(div);
+    this.msgList.push({ div, t: 5 });
+    while (this.msgList.length > 6) this.msgList.shift().div.remove();
+  }
+
+  flashDamage(amount) {
+    this.dmgFlash = Math.min(1, this.dmgFlash + amount / 30);
+  }
+
+  update(dt) {
+    const r = this.raid;
+    if (!r) return;
+    const p = r.player;
+    const el = this.el;
+
+    // 訊息淡出
+    for (let i = this.msgList.length - 1; i >= 0; i--) {
+      const m = this.msgList[i];
+      m.t -= dt;
+      m.div.style.opacity = Math.min(1, m.t);
+      if (m.t <= 0) { m.div.remove(); this.msgList.splice(i, 1); }
+    }
+
+    // 生命值
+    const hpPct = (p.hp / p.maxHp) * 100;
+    el.hpBar.style.width = `${hpPct}%`;
+    el.hpBar.style.background = hpPct > 50 ? '#5fc87a' : hpPct > 25 ? '#e0b040' : '#e05050';
+    el.hpText.textContent = Math.ceil(p.hp);
+
+    // 魔力與符文
+    const rb = p.runes;
+    el.manaBar.style.width = `${(rb.mana / rb.maxMana) * 100}%`;
+    el.manaText.textContent = Math.floor(rb.mana);
+    // 持續中的效果剩餘秒數（探知、癒合、連舞）顯示在對應的格子上
+    const buffLeft = (def) => (def === RUNES.reveal ? r.revealT
+      : def === RUNES.mend && p.mend ? p.mend.left / p.mend.rate : 0);
+    const slots = rb.slots.map((it, i) => {
+      const def = rb.defOf(i);
+      if (!def) return `<div class="rune empty"><span class="key">${RUNE_KEY_NAMES[i]}</span><span class="nm">—</span></div>`;
+      const cd = rb.cd[i], buff = buffLeft(def);
+      const cls = rb.aim === i ? 'aiming' : buff > 0 ? 'active buff' : cd > 0 ? 'cooling' : rb.mana < def.mana ? 'nomana' : 'ready';
+      return `<div class="rune ${cls}"><span class="key">${RUNE_KEY_NAMES[i]}</span><span class="nm">${def.name}</span>`
+        + `<span class="mp">${def.mana}</span>${cd > 0 ? `<span class="cd">${cd.toFixed(1)}</span>` : buff > 0 ? `<span class="cd">${buff.toFixed(1)}</span>` : ''}</div>`;
+    });
+    // Q：目前近戰武器的刻印
+    const cw = p.weapon;
+    if (cw && cw.kind === 'melee') {
+      const eng = p.engrave;
+      if (!eng) slots.push('<div class="rune engrave empty"><span class="key">Q</span><span class="nm">無刻印</span></div>');
+      else {
+        const flow = p.flow && p.flow.def === eng ? p.flow.t : 0;
+        const cls = flow > 0 || p.spell ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
+        slots.push(`<div class="rune engrave ${cls}"><span class="key">Q</span><span class="nm">${eng.name}</span>`
+          + `<span class="mp">${eng.mana}</span>${flow > 0 ? `<span class="cd">${flow.toFixed(1)}</span>` : ''}</div>`);
+      }
+    }
+    setMarkup(el.runes, slots.join(''));
+    // BUFF／DEBUFF
+    setMarkup(el.buffs, p.status.summary().map((e) => `<div class="buff ${e.def.type}" style="--c:${e.def.color}" title="${e.def.name}：${e.def.desc}">`
+      + `<b>${e.def.icon}</b>${e.stacks > 1 ? `<span>×${e.stacks}</span>` : ''}<i>${e.left.toFixed(1)}</i></div>`).join(''));
+    el.runeAim.classList.toggle('hidden', !rb.aiming);
+    if (rb.aiming) el.runeAim.textContent = AIM_HINT[rb.aimDef?.type] || '左鍵確認 · 右鍵取消';
+
+    // 盔甲耐久
+    setMarkup(el.armorHud, p.armor.map((it, i) => {
+      const label = ARMOR_SLOT_NAME[ARMOR_SLOTS[i]];
+      if (!it) return `<span class="ap none">${label} —</span>`;
+      const dur = durOf(it), k = dur / ARMOR[it.id].dur;
+      const cls = dur <= 0 ? 'broken' : k < 0.4 ? 'low' : '';
+      return `<span class="ap ${cls}" title="${ARMOR[it.id].name}">${label}<span class="bar"><i style="width:${Math.round(dur / maxDurOf(it) * 100)}%"></i></span>${dur <= 0 ? '損壞' : Math.ceil(dur)}</span>`;
+    }).join(''));
+
+    // 武器
+    const w = p.weapon;
+    if (w) {
+      el.wName.textContent = ITEMS[w.id].name;
+      const reserve = p.ammoFor(w);
+      const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
+      if (w.kind === 'melee') setMarkup(el.wAmmo, '<span class="melee">近戰</span>');
+      else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">裝填中…</span>${ammoName}`);
+      else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
+      else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
+    } else {
+      el.wName.textContent = '空手';
+      setMarkup(el.wAmmo, '—');
+    }
+    setMarkup(el.wSlots, p.weapons
+      .map((it, i) => `<span class="${i === p.cur ? 'on' : ''}">${i + 1} ${it ? ITEMS[it.id].name : '—'}</span>`)
+      .join(''));
+
+    // 位移技能冷卻
+    const sk = p.skill;
+    el.skillName.textContent = sk.hold
+      ? `${sk.def.name} ${Math.round(sk.stamina)}`
+      : sk.maxCharges > 1
+      ? `${sk.def.name} ${'●'.repeat(sk.charges)}${'○'.repeat(sk.maxCharges - sk.charges)}`
+      : sk.def.name;
+    el.skillBar.style.width = `${(1 - sk.cdK) * 100}%`;
+    el.skill.classList.toggle('ready', sk.ready);
+
+    // 時間
+    const t = Math.max(0, Math.ceil(r.time));
+    el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    el.timer.classList.toggle('danger', t <= 60);
+
+    // 撤離點方向（畫面上方 = -Z）
+    setMarkup(el.extracts, r.extracts.map((ex) => {
+      const dx = ex.pos.x - p.pos.x, dz = ex.pos.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      const a = Math.atan2(dx, -dz);
+      const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+      return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b></div>`;
+    }).join(''));
+
+    // 提示列
+    let prompt = null, prog = 0;
+    if (!p.alive) prompt = null;
+    else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
+    else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
+    else if (r.near && !r.invOpen) prompt = r.near.searched ? `[E] 打開 ${r.near.label}` : `[E] 搜索 ${r.near.label}`;
+    else if (w && w.reloading) { prompt = '裝填中…'; prog = w.reloadProgress; }
+    else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
+    el.prompt.classList.toggle('hidden', !prompt);
+    if (prompt) {
+      el.promptText.textContent = prompt;
+      el.promptBar.parentElement.style.visibility = prog > 0 ? 'visible' : 'hidden';
+      el.promptBar.style.width = `${Math.min(1, prog) * 100}%`;
+    }
+
+    // 受傷暗角
+    this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);
+    const low = p.hp < 30 ? 0.35 + Math.sin(r.elapsed * 5) * 0.1 : 0;
+    el.vignette.style.opacity = Math.min(1, this.dmgFlash + low);
+
+    if (this.mouseX != null) this.placeCrosshair(this.mouseX, this.mouseY);
+    // 準星：四條線的間距 = 子彈在準星距離上可能偏離的範圍（近戰、空手固定）
+    const ranged = !!w && w.kind !== 'melee';
+    const gap = ranged ? Math.min(140, 3 + r.spreadPixels(p.spreadOf(w))) : 5;
+    el.crosshair.style.setProperty('--g', `${gap.toFixed(1)}px`);
+    this.critFlash = Math.max(0, this.critFlash - dt);
+    el.crosshair.classList.toggle('crit', this.critFlash > 0);
+    el.crosshair.classList.toggle('target', ranged && !!r.aimTarget && this.critFlash <= 0);
+    el.crosshair.classList.toggle('hidden', r.invOpen || !p.alive);
+    // 換彈中：準心換成環形進度條
+    const reloading = !!w && w.reloading;
+    el.crosshair.classList.toggle('reloading', reloading);
+    if (reloading) el.crosshairRl.style.setProperty('--p', w.reloadProgress.toFixed(3));
+    // 瞄準時的準心樣式由瞄具決定（沒裝瞄具 = 四條線）
+    const rt = ranged && p.aimK > 0.5 ? w.def.reticle : 'lines';
+    if (rt !== this.reticle) {
+      el.crosshair.classList.remove(`rt-${this.reticle}`);
+      el.crosshair.classList.add(`rt-${rt}`);
+      this.reticle = rt;
+    }
+
+    this.drawMinimap();
+    if (r.invOpen) this.updateSearchBar();
+    if (this.invDirty && r.invOpen) this.renderInv();
+    this.invDirty = false;
+  }
+
+  // ---------- 小地圖 ----------
+  drawMinimapBase() {
+    const w = this.raid.world;
+    const s = 2; // 每格 2 像素（整數，格子之間才不會有接縫）
+    const base = document.createElement('canvas');
+    base.width = w.W * s; base.height = w.H * s;
+    const c = base.getContext('2d');
+    for (let z = 0; z < w.H; z++) for (let x = 0; x < w.W; x++) {
+      const i = z * w.W + x;
+      const floor = w.map.floor[i];
+      const wall = w.map.wallType[i];
+      c.fillStyle = MAP_COLORS[floor];
+      if (wall === 3) c.fillStyle = '#7c7c70';
+      if (wall === 4) c.fillStyle = '#c9b48a'; // 窗戶
+      if (wall === 1 || wall === 2) c.fillStyle = floor === TERRAIN.armory ? '#9baab6' : '#a5a09a';
+      if (wall === 1 && w.map.wallStyle[i] === 7) c.fillStyle = '#3a3631'; // 高山
+      if (wall === 1 && w.map.wallStyle[i] === 8) c.fillStyle = '#26331f'; // 密林
+      c.fillRect(x * s, z * s, s, s);
+      // 高度：越高越亮；斜坡畫成淺色，崖邊畫深色線
+      const m = w.map;
+      if (!wall && floor !== TERRAIN.water) {
+        c.fillStyle = `rgba(255,236,200,${Math.min(0.28, m.top[i] * 0.07)})`;
+        c.fillRect(x * s, z * s, s, s);
+        if (m.ramp[i] || m.slope[i]) { c.fillStyle = 'rgba(255,240,200,0.45)'; c.fillRect(x * s, z * s, s, s); }
+      }
+      c.fillStyle = 'rgba(10,10,10,0.75)';
+      if (x + 1 < w.W && Math.abs(m.top[i] - m.top[i + 1]) >= 0.99 && !m.ramp[i] && !m.ramp[i + 1] && !m.slope[i] && !m.slope[i + 1]) c.fillRect((x + 1) * s - 1, z * s, 1, s);
+      if (z + 1 < w.H && Math.abs(m.top[i] - m.top[i + w.W]) >= 0.99 && !m.ramp[i] && !m.ramp[i + w.W] && !m.slope[i] && !m.slope[i + w.W]) c.fillRect(x * s, (z + 1) * s - 1, s, 1);
+    }
+    c.textAlign = 'center';
+    c.font = 'bold 12px system-ui, sans-serif';
+    c.lineWidth = 3;
+    c.strokeStyle = '#20242a';
+    c.fillStyle = '#ebdfca';
+    for (const { name, x, y } of w.map.districts) {
+      c.strokeText(name, (x + 0.5) * s, (y + 0.5) * s);
+      c.fillText(name, (x + 0.5) * s, (y + 0.5) * s);
+    }
+    this.mmBase = base;
+    this.mmScale = s;
+    this.el.minimap.width = base.width;
+    this.el.minimap.height = base.height;
+  }
+
+  drawMinimap() {
+    const r = this.raid;
+    const c = this.el.minimap.getContext('2d');
+    const k = this.mmScale / CELL;
+    c.drawImage(this.mmBase, 0, 0);
+    c.fillStyle = '#5dff8a';
+    for (const ex of r.extracts) {
+      c.beginPath(); c.arc(ex.pos.x * k, ex.pos.z * k, 8, 0, Math.PI * 2); c.fill();
+    }
+    // 敵人用陣營顏色（調亮一點，在暗色地圖上看得清楚）
+    for (const e of r.enemies) {
+      if (e.dead || !e.mesh.visible) continue;
+      c.fillStyle = e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString();
+      c.beginPath(); c.arc(e.pos.x * k, e.pos.z * k, 4, 0, Math.PI * 2); c.fill();
+    }
+    const p = r.player;
+    c.fillStyle = '#5fb0ff';
+    c.beginPath(); c.arc(p.pos.x * k, p.pos.z * k, 5, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#5fb0ff';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(p.pos.x * k, p.pos.z * k);
+    c.lineTo((p.pos.x + Math.sin(p.yaw) * 6) * k, (p.pos.z + Math.cos(p.yaw) * 6) * k);
+    c.stroke();
+  }
+
+  // ---------- 背包 ----------
+  openInv() { this.el.inv.classList.remove('hidden'); this.renderInv(); }
+  closeInv() { this.dd.cancel(); this.el.inv.classList.add('hidden'); }
+
+  renderInv() {
+    const r = this.raid;
+    if (!r) return;
+    const p = r.player;
+    const el = this.el;
+    el.invWeapons.innerHTML = p.weapons
+      .map((it, i) => itemCell(it, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: i === p.cur ? 'active' : '' }))
+      .join('');
+    el.invArmor.innerHTML = p.armor.map((it, i) => itemCell(it, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]] })).join('');
+    el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}` })).join('');
+    el.invBag.innerHTML = p.bag.slots.map((it, i) => itemCell(it, 'bag', i)).join('');
+    el.invBagInfo.textContent = `${p.bag.usedSlots()}/${p.bag.size}`;
+    el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
+    const loot = r.lootTarget;
+    el.invLootCol.classList.toggle('hidden', !loot);
+    this.searchBar = null;
+    if (loot) {
+      el.invLootTitle.textContent = loot.searched ? loot.label : `${loot.label}（搜索中…）`;
+      // 還沒搜到的物品顯示成「?」，與空格區分；正在搜的那一格顯示進度
+      const searchIdx = loot.searched ? -1 : loot.inv.slots.findIndex((it) => it && it.hidden);
+      el.invLoot.innerHTML = loot.inv.slots.map((it, i) => {
+        if (i === searchIdx) return searchingCell(i);
+        if (it && it.hidden) return unknownCell(i);
+        return itemCell(it, 'loot', i, { cls: i === r.revealedIdx ? 'revealed' : '' });
+      }).join('');
+      this.searchBar = el.invLoot.querySelector('.search-bar i');
+      this.updateSearchBar();
+    }
+    r.revealedIdx = -1; // 出現動畫只播一次
+    this.renderModPanel();
+    this.dd.refresh();
+  }
+
+  /** 改裝面板：武器在武器欄、背包（可改）或打開的容器裡（只能看）；都找不到就關掉 */
+  renderModPanel() {
+    const r = this.raid, p = r.player, w = r.modPanel, el = this.el.invMod;
+    const loot = r.lootTarget;
+    const wi = w ? p.weapons.indexOf(w) : -1;
+    const bi = w ? p.bag.slots.indexOf(w) : -1;
+    const li = w && loot ? loot.inv.slots.indexOf(w) : -1;
+    if (!w || (wi < 0 && bi < 0 && li < 0)) {
+      r.modPanel = null;
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    const buttons = [];
+    let where;
+    if (wi >= 0) { where = SLOT_LABELS[wi]; buttons.push({ act: 'unequip', label: '卸到背包' }); }
+    else if (bi >= 0) { where = '背包'; buttons.push({ act: 'equip', label: '裝備' }); }
+    else { where = loot.label; buttons.push({ act: 'take', label: '拿取' }); }
+    buttons.push({ act: 'close', label: '關閉' });
+    const editable = li < 0;
+    const slots = weaponSlots(w.id);
+    this.modSel = Math.min(this.modSel, Math.max(0, slots.length - 1));
+    const key = slots[this.modSel];
+    const candidates = editable && key
+      ? p.bag.slots.map((it, i) => (it && modFits(it.id, w.id, key) ? { src: 'bag', idx: i, item: it } : null)).filter(Boolean)
+      : [];
+    el.innerHTML = modPanelHTML({ item: w, where, editable, sel: this.modSel, candidates, buttons });
+    el.classList.remove('hidden');
+    this.previewKey = '';
+  }
+
+  updateSearchBar() {
+    const loot = this.raid && this.raid.lootTarget;
+    if (this.searchBar && loot) this.searchBar.style.width = `${Math.min(1, loot.searchT / loot.reveal) * 100}%`;
+  }
+}

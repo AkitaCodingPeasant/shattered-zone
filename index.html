@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>灰區撤離 Grayzone</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='none' stroke='%235dff8a' stroke-width='2'/><circle cx='8' cy='8' r='1.5' fill='%235dff8a'/></svg>" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- ===== 戰局 HUD ===== -->
+  <div id="hud" class="hidden">
+    <canvas id="minimap"></canvas>
+    <div id="timer">10:00</div>
+    <div id="extracts"></div>
+    <div id="msgs"></div>
+    <div id="prompt" class="hidden">
+      <div id="prompt-text"></div>
+      <div class="bar"><div id="prompt-bar"></div></div>
+    </div>
+    <div id="status">
+      <span class="label">HP</span>
+      <div class="bar"><div id="hp-bar"></div></div>
+      <b id="hp-text">100</b>
+      <span class="label mp">MP</span>
+      <div class="bar mp"><div id="mana-bar"></div></div>
+      <b id="mana-text" class="mp">100</b>
+      <div id="armor-hud"></div>
+    </div>
+    <div id="buffs"></div>
+    <div id="runes"></div>
+    <div id="rune-aim" class="hidden">左鍵確認 · 右鍵取消</div>
+    <div id="weapon">
+      <div id="w-name"></div>
+      <div id="w-ammo"></div>
+      <div id="w-slots"></div>
+    </div>
+    <div id="skill">
+      <span class="key">Space</span>
+      <span id="skill-name"></span>
+      <div class="bar"><div id="skill-bar"></div></div>
+    </div>
+    <div id="keys">WASD 移動 · Shift 奔跑 · Space 位移技能 · Z/X/C 符文 · Q 刻印 · 左鍵 攻擊（弓：按住拉弓）· 右鍵 瞄準 · R 裝填 · B 切換彈藥 · 1/2/3 切換武器 · ~ 上一把 · E 搜刮 · H 治療 · Tab 背包 · Esc 暫停</div>
+    <div id="vignette"></div>
+    <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="scope"></b><b class="ring"></b><b class="dot"></b><b class="rl"></b></div>
+  </div>
+
+  <!-- ===== 戰局背包 ===== -->
+  <div id="inv" class="hidden">
+    <div class="inv-panel">
+      <div class="inv-col">
+        <h3>武器</h3>
+        <div id="inv-weapons" class="grid g3"></div>
+        <h3>盔甲 <span class="dim small">胸甲：一般命中、近戰 · 頭盔：爆擊</span></h3>
+        <div id="inv-armor" class="grid g3"></div>
+        <h3>符文手環 <span class="dim small">Z／X／C</span></h3>
+        <div id="inv-runes" class="grid g3"></div>
+        <h3>背包 <span id="inv-bag-info" class="dim"></span></h3>
+        <div id="inv-bag" class="grid g4"></div>
+        <div id="inv-value" class="dim"></div>
+      </div>
+      <div class="inv-col mod-panel hidden" id="inv-mod"></div>
+      <div class="inv-col" id="inv-loot-col">
+        <h3 id="inv-loot-title"></h3>
+        <div id="inv-loot" class="grid g4"></div>
+        <button id="btn-take-all">全部拿取</button>
+      </div>
+    </div>
+    <div class="inv-hint">
+      左鍵：武器開改裝面板／使用／拿取 · 右鍵：移動 · 拖曳：移動或交換，拖到外面丟在地上 · Tab / Esc 關閉
+      <button id="btn-close-inv">關閉</button>
+    </div>
+  </div>
+
+  <!-- ===== 主選單 ===== -->
+  <div id="menu" class="screen">
+    <div class="card menu-card">
+      <h1>灰區撤離</h1>
+      <p class="sub">GRAYZONE · 俯視角搜打撤 MVP</p>
+      <ul class="howto">
+        <li>帶著裝備進入戰局，搜刮物資箱、擊倒敵人</li>
+        <li>在時間內抵達<b class="g">綠色撤離點</b>並停留 5 秒</li>
+        <li>撤離成功：保留所有戰利品 · 陣亡：身上一切歸零</li>
+      </ul>
+      <button id="btn-start" class="primary">開始</button>
+    </div>
+  </div>
+
+  <!-- ===== 倉庫 ===== -->
+  <div id="stash" class="screen hidden">
+    <header>
+      <h2>倉庫</h2>
+      <div id="stash-stats" class="dim"></div>
+      <div class="money" id="stash-money"></div>
+    </header>
+    <div class="stash-cols">
+      <section>
+        <h3>倉庫 <span id="stash-count" class="dim"></span></h3>
+        <div id="stash-grid" class="grid g6"></div>
+        <div class="btns">
+          <button id="btn-sort">整理</button>
+          <button id="btn-sell-loot">出售全部雜物</button>
+          <button id="btn-restock" class="demo">Demo：補齊軍械庫</button>
+        </div>
+        <p class="dim small">左鍵：武器開改裝面板／放入背包 · 右鍵：移動（裝備、存入） · 拖曳：移動或交換，拖到商店的格子上出售</p>
+      </section>
+      <section>
+        <h3>出戰裝備</h3>
+        <div id="load-weapons" class="grid g3"></div>
+        <h3>盔甲 <span class="dim small">（陣亡會失去）</span></h3>
+        <div class="armor-row"><div id="load-armor" class="grid g3"></div><button id="btn-repair">盔甲完好</button></div>
+        <h3>符文手環 <span class="dim small">（Z／X／C，陣亡會失去裝上的符文）</span></h3>
+        <div id="load-runes" class="grid g3"></div>
+        <h3>背包 <span id="load-count" class="dim"></span></h3>
+        <div id="load-bag" class="grid g4"></div>
+        <div class="btns"><button id="btn-bag-to-stash">背包全部存入倉庫</button></div>
+        <h3>位移技能 <span class="dim small">（空白鍵）</span></h3>
+        <div id="skill-select"></div>
+        <h3>地圖</h3>
+        <div id="map-select"></div>
+        <p id="load-value" class="dim small"></p>
+        <button id="btn-deploy" class="primary big">進入戰局</button>
+      </section>
+      <section>
+        <div id="shop-area">
+          <h3>商店</h3>
+          <div id="shop-grid" class="grid g2"></div>
+          <p class="dim small">點擊購買，物品送入倉庫 · 把物品拖到這裡的格子上出售</p>
+          <button id="btn-reset" class="danger small-btn">重置存檔</button>
+        </div>
+        <div id="stash-mod" class="mod-panel boxed hidden"></div>
+      </section>
+    </div>
+    <div id="stash-toast"></div>
+  </div>
+
+  <!-- ===== 結算 ===== -->
+  <div id="result" class="screen hidden">
+    <div class="card">
+      <h1 id="result-title"></h1>
+      <div id="result-body"></div>
+      <button id="btn-result-ok" class="primary">回到倉庫</button>
+    </div>
+  </div>
+
+  <!-- ===== 暫停 ===== -->
+  <div id="pause" class="screen hidden">
+    <div class="card">
+      <h1>暫停</h1>
+      <button id="btn-resume" class="primary">繼續</button>
+      <button id="btn-abandon" class="danger">放棄戰局（視為陣亡）</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

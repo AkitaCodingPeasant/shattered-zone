@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>地圖預覽 — 灰區撤離</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='9' width='14' height='6' fill='%23797774'/><rect x='3' y='3' width='6' height='6' fill='%23aaa39b'/><rect x='10' y='6' width='4' height='3' fill='%23b6aa97'/></svg>" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; display: flex; font: 13px system-ui, sans-serif; color: #ddd; background: #16181b; overflow: hidden; }
+    #side { width: 270px; padding: 10px 12px; overflow-y: auto; background: #202328; border-right: 1px solid #353a41; }
+    #side h2 { margin: 2px 0 8px; font-size: 15px; color: #ffd34d; }
+    #side h3 { margin: 14px 0 6px; font-size: 12px; color: #9aa3ad; letter-spacing: 1px; }
+    #view { flex: 1; position: relative; }
+    #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .row { display: flex; flex-wrap: wrap; gap: 4px; }
+    button { background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 4px 7px; cursor: pointer; font: inherit; }
+    button.on { border-color: #ffd34d; background: #3d3a2a; }
+    select { width: 100%; background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 3px; font: inherit; }
+    input[type=number] { width: 52px; background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 2px 4px; font: inherit; }
+    textarea { width: 100%; height: 150px; background: #15171a; color: #ddd; border: 1px solid #444b55; border-radius: 4px; font: 11px/1.15 Consolas, monospace; white-space: pre; overflow: auto; resize: vertical; }
+    label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+    .help { color: #8b939c; font-size: 12px; line-height: 1.6; }
+    .only { display: none; }
+    body[data-mode=full] .only.full, body[data-mode=parts] .only.parts, body[data-mode=snippet] .only.snippet { display: block; }
+    #errors { max-height: 140px; overflow-y: auto; font-size: 12px; color: #ff9a8a; }
+    #errors .ok { color: #7ddc8a; }
+    #hint { position: absolute; left: 10px; bottom: 8px; background: #000a; padding: 4px 8px; border-radius: 4px; pointer-events: none; color: #bbb; }
+    #loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #0008; font-size: 15px; color: #ffd34d; }
+  </style>
+</head>
+<body data-mode="full">
+  <div id="side">
+    <h2>地圖預覽</h2>
+    <select id="mapsel"></select>
+    <h3>模式</h3>
+    <div class="row" id="modes"></div>
+
+    <div class="only full">
+      <h3>地區</h3>
+      <div class="row" id="districts"></div>
+      <button id="reload" style="margin-top:6px">重新讀取地圖檔</button>
+    </div>
+
+    <div class="only snippet">
+      <h3>從全圖截取</h3>
+      <div class="row" style="align-items:center">
+        x <input type="number" id="cx" value="90" /> y <input type="number" id="cy" value="56" />
+      </div>
+      <div class="row" style="align-items:center; margin-top:4px">
+        寬 <input type="number" id="cw" value="50" /> 高 <input type="number" id="ch" value="50" />
+        <button id="cut">截取</button>
+      </div>
+      <h3>配置圖</h3>
+      <textarea id="tl" spellcheck="false"></textarea>
+      <h3>高度圖</h3>
+      <textarea id="th" spellcheck="false"></textarea>
+      <h3>矮掩體外觀</h3>
+      <select id="coverkind">
+        <option value="auto">依截取的地區</option>
+        <option value="舊兵營">沙包牆</option>
+        <option value="北門市集">木製路障</option>
+        <option value="修道院廢墟">矮石牆</option>
+        <option value="西郊田園">田園（石牆／乾草）</option>
+      </select>
+      <div class="row" style="margin-top:6px"><button id="apply">套用（Ctrl+Enter）</button></div>
+      <p class="help">字元說明在 src/data/terrain.js 檔頭。片段只在這頁試看，不會存檔；滿意後再到地圖編輯器畫。</p>
+    </div>
+
+    <h3>顯示</h3>
+    <label class="only full"><input type="checkbox" id="markers" checked /> 點位（出生、撤離、敵人）</label>
+    <label class="only full"><input type="checkbox" id="names" checked /> 地區名稱</label>
+    <label><input type="checkbox" id="crates" checked /> 箱子</label>
+    <label><input type="checkbox" id="dummy" checked /> 比例人偶（跟著畫面中心）</label>
+    <label><input type="checkbox" id="grid" /> 格線（每 10 格一條粗線）</label>
+    <label><input type="checkbox" id="fog" /> 遊戲霧氣</label>
+    <label><input type="checkbox" id="shadow" checked /> 陰影</label>
+
+    <h3>鏡頭</h3>
+    <div class="row">
+      <button id="cam-game">遊戲鏡頭</button>
+      <button id="cam-tilt">斜看</button>
+      <button id="cam-top">俯視</button>
+      <button id="cam-all">整張斜看</button>
+    </div>
+    <p class="help">WASD 平移（Shift 加速）、拖曳旋轉、滾輪縮放、右鍵平移；雙擊地面把鏡頭移過去。左下角顯示游標所在格的座標（跟地圖編輯器一樣）。</p>
+
+    <h3>地圖錯誤</h3>
+    <div id="errors"></div>
+  </div>
+  <div id="view"><div id="hint"></div><div id="loading">建立地圖中…</div></div>
+  <script type="module" src="/src/preview/maps.js"></script>
+</body>
+</html>

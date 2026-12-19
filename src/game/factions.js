@@ -1,0 +1,113 @@
+import * as THREE from 'three';
+
+/**
+ * 敵人陣營。每個陣營都可能出現全部兵種，用身體顏色與裝飾（斗篷、帽子、頭巾）區分。
+ *  attacks：會主動攻擊的對象（'player' = 玩家）。被打的一方不在名單內時，
+ *           會對攻擊者記仇，連同附近的同陣營一起反擊（見 Raid.provoke）。
+ *  flees：看到會攻擊自己的人就逃跑，被追上或無路可逃時才反擊
+ *  weight：出現比例
+ */
+export const FACTIONS = {
+  merchant: {
+    name: '黑商', color: 0x5b3a7a, weight: 20,
+    attacks: { witch: true, raider: true },
+  },
+  witch: {
+    name: '獵巫者', color: 0x8c1c24, weight: 30,
+    attacks: { player: true, merchant: true, raider: true, wanderer: true },
+  },
+  raider: {
+    name: '劫掠民', color: 0x8a6232, weight: 35,
+    attacks: { player: true, merchant: true, witch: true },
+  },
+  wanderer: {
+    name: '流浪者', color: 0x5f7350, weight: 15, flees: true,
+    attacks: {},
+  },
+};
+export const FACTION_IDS = Object.keys(FACTIONS);
+
+/** 玩家沒有 faction 欄位，當作 'player' */
+export const factionOf = (o) => o.faction ?? 'player';
+
+// ---------- 裝飾 ----------
+const CENTER_Y = 0.8;  // 與 models.js 的 inner 原點一致
+const HEAD_Y = 1.29 - CENTER_Y;
+
+const mat = (color, roughness = 0.85) => {
+  const m = new THREE.MeshStandardMaterial({ color, roughness });
+  m.userData.shared = true;
+  return m;
+};
+const GEAR_MAT = {
+  black: mat(0x1c1a1e),
+  crimson: mat(0xa3202c),
+  purple: mat(0x3e2456),
+  gold: (() => { const m = mat(0xc9a227, 0.4); m.metalness = 0.6; return m; })(),
+  rag: mat(0x8e2a1e),
+  fur: mat(0x4a3826, 1),
+  moss: mat(0x46563a),
+  canvas: mat(0xb39b6e),
+};
+
+function part(geo, material, x, y, z, rx = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, 0, rz);
+  m.castShadow = true;
+  return m;
+}
+
+/** 背後的披風：貼著背的薄板，下襬微微往後飄 */
+function cape(material, w = 0.72, h = 0.78) {
+  return part(new THREE.BoxGeometry(w, h, 0.05), material, 0, 0.25 - h / 2, -0.45, 0.1);
+}
+
+/** 帽子類（戴頭盔時藏起來，見 models.js 的 setArmorModel） */
+const hat = (m) => { m.userData.hat = true; return m; };
+
+/** 依陣營加上斗篷、帽子等，掛在角色的 inner 群組上 */
+export function addFactionGear(char, factionId) {
+  const inner = char.userData.inner;
+  const add = (...parts) => inner.add(...parts);
+  switch (factionId) {
+    case 'witch': {
+      // 黑色寬簷帽 + 深紅披風
+      add(
+        hat(part(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 12), GEAR_MAT.black, 0, HEAD_Y + 0.12, 0)),
+        hat(part(new THREE.CylinderGeometry(0.18, 0.23, 0.3, 10), GEAR_MAT.black, 0, HEAD_Y + 0.28, 0)),
+        cape(GEAR_MAT.crimson),
+      );
+      break;
+    }
+    case 'merchant': {
+      // 深紫兜帽與披肩 + 腰間金色錢袋
+      add(
+        hat(part(new THREE.SphereGeometry(0.31, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), GEAR_MAT.purple, 0, HEAD_Y + 0.02, -0.03)),
+        part(new THREE.CylinderGeometry(0.33, 0.48, 0.24, 9), GEAR_MAT.purple, 0, 0.12, 0),
+        part(new THREE.SphereGeometry(0.11, 8, 6), GEAR_MAT.gold, -0.4, -0.3, 0.08),
+      );
+      break;
+    }
+    case 'raider': {
+      // 紅布頭巾 + 遮臉面巾 + 毛皮領子
+      add(
+        hat(part(new THREE.CylinderGeometry(0.275, 0.275, 0.11, 10), GEAR_MAT.rag, 0, HEAD_Y + 0.04, 0)),
+        hat(part(new THREE.BoxGeometry(0.1, 0.05, 0.22), GEAR_MAT.rag, 0.05, HEAD_Y + 0.02, -0.33, 0.5)),
+        part(new THREE.BoxGeometry(0.32, 0.13, 0.1), GEAR_MAT.rag, 0, HEAD_Y - 0.1, 0.2),
+        part(new THREE.CylinderGeometry(0.36, 0.46, 0.14, 8), GEAR_MAT.fur, 0, 0.18, 0),
+      );
+      break;
+    }
+    case 'wanderer': {
+      // 灰綠兜帽與破舊披風 + 背上的鋪蓋捲
+      const roll = part(new THREE.CylinderGeometry(0.12, 0.12, 0.62, 8), GEAR_MAT.canvas, 0, 0.14, -0.58, 0, Math.PI / 2);
+      add(
+        hat(part(new THREE.SphereGeometry(0.3, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), GEAR_MAT.moss, 0, HEAD_Y + 0.02, -0.03)),
+        cape(GEAR_MAT.moss, 0.66, 0.66),
+        roll,
+      );
+      break;
+    }
+  }
+}

@@ -1,0 +1,84 @@
+// 物件佔地範圍（道具、箱子）。遊戲與地圖編輯器共用，不依賴 Three.js。
+import { TERRAIN } from './terrain.js';
+
+/**
+ * 物件佔地（轉向 0 時，北方在上）。每個字串是一列（由北往南），每個字元一格：
+ *   #  實心＋擋視線   o  實心、不擋視線（矮的東西，算掩體）   .  可通行（只是畫在這裡）
+ * 物件座標是佔地範圍的左上角；轉向 1、3 時寬高互換。模型畫在範圍中心。
+ */
+export const FOOTPRINTS = {
+  tree: ['#'],
+  stall: ['oo', '##'],         // 北側只有遮棚的柱子，南側是櫃台
+  wagon: ['##', '##'],
+  fountain: ['oo', 'oo'],
+  monument: ['##', '##'],
+  stack: ['##', '##'],
+  banner: ['..', '..'],
+  lamp: ['..', '..'],
+  bollard: ['..', '..'],
+  // 箱子
+  crate: ['##'],
+  medical: ['#'],
+  weapon: ['##'],
+  safe: ['#'],
+};
+
+/**
+ * 展開佔地範圍：回傳 { cx, cz（範圍中心，格子單位）, cells: [[x, y, 字元]] }。
+ * 轉向依 models 的慣例：yaw = turn × 90°，模型的 +z（南）轉到 (sin, cos)。
+ */
+export function footprintCells(kind, x, y, turn = 0) {
+  const rows = FOOTPRINTS[kind] || ['#'];
+  const h = rows.length, w = rows[0].length;
+  const odd = turn % 2 === 1;
+  const W = odd ? h : w, H = odd ? w : h;
+  const cx = x + W / 2, cz = y + H / 2;
+  const yaw = (turn * Math.PI) / 2, cos = Math.round(Math.cos(yaw)), sin = Math.round(Math.sin(yaw));
+  const cells = [];
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const lx = c + 0.5 - w / 2, lz = r + 0.5 - h / 2;
+      const wx = lx * cos + lz * sin, wz = lz * cos - lx * sin;
+      cells.push([Math.floor(cx + wx), Math.floor(cz + wz), rows[r][c]]);
+    }
+  }
+  return { cx, cz, cells };
+}
+
+/**
+ * 把道具與箱子的佔地寫進地形的實心／遮擋格，並檢查擺放位置（錯誤寫進 t.errors）。
+ * 之後要呼叫 updatePassability(t)。
+ */
+export function placeObjects(t, PROPS, CRATES) {
+  const { W, H, solid, opaque } = t;
+  const taken = new Uint8Array(W * H); // 已被物件佔用的實心格
+  const place = (label, kind, x, y, turn = 0) => {
+    const fp = footprintCells(kind, x, y, turn);
+    let base = null;
+    for (const [cx, cy, ch] of fp.cells) {
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H) { t.errors.push(`${label} 超出地圖 (${x}, ${y})`); continue; }
+      if (ch === '.') continue;
+      const i = cy * W + cx;
+      if (t.wallType[i] || t.floor[i] === TERRAIN.water) t.errors.push(`${label} 壓到牆或水 (${cx}, ${cy})`);
+      else if (t.ramp[i]) t.errors.push(`${label} 壓到階梯 (${cx}, ${cy})`);
+      else if (t.slope && t.slope[i]) t.errors.push(`${label} 壓到斜坡 (${cx}, ${cy})`);
+      else if (taken[i]) t.errors.push(`${label} 和其他物件重疊 (${cx}, ${cy})`);
+      if (base == null) base = t.level[i];
+      else if (t.level[i] !== base) t.errors.push(`${label} 底下高度不一致 (${cx}, ${cy})`);
+      taken[i] = 1;
+      solid[i] = 1;
+      if (ch === '#') opaque[i] = 1;
+      else if (t.cover) t.cover[i] = 1; // 矮的東西也是掩體
+    }
+    return fp;
+  };
+  const props = PROPS.map(([kind, x, y, turn = 0]) => {
+    const { cx, cz } = place(`道具 ${kind}`, kind, x, y, turn);
+    return { kind, x, y, turn, cx, cz };
+  });
+  const crates = CRATES.map(([x, y, kind]) => {
+    const { cx, cz } = place(`箱子 ${kind}`, kind, x, y);
+    return { x, y, kind, cx, cz };
+  });
+  return { props, crates };
+}

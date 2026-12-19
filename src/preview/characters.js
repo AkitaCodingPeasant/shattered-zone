@@ -1,0 +1,380 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CAMERA } from '../config.js';
+import { ITEMS, makeItem, WEAPON_IDS } from '../data/items.js';
+import { ARMOR } from '../data/armor.js';
+import { FACTIONS, addFactionGear } from '../game/factions.js';
+import { Weapon } from '../game/weapon.js';
+import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon } from '../game/models.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+
+/**
+ * 角色預覽（/characters.html，只在開發時用）：
+ * 排出盔甲組合、陣營、武器，播放動作，用遊戲鏡頭確認實際大小。
+ */
+const $ = (id) => document.getElementById(id);
+
+// ---------- 選項 ----------
+const BODIES = [null, 'armor_leather', 'armor_studded', 'armor_chain', 'armor_plate', 'armor_robe'];
+const HEADS = [null, 'helm_leather', 'helm_iron', 'helm_great', 'helm_circlet'];
+const SETS = [
+  { name: '無盔甲', ids: [null, null] },
+  { name: '皮甲＋皮帽', ids: ['armor_leather', 'helm_leather'] },
+  { name: '鉚釘皮甲＋鐵盔', ids: ['armor_studded', 'helm_iron'] },
+  { name: '鎖子甲＋鐵盔', ids: ['armor_chain', 'helm_iron'] },
+  { name: '板甲＋巨盔', ids: ['armor_plate', 'helm_great'] },
+  { name: '法袍＋頭環', ids: ['armor_robe', 'helm_circlet'] },
+];
+const FACTION_LIST = [
+  { id: 'player', name: '玩家', color: 0x4f91ad },
+  ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
+];
+const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色' };
+const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
+
+const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+
+// ---------- 場景（燈光與遊戲相同） ----------
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x202937);
+scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
+const sun = new THREE.DirectionalLight(0xffe0bd, 1.8);
+sun.position.set(18, 27, -12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 });
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+
+// 地面：石磚
+{
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#8a8780';
+  c.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      const v = 125 + Math.floor(Math.random() * 18);
+      c.fillStyle = `rgb(${v},${v - 3},${v - 8})`;
+      c.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(20, 20);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.3, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+// ---------- 文字標籤（平放在地上） ----------
+function label(text, x, z, size = 0.32, color = '#e8e2d0') {
+  const cv = document.createElement('canvas');
+  const c = cv.getContext('2d');
+  c.font = 'bold 40px system-ui, sans-serif';
+  cv.width = Math.ceil(c.measureText(text).width) + 16;
+  cv.height = 56;
+  c.font = 'bold 40px system-ui, sans-serif';
+  c.textBaseline = 'middle';
+  c.lineWidth = 6;
+  c.strokeStyle = 'rgba(0,0,0,.75)';
+  c.strokeText(text, 8, 30);
+  c.fillStyle = color;
+  c.fillText(text, 8, 30);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const h = size, w = (cv.width / cv.height) * h;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.02, z);
+  return m;
+}
+
+// ---------- 角色 ----------
+let actors = [];   // { mesh, old, weapon(Weapon 狀態), weaponId, base: Vector3 }
+let layoutGroup = new THREE.Group();
+scene.add(layoutGroup);
+let center = new THREE.Vector3();
+
+const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
+const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
+
+function makeActor({ faction, armor, weaponId, old = false, seed = 0 }) {
+  const f = factionOf(faction);
+  let mesh;
+  if (old) {
+    mesh = makeCharacter(f.color, faction === 'player' ? 'player' : 'swordsman');
+    if (faction !== 'player') addFactionGear(mesh, faction);
+    setArmorModel(mesh, armorItems(armor));
+    setWeaponModel(mesh, weaponId);
+  } else {
+    mesh = makeChibi({
+      tunic: f.color, faction, skin: faction === 'player' ? 0 : seed % 4, hair: faction === 'player' ? 1 : (seed * 7) % 5,
+    });
+    setChibiArmor(mesh, armorItems(armor));
+    setChibiWeapon(mesh, weaponId);
+  }
+  mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
+  return { mesh, old, weapon: w, weaponId, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+}
+
+function clearLayout() {
+  scene.remove(layoutGroup);
+  layoutGroup = new THREE.Group();
+  scene.add(layoutGroup);
+  actors = [];
+}
+
+function place(a, x, z) {
+  a.mesh.position.set(x, 0, z);
+  a.base = new THREE.Vector3(x, 0, z);
+  layoutGroup.add(a.mesh);
+  actors.push(a);
+}
+
+const DX = 1.8, DZ = 2.2;
+function buildLayout() {
+  clearLayout();
+  const fac = ui.faction, wid = ui.weapon || null;
+  const nameOf = (id) => (id ? ARMOR[id].name : '無');
+  let cols = 0, rows = 0;
+  if (ui.mode === 'armor') {
+    cols = HEADS.length; rows = BODIES.length;
+    BODIES.forEach((b, r) => HEADS.forEach((h, c) => {
+      place(makeActor({ faction: fac, armor: [b, h], weaponId: wid, seed: r * 5 + c }), c * DX, r * DZ);
+    }));
+    HEADS.forEach((h, c) => layoutGroup.add(label(nameOf(h), c * DX - 0.4, -1.1)));
+    BODIES.forEach((b, r) => layoutGroup.add(label(nameOf(b), -1.9, r * DZ)));
+  } else if (ui.mode === 'faction') {
+    cols = SETS.length; rows = FACTION_LIST.length;
+    FACTION_LIST.forEach((f, r) => SETS.forEach((s, c) => {
+      place(makeActor({ faction: f.id, armor: s.ids, weaponId: wid, seed: r * 6 + c }), c * DX, r * DZ);
+    }));
+    SETS.forEach((s, c) => layoutGroup.add(label(s.name, c * DX - 0.7, -1.1, 0.26)));
+    FACTION_LIST.forEach((f, r) => layoutGroup.add(label(f.name, -2.1, r * DZ)));
+  } else if (ui.mode === 'weapons') {
+    const ids = [...WEAPON_IDS, null];
+    cols = 6; rows = Math.ceil(ids.length / cols);
+    ids.forEach((id, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * DX * 1.3, r * DZ * 1.4);
+      layoutGroup.add(label(id ? ITEMS[id].name : '空手', c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
+    });
+    cols *= 1.3; rows *= 1.4;
+  } else if (ui.mode === 'single') {
+    cols = 1; rows = 1;
+    place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: wid, seed: 0 }), 0, 0);
+  } else {
+    cols = SETS.length; rows = 2;
+    SETS.forEach((s, c) => {
+      place(makeActor({ faction: fac, armor: s.ids, weaponId: wid, old: true, seed: c }), c * DX, 0);
+      place(makeActor({ faction: fac, armor: s.ids, weaponId: wid, seed: c }), c * DX, DZ * 1.2);
+      layoutGroup.add(label(s.name, c * DX - 0.7, -1.1, 0.26));
+    });
+    layoutGroup.add(label('舊版', -1.9, 0));
+    layoutGroup.add(label('新版', -1.9, DZ * 1.2));
+  }
+  center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
+}
+
+// ---------- 鏡頭 ----------
+function camGame(target = center) {
+  controls.target.copy(target);
+  camera.position.set(target.x, target.y + CAMERA.height, target.z + CAMERA.back);
+  camera.fov = CAMERA.fov;
+  camera.updateProjectionMatrix();
+}
+function camNear(target = center, dist = 7) {
+  controls.target.copy(target).add(new THREE.Vector3(0, 0.7, 0));
+  const dir = new THREE.Vector3(0, CAMERA.height, CAMERA.back).normalize().multiplyScalar(dist);
+  camera.position.copy(controls.target).add(dir);
+}
+
+// 雙擊角色：拉近
+const ray = new THREE.Raycaster();
+renderer.domElement.addEventListener('dblclick', (e) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hits = ray.intersectObjects(actors.map((a) => a.mesh), true);
+  if (!hits.length) return;
+  let o = hits[0].object;
+  while (o.parent && o.parent !== layoutGroup) o = o.parent;
+  camNear(o.position, 3.2);
+});
+
+// ---------- 動作 ----------
+const smooth = (x) => x * x * (3 - 2 * x);
+/** 依動作與武器算出這一幀的姿勢狀態 */
+function stateFor(a, t, dt) {
+  const def = a.weaponId ? a.weapon.def : null;
+  const kind = def ? def.kind : null;
+  const st = { time: t, moving: 0, aimK: 0 };
+  const act = ui.action;
+  if (act === 'walk' || act === 'run') st.moving = 1;
+  if (act === 'run') st.running = true;
+  if (act === 'aim' && kind && kind !== 'melee') {
+    const p = (t % 3) / 3;
+    st.aimK = p < 0.15 ? smooth(p / 0.15) : p < 0.75 ? 1 : 1 - smooth((p - 0.75) / 0.15);
+  }
+  if (act === 'attack' && kind) {
+    if (kind === 'melee') {
+      // 連段打完停一下再重來（定格時從頭模擬到指定時間）
+      if (ui.fixedTime != null) return meleeAt(a, st, t);
+      const w = a.weapon;
+      if (!w.melee) {
+        a.state.melee.wait -= dt;
+        if (a.state.melee.wait <= 0) { w.comboT = 0; w.cool = 0; w.startMelee(false); }
+      }
+      if (w.melee) {
+        if (w.melee.step < w.def.combo.length - 1) w.melee.queued = true;
+        w.updateMelee(dt);
+        if (!w.melee) a.state.melee.wait = 0.7;
+      }
+      st.melee = w.meleePose();
+    } else if (kind === 'bow') {
+      const cyc = def.draw + 1.2, p = t % cyc;
+      st.aimK = 1;
+      st.draw = p < def.draw ? p / def.draw : p < def.draw + 0.4 ? 1 : 0;
+      const since = p - def.draw - 0.4;
+      st.recoil = since > 0 ? Math.exp(-since * 14) * 0.5 : 0;
+    } else if (def.cycle) {
+      // 開火 → 拉栓／上弦 → 停一下
+      const shotT = 0.25, cyc = shotT + def.cycle + 0.35, p = t % cyc;
+      st.aimK = 1;
+      st.recoil = Math.exp(-p * 14);
+      st.cycle = p >= shotT && p < shotT + def.cycle ? (p - shotT) / def.cycle : null;
+    } else {
+      st.aimK = 1;
+      st.recoil = Math.exp(-(t % 1.1) * 14);
+    }
+    // 火器開火時肩膀往後帶，身體比槍口慢一點回正。
+    if (kind === 'gun') st.bodyRecoil = Math.sqrt(st.recoil) * (def.recoilV / ITEMS.musket.weapon.recoilV);
+  }
+  if (act === 'reload' && kind && def.mag) {
+    const cyc = def.reload + 0.7, p = t % cyc;
+    st.reload = p < def.reload ? p / def.reload : null;
+  } else if (act === 'reload' && kind === 'bow') {
+    const p = t % 1.6;
+    st.draw = p < 0.85 ? p / 0.85 : 0;
+  }
+  if (act === 'heal') { const p = t % 2.2; st.heal = p < 1.6 ? p / 1.6 : null; }
+  if (act === 'cast') { const p = t % 1.6; st.cast = p < 1.0 ? p : null; }
+  return st;
+}
+
+/** 定格用：從頭模擬近戰連段到時間 t */
+function meleeAt(a, st, t) {
+  const w = new Weapon(makeItem(a.weaponId));
+  let wait = 0;
+  const dt = 1 / 120;
+  for (let x = 0; x < t; x += dt) {
+    if (!w.melee) { wait -= dt; if (wait <= 0) { w.comboT = 0; w.cool = 0; w.startMelee(false); } }
+    if (w.melee) {
+      if (w.melee.step < w.def.combo.length - 1) w.melee.queued = true;
+      w.updateMelee(dt);
+      if (!w.melee) wait = 0.7;
+    }
+  }
+  st.melee = w.meleePose();
+  return st;
+}
+
+// ---------- UI ----------
+function buttons(el, map, key, after) {
+  el.innerHTML = Object.entries(map).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
+  const refresh = () => el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === String(ui[key])));
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    ui[key] = isNaN(+b.dataset.k) ? b.dataset.k : +b.dataset.k;
+    refresh();
+    after && after();
+  });
+  refresh();
+}
+buttons($('modes'), MODES, 'mode', () => { buildLayout(); camGame(); });
+buttons($('actions'), ACTIONS, 'action');
+buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
+$('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
+$('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
+$('weapon').innerHTML = ['', ...WEAPON_IDS].map((id) => `<option value="${id}" ${id === ui.weapon ? 'selected' : ''}>${id ? ITEMS[id].name : '空手'}</option>`).join('');
+$('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
+$('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
+$('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
+$('yaw').oninput = (e) => { ui.yaw = +e.target.value; };
+$('spin').onchange = (e) => { ui.spin = e.target.checked; };
+const syncFreeze = () => {
+  const v = +$('ftime').value;
+  $('ftime-v').textContent = v.toFixed(2);
+  ui.fixedTime = $('freeze').checked ? v : null;
+};
+$('freeze').onchange = syncFreeze;
+$('ftime').oninput = () => { $('freeze').checked = true; syncFreeze(); };
+$('cam-game').onclick = () => camGame();
+$('cam-near').onclick = () => camNear();
+
+// ---------- 主迴圈 ----------
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+let last = performance.now(), time = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * ui.speed;
+  last = now;
+  time += dt;
+  if (ui.fixedTime != null) time = ui.fixedTime;
+  if (ui.spin) { ui.yaw = ((ui.yaw + dt * 40 + 180) % 360) - 180; $('yaw').value = ui.yaw; }
+  const yaw = (ui.yaw * Math.PI) / 180;
+  for (const a of actors) {
+    const t = ui.fixedTime != null ? time : time + a.t0;
+    const u = a.mesh.userData;
+    a.mesh.rotation.y = yaw;
+    const st = stateFor(a, t, dt);
+    const moveSpeed = st.moving * (st.running ? 4.4 : 3);
+    const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
+    // 翻滾：0.45 秒往前翻一圈
+    const rp = ui.action === 'roll' ? (t % 1.4) / 0.45 : 2;
+    const roll = rp < 1 ? rp * Math.PI * 2 : 0;
+    if (a.old) {
+      u.inner.rotation.set(roll, 0, 0);
+      poseWeapon(a.mesh, st.melee || null);
+      if (roll) u.inner.rotation.x = roll;
+      poseFeet(a.mesh, dt, stepX, stepZ, roll);
+    } else {
+      poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime);
+      poseChibi(a.mesh, st);
+      updateChibiProps(a.mesh, st);
+      if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  $('hint').textContent = `${MODES[ui.mode]} · ${ACTIONS[ui.action]} · 角色 ${actors.length}`;
+  requestAnimationFrame(frame);
+}
+
+buildLayout();
+resize();
+camGame();
+requestAnimationFrame(frame);
+window.__preview = { ui, actors, buildLayout, camGame, camNear, camera, controls };

@@ -1,0 +1,715 @@
+import * as THREE from 'three';
+import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
+import { ITEMS, makeItem, weaponSlots, modFits, MOD_ITEM_IDS, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
+import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
+import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
+import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
+import { Weapon } from './weapon.js';
+import { Skill } from './skills.js';
+import { makeVisClip } from './vision.js';
+import { FACTIONS, factionOf } from './factions.js';
+
+/**
+ * 敵人種類
+ *  windupMul：近戰前搖倍率（比玩家慢，留反應時間）
+ *  aimTime：遠程瞄準時間（期間顯示紅色預警線）
+ *  band：遠程敵人偏好的交戰距離 [近, 遠]
+ *  dodge：玩家朝他攻擊時翻滾閃避的機率
+ *  poise：被近戰擊退／硬直的倍率（越小越難打斷）
+ *  mods：武器隨機帶幾個配件 [最少, 最多]，'all' = 每個槽都裝（只抽裝得上的）；死亡時整把武器連配件掉落
+ *  crit：遠程爆擊機率（傷害加倍、看玩家的頭盔；不像玩家的爆擊能射穿掩體）
+ *  ap：用穿甲彈的機率（死亡時掉落）
+ * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
+ */
+const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
+const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
+const GAP_SPREAD_ADD = 0.05;
+const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
+const FLEE_DIST = 14;       // 逃跑時一次往外跑多遠
+const FLEE_CALM = 3;        // 看不到威脅多久後停止逃跑
+const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
+
+export const ENEMY_TYPES = {
+  bandit: {
+    name: '強盜', hp: 60, speed: 3.3, run: 5.0, weapon: 'dagger', skill: 'dash',
+    dmgMul: 0.8, view: 20, fov: Math.PI * 0.65, reaction: 0.6, windupMul: 2.2, attackGap: [0.5, 1.0],
+    loot: 'bandit', mods: [0, 1],
+  },
+  swordsman: {
+    name: '傭兵劍士', hp: 110, speed: 3.0, run: 4.4, weapon: 'longsword', skill: 'roll',
+    dmgMul: 0.55, view: 22, fov: Math.PI * 0.65, reaction: 0.55, windupMul: 2.0, attackGap: [0.6, 1.2], dodge: 0.35,
+    loot: 'merc', mods: [1, 2],
+  },
+  musketeer: {
+    name: '火槍手', hp: 70, speed: 2.8, run: 4.0, weapon: 'musket',
+    dmgMul: 0.45, view: 28, fov: Math.PI * 0.6, reaction: 0.6, aimErr: 0.02, aimTime: 1.0, band: [10, 24],
+    loot: 'merc', mods: [1, 2], crit: 0.2, ap: 0.25,
+  },
+  crossbowman: {
+    name: '弩手', hp: 70, speed: 3.0, run: 4.4, weapon: 'crossbow',
+    dmgMul: 0.65, view: 26, fov: Math.PI * 0.6, reaction: 0.55, aimErr: 0.03, aimTime: 0.6, band: [8, 20],
+    loot: 'merc', mods: [1, 2], crit: 0.15, ap: 0.25,
+  },
+  captain: {
+    name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2, weapon: 'spear', skill: 'roll',
+    dmgMul: 0.6, view: 24, fov: Math.PI * 0.7, reaction: 0.4, windupMul: 1.7, attackGap: [0.5, 1.0], dodge: 0.2, poise: 0.5,
+    loot: 'captain', mods: 'all',
+  },
+};
+
+/**
+ * 敵人 AI 有限狀態機：
+ *  patrol（巡邏）→ alert（發現，反應延遲）→ combat（交戰）→ search（搜索最後位置）→ patrol
+ *  flee（逃跑，只有流浪者）→ patrol
+ * 交戰行為依武器分成近戰與遠程兩套。
+ * 目標（target）可以是玩家或其他陣營的敵人，見 hostileTo。
+ */
+const _flee = new THREE.Vector3();
+
+/** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放） */
+function rollWeapon(id, range) {
+  const item = makeItem(id);
+  if (!range) return item;
+  const slots = shuffle([...weaponSlots(id)]);
+  let n = range === 'all' ? slots.length : randInt(range[0], range[1]);
+  for (const slot of slots) {
+    if (n <= 0) break;
+    const opts = [...MOD_ITEM_IDS, ...ENGRAVE_ITEM_IDS].filter((m) => modFits(m, id, slot));
+    if (!opts.length) continue;
+    (item.mods ||= {})[slot] = makeItem(pick(opts));
+    n--;
+  }
+  return item;
+}
+
+/** 依權重抽一個 */
+function pickW(list) {
+  let r = Math.random() * list.reduce((s, e) => s + e[1], 0);
+  for (const [v, w] of list) { r -= w; if (r <= 0) return v; }
+  return list[0][0];
+}
+
+// 獵巫者：有機會穿抗魔的法袍、頭環（隊長除外）
+const WITCH_GEAR = { body: 0.25, head: 0.2 };
+
+/** 敵人的盔甲 [胸甲, 頭盔]：依兵種抽，耐久隨機 50%～100% */
+function rollArmor(typeId, faction) {
+  const table = ENEMY_ARMOR[typeId];
+  if (!table) return [null, null];
+  return ['body', 'head'].map((slot) => {
+    let id = pickW(table[slot]);
+    if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
+    if (!id) return null;
+    const it = makeItem(id);
+    it.dur = Math.round(ARMOR[id].dur * rand(0.5, 1));
+    return it;
+  });
+}
+
+export class Enemy {
+  constructor(raid, typeId, pos, faction = 'raider') {
+    this.raid = raid;
+    this.typeId = typeId;
+    this.t = ENEMY_TYPES[typeId];
+    this.faction = faction;
+    this.f = FACTIONS[faction];
+    this.name = `${this.f.name}・${this.t.name}`;
+    this.grudge = new Set();  // 打過自己的對象：不論陣營關係都會攻擊
+    this.target = null;       // 目前（或最後）交戰的對象
+    this.threat = null;       // 流浪者正在躲的對象
+    this.calmT = 0;
+    this.pos = pos.clone();
+    this.home = pos.clone();
+    this.yaw = rand(-Math.PI, Math.PI);
+    this.hp = this.maxHp = this.t.hp;
+    this.radius = 0.45;
+    this.dead = false;
+    this.state = 'patrol';
+    this.path = [];
+    this.repathT = 0;
+    this.idleT = rand(0.5, 3);
+    this.lastKnown = new THREE.Vector3();
+    this.alertT = 0;
+    this.lostT = 0;
+    this.searchT = 0;
+    this.searchPhase = 'go';
+    this.strafeT = 0;
+    this.strafeDir = 0;
+    this.attackGap = 0;
+    this.aimT = null;
+    this.perceiveT = rand(0, 0.12);
+    this.sees = false;
+    this.flashT = 0;
+    this.staggerT = 0;
+    this.kbX = this.kbZ = 0;
+
+    this.weapon = new Weapon(rollWeapon(this.t.weapon, this.t.mods));
+    // 穿甲彈：這一類裡穿甲最高的
+    if (this.t.ap && this.weapon.def.ammo && Math.random() < this.t.ap) {
+      const group = AMMO_GROUPS[this.weapon.def.ammo];
+      this.weapon.ammoId = group.reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
+    }
+    this.armor = rollArmor(typeId, faction);
+    this.moveMul = armorMove(this.armor);
+    // 視野：兵種的基礎視野 + 武器瞄具的加成（瞄準視野比原本武器多出來的部分）+ 頭盔（巨盔會遮視線）
+    this.view = this.t.view + Math.max(0, this.weapon.def.aimView - ITEMS[this.t.weapon].weapon.aimView) + armorView(this.armor);
+    this.status = new StatusEffects(this);
+    this.isMelee = this.weapon.kind === 'melee';
+    // 敵人冷卻 ×2（維持原本的難度）
+    this.skill = this.t.skill ? new Skill(this.t.skill, 2) : null;
+
+    this.mesh = makeChibi({ tunic: this.f.color, faction, captain: typeId === 'captain' });
+    setChibiArmor(this.mesh, this.armor);
+    setChibiWeapon(this.mesh, this.t.weapon);
+    this.aimAnim = 0;    // 舉槍程度（動畫用）
+    this.recoilAnim = 0; // 開火後座（動畫用）
+    this.animT0 = Math.random() * 10; // 呼吸擺動錯開
+    // 身體與武器：被擋住時描紅色輪廓（之後加上的提示圖示、預警線不算）
+    // 只畫出在玩家視野內的部分（之後加上的提示圖示、預警線不裁切）
+    this.clip = makeVisClip(this.mesh);
+    this.clip.outline(true);
+    this.indicator = makeIndicator();
+    this.mesh.add(this.indicator);
+    this.statusMark = makeStatusMark();
+    this.mesh.add(this.statusMark);
+    // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線
+    if (this.isMelee) {
+      this.telegraph = makeMeleeShape(this.weapon.def.combo[0], 0xff2020, 0.3);
+      this.telegraph.visible = false;
+      this.mesh.add(this.telegraph);
+    } else {
+      this.aimLine = makeAimLine();
+      this.mesh.add(this.aimLine);
+    }
+  }
+
+  get invuln() { return !!(this.skill && this.skill.invuln); }
+  get alive() { return !this.dead; }
+
+  /** 會不會攻擊 o：記仇的對象，或陣營表上會主動攻擊的對象 */
+  hostileTo(o) {
+    if (!o || o === this || !o.alive) return false;
+    if (this.grudge.has(o)) return true;
+    const of = factionOf(o);
+    return of !== this.faction && !!this.f.attacks[of];
+  }
+
+  /** 流浪者會躲 o：o 會攻擊自己（玩家一律算） */
+  fears(o) {
+    if (!this.f.flees || !o.alive || this.hostileTo(o)) return false;
+    return o.hostileTo ? o.hostileTo(this) : true;
+  }
+
+  /** 找視線內最近的敵對目標（目前的目標還看得到就不換）；流浪者另外找威脅 */
+  scan() {
+    if (this.target && !this.target.alive) this.target = null;
+    const actors = this.raid.actors;
+    const view = this.view * 1.15;
+    const near = [];
+    for (const o of actors) {
+      if (o === this || !o.alive) continue;
+      const d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
+      if (d <= view && (this.hostileTo(o) || this.fears(o))) near.push([d, o]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    let foe = null, threat = null;
+    if (this.target && this.hostileTo(this.target) && this.canSee(this.target)) foe = this.target;
+    for (const [, o] of near) {
+      if (foe && (threat || !this.f.flees)) break;
+      const hostile = this.hostileTo(o);
+      if (hostile ? foe : threat) continue;
+      if (!this.canSee(o)) continue;
+      if (hostile) foe = o; else threat = o;
+    }
+    if (foe) this.target = foe;
+    this.sees = !!foe;
+    this.threat = threat;
+  }
+
+  update(dt) {
+    if (this.dead) return;
+    this.status.update(dt);
+    if (this.dead) return;
+    const p = this.raid.player;
+    if (this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > DORMANT_RANGE) return;
+    if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
+    const w = this.weapon;
+    if (w.update(dt) === 'reloaded') w.mag = w.def.mag;
+    if (w.usesMag && w.mag <= 0 && !w.reloading) w.startReload(1.2);
+    this.flashT = Math.max(0, this.flashT - dt);
+    stepKnock(this, this.raid.world, dt);
+
+    this.perceiveT -= dt;
+    if (this.perceiveT <= 0) {
+      this.perceiveT = 0.12;
+      this.scan();
+    }
+    const tg = this.target;
+
+    // 位移技能進行中：只移動，不做其他事
+    if (this.skill) {
+      const was = this.skill.moving;
+      this.skill.update(dt, this.pos, this.raid.world, this.radius);
+      if (was && Math.random() < 0.4) this.raid.effects.dust(this.pos);
+      if (this.skill.active) { this.syncMesh(dt); return; }
+    }
+
+    // 硬直：什麼都不能做
+    if (this.staggerT > 0) {
+      this.staggerT -= dt;
+      this.syncMesh(dt);
+      return;
+    }
+
+    const walkX = this.pos.x, walkZ = this.pos.z;
+    // 流浪者：沒有要反擊的對象時，看到威脅就逃
+    if (this.threat && !this.sees && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
+    switch (this.state) {
+      case 'patrol':
+        this.doPatrol(dt);
+        if (this.sees) {
+          const d = this.pos.distanceTo(tg.pos);
+          this.state = 'alert';
+          this.alertT = this.t.reaction * (0.5 + d / this.view);
+          this.lastKnown.copy(tg.pos);
+          this.path = [];
+        }
+        break;
+      case 'alert':
+        this.face(this.yawTo(this.lastKnown), dt, 5);
+        if (this.sees) this.lastKnown.copy(tg.pos);
+        this.alertT -= dt;
+        if (this.alertT <= 0) {
+          if (this.sees) this.enterCombat();
+          else this.enterSearch(this.lastKnown);
+        }
+        break;
+      case 'combat':
+        this.doCombat(dt);
+        break;
+      case 'search':
+        this.doSearch(dt);
+        if (this.sees) {
+          this.state = 'alert';
+          this.alertT = 0.25;
+          this.lastKnown.copy(tg.pos);
+        }
+        break;
+      case 'flee':
+        this.doFlee(dt);
+        break;
+    }
+    this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
+  }
+
+  canSee(o) {
+    if (!o.alive) return false;
+    const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    const view = this.view * (o.sprinting ? 1.15 : 1);
+    if (d > view) return false;
+    if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
+      if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
+    }
+    return this.raid.world.hasLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y);
+  }
+
+  yawTo(v) { return Math.atan2(v.x - this.pos.x, v.z - this.pos.z); }
+  face(target, dt, rate) { this.yaw = turnToward(this.yaw, target, rate * dt); }
+
+  enterCombat() {
+    if (this.state !== 'combat') this.attackGap = rand(0.2, 0.6);
+    this.state = 'combat';
+    this.lostT = 0;
+    this.raid.alertNearby(this);
+  }
+
+  enterSearch(pos, reached = false) {
+    this.state = 'search';
+    this.lastKnown.copy(pos);
+    this.searchPhase = reached ? 'look' : 'go';
+    this.searchT = rand(5, 8);
+    this.path = [];
+    this.repathT = 0;
+    this.idleT = 0;
+    this.aimT = null;
+  }
+
+  /** 聽到聲音就去查看；流浪者不會靠近聲音 */
+  hear(pos) {
+    if (this.dead || this.f.flees || this.state === 'combat' || this.state === 'alert' || this.state === 'flee') return;
+    this.enterSearch(pos);
+  }
+
+  enterFlee() {
+    this.state = 'flee';
+    this.calmT = FLEE_CALM;
+    this.path = [];
+    this.repathT = 0;
+    this.aimT = null;
+  }
+
+  /** 被 attacker 打或逼到：記仇，之後會反擊 */
+  provokedBy(attacker) {
+    if (!attacker || attacker === this || !attacker.alive || factionOf(attacker) === this.faction) return;
+    this.grudge.add(attacker);
+  }
+
+  /** 正在交戰的對象朝這個方向攻擊時：會翻滾的敵人有機率閃開 */
+  onAttack(attacker, origin, yaw) {
+    if (this.dead || !this.skill || !this.skill.def.iframes || !this.skill.ready || this.staggerT > 0) return;
+    if (this.state !== 'combat' || !this.sees || this.target !== attacker || this.weapon.melee) return;
+    const dx = this.pos.x - origin.x, dz = this.pos.z - origin.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 20 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > 0.3) return;
+    if (Math.random() > this.t.dodge) return;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const a = Math.atan2(dx, dz) + (Math.PI / 2) * side;
+    this.skill.start(Math.sin(a), Math.cos(a));
+  }
+
+  /** 被近戰打中：中斷攻擊、短暫無法行動 */
+  stagger(time) {
+    if (this.dead) return;
+    this.staggerT = Math.max(this.staggerT, time * (this.t.poise ?? 1));
+    this.weapon.melee = null;
+    this.weapon.burstLeft = 0;
+    this.aimT = null;
+    this.path = [];
+  }
+
+  /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉；一樣會讓敵人察覺來源 */
+  damage(amount, attacker = null, opts = {}) {
+    if (this.dead || (this.invuln && !opts.dot)) return;
+    this.hp -= amount;
+    this.flashT = opts.dot ? 0.06 : 0.12;
+    if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker); return; }
+    this.onAttacked(attacker);
+  }
+
+  /** 被 attacker 攻擊（有沒有造成傷害都算，例如被掩體擋下）：記仇、轉向、進入交戰 */
+  onAttacked(attacker) {
+    if (this.dead) return;
+    if (!attacker || !attacker.alive || factionOf(attacker) === this.faction) return;
+    // 原本不敵對的對象打過來：自己與附近同陣營一起記仇反擊
+    if (!this.hostileTo(attacker)) this.raid.provoke(this, attacker);
+    // 正在打別人且還看得到，就不轉移目標
+    if (!this.sees || !this.target || this.target === attacker) {
+      this.target = attacker;
+      this.lastKnown.copy(attacker.pos);
+      if (!this.weapon.melee && this.aimT == null) this.yaw = this.yawTo(this.lastKnown);
+    }
+    this.enterCombat();
+  }
+
+  doPatrol(dt) {
+    if (this.path.length) { this.followPath(dt, this.t.speed * 0.55); return; }
+    this.idleT -= dt;
+    if (this.idleT <= 0) {
+      this.idleT = rand(1.5, 4.5);
+      const tgt = this.raid.world.randomFloorNear(this.home, 10);
+      if (tgt) this.path = this.raid.world.findPath(this.pos, tgt) || [];
+    } else {
+      this.yaw += Math.sin(this.raid.elapsed * 0.8 + this.home.x) * dt * 0.6;
+    }
+  }
+
+  doCombat(dt) {
+    const p = this.target;
+    // 揮砍到一半要打完
+    if (this.weapon.melee) { this.meleeAttacking(dt); return; }
+    if (!this.sees || !p) {
+      this.aimT = null;
+      this.lostT += dt;
+      const arrived = this.chase(dt, this.lastKnown, this.t.run);
+      if (arrived || this.lostT > 8) this.enterSearch(this.lastKnown, true);
+      return;
+    }
+    this.lastKnown.copy(p.pos);
+    this.lostT = 0;
+    const d = this.pos.distanceTo(p.pos);
+    const desired = this.yawTo(p.pos);
+    if (this.isMelee) this.meleeCombat(dt, d, desired);
+    else this.rangedCombat(dt, d, desired);
+  }
+
+  // ---------- 近戰 ----------
+  meleeCombat(dt, d, desired) {
+    const w = this.weapon;
+    this.face(desired, dt, 7);
+    this.attackGap -= dt;
+    const reach = w.def.combo[0].range + 0.3;
+    // 強盜：中距離衝刺拉近
+    if (this.skill && !this.skill.def.iframes && this.skill.ready && d > 3.5 && d < 9 && Math.random() < dt * 1.5) {
+      this.skill.start(Math.sin(desired), Math.cos(desired));
+      return;
+    }
+    if (d > reach * 0.85) {
+      this.chase(dt, this.target.pos, this.t.run);
+    } else {
+      this.path = [];
+      if (this.attackGap <= 0 && Math.abs(angleDiff(this.yaw, desired)) < 0.4) w.startMelee(false);
+    }
+  }
+
+  meleeAttacking(dt) {
+    const w = this.weapon;
+    const pose = w.meleePose(this.t.windupMul);
+    // 前搖時慢慢轉向，玩家可以繞開或翻滾
+    if (pose && pose.phase === 'windup' && this.target) this.face(this.yawTo(this.target.pos), dt, 2.5);
+    // 敵人收刀要整段做完才接下一段，留給玩家反擊的空檔
+    const ev = w.updateMelee(dt, this.t.windupMul, false);
+    if (ev && ev.lunge) this.raid.meleeLunge(this, false, this.yaw, ev.lunge);
+    if (ev && ev.strike) {
+      this.raid.meleeStrike(this, false, ev.strike, this.yaw, this.t.dmgMul, 1, w.def.noise, ev.step);
+      // 有機率接下一段連擊
+      if (w.melee && ev.step < w.def.combo.length - 1 && Math.random() < 0.4) w.melee.queued = true;
+    }
+    if (!w.melee) this.attackGap = rand(...this.t.attackGap);
+  }
+
+  // ---------- 遠程 ----------
+  rangedCombat(dt, d, desired) {
+    const w = this.weapon;
+    const [near, far] = this.t.band;
+    if (this.aimT != null) {
+      // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
+      this.face(desired, dt, 2.2);
+      this.aimT += dt;
+      if (this.aimT >= this.t.aimTime) { this.fire(); this.aimT = null; this.attackGap = rand(0.3, 0.8); }
+      return;
+    }
+    this.face(desired, dt, 6);
+    // 目標躲在掩體後（中間的掩體離自己超過一格）：射不穿，改成逼近或繞過去找射擊位置
+    const tp = this.target.pos;
+    const covered = this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z);
+    if (d > far || covered) this.chase(dt, tp, this.t.speed);
+    else if (d < near) {
+      // 太近就後退拉開距離
+      const sp = this.t.speed * this.moveMul * 0.8 * dt;
+      this.raid.world.move(this.pos, -Math.sin(desired) * sp, -Math.cos(desired) * sp, this.radius);
+      this.path = [];
+    } else {
+      this.strafeT -= dt;
+      if (this.strafeT <= 0) { this.strafeT = rand(0.8, 1.8); this.strafeDir = pick([-1, 0, 1]); }
+      if (this.strafeDir) {
+        const a = desired + (Math.PI / 2) * this.strafeDir;
+        const sp = this.t.speed * this.moveMul * 0.6 * dt;
+        this.raid.world.move(this.pos, Math.sin(a) * sp, Math.cos(a) * sp, this.radius);
+      }
+      this.path = [];
+    }
+    this.attackGap -= dt;
+    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) this.aimT = 0;
+  }
+
+  fire() {
+    const w = this.weapon;
+    let spread = w.fire() + (this.t.aimErr || 0);
+    if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    const s = w.shot;
+    this.recoilAnim = 1;
+    // 爆擊：這一發打中目標就加倍傷害、看頭盔
+    const crit = this.t.crit && Math.random() < this.t.crit ? this.target : null;
+    if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, s, this.t.dmgMul, crit);
+    else this.raid.fireProjectile(this, false, muzzle, this.yaw, spread, {
+      damage: s.damage * this.t.dmgMul, pen: s.pen, speed: s.speed, range: s.range, type: 'bolt', noise: s.noise, crit,
+    });
+  }
+
+  // ---------- 逃跑（流浪者）----------
+  doFlee(dt) {
+    // 出現要反擊的對象（記仇）：改成交戰
+    if (this.sees) { this.lastKnown.copy(this.target.pos); this.enterCombat(); return; }
+    const th = this.threat;
+    if (th) {
+      this.calmT = FLEE_CALM;
+      // 被追上：反擊
+      if (Math.hypot(th.pos.x - this.pos.x, th.pos.z - this.pos.z) < CORNERED_DIST) { this.cornered(th); return; }
+    } else if ((this.calmT -= dt) <= 0) {
+      // 安全了：就地重新開始巡邏，不走回危險的地方
+      this.state = 'patrol';
+      this.home.copy(this.pos);
+      this.path = [];
+      this.idleT = rand(1, 3);
+      return;
+    }
+    this.repathT -= dt;
+    if ((this.repathT <= 0 || !this.path.length) && th) {
+      this.repathT = 0.8;
+      let dx = this.pos.x - th.pos.x, dz = this.pos.z - th.pos.z;
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      const w = this.raid.world;
+      // 往遠離威脅的方向找落腳點，走不通就往兩側偏
+      this.path = [];
+      for (const off of [0, 0.7, -0.7, 1.4, -1.4]) {
+        const a = Math.atan2(dx, dz) + off;
+        _flee.set(this.pos.x + Math.sin(a) * FLEE_DIST, this.pos.y, this.pos.z + Math.cos(a) * FLEE_DIST);
+        const tgt = w.randomFloorNear(_flee, 4);
+        const path = tgt && w.findPath(this.pos, tgt);
+        if (path && path.length) { this.path = path; break; }
+      }
+      // 無路可逃：反擊
+      if (!this.path.length) { this.cornered(th); return; }
+    }
+    this.followPath(dt, this.t.run);
+  }
+
+  cornered(th) {
+    this.raid.provoke(this, th);
+    this.target = th;
+    this.sees = true;
+    this.lastKnown.copy(th.pos);
+    this.path = [];
+    this.enterCombat();
+  }
+
+  // ---------- 搜索與移動 ----------
+  doSearch(dt) {
+    if (this.searchPhase === 'go') {
+      if (this.chase(dt, this.lastKnown, this.t.speed * 1.1)) this.searchPhase = 'look';
+      return;
+    }
+    this.searchT -= dt;
+    if (this.path.length) this.followPath(dt, this.t.speed * 0.8);
+    else {
+      this.idleT -= dt;
+      this.yaw += dt * 1.5;
+      if (this.idleT <= 0) {
+        this.idleT = rand(0.8, 1.6);
+        const tgt = this.raid.world.randomFloorNear(this.lastKnown, 6);
+        if (tgt) this.path = this.raid.world.findPath(this.pos, tgt) || [];
+      }
+    }
+    if (this.searchT <= 0) { this.state = 'patrol'; this.path = []; this.idleT = rand(1, 3); }
+  }
+
+  chase(dt, target, speed) {
+    this.repathT -= dt;
+    if (this.repathT <= 0 || !this.path.length) {
+      this.repathT = rand(0.35, 0.55); // 錯開重新尋路的時間，避免多個敵人擠在同一幀
+      this.path = this.raid.world.findPath(this.pos, target) || [];
+      if (!this.path.length) return true;
+    }
+    return this.followPath(dt, speed);
+  }
+
+  followPath(dt, speed) {
+    if (!this.path.length) return true;
+    const t = this.path[0];
+    const dx = t.x - this.pos.x, dz = t.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.35) {
+      this.path.shift();
+      return this.path.length === 0;
+    }
+    const step = Math.min(d, speed * this.moveMul * dt);
+    this.raid.world.move(this.pos, (dx / d) * step, (dz / d) * step, this.radius);
+    if (!(this.state === 'combat' && this.sees)) this.face(Math.atan2(dx, dz), dt, 7);
+    return false;
+  }
+
+  syncMesh(dt, stepX, stepZ) {
+    const u = this.mesh.userData;
+    this.mesh.position.set(this.pos.x, drawHeight(this, dt), this.pos.z);
+    const sk = this.skill;
+    this.mesh.rotation.y = sk && sk.moving ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
+    // 翻滾前翻一圈；硬直時身體往後仰
+    const rolling = sk?.moving && sk.def.iframes;
+    const roll = rolling ? sk.progress * Math.PI * 2 : 0;
+    u.inner.rotation.x = rolling ? roll : this.staggerT > 0 ? -0.28 : 0;
+    if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
+    else poseChibiFeet(this.mesh, dt, stepX, stepZ);
+    const pose = this.weapon.meleePose(this.t.windupMul);
+    // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
+    if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);
+    else {
+      const w = this.attackWarn(pose);
+      tintChibi(this.mesh, w, w, w);
+    }
+    const ind = this.state === 'combat' ? 'combat' : this.state === 'alert' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
+    this.indicator.userData.set(ind);
+    updateStatusMark(this.statusMark, this.status);
+
+    this.poseBody(dt, pose, stepX, stepZ);
+    if (this.telegraph) {
+      const on = pose && pose.phase === 'windup';
+      this.telegraph.visible = !!on;
+      if (on) this.telegraph.material.opacity = 0.15 + 0.35 * pose.k;
+    }
+    if (this.aimLine) this.updateAimLine();
+  }
+
+  /** 雙手與武器的動作（poseChibi 會重設 inner 的轉向，所以翻滾、硬直後仰要在這之後再套一次） */
+  poseBody(dt, pose, stepX, stepZ) {
+    const w = this.weapon, u = this.mesh.userData;
+    const ranged = w.kind !== 'melee';
+    const want = ranged && (this.aimT != null || (this.state === 'combat' && this.sees)) ? 1 : 0;
+    this.aimAnim += (want - this.aimAnim) * (1 - Math.exp(-8 * dt));
+    this.recoilAnim *= Math.exp(-14 * dt);
+    const rx = u.inner.rotation.x;
+    poseChibi(this.mesh, {
+      time: this.raid.elapsed + this.animT0,
+      moving: stepX || stepZ ? 1 : 0,
+      aimK: this.aimAnim,
+      recoil: this.recoilAnim,
+      reload: w.reloading ? w.reloadProgress : null,
+      cycle: w.cycling ? w.cycleProgress : null,
+      draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.t.aimTime) : 0,
+      melee: pose,
+    });
+    u.inner.rotation.x = rx;
+  }
+
+  /** 出手前的白光強度 0～1：近戰前搖、遠程瞄準剩下 WARN_TIME 秒內亮起並淡出 */
+  attackWarn(pose) {
+    let left = Infinity, total = Infinity;
+    if (pose && pose.phase === 'windup') {
+      total = pose.s.windup * this.t.windupMul;
+      left = (1 - pose.k) * total;
+    } else if (this.aimT != null) {
+      total = this.t.aimTime;
+      left = total - this.aimT;
+    }
+    const win = Math.min(WARN_TIME, total);
+    if (left > win) return 0;
+    return 0.25 + 0.75 * (left / win);
+  }
+
+  /** 紅色預警線：長度到牆為止，越接近開火越亮 */
+  updateAimLine() {
+    const line = this.aimLine;
+    if (this.aimT == null) { line.visible = false; return; }
+    const k = this.aimT / this.t.aimTime;
+    const m = muzzleOf(this.pos, this.yaw);
+    const len = Math.max(0.5, this.raid.world.rayDist(m.x, m.z, Math.sin(this.yaw), Math.cos(this.yaw), this.weapon.def.range, this.pos.y));
+    line.visible = true;
+    line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, len);
+    line.position.set(0.24, 1.0, 0.9 + len / 2);
+    line.material.opacity = 0.25 + 0.6 * k;
+  }
+
+  die() {
+    this.dead = true;
+    this.clip.outline(false);
+    this.clip.set(false);
+    this.aimT = null;
+    this.weapon.cancel();
+    this.indicator.userData.set(null);
+    this.status.clear();
+    this.statusMark.visible = false;
+    if (this.telegraph) this.telegraph.visible = false;
+    if (this.aimLine) this.aimLine.visible = false;
+    const u = this.mesh.userData;
+    u.inner.rotation.x = 0;
+    poseChibiFeet(this.mesh);
+    poseChibi(this.mesh, {});
+    u.inner.rotation.x = 0;
+    darkenChibi(this.mesh);
+    this.mesh.rotation.set(-Math.PI / 2, this.yaw, 0, 'YXZ');
+    this.mesh.position.y = this.pos.y + 0.4;
+  }
+}

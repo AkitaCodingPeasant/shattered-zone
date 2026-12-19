@@ -1,0 +1,193 @@
+import { effectiveDef, shotDef } from '../data/items.js';
+
+const CHAIN_AT = 0.4;      // 收刀進行到 40% 就能接下一段／被移動取消
+const COMBO_WINDOW = 0.45; // 連段中斷後多久內再出手仍接續
+const LUNGE_WIN = 0.06;    // 突進在出刀前後各 0.06 秒內完成
+
+/**
+ * 武器的執行狀態，玩家與敵人共用。
+ * 彈匣數存在物品實例上（item.mag），跨戰局保留。
+ * 數值 def 是套用配件後的結果（effectiveDef）；改裝後呼叫 refresh()。
+ */
+export class Weapon {
+  constructor(item) {
+    this.item = item;
+    this.id = item.id;
+    this.def = effectiveDef(item);
+    this.kind = this.def.kind;
+    if (this.def.mag && item.mag == null) item.mag = this.def.mag;
+    this.cool = 0;
+    this.reloadT = 0;
+    this.reloadDur = 0;
+    this.bloom = 0;
+    this.draw = 0;      // 弓的拉弓秒數
+    this.melee = null;  // { step, t, hit, queued }
+    this.comboT = 0;    // 連段記憶剩餘秒數
+    this.comboNext = 0;
+    this.burstLeft = 0; // 點射剩餘發數
+    this.cycleT = 0;    // 拉栓／上弦剩餘秒數（def.cycle：每發之間的動作）
+  }
+
+  /** 配件改變後重新計算數值（中斷換彈、揮砍等動作） */
+  refresh() {
+    this.def = effectiveDef(this.item);
+    this.cancel();
+    this.comboT = 0;
+  }
+
+  /** 目前用的彈藥 id（存在 item.ammo，沒有就是這類的預設彈藥） */
+  get ammoId() { return this.item.ammo || this.def.ammo || null; }
+  set ammoId(id) { this.item.ammo = id; }
+  /** 裝上目前彈藥後的射擊數值（傷害、彈丸、散佈、穿甲 pen） */
+  get shot() { return this.def.ammo ? shotDef(this.def, this.ammoId) : this.def; }
+
+  get usesMag() { return !!this.def.mag; }
+  get mag() { return this.item.mag ?? 0; }
+  set mag(v) { this.item.mag = v; }
+  get reloading() { return this.reloadT > 0; }
+  get reloadProgress() { return this.reloadDur ? 1 - this.reloadT / this.reloadDur : 0; }
+  get drawK() { return this.def.draw ? Math.min(1, this.draw / this.def.draw) : 0; }
+  get cycling() { return this.cycleT > 0; }
+  get cycleProgress() { return this.def.cycle ? 1 - this.cycleT / this.def.cycle : 0; }
+  get busy() { return this.reloadT > 0 || this.melee != null; }
+
+  get spread() {
+    if (this.kind === 'melee') return 0;
+    const d = this.shot;
+    if (this.kind === 'bow') return d.spreadMax + (d.spreadMin - d.spreadMax) * this.drawK;
+    return d.spread + this.bloom;
+  }
+
+  /** 回傳 'reloaded' 表示換彈完成 */
+  update(dt) {
+    this.cool = Math.max(0, this.cool - dt);
+    this.bloom = Math.max(0, this.bloom - dt * 0.12);
+    if (this.cycleT > 0) this.cycleT = Math.max(0, this.cycleT - dt);
+    if (this.reloadT > 0) {
+      this.reloadT -= dt;
+      if (this.reloadT <= 0) { this.reloadT = 0; this.cycleT = 0; return 'reloaded'; }
+    }
+    return null;
+  }
+
+  ready() { return this.cool <= 0 && this.cycleT <= 0 && this.reloadT <= 0 && (!this.usesMag || this.mag > 0); }
+
+  /** 遠程開火：扣彈匣、進入冷卻，回傳本發散佈 */
+  fire() {
+    const s = this.spread;
+    if (this.usesMag) this.mag--;
+    this.cool = 60 / (this.def.rpm || 60);
+    if (this.burstLeft > 0) {
+      // 點射中：下一發用短間隔，打完（或沒子彈）才進入完整冷卻
+      this.burstLeft--;
+      if (this.mag <= 0) this.burstLeft = 0;
+      if (this.burstLeft > 0) this.cool = this.def.burstGap;
+    }
+    // 拉栓／上弦：還有子彈才需要（打空直接換彈）；點射要整串打完才做
+    if (this.def.cycle && this.usesMag && this.mag > 0 && this.burstLeft <= 0) this.cycleT = this.def.cycle;
+    this.bloom = Math.min(this.bloom + (this.def.bloom || 0), 0.12);
+    return s;
+  }
+
+  startReload(timeMul = 1) {
+    if (!this.usesMag || this.reloadT > 0 || this.mag >= this.def.mag) return false;
+    this.reloadDur = this.reloadT = this.def.reload * timeMul;
+    return true;
+  }
+
+  /** 中斷換彈、拉弓、揮砍（翻滾、切換武器時） */
+  cancel() {
+    this.burstLeft = 0;
+    this.reloadT = 0;
+    this.draw = 0;
+    this.melee = null;
+  }
+
+  // ---------- 近戰 ----------
+  /**
+   * 近戰流程（每一段）：前搖 windup → 出刀（判定）→ 收刀 recover
+   *  - 揮砍中任何時候點擊都會被記住（queued），收刀到 CHAIN_AT 就接下一段
+   *  - 收刀過了 CHAIN_AT 可被移動取消；結束後 COMBO_WINDOW 秒內再出手會接續連段
+   *  - 突進（lunge）在出刀前後 LUNGE_WIN 秒內平滑推進
+   */
+  startMelee(chain = true) {
+    const m = this.melee;
+    if (m) { m.queued = true; return; }
+    if (this.cool > 0) return;
+    const step = chain && this.comboT > 0 ? this.comboNext : 0;
+    this.melee = { step, t: 0, hit: false, queued: false };
+  }
+
+  /** 結束目前揮砍，保留連段記憶 */
+  endMelee() {
+    const m = this.melee;
+    if (!m) return;
+    this.comboNext = (m.step + 1) % this.def.combo.length;
+    this.comboT = COMBO_WINDOW;
+    this.melee = null;
+    this.cool = 0.04;
+  }
+
+  /** 收刀進入可取消段（可以移動取消、接下一段） */
+  get meleeCancelable() {
+    const m = this.melee;
+    if (!m || !m.hit) return false;
+    const s = this.def.combo[m.step];
+    return m.t >= this._windup(s) + s.recover * CHAIN_AT;
+  }
+
+  _windup(s) { return s.windup * (this._wm || 1); }
+
+  /**
+   * 推進揮砍。windupMul 放大前搖（敵人用）；earlyChain=false 時要收刀完才接下一段（敵人用，留反擊空檔）。
+   * 回傳 { strike, step }（這一幀出刀）與 lunge（這一幀的突進距離）。
+   */
+  updateMelee(dt, windupMul = 1, earlyChain = true) {
+    if (this.comboT > 0) this.comboT -= dt;
+    const m = this.melee;
+    if (!m) return null;
+    this._wm = windupMul;
+    const s = this.def.combo[m.step];
+    const windup = this._windup(s);
+    const t0 = m.t;
+    m.t += dt;
+    const out = { strike: null, step: m.step, lunge: 0 };
+    // 突進：[windup - LUNGE_WIN, windup + LUNGE_WIN] 之間平均推進
+    if (s.lunge) {
+      const a = Math.max(0, windup - LUNGE_WIN), b = windup + LUNGE_WIN;
+      const ov = Math.min(m.t, b) - Math.max(t0, a);
+      if (ov > 0) out.lunge = s.lunge * ov / (b - a);
+    }
+    if (!m.hit && m.t >= windup) { m.hit = true; out.strike = s; }
+    const chainAt = windup + s.recover * (earlyChain ? CHAIN_AT : 1);
+    if (m.queued && m.hit && m.t >= chainAt) {
+      const next = m.step + 1;
+      if (next < this.def.combo.length) { m.step = next; m.t = 0; m.hit = false; m.queued = false; }
+      else { this.comboT = 0; this.melee = { step: 0, t: 0, hit: false, queued: false }; } // 第三段後繼續點擊：從頭再來
+    } else if (m.t >= windup + s.recover) {
+      this.endMelee();
+    }
+    return out;
+  }
+
+  /** 揮砍時的移動速度倍率：前搖可走、出刀瞬間最慢、收刀逐漸恢復 */
+  get meleeMoveMul() {
+    const m = this.melee;
+    if (!m) return 1;
+    const s = this.def.combo[m.step];
+    const windup = this._windup(s);
+    if (m.t < windup) return 0.75;
+    if (m.t < windup + 0.14) return 0.35;
+    return 0.9;
+  }
+
+  /** 動畫用：目前揮砍階段與進度 */
+  meleePose(windupMul = 1) {
+    const m = this.melee;
+    if (!m) return null;
+    const s = this.def.combo[m.step];
+    const windup = s.windup * windupMul;
+    if (m.t < windup) return { phase: 'windup', k: m.t / windup, step: m.step, s };
+    return { phase: 'recover', k: Math.min(1, (m.t - windup) / s.recover), step: m.step, s };
+  }
+}

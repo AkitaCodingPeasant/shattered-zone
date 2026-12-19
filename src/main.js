@@ -1,0 +1,197 @@
+import * as THREE from 'three';
+import './style.css';
+import { Input } from './core/input.js';
+import { initAudio } from './core/audio.js';
+import { loadSave, writeSave } from './core/save.js';
+import { makeItem, ITEMS } from './data/items.js';
+import { deepClone } from './core/util.js';
+import { Raid } from './game/raid.js';
+import { Enemy } from './game/enemy.js';
+import { RaidUI } from './ui/raidUI.js';
+import { StashScreen, showScreen, renderResult } from './ui/screens.js';
+
+// ---- 渲染器 ----
+const renderer = new THREE.WebGLRenderer();
+const MAX_RENDER_PIXELS = 1920 * 1080;
+let renderScale = 1;
+
+function resizeRenderer() {
+  const width = Math.max(1, innerWidth);
+  const height = Math.max(1, innerHeight);
+  const ratio = renderScale * Math.min(devicePixelRatio, 1.25, Math.sqrt(MAX_RENDER_PIXELS / (width * height)));
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  renderer.setSize(width, height);
+}
+
+resizeRenderer();
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const input = new Input(renderer.domElement);
+const raidUI = new RaidUI();
+
+let save = loadSave();
+let raid = null;
+let state = 'menu'; // menu | stash | raid | result
+let paused = false;
+// 開發時讓測試腳本看得到戰局（量效能用）
+if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer };
+
+const stash = new StashScreen(() => save, (s) => { save = s; }, deploy);
+
+function goStash() {
+  state = 'stash';
+  showScreen('stash');
+  stash.render();
+}
+
+async function deploy() {
+  const button = document.getElementById('btn-deploy');
+  if (button.disabled) return;
+  initAudio();
+  button.disabled = true;
+  button.textContent = '準備戰局…';
+  // 先讓瀏覽器畫出載入狀態，再建立場景並提交第一幀。
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  let nextRaid;
+  try {
+    const loadout = deepClone(save.loadout);
+    loadout.skill = save.skill;
+    const insured = !loadout.weapons.some(Boolean);
+    if (insured) loadout.weapons[2] = makeItem('dagger');
+    nextRaid = new Raid({ renderer, loadout, ui: raidUI, onEnd: onRaidEnd, mapId: save.map });
+    await nextRaid.prewarm();
+    nextRaid.render();
+    if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
+    raid = nextRaid;
+    paused = false;
+    state = 'raid';
+    showScreen(null);
+  } catch (error) {
+    renderer.setRenderTarget(null);
+    nextRaid?.dispose();
+    console.error('戰局載入失敗', error);
+    stash.flash('戰局載入失敗，請再試一次');
+  } finally {
+    button.disabled = false;
+    button.textContent = '進入戰局';
+  }
+}
+
+function onRaidEnd(res) {
+  const st = save.stats;
+  st.raids++;
+  st.kills += res.kills;
+  if (res.outcome === 'extracted') {
+    st.extracted++;
+    st.earned += Math.max(0, res.endValue - res.startValue);
+    save.loadout = { weapons: res.weapons, bag: res.bag, runes: res.runes, armor: res.armor };
+  } else {
+    st.deaths++;
+    save.loadout = { weapons: [null, null, null], bag: [], runes: [null, null, null], armor: [null, null] }; // 手環不會遺失，裝在上面的符文會；盔甲會遺失
+  }
+  writeSave(save);
+  // 延後一幀釋放場景，避免在更新途中銷毀
+  const old = raid;
+  raid = null;
+  requestAnimationFrame(() => old.dispose());
+  state = 'result';
+  renderResult(res);
+  showScreen('result');
+}
+
+function setPaused(v) {
+  paused = v;
+  showScreen(v ? 'pause' : null);
+}
+
+// ---- 按鈕 ----
+document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goStash(); });
+document.getElementById('btn-result-ok').addEventListener('click', goStash);
+document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
+document.getElementById('btn-abandon').addEventListener('click', () => {
+  if (!raid) return;
+  setPaused(false);
+  raid.killPlayer('kia');
+  raid.deathT = 0;
+});
+
+addEventListener('resize', () => {
+  resizeRenderer();
+  if (raid) raid.resize();
+});
+
+// ---- 主迴圈 ----
+let last = performance.now();
+const menuFrameTimes = [];
+let slowFrameMs = 25;
+let frameWindowStart = 0;
+let frames = 0;
+let slowFrames = 0;
+let scaleAfter = 0;
+
+function adjustRenderScale(now, frameMs) {
+  if (document.hidden || paused || frameMs >= 250 || now < scaleAfter) {
+    frameWindowStart = 0;
+    return;
+  }
+  if (!frameWindowStart) {
+    frameWindowStart = now;
+    frames = slowFrames = 0;
+    return;
+  }
+  frames++;
+  if (frameMs > slowFrameMs) slowFrames++;
+  if (now - frameWindowStart < 2500) return;
+  frameWindowStart = 0;
+  if (frames < 15 || slowFrames / frames < 0.14 || renderScale <= 0.7) return;
+  // 一場中只降低解析度，避免畫質來回變動及反覆配置渲染目標。
+  renderScale = Math.max(0.7, renderScale * 0.88);
+  resizeRenderer();
+  raid.resize();
+  scaleAfter = now + 1000;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const frameMs = now - last;
+  const dt = Math.min(0.05, frameMs / 1000);
+  last = now;
+
+  if (state === 'raid' && raid) {
+    if (input.wasPressed('Escape')) {
+      if (raid.invOpen) raid.closeInv();
+      else if (!paused && raid.player.runes.cancelAim()) { /* 先取消符文瞄準 */ }
+      else setPaused(!paused);
+    }
+    // 開發模式可設 window.__freeze = true 凍結遊戲（除錯、截圖用）
+    const frozen = import.meta.env.DEV && window.__freeze;
+    if (!paused && !frozen) raid.update(dt, input);
+    if (raid) {
+      if (!frozen) adjustRenderScale(now, frameMs);
+      raid.render();
+    }
+  } else {
+    frameWindowStart = 0;
+    if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
+      menuFrameTimes.push(frameMs);
+      if (menuFrameTimes.length === 24) {
+        menuFrameTimes.sort((a, b) => a - b);
+        slowFrameMs = Math.max(22, menuFrameTimes[12] * 1.4);
+      }
+    }
+  }
+  input.endFrame();
+}
+requestAnimationFrame(frame);
+showScreen('menu');
+
+// 開發模式下暴露狀態，方便在主控台除錯
+if (import.meta.env.DEV) {
+  window.__game = {
+    get raid() { return raid; }, get save() { return save; }, get state() { return state; }, get renderScale() { return renderScale; },
+  };
+  window.__mods = { ITEMS, Enemy };
+}

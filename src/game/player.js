@@ -1,0 +1,739 @@
+import * as THREE from 'three';
+import { PLAYER, BAG_SLOTS } from '../config.js';
+import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
+import { armorMove, armorView } from '../data/armor.js';
+import { Inventory } from '../core/inventory.js';
+import { playTone, playWhoosh } from '../core/audio.js';
+import { muzzleOf } from './models.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { Weapon } from './weapon.js';
+import { Skill } from './skills.js';
+import { RuneBracelet } from './runes.js';
+import { StatusEffects } from './status.js';
+import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
+import { stepKnock, drawHeight } from '../core/util.js';
+
+const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
+const ROLL_AXIS = new THREE.Vector3();
+
+const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
+
+// 散佈倍率：腰射（不瞄準）較散、右鍵瞄準較準。散彈武器的彈丸散佈是設計的一部分，倍率差距較小
+const HIP_MUL = 1.8, AIM_MUL = 0.6;
+const PELLET_HIP_MUL = 1.3, PELLET_AIM_MUL = 0.8;
+// 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
+const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
+const RECOIL_RECOVER = 6;   // 後座力回正速度（每秒衰減率，越大回得越快）
+const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
+
+export class Player {
+  constructor(raid, loadout, skillId) {
+    this.raid = raid;
+    this.pos = new THREE.Vector3();
+    this.yaw = 0;
+    this.hp = PLAYER.hp;
+    this.maxHp = PLAYER.hp;
+    this.radius = PLAYER.radius;
+    this.alive = true;
+    this.moving = false;
+    this.sprinting = false;
+    this.moveX = 0;
+    this.moveZ = 0;
+    this.heal = null;        // { id, t, dur }
+    this.triggerReady = true;
+    this.hurtT = 0;
+    this.noAmmoWarned = false;
+    this.skillBuffer = 0;    // 技能進行中按下的空白鍵，結束後補發
+    this.aiming = false;     // 右鍵瞄準中
+    this.aimK = 0;           // 瞄準程度 0～1（平滑過渡，影響散佈與準星）
+    this.recoilV = 0;        // 目前垂直後座力：準星往角色方向拉回的距離（公尺）
+    this.recoilH = 0;        // 目前水平後座力：準星繞角色偏轉的角度（弧度）
+
+    this.weapons = new Array(SLOT_COUNT).fill(null);
+    this.states = new Array(SLOT_COUNT).fill(null);
+    (loadout.weapons || []).forEach((w, i) => { if (i < SLOT_COUNT && w) this.setWeapon(i, w); });
+    this.cur = Math.max(0, this.states.findIndex(Boolean));
+    this.prev = this.cur;
+    this.bag = new Inventory(BAG_SLOTS, loadout.bag);
+    this.armor = [0, 1].map((i) => (loadout.armor && loadout.armor[i]) || null); // [胸甲, 頭盔]
+    this.skill = new Skill(skillId);
+    this.runes = new RuneBracelet(this, raid, loadout.runes || []);
+    this.holdFire = false;   // 符文施放用掉的左鍵：放開前不開火
+    this.spell = null;       // 施放中的刻印動作（劍氣）{ def, t, fired, s }
+    this.flow = null;        // 連舞 { def, t 剩餘秒數 }
+    this.mend = null;        // 癒合 { left 剩餘回復量, rate 每秒回復 }
+    this.engravePending = 0; // 按下 Q 後等動作結束的緩衝秒數
+    this.status = new StatusEffects(this); // BUFF／DEBUFF（流血等）
+
+    this.recoilAnim = 0;     // 開火後座動畫 0～1
+    this.castT = null;       // 施放符文的動畫進度 0～1
+    this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hair: 1 });
+    this.refreshModel();
+    setChibiArmor(this.mesh, this.armor);
+  }
+
+  get weapon() { return this.states[this.cur]; }
+  get invuln() { return this.skill.invuln; }
+  get airborne() { return this.runes.airborne; }
+  ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
+  /** 盔甲的移速倍率（只影響走路、奔跑） */
+  get armorMove() { return armorMove(this.armor); }
+
+  /** 穿上／脫下盔甲（slot 0 胸甲、1 頭盔） */
+  setArmor(slot, item) {
+    this.armor[slot] = item;
+    setChibiArmor(this.mesh, this.armor);
+  }
+
+  /**
+   * B：切換同一類的下一種彈藥（只在背包裡有的種類之間切換）。
+   * 有彈匣的武器：彈匣裡的退回背包，重新裝填；弓：下一支箭換成新的種類。
+   */
+  cycleAmmo(quiet = false) {
+    const w = this.weapon;
+    const raid = this.raid;
+    if (!w || !w.def.ammo || this.heal || (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile)) return false;
+    const group = AMMO_GROUPS[w.def.ammo];
+    const cur = group.indexOf(w.ammoId);
+    let next = null;
+    for (let k = 1; k < group.length; k++) {
+      const id = group[(cur + k) % group.length];
+      if (this.bag.count(id) > 0) { next = id; break; }
+    }
+    if (!next) { if (!quiet) raid.ui.message('沒有其他種類的彈藥', '#ff8a6a'); return false; }
+    if (w.usesMag) {
+      if (w.mag > 0) {
+        const left = this.bag.add(makeItem(w.ammoId, w.mag));
+        if (left > 0) raid.addContainer('pile', this.pos, [makeItem(w.ammoId, left)]);
+      }
+      w.cancel();
+      w.mag = 0;
+      w.ammoId = next;
+      w.startReload();
+    } else {
+      w.ammoId = next;
+    }
+    raid.ui.message(`切換為 ${ITEMS[next].name}`, '#d8d0a0');
+    playTone(380, 0.05, 0.06);
+    raid.ui.invDirty = true;
+    return true;
+  }
+
+  setWeapon(slot, item) {
+    this.weapons[slot] = item;
+    this.states[slot] = item ? new Weapon(item) : null;
+    if (slot === this.cur) this.refreshModel();
+  }
+
+  refreshModel() {
+    if (this.mesh) setChibiWeapon(this.mesh, this.weapon ? this.weapon.id : null);
+  }
+
+  carriedValue() {
+    return this.bag.totalValue() + [...this.weapons, ...this.armor].reduce((s, w) => s + itemValue(w), 0)
+      + this.runes.slots.reduce((s, r) => s + itemValue(r), 0);
+  }
+
+  update(dt, input) {
+    if (!this.alive) return;
+    const raid = this.raid;
+    const w = this.weapon;
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    this.status.update(dt);
+    if (!this.alive) return;
+    // 後座力自動回正
+    const recover = Math.exp(-RECOIL_RECOVER * dt);
+    this.recoilV *= recover;
+    this.recoilH *= recover;
+    this.slowT = Math.max(0, (this.slowT || 0) - dt);
+    // ---- 符文：震地擊跳躍中不能做別的事 ----
+    const leapY = this.runes.update(dt);
+    if (this.runes.airborne || leapY != null) {
+      this.yaw = Math.atan2(raid.aimPoint.x - this.pos.x, raid.aimPoint.z - this.pos.z);
+      this.moving = this.sprinting = this.aiming = false;
+      this.aimK = Math.max(0, this.aimK - dt / AIM_TIME);
+      this.syncMesh(dt, 0, 0, leapY);
+      return;
+    }
+    stepKnock(this, raid.world, dt);
+
+    // ---- 移動輸入 ----
+    let mx = 0, mz = 0;
+    if (input.isDown('KeyW')) mz -= 1;
+    if (input.isDown('KeyS')) mz += 1;
+    if (input.isDown('KeyA')) mx -= 1;
+    if (input.isDown('KeyD')) mx += 1;
+    const len = Math.hypot(mx, mz);
+    if (len) { mx /= len; mz /= len; }
+    this.moveX = mx; this.moveZ = mz;
+
+    // ---- 位移技能（空白鍵）----
+    if (input.wasPressed('Space') && !raid.invOpen && !this.skill.hold) {
+      if (this.skill.ready) this.useSkill();
+      else if (this.skill.active && this.skill.charges > 0) this.skillBuffer = 0.15;
+    }
+    if (this.skillBuffer > 0) {
+      this.skillBuffer -= dt;
+      if (this.skill.ready) { this.skillBuffer = 0; this.useSkill(); }
+    }
+    const wasMoving = this.skill.moving;
+    this.skill.update(dt, this.pos, raid.world, this.radius);
+    if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
+
+    // ---- 右鍵瞄準（遠程武器）----
+    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w && w.kind !== 'melee';
+    this.aimK = Math.max(0, Math.min(1, this.aimK + (this.aiming ? dt : -dt) / (w && w.kind !== 'melee' ? w.def.aimTime : AIM_TIME)));
+
+    // ---- 一般移動 ----
+    const walkX = this.pos.x, walkZ = this.pos.z;
+    // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
+    this.moving = len > 0 && !this.skill.moving;
+    // 高速衝刺（按住型技能）：按著空白鍵移動，消耗耐力
+    const dashing = this.skill.hold && this.skill.setHold(
+      this.moving && input.isDown('Space') && !raid.invOpen && !this.heal && !(w && w.melee));
+    if (dashing) { this.aiming = false; if (Math.random() < dt * 8) raid.effects.dust(this.pos); }
+    this.sprinting = dashing || (this.moving && input.isDown('ShiftLeft') && !this.heal && !this.aiming);
+    if (this.moving) {
+      let speed = dashing ? this.skill.def.speed : (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
+      if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
+      if (this.heal || this.spell) speed *= 0.5;
+      else if (w && w.kind === 'bow' && w.draw > 0) speed *= 0.55;
+      else if (w && w.melee) speed *= w.meleeMoveMul;
+      if (this.slowT > 0) speed *= 0.4; // 被近戰打中短暫踉蹌
+      if (w && !dashing) speed *= w.def.move ?? 1; // 配件：持握時移速
+      speed *= this.status.mul('move');
+      raid.world.move(this.pos, mx * speed * dt, mz * speed * dt, this.radius);
+    }
+    const stepX = this.pos.x - walkX, stepZ = this.pos.z - walkZ;
+
+    // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣）----
+    {
+      const aim = raid.aimPoint;
+      this.yaw = Math.atan2(aim.x - this.pos.x, aim.z - this.pos.z);
+    }
+
+    // ---- 切換武器 ----
+    if (input.wasPressed('Digit1')) this.switchTo(0);
+    if (input.wasPressed('Digit2')) this.switchTo(1);
+    if (input.wasPressed('Digit3')) this.switchTo(2);
+    if (input.wasPressed('Backquote')) this.switchTo(this.prev);
+
+    // ---- 治療 ----
+    if (input.wasPressed('KeyH')) this.quickHeal();
+    if (this.heal) {
+      this.heal.t += dt;
+      if (this.heal.t >= this.heal.dur) {
+        const def = ITEMS[this.heal.id];
+        if (this.bag.consume(this.heal.id, 1) === 1) {
+          this.hp = Math.min(this.maxHp, this.hp + def.heal);
+          const cured = (def.cures || []).filter((id) => this.status.remove(id));
+          raid.ui.message(`使用了 ${def.name}，回復 ${def.heal} HP${cured.length ? '，止血' : ''}`, '#7fd49a');
+          playTone(880, 0.12, 0.08, 'sine');
+        }
+        this.heal = null;
+        raid.ui.invDirty = true;
+      }
+    }
+
+    // ---- 癒合：持續回血 ----
+    if (this.mend) {
+      const h = Math.min(this.mend.left, this.mend.rate * dt);
+      this.hp = Math.min(this.maxHp, this.hp + h);
+      this.mend.left -= h;
+      if (this.mend.left <= 1e-3 || this.hp >= this.maxHp) this.mend = null;
+    }
+
+    // ---- 符文（Z／X／C 瞄準，左鍵確認，右鍵／再按一次取消）----
+    this.updateRunes(input, w);
+    // ---- 刻印（Q）----
+    this.updateEngrave(dt, input, this.weapon);
+
+    // ---- 武器 ----
+    if (!input.mouse.down) this.holdFire = false;
+    if (w && !this.runes.aiming) this.updateWeapon(dt, input, w);
+    else if (w) {
+      if (w.update(dt) === 'reloaded') {
+        w.mag += this.bag.consume(w.ammoId, w.def.mag - w.mag);
+        raid.ui.invDirty = true;
+      }
+      // 瞄準符文中：正在揮的這一刀照樣打完，但不接下一段
+      if (w.melee) { w.melee.queued = false; this.tickMelee(dt, w); }
+    }
+    this.syncMesh(dt, stepX, stepZ);
+  }
+
+  updateWeapon(dt, input, w) {
+    const raid = this.raid;
+    if (w.update(dt) === 'reloaded') {
+      w.mag += this.bag.consume(w.ammoId, w.def.mag - w.mag);
+      raid.ui.invDirty = true;
+    }
+    if (input.wasPressed('KeyR')) this.reload();
+    if (input.wasPressed('KeyB') && !raid.invOpen) this.cycleAmmo();
+
+    const down = input.mouse.down && !this.holdFire;
+    if (!down) { this.triggerReady = true; this.noAmmoWarned = false; }
+    const can = !raid.invOpen && !this.sprinting && !this.heal && !this.skill.active && !this.spell;
+
+    switch (w.kind) {
+      case 'gun':
+      case 'xbow':
+        // 點射進行中：放開滑鼠也會把這一串打完
+        if (w.burstLeft > 0) {
+          if (!can) {
+            // 點射被打斷：剩下的不打，但還是要上弦
+            w.burstLeft = 0;
+            if (w.def.cycle && w.mag > 0) w.cycleT = w.def.cycle;
+          }
+          else if (w.cool <= 0) this.shootRanged(w);
+          break;
+        }
+        if (!down || !can) break;
+        if (w.mag <= 0 && !w.reloading) {
+          if (this.triggerReady) { playTone(1400, 0.03, 0.05); this.triggerReady = false; }
+          this.reload();
+        } else if (w.ready() && (w.def.auto || this.triggerReady)) {
+          this.triggerReady = false;
+          if (w.def.burst) w.burstLeft = w.def.burst;
+          this.shootRanged(w);
+        }
+        break;
+
+      case 'bow':
+        // 扣弦箭台：翻滾、衝刺中保持拉弓進度（結束後放開就射出）
+        if (w.def.flags?.drawHold && this.skill.active && w.draw > 0) break;
+        if (down && can && w.cool <= 0) {
+          if (this.ammoFor(w) > 0) w.draw += dt;
+          else if (!this.noAmmoWarned) {
+            // 這種箭用完了：自動換成背包裡的其他箭
+            if (!this.cycleAmmo(true)) raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
+            this.noAmmoWarned = true;
+          }
+        } else if (w.draw > 0) {
+          // 放開就射出；拉太短不算
+          if (!down && can && w.draw >= 0.12) this.shootBow(w);
+          w.draw = 0;
+        }
+        break;
+
+      case 'melee': {
+        if (down && can) {
+          const fresh = !w.melee;
+          if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
+          else if (!w.melee) w.startMelee();                                     // 按住：自動繼續
+          else if (w.melee.hit) w.melee.queued = true;
+          if (fresh && w.melee) raid.onPlayerAttack(this.pos, this.yaw);        // 會翻滾的敵人可能閃開
+        }
+        this.tickMelee(dt, w);
+        break;
+      }
+    }
+  }
+
+  /** 推進目前的近戰揮砍（不讀攻擊輸入） */
+  tickMelee(dt, w) {
+    // 收刀後段：移動可取消（沒有預約下一段時）
+    if (w.melee && !w.melee.queued && (this.moveX || this.moveZ) && w.meleeCancelable) w.endMelee();
+    // 連舞：揮砍加快
+    const ev = w.updateMelee(this.flow ? dt * this.flow.def.speed : dt);
+    if (ev) {
+      if (ev.lunge) this.raid.meleeLunge(this, true, this.yaw, ev.lunge);
+      if (ev.strike) this.raid.meleeStrike(this, true, this.flowStep(ev.strike), this.yaw, 1, w.def.backstab, w.def.noise, ev.step);
+    }
+  }
+
+  /** 符文施放：哪些狀態不能開始瞄準 */
+  runeBlocked(w) {
+    if (this.raid.invOpen) return '';
+    if (this.heal) return '治療中不能施放符文';
+    return null;
+  }
+
+  updateRunes(input, w) {
+    const r = this.runes, raid = this.raid;
+    const fail = (why) => { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); };
+    RUNE_KEYS.forEach((code, i) => {
+      if (!input.wasPressed(code)) return;
+      if (r.aim === i) { r.cancelAim(); return; }
+      const blocked = this.runeBlocked(w);
+      if (blocked === '') return;
+      if (blocked) { fail(blocked); return; }
+      // 自身型：按下直接施放（不影響其他符文的瞄準）
+      if (r.defOf(i)?.type === 'self') {
+        const why = r.castSelf(i);
+        if (why) fail(why);
+        return;
+      }
+      const why = r.toggleAim(i);
+      if (why) fail(why);
+      else playTone(900, 0.04, 0.04, 'sine');
+    });
+    if (!r.aiming) { this.castPending = false; return; }
+    // 瞄準中變成不能施放的狀態（被打開背包、開始治療等）就取消
+    if (this.runeBlocked(w) != null || input.wasPressed('Mouse2')) { r.cancelAim(); return; }
+    this.aiming = false;
+    r.updateAim(raid.rawAim.x, raid.rawAim.z);
+    if (input.wasPressed('Mouse0')) { this.holdFire = true; this.castPending = true; }
+    // 會移動角色的符文（跳躍、瞬移）：揮砍、翻滾／衝刺中按確認，等動作結束再施放；其他立即生效
+    const moves = ['leap', 'blink'].includes(r.aimDef?.type);
+    if (this.castPending && (!moves || (!(w && w.melee) && !this.skill.active && !this.spell))) {
+      this.castPending = false;
+      const why = r.confirm();
+      if (why) { fail(why); return; }
+      if (moves) {
+        // 起跳：打斷換彈、拉弓、點射
+        if (w) { w.reloadT = 0; w.draw = 0; w.burstLeft = 0; }
+        playWhoosh(0.35);
+        raid.effects.dust(this.pos);
+      }
+      raid.ui.invDirty = true;
+    }
+  }
+
+  // ---------- 刻印（Q）----------
+  /** 目前武器上的刻印定義（沒有回傳 null） */
+  get engrave() {
+    const w = this.weapon;
+    const e = w && w.kind === 'melee' && w.item.mods && w.item.mods.engrave;
+    return e ? engraveOf(e.id) : null;
+  }
+
+  updateEngrave(dt, input, w) {
+    const raid = this.raid;
+    if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
+    if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
+      const def = this.engrave;
+      let why = null;
+      if (!w || w.kind !== 'melee') why = '只有近戰武器有刻印槽';
+      else if (!def) why = '這把武器沒有刻印';
+      else if (this.heal) why = '治療中不能施放刻印';
+      else if (this.runes.mana < def.mana) why = '魔力不足';
+      if (why) { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); }
+      else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
+    }
+    if (this.engravePending > 0) {
+      this.engravePending -= dt;
+      const def = this.engrave;
+      if (!def || this.heal) this.engravePending = 0;
+      else if (!(w.melee && !w.meleeCancelable) && !this.skill.active && !this.spell && !this.runes.aiming) {
+        this.engravePending = 0;
+        if (this.runes.mana < def.mana) return;
+        this.runes.mana -= def.mana;
+        if (w.melee) w.endMelee();
+        this.castEngrave(def, w);
+      }
+    }
+    // 劍氣：前搖 → 揮出斬波 → 收招
+    const sp = this.spell;
+    if (sp) {
+      sp.t += dt;
+      if (!sp.fired && sp.t >= sp.def.windup) {
+        sp.fired = true;
+        raid.fireWave(this, sp.def, this.yaw);
+      }
+      if (sp.t >= sp.def.windup + sp.def.recover) this.spell = null;
+    }
+  }
+
+  castEngrave(def, w) {
+    const raid = this.raid;
+    raid.ui.invDirty = true;
+    if (def === ENGRAVES.wave) {
+      // 借用重擊的揮砍動作
+      const heavy = w.def.combo[w.def.combo.length - 1];
+      this.spell = { def, t: 0, fired: false, s: { ...heavy, windup: def.windup, recover: def.recover } };
+      playWhoosh(0.3);
+    } else if (def === ENGRAVES.flow) {
+      this.flow = { def, t: def.dur };
+      playTone(660, 0.12, 0.08, 'sine');
+      playTone(990, 0.18, 0.06, 'sine');
+      raid.ui.message(`${def.name}：${def.dur} 秒`, '#e0c0ff');
+    }
+  }
+
+  /** 連舞中，重擊加強後的招式資料（每個招式快取一份，揮砍特效的物件池才不會一直變多） */
+  flowStep(s) {
+    if (!this.flow || !s.heavy) return s;
+    const f = this.flow.def;
+    let m = FLOW_STEPS.get(s);
+    if (!m) {
+      m = { ...s, damage: s.damage * f.heavyMul, range: s.range + f.heavyRange, knock: (s.knock ?? 1.0) * f.heavyKnock, stagger: (s.stagger ?? 0.5) * 1.3 };
+      FLOW_STEPS.set(s, m);
+    }
+    return m;
+  }
+
+  /**
+   * 配件快速安裝要裝在哪一把出戰武器：優先目前武器的空槽，其次其他武器的空槽，
+   * 都沒有就換掉目前武器（或第一把能裝的）上的同槽配件。回傳武器欄位，沒有能裝的回傳 -1
+   */
+  modTarget(modId, onlyEmpty = false) {
+    const slot = modSlotOf(modId);
+    const fits = [0, 1, 2].filter((i) => this.weapons[i] && modFits(modId, this.weapons[i].id));
+    const empty = (i) => !(this.weapons[i].mods && this.weapons[i].mods[slot]);
+    const s = fits.find((i) => i === this.cur && empty(i)) ?? fits.find(empty);
+    if (s != null) return s;
+    if (onlyEmpty || !fits.length) return -1;
+    return fits.includes(this.cur) ? this.cur : fits[0];
+  }
+
+  /** 第 slot 把出戰武器的配件變了：重新計算數值 */
+  onModsChanged(item) {
+    const i = this.weapons.indexOf(item);
+    if (i < 0 || !this.states[i]) return;
+    this.states[i].refresh();
+    if (i === this.cur) { this.spell = null; this.engravePending = 0; }
+  }
+
+  /** 戰局中裝上／卸下符文（背包 ↔ 手環） */
+  equipRune(bagIdx) {
+    const item = this.bag.slots[bagIdx];
+    const s = this.runes.slots.findIndex((x) => !x);
+    if (s < 0) { this.raid.ui.message('符文手環已滿', '#ff8a6a'); return; }
+    this.bag.slots[bagIdx] = null;
+    this.runes.setSlot(s, item);
+  }
+
+  unequipRune(slot) {
+    const it = this.runes.slots[slot];
+    if (!it) return;
+    if (this.bag.add(it) > 0) { this.raid.ui.message('背包已滿', '#ff8a6a'); return; }
+    this.runes.setSlot(slot, null);
+  }
+
+  /**
+   * 目前的視野：base 所有方向的距離；瞄準時準星方向（yaw ± cone）的扇形延伸到 far。
+   * 瞄準程度 aimK 由 0 到 1 時，far 從 base 漸漸拉長到武器的瞄準視野
+   */
+  get sight() {
+    const w = this.weapon;
+    const ranged = w && w.kind !== 'melee';
+    // 頭盔可能遮住視線（巨盔 -6m）
+    const base = BASE_VIEW + armorView(this.armor);
+    const far = ranged ? base + Math.max(0, w.def.aimView - BASE_VIEW) * this.aimK : base;
+    return { base, far, yaw: this.yaw, cone: ranged ? w.def.aimCone : 0, push: ranged ? w.def.aimPush : 0 };
+  }
+
+  aimYaw(muzzle) {
+    const aim = this.raid.aimPoint;
+    const d = Math.hypot(aim.x - muzzle.x, aim.z - muzzle.z);
+    return d > 1.5 ? Math.atan2(aim.x - muzzle.x, aim.z - muzzle.z) : this.yaw;
+  }
+
+  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率。準星間距也用這個值 */
+  spreadOf(w) {
+    if (!w || w.kind === 'melee') return 0;
+    const pellets = (w.def.pellets || 1) > 1;
+    const hip = (pellets ? PELLET_HIP_MUL : HIP_MUL) * (w.def.hipSpread ?? 1);
+    const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
+    const move = this.moving ? (w.kind === 'bow' ? 0.03 : 0.025) : 0;
+    return (w.spread + move) * (hip + (aim - hip) * this.aimK);
+  }
+
+  /** 開火後座力：垂直把準星往角色拉回，水平隨機往左或右偏（下一發才受影響） */
+  kick(def) {
+    this.recoilV += def.recoilV || 0;
+    this.recoilH += (Math.random() * 2 - 1) * (def.recoilH || 0);
+  }
+
+  // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發打中他就 2 倍傷害
+  shootRanged(w) {
+    const spread = this.spreadOf(w);
+    w.fire();
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    const yaw = this.aimYaw(muzzle);
+    const crit = this.raid.aimTarget;
+    const s = w.shot;
+    if (w.kind === 'gun') this.raid.fireHitscan(this, true, muzzle, yaw, spread, s, 1, crit);
+    else this.raid.fireProjectile(this, true, muzzle, yaw, spread, { damage: s.damage, pen: s.pen, speed: s.speed, range: s.range, type: 'bolt', noise: s.noise, crit });
+    this.kick(w.def);
+    this.recoilAnim = 1;
+    // 拉栓步槍：打空自動換彈
+    if (w.def.autoReload && w.mag <= 0) this.reload();
+  }
+
+  shootBow(w) {
+    const d = w.shot;
+    const k = w.drawK;
+    if (this.bag.consume(w.ammoId, 1) !== 1) return;
+    const spread = this.spreadOf(w);
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    this.raid.fireProjectile(this, true, muzzle, this.aimYaw(muzzle), spread, {
+      damage: d.dmgMin + (d.dmgMax - d.dmgMin) * k,
+      speed: d.speedMin + (d.speedMax - d.speedMin) * k,
+      range: d.range, type: 'arrow', noise: d.noise, crit: this.raid.aimTarget, pen: d.pen,
+    });
+    this.kick(d);
+    this.recoilAnim = 0.5;
+    w.cool = 0.25;
+    this.raid.ui.invDirty = true;
+  }
+
+  useSkill() {
+    // 有移動輸入就往移動方向，否則往面向
+    let dx = this.moveX, dz = this.moveZ;
+    if (!dx && !dz) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); }
+    if (!this.skill.start(dx, dz)) return;
+    const w = this.weapon;
+    if (w) {
+      // 配件：快裝機構換彈不中斷、扣弦箭台保持拉弓
+      const f = w.def.flags || {};
+      const { reloadT, reloadDur, draw } = w;
+      w.cancel();
+      if (f.reloadMobile) { w.reloadT = reloadT; w.reloadDur = reloadDur; }
+      if (f.drawHold) w.draw = draw;
+    }
+    this.heal = null;
+    this.spell = null;
+    playWhoosh(0.3);
+    this.raid.effects.dust(this.pos);
+  }
+
+  reload() {
+    const w = this.weapon;
+    if (!w || !w.usesMag || w.reloading || this.heal || (this.skill.active && !w.def.flags?.reloadMobile)) return;
+    if (w.mag >= w.def.mag) return;
+    if (this.ammoFor(w) <= 0) {
+      // 這種彈藥用完、彈匣也空了：自動換成背包裡的其他彈藥
+      if (w.mag <= 0 && this.cycleAmmo(true)) return;
+      this.raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
+      return;
+    }
+    if (w.startReload()) playTone(320, 0.06, 0.06);
+  }
+
+  switchTo(slot) {
+    if (slot === this.cur || !this.states[slot]) return;
+    if (this.weapon) this.weapon.cancel();
+    this.spell = null;
+    this.engravePending = 0;
+    this.prev = this.cur;
+    this.cur = slot;
+    this.refreshModel();
+    playTone(500, 0.04, 0.05);
+  }
+
+  quickHeal() {
+    const missing = this.maxHp - this.hp;
+    const order = missing > 40 ? ['medkit', 'bandage'] : ['bandage', 'medkit'];
+    const id = order.find((i) => this.bag.count(i) > 0);
+    if (!id) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
+    this.startHeal(id);
+  }
+
+  startHeal(id) {
+    if (this.heal || this.skill.active) return;
+    const cures = (ITEMS[id].cures || []).some((s) => this.status.has(s));
+    if (this.hp >= this.maxHp && !cures) { this.raid.ui.message('生命值已滿'); return; }
+    if (this.weapon) this.weapon.cancel();
+    this.spell = null;
+    this.heal = { id, t: 0, dur: ITEMS[id].useTime };
+  }
+
+  /** 從背包裝備：優先放進空的對應欄位，否則和目前（或第一個）對應欄位交換 */
+  equipFromBag(idx) {
+    const item = this.bag.slots[idx];
+    const slots = slotsFor(item.id);
+    let s = slots.find((i) => !this.weapons[i]);
+    if (s == null) {
+      s = fitsSlot(item.id, this.cur) ? this.cur : slots[0];
+      this.bag.slots[idx] = this.weapons[s];
+    } else {
+      this.bag.slots[idx] = null;
+    }
+    if (this.states[s]) this.states[s].cancel();
+    this.setWeapon(s, item);
+    this.switchTo(s);
+    this.refreshModel();
+  }
+
+  /** 拿到一把武器：有空的對應欄位就直接裝上 */
+  tryEquip(item) {
+    const s = slotsFor(item.id).find((i) => !this.weapons[i]);
+    if (s == null) return false;
+    this.setWeapon(s, item);
+    if (!this.weapon) { this.cur = s; this.refreshModel(); }
+    return true;
+  }
+
+  removeWeapon(slot) {
+    this.setWeapon(slot, null);
+    if (this.cur === slot) {
+      const other = this.states.findIndex(Boolean);
+      if (other >= 0) this.cur = other;
+      this.refreshModel();
+    }
+  }
+
+  unequip(slot) {
+    const w = this.weapons[slot];
+    if (!w) return;
+    if (this.bag.add(w) > 0) { this.raid.ui.message('背包已滿', '#ff8a6a'); return; }
+    this.removeWeapon(slot);
+  }
+
+  /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉、不打斷治療與癒合 */
+  damage(amount, attacker = null, opts = {}) {
+    if (!this.alive || (this.invuln && !opts.dot)) return;
+    this.hp -= amount;
+    this.hurtT = opts.dot ? 0.06 : 0.12;
+    this.raid.onPlayerHit(amount, opts);
+    if (this.mend && !opts.dot) { this.mend = null; this.raid.ui.message('癒合被打斷！', '#ff8a6a'); }
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.raid.killPlayer('kia');
+    }
+  }
+
+  syncMesh(dt, stepX, stepZ, leapY = null) {
+    const u = this.mesh.userData;
+    if (leapY != null) this.drawY = leapY;
+    this.mesh.position.set(this.pos.x, leapY ?? drawHeight(this, dt), this.pos.z);
+    this.mesh.rotation.y = this.yaw; // 永遠面向滑鼠
+    // ---- 動作（雙手、武器） ----
+    const w = this.weapon;
+    const sp = this.spell;
+    this.recoilAnim *= Math.exp(-14 * dt);
+    if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }
+    const st = {
+      time: this.raid.elapsed,
+      moving: this.moving ? 1 : 0,
+      aimK: w && w.kind !== 'melee' ? this.aimK : 0,
+      recoil: this.recoilAnim,
+      reload: w && w.reloading ? w.reloadProgress : null,
+      cycle: w && w.cycling ? w.cycleProgress : null,
+      draw: w && w.kind === 'bow' ? w.drawK : 0,
+      melee: sp
+        // 劍氣：重擊的揮砍動作
+        ? (sp.t < sp.s.windup
+          ? { phase: 'windup', k: sp.t / sp.s.windup, step: 2, s: sp.s }
+          : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
+        : w ? w.meleePose() : null,
+      heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
+      // 符文：瞄準中左手往前伸住，施放後再伸一下
+      cast: this.runes.aiming ? 0.5 : this.castT,
+    };
+    u.inner.rotation.set(0, 0, 0);
+    poseChibi(this.mesh, st);
+    updateChibiProps(this.mesh, st);
+    // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）
+    const roll = this.skill.moving && this.skill.def.iframes ? this.skill.progress * Math.PI * 2 : 0;
+    if (roll) {
+      const a = Math.atan2(this.skill.act.dx, this.skill.act.dz) - this.yaw;
+      ROLL_AXIS.set(Math.cos(a), 0, -Math.sin(a));
+      u.inner.quaternion.setFromAxisAngle(ROLL_AXIS, roll);
+    }
+    u.feet.rotation.set(0, 0, 0);
+    if (this.skill.moving) {
+      poseChibiFeet(this.mesh, 0, 0, 0, 0);
+      if (roll) u.feet.quaternion.copy(u.inner.quaternion);
+    } else poseChibiFeet(this.mesh, dt, stepX, stepZ);
+    // 受傷紅、無敵藍；癒合綠、連舞紫（慢慢閃爍）
+    const pulse = 0.6 + 0.4 * Math.sin(this.raid.elapsed * 6);
+    if (this.hurtT > 0) tintChibiHex(this.mesh, 0x661111);
+    else if (this.invuln) tintChibiHex(this.mesh, 0x223355);
+    else if (this.mend) tintChibi(this.mesh, 0.04 * pulse, 0.22 * pulse, 0.08 * pulse);
+    else if (this.flow) tintChibi(this.mesh, 0.2 * pulse, 0.08 * pulse, 0.3 * pulse);
+    else tintChibi(this.mesh);
+  }
+}

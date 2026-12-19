@@ -1,0 +1,221 @@
+import * as THREE from 'three';
+import { makeMeleeShape } from './models.js';
+
+const impactGeo = new THREE.SphereGeometry(0.12, 6, 4);
+const smokeGeo = new THREE.SphereGeometry(0.35, 8, 6);
+const ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2); // 半徑 1，縮放成實際半徑
+impactGeo.userData.shared = smokeGeo.userData.shared = ringGeo.userData.shared = true;
+
+const SWEEP = 0.07; // 揮砍軌跡掃過的秒數
+
+// 每幀更新函式寫在模組層級，避免每個特效都建立閉包
+const growImpact = (e, k) => e.obj.scale.setScalar(1 + (1 - k) * 1.5);
+const growDust = (e, k) => e.obj.scale.setScalar(0.4 + (1 - k) * 1.2);
+// 震波：從 30% 半徑快速擴張到滿半徑（先快後慢）
+const growRing = (e, k) => { const f = 1 - k * k; e.obj.scale.setScalar(e.radius * (0.3 + 0.7 * (1 - (1 - f) ** 3))); };
+const driftSmoke = (e, k, dt) => {
+  e.obj.position.addScaledVector(e.vel, dt);
+  e.vel.multiplyScalar(1 - dt * 2.2);
+  e.obj.scale.setScalar(0.5 + (1 - k) * 2.4);
+};
+/** 扇形依角度順序繪製，隨時間長出；長條（突刺）則往前伸長 */
+const revealSlash = (e, k) => {
+  const f = Math.min(1, ((1 - k) * e.max) / SWEEP);
+  if (e.step.width) { e.obj.scale.z = 0.25 + 0.75 * f; return; }
+  for (const m of e.meshes) {
+    const total = m.geometry.index.count;
+    m.geometry.setDrawRange(0, Math.max(6, Math.ceil((total / 6) * f) * 6));
+  }
+};
+
+/** 揮砍軌跡物件（每個招式各自一組幾何）。重擊多一道外圈殘影，共用同一個材質一起淡出。 */
+function makeSlash(step) {
+  const obj = new THREE.Group();
+  const shape = makeMeleeShape(step, 0xffffff, 1);
+  const meshes = [shape];
+  obj.add(shape);
+  if (step.heavy && !step.width) {
+    const outer = makeMeleeShape({ ...step, range: step.range + 0.45 }, 0xffffff, 1);
+    outer.material.dispose();
+    outer.material = shape.material;
+    outer.position.y = 0.04;
+    obj.add(outer);
+    meshes.push(outer);
+  }
+  return { obj, mat: shape.material, meshes, step };
+}
+
+/**
+ * 曳光、命中、槍口閃光、火藥白煙、揮砍軌跡。
+ * 特效用物件池管理：結束的特效不釋放，下次同類特效直接重用它的網格與材質，
+ * 戰鬥中不會一直建立、釋放 GPU 資源。每個進行中的特效仍有自己的材質，才能各自淡出。
+ */
+export class Effects {
+  constructor(scene) {
+    this.scene = scene;
+    this.list = [];
+    this.pools = new Map(); // 種類 → 閒置的特效
+    this.flash = new THREE.PointLight(0xffc070, 0, 9, 1.5);
+    scene.add(this.flash);
+    this.flashT = 0;
+  }
+
+  /** 從物件池取出一個特效（池裡沒有就用 create 建立）並加進場景 */
+  spawn(key, create, life, baseOpacity, tick = null) {
+    let pool = this.pools.get(key);
+    if (!pool) this.pools.set(key, (pool = []));
+    const e = pool.pop() || { ...create(), pool };
+    e.life = e.max = life;
+    e.baseOpacity = baseOpacity;
+    e.tick = tick;
+    e.mat.opacity = baseOpacity;
+    this.scene.add(e.obj);
+    this.list.push(e);
+    return e;
+  }
+
+  tracer(from, to, color) {
+    const e = this.spawn('tracer', () => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      const mat = new THREE.LineBasicMaterial({ transparent: true });
+      const obj = new THREE.Line(geo, mat);
+      obj.frustumCulled = false; // 端點每次都不同，不重算包圍球
+      return { obj, mat };
+    }, 0.07, 0.9);
+    const pos = e.obj.geometry.attributes.position;
+    pos.setXYZ(0, from.x, from.y, from.z);
+    pos.setXYZ(1, to.x, to.y, to.z);
+    pos.needsUpdate = true;
+    e.mat.color.setHex(color);
+  }
+
+  impact(pos, color) {
+    const e = this.spawn('impact', () => {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true });
+      return { obj: new THREE.Mesh(impactGeo, mat), mat };
+    }, 0.18, 1, growImpact);
+    e.obj.position.copy(pos);
+    e.obj.scale.setScalar(1);
+    e.mat.color.setHex(color);
+  }
+
+  muzzle(pos) {
+    this.flash.position.copy(pos);
+    this.flash.intensity = 25;
+    this.flashT = 0.05;
+  }
+
+  /** 煙、塵共用的半透明圓球 */
+  puff(color, opacity, life, tick) {
+    const e = this.spawn('puff', () => {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+      return { obj: new THREE.Mesh(smokeGeo, mat), mat, vel: new THREE.Vector3() };
+    }, life, opacity, tick);
+    e.mat.color.setHex(color);
+    return e;
+  }
+
+  /** 黑火藥白煙：純視覺，不影響視野判定 */
+  smoke(pos, yaw) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    for (let i = 0; i < 7; i++) {
+      const e = this.puff(0xe8e8e2, 0.42, 1.1 + Math.random() * 0.7, driftSmoke);
+      e.obj.position.copy(pos);
+      e.obj.scale.setScalar(0.5);
+      const sp = 0.6 + Math.random() * 2.2;
+      e.vel.set(fx * sp + (Math.random() - 0.5) * 0.8, 0.25 + Math.random() * 0.4, fz * sp + (Math.random() - 0.5) * 0.8);
+    }
+  }
+
+  /**
+   * 揮砍軌跡：扇形從起手那一側掃到另一側（SWEEP 秒），之後淡出。
+   * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。重擊多一道外圈殘影、停留更久。
+   * 物件池以招式資料本身為鍵，同一招重用同一組幾何。
+   */
+  slash(pos, yaw, step, color = 0xffffff, side = 1) {
+    const heavy = !!step.heavy;
+    const e = this.spawn(step, () => makeSlash(step), heavy ? 0.32 : 0.22, heavy ? 0.5 : 0.38, revealSlash);
+    e.mat.color.setHex(color);
+    e.obj.position.set(pos.x, pos.y || 0, pos.z);
+    e.obj.rotation.y = yaw;
+    // 扇形依角度順序繪製（從 -x 往 +x 長出），side = 1 時鏡像成 +x → -x
+    e.obj.scale.set(!step.width && side === 1 ? -1 : 1, 1, 1);
+    revealSlash(e, 1);
+  }
+
+  /** 翻滾／衝刺揚起的塵土 */
+  dust(pos) {
+    const e = this.puff(0x9a8f78, 0.35, 0.4, growDust);
+    e.obj.position.set(pos.x, (pos.y || 0) + 0.2, pos.z);
+    e.obj.scale.setScalar(0.4);
+  }
+
+  /** 震地擊落地：擴張的震波圈＋一圈塵土 */
+  shockwave(pos, radius) {
+    const e = this.spawn('ring', () => {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      return { obj: new THREE.Mesh(ringGeo, mat), mat };
+    }, 0.4, 0.85, growRing);
+    e.radius = radius;
+    e.obj.position.set(pos.x, (pos.y || 0) + 0.08, pos.z);
+    growRing(e, 1);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      const d = radius * (0.55 + Math.random() * 0.4);
+      const p = this.puff(0x9a8f78, 0.45, 0.55 + Math.random() * 0.25, growDust);
+      p.obj.position.set(pos.x + Math.sin(a) * d, (pos.y || 0) + 0.25, pos.z + Math.cos(a) * d);
+      p.obj.scale.setScalar(0.5);
+    }
+  }
+
+  /** 每種特效各產生一個留在場景裡，讓戰局開始前的著色器預先編譯涵蓋到；編譯完呼叫 releaseAll() */
+  prewarm(steps) {
+    const p = new THREE.Vector3(0, -50, 0);
+    this.tracer(p, p, 0xffffff);
+    this.impact(p, 0xffffff);
+    this.dust(p);
+    this.shockwave(p, 1);
+    for (const step of steps) this.slash(p, 0, step);
+  }
+
+  /** 把所有進行中的特效收回物件池 */
+  releaseAll() {
+    for (const e of this.list) { this.scene.remove(e.obj); e.pool.push(e); }
+    this.list.length = 0;
+  }
+
+  update(dt) {
+    this.flashT -= dt;
+    if (this.flashT <= 0) this.flash.intensity = 0;
+    const list = this.list;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      e.life -= dt;
+      const k = Math.max(0, e.life / e.max);
+      e.mat.opacity = e.baseOpacity * k;
+      if (e.tick) e.tick(e, k, dt);
+      if (e.life <= 0) {
+        this.scene.remove(e.obj);
+        e.pool.push(e);
+        // 從尾端補位移除（尾端的已經在這一幀更新過了）
+        list[i] = list[list.length - 1];
+        list.pop();
+      }
+    }
+  }
+
+  /** 釋放所有特效（含物件池裡閒置的） */
+  dispose() {
+    this.releaseAll();
+    for (const pool of this.pools.values()) {
+      for (const e of pool) {
+        e.obj.traverse((o) => {
+          if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+        });
+        e.mat.dispose();
+      }
+    }
+    this.pools.clear();
+  }
+}

@@ -1,0 +1,1523 @@
+import * as THREE from 'three';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
+import { buildMap, mapInfo } from '../data/map.js';
+import { ITEMS, rollLoot, makeItem, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { moveItem, transfer, invList } from '../core/slots.js';
+import { Inventory } from '../core/inventory.js';
+import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
+import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
+import { World } from './world.js';
+import { Player } from './player.js';
+import { Enemy } from './enemy.js';
+import { FACTIONS, FACTION_IDS } from './factions.js';
+import { Effects } from './effects.js';
+import { SoundCues } from './soundCues.js';
+import { Vision } from './vision.js';
+import { makeWeaponMesh } from './models.js';
+import { poseChibiFeet } from './chibi.js';
+import { RUNES } from '../data/runes.js';
+import { armorHit, ARMOR, armorFits, armorIndex } from '../data/armor.js';
+
+// reveal：搜索時揭示每件物品所需的秒數
+const CONTAINER_INFO = {
+  crate:   { label: '物資箱', reveal: 0.6, color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
+  medical: { label: '醫療箱', reveal: 0.5, color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
+  weapon:  { label: '武器箱', reveal: 0.8, color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
+  safe:    { label: '保險箱', reveal: 1.4, color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
+  body:    { label: '屍體', reveal: 0.7 },
+  pile:    { label: '地面物品', reveal: 0 },
+};
+
+const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
+const SHADOW_INTERVAL = 1 / 30;
+/** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
+const SEEN_OFFSETS = [0, -0.38, 0.38];
+// 隨機敵人的出現權重（固定點位另外指定）
+const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
+const FACTION_WEIGHTS = FACTION_IDS.map((id) => [id, FACTIONS[id].weight]);
+const GROUP_SIZE = [2, 4];   // 每群人數
+const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
+const ALLY_RANGE = 16;       // 同陣營互相支援的距離
+
+// 箭矢與弩矢（共用幾何與材質）
+const PROJ = {
+  arrow: { geo: new THREE.BoxGeometry(0.035, 0.035, 0.8), mat: new THREE.MeshBasicMaterial({ color: 0xd8b878 }) },
+  bolt:  { geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), mat: new THREE.MeshBasicMaterial({ color: 0xb0b0b0 }) },
+};
+for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
+const STUCK_TIME = 4; // 插在牆上的箭停留秒數
+const CRIT_MUL = 2;       // 爆擊傷害倍率（玩家遠程）
+const CRIT_RADIUS = 0.6;  // 準星離敵人中心多近算「在敵人上方」（公尺，量在瞄準平面上）
+const CRIT_COLOR = 0xffd34d;
+const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
+const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
+// 敵人沒有爆擊：高低差太大時準度下降，命中仍照常造成傷害（改成 false 則跟玩家一樣無效）。
+// 掩體不適用：敵人隔著遠處的掩體一樣射不穿
+const ENEMY_GAP_DAMAGE = true;
+
+// ---- 符文、刻印的共用網格 ----
+const WAVE_ARC = 2.0;     // 劍氣斬波的弧度
+const WAVE_R = 1.1;       // 斬波弧線的半徑（弧的正前方在網格原點）
+const WALL_H = 0.8;       // 石壁高度（和矮掩體一樣）
+const WALL_RISE = 0.25;   // 石壁升起、沉下的秒數
+const BRAND_COLOR = 0xffc94d;
+
+function pickWeighted(list) {
+  let r = Math.random() * list.reduce((s, e) => s + e[1], 0);
+  for (const [id, w] of list) { r -= w; if (r <= 0) return id; }
+  return list[0][0];
+}
+
+const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _s1 = new THREE.Vector3();
+const _s2 = new THREE.Vector3();
+
+/** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
+function rayCircle(ox, oz, dx, dz, cx, cz, r) {
+  const lx = cx - ox, lz = cz - oz;
+  const t = lx * dx + lz * dz;
+  if (t < 0) return null;
+  const d2 = lx * lx + lz * lz - t * t;
+  if (d2 > r * r) return null;
+  return t - Math.sqrt(r * r - d2);
+}
+
+export class Raid {
+  constructor({ renderer, loadout, ui, onEnd, mapId }) {
+    const info = (this.mapInfo = mapInfo(mapId));
+    const ENEMY_COUNT = info.enemyCount;
+    this.renderer = renderer;
+    this.ui = ui;
+    this.onEnd = onEnd;
+    this.ended = false;
+    this.elapsed = 0;
+    this.time = info.raidTime || RAID_TIME;
+    this.kills = 0;
+    this.shake = 0;
+    this.invOpen = false;
+    this.lootTarget = null;
+    this.near = null;
+    this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
+    this.revealedIdx = -1; // 剛揭示的格子（UI 播放出現動畫用）
+    this.extractT = 0;
+    this.extractZone = null;
+    this.deathT = null;
+
+    // ---- 場景 ----
+    const scene = (this.scene = new THREE.Scene());
+    scene.background = new THREE.Color(0x202937);
+    scene.fog = new THREE.Fog(0x202937, 43, 83);
+    this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
+    scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
+    const sun = (this.sun = new THREE.DirectionalLight(0xffe0bd, 1.8));
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.autoUpdate = false;
+    sun.shadow.needsUpdate = true;
+    this.nextShadowUpdate = SHADOW_INTERVAL / 2;
+    Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 90 });
+    sun.shadow.bias = -0.0006;
+    scene.add(sun, sun.target);
+
+    // ---- 地圖 ----
+    const map = buildMap(info.id);
+    this.world = new World(map);
+    this.riverTime = this.world.buildMeshes(scene);
+    this.vision = new Vision(renderer, this.world);
+
+    // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
+    const spawn = pick(map.playerSpawns);
+    // 撤離點離出生點 120 公尺以上
+    const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > 120);
+    this.extracts = shuffle(far).slice(0, 2).map((e) => this.makeExtract(e));
+
+    // ---- 玩家 ----
+    this.player = new Player(this, loadout, loadout.skill);
+    this.player.pos.copy(this.world.cellCenter(spawn[0], spawn[1]));
+    this.player.syncMesh();
+    scene.add(this.player.mesh);
+    this.startValue = this.player.carriedValue();
+
+    // ---- 容器 ----
+    this.containers = [];
+    for (const c of map.crates) {
+      const x = c.cx * CELL, z = c.cz * CELL;
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), rollLoot(c.kind));
+    }
+
+    // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
+    this.enemies = [];
+    // 敵人離出生點 40 公尺以上
+    const pts = shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40));
+    const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
+    for (const [x, y, fixed] of anchors) {
+      if (this.enemies.length >= ENEMY_COUNT) break;
+      const faction = pickWeighted(FACTION_WEIGHTS);
+      const center = this.world.cellCenter(x, y);
+      const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
+      for (let i = 0; i < size; i++) {
+        const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(ENEMY_WEIGHTS);
+        const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
+        const e = new Enemy(this, type, pos, faction);
+        e.home.copy(center);
+        this.enemies.push(e);
+        scene.add(e.mesh);
+      }
+    }
+    // 會互相看見、攻擊的所有角色
+    this.actors = [this.player, ...this.enemies];
+
+    this.effects = new Effects(scene);
+    this.soundCues = new SoundCues(scene);
+    this.projectiles = [];
+    this.stuck = [];
+    this.waves = [];     // 劍氣斬波
+    this.walls = [];     // 石壁
+    this.revealT = 0;    // 探知剩餘秒數
+    this.revealR = 0;
+    this.makeSpellMeshes();
+
+    // ---- 瞄準 ----
+    this.raycaster = new THREE.Raycaster();
+    this.aimPoint = this.player.pos.clone().add(new THREE.Vector3(0, 1, -5)); // 實際瞄準點（含後座力）
+    this.rawAim = this.aimPoint.clone();          // 滑鼠指的點
+    this.crossOffset = new THREE.Vector2();       // 準星相對滑鼠的螢幕偏移（後座力造成）
+    this.camFocus = this.player.pos.clone();
+    this.updateCamera(1);
+    this.updateVisibility();
+    this.vision.update(this.player.pos, 1 / 60, this.player.sight);
+
+    ui.bind(this);
+    ui.message(`進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
+  }
+
+  // =========================================================
+  //  建立物件
+  // =========================================================
+  makeExtract(e) {
+    const pos = this.world.cellCenter(e.x, e.y);
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(EXTRACT_RADIUS - 0.25, EXTRACT_RADIUS, 40),
+      new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.9 }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(EXTRACT_RADIUS, 40),
+      new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.09, depthWrite: false }),
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.03;
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 2.35, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x695340, roughness: 0.9 }),
+    );
+    post.position.set(-0.92, 1.175, -1.58);
+    const flag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.68, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0x83b48c, roughness: 0.95 }),
+    );
+    flag.position.set(-0.46, 1.88, -1.58);
+    flag.rotation.z = -0.13;
+    g.add(ring, disc, post, flag);
+    g.position.copy(pos);
+    this.scene.add(g);
+    return { name: e.name, pos, group: g, ring };
+  }
+
+  addContainer(kind, pos, items, label, mesh) {
+    const info = CONTAINER_INFO[kind];
+    const inv = new Inventory(12);
+    for (const it of items) inv.add(it);
+    // 地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
+    if (kind !== 'pile') for (const it of inv.slots) if (it) it.hidden = true;
+    if (!mesh) {
+      if (kind === 'pile') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: 0x55504a }));
+        mesh.position.set(pos.x, pos.y + 0.125, pos.z);
+      } else {
+        const [w, h, d] = info.size;
+        mesh = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.8 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        box.position.y = h / 2;
+        const lid = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 1.02, 0.08, d * 1.02),
+          new THREE.MeshStandardMaterial({ color: info.lid, roughness: 0.7 }),
+        );
+        lid.position.y = h;
+        box.castShadow = lid.castShadow = true;
+        mesh.add(box, lid);
+        const trim = new THREE.MeshStandardMaterial({ color: kind === 'medical' ? 0x53635e : 0x353640, roughness: 0.68 });
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, d * 1.04), trim);
+        strap.position.set(-w * 0.31, h, 0);
+        const otherStrap = strap.clone();
+        otherStrap.position.x *= -1;
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.19, h * 0.26, 0.09), trim);
+        latch.position.set(0, h * 0.82, d * 0.5);
+        mesh.add(strap, otherStrap, latch);
+        mesh.userData.lid = lid;
+        mesh.position.set(pos.x, pos.y, pos.z);
+        mesh.rotation.y = rand(-0.3, 0.3);
+      }
+      this.scene.add(mesh);
+    }
+    const c = {
+      kind, pos: pos.clone(), inv, mesh,
+      label: label || info.label,
+      reveal: info.reveal,
+      searchT: 0, // 目前這件物品的搜索進度（離開容器後保留）
+      searched: kind === 'pile',
+      walkable: kind === 'body' || kind === 'pile',
+    };
+    this.containers.push(c);
+    return c;
+  }
+
+  // =========================================================
+  //  主更新
+  // =========================================================
+  update(dt, input) {
+    if (this.ended) return;
+    this.elapsed += dt;
+
+    if (this.deathT != null) {
+      this.deathT -= dt;
+      this.updateCommon(dt);
+      if (this.deathT <= 0) this.finish(this.deathOutcome);
+      return;
+    }
+
+    this.time -= dt;
+    if (this.time <= 0) {
+      this.time = 0;
+      this.ui.message('時間耗盡，你被困在灰區中…', '#ff6a6a');
+      this.killPlayer('mia');
+    }
+
+    if (input.wasPressed('Tab') || input.wasPressed('KeyI')) this.toggleInv();
+
+    this.computeAim(input);
+    this.player.update(dt, input);
+    for (const e of this.enemies) e.update(dt);
+    this.updateSpells(dt);
+    this.updateInteraction(dt, input);
+    this.updateExtraction(dt);
+    this.updateCommon(dt);
+  }
+
+  updateCommon(dt) {
+    this.updateProjectiles(dt);
+    this.updateWaves(dt);
+    this.effects.update(dt);
+    this.soundCues.update(dt, this.player.pos);
+    this.updateVisibility();
+    this.updateCamera(dt);
+    this.vision.update(this.player.pos, dt, this.player.sight);
+    for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
+    this.ui.update(dt);
+  }
+
+  computeAim(input) {
+    const ndc = _v2.set((input.mouse.x / innerWidth) * 2 - 1, -(input.mouse.y / innerHeight) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    this.world.aimRay(this.raycaster.ray, this.rawAim, 1, this.player.pos.y + 1);
+    // 後座力：滑鼠指的點（rawAim）往角色方向拉回 recoilV、繞角色偏轉 recoilH，得到實際瞄準點
+    const a = this.aimPoint.copy(this.rawAim);
+    const p = this.player;
+    this.crossOffset.set(0, 0);
+    if (p.recoilV > 1e-3 || Math.abs(p.recoilH) > 1e-4) {
+      const dx = a.x - p.pos.x, dz = a.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 1e-3) {
+        const nd = Math.max(Math.min(d, 1.5), d - p.recoilV); // 最多拉到離角色 1.5 公尺
+        const ang = Math.atan2(dx, dz) + p.recoilH;
+        a.x = p.pos.x + Math.sin(ang) * nd;
+        a.z = p.pos.z + Math.cos(ang) * nd;
+        a.y = this.world.heightAt(a.x, a.z) + 1;
+        // 準星畫在實際瞄準點：算出相對滑鼠的螢幕偏移
+        _s1.copy(a).project(this.camera);
+        this.crossOffset.set(((_s1.x + 1) / 2) * innerWidth - input.mouse.x, ((1 - _s1.y) / 2) * innerHeight - input.mouse.y);
+      }
+    }
+    // 準星下方看得到的敵人：遠程開火時打中他就爆擊
+    let best = null, bd = CRIT_RADIUS;
+    for (const e of this.enemies) {
+      if (e.dead || !e.mesh.visible) continue;
+      const d = Math.hypot(e.pos.x - a.x, e.pos.z - a.z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    this.aimTarget = best;
+  }
+
+  /** 散佈角換算成準星位置的螢幕像素：子彈在準星距離上可能偏離的最大半徑 */
+  spreadPixels(spread) {
+    const p = this.player.pos, a = this.aimPoint;
+    const len = Math.hypot(a.x - p.x, a.z - p.z);
+    if (len < 1e-3 || spread <= 0) return 0;
+    const r = Math.max(1.5, len) * Math.tan(spread);
+    // 往射擊方向的垂直方向偏移 r，投影到螢幕量距離
+    _s1.set(a.x - ((a.z - p.z) / len) * r, a.y, a.z + ((a.x - p.x) / len) * r).project(this.camera);
+    _s2.copy(a).project(this.camera);
+    return Math.hypot(((_s1.x - _s2.x) * innerWidth) / 2, ((_s1.y - _s2.y) * innerHeight) / 2);
+  }
+
+  updateCamera(dt) {
+    const p = this.player.pos;
+    // 用滑鼠指的點（不含後座力），開火時鏡頭才不會跟著晃
+    const off = _v.copy(this.rawAim).sub(p);
+    off.y = 0;  // 加回 p 之後，鏡頭高度跟著角色所在的地面
+    // 瞄準時鏡頭往準星方向推遠（距離依武器與瞄具），看得到更遠的地方
+    const k = this.player.alive ? this.player.aimK : 0;
+    const push = this.player.sight.push;
+    off.multiplyScalar(CAMERA.lookAhead + (AIM_LOOK - CAMERA.lookAhead) * k);
+    const maxOff = CAMERA.maxLookAhead + Math.max(0, push - CAMERA.maxLookAhead) * k;
+    if (off.length() > maxOff) off.setLength(maxOff);
+    if (this.invOpen) off.set(0, 0, 0);
+    off.add(p);
+    this.camFocus.lerp(off, 1 - Math.exp(-dt * 6));
+    this.shake = Math.max(0, this.shake - dt * 3);
+    const sx = (Math.random() - 0.5) * this.shake, sz = (Math.random() - 0.5) * this.shake;
+    const fy = this.camFocus.y;
+    this.camera.position.set(this.camFocus.x + sx, fy + CAMERA.height, this.camFocus.z + CAMERA.back + sz);
+    this.camera.lookAt(this.camFocus.x + sx, fy, this.camFocus.z + sz);
+    this.sun.position.set(p.x + 18, p.y + 27, p.z - 12);
+    this.sun.target.position.set(p.x, p.y, p.z);
+  }
+
+  /**
+   * 只顯示玩家視線內的敵人：俯視角的緊張感來源。
+   * 視野距離見 Player.sight：所有方向 base 公尺，瞄準時準星方向的扇形延伸到 far。
+   * 身體只露出一部分時整隻都算「看得到」（血條、提示照常顯示），
+   * 身體本身由可視圖裁切，只畫出視野內的部分（見 makeVisClip）。
+   */
+  updateVisibility() {
+    const p = this.player;
+    for (const e of this.enemies) {
+      if (e.dead) { e.mesh.visible = true; continue; }
+      const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+      // 玩家死亡後、探知範圍內：整隻顯示，不裁切
+      const revealed = !p.alive || (this.revealT > 0 && d < this.revealR);
+      e.clip.set(!revealed);
+      e.mesh.visible = revealed || this.partlySeen(e);
+    }
+  }
+
+  /** 敵人身體有沒有任何部分在玩家視野內：檢查中心與左右兩側（垂直於視線方向） */
+  partlySeen(e) {
+    const p = this.player, s = p.sight, w = this.world;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
+    for (const o of SEEN_OFFSETS) {
+      const x = e.pos.x + nx * o, z = e.pos.z + nz * o;
+      const ax = x - p.pos.x, az = z - p.pos.z;
+      const dd = Math.hypot(ax, az);
+      const range = dd < s.base ? s.base
+        : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
+      if (dd >= range || !w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y)) continue;
+      // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
+      if (o !== 0 && !w.hasLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
+      return true;
+    }
+    return false;
+  }
+
+  // =========================================================
+  //  戰鬥
+  // =========================================================
+  /** attacker 的攻擊打得到誰：玩家打所有敵人；敵人打所有非同陣營的人（包含不相干的第三方） */
+  targetsFor(attacker) {
+    if (attacker === this.player) return this.enemies.filter((e) => !e.dead);
+    const out = this.player.alive ? [this.player] : [];
+    for (const e of this.enemies) {
+      if (!e.dead && e !== attacker && e.faction !== attacker.faction) out.push(e);
+    }
+    return out;
+  }
+
+  /** 子彈的上下斜率：從槍口飛向瞄準點的高度（aimY）。只影響彈道外觀，命中判定在水平面上 */
+  slopeTo(origin, aimX, aimY, aimZ) {
+    const d = Math.max(1.5, Math.hypot(aimX - origin.x, aimZ - origin.z));
+    return Math.max(-1.5, Math.min(1.5, (aimY - origin.y) / d));
+  }
+
+  aimHeightFor(shooter) {
+    if (shooter === this.player) return this.aimPoint;
+    const t = shooter.target || shooter;
+    return _v2.set(t.pos.x, t.pos.y + 1, t.pos.z);
+  }
+
+  /**
+   * 火器：瞬間命中，可多顆彈丸。critTarget：打中這個目標就爆擊（看頭盔、傷害加倍）。
+   * def 是裝上彈藥後的射擊數值（Weapon.shot），pen = 穿甲等級。
+   * 只有玩家的爆擊能射穿掩體、無視高低差；敵人的爆擊只有加倍傷害。
+   */
+  fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null) {
+    const pierceT = isPlayer ? critTarget : null;
+    const aim = this.aimHeightFor(shooter);
+    const slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
+    let anyGap = false, anyCover = false;
+    this.onAttack(shooter, origin, yaw);
+    const targets = this.targetsFor(shooter);
+    let anyHit = false, anyCrit = false, anyArmor = false;
+    for (let i = 0; i < (def.pellets || 1); i++) {
+      const a = yaw + (Math.random() + Math.random() - 1) * spread;
+      const dx = Math.sin(a), dz = Math.cos(a);
+      let best = this.world.rayDist(origin.x, origin.z, dx, dz, def.range, shooter.pos.y);
+      // 掩體：離射手超過一格的掩體擋子彈；爆擊可以射穿，但穿過去只打得到爆擊的目標
+      const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, shooter.pos.x, shooter.pos.z);
+      let hit = null, behind = null, behindD = Infinity;
+      for (const t of targets) {
+        if (t.invuln) continue; // 翻滾無敵：子彈穿過
+        const d = rayCircle(origin.x, origin.z, dx, dz, t.pos.x, t.pos.z, 0.5);
+        if (d == null || d >= best) continue;
+        // 爆擊目標、烙印目標可以隔著掩體打到
+        if (d > coverD && t !== pierceT && !(isPlayer && t.brandT > 0)) {
+          if (d < behindD) { behind = t; behindD = d; }
+          continue;
+        }
+        best = d; hit = t;
+      }
+      // 打在掩體上：躲在後面的人還是知道被攻擊了（記仇、反擊）
+      if (!hit && behind && behind.onAttacked) behind.onAttacked(shooter);
+      if (!hit && coverD < best && !pierceT) {
+        best = coverD; // 打在掩體上
+        if (behind && isPlayer) anyCover = true;
+      }
+      const hitWall = !hit && best < def.range;
+      const end = new THREE.Vector3(origin.x + dx * best, hit ? hit.pos.y + 1 : origin.y + slope * best, origin.z + dz * best);
+      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+      if (hit) {
+        const crit = (!!critTarget && hit === critTarget) || (isPlayer && hit.brandT > 0);
+        const o = { crit, pierce: isPlayer && crit, kind: 'ranged', pen: def.pen ?? 0 };
+        if (this.hitTarget(hit, def.damage * dmgMul * (crit ? CRIT_MUL : 1), shooter, shooter.pos, o)) {
+          this.effects.impact(end, this.hitColor(crit));
+          anyHit = true;
+          anyCrit ||= crit && isPlayer;
+          anyArmor ||= !this.lastHit.pen;
+        } else {
+          this.effects.impact(end, GAP_COLOR);
+          anyGap = true;
+        }
+      } else if (hitWall) {
+        this.effects.impact(end, 0xc8b89a);
+      }
+    }
+    if (anyCrit) this.onCrit();
+    else if (anyHit && isPlayer) this.hitSound(anyArmor);
+    else if (anyGap && isPlayer) this.onGapBlocked();
+    else if (anyCover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
+    this.effects.muzzle(origin);
+    this.effects.smoke(origin, yaw);
+    this.cueShot(shooter, origin, def.noise);
+    const vol = isPlayer ? 0.75 : 0.6 * Math.max(0, 1 - origin.distanceTo(this.player.pos) / 50);
+    playShot(vol, def.pellets > 1 ? 0.65 : 0.8);
+    if (isPlayer) {
+      this.shake = Math.min(this.shake + 0.25, 0.7);
+      this.makeNoise(origin, def.noise);
+    }
+  }
+
+  /** 弓弩：實體箭矢，有飛行時間 */
+  fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
+    this.onAttack(shooter, origin, yaw);
+    const a = yaw + (Math.random() + Math.random() - 1) * spread;
+    const aim = this.aimHeightFor(shooter);
+    const slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
+    const look = PROJ[opt.type] || PROJ.bolt;
+    const mesh = new THREE.Mesh(look.geo, look.mat);
+    mesh.position.copy(origin);
+    mesh.rotation.set(-Math.atan(slope), a, 0, 'YXZ');
+    this.scene.add(mesh);
+    this.projectiles.push({
+      x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
+      speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
+      from: shooter.pos.clone(), slope,
+    });
+    const vol = isPlayer ? 0.5 : 0.4 * Math.max(0, 1 - origin.distanceTo(this.player.pos) / 30);
+    playTwang(vol);
+    this.cueShot(shooter, origin, opt.noise);
+    if (isPlayer) this.makeNoise(origin, opt.noise);
+  }
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      const step = Math.min(p.speed * dt, p.range - p.dist);
+      const wallD = this.world.rayDist(p.x, p.z, p.dx, p.dz, step, p.from.y);
+      // 掩體：離射手超過一格的擋箭；爆擊的箭可以射穿，穿過後只打得到爆擊的目標
+      const coverD = this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
+      // 玩家的箭有爆擊目標，或場上有烙印目標時，可以穿過掩體（穿過後只打得到爆擊、烙印目標）；敵人的爆擊不能
+      const pierce = p.isPlayer && (!!p.crit || this.anyBranded());
+      const stopD = pierce ? wallD : Math.min(wallD, coverD);
+      let best = stopD, hit = null;
+      for (const t of this.targetsFor(p.shooter)) {
+        if (t.invuln) continue;
+        const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
+        if (d == null || d >= best) continue;
+        if ((p.pastCover || d > coverD) && !(p.isPlayer && (t === p.crit || t.brandT > 0))) continue;
+        best = d; hit = t;
+      }
+      if (pierce && coverD < best) p.pastCover = true;
+      p.x += p.dx * best; p.z += p.dz * best; p.dist += best;
+      p.y += p.slope * best;
+      p.mesh.position.set(p.x, hit ? hit.pos.y + 1 : p.y, p.z);
+      if (hit) {
+        const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
+        const o = { crit, pierce: p.isPlayer && crit, kind: 'ranged', pen: p.pen };
+        if (this.hitTarget(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, p.from, o)) {
+          this.effects.impact(p.mesh.position, this.hitColor(crit));
+          if (crit && p.isPlayer) this.onCrit();
+          else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
+        } else {
+          this.effects.impact(p.mesh.position, GAP_COLOR);
+          if (p.isPlayer) this.onGapBlocked();
+        }
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+      } else if (stopD < step) {
+        // 插在牆或掩體上一段時間
+        this.effects.impact(p.mesh.position, 0xc8b89a);
+        this.stuck.push({ mesh: p.mesh, t: STUCK_TIME });
+        this.projectiles.splice(i, 1);
+        // 箭被掩體擋下，後面其實有人：那個人知道被攻擊了；玩家射的就提示怎麼射穿
+        if (coverD < wallD) {
+          let behind = null, bd = p.range - p.dist;
+          for (const t of this.targetsFor(p.shooter)) {
+            const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
+            if (d != null && d < bd) { behind = t; bd = d; }
+          }
+          if (behind) {
+            if (behind.onAttacked) behind.onAttacked(p.shooter);
+            if (p.isPlayer) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
+          }
+        }
+      } else if (p.dist >= p.range - 1e-3) {
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+      }
+    }
+    for (let i = this.stuck.length - 1; i >= 0; i--) {
+      if ((this.stuck[i].t -= dt) <= 0) { this.scene.remove(this.stuck[i].mesh); this.stuck.splice(i, 1); }
+    }
+  }
+
+  /** 近戰判定：扇形（劍、刀）或直線貫穿（長槍），會先往前突進 */
+  /** 近戰突進：朝 yaw 推進 dist；前方已經貼到對手就停住 */
+  meleeLunge(attacker, isPlayer, yaw, dist) {
+    const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
+    for (const t of this.targetsFor(attacker)) {
+      const dx = t.pos.x - attacker.pos.x, dz = t.pos.z - attacker.pos.z;
+      if (dx * dirX + dz * dirZ > 0 && Math.hypot(dx, dz) < attacker.radius + t.radius + 0.25) return;
+    }
+    this.world.move(attacker.pos, dirX * dist, dirZ * dist, attacker.radius);
+  }
+
+  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0) {
+    const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
+    const ax = attacker.pos.x, az = attacker.pos.z;
+    const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
+    const wdef = attacker.weapon && attacker.weapon.def;
+    let armored = false;
+    this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
+    this.cueShot(attacker, attacker.pos, noise);
+    let hits = 0;
+    for (const t of this.targetsFor(attacker)) {
+      if (t.invuln || t.airborne) continue; // 跳在空中的砍不到（子彈打得到）
+      const dx = t.pos.x - ax, dz = t.pos.z - az;
+      let inside;
+      if (step.width) {
+        const along = dx * dirX + dz * dirZ;
+        const lat = Math.abs(dx * dirZ - dz * dirX);
+        inside = along > -0.3 && along < step.range + 0.4 && lat < step.width / 2 + 0.45;
+      } else {
+        const d = Math.hypot(dx, dz);
+        inside = d < step.range + 0.45 && (d < 0.7 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) < step.arc / 2);
+      }
+      // 近戰構不到高低差太大的對手（也沒有爆擊）
+      if (!inside || this.world.bigGap(attacker.pos.y, t.pos.y) || !this.world.hasLOS(ax, az, t.pos.x, t.pos.z, attacker.pos.y)) continue;
+      let dmg = step.damage * dmgMul;
+      const o = { kind: 'melee', pen: wdef?.pen ?? 0 };
+      // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
+      if (isPlayer && backstabMul > 1) {
+        const behind = Math.abs(angleDiff(t.yaw, Math.atan2(ax - t.pos.x, az - t.pos.z))) > 1.9;
+        if (behind || t.state === 'patrol') {
+          dmg *= backstabMul;
+          o.ignoreArmor = !!wdef?.backstabPierce;
+          this.ui.message(o.ignoreArmor ? '背刺！（無視盔甲）' : '背刺！', '#ffb347');
+        }
+      }
+      if (!this.hitTarget(t, dmg, attacker, attacker.pos, o)) {
+        // 隔著掩體砍不痛（攻擊者離掩體超過一格才會發生，例如長槍隔著掩體刺）
+        this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), GAP_COLOR);
+        if (isPlayer) this.onGapBlocked();
+        continue;
+      }
+      // 擊退＋硬直（重擊加倍）；玩家被打只會被推開、短暫踉蹌
+      const knock = step.knock ?? (step.heavy ? 1.0 : 0.5);
+      const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
+      const kx = dx || dirX, kz = dz || dirZ;
+      if (t !== this.player) {
+        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
+      } else if (t.alive) {
+        addKnock(t, kx, kz, knock * 0.6);
+        t.slowT = Math.max(t.slowT || 0, 0.15);
+      }
+      // 配件：鋸齒刃命中造成流血（要打穿盔甲）
+      const pen = this.lastHit.pen;
+      if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
+      armored ||= !pen;
+      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
+      hits++;
+    }
+    const vol = isPlayer ? 0.4 : 0.35 * Math.max(0, 1 - attacker.pos.distanceTo(this.player.pos) / 20);
+    playSwing(vol);
+    if (hits) {
+      playTone(isPlayer ? (step.heavy ? 150 : 220) : 160, step.heavy ? 0.14 : 0.08, step.heavy ? 0.2 : 0.15, 'square');
+      if (armored && isPlayer) this.hitSound(true);
+      if (isPlayer) this.shake = Math.min(this.shake + (step.heavy ? 0.45 : 0.22), 0.8);
+    }
+    if (isPlayer) this.makeNoise(attacker.pos, noise);
+  }
+
+  /**
+   * 震地擊落地：半徑內、同一高度（高低差不超過 1 層）的對手受傷並往外擊退。
+   * 掩體擋不住、沒有爆擊；傷害由中心往邊緣遞減。
+   */
+  quakeLand(attacker, pos, def) {
+    const isPlayer = attacker === this.player;
+    let hits = 0;
+    for (const t of this.targetsFor(attacker)) {
+      if (t.invuln || t.airborne) continue;
+      const dx = t.pos.x - pos.x, dz = t.pos.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > def.radius + t.radius || this.world.bigGap(pos.y, t.pos.y)) continue;
+      const k = Math.min(1, d / def.radius);
+      this.applyDamage(t, def.dmgCenter + (def.dmgEdge - def.dmgCenter) * k, attacker, { kind: 'magic' });
+      const kx = d > 0.05 ? dx : Math.sin(attacker.yaw), kz = d > 0.05 ? dz : Math.cos(attacker.yaw);
+      if (t !== this.player) {
+        if (!t.dead) { addKnock(t, kx, kz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
+      } else if (t.alive) {
+        addKnock(t, kx, kz, def.knock * 0.6);
+        t.slowT = Math.max(t.slowT || 0, 0.3);
+      }
+      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
+      hits++;
+    }
+    this.effects.shockwave(pos, def.radius);
+    this.cueShot(attacker, pos, def.noise);
+    const vol = isPlayer ? 1 : Math.max(0, 1 - attacker.pos.distanceTo(this.player.pos) / 25);
+    if (vol > 0) {
+      playTone(70, 0.3, 0.3 * vol, 'sine');
+      playTone(110, 0.16, 0.18 * vol, 'triangle');
+      playNoise({ vol: 0.25 * vol, from: 900, to: 120, dur: 0.3, type: 'lowpass' });
+    }
+    if (isPlayer) {
+      this.shake = Math.min(this.shake + (hits ? 0.7 : 0.5), 1);
+      this.makeNoise(pos, def.noise);
+    }
+    return hits;
+  }
+
+  // =========================================================
+  //  符文與刻印
+  // =========================================================
+  /** 共用網格：劍氣弧線、石壁、烙印圈 */
+  makeSpellMeshes() {
+    const shared = (o) => { o.userData.shared = true; return o; };
+    this.waveGeo = shared(new THREE.RingGeometry(WAVE_R - 0.4, WAVE_R, 20, 1, -Math.PI / 2 - WAVE_ARC / 2, WAVE_ARC)
+      .rotateX(-Math.PI / 2).translate(0, 0, -WAVE_R));
+    this.wallGeo = shared(new THREE.BoxGeometry(CELL * 0.98, WALL_H, CELL * 0.98).translate(0, WALL_H / 2, 0));
+    this.wallMat = shared(new THREE.MeshStandardMaterial({ color: 0x8b8579, roughness: 0.95 }));
+    this.wallCapGeo = shared(new THREE.BoxGeometry(CELL * 1.02, 0.08, CELL * 1.02).translate(0, WALL_H, 0));
+    this.wallCapMat = shared(new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.9 }));
+    this.brandGeo = shared(new THREE.RingGeometry(0.62, 0.78, 32).rotateX(-Math.PI / 2));
+    this.brandMat = shared(new THREE.MeshBasicMaterial({ color: BRAND_COLOR, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  }
+
+  /** 自身型符文：探知、癒合 */
+  castSelfRune(owner, def) {
+    if (def === RUNES.reveal) {
+      this.revealT = def.dur;
+      this.revealR = def.radius;
+      this.effects.shockwave(owner.pos, def.radius * 0.35);
+      playTone(520, 0.25, 0.08, 'sine');
+      playTone(780, 0.35, 0.05, 'sine');
+    } else if (def === RUNES.mend) {
+      owner.mend = { left: def.heal, rate: def.heal / def.dur };
+      playTone(700, 0.2, 0.07, 'sine');
+      playTone(1050, 0.3, 0.05, 'sine');
+    }
+    this.ui.invDirty = true;
+  }
+
+  /** 鎖定型符文：滑鼠附近、看得到、在施放距離內最近的敵人 */
+  runeTargetAt(x, z, from, def) {
+    let best = null, bd = def.pick;
+    for (const e of this.enemies) {
+      if (e.dead || !e.mesh.visible) continue;
+      if (Math.hypot(e.pos.x - from.x, e.pos.z - from.z) > def.range) continue;
+      const d = Math.hypot(e.pos.x - x, e.pos.z - z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  /** 烙印：目標腳下出現金色圈，期間玩家的遠程命中一律爆擊 */
+  brand(owner, e, def) {
+    e.brandT = def.dur;
+    if (!e.brandMark) {
+      e.brandMark = new THREE.Mesh(this.brandGeo, this.brandMat);
+      e.brandMark.position.y = 0.06;
+      e.brandMark.renderOrder = 6;
+      e.mesh.add(e.brandMark);
+    }
+    e.brandMark.visible = true;
+    playTone(1300, 0.08, 0.07, 'square');
+    playTone(1950, 0.12, 0.05, 'triangle');
+    this.ui.message(`烙印 ${e.name}`, '#ffd27a');
+  }
+  anyBranded() { return this.enemies.some((e) => e.brandT > 0 && !e.dead); }
+
+  /** 回聲：在落點製造聲音，範圍內的敵人過去查看 */
+  castEcho(owner, to, def) {
+    const pos = new THREE.Vector3(to.x, this.world.heightAt(to.x, to.z), to.z);
+    this.makeNoise(pos, def.radius);
+    this.effects.shockwave(pos, 1.6);
+    const vol = Math.max(0.15, 1 - owner.pos.distanceTo(pos) / 40);
+    playTone(240, 0.18, 0.12 * vol, 'square');
+    playNoise({ vol: 0.3 * vol, from: 2400, to: 300, dur: 0.25, type: 'bandpass' });
+  }
+
+  /** 閃現：瞬間移到落點 */
+  blink(owner, to, def) {
+    const from = owner.pos.clone();
+    owner.pos.x = to.x;
+    owner.pos.z = to.z;
+    this.world.collide(owner.pos, owner.radius);
+    owner.pos.y = this.world.heightAt(owner.pos.x, owner.pos.z);
+    owner.drawY = owner.pos.y;
+    // 沿路留下一串塵土
+    const n = Math.max(2, Math.round(from.distanceTo(owner.pos) / 1.2));
+    for (let i = 0; i <= n; i++) this.effects.dust(_v.lerpVectors(from, owner.pos, i / n));
+    playWhoosh(0.45);
+    playTone(1400, 0.06, 0.05, 'sine');
+    if (owner === this.player) this.makeNoise(owner.pos, def.noise);
+  }
+
+  /** 石壁會佔的格子：以落點為中心、垂直於施放方向排成一列。ok = 這格升得起來 */
+  wallCellsAt(target, dx, dz, length) {
+    const [cx, cz] = this.world.toCell(target.x, target.z);
+    const alongX = Math.abs(dz) >= Math.abs(dx); // 往南北施放：牆沿東西向
+    const out = [];
+    const h = (length - 1) / 2;
+    for (let k = -Math.floor(h); k <= Math.ceil(h); k++) {
+      const x = alongX ? cx + k : cx, z = alongX ? cz : cz + k;
+      out.push({ cx: x, cz: z, ok: this.canRaiseAt(x, z) });
+    }
+    return out;
+  }
+
+  /** 這格能不能升起石壁：一般地面、沒有人站著、沒有屍體或地面物品 */
+  canRaiseAt(cx, cz) {
+    if (!this.world.canRaiseCover(cx, cz)) return false;
+    const x0 = cx * CELL, z0 = cz * CELL;
+    const overlaps = (p, r) => {
+      const px = Math.max(x0, Math.min(p.x, x0 + CELL)), pz = Math.max(z0, Math.min(p.z, z0 + CELL));
+      return (p.x - px) ** 2 + (p.z - pz) ** 2 < r * r;
+    };
+    if (this.actors.some((a) => a.alive && overlaps(a.pos, a.radius + 0.05))) return false;
+    if (this.containers.some((c) => c.walkable && overlaps(c.pos, 0.4))) return false;
+    return true;
+  }
+
+  raiseWall(cells, def) {
+    const group = new THREE.Group();
+    const ids = [];
+    for (const { cx, cz } of cells) {
+      // 確認施放的這一幀再檢查一次（有人剛好走進來）
+      if (!this.canRaiseAt(cx, cz)) continue;
+      const y = this.world.cellHeight(cx, cz);
+      const block = new THREE.Mesh(this.wallGeo, this.wallMat);
+      const cap = new THREE.Mesh(this.wallCapGeo, this.wallCapMat);
+      block.position.set((cx + 0.5) * CELL, y, (cz + 0.5) * CELL);
+      cap.position.copy(block.position);
+      block.rotation.y = cap.rotation.y = rand(-0.06, 0.06);
+      block.castShadow = block.receiveShadow = true;
+      group.add(block, cap);
+      ids.push(cz * this.world.W + cx);
+      this.effects.dust(block.position);
+    }
+    if (!ids.length) return;
+    group.position.y = -WALL_H;
+    this.scene.add(group);
+    this.walls.push({ group, saved: this.world.addTempCover(ids), t: 0, dur: def.dur });
+    this.sun.shadow.needsUpdate = true;
+    playTone(90, 0.25, 0.25, 'sine');
+    playNoise({ vol: 0.25, from: 600, to: 120, dur: 0.3, type: 'lowpass' });
+  }
+
+  /** 刻印・劍氣：往 yaw 揮出一道斬波 */
+  fireWave(owner, def, yaw) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(this.waveGeo, mat);
+    mesh.scale.setScalar(def.width / 1.4);
+    mesh.rotation.y = yaw;
+    mesh.renderOrder = 7;
+    const x = owner.pos.x + dx * 0.6, z = owner.pos.z + dz * 0.6;
+    mesh.position.set(x, owner.pos.y + 0.9, z);
+    this.scene.add(mesh);
+    this.waves.push({ owner, def, x, z, y: owner.pos.y, dx, dz, dist: 0, hit: new Set(), mesh });
+    this.effects.slash(owner.pos, yaw, owner.weapon.def.combo[owner.weapon.def.combo.length - 1], 0xcfe8ff, -1);
+    playSwing(owner === this.player ? 0.5 : 0.3);
+    playWhoosh(0.35);
+    this.cueShot(owner, owner.pos, def.noise);
+    if (owner === this.player) this.makeNoise(owner.pos, def.noise);
+  }
+
+  updateWaves(dt) {
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const wv = this.waves[i], def = wv.def;
+      const step = Math.min(def.speed * dt, def.range - wv.dist);
+      // 牆、高地擋得住，掩體擋不住
+      const wall = this.world.rayDist(wv.x, wv.z, wv.dx, wv.dz, step, wv.y);
+      const move = Math.min(step, wall);
+      for (const t of this.targetsFor(wv.owner)) {
+        if (wv.hit.has(t) || t.invuln || t.airborne || this.world.bigGap(wv.y, t.pos.y)) continue;
+        const rx = t.pos.x - wv.x, rz = t.pos.z - wv.z;
+        const along = rx * wv.dx + rz * wv.dz;
+        if (along < -0.3 || along > move + 0.3) continue;
+        if (Math.abs(rx * wv.dz - rz * wv.dx) > def.width / 2 + t.radius) continue;
+        wv.hit.add(t);
+        this.applyDamage(t, def.damage, wv.owner, { kind: 'magic' });
+        if (t !== this.player) {
+          if (!t.dead) { addKnock(t, wv.dx, wv.dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
+        } else if (t.alive) {
+          addKnock(t, wv.dx, wv.dz, def.knock * 0.6);
+          t.slowT = Math.max(t.slowT || 0, 0.2);
+        }
+        this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
+        playTone(200, 0.1, 0.15, 'square');
+      }
+      wv.x += wv.dx * move; wv.z += wv.dz * move; wv.dist += move;
+      wv.mesh.position.set(wv.x, wv.y + 0.9, wv.z);
+      wv.mesh.material.opacity = 0.85 * Math.min(1, (def.range - wv.dist) / 3 + 0.2);
+      if (wall < step || wv.dist >= def.range - 1e-3) {
+        if (wall < step) this.effects.impact(wv.mesh.position, 0xcfe8ff);
+        this.scene.remove(wv.mesh);
+        wv.mesh.material.dispose();
+        this.waves.splice(i, 1);
+      }
+    }
+  }
+
+  /** 每幀：探知、烙印、石壁的時間 */
+  updateSpells(dt) {
+    this.revealT = Math.max(0, this.revealT - dt);
+    for (const e of this.enemies) {
+      if (!(e.brandT > 0)) continue;
+      e.brandT -= dt;
+      if (e.brandT <= 0 || e.dead) { e.brandT = 0; e.brandMark.visible = false; }
+      else e.brandMark.material.opacity = e.brandT < 2 ? 0.4 + 0.5 * Math.abs(Math.sin(this.elapsed * 8)) : 0.9;
+    }
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      const w = this.walls[i];
+      w.t += dt;
+      // 升起 → 維持 → 沉下（沉到一半就不擋了）
+      const rise = Math.min(1, w.t / WALL_RISE), sink = Math.max(0, (w.t - w.dur) / WALL_RISE);
+      w.group.position.y = -WALL_H * (1 - rise + sink);
+      if (sink > 0 && w.saved) { this.world.removeTempCover(w.saved); w.saved = null; }
+      if (sink >= 1) { this.scene.remove(w.group); this.walls.splice(i, 1); }
+      if (w.t < WALL_RISE * 2 || sink > 0) this.sun.shadow.needsUpdate = true;
+    }
+  }
+
+  /** t 對從 from 來的攻擊有沒有屏障：'gap' 高低差太大、'cover' 躲在掩體後、null 沒有 */
+  shieldOf(t, from) {
+    if (this.world.bigGap(from.y, t.pos.y)) return 'gap';
+    if (this.world.coverBetween(from.x, from.z, t.pos.x, t.pos.z)) return 'cover';
+    return null;
+  }
+
+  /**
+   * 命中結算。高低差太大時只有玩家的爆擊造成傷害（敵人見 ENEMY_GAP_DAMAGE）。
+   * 遠程攻擊被掩體擋下在射擊時就處理掉了；這裡的掩體判定給近戰（例如長槍隔著掩體刺）用。
+   * from：攻擊者出手時的位置。o：見 applyDamage，另外 pierce = 無視高低差與掩體（玩家爆擊）。
+   * 回傳 false = 打到但被屏障擋掉（原因記在 this.blockReason）；盔甲結果記在 this.lastHit
+   */
+  hitTarget(t, dmg, attacker, from = t.pos, o = {}) {
+    const shield = o.pierce ? null : this.shieldOf(t, from);
+    if (shield && (attacker === this.player || shield === 'cover' || !ENEMY_GAP_DAMAGE)) {
+      this.blockReason = shield;
+      // 沒有傷害，但還是被攻擊了：記仇、反擊（例如黑商被玩家隔著掩體射）
+      if (t.onAttacked) t.onAttacked(attacker);
+      return false;
+    }
+    this.applyDamage(t, dmg, attacker, o);
+    return true;
+  }
+
+  /**
+   * 經過盔甲後造成傷害。o：kind 'ranged' / 'melee' / 'magic'、pen 穿甲等級、
+   * crit 爆擊（遠程看頭盔）、ignoreArmor 無視盔甲（短刀背刺）。結果記在 this.lastHit = { dmg, pen, piece, broke }
+   */
+  applyDamage(t, dmg, attacker, o = {}) {
+    const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false } : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
+    this.lastHit = r;
+    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen });
+    if (r.broke) this.onArmorBroke(t, r.piece);
+    return r;
+  }
+
+  /** 命中火花顏色：爆擊金色、被盔甲擋下（沒打穿）淡藍、一般紅色。讀 this.lastHit */
+  hitColor(crit) {
+    if (this.lastHit && !this.lastHit.pen) return ARMOR_COLOR;
+    return crit ? CRIT_COLOR : 0xd03030;
+  }
+
+  /** 玩家命中音：打穿是清脆的「噠」，被盔甲擋下是悶的金屬聲 */
+  hitSound(armored) {
+    if (armored) playTone(700, 0.05, 0.07, 'triangle');
+    else playTone(1800, 0.03, 0.06);
+  }
+
+  /** 盔甲被打壞 */
+  onArmorBroke(t, piece) {
+    const name = ARMOR[piece.id].name;
+    playTone(260, 0.12, 0.1, 'sawtooth');
+    if (t === this.player) this.ui.message(`${name}損壞了！`, '#ff8a6a');
+    else if (t.mesh && t.mesh.visible) this.ui.message(`擊壞了${t.name}的${name}`, '#9fc0dc');
+    if (this.ui) this.ui.invDirty = true;
+  }
+
+  /** 高低差、掩體擋掉傷害的回饋：灰色火花、悶響，偶爾提示 */
+  onGapBlocked() {
+    playTone(420, 0.05, 0.05, 'triangle');
+    if (this.elapsed - (this.gapHintT ?? -99) > 4) {
+      this.gapHintT = this.elapsed;
+      const msg = {
+        cover: '隔著掩體打不到：要貼近掩體',
+        coverHit: '被掩體擋下：貼近掩體一格內，或用爆擊才能射穿',
+      }[this.blockReason] || '高低差太大：只有爆擊才有傷害';
+      this.ui.message(msg, '#c8c8c8');
+    }
+  }
+
+  /** 爆擊回饋：準星閃金色、較尖的命中音 */
+  onCrit() {
+    this.ui.critFlash = 0.2;
+    playTone(2600, 0.05, 0.08, 'square');
+  }
+
+  /** 看不到的敵人開火或近戰揮砍：主角腳邊出現灰色扇形指向聲源 */
+  cueShot(shooter, origin, noise) {
+    if (shooter === this.player || !this.player.alive || shooter.mesh.visible) return;
+    this.soundCues.add(origin, noise, this.player.pos);
+  }
+
+  /** 讓會翻滾的敵人有機會閃避正在跟他交戰的對象的攻擊 */
+  onAttack(attacker, origin, yaw) {
+    for (const e of this.enemies) if (e !== attacker) e.onAttack(attacker, origin, yaw);
+  }
+  onPlayerAttack(origin, yaw) { this.onAttack(this.player, origin, yaw); }
+
+  makeNoise(pos, radius) {
+    for (const e of this.enemies) {
+      if (!e.dead && e.pos.distanceTo(pos) < radius) e.hear(pos);
+    }
+  }
+
+  /** 進入交戰時，附近巡邏中的同陣營過來支援 */
+  alertNearby(src) {
+    for (const e of this.enemies) {
+      if (e === src || e.dead || e.faction !== src.faction || e.state !== 'patrol') continue;
+      if (e.pos.distanceTo(src.pos) < ALLY_RANGE) e.enterSearch(src.lastKnown);
+    }
+  }
+
+  /** src 被原本不敵對的 attacker 攻擊：src 與附近同陣營都對 attacker 記仇 */
+  provoke(src, attacker) {
+    for (const e of this.enemies) {
+      if (e.dead || e.faction !== src.faction) continue;
+      if (e !== src && e.pos.distanceTo(src.pos) >= ALLY_RANGE) continue;
+      e.provokedBy(attacker);
+      if (e !== src && (e.state === 'patrol' || e.state === 'search' || e.state === 'flee')) e.enterSearch(attacker.pos);
+    }
+  }
+
+  onPlayerHit(amount, opts = {}) {
+    // 持續傷害（流血等）：輕微的畫面回饋，不打斷治療
+    if (opts.dot) { this.ui.flashDamage(amount * 0.6); playTone(150, 0.05, 0.06, 'sawtooth'); return; }
+    this.shake = Math.min(this.shake + (opts.armored ? 0.25 : 0.5), 1);
+    this.ui.flashDamage(amount);
+    if (opts.crit) this.ui.message(opts.armored ? '頭部中彈，頭盔擋下了' : '頭部中彈！', '#ff6a5a');
+    playTone(120, 0.12, 0.2, 'sawtooth');
+    if (this.player.heal) { this.player.heal = null; this.ui.message('治療被打斷！', '#ff8a6a'); }
+  }
+
+  onEnemyKilled(e, killer = null) {
+    e.die();
+    const byPlayer = killer === this.player;
+    if (byPlayer) this.kills++;
+    const items = rollLoot(e.t.loot);
+    // 武器一定掉落，配件、彈匣裡剩下的彈藥都留在上面
+    items.unshift(e.weapon.item);
+    // 盔甲也一定掉落（保留目前的耐久）
+    items.splice(1, 0, ...e.armor.filter(Boolean));
+    // 用的彈藥（精英的穿甲彈也是）
+    const ammo = e.weapon.def.ammo && e.weapon.ammoId;
+    if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
+    this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh);
+    if (byPlayer) {
+      this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
+      playTone(600, 0.1, 0.08, 'triangle');
+    }
+  }
+
+  killPlayer(outcome) {
+    if (this.deathT != null) return;
+    const p = this.player;
+    p.alive = false;
+    p.heal = null;
+    p.runes.cancelAim();
+    p.runes.leap = null;
+    poseChibiFeet(p.mesh);
+    p.mesh.rotation.set(-Math.PI / 2, p.yaw, 0, 'YXZ');
+    p.mesh.position.y = p.pos.y + 0.4;
+    this.closeInv();
+    this.deathT = 2;
+    this.deathOutcome = outcome;
+    if (outcome === 'kia') this.ui.message('你陣亡了', '#ff5a5a');
+  }
+
+  // =========================================================
+  //  搜刮與背包
+  // =========================================================
+  updateInteraction(dt, input) {
+    const p = this.player;
+    if (this.lootTarget && this.lootTarget.pos.distanceTo(p.pos) > 3.2) this.closeInv();
+
+    let best = null, bd = Infinity;
+    for (const c of this.containers) {
+      if (c.kind === 'pile' && c.inv.isEmpty()) continue;
+      const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
+      const r = c.walkable ? 1.8 : 2.4;
+      if (d < r && d < bd && Math.abs(c.pos.y - p.pos.y) < 1.2) { best = c; bd = d; }
+    }
+    this.near = best;
+    this.updateSearch(dt);
+    if (best && p.alive && !this.invOpen && input.wasPressed('KeyE')) this.openLoot(best);
+  }
+
+  /**
+   * 搜索：容器打開時依格子順序逐一揭示內容物，每件花 reveal 秒。
+   * 只在容器開著時進行；揭示過的物品與當前進度都記在容器上，離開後再打開會直接顯示。
+   */
+  updateSearch(dt) {
+    const c = this.lootTarget;
+    if (!c || c.searched) return;
+    const idx = c.inv.slots.findIndex((it) => it && it.hidden);
+    if (idx >= 0) {
+      c.searchT += dt;
+      if (c.searchT < c.reveal) return;
+      c.searchT = 0;
+      delete c.inv.slots[idx].hidden;
+      this.revealedIdx = idx;
+      playTone(520, 0.04, 0.05, 'triangle');
+    }
+    if (!c.inv.slots.some((it) => it && it.hidden)) {
+      c.searched = true;
+      const lid = c.mesh.userData.lid;
+      if (lid) {
+        lid.material.color.setHex(0x555555);
+        lid.material.emissive.setHex(0x000000);
+      }
+      playTone(660, 0.08, 0.08, 'triangle');
+    }
+    this.ui.renderInv();
+  }
+
+  updateExtraction(dt) {
+    const p = this.player;
+    let zone = null;
+    for (const ex of this.extracts) {
+      if (Math.hypot(ex.pos.x - p.pos.x, ex.pos.z - p.pos.z) < EXTRACT_RADIUS && Math.abs(ex.pos.y - p.pos.y) < 1.2) zone = ex;
+    }
+    if (zone && p.alive) {
+      if (!this.extractZone) playTone(440, 0.1, 0.08, 'sine');
+      this.extractT += dt;
+      if (this.extractT >= EXTRACT_TIME) {
+        playTone(990, 0.3, 0.1, 'sine');
+        this.finish('extracted');
+      }
+    } else {
+      this.extractT = 0;
+    }
+    this.extractZone = zone;
+  }
+
+  toggleInv() {
+    if (this.invOpen) this.closeInv();
+    else if (this.player.alive) { this.invOpen = true; this.ui.openInv(); }
+  }
+
+  openLoot(c) {
+    this.lootTarget = c;
+    this.revealedIdx = -1;
+    this.invOpen = true;
+    this.ui.openInv();
+  }
+
+  closeInv() {
+    this.invOpen = false;
+    this.lootTarget = null;
+    this.modPanel = null;
+    this.ui.closeInv();
+    // 清掉空的地面物品
+    this.containers = this.containers.filter((c) => {
+      if (c.kind === 'pile' && c.inv.isEmpty()) { this.scene.remove(c.mesh); return false; }
+      return true;
+    });
+  }
+
+  // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
+  /**
+   * src：bag 背包 / loot 打開的容器 / weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 改裝面板的配件槽
+   * 改裝面板打開的武器在 this.modPanel；在容器裡的武器只能看不能改。
+   */
+  invList(src) {
+    const p = this.player;
+    const loot = this.lootTarget;
+    switch (src) {
+      case 'bag': return invList(p.bag);
+      case 'loot': {
+        if (!loot) return null;
+        // 還沒搜到的物品：看不到、拿不走，那一格也不能放東西
+        const hidden = (i) => !!(loot.inv.slots[i] && loot.inv.slots[i].hidden);
+        return invList(loot.inv, { get: (i) => (hidden(i) ? null : loot.inv.slots[i] || null), accepts: (it, i) => !hidden(i) });
+      }
+      case 'weapon': return {
+        get: (i) => p.weapons[i] || null,
+        set: (i, it) => {
+          if (!it) { p.removeWeapon(i); return; }
+          p.setWeapon(i, it);
+          if (!p.weapon) { p.cur = i; p.refreshModel(); }
+        },
+        accepts: (it, i) => fitsSlot(it.id, i),
+      };
+      case 'rune': return {
+        get: (i) => p.runes.slots[i] || null,
+        set: (i, it) => p.runes.setSlot(i, it),
+        accepts: (it) => ITEMS[it.id].cat === 'rune',
+      };
+      case 'armor': return {
+        get: (i) => p.armor[i] || null,
+        set: (i, it) => p.setArmor(i, it),
+        accepts: (it, i) => armorFits(it.id, i),
+      };
+      case 'mod': return this.modPanel && this.modList(this.modPanel, !this.panelEditable());
+    }
+    return null;
+  }
+
+  /** 武器 w 的配件槽（第 i 格 = weaponSlots(w.id)[i]） */
+  modList(w, readonly = false) {
+    const slots = weaponSlots(w.id);
+    return {
+      readonly,
+      get: (i) => (w.mods && w.mods[slots[i]]) || null,
+      set: (i, it) => {
+        if (it) (w.mods ||= {})[slots[i]] = it;
+        else if (w.mods) delete w.mods[slots[i]];
+        this.afterModChange(w);
+      },
+      accepts: (it, i) => modFits(it.id, w.id, slots[i]),
+    };
+  }
+
+  /** 改裝面板的武器在玩家身上（背包或武器欄）才能改 */
+  panelEditable() {
+    const w = this.modPanel, p = this.player;
+    return !!w && (p.weapons.includes(w) || p.bag.slots.includes(w));
+  }
+
+  /** 配件變了：彈匣超過新容量的彈藥退回背包（滿了掉在地上），出戰武器重新計算數值 */
+  afterModChange(w) {
+    const def = effectiveDef(w);
+    if (def.mag && w.mag > def.mag) {
+      const ammo = w.ammo || def.ammo;
+      const extra = makeItem(ammo, w.mag - def.mag);
+      w.mag = def.mag;
+      const left = this.player.bag.add(extra);
+      if (left > 0) {
+        this.addContainer('pile', this.player.pos, [makeItem(ammo, left)]);
+        this.ui.message('背包已滿，退出的彈藥放在地上', '#ff8a6a');
+      }
+    }
+    this.player.onModsChanged(w);
+    this.ui.invDirty = true;
+  }
+
+  /** 能不能從這格開始拖曳 */
+  canDrag(src, idx) {
+    const l = this.invList(src);
+    return !!l && !l.readonly && !!l.get(idx) && this.player.alive;
+  }
+
+  canDrop(src, idx, dst, didx) {
+    const from = this.invList(src), to = this.invList(dst);
+    if (!from || !to || to.readonly || (src === dst && idx === didx)) return false;
+    const a = from.get(idx), b = to.get(didx);
+    if (!a || !to.accepts(a, didx)) return false;
+    if (b && !(b.id === a.id && ITEMS[a.id].stack > 1) && !from.accepts(b, idx)) return false;
+    return true;
+  }
+
+  /** 拖曳放下 */
+  invDrop(src, idx, dst, didx) {
+    if (!this.player.alive) return;
+    if (!moveItem(this.invList(src), idx, this.invList(dst), didx)) this.ui.message('放不進這裡', '#ff8a6a');
+    this.ui.renderInv();
+  }
+
+  /** 拖到背包介面外：丟在地上 */
+  invDropOutside(src, idx) {
+    const from = this.invList(src);
+    if (!from || from.readonly || !from.get(idx) || !this.player.alive) return;
+    const pile = this.lootTarget && this.lootTarget.kind === 'pile' ? this.lootTarget : this.dropPile();
+    if (!transfer(from, idx, pile.inv)) this.ui.message('地上放不下了', '#ff8a6a');
+    this.ui.renderInv();
+  }
+
+  /** 打開／關閉改裝面板 */
+  openModPanel(item) {
+    this.modPanel = item;
+    this.ui.modSel = 0;
+    this.ui.renderInv();
+  }
+  closeModPanel() { this.modPanel = null; this.ui.renderInv(); }
+
+  /** 配件快速安裝到出戰武器（優先目前武器的空槽） */
+  quickInstall(src, idx) {
+    const from = this.invList(src);
+    const it = from && from.get(idx);
+    if (!it) return;
+    const s = this.player.modTarget(it.id);
+    if (s < 0) { this.ui.message(`出戰武器沒有能裝${ITEMS[it.id].name}的槽位`, '#ff8a6a'); return; }
+    const w = this.player.weapons[s];
+    if (moveItem(from, idx, this.modList(w), weaponSlots(w.id).indexOf(modSlotOf(it.id)))) {
+      this.ui.message(`${ITEMS[it.id].name}裝在${ITEMS[w.id].name}上`, '#e0c0ff');
+    }
+  }
+
+  /**
+   * 背包 UI 操作。kind：primary（左鍵）/ secondary（右鍵 = 移動）/ install（改裝面板的候選配件）/ 面板按鈕
+   * src：bag / loot / weapon / rune / mod
+   */
+  invAction(kind, src, idx, arg) {
+    const p = this.player;
+    if (!p.alive) return;
+    const loot = this.lootTarget;
+    const list = this.invList(src);
+    const it = list && list.get(idx);
+    const toBag = (l, i) => { if (!transfer(l, i, p.bag)) this.ui.message('背包已滿', '#ff8a6a'); };
+    const toLoot = (l, i) => { if (!transfer(l, i, loot.inv)) this.ui.message('容器已滿', '#ff8a6a'); };
+
+    if (kind === 'install') {
+      // 候選配件：裝進面板選中的槽
+      if (this.panelEditable() && it) moveItem(list, idx, this.invList('mod'), arg);
+    } else if (kind === 'panel') {
+      // 改裝面板的按鈕
+      const w = this.modPanel;
+      if (arg === 'close') this.modPanel = null;
+      else if (w && arg === 'equip') { const i = p.bag.slots.indexOf(w); if (i >= 0) p.equipFromBag(i); }
+      else if (w && arg === 'unequip') { const i = p.weapons.indexOf(w); if (i >= 0) p.unequip(i); }
+      else if (w && arg === 'take' && loot) { const i = loot.inv.slots.indexOf(w); if (i >= 0) this.giveToPlayer(loot.inv, i); }
+    } else if (!it) {
+      return;
+    } else if (src === 'mod') {
+      if (kind === 'primary') this.ui.modSel = idx;              // 選槽：列出可用配件
+      else if (!list.readonly) toBag(list, idx);                // 右鍵：拆回背包
+    } else if (ITEMS[it.id].weapon && kind === 'primary') {
+      this.openModPanel(it);                                    // 左鍵點武器：打開改裝面板
+      return;
+    } else if (src === 'loot') {
+      this.giveToPlayer(loot.inv, idx);
+    } else if (src === 'bag') {
+      const cat = ITEMS[it.id].cat;
+      if (loot && (kind === 'secondary' || cat !== 'med')) toLoot(list, idx);
+      else if (cat === 'med') { if (kind === 'primary') p.startHeal(it.id); }
+      else if (cat === 'weapon') p.equipFromBag(idx);
+      else if (cat === 'rune') p.equipRune(idx);
+      else if (cat === 'armor') moveItem(list, idx, this.invList('armor'), armorIndex(it.id));
+      else if (modSlotOf(it.id)) this.quickInstall('bag', idx);
+    } else if (src === 'weapon' || src === 'rune' || src === 'armor') {
+      if (loot) toLoot(list, idx);
+      else toBag(list, idx);
+    }
+    this.ui.renderInv();
+  }
+
+  takeAll() {
+    if (!this.lootTarget) return;
+    const inv = this.lootTarget.inv;
+    for (let i = 0; i < inv.size; i++) if (inv.slots[i]) this.giveToPlayer(inv, i, true);
+    this.ui.renderInv();
+  }
+
+  giveToPlayer(inv, idx, quiet = false) {
+    const p = this.player;
+    const it = inv.slots[idx];
+    if (!it || it.hidden) return; // 還沒搜到的拿不走
+    // 武器：有空的對應欄位（主武器／短武器）就直接裝上
+    if (ITEMS[it.id].cat === 'weapon' && p.tryEquip(it)) {
+      inv.slots[idx] = null;
+      return;
+    }
+    // 符文：手環有空格就直接裝上
+    const free = p.runes.slots.findIndex((x) => !x);
+    if (ITEMS[it.id].cat === 'rune' && free >= 0) {
+      p.runes.setSlot(free, it);
+      inv.slots[idx] = null;
+      return;
+    }
+    // 盔甲：那個部位沒穿就直接穿上
+    if (ITEMS[it.id].cat === 'armor' && !p.armor[armorIndex(it.id)]) {
+      p.setArmor(armorIndex(it.id), it);
+      inv.slots[idx] = null;
+      return;
+    }
+    // 配件、刻印：出戰武器有空的對應槽就直接裝上
+    const slot = modSlotOf(it.id);
+    if (slot) {
+      const s = p.modTarget(it.id, true);
+      if (s >= 0) {
+        const w = p.weapons[s];
+        if (moveItem(invList(inv), idx, this.modList(w), weaponSlots(w.id).indexOf(slot))) return;
+      }
+    }
+    if (!p.bag.moveFrom(inv, idx) && !quiet) this.ui.message('背包已滿', '#ff8a6a');
+  }
+
+  dropPile() {
+    const c = this.addContainer('pile', this.player.pos, []);
+    this.lootTarget = c;
+    return c;
+  }
+
+  // =========================================================
+  //  結束
+  // =========================================================
+  finish(outcome) {
+    if (this.ended) return;
+    this.ended = true;
+    const p = this.player;
+    this.onEnd({
+      outcome,
+      kills: this.kills,
+      elapsed: this.elapsed,
+      weapons: deepClone(p.weapons),
+      bag: p.bag.toJSON(),
+      runes: deepClone(p.runes.slots),
+      armor: deepClone(p.armor),
+      startValue: this.startValue,
+      endValue: p.carriedValue(),
+    });
+  }
+
+  /**
+   * 預先編譯著色器：戰局中途才會出現的物件（特效、箭矢、撿到的武器）各放一個進場景，
+   * 編譯完再收回，避免第一次開火、揮砍時才編譯而卡頓。
+   * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
+   */
+  async prewarm() {
+    const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');
+    this.effects.prewarm(weaponIds.flatMap((id) => ITEMS[id].weapon.combo || []));
+    const samples = new THREE.Group();
+    for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
+    for (const id of weaponIds) samples.add(makeWeaponMesh(id));
+    // 符文、刻印的網格（材質一樣就共用同一組著色器）
+    samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+    samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
+    samples.position.y = -50;
+    this.scene.add(samples);
+    const r = this.renderer;
+    r.setRenderTarget(this.vision.sceneRT);
+    const restore = [];
+    try {
+      await r.compileAsync(this.scene, this.camera);
+      // 再真的畫一次：有些顯示卡驅動到第一次拿來畫才真正編譯完，戰鬥中第一次出現時會卡上百毫秒。
+      // 暫時關掉視錐剔除、顯示所有隱藏物件（看不到的敵人、預警範圍、瞄準線），陰影與敵人輪廓也一起畫
+      this.scene.traverse((o) => {
+        if (o.frustumCulled || !o.visible) restore.push([o, o.frustumCulled, o.visible]);
+        o.frustumCulled = false;
+        o.visible = true;
+      });
+      // 陰影更新與輪廓的各種組合都畫過（輪廓那一輪沒有光源，深度材質會是另一組著色器）
+      for (const [shadow, outline] of [[true, true], [true, false], [false, true], [false, false]]) {
+        this.sun.shadow.needsUpdate = shadow;
+        this.vision.render(this.scene, this.camera, outline, outline);
+      }
+    } finally {
+      for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
+      r.setRenderTarget(null);
+      this.scene.remove(samples);
+      samples.children[samples.children.length - 4].material.dispose();
+      this.effects.releaseAll();
+    }
+  }
+
+  render() {
+    this.riverTime.value = this.elapsed;
+    const delay = this.elapsed - this.nextShadowUpdate;
+    if (delay >= 0) {
+      this.sun.shadow.needsUpdate = true;
+      this.nextShadowUpdate += (Math.floor(delay / SHADOW_INTERVAL) + 1) * SHADOW_INTERVAL;
+    }
+    // 看得到的敵人被物體擋住時描紅色輪廓
+    // 被探知的敵人不裁切，輪廓要另外畫
+    let outline = false, outlineFull = false;
+    if (this.player.alive) {
+      for (const e of this.enemies) {
+        if (e.dead || !e.mesh.visible) continue;
+        outline = true;
+        if (!e.clip.on) { outlineFull = true; break; }
+      }
+    }
+    this.vision.render(this.scene, this.camera, outline, outlineFull);
+  }
+
+  resize() {
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.vision.resize();
+  }
+
+  dispose() {
+    this.ui.unbind();
+    this.player.runes.dispose();
+    this.vision.dispose();
+    for (const e of this.enemies) e.clip.dispose();
+    this.effects.dispose();
+    this.soundCues.dispose();
+    this.sun.shadow.dispose();
+    for (const wv of this.waves) wv.mesh.material.dispose();
+    for (const k of ['waveGeo', 'wallGeo', 'wallMat', 'wallCapGeo', 'wallCapMat', 'brandGeo', 'brandMat']) this[k].dispose();
+    // 標記為 shared 的幾何、材質、貼圖會跨戰局共用，不釋放
+    this.scene.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+      if (o.material) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m.userData.shared) continue;
+          if (m.map && !m.map.userData.shared) m.map.dispose();
+          m.dispose();
+        }
+      }
+    });
+  }
+}

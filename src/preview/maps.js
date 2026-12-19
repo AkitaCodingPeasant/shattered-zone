@@ -1,0 +1,685 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
+import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, TERRAIN, WALL_TYPE } from '../data/terrain.js';
+import { placeObjects, footprintCells } from '../data/footprints.js';
+import { MAPS, mapInfo, mapObjects } from '../data/map.js';
+import { buildMapArt } from '../game/mapArt.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet } from '../game/chibi.js';
+import { makeItem } from '../data/items.js';
+
+/**
+ * 地圖預覽（/maps.html，只在開發時用）：用遊戲本身的地形解析與繪製程式看地圖。
+ *   全圖：讀 src/data/maps/<id>/ 的配置圖、高度圖，加上箱子、點位、地區名稱（網址 ?map=<id> 選地圖）
+ *   零件：每種牆、掩體、地面、階梯、高低差、河與橋、道具、箱子排在一起
+ *   片段：自己打的（或從全圖截取的）ASCII 片段，改完按套用馬上看
+ */
+const $ = (id) => document.getElementById(id);
+
+const FLOOR_NAMES = {
+  '.': '泥土', ':': '街道', ';': '廣場', ',': '草地', _: '木地板', a: '軍械庫地板', d: '碼頭', b: '磚地',
+  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘',
+};
+const TERRAIN_NAMES = ['泥土', '街道', '廣場', '草地', '木地板', '軍械庫地板', '碼頭', '河水', '磚地', '廢墟', '岩地', '沙灘'];
+const WALL_STYLE_NAMES = ['外牆', '城牆', '石造建築', '木造建築', '軍械庫', '廢墟牆', '矮掩體', '高山', '密林'];
+const STAIR_GLYPH = ['↑', '↓', '←', '→'];
+const PROP_NAMES = {
+  fountain: '噴泉', stall: '攤位', wagon: '馬車', monument: '紀念碑', stack: '貨堆',
+  tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁',
+};
+// 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
+const CRATE_LOOK = {
+  crate: { label: '物資箱', color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
+  medical: { label: '醫療箱', color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
+  weapon: { label: '武器箱', color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
+  safe: { label: '保險箱', color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
+};
+const MODES = { full: '全圖', parts: '零件', snippet: '片段' };
+
+const QUERY = new URLSearchParams(location.search);
+const ui = {
+  map: mapInfo(QUERY.get('map') || 'harbor').id,
+  mode: QUERY.get('mode') in MODES ? QUERY.get('mode') : 'full', markers: true, names: true, crates: true, dummy: true, grid: false, fog: false, shadow: true,
+};
+
+// ---------- 場景（燈光與遊戲相同） ----------
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x202937);
+const GAME_FOG = new THREE.Fog(0x202937, 43, 83);
+scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
+const sun = new THREE.DirectionalLight(0xffe0bd, 1.8);
+const SUN_OFFSET = new THREE.Vector3(18, 27, -12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 120 });
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+
+const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.3, 1200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+// ---------- 地圖資料 ----------
+let map = null;            // 目前顯示的地圖（parseTerrain 結果＋物件）
+let root = new THREE.Group();
+scene.add(root);
+const layers = { markers: null, names: null, crates: null, grid: null };
+let riverTime = null;
+let figures = [];          // 固定站位的人偶（零件模式）
+let fullText = null;       // 全圖原始文字 { layout, height }
+
+const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
+
+/** 目前地圖的物件 */
+let OBJ = mapObjects(ui.map);
+async function fetchFull() {
+  OBJ = mapObjects(ui.map);
+  const get = (f) => fetch(`/src/data/maps/${ui.map}/${f}?t=${Date.now()}`).then((r) => r.text());
+  const [layout, height] = await Promise.all([get('layout.txt'), get('height.txt')]);
+  fullText = { layout, height };
+}
+
+/** 解析＋擺物件，跟 data/map.js 的 buildMap 一樣，只是文字與物件由參數給 */
+function assemble(layout, height, objs) {
+  const t = parseTerrain(layout, height);
+  const { props, crates } = placeObjects(t, objs.props || [], objs.crates || []);
+  updatePassability(t);
+  return {
+    ...t, props, crates, districts: objs.districts || [],
+    playerSpawns: objs.playerSpawns || [], extracts: objs.extracts || [], enemySpawns: objs.enemySpawns || [],
+    labels: objs.labels || [], figures: objs.figures || [], outside: objs.outside || 'none',
+  };
+}
+
+/** 世界座標 (x, z) 的地面高度（公尺） */
+function heightAt(x, z) {
+  if (!map) return 0;
+  const cx = Math.floor(x / CELL), cy = Math.floor(z / CELL);
+  if (cx < 0 || cy < 0 || cx >= map.W || cy >= map.H) return 0;
+  const i = cy * map.W + cx;
+  return surfaceLevel(map, i, x / CELL - cx, z / CELL - cy) * LEVEL_H;
+}
+const cellTop = (x, y) => (map ? map.top[y * map.W + x] * LEVEL_H : 0);
+
+// ---------- 標籤 ----------
+function textCanvas(text, color) {
+  const cv = document.createElement('canvas');
+  const c = cv.getContext('2d');
+  c.font = 'bold 44px system-ui, sans-serif';
+  cv.width = Math.ceil(c.measureText(text).width) + 20;
+  cv.height = 62;
+  c.font = 'bold 44px system-ui, sans-serif';
+  c.textBaseline = 'middle';
+  c.lineWidth = 7;
+  c.strokeStyle = 'rgba(0,0,0,.8)';
+  c.strokeText(text, 10, 33);
+  c.fillStyle = color;
+  c.fillText(text, 10, 33);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return { tex, aspect: cv.width / cv.height };
+}
+/** 平放在地上的字（中心在 x, z） */
+function groundLabel(text, x, z, size = 0.8, color = '#e8e2d0') {
+  const { tex, aspect } = textCanvas(text, color);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * aspect, size),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, heightAt(x, z) + 0.03, z);
+  return m;
+}
+/** 永遠面向鏡頭、固定螢幕大小的字（不會被擋住）。size＝佔畫面高度的比例 */
+function spriteLabel(text, x, y, z, size = 0.04, color = '#ffe9a8') {
+  const { tex, aspect } = textCanvas(text, color);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(size * aspect, size, 1);
+  s.position.set(x, y, z);
+  s.renderOrder = 10;
+  return s;
+}
+
+// ---------- 物件 ----------
+function crateMesh(kind, seed) {
+  const info = CRATE_LOOK[kind];
+  const [w, h, d] = info.size;
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.8 }));
+  box.position.y = h / 2;
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.08, d * 1.02), new THREE.MeshStandardMaterial({ color: info.lid, roughness: 0.7 }));
+  lid.position.y = h;
+  const trim = new THREE.MeshStandardMaterial({ color: kind === 'medical' ? 0x53635e : 0x353640, roughness: 0.68 });
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, d * 1.04), trim);
+  strap.position.set(-w * 0.31, h, 0);
+  const strap2 = strap.clone();
+  strap2.position.x *= -1;
+  const latch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.19, h * 0.26, 0.09), trim);
+  latch.position.set(0, h * 0.82, d * 0.5);
+  g.add(box, lid, strap, strap2, latch);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  g.rotation.y = (((seed * 2654435761) >>> 0) / 4294967296 - 0.5) * 0.6; // 遊戲裡是隨機 ±0.3
+  return g;
+}
+
+function extractMesh(x, z) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(EXTRACT_RADIUS - 0.25, EXTRACT_RADIUS, 40),
+    new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.9 }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(EXTRACT_RADIUS, 40),
+    new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.09, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.03;
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.14), new THREE.MeshStandardMaterial({ color: 0x695340, roughness: 0.9 }));
+  post.position.set(-0.92, 1.175, -1.58);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.09), new THREE.MeshStandardMaterial({ color: 0x83b48c, roughness: 0.95 }));
+  flag.position.set(-0.46, 1.88, -1.58);
+  flag.rotation.z = -0.13;
+  post.castShadow = flag.castShadow = true;
+  g.add(ring, disc, post, flag);
+  g.position.set(x, heightAt(x, z), z);
+  return g;
+}
+
+/** 點位標記：一根發光的柱子 */
+function pin(x, z, color, h = 2.6) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, h, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+  m.position.y = h / 2;
+  const base = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false }));
+  base.rotation.x = -Math.PI / 2;
+  base.position.y = 0.04;
+  g.add(m, base);
+  g.position.set(x, heightAt(x, z), z);
+  return g;
+}
+
+function figure(x, z, faction = 'player', armor = ['armor_leather', 'helm_leather'], weapon = 'musket') {
+  const m = makeChibi({ tunic: faction === 'player' ? 0x4f91ad : 0x9a4b3e, faction, skin: 0, hair: 1 });
+  setChibiArmor(m, armor.map((id) => (id ? makeItem(id) : null)));
+  setChibiWeapon(m, weapon);
+  m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  m.position.set(x, heightAt(x, z), z);
+  return m;
+}
+
+/** 格線：貼著每格頂面畫，每 10 格一條亮線 */
+function gridLines() {
+  const minor = [], major = [];
+  const { W, H } = map;
+  const hAt = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? cellTop(x, y) : 0);
+  for (let y = 0; y <= H; y++) {
+    for (let x = 0; x < W; x++) {
+      const h = Math.max(hAt(x, y - 1), hAt(x, y)) + 0.04;
+      (y % 10 === 0 ? major : minor).push(x, h, y, x + 1, h, y);
+    }
+  }
+  for (let x = 0; x <= W; x++) {
+    for (let y = 0; y < H; y++) {
+      const h = Math.max(hAt(x - 1, y), hAt(x, y)) + 0.04;
+      (x % 10 === 0 ? major : minor).push(x, h, y, x, h, y + 1);
+    }
+  }
+  const g = new THREE.Group();
+  for (const [pts, color, opacity] of [[minor, 0xffffff, 0.12], [major, 0xffd34d, 0.55]]) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.map((v) => v * CELL), 3));
+    g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+  }
+  return g;
+}
+
+// ---------- 建立／清除 ----------
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+  });
+}
+
+function show(m) {
+  scene.remove(root);
+  disposeTree(root);
+  root = new THREE.Group();
+  scene.add(root);
+  map = m;
+  riverTime = buildMapArt(root, map);
+
+  const crates = new THREE.Group();
+  map.crates.forEach((c, k) => {
+    const mesh = crateMesh(c.kind, c.x * 31 + c.y * 7 + k);
+    mesh.position.set(c.cx * CELL, heightAt(c.cx * CELL, c.cz * CELL), c.cz * CELL);
+    crates.add(mesh);
+  });
+
+  const markers = new THREE.Group();
+  for (const e of map.extracts) {
+    const x = (e.x + 0.5) * CELL, z = (e.y + 0.5) * CELL;
+    markers.add(extractMesh(x, z));
+    if (e.name) markers.add(spriteLabel(e.name, x, heightAt(x, z) + 3.4, z, 0.03, '#9fe0a8'));
+  }
+  for (const [x, y] of map.playerSpawns) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));
+  for (const [x, y, guard] of map.enemySpawns) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, guard ? 0xffa040 : 0xff5a4a, guard ? 3.4 : 2.6));
+
+  const names = new THREE.Group();
+  for (const d of map.districts) {
+    if (d.hidden) continue;
+    const x = (d.x + 0.5) * CELL, z = (d.y + 0.5) * CELL;
+    names.add(spriteLabel(d.name, x, heightAt(x, z) + 6, z, 0.045));
+  }
+  for (const [text, x, z, size] of map.labels) root.add(groundLabel(text, x, z, size));
+
+  figures = map.figures.map(([x, z, faction, armor, weapon]) => figure(x, z, faction, armor, weapon));
+  for (const f of figures) root.add(f);
+
+  Object.assign(layers, { crates, markers, names, grid: null });
+  root.add(crates, markers, names);
+  root.traverse((o) => { if (o.isMesh && !o.material.transparent && o.name !== 'ground' && o.name !== 'river') o.receiveShadow = true; });
+  sun.shadow.needsUpdate = true;
+  applyToggles();
+  showErrors();
+}
+
+function applyToggles() {
+  if (ui.grid && !layers.grid && map) { layers.grid = gridLines(); root.add(layers.grid); }
+  if (layers.grid) layers.grid.visible = ui.grid;
+  if (layers.crates) layers.crates.visible = ui.crates;
+  if (layers.markers) layers.markers.visible = ui.mode === 'parts' || (ui.mode === 'full' && ui.markers);
+  if (layers.names) layers.names.visible = ui.names && ui.mode === 'full';
+  dummy.visible = ui.dummy;
+  scene.fog = ui.fog ? GAME_FOG : null;
+  sun.castShadow = ui.shadow;
+}
+
+function showErrors() {
+  const el = $('errors');
+  if (!map.errors.length) { el.innerHTML = '<div class="ok">沒有錯誤</div>'; return; }
+  el.innerHTML = map.errors.slice(0, 200).map((e) => `<div style="cursor:pointer">${e.replace(/</g, '&lt;')}</div>`).join('')
+    + (map.errors.length > 200 ? `<div>…共 ${map.errors.length} 個</div>` : '');
+}
+$('errors').addEventListener('click', (e) => {
+  const m = /\((\d+), (\d+)\)\s*$/.exec(e.target.textContent);
+  if (m) camGame(new THREE.Vector3((+m[1] + 0.5) * CELL, 0, (+m[2] + 0.5) * CELL));
+});
+
+// ---------- 零件展示板 ----------
+function partsBoard() {
+  const W = 72, H = 60;
+  const L = Array.from({ length: H }, () => Array(W).fill(':'));
+  const Hm = Array.from({ length: H }, () => Array(W).fill('0'));
+  const rect = (g, x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
+  const frame = (x, y, w, h, ch) => { rect(L, x, y, w, 1, ch); rect(L, x, y + h - 1, w, 1, ch); rect(L, x, y, 1, h, ch); rect(L, x + w - 1, y, 1, h, ch); };
+  const labels = [], districts = [], props = [], crates = [], figs = [];
+  frame(0, 0, W, H, '#');
+
+  // 1. 建築（南邊門洞 2 格、北邊與東邊窗戶）、城牆、外牆
+  [['B', 'b', '石造建築 B'], ['T', '_', '木造建築 T'], ['A', 'a', '軍械庫 A'], ['R', 'r', '廢墟牆 R']].forEach(([wc, fc, name], k) => {
+    const x = 3 + k * 11, y = 3;
+    rect(L, x, y, 8, 7, fc);
+    frame(x, y, 8, 7, wc);
+    L[y + 6][x + 3] = L[y + 6][x + 4] = fc;
+    L[y][x + 2] = L[y][x + 3] = 'w';
+    L[y + 3][x + 7] = 'w';
+    labels.push([name, x + 4, y + 8.3]);
+  });
+  figs.push([7, 10.5]); // 站在門口
+  rect(L, 48, 4, 12, 1, 'W');
+  labels.push(['城牆 W', 54, 6]);
+  rect(L, 48, 8, 12, 1, '#');
+  labels.push(['外牆 #', 54, 10]);
+  labels.push(['窗戶 w（建築牆上）', 63, 2]);
+
+  // 2. 矮掩體：外觀依最近的地區
+  rect(L, 3, 14, 6, 1, 'c'); rect(L, 8, 15, 1, 2, 'c');       // L 形，看轉角怎麼接
+  districts.push({ name: '舊兵營', x: 5, y: 14, hidden: true });
+  labels.push(['沙包牆', 5.5, 18.3]);
+  rect(L, 13, 15, 6, 1, 'c');
+  districts.push({ name: '北門市集', x: 15, y: 15, hidden: true });
+  labels.push(['木製路障', 16, 18.3]);
+  rect(L, 23, 15, 6, 1, 'c');
+  districts.push({ name: '修道院廢墟', x: 25, y: 15, hidden: true });
+  labels.push(['矮石牆', 26, 18.3]);
+  rect(L, 32, 13, 28, 5, ',');
+  for (const x of [33, 42, 51]) { rect(L, x, 15, 6, 1, 'c'); districts.push({ name: '西郊田園', x: x + 2, y: 15, hidden: true }); }
+  labels.push(['田園：石牆或乾草堆（隨機）', 45.5, 18.3]);
+  figs.push([5.5, 16.5], [16, 16.5]); // 躲在掩體後
+
+  // 3. 地面
+  ['.', ':', ';', ',', '_', 'a', 'd', 'b', 'r', '%'].forEach((ch, k) => {
+    const x = 3 + k * 6;
+    rect(L, x, 21, 5, 4, ch);
+    labels.push([`${FLOOR_NAMES[ch]} ${ch}`, x + 2.5, 26]);
+  });
+
+  // 4. 高低差與階梯
+  rect(Hm, 3, 30, 8, 6, '1');
+  Hm[36][6] = Hm[36][7] = '^';
+  labels.push(['差 1 層：直梯', 7, 39]);
+  labels.push(['（也可直接翻越）', 7, 40]);
+  rect(Hm, 14, 30, 8, 6, '2');
+  Hm[36][12] = '^'; Hm[35][12] = '1'; Hm[35][13] = '>';         // L 型：直梯 → 轉角平台 → 轉 90°
+  labels.push(['差 2 層：L 型', 12.5, 41.5]);
+  Hm[36][18] = Hm[37][18] = '^';
+  labels.push(['兩格直梯', 18.5, 39.5]);
+  rect(Hm, 25, 30, 10, 8, '3');
+  Hm[38][29] = Hm[39][29] = Hm[40][29] = '^';
+  labels.push(['差 3 層：擋視線', 30, 42.5]);
+  figs.push([16, 32], [29, 33]);
+
+  // 河、橋、碼頭
+  rect(L, 38, 31, 32, 5, '~');
+  rect(L, 44, 31, 3, 5, '=');
+  rect(L, 57, 31, 2, 5, 'h');
+  rect(L, 52, 36, 13, 3, 'd');
+  labels.push(['石橋 =', 45.5, 29.5]);
+  labels.push(['木棧橋 h', 58, 29.5]);
+  labels.push(['河水 ~', 65, 29.5]);
+  labels.push(['碼頭 d', 58.5, 40.2]);
+
+  // 5. 道具、箱子、撤離點
+  ['fountain', 'stall', 'wagon', 'monument', 'stack', 'tree', 'banner', 'lamp', 'bollard'].forEach((kind, k) => {
+    const x = 3 + k * 6, y = 46;
+    props.push([kind, x, y, 0]);
+    labels.push([PROP_NAMES[kind], x + 1, 50]);
+  });
+  props.push(['stall', 57, 46, 2]);
+  labels.push(['攤位（轉向）', 58, 50]);
+  props.push(['wagon', 64, 46, 1]);
+  ['crate', 'medical', 'weapon', 'safe'].forEach((kind, k) => {
+    const x = 3 + k * 5, y = 54;
+    crates.push([x, y, kind]);
+    labels.push([CRATE_LOOK[kind].label, x + 1, 56.6]);
+  });
+  // 平滑斜坡：中間高兩層的小丘，外圍一圈 / 自動內插
+  rect(Hm, 44, 52, 16, 6, '/');
+  rect(Hm, 48, 54, 8, 2, '2');
+  labels.push(['斜坡 /（小丘）', 52, 58.4]);
+  const extracts = [{ x: 30, y: 54 }];
+  labels.push(['撤離點', 30.5, 57.6]);
+  figs.push([36.5, 54.5]);
+
+  const text = (g) => g.map((r) => r.join('')).join('\n');
+  return assemble(text(L), text(Hm), {
+    props, crates, districts, extracts, labels: labels.map(([t, x, z, s]) => [t, x * CELL, z * CELL, s]),
+    figures: figs.map(([x, z]) => [x * CELL, z * CELL]),
+  });
+}
+
+// ---------- 片段 ----------
+function cutRegion() {
+  if (!fullText) return;
+  const L = rows(fullText.layout), Hm = rows(fullText.height);
+  const W = L[0].length, H = L.length;
+  const x0 = Math.max(0, Math.min(W - 1, +$('cx').value | 0)), y0 = Math.max(0, Math.min(H - 1, +$('cy').value | 0));
+  const w = Math.max(4, Math.min(W - x0, +$('cw').value | 0)), h = Math.max(4, Math.min(H - y0, +$('ch').value | 0));
+  $('tl').value = L.slice(y0, y0 + h).map((r) => r.slice(x0, x0 + w)).join('\n');
+  $('th').value = Hm.slice(y0, y0 + h).map((r) => r.slice(x0, x0 + w)).join('\n');
+  snippetOrigin = { x0, y0, w, h };
+}
+let snippetOrigin = null; // 片段是從全圖哪裡截來的（用來搬物件）
+
+function snippetMap() {
+  const L = rows($('tl').value), Hm = rows($('th').value);
+  if (!L.length) return null;
+  const W = Math.max(...L.map((r) => r.length));
+  const pad = (r, ch) => r.padEnd(W, ch);
+  const layout = L.map((r) => pad(r, '.')).join('\n');
+  const height = L.map((_, y) => pad(Hm[y] || '', '0')).join('\n');
+  const H = L.length;
+  // 截取的範圍內的物件一起搬過來（片段大小被改過就不搬）
+  const o = snippetOrigin && snippetOrigin.w === W && snippetOrigin.h === H ? snippetOrigin : null;
+  const inside = (kind, x, y, turn) => footprintCells(kind, x, y, turn).cells.every(([cx, cy]) => cx >= 0 && cy >= 0 && cx < W && cy < H);
+  const { PROPS, CRATES, DISTRICTS } = OBJ;
+  const props = o ? PROPS.map(([k, x, y, t]) => [k, x - o.x0, y - o.y0, t]).filter(([k, x, y, t]) => inside(k, x, y, t)) : [];
+  const crates = o ? CRATES.map(([x, y, k]) => [x - o.x0, y - o.y0, k]).filter(([x, y, k]) => inside(k, x, y, 0)) : [];
+  const ck = $('coverkind').value;
+  const districts = ck === 'auto'
+    ? DISTRICTS.map((d) => ({ ...d, x: d.x - (o ? o.x0 : snippetOrigin?.x0 || 0), y: d.y - (o ? o.y0 : snippetOrigin?.y0 || 0), hidden: true }))
+    : [{ name: ck, x: W / 2, y: H / 2, hidden: true }];
+  return assemble(layout, height, { props, crates, districts });
+}
+
+// ---------- 鏡頭 ----------
+const focus = () => controls.target.clone();
+function setView(target, offset) {
+  const t = target.clone();
+  t.y = heightAt(t.x, t.z);
+  controls.target.copy(t);
+  camera.position.copy(t).add(offset);
+}
+function camGame(target = focus()) { setView(target, new THREE.Vector3(0, CAMERA.height, CAMERA.back)); }
+function camTilt(target = focus()) { setView(target, new THREE.Vector3(-9, 13, 15)); }
+/** 斜看整張（小）地圖 */
+function camOverview() {
+  if (!map) return;
+  const d = Math.max(map.W / Math.max(1, camera.aspect / 1.4), map.H * 1.2) * CELL;
+  setView(new THREE.Vector3(map.W * CELL / 2, 0, map.H * CELL / 2 + d * 0.05), new THREE.Vector3(0, d * 0.82, d * 0.55));
+}
+function camTop() {
+  if (!map) return;
+  const half = Math.tan((CAMERA.fov * Math.PI) / 360);
+  const h = (Math.max(map.H, map.W / camera.aspect) * CELL * 0.55) / half;
+  setView(new THREE.Vector3(map.W * CELL / 2, 0, map.H * CELL / 2), new THREE.Vector3(0, h, 0.01));
+}
+
+// 比例人偶：站在畫面中心
+const dummy = figure(0, 0);
+scene.add(dummy);
+
+// 雙擊地面：鏡頭移過去
+const ray = new THREE.Raycaster();
+const mouse = { x: 0, y: 0, moved: false, inside: false };
+function groundHit(cx, cy) {
+  const ground = root.getObjectByName('ground');
+  if (!ground) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObject(ground, true)[0];
+  return hit ? hit.point : null;
+}
+renderer.domElement.addEventListener('dblclick', (e) => {
+  const p = groundHit(e.clientX, e.clientY);
+  if (!p) return;
+  const off = camera.position.clone().sub(controls.target);
+  setView(p, off);
+});
+renderer.domElement.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = true; mouse.inside = true; });
+renderer.domElement.addEventListener('pointerleave', () => { mouse.inside = false; mouse.moved = true; });
+
+// WASD 平移
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName);
+  if (e.ctrlKey && e.key === 'Enter' && ui.mode === 'snippet') { e.preventDefault(); rebuild(); return; }
+  if (typing) return;
+  keys.add(e.code);
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// ---------- 格子資訊 ----------
+let cellInfo = '';
+function describeCell(p) {
+  if (!map || !p) return '';
+  const x = Math.floor(p.x / CELL), y = Math.floor(p.z / CELL);
+  if (x < 0 || y < 0 || x >= map.W || y >= map.H) return '';
+  const i = y * map.W + x;
+  const parts = [`(${x}, ${y})`];
+  if (map.wallType[i]) parts.push(map.wallType[i] === WALL_TYPE.window ? `窗戶（${WALL_STYLE_NAMES[map.wallStyle[i]]}）` : WALL_STYLE_NAMES[map.wallStyle[i]]);
+  else parts.push(TERRAIN_NAMES[map.floor[i]] + (map.bridge[i] ? '（橋）' : ''));
+  if (map.ramp[i]) parts.push(`階梯 ${STAIR_GLYPH[map.rampDir[i]]} ${+map.level[i].toFixed(2)}→${+map.top[i].toFixed(2)} 層`);
+  else if (map.slope[i]) parts.push(`斜坡 ${+map.level[i].toFixed(1)}～${+map.top[i].toFixed(1)} 層`);
+  else parts.push(`第 ${map.level[i]} 層`);
+  if (map.solid[i] && !map.wallType[i] && map.floor[i] !== TERRAIN.water) parts.push(map.opaque[i] ? '物件（擋視線）' : '物件（掩體）');
+  if (ui.mode === 'full' && map.districts.length) {
+    let best = null, bd = Infinity;
+    for (const d of map.districts) { const dd = (d.x - x) ** 2 + (d.y - y) ** 2; if (dd < bd) { bd = dd; best = d; } }
+    if (best) parts.push(best.name);
+  }
+  return parts.join(' · ');
+}
+
+// ---------- UI ----------
+function buttons(el, entries, onClick, isOn) {
+  el.innerHTML = entries.map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
+  const refresh = () => el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', isOn(b.dataset.k)));
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    onClick(b.dataset.k);
+    refresh();
+  });
+  refresh();
+  return refresh;
+}
+buttons($('modes'), Object.entries(MODES), (k) => {
+  ui.mode = k;
+  document.body.dataset.mode = k;
+  rebuild(true);
+}, (k) => k === ui.mode);
+function districtButtons() {
+  const el = $('districts');
+  el.replaceWith(el.cloneNode(false)); // 換地圖時清掉舊的點擊事件
+  buttons($('districts'), OBJ.DISTRICTS.map((d, k) => [k, d.name]), (k) => {
+    const d = OBJ.DISTRICTS[k];
+    camGame(new THREE.Vector3((d.x + 0.5) * CELL, 0, (d.y + 0.5) * CELL));
+  }, () => false);
+}
+$('mapsel').innerHTML = MAPS.map((m) => `<option value="${m.id}" ${m.id === ui.map ? 'selected' : ''}>${m.name}</option>`).join('');
+$('mapsel').onchange = async (e) => {
+  ui.map = e.target.value;
+  history.replaceState(null, '', `?map=${ui.map}&mode=${ui.mode}`);
+  await fetchFull();
+  districtButtons();
+  if (ui.mode === 'snippet') cutRegion();
+  rebuild(true);
+};
+
+for (const key of ['markers', 'names', 'crates', 'dummy', 'grid', 'fog', 'shadow']) {
+  $(key).checked = ui[key];
+  $(key).onchange = (e) => { ui[key] = e.target.checked; applyToggles(); };
+}
+$('cam-game').onclick = () => camGame();
+$('cam-tilt').onclick = () => camTilt();
+$('cam-top').onclick = () => camTop();
+$('cam-all').onclick = () => camOverview();
+$('reload').onclick = async () => { await fetchFull(); rebuild(); };
+$('cut').onclick = () => { cutRegion(); rebuild(true); };
+$('apply').onclick = () => rebuild();
+$('coverkind').onchange = () => rebuild();
+
+/** 依模式重建地圖。recenter：把鏡頭擺到合適的位置 */
+function rebuild(recenter = false) {
+  $('loading').style.display = 'flex';
+  setTimeout(() => {
+    try {
+      let m;
+      if (ui.mode === 'full') {
+        m = assemble(fullText.layout, fullText.height, {
+          props: OBJ.PROPS, crates: OBJ.CRATES, districts: OBJ.DISTRICTS,
+          playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS,
+          outside: mapInfo(ui.map).outside,
+        });
+      } else if (ui.mode === 'parts') m = partsBoard();
+      else m = snippetMap();
+      if (m) {
+        show(m);
+        if (recenter) {
+          const at = /^(\d+),(\d+)$/.exec(QUERY.get('at') || '');
+          if (at && ui.mode === 'full') {
+            const p = new THREE.Vector3((+at[1] + 0.5) * CELL, 0, (+at[2] + 0.5) * CELL);
+            if (QUERY.get('view') === 'tilt') camTilt(p); else camGame(p);
+          } else if (ui.mode === 'full') camTop();
+          else camOverview();
+        }
+      }
+    } catch (err) {
+      $('errors').innerHTML = `<div>${String(err.message || err).replace(/</g, '&lt;')}</div>`;
+      console.error(err);
+    }
+    $('loading').style.display = 'none';
+  }, 20);
+}
+
+// ---------- 主迴圈 ----------
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+let last = performance.now(), time = 0;
+const pan = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  time += dt;
+
+  // WASD：沿鏡頭水平方向平移，速度跟距離成正比
+  pan.set(0, 0, 0);
+  camera.getWorldDirection(fwd);
+  fwd.y = 0;
+  if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+  fwd.normalize();
+  right.set(-fwd.z, 0, fwd.x);
+  if (keys.has('KeyW') || keys.has('ArrowUp')) pan.add(fwd);
+  if (keys.has('KeyS') || keys.has('ArrowDown')) pan.sub(fwd);
+  if (keys.has('KeyD') || keys.has('ArrowRight')) pan.add(right);
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) pan.sub(right);
+  if (pan.lengthSq()) {
+    const dist = camera.position.distanceTo(controls.target);
+    const speed = dist * 0.9 * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1);
+    pan.normalize().multiplyScalar(speed * dt);
+    controls.target.add(pan);
+    camera.position.add(pan);
+  }
+  // 鏡頭焦點跟著地面高度
+  const gy = heightAt(controls.target.x, controls.target.z);
+  const dy = gy - controls.target.y;
+  if (Math.abs(dy) > 1e-3) {
+    const k = Math.min(1, dt * 8) * dy;
+    controls.target.y += k;
+    camera.position.y += k;
+  }
+  controls.update();
+
+  const t = controls.target;
+  sun.position.copy(t).add(SUN_OFFSET);
+  sun.target.position.copy(t);
+  sun.target.updateMatrixWorld();
+
+  if (riverTime) riverTime.value = time;
+  const st = { time, moving: 0, aimK: 0 };
+  dummy.position.set(t.x, heightAt(t.x, t.z), t.z);
+  for (const f of [dummy, ...figures]) { poseChibi(f, st); poseChibiFeet(f, dt, 0, 0, 0); }
+
+  if (mouse.moved) {
+    mouse.moved = false;
+    cellInfo = mouse.inside ? describeCell(groundHit(mouse.x, mouse.y)) : '';
+  }
+  const center = describeCell(t);
+  $('hint').textContent = `${MODES[ui.mode]}${map ? ` ${map.W}×${map.H}` : ''} · 中心 ${center || '—'}${cellInfo ? `　｜　游標 ${cellInfo}` : ''}`;
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+document.body.dataset.mode = ui.mode;
+resize();
+await fetchFull();
+districtButtons();
+cutRegion();
+rebuild(true);
+requestAnimationFrame(frame);
+window.__mapPreview = { ui, get map() { return map; }, rebuild, camGame, camTop, camera, controls, scene };

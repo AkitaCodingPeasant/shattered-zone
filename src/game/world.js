@@ -1,0 +1,516 @@
+import * as THREE from 'three';
+import { CELL } from '../config.js';
+import { buildMapArt } from './mapArt.js';
+import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, SIGHT_LEVELS, TERRAIN, WALL_TYPE } from '../data/terrain.js';
+
+const DIRS = [
+  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+  [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
+];
+
+class MinHeap {
+  constructor() { this.idx = []; this.f = []; }
+  get size() { return this.idx.length; }
+  push(i, f) {
+    const a = this.idx, b = this.f;
+    a.push(i); b.push(f);
+    let n = a.length - 1;
+    while (n > 0) {
+      const p = (n - 1) >> 1;
+      if (b[p] <= b[n]) break;
+      const ti = a[p], tf = b[p];
+      a[p] = a[n]; b[p] = b[n]; a[n] = ti; b[n] = tf;
+      n = p;
+    }
+  }
+  pop() {
+    const a = this.idx, b = this.f;
+    const top = a[0];
+    const li = a.pop(), lf = b.pop();
+    if (a.length) {
+      a[0] = li; b[0] = lf;
+      let n = 0;
+      for (;;) {
+        const l = 2 * n + 1, r = l + 1;
+        let m = n;
+        if (l < a.length && b[l] < b[m]) m = l;
+        if (r < a.length && b[r] < b[m]) m = r;
+        if (m === n) break;
+        const ti = a[m], tf = b[m];
+        a[m] = a[n]; b[m] = b[n]; a[n] = ti; b[n] = tf;
+        n = m;
+      }
+    }
+    return top;
+  }
+}
+
+/** 斜坡、崖邊外，低處往高處看的時候，崖邊往內還看得到幾公尺 */
+const EDGE_VIEW = 3;
+const MAX_STEP = 0.5; // 單次移動切成小段，避免一幀跨過崖邊
+// A* 最多展開幾個節點：超過就走向目前最接近目標的點（追擊、搜索不需要橫跨整張地圖的完整路徑）
+const PATH_NODE_LIMIT = 12000;
+
+/** 格子世界：碰撞、高度、射線、視線、尋路 */
+export class World {
+  constructor(map) {
+    this.map = map;
+    this.W = map.W;
+    this.H = map.H;
+    this.solid = map.solid;
+    this.opaque = map.opaque;
+    const N = this.W * this.H;
+    // A* 暫存：用版本號標記「這次搜尋寫過的格子」，不必每次清空整張表
+    this._g = new Float32Array(N);
+    this._parent = new Int32Array(N);
+    this._seen = new Uint32Array(N);    // == _gen：本次 g 有效
+    this._closed = new Uint32Array(N);  // == _gen：本次已關閉
+    this._gen = 0;
+    this._sight = [];
+  }
+
+  inBounds(cx, cz) { return cx >= 0 && cz >= 0 && cx < this.W && cz < this.H; }
+  isSolid(cx, cz) { return !this.inBounds(cx, cz) || this.solid[cz * this.W + cx] === 1; }
+  isOpaque(cx, cz) { return !this.inBounds(cx, cz) || this.opaque[cz * this.W + cx] === 1; }
+  toCell(x, z) { return [Math.floor(x / CELL), Math.floor(z / CELL)]; }
+  /** 格子中心；y 預設為該格地面高度 */
+  cellCenter(cx, cz, y) {
+    return new THREE.Vector3((cx + 0.5) * CELL, y ?? this.cellHeight(cx, cz), (cz + 0.5) * CELL);
+  }
+  cellIndex(x, z) {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    return this.inBounds(cx, cz) ? cz * this.W + cx : -1;
+  }
+  /** 從 a 能不能直接走到 b（相鄰或斜角）。高低差一層以內可以直接翻越 */
+  pass(a, b) { return a === b || (a >= 0 && b >= 0 && passable(this.map, a, b)); }
+
+  /** 地面高度（公尺） */
+  heightAt(x, z) {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    if (!this.inBounds(cx, cz)) return 0;
+    return surfaceLevel(this.map, cz * this.W + cx, x / CELL - cx, z / CELL - cz) * LEVEL_H;
+  }
+  cellHeight(cx, cz) {
+    if (!this.inBounds(cx, cz)) return 0;
+    const i = cz * this.W + cx;
+    return ((this.map.level[i] + this.map.top[i]) / 2) * LEVEL_H;
+  }
+  /** 高低差是否大到只有爆擊有效（兩個高度皆為公尺） */
+  bigGap(ha, hb) { return Math.abs(ha - hb) >= (GAP_LEVELS - 0.25) * LEVEL_H; }
+
+  /** 移動並與實心格、崖邊做圓形碰撞；y 會貼齊地面 */
+  move(pos, dx, dz, r) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / MAX_STEP));
+    for (let k = 0; k < n; k++) {
+      const ref = this.cellIndex(pos.x, pos.z);
+      pos.x += dx / n;
+      pos.z += dz / n;
+      this.collide(pos, r, ref);
+      this.collide(pos, r, ref);
+    }
+    pos.y = this.heightAt(pos.x, pos.z);
+  }
+
+  /**
+   * 從 base 跨進相鄰格 c 會不會被擋：整格走不過去，或牽涉階梯時、在實際跨過的位置高度接不上
+   */
+  _blocked(base, c, pos) {
+    if (c === base) return false;
+    if (!this.pass(base, c)) return true;
+    const m = this.map;
+    if (!m.ramp[base] && !m.ramp[c] && !m.slope[base] && !m.slope[c]) return false;
+    const W = this.W;
+    const dx = (c % W) - (base % W), dz = ((c / W) | 0) - ((base / W) | 0);
+    if (dx && dz) return false;
+    const d = dz < 0 ? 0 : dz > 0 ? 1 : dx < 0 ? 2 : 3;
+    const s = d < 2 ? pos.x / CELL - (base % W) : pos.z / CELL - ((base / W) | 0);
+    return !edgeCrossable(m, base, d, Math.max(0.02, Math.min(0.98, s)));
+  }
+
+  /** ref：移動前所在的格子。走不過去的格子（兩層以上的崖邊、階梯側面）跟牆一樣擋住 */
+  collide(pos, r, ref = this.cellIndex(pos.x, pos.z)) {
+    const [cx, cz] = this.toCell(pos.x, pos.z);
+    const cur = this.inBounds(cx, cz) ? cz * this.W + cx : -1;
+    const base = cur >= 0 && !this._blocked(ref, cur, pos) ? cur : ref;
+    for (let oz = -1; oz <= 1; oz++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const x = cx + ox, z = cz + oz;
+        const i = z * this.W + x;
+        if (this.inBounds(x, z) && !this._blocked(base, i, pos)) continue;
+        const minX = x * CELL, maxX = minX + CELL, minZ = z * CELL, maxZ = minZ + CELL;
+        const px = Math.max(minX, Math.min(pos.x, maxX));
+        const pz = Math.max(minZ, Math.min(pos.z, maxZ));
+        const ddx = pos.x - px, ddz = pos.z - pz;
+        const d2 = ddx * ddx + ddz * ddz;
+        if (d2 >= r * r) continue;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          const push = (r - d) / d;
+          pos.x += ddx * push;
+          pos.z += ddz * push;
+        } else {
+          // 圓心已在格子內：沿最短軸推出
+          const pushes = [[minX - r - pos.x, 0], [maxX + r - pos.x, 0], [0, minZ - r - pos.z], [0, maxZ + r - pos.z]];
+          pushes.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+          pos.x += pushes[0][0];
+          pos.z += pushes[0][1];
+        }
+      }
+    }
+  }
+
+  /** DDA 格子射線：回傳碰到第一個被阻擋格子的距離（dx,dz 需正規化） */
+  _dda(grid, ox, oz, dx, dz, maxDist) {
+    let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
+    this.hitCell = -1; // 射線停下的格子索引（-1 = 沒打到或出界）
+    if (!this.inBounds(cx, cz)) return 0;
+    let cell = cz * this.W + cx;
+    if (grid[cell] === 1) { this.hitCell = cell; return 0; }
+    const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+    const tDX = dx !== 0 ? Math.abs(CELL / dx) : Infinity;
+    const tDZ = dz !== 0 ? Math.abs(CELL / dz) : Infinity;
+    let tMX = dx !== 0 ? (dx > 0 ? (cx + 1) * CELL - ox : ox - cx * CELL) / Math.abs(dx) : Infinity;
+    let tMZ = dz !== 0 ? (dz > 0 ? (cz + 1) * CELL - oz : oz - cz * CELL) / Math.abs(dz) : Infinity;
+    for (;;) {
+      let t;
+      if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; }
+      else { t = tMZ; tMZ += tDZ; cz += stepZ; }
+      if (t > maxDist) return maxDist;
+      if (!this.inBounds(cx, cz)) return t;
+      cell = cz * this.W + cx;
+      if (grid[cell] === 1) { this.hitCell = cell; return t; }
+    }
+  }
+
+  /** 站在高度 h（公尺）的觀察者：0 = 不擋，1 = 擋。不透明物體一定擋；比腳下高 SIGHT_LEVELS 層以上的地形也擋 */
+  sightClass(h) { return Math.max(0, Math.floor(h / LEVEL_H + 0.5)); }
+  sightGrid(cls) {
+    let g = this._sight[cls];
+    if (!g) {
+      // 階梯、斜坡用中間高度判斷：站在上面（或底下）時，腳下這格不能把自己的視線擋掉
+      const { top, level, ramp, slope } = this.map;
+      g = this._sight[cls] = new Uint8Array(this.W * this.H);
+      for (let i = 0; i < g.length; i++) {
+        const hBlock = ramp[i] || slope[i] ? (level[i] + top[i]) / 2 : top[i];
+        g[i] = this.opaque[i] || hBlock >= cls + SIGHT_LEVELS ? 1 : 0;
+      }
+    }
+    return g;
+  }
+
+  /**
+   * 子彈／視線用：從高度 h 出發，碰到遮擋的距離。
+   * 擋住的是高地（不是牆）時，還能看進崖邊 EDGE_VIEW 公尺：站在崖邊的人看得到、也打得到。
+   * terrainHit：這次是不是被高地擋住
+   */
+  rayDist(ox, oz, dx, dz, maxDist, h = 0) {
+    const t = this._dda(this.sightGrid(this.sightClass(h)), ox, oz, dx, dz, maxDist);
+    this.terrainHit = false;
+    if (this.hitCell < 0 || this.opaque[this.hitCell]) return t;
+    const cliff = this.hitCell;
+    const lim = Math.min(maxDist, t + EDGE_VIEW);
+    const t2 = this._dda(this.opaque, ox, oz, dx, dz, lim);
+    if (this.hitCell < 0) { this.hitCell = cliff; this.terrainHit = t2 < maxDist; }
+    return t2;
+  }
+
+  /**
+   * 從 (ox, oz) 往 (dx, dz)（需正規化）射出，碰到第一格「擋得住這位射手」的掩體（矮掩體、窗戶）的距離；沒有則 Infinity。
+   * 射手站在 (sx, sz)：離射手所在格一格內（含斜角）的掩體擋不住他，貼著掩體可以射穿。
+   */
+  coverDist(ox, oz, dx, dz, maxDist, sx = ox, sz = oz) {
+    const cover = this.map.cover;
+    const hx = Math.floor(sx / CELL), hz = Math.floor(sz / CELL);
+    let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
+    const blocks = (x, z) => cover[z * this.W + x] && Math.max(Math.abs(x - hx), Math.abs(z - hz)) > 1;
+    if (!this.inBounds(cx, cz)) return Infinity;
+    if (blocks(cx, cz)) return 0;
+    const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+    const tDX = dx !== 0 ? Math.abs(CELL / dx) : Infinity;
+    const tDZ = dz !== 0 ? Math.abs(CELL / dz) : Infinity;
+    let tMX = dx !== 0 ? (dx > 0 ? (cx + 1) * CELL - ox : ox - cx * CELL) / Math.abs(dx) : Infinity;
+    let tMZ = dz !== 0 ? (dz > 0 ? (cz + 1) * CELL - oz : oz - cz * CELL) / Math.abs(dz) : Infinity;
+    for (;;) {
+      let t;
+      if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; }
+      else { t = tMZ; tMZ += tDZ; cz += stepZ; }
+      if (t > maxDist || !this.inBounds(cx, cz)) return Infinity;
+      if (blocks(cx, cz)) return t;
+    }
+  }
+
+  /**
+   * 跳躍（震地擊）的落點：從 (ox, oz) 往 (tx, tz) 最多跳 maxDist。
+   * 矮掩體、矮的物件可以越過；牆、窗戶、高的物件擋住（只能落在前面）；高低差不擋。
+   * 落點要站得住（不是實心格、不是水），站不住就沿跳躍線往回找。回傳 { x, z }
+   */
+  leapTarget(ox, oz, tx, tz, maxDist, r) {
+    let dx = tx - ox, dz = tz - oz;
+    const d0 = Math.hypot(dx, dz);
+    if (d0 < 1e-3) return { x: ox, z: oz };
+    dx /= d0; dz /= d0;
+    const d = Math.min(d0, maxDist);
+    const STEP = 0.1;
+    let reach = 0;
+    for (let s = STEP; s <= d + 1e-6; s += STEP) {
+      if (this._circleHits(ox + dx * s, oz + dz * s, r, (i) => this._leapBlocks(i))) break;
+      reach = s;
+    }
+    if (reach < d && reach + STEP > d) reach = d;
+    for (let s = reach; s > 0; s -= STEP) {
+      const x = ox + dx * s, z = oz + dz * s;
+      const c = this.cellIndex(x, z);
+      if (c >= 0 && this.map.floor[c] !== TERRAIN.water
+        && !this._circleHits(x, z, r, (i) => this.solid[i] === 1)) return { x, z };
+    }
+    return { x: ox, z: oz };
+  }
+  /**
+   * 閃現的落點：從 (ox, oz) 往 (tx, tz) 最多 maxDist，沿直線走得過去的最遠處。
+   * 牆、窗戶、掩體、水都擋；高度照走路規則（一層以內可以上下，兩層以上不行）。回傳 { x, z }
+   */
+  blinkTarget(ox, oz, tx, tz, maxDist, r) {
+    let dx = tx - ox, dz = tz - oz;
+    const d0 = Math.hypot(dx, dz);
+    if (d0 < 1e-3) return { x: ox, z: oz };
+    dx /= d0; dz /= d0;
+    const d = Math.min(d0, maxDist);
+    const STEP = 0.1;
+    let cell = this.cellIndex(ox, oz), reach = 0;
+    for (let s = STEP; s <= d + 1e-6; s += STEP) {
+      const x = ox + dx * s, z = oz + dz * s;
+      const c = this.cellIndex(x, z);
+      if (c < 0 || this._blocked(cell, c, { x, z })) break;
+      if (this._circleHits(x, z, r, (i) => this.solid[i] === 1 || !this._reachable(cell, i))) break;
+      cell = c;
+      reach = s;
+    }
+    return { x: ox + dx * reach, z: oz + dz * reach };
+  }
+  /** 從格 a 能不能走進鄰近的格 b（同一格或可通行） */
+  _reachable(a, b) { return a === b || Math.abs((a % this.W) - (b % this.W)) > 1 || Math.abs(((a / this.W) | 0) - ((b / this.W) | 0)) > 1 || this.pass(a, b); }
+
+  /**
+   * 臨時掩體（石壁）：把 cells 設成矮掩體，回傳還原用的資料。
+   * 掩體擋路、擋子彈、不擋視線，跟地圖上的矮掩體同一套規則。
+   */
+  addTempCover(cells) {
+    const m = this.map;
+    const saved = cells.map((i) => [i, m.solid[i], m.cover[i], m.wallType[i]]);
+    for (const i of cells) { m.solid[i] = 1; m.cover[i] = 1; m.wallType[i] = WALL_TYPE.cover; }
+    updatePassability(m);
+    return saved;
+  }
+  removeTempCover(saved) {
+    const m = this.map;
+    for (const [i, solid, cover, type] of saved) { m.solid[i] = solid; m.cover[i] = cover; m.wallType[i] = type; }
+    updatePassability(m);
+  }
+  /** 可以升起臨時掩體的格子：一般地面（不是牆、水、階梯） */
+  canRaiseCover(cx, cz) {
+    if (!this.inBounds(cx, cz)) return false;
+    const i = cz * this.W + cx, m = this.map;
+    return !m.solid[i] && !m.ramp[i] && !m.slope[i] && m.floor[i] !== TERRAIN.water;
+  }
+
+  /** 跳躍途中擋得住的格子：實心而且不是矮的（矮掩體、矮物件可以越過；窗戶不行） */
+  _leapBlocks(i) {
+    const m = this.map;
+    return this.solid[i] === 1 && (!m.cover[i] || m.wallType[i] === WALL_TYPE.window);
+  }
+  /** 半徑 r 的圓碰不碰得到符合 test 的格子（出界算碰到） */
+  _circleHits(x, z, r, test) {
+    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
+    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    for (let cz = z0; cz <= z1; cz++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        if (!this.inBounds(cx, cz)) return true;
+        const i = cz * this.W + cx;
+        if (!test(i)) continue;
+        const px = Math.max(cx * CELL, Math.min(x, (cx + 1) * CELL));
+        const pz = Math.max(cz * CELL, Math.min(z, (cz + 1) * CELL));
+        if ((x - px) ** 2 + (z - pz) ** 2 < r * r) return true;
+      }
+    }
+    return false;
+  }
+
+  /** 從 a 打 b 時，中間有沒有擋得住攻擊者的掩體 */
+  coverBetween(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-4) return false;
+    return this.coverDist(ax, az, dx / d, dz / d, d) < d;
+  }
+
+  hasLOS(ax, az, bx, bz, ha = 0) {
+    const dx = bx - ax, dz = bz - az;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-4) return true;
+    return this.rayDist(ax, az, dx / d, dz / d, d, ha) >= d - 1e-3;
+  }
+
+  /** 沿直線走過去，每一步跨格都要能通行 */
+  _walkable(ox, oz, dx, dz, maxDist) {
+    let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
+    if (!this.inBounds(cx, cz)) return false;
+    let cell = cz * this.W + cx;
+    if (this.solid[cell]) return false;
+    const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+    const tDX = dx !== 0 ? Math.abs(CELL / dx) : Infinity;
+    const tDZ = dz !== 0 ? Math.abs(CELL / dz) : Infinity;
+    let tMX = dx !== 0 ? (dx > 0 ? (cx + 1) * CELL - ox : ox - cx * CELL) / Math.abs(dx) : Infinity;
+    let tMZ = dz !== 0 ? (dz > 0 ? (cz + 1) * CELL - oz : oz - cz * CELL) / Math.abs(dz) : Infinity;
+    for (;;) {
+      let t;
+      if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; }
+      else { t = tMZ; tMZ += tDZ; cz += stepZ; }
+      if (t > maxDist) return true;
+      if (!this.inBounds(cx, cz)) return false;
+      const next = cz * this.W + cx;
+      if (!this.pass(cell, next)) return false;
+      cell = next;
+    }
+  }
+
+  /** 線段（含半徑）是否可走 */
+  clearPath(a, b, r) {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-4) return true;
+    const ux = dx / d, uz = dz / d;
+    const nx = -uz * r, nz = ux * r;
+    for (const s of [0, 1, -1]) {
+      if (!this._walkable(a.x + nx * s, a.z + nz * s, ux, uz, d)) return false;
+    }
+    return true;
+  }
+
+  nearestFree(cx, cz) {
+    for (let r = 1; r < Math.ceil(6 / CELL); r++)
+      for (let oz = -r; oz <= r; oz++)
+        for (let ox = -r; ox <= r; ox++)
+          if (!this.isSolid(cx + ox, cz + oz)) return [cx + ox, cz + oz];
+    return null;
+  }
+
+  randomFloorNear(pos, radius) {
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * radius;
+      const [cx, cz] = this.toCell(pos.x + Math.sin(a) * r, pos.z + Math.cos(a) * r);
+      if (!this.isSolid(cx, cz)) return this.cellCenter(cx, cz);
+    }
+    return null;
+  }
+
+  /**
+   * 滑鼠射線打在地形上的點：地面往上 lift 公尺的高度面（角色胸口），找第一個交點。
+   * 找不到時退回 fallbackY 的水平面。
+   */
+  aimRay(ray, out, lift = 1, fallbackY = 1) {
+    const o = ray.origin, d = ray.direction;
+    const below = (t) => o.y + d.y * t - (this.heightAt(o.x + d.x * t, o.z + d.z * t) + lift);
+    const STEP = 0.4;
+    let prev = 0;
+    for (let t = STEP; t < 120; t += STEP) {
+      if (below(t) <= 0) {
+        let lo = prev, hi = t;
+        for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (below(m) <= 0) hi = m; else lo = m; }
+        return out.copy(o).addScaledVector(d, hi);
+      }
+      prev = t;
+    }
+    const t = d.y < -1e-4 ? (fallbackY - o.y) / d.y : 0;
+    return out.copy(o).addScaledVector(d, t);
+  }
+
+  /** A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點） */
+  findPath(from, to, r = 0.45) {
+    const W = this.W;
+    let [sx, sz] = this.toCell(from.x, from.z);
+    let [gx, gz] = this.toCell(to.x, to.z);
+    if (!this.isSolid(sx, sz) && !this.isSolid(gx, gz) && this.clearPath(from, to, r)) {
+      return [new THREE.Vector3(to.x, this.heightAt(to.x, to.z), to.z)];
+    }
+    let exactGoal = true;
+    if (this.isSolid(gx, gz)) {
+      const n = this.nearestFree(gx, gz);
+      if (!n) return null;
+      [gx, gz] = n;
+      exactGoal = false;
+    }
+    if (this.isSolid(sx, sz)) {
+      const n = this.nearestFree(sx, sz);
+      if (!n) return null;
+      [sx, sz] = n;
+    }
+    const start = sz * W + sx;
+    let goal = gz * W + gx;
+    const g = this._g, parent = this._parent, seen = this._seen, closed = this._closed;
+    const po = this.map.passOrth;
+    const gen = ++this._gen;
+    if (gen === 0xffffffff) { seen.fill(0); closed.fill(0); this._gen = 1; }
+    const G = this._gen;
+    seen[start] = G; g[start] = 0; parent[start] = -1;
+    const h = (i) => { const x = i % W, z = (i / W) | 0; const ax = Math.abs(x - gx), az = Math.abs(z - gz); return Math.max(ax, az) + 0.414 * Math.min(ax, az); };
+    const open = new MinHeap();
+    open.push(start, h(start));
+    let found = false, expanded = 0, best = start, bestH = h(start);
+    while (open.size) {
+      const cur = open.pop();
+      if (closed[cur] === G) continue;
+      if (cur === goal) { found = true; break; }
+      closed[cur] = G;
+      const hc = h(cur);
+      if (hc < bestH) { bestH = hc; best = cur; }
+      if (++expanded > PATH_NODE_LIMIT) break;
+      // 直接查預先算好的四方向通行表（出界的邊一定是 0），斜走要兩個轉角都能通行（不切角）
+      for (let k = 0; k < 8; k++) {
+        const ox = DIRS[k][0], oz = DIRS[k][1], cost = DIRS[k][2];
+        const dh = ox < 0 ? 2 : 3, dv = oz < 0 ? 0 : 1;
+        let ni;
+        if (ox && oz) {
+          if (!po[cur * 4 + dh] || !po[cur * 4 + dv]) continue;
+          const p = cur + ox, q = cur + oz * W;
+          if (!po[p * 4 + dv] || !po[q * 4 + dh]) continue;
+          ni = p + oz * W;
+        } else {
+          if (!po[cur * 4 + (ox ? dh : dv)]) continue;
+          ni = cur + ox + oz * W;
+        }
+        if (closed[ni] === G) continue;
+        const ng = g[cur] + cost;
+        if (seen[ni] !== G || ng < g[ni]) { seen[ni] = G; g[ni] = ng; parent[ni] = cur; open.push(ni, ng + h(ni)); }
+      }
+    }
+    if (!found) {
+      // 走不到（或搜尋太大）：先走到目前最接近目標的地方
+      if (best === start) return null;
+      goal = best;
+      exactGoal = false;
+    }
+    const cells = [];
+    for (let i = goal; i !== -1 && i !== start; i = parent[i]) cells.push(i);
+    cells.reverse();
+    const pts = [from.clone()];
+    for (const i of cells) pts.push(this.cellCenter(i % W, (i / W) | 0));
+    const goalPt = new THREE.Vector3(to.x, this.heightAt(to.x, to.z), to.z);
+    if (exactGoal && pts.length > 1) pts[pts.length - 1] = goalPt;
+    else if (exactGoal) pts.push(goalPt);
+
+    // 拉直：能直接走到就跳過中間點
+    const out = [];
+    let i = 0;
+    while (i < pts.length - 1) {
+      let j = pts.length - 1;
+      while (j > i + 1 && !this.clearPath(pts[i], pts[j], r)) j--;
+      out.push(pts[j]);
+      i = j;
+    }
+    return out;
+  }
+
+  buildMeshes(scene) {
+    return buildMapArt(scene, this.map);
+  }
+}

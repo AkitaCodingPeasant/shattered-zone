@@ -1,0 +1,396 @@
+import { randInt } from '../core/util.js';
+
+import { RUNES, ENGRAVES } from './runes.js';
+import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
+import { ARMOR } from './armor.js';
+
+export const CAT_COLOR = { weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
+export const CAT_NAME = { weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
+export const CAT_ORDER = { weapon: 0, armor: 1, rune: 2, engrave: 3, mod: 4, ammo: 5, med: 6, loot: 7 };
+export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
+export const SLOT_NAME = { main: '主武器', side: '短武器' };
+
+/**
+ * 武器 weapon 欄位依 kind 不同：
+ *  gun（火器，瞬間命中）：damage, pellets, spread, range, mag, rpm, reload, bloom
+ *  xbow（弩，實體箭矢）：damage, speed, spread, range, mag, rpm, reload, auto
+ *                     burst 每次扣扳機連發幾發、burstGap 連發間隔（rpm 則是每串之間的間隔）
+ *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
+ *  melee（近戰）：combo 連段，每段 { damage, range, arc 扇形角度 或 width 直線寬度, pierce, windup 前搖, recover 收招, lunge 突進,
+ *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
+ *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）
+ * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
+ *         recoilV 垂直後座力（公尺）：準星往角色方向拉回；recoilH 水平後座力（弧度）：準星隨機往左或右偏，兩者都會自動回正
+ * 共通：slot（main 主武器 / side 短武器）、ammo（彈藥種類 = 預設彈藥的 id，見 AMMO_GROUPS）、noise（聲音傳播距離，公尺）
+ * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
+ * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
+ *   以下有預設值（WEAPON_DEFAULTS）：aimTime 進入瞄準秒數、aimMove 瞄準時移速倍率、aimCone 瞄準扇形半角（弧度）、
+ *   hipSpread 腰射散佈倍率、move 持握時移速倍率、reticle 瞄準時的準心樣式（瞄具決定）
+ * 改裝後才會有：flags 特殊效果（見 mods.js），近戰招式的 bleed（命中造成流血）
+ * 遊戲中一律讀 effectiveDef(item)（套用配件後的數值），不要直接讀 ITEMS[id].weapon。
+ */
+export const ITEMS = {
+  // ---------- 主武器：火器 ----------
+  musket: {
+    name: '燧發長槍', cat: 'weapon', value: 2400, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 48, mag: 1, rpm: 60, reload: 2.13, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 40, aimView: 44, aimPush: 10 },
+  },
+  rifle: {
+    name: '拉栓步槍', cat: 'weapon', value: 3200, stack: 1,
+    // 5 發彈匣；每發之間拉栓 cycle 0.5 秒，打空自動換彈（autoReload）
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, recoilH: 0.03, noise: 40, aimView: 46, aimPush: 10 },
+  },
+  blunderbuss: {
+    name: '喇叭槍', cat: 'weapon', value: 1800, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 10, spread: 0.2, range: 14, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 2, recoilH: 0.05, noise: 40, aimView: 32, aimPush: 4 },
+  },
+  doublebarrel: {
+    name: '雙管獵槍', cat: 'weapon', value: 2100, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 15, pellets: 7, spread: 0.12, range: 18, mag: 2, rpm: 200, reload: 1.73, bloom: 0.03, recoilV: 1.4, recoilH: 0.04, noise: 38, aimView: 34, aimPush: 6 },
+  },
+  // ---------- 主武器：弓弩 ----------
+  longbow: {
+    name: '長弓', cat: 'weapon', value: 1500, stack: 1,
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, recoilH: 0.01, noise: 8, aimView: 42, aimPush: 9 },
+  },
+  crossbow: {
+    name: '十字弩', cat: 'weapon', value: 2000, stack: 1,
+    // 8 發彈匣、單發；每發之間要上弦 cycle 0.6 秒
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 45, speed: 90, spread: 0.01, range: 50, mag: 8, rpm: 100, cycle: 0.6, reload: 3.0, bloom: 0.004, recoilV: 0.5, recoilH: 0.01, noise: 8, aimView: 42, aimPush: 9 },
+  },
+  repeater: {
+    name: '連弩', cat: 'weapon', value: 2200, stack: 1,
+    // 18 發彈匣、一次三連發（發與發間隔 burstGap），每串之間扳拉桿上弦 cycle 0.5 秒
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 18, speed: 68, spread: 0.04, range: 36, mag: 18, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.5, reload: 3.4, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7 },
+  },
+  // ---------- 主武器：近戰 ----------
+  longsword: {
+    name: '長劍', cat: 'weapon', value: 1600, stack: 1,
+    weapon: {
+      kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3,
+      combo: [
+        { damage: 34, range: 2.3, arc: 1.9, windup: 0.10, recover: 0.22, lunge: 0.4 },
+        { damage: 34, range: 2.3, arc: 1.9, windup: 0.10, recover: 0.22, lunge: 0.4 },
+        { damage: 55, range: 2.5, arc: 2.8, windup: 0.22, recover: 0.42, lunge: 0.7, heavy: true },
+      ],
+    },
+  },
+  spear: {
+    name: '長槍', cat: 'weapon', value: 1400, stack: 1,
+    weapon: {
+      kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4,
+      combo: [{ damage: 48, range: 3.4, width: 0.55, pierce: true, windup: 0.24, recover: 0.4, lunge: 0.6, knock: 0.8, stagger: 0.3 }],
+    },
+  },
+  // ---------- 短武器 ----------
+  flintpistol: {
+    name: '燧發手槍', cat: 'weapon', value: 900, stack: 1,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 1.2, bloom: 0.03, recoilV: 1.2, recoilH: 0.035, noise: 36, aimView: 34, aimPush: 5 },
+  },
+  dagger: {
+    name: '短刀', cat: 'weapon', value: 500, stack: 1,
+    weapon: {
+      kind: 'melee', slot: 'side', noise: 2, backstab: 3, pen: 1, backstabPierce: true,
+      combo: [
+        { damage: 22, range: 1.7, arc: 1.3, windup: 0.07, recover: 0.2, lunge: 0.3, knock: 0.3, stagger: 0.18 },
+        { damage: 22, range: 1.7, arc: 1.3, windup: 0.07, recover: 0.2, lunge: 0.3, knock: 0.3, stagger: 0.18 },
+        { damage: 30, range: 1.8, arc: 1.5, windup: 0.1, recover: 0.35, lunge: 0.5, heavy: true, knock: 0.7, stagger: 0.35 },
+      ],
+    },
+  },
+  handxbow: {
+    name: '手弩', cat: 'weapon', value: 800, stack: 1,
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 40, speed: 75, spread: 0.02, range: 34, mag: 1, rpm: 60, reload: 1.5, bloom: 0, recoilV: 0.4, recoilH: 0.015, noise: 6, aimView: 36, aimPush: 6 },
+  },
+
+  // ---------- 彈藥 ----------
+  // ammo：group 種類（武器的 ammo 欄位）、pen 穿甲等級、dmg 傷害倍率、pellets 彈丸數倍率（總傷害不變）、spread 散佈倍率
+  ball:        { name: '鉛丸',     cat: 'ammo', value: 6,  stack: 40, ammo: { group: 'ball', pen: 2 } },
+  ball_ap:     { name: '鐵芯丸',   cat: 'ammo', value: 16, stack: 40, ammo: { group: 'ball', pen: 4, dmg: 0.85 } },
+  ball_shot:   { name: '散彈包',   cat: 'ammo', value: 5,  stack: 40, ammo: { group: 'ball', pen: 1, pellets: 1.5, spread: 1.4, spreadAdd: 0.02 } },
+  arrow:       { name: '獵箭',     cat: 'ammo', value: 4,  stack: 40, ammo: { group: 'arrow', pen: 2 } },
+  arrow_broad: { name: '寬頭箭',   cat: 'ammo', value: 7,  stack: 40, ammo: { group: 'arrow', pen: 1, dmg: 1.25 } },
+  arrow_bodkin:{ name: '錐頭箭',   cat: 'ammo', value: 12, stack: 40, ammo: { group: 'arrow', pen: 4, dmg: 0.9 } },
+  bolt:        { name: '鐵頭弩矢', cat: 'ammo', value: 5,  stack: 40, ammo: { group: 'bolt', pen: 3 } },
+  bolt_ap:     { name: '鋼錐弩矢', cat: 'ammo', value: 14, stack: 40, ammo: { group: 'bolt', pen: 5, dmg: 0.9 } },
+
+  // ---------- 符文銀片（rune 指向 runes.js）----------
+  rune_quake:  { name: '震地擊符文', cat: 'rune', value: 1600, stack: 1, rune: 'quake' },
+  rune_echo:   { name: '回聲符文',   cat: 'rune', value: 1000, stack: 1, rune: 'echo' },
+  rune_wall:   { name: '石壁符文',   cat: 'rune', value: 1500, stack: 1, rune: 'wall' },
+  rune_reveal: { name: '探知符文',   cat: 'rune', value: 1400, stack: 1, rune: 'reveal' },
+  rune_brand:  { name: '烙印符文',   cat: 'rune', value: 1700, stack: 1, rune: 'brand' },
+  rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rune: 'mend' },
+  rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rune: 'blink' },
+
+  // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
+  eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, engrave: 'wave' },
+  eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, engrave: 'flow' },
+
+  // ---------- 醫療 ----------
+  bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, heal: 25, useTime: 1.6, cures: ['bleed'] },
+  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, heal: 65, useTime: 3.2, cures: ['bleed'] },
+
+  // ---------- 物資 ----------
+  nails:       { name: '鐵釘',   cat: 'loot', value: 45,   stack: 10 },
+  leather:     { name: '皮革',   cat: 'loot', value: 80,   stack: 5 },
+  tobacco:     { name: '菸草',   cat: 'loot', value: 110,  stack: 5 },
+  candles:     { name: '蠟燭',   cat: 'loot', value: 150,  stack: 3 },
+  lamp:        { name: '黃銅油燈', cat: 'loot', value: 420, stack: 2 },
+  pocketwatch: { name: '懷錶',   cat: 'loot', value: 900,  stack: 1 },
+  letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1 },
+  ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1 },
+  gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
+};
+
+// ---------- 武器數值預設值 ----------
+export const BASE_VIEW = 32; // 基礎視野（所有方向，公尺）
+export const WEAPON_DEFAULTS = { move: 1, aimTime: 0.18, aimMove: 0.6, aimCone: 0.35, hipSpread: 1, reticle: 'lines' };
+for (const d of Object.values(ITEMS)) {
+  if (!d.weapon) continue;
+  for (const [k, v] of Object.entries(WEAPON_DEFAULTS)) d.weapon[k] ??= v;
+  d.weapon.aimView ??= BASE_VIEW;
+  d.weapon.aimPush ??= 6;
+}
+
+// ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
+for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, mod: k };
+// ---------- 盔甲（依 armor.js）----------
+for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a };
+
+export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon);
+export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
+export const AMMO_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].ammo);
+export const ARMOR_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].armor);
+/** 彈藥種類 → 這一類的所有彈藥 id（第一個是預設） */
+export const AMMO_GROUPS = {};
+for (const id of AMMO_IDS) (AMMO_GROUPS[ITEMS[id].ammo.group] ||= []).push(id);
+/** 彈藥數值（不是彈藥回傳 null） */
+export const ammoOf = (id) => (ITEMS[id] && ITEMS[id].ammo) || null;
+
+const SHOT_CACHE = new Map();
+/**
+ * 武器數值 def 裝上彈藥 ammoId 後的射擊數值（傷害、彈丸數、散佈、穿甲 pen）。快取。
+ * 散彈包：彈丸變多、每顆傷害變小，總傷害不變。
+ */
+export function shotDef(def, ammoId) {
+  const a = ammoOf(ammoId) || ammoOf(def.ammo);
+  if (!a) return def;
+  let byDef = SHOT_CACHE.get(def);
+  if (!byDef) SHOT_CACHE.set(def, (byDef = new Map()));
+  let d = byDef.get(ammoId);
+  if (d) return d;
+  d = { ...def, pen: a.pen, ammoId };
+  const dmg = a.dmg ?? 1;
+  if (d.damage != null) d.damage *= dmg;
+  if (d.dmgMin != null) { d.dmgMin *= dmg; d.dmgMax *= dmg; }
+  if (a.pellets && d.pellets) {
+    const n = Math.max(1, Math.round(d.pellets * a.pellets));
+    d.damage *= d.pellets / n;
+    d.pellets = n;
+  }
+  if (a.spread) {
+    for (const k of ['spread', 'spreadMin', 'spreadMax']) if (d[k] != null) d[k] = d[k] * a.spread + (a.spreadAdd || 0);
+  }
+  byDef.set(ammoId, d);
+  return d;
+}
+
+export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune);
+export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engrave);
+/** 物品對應的符文定義（不是符文銀片回傳 null） */
+export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);
+/** 物品對應的刻印定義（不是刻印銀片回傳 null） */
+export const engraveOf = (id) => (ITEMS[id] && ITEMS[id].engrave ? ENGRAVES[ITEMS[id].engrave] : null);
+/** 刻印 engId 能不能刻在武器 weaponId 上 */
+export const engraveFits = (engId, weaponId) => {
+  const e = engraveOf(engId);
+  return !!e && !!weaponId && e.weapons.includes(weaponId);
+};
+
+/** 掉落表：[物品 id, 權重, 最小數量, 最大數量] */
+export const LOOT = {
+  crate: { rolls: [2, 4], entries: [
+    ['nails', 20, 1, 4], ['leather', 14, 1, 3], ['tobacco', 12, 1, 2], ['candles', 10, 1, 2],
+    ['ball', 10, 6, 14], ['arrow', 10, 8, 20], ['bolt', 10, 6, 14], ['bandage', 10, 1, 2],
+    ['ball_shot', 5, 6, 12], ['arrow_broad', 5, 6, 14], ['ball_ap', 3, 4, 8], ['arrow_bodkin', 3, 4, 10],
+    ['lamp', 6, 1, 1], ['pocketwatch', 2, 1, 1], ['helm_leather', 3, 1, 1], ['armor_leather', 2, 1, 1],
+  ] },
+  medical: { rolls: [2, 3], entries: [['bandage', 40, 1, 3], ['medkit', 25, 1, 1], ['candles', 15, 1, 2], ['tobacco', 10, 1, 2]] },
+  weapon: { rolls: [1, 3], entries: [
+    ['ball', 18, 10, 24], ['arrow', 14, 15, 30], ['bolt', 14, 10, 24],
+    ['ball_ap', 7, 6, 14], ['arrow_bodkin', 6, 8, 16], ['bolt_ap', 6, 6, 14], ['ball_shot', 5, 8, 16], ['arrow_broad', 5, 8, 16],
+    ['armor_leather', 4, 1, 1], ['armor_studded', 2, 1, 1], ['armor_chain', 2, 1, 1], ['helm_leather', 4, 1, 1], ['helm_iron', 2, 1, 1],
+    ['musket', 4, 1, 1], ['rifle', 3, 1, 1], ['blunderbuss', 5, 1, 1], ['doublebarrel', 4, 1, 1], ['longbow', 6, 1, 1],
+    ['crossbow', 5, 1, 1], ['repeater', 4, 1, 1], ['longsword', 6, 1, 1], ['spear', 6, 1, 1],
+    ['flintpistol', 7, 1, 1], ['dagger', 8, 1, 1], ['handxbow', 7, 1, 1],
+    ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
+  ] },
+  safe: { rolls: [1, 3], entries: [
+    ['pocketwatch', 35, 1, 1], ['letter', 20, 1, 1], ['lamp', 25, 1, 2], ['ruby', 10, 1, 1], ['gold', 5, 1, 1],
+    ['armor_robe', 2, 1, 1], ['helm_circlet', 2, 1, 1], ['armor_plate', 1, 1, 1], ['helm_great', 1, 1, 1],
+    ['rune_echo', 3, 1, 1], ['rune_wall', 2, 1, 1], ['rune_reveal', 2, 1, 1], ['rune_brand', 2, 1, 1], ['rune_mend', 2, 1, 1], ['rune_blink', 2, 1, 1],
+  ] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], ['ball', 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [['ball', 20, 6, 14], ['bolt', 20, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], ['ball', 15, 10, 20]] },
+};
+
+export const SHOP = [
+  { id: 'ball', qty: 20 },
+  { id: 'arrow', qty: 20 },
+  { id: 'bolt', qty: 20 },
+  { id: 'ball_ap', qty: 10 },
+  { id: 'ball_shot', qty: 20 },
+  { id: 'arrow_broad', qty: 20 },
+  { id: 'arrow_bodkin', qty: 10 },
+  { id: 'bolt_ap', qty: 10 },
+  { id: 'armor_leather', qty: 1 },
+  { id: 'armor_chain', qty: 1 },
+  { id: 'helm_leather', qty: 1 },
+  { id: 'helm_iron', qty: 1 },
+  { id: 'bandage', qty: 1 },
+  { id: 'medkit', qty: 1 },
+];
+export const BUY_MUL = 1.5;
+export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
+
+export function makeItem(id, qty = 1) {
+  const d = ITEMS[id];
+  const it = { id, qty };
+  if (d.weapon && d.weapon.mag) it.mag = d.weapon.mag;
+  if (d.armor) it.dur = d.armor.dur;
+  return it;
+}
+
+/** 物品價值；武器含裝在上面的配件與刻印 */
+export const itemValue = (it) => {
+  if (!it) return 0;
+  const d = ITEMS[it.id];
+  let v = d.value * it.qty;
+  // 盔甲：依耐久折價（最少兩成）
+  if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
+  if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
+  return v;
+};
+
+// =========================================================
+//  改裝
+// =========================================================
+/** 武器的槽位清單 */
+export const weaponSlots = (id) => WEAPON_SLOTS[id] || [];
+/** 物品是配件（含刻印）的話回傳它的槽位，否則 null */
+export function modSlotOf(id) {
+  const d = ITEMS[id];
+  if (!d) return null;
+  if (d.mod) return MODS[d.mod].slot;
+  if (d.engrave) return 'engrave';
+  return null;
+}
+/** 配件 id 能不能裝在武器 weaponId 的 slot 槽 */
+export function modFits(id, weaponId, slot = modSlotOf(id)) {
+  if (!weaponId || !slot || modSlotOf(id) !== slot || !weaponSlots(weaponId).includes(slot)) return false;
+  const d = ITEMS[id];
+  return d.mod ? MODS[d.mod].weapons.includes(weaponId) : engraveFits(id, weaponId);
+}
+/** 武器上裝了幾個配件 */
+export const modCount = (it) => (it && it.mods ? Object.values(it.mods).filter(Boolean).length : 0);
+
+// 修正 key → 武器欄位（一個 key 可能同時改多個欄位，例如傷害也改弓的最小／最大傷害）
+const FIELDS = {
+  damage: ['damage', 'dmgMin', 'dmgMax'], dmgMax: ['dmgMax'], spread: ['spread', 'spreadMin', 'spreadMax'],
+  range: ['range'], reload: ['reload'], rpm: ['rpm'], recoil: ['recoilV', 'recoilH'], recoilV: ['recoilV'],
+  bloom: ['bloom'], noise: ['noise'], draw: ['draw'], speed: ['speed', 'speedMin', 'speedMax'],
+  pellets: ['pellets'], cycle: ['cycle'], burst: ['burst'], backstab: ['backstab'], move: ['move'], mag: ['mag'],
+  aimView: ['aimView'], aimPush: ['aimPush'], aimTime: ['aimTime'], aimMove: ['aimMove'], aimCone: ['aimCone'], hipSpread: ['hipSpread'],
+};
+// 修正 key → 近戰招式欄位
+const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: 'knock', width: 'width', reach: 'range' };
+const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
+
+function applyMod(d, m) {
+  const step = (k, fn) => {
+    if (!d.combo || !COMBO[k]) return;
+    const f = COMBO[k];
+    for (const s of d.combo) {
+      if (f === 'knock') s.knock = s.knock ?? (s.heavy ? 1.0 : 0.5); // 沒填的用預設值再修正
+      if (s[f] != null) s[f] = fn(s[f]);
+    }
+  };
+  const field = (k, fn) => {
+    for (const f of FIELDS[k] || []) {
+      if (d[f] == null) continue;
+      d[f] = fn(d[f]);
+      if (INT_FIELDS[f]) d[f] = Math.max(1, Math.round(d[f]));
+    }
+  };
+  for (const [k, v] of Object.entries(m.mul || {})) { field(k, (x) => x * v); step(k, (x) => x * v); }
+  for (const [k, v] of Object.entries(m.add || {})) { field(k, (x) => x + v); step(k, (x) => x + v); }
+  Object.assign(d.flags, m.flags);
+  if (m.reticle) d.reticle = m.reticle;
+}
+
+const DEF_CACHE = new Map();
+/**
+ * 套用配件後的武器數值（快取，同樣的組合回傳同一個物件）。
+ * preview = { slot, id }：假設 slot 槽換成 id（id 為 null 表示拆掉），改裝面板預覽用。
+ */
+export function effectiveDef(item, preview = null) {
+  const base = ITEMS[item.id].weapon;
+  const ids = {};
+  if (item.mods) for (const [k, m] of Object.entries(item.mods)) if (m) ids[k] = m.id;
+  if (preview) { if (preview.id) ids[preview.slot] = preview.id; else delete ids[preview.slot]; }
+  const mods = Object.values(ids).map((id) => ITEMS[id].mod).filter(Boolean).map((k) => MODS[k]);
+  if (!mods.length) return base;
+  const key = `${item.id}|${Object.keys(ids).sort().map((k) => ids[k]).join(',')}`;
+  let d = DEF_CACHE.get(key);
+  if (d) return d;
+  d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
+  for (const m of mods) applyMod(d, m);
+  if (d.flags.bleed && d.combo) for (const s of d.combo) s.bleed = true;
+  DEF_CACHE.set(key, d);
+  return d;
+}
+
+/** 配件效果的文字清單：[{ text, sign }]，sign 1 好、-1 壞、0 中性 */
+export function modEffects(id) {
+  const d = ITEMS[id];
+  if (d && d.engrave) { const e = engraveOf(id); return [{ text: `Q 施放${e.name}（魔力 ${e.mana}）：${e.desc}`, sign: 1, flag: true }]; }
+  if (!d || !d.mod) return [];
+  const m = MODS[d.mod];
+  const out = [];
+  for (const [k, v] of Object.entries(m.mul || {})) {
+    const s = STAT_KEYS[k];
+    out.push({ text: `${s.name} ×${+v.toFixed(2)}`, sign: Math.sign(v - 1) * s.good });
+  }
+  for (const [k, v] of Object.entries(m.add || {})) {
+    const s = STAT_KEYS[k];
+    out.push({ text: `${s.name} ${v > 0 ? '+' : ''}${v}${s.unit || ''}`, sign: Math.sign(v) * s.good });
+  }
+  for (const f of Object.keys(m.flags || {})) out.push({ text: FLAG_TEXT[f], sign: 1, flag: true });
+  // 好的排前面
+  return out.sort((a, b) => b.sign - a.sign);
+}
+
+/** 武器能不能放進第 slot 格（0、1 = 主武器，2 = 短武器） */
+export function fitsSlot(id, slot) {
+  const w = ITEMS[id] && ITEMS[id].weapon;
+  if (!w) return false;
+  return slot === 2 ? w.slot === 'side' : w.slot === 'main';
+}
+export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]);
+
+export function rollLoot(tableId) {
+  const t = LOOT[tableId];
+  const total = t.entries.reduce((s, e) => s + e[1], 0);
+  const n = randInt(t.rolls[0], t.rolls[1]);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    let r = Math.random() * total;
+    for (const [id, w, min, max] of t.entries) {
+      r -= w;
+      if (r <= 0) { out.push(makeItem(id, randInt(min, max))); break; }
+    }
+  }
+  return out;
+}

@@ -1,0 +1,116 @@
+/**
+ * 盔甲：胸甲（body）＋頭盔（head）。
+ *
+ * 三種抗性分開計算：
+ *  ranged 抗射：對火器、弓弩，等級 0～5，和彈藥的穿甲等級比較
+ *  melee  抗刃：對近戰，等級 0～5，和近戰武器的穿甲等級比較（頭盔沒有，近戰沒有爆擊）
+ *  magic  抗魔：對符文、刻印，百分比，胸甲＋頭盔相加（上限 MAGIC_CAP）；不扣耐久，壞了也有效
+ *
+ * 一般命中看胸甲，爆擊看頭盔；近戰只看胸甲。
+ * 穿甲 ≥ 等級：全額傷害；差 1 級：×0.5；差 2 級以上：×0.2（沒打穿不會流血）。
+ * 每次被打扣耐久：打穿扣得少、沒打穿扣得多；耐久歸零 = 壞掉，抗射、抗刃失效。
+ * 壞了回倉庫花錢修，每修一次最大耐久減少 REPAIR_LOSS。
+ *
+ *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
+ *  look：外觀（models.js 的 ARMOR_LOOKS）
+ */
+export const ARMOR_SLOTS = ['body', 'head'];
+export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
+export const MAGIC_CAP = 0.6;
+export const REPAIR_LOSS = 0.1;      // 每次修理，最大耐久減少原始耐久的 10%
+export const REPAIR_MIN = 0.3;       // 最大耐久最少剩原始的 30%
+export const REPAIR_COST = 0.35;     // 修滿的費用 = 物品價值 × 損壞比例 × 0.35
+
+export const ARMOR = {
+  // ---------- 胸甲 ----------
+  armor_leather: { name: '皮甲',     slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 450,  look: 'leather' },
+  armor_studded: { name: '鉚釘皮甲', slot: 'body', ranged: 3, melee: 2, magic: 0.05, dur: 60,  move: 0.95, value: 1800, look: 'studded' },
+  armor_chain:   { name: '鎖子甲',   slot: 'body', ranged: 2, melee: 4, magic: 0,    dur: 70,  move: 0.94, value: 1500, look: 'chain' },
+  armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, look: 'plate' },
+  armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, look: 'robe' },
+  // ---------- 頭盔 ----------
+  helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300,  look: 'cap' },
+  helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, look: 'iron' },
+  helm_great:    { name: '巨盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 80, move: 0.96, value: 3200, look: 'great', view: -6 },
+  helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, look: 'circlet' },
+};
+
+// 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
+const WEAR_PEN = 0.12, WEAR_BLOCK = 0.3;
+
+/** 穿甲 pen 對等級 cls 的傷害倍率 */
+export function penMul(pen, cls) {
+  const gap = cls - pen;
+  return gap <= 0 ? 1 : gap === 1 ? 0.5 : 0.2;
+}
+
+/** 盔甲物品 id 該穿在第幾格（0 胸甲、1 頭盔） */
+export const armorIndex = (id) => ARMOR_SLOTS.indexOf(ARMOR[id].slot);
+/** 物品 id 能不能穿在第 i 格 */
+export const armorFits = (id, i) => !!ARMOR[id] && ARMOR_SLOTS[i] === ARMOR[id].slot;
+
+/** 物品對應的盔甲定義（不是盔甲回傳 null） */
+export const armorDef = (item) => (item && ARMOR[item.id]) || null;
+export const maxDurOf = (item) => item.maxDur ?? ARMOR[item.id].dur;
+export const durOf = (item) => item.dur ?? maxDurOf(item);
+export const isBroken = (item) => durOf(item) <= 0;
+
+/**
+ * 計算一次命中經過盔甲後的結果，並扣耐久。
+ *  armor：[胸甲, 頭盔]；kind：'ranged' / 'melee' / 'magic'；pen：穿甲等級；crit：爆擊（看頭盔）
+ * 回傳 { dmg, pen: 有沒有打穿, piece: 擋下的那件, broke: 這一下打壞了 }
+ */
+export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
+  const out = { dmg, pen: true, piece: null, broke: false };
+  if (!armor) return out;
+  if (kind === 'magic') {
+    const m = Math.min(MAGIC_CAP, armor.reduce((s, it) => s + (armorDef(it)?.magic || 0), 0));
+    out.dmg = dmg * (1 - m);
+    return out;
+  }
+  const piece = kind === 'ranged' && crit ? armor[1] : armor[0];
+  const d = armorDef(piece);
+  if (!d || isBroken(piece)) return out;
+  const cls = kind === 'melee' ? d.melee : d.ranged;
+  if (!cls) return out;
+  const mul = penMul(pen, cls);
+  out.piece = piece;
+  out.pen = mul >= 1;
+  out.dmg = dmg * mul;
+  piece.dur = Math.max(0, durOf(piece) - dmg * (out.pen ? WEAR_PEN : WEAR_BLOCK));
+  out.broke = piece.dur <= 0;
+  return out;
+}
+
+/** 整套盔甲的移速倍率、視野加減 */
+export const armorMove = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.move ?? 1), 1);
+export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDef(it)?.view || 0), 0);
+
+/** 修理費用（修到目前的最大耐久）；不需要修回傳 0 */
+export function repairCost(item) {
+  const d = armorDef(item);
+  if (!d) return 0;
+  const lost = maxDurOf(item) - durOf(item);
+  if (lost <= 0.5) return 0;
+  return Math.max(10, Math.round(d.value * (lost / d.dur) * REPAIR_COST));
+}
+
+/** 修理：耐久補滿，但最大耐久減少 */
+export function repair(item) {
+  const d = ARMOR[item.id];
+  const max = Math.max(d.dur * REPAIR_MIN, maxDurOf(item) - d.dur * REPAIR_LOSS);
+  item.maxDur = Math.round(max);
+  item.dur = item.maxDur;
+}
+
+/**
+ * 敵人的盔甲：每個兵種一張表，[物品 id 或 null, 權重]
+ * 耐久隨機 50%～100%
+ */
+export const ENEMY_ARMOR = {
+  bandit:      { body: [[null, 5], ['armor_leather', 5]], head: [[null, 7], ['helm_leather', 3]] },
+  swordsman:   { body: [['armor_chain', 6], ['armor_studded', 3], ['armor_leather', 1]], head: [['helm_iron', 5], ['helm_leather', 3], [null, 2]] },
+  musketeer:   { body: [['armor_leather', 5], ['armor_studded', 3], [null, 2]], head: [['helm_leather', 5], [null, 4], ['helm_iron', 1]] },
+  crossbowman: { body: [['armor_leather', 6], ['armor_studded', 2], [null, 2]], head: [['helm_leather', 4], [null, 6]] },
+  captain:     { body: [['armor_plate', 1]], head: [['helm_great', 1]] },
+};
