@@ -17,7 +17,6 @@ const binding = new THREE.MeshStandardMaterial({ color: 0xc38a59, roughness: 0.9
 const silver = material(0xc2cdd6, 0.36, 0.58);
 const brightSilver = material(0xe9f0f4, 0.28, 0.48);
 const darkSilver = material(0x78899b, 0.52, 0.51);
-const seam = material(0x252f3a, 0.85, 0.1);
 const runeBlue = material(0x61baff, 0.34);
 runeBlue.emissive.setHex(0x228aff);
 runeBlue.emissiveIntensity = 0.7;
@@ -144,14 +143,25 @@ function ironArmor() {
   }
   group.add(slab(0.324, 0.1, 0.108, 0.023, silver, 0, y(0.42), 0.194));
 
-  const helmet = [[-0.29, 0.13], [-0.22, 0.27], [0.22, 0.27], [0.29, 0.13], [0.265, -0.18],
-    [0.18, -0.25], [-0.18, -0.25], [-0.265, -0.18]];
-  group.add(plate(helmet, 0.51, 0.049, silver, 0, y(1.23), 0),
-    slab(0.414, 0.065, 0.027, 0.009, seam, 0, y(1.261), 0.308),
-    slab(0.45, 0.042, 0.057, 0.012, brightSilver, 0, y(1.327), 0.305),
-    plate([[-0.234, 0.071], [0.234, 0.071], [0.204, -0.087], [0.15, -0.14], [-0.15, -0.14], [-0.204, -0.087]],
-      0.05, 0.017, darkSilver, 0, y(1.137), 0.307),
-    slab(0.065, 0.095, 0.42, 0.021, brightSilver, 0, y(1.49), -0.018));
+  return group;
+}
+
+function ironHelmet() {
+  const group = new THREE.Group();
+  const shellBand = (profile, mat, opening = 0) => mesh(new THREE.LatheGeometry(
+    profile.map(([radius, h]) => new THREE.Vector2(radius, h)), 28, opening / 2, Math.PI * 2 - opening),
+  mat, 0, 0, 0);
+  // 眉線和臉頰在十字開口處留空，直接露出頭部模型。
+  const vertical = 0.54, horizontal = 1.98;
+  group.add(
+    shellBand([[0.222, -0.224], [0.268, -0.195]], darkSilver),
+    shellBand([[0.268, -0.195], [0.302, -0.141], [0.319, -0.049]], silver, vertical),
+    shellBand([[0.319, -0.049], [0.326, 0.096]], silver, horizontal),
+    shellBand([[0.326, 0.096], [0.322, 0.117]], brightSilver, vertical),
+    shellBand([[0.322, 0.117], [0.309, 0.177]], silver, vertical),
+    shellBand([[0.309, 0.177], [0.254, 0.26], [0.168, 0.309], [0.07, 0.327], [0, 0.329]], silver),
+    slab(0.035, 0.028, 0.174, 0.012, brightSilver, 0, 0.321, -0.028),
+  );
   return group;
 }
 
@@ -180,27 +190,56 @@ export function makeBossPreview(id) {
     return char;
   }
   ironParts ??= {
-    armor: ironArmor(), fist: ironGauntlet(),
+    armor: ironArmor(), helmet: ironHelmet(), fist: ironGauntlet(),
     boot: slab(0.145, 0.075, 0.167, 0.021, silver, 0, 0.004, 0.041),
   };
   const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
-  const { inner, hands, boots } = char.userData;
-  inner.traverse((part) => { if (part.userData.hair) part.visible = false; });
+  const { inner, head, hands, boots } = char.userData;
+  char.scale.set(1.34, 1.25, 1.29);
+  head.scale.set(1 / char.scale.x, 1 / char.scale.y, 1 / char.scale.z);
+  head.position.y -= 0.08;
+  for (const part of head.children) if (part.userData.hair) part.visible = false;
+  head.add(ironParts.helmet.clone());
   inner.add(ironParts.armor.clone());
   hands.r.add(ironParts.fist.clone());
   hands.l.add(ironParts.fist.clone());
   for (const boot of boots) boot.add(ironParts.boot.clone());
-  char.scale.set(1.34, 1.25, 1.29);
   return char;
 }
 
 export function poseIronFists(char, st) {
-  const { r, l } = char.userData.hands;
+  const { hands, gait } = char.userData;
+  if (st.moving) {
+    const stride = Math.cos(gait.phase);
+    const run = st.running;
+    for (const [key, side] of [['r', 1], ['l', -1]]) {
+      const swing = -side * stride;
+      hands[key].position.set(side * 0.433, y((run ? 0.62 : 0.54) + 0.045 * swing),
+        0.035 + swing * (run ? 0.255 : 0.157));
+      hands[key].rotation.set(-0.1 - swing * (run ? 0.58 : 0.36), -side * 0.11, side * -0.15);
+    }
+    return;
+  }
+  const { r, l } = hands;
   const bob = Math.sin(st.time * 3) * 0.016;
   r.position.set(0.365, y(0.77) + bob, 0.25);
   r.rotation.set(-0.18, -0.22, -0.12);
   if (st.cast == null) {
     l.position.set(-0.36, y(0.83) - bob, 0.28);
     l.rotation.set(-0.23, 0.22, 0.11);
+  }
+  const motion = st.attackMotion;
+  if (motion) {
+    for (const side of ['l', 'r']) {
+      const hand = hands[side];
+      const [x, y, z] = motion[side];
+      const [pitch, yaw, roll] = motion[`${side}Turn`];
+      hand.position.x += x;
+      hand.position.y += y;
+      hand.position.z += z;
+      hand.rotation.x += pitch;
+      hand.rotation.y += yaw;
+      hand.rotation.z += roll;
+    }
   }
 }

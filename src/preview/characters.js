@@ -9,6 +9,7 @@ import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, mak
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossPreview, poseIronFists } from './bosses.js';
+import { IRON_FIST_ATTACKS, ironFistMotionAt } from './ironFistMotion.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -370,13 +371,16 @@ function syncMeleeControls() {
   meleeWeaponIds = ui.action === 'attack'
     ? [...new Set(actors.filter((a) => a.attackShapes.length).map((a) => a.weaponId))]
     : [];
-  $('melee-actions').hidden = !meleeWeaponIds.length;
   const select = $('melee-step');
   const previous = select.value;
   const individual = meleeWeaponIds.flatMap((id) => ITEMS[id].weapon.combo.map((attack, index) => {
     const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
     return new Option(name, `${id}:${index}`);
   }));
+  if (ui.action === 'attack' && ui.mode === 'boss') {
+    individual.push(...IRON_FIST_ATTACKS.map(({ name }, index) => new Option(name, `ironFist:${index}`)));
+  }
+  $('melee-actions').hidden = !individual.length;
   select.replaceChildren(new Option('完整播放', ''), ...individual);
   if (individual.some((option) => option.value === previous)) select.value = previous;
   meleeTime = 0;
@@ -428,6 +432,9 @@ function frame(now) {
       attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
     }
   }
+  const ironMotion = ui.action === 'attack' && ui.mode === 'boss' && (!selectedWeapon || selectedWeapon === 'ironFist')
+    ? ironFistMotionAt(ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1)
+    : null;
   for (const a of actors) {
     const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
@@ -436,6 +443,7 @@ function frame(now) {
     const st = ui.action === 'attack' && a.attackShapes.length
       ? { time: t, moving: 0, attackMotion: attack?.motion }
       : stateFor(a, t, dt);
+    if (a.boss === 'ironFist') st.attackMotion = ironMotion;
     const moveSpeed = st.moving * (st.running ? 4.4 : 3);
     const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
     // 翻滾：0.45 秒往前翻一圈

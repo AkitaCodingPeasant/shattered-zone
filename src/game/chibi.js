@@ -106,16 +106,19 @@ export function makeChibi(opts = {}) {
   const torso = part(geo('torso', () => new THREE.CapsuleGeometry(0.27, 0.28, 6, 14)), tunic, 0, TORSO_Y);
   torso.scale.set(...BODY_SCALE);
   // 大頭、眼睛、頭髮
-  const head = part(sphere(HEAD_R, 20, 14), skin, 0, HEAD_Y);
+  const head = new THREE.Group();
+  head.position.y = HEAD_Y;
+  const face = part(sphere(HEAD_R, 20, 14), skin);
   const eyeM = mat('eye', 0x1a1412, { r: 0.4 });
   const eyes = [-1, 1].map((s) => {
-    const e = part(sphere(0.034, 8, 6), eyeM, s * 0.1, HEAD_Y + 0.01, 0.278);
+    const e = part(sphere(0.034, 8, 6), eyeM, s * 0.1, 0.01, 0.278);
     e.scale.set(1, 1.35, 0.55);
     return e;
   });
-  const hair = part(sphere(0.313, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), mat(`hair${hairHex}`, hairHex, { r: 0.9 }), 0, HEAD_Y + 0.01, -0.015, -0.42);
+  const hair = part(sphere(0.313, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), mat(`hair${hairHex}`, hairHex, { r: 0.9 }), 0, 0.01, -0.015, -0.42);
   hair.userData.hair = true;
-  inner.add(torso, head, ...eyes, hair);
+  head.add(face, ...eyes, hair);
+  inner.add(torso, head);
 
   // 靴子
   const bootM = mat('boot', C.boot, { r: 0.85 });
@@ -144,7 +147,7 @@ export function makeChibi(opts = {}) {
   hands.l.add(ramrod);
 
   root.userData = {
-    chibi: true, inner, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
+    chibi: true, inner, head, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
   };
