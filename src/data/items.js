@@ -279,6 +279,11 @@ export const LOOT = {
     ['musket', 4, 1, 1], ['rifle', 3, 1, 1], ['blunderbuss', 5, 1, 1], ['doublebarrel', 4, 1, 1], ['longbow', 6, 1, 1],
     ['crossbow', 5, 1, 1], ['repeater', 4, 1, 1], ['longsword', 6, 1, 1], ['spear', 6, 1, 1],
     ['flintpistol', 7, 1, 1], ['dagger', 8, 1, 1], ['handxbow', 7, 1, 1],
+    // 變體武器：權重依稀有度（1 級 6、2 級 4、3 級 3、4 級 1）
+    ['skinner', 6, 1, 1], ['saber', 4, 1, 1], ['boarspear', 4, 1, 1], ['stiletto', 4, 1, 1], ['carbine', 4, 1, 1],
+    ['sawnoff', 4, 1, 1], ['twinpistol', 4, 1, 1], ['recurve', 4, 1, 1], ['twinhandxbow', 4, 1, 1],
+    ['greatsword', 3, 1, 1], ['poleaxe', 3, 1, 1], ['boatgun', 3, 1, 1], ['warbow', 3, 1, 1],
+    ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
     ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
   ] },
   safe: { rolls: [1, 3], entries: [

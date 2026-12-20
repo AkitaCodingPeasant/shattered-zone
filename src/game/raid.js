@@ -198,7 +198,7 @@ export class Raid {
     }
     for (const { cell, level, name, yaw } of map.testSentries) {
       const pos = this.world.cellCenter(...cell, level * LEVEL_H);
-      const profile = { ...ENEMY_TYPES.musketeer, name, speed: 0, run: 0, mods: [0, 0] };
+      const profile = { ...ENEMY_TYPES.musketeer, name, speed: 0, run: 0, mods: [0, 0], weapon: 'musket' };
       const enemy = new Enemy(this, 'musketeer', pos, 'witch', profile);
       enemy.yaw = yaw;
       this.enemies.push(enemy);

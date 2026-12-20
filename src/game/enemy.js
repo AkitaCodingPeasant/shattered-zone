@@ -14,6 +14,8 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
 
 /**
  * 敵人種類
+ *  weapons：武器池 [[武器 id, 權重], ...]，生成時依權重抽一把（同一類武器，AI 不用變；4 級只有衛兵隊長會拿）。
+ *           指定 weapon（Boss、傭兵、試玩場哨兵）時優先用 weapon
  *  windupMul：近戰前搖倍率（比玩家慢，留反應時間）
  *  aimTime：遠程瞄準時間
  *  band：遠程敵人偏好的交戰距離 [近, 遠]
@@ -36,28 +38,31 @@ const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
 
 export const ENEMY_TYPES = {
   bandit: {
-    name: '強盜', hp: 60, speed: 3.3, run: 5.0, weapon: 'dagger', skill: 'dash',
+    name: '強盜', hp: 60, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]], skill: 'dash',
     dmgMul: 0.8, view: 20, fov: Math.PI * 0.65, reaction: 0.6, windupMul: 2.2, attackGap: [0.5, 1.0],
     loot: 'bandit', mods: [0, 1],
   },
   swordsman: {
-    name: '傭兵劍士', hp: 110, speed: 3.0, run: 4.4, weapon: 'longsword', skill: 'roll',
+    name: '傭兵劍士', hp: 110, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]], skill: 'roll',
     dmgMul: 0.55, view: 22, fov: Math.PI * 0.65, reaction: 0.55, windupMul: 2.0, attackGap: [0.6, 1.2], dodge: 0.35,
     loot: 'merc', mods: [1, 2],
   },
   musketeer: {
-    name: '火槍手', hp: 70, speed: 2.8, run: 4.0, weapon: 'musket',
+    name: '火槍手', hp: 70, speed: 2.8, run: 4.0, weapons: [['musket', 6], ['carbine', 3], ['rifle', 1.5]],
     dmgMul: 0.45, view: 28, fov: Math.PI * 0.6, reaction: 0.6, aimErr: 0.02, aimTime: 1.0, band: [10, 24],
     loot: 'merc', mods: [1, 2], crit: 0.2, ap: 0.25,
   },
   crossbowman: {
-    name: '弩手', hp: 70, speed: 3.0, run: 4.4, weapon: 'crossbow',
+    name: '弩手', hp: 70, speed: 3.0, run: 4.4, weapons: [['crossbow', 6], ['repeater', 1.5]],
     dmgMul: 0.65, view: 26, fov: Math.PI * 0.6, reaction: 0.55, aimErr: 0.03, aimTime: 0.6, band: [8, 20],
     loot: 'merc', mods: [1, 2], crit: 0.15, ap: 0.25,
   },
   captain: {
-    name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2, weapon: 'spear', skill: 'roll',
+    name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2, skill: 'roll',
+    // 長柄武器為主；約 1 成拿 4 級遠程武器（aimErr、aimTime、band、crit 給遠程用）
+    weapons: [['spear', 5], ['poleaxe', 3], ['boarspear', 2], ['deerrifle', 0.3], ['lightrifle', 0.3], ['heavyxbow', 0.3], ['duelpistol', 0.3]],
     dmgMul: 0.6, view: 24, fov: Math.PI * 0.7, reaction: 0.4, windupMul: 1.7, attackGap: [0.5, 1.0], dodge: 0.2, poise: 0.5,
+    aimErr: 0.02, aimTime: 0.8, band: [10, 24], crit: 0.15,
     loot: 'captain', mods: 'all',
   },
 };
@@ -151,7 +156,7 @@ export class Enemy {
     this.staggerT = 0;
     this.kbX = this.kbZ = 0;
 
-    const weaponId = this.t.weapon;
+    const weaponId = this.t.weapon ?? (this.t.weapons ? pickW(this.t.weapons) : null);
     const weakWeapon = faction === 'wanderer' && weaponId ? SCAVENGER_WEAPON[ITEMS[weaponId].weapon.kind] : null;
     this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods)) : null;
     // 穿甲彈：這一類裡穿甲最高的

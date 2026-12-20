@@ -1,4 +1,4 @@
-import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem } from './items.js';
+import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem, rarityOf } from './items.js';
 import { armorIndex } from './armor.js';
 import { pick } from '../core/util.js';
 
@@ -7,6 +7,13 @@ const LIGHT_LIMIT = 0.25;
 const FULL_LIMIT = 0.75;
 export const MERCENARY_REACTION = 0.6;
 export const MERCENARY_FIRST_AIM = 0.5;
+// 武器依稀有度加權抽：4 級約 5%
+const RARITY_WEIGHT = { 1: 5, 2: 4, 3: 3, 4: 1.5 };
+function pickWeapon(ids) {
+  let r = Math.random() * ids.reduce((s, id) => s + RARITY_WEIGHT[rarityOf(ITEMS[id])], 0);
+  for (const id of ids) { r -= RARITY_WEIGHT[rarityOf(ITEMS[id])]; if (r <= 0) return id; }
+  return ids[ids.length - 1];
+}
 
 const ordinary = (id) => !ITEMS[id].boss;
 const weapons = WEAPON_IDS.filter(ordinary);
@@ -20,8 +27,8 @@ export function rollMercenaryLoadout() {
   const tier = roll < LIGHT_LIMIT ? 'light' : roll < FULL_LIMIT ? 'regular' : 'full';
   const light = tier === 'light';
   const full = tier === 'full';
-  const weapon = pick(light ? sidearms : weapons);
-  const spare = full ? pick(sidearms.filter((id) => id !== weapon)) : null;
+  const weapon = pickWeapon(light ? sidearms : weapons);
+  const spare = full ? pickWeapon(sidearms.filter((id) => id !== weapon)) : null;
   const packId = pick(light ? [null, 'bag_pouch'] : packs);
   const ammoGroup = ITEMS[weapon].weapon.ammo;
   const ammo = ammoGroup && (full ? pick(AMMO_GROUPS[ammoGroup]) : ammoGroup);
