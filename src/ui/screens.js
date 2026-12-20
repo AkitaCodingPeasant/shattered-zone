@@ -3,6 +3,7 @@ import { ITEMS, makeItem, itemValue, packOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RU
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, SELL_OFF } from '../data/traders.js';
 import { STASH_W } from '../config.js';
+import { portraitURL } from '../data/portraits.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { MAPS } from '../data/maps/index.js';
 import { Grid, Carry, packGrid } from '../core/grid.js';
@@ -49,7 +50,12 @@ export class StashScreen {
     const root = $('stash');
     root.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab]');
-      if (t) { this.tab = t.dataset.tab; this.render(); return; }
+      if (t) {
+        if (this.tab !== t.dataset.tab) $('trader-portrait').dataset.trader = ''; // 重新拜訪：換一句寒暄
+        this.tab = t.dataset.tab;
+        this.render();
+        return;
+      }
       const sd = e.target.closest('[data-side]');
       if (sd) { this.side = sd.dataset.side; this.render(); }
     });
@@ -512,6 +518,17 @@ export class StashScreen {
     if (!t) { $('shop-grid').innerHTML = ''; return; }
     $('trader-name').textContent = t.name;
     $('trader-desc').textContent = t.desc;
+    const img = $('trader-portrait');
+    const url = portraitURL('traders', t.id);
+    if (img.dataset.trader !== t.id) {
+      img.dataset.trader = t.id;
+      img.src = url || '';
+      img.hidden = !url;
+      // 每次拜訪（切到這個商人）說一句寒暄
+      const lines = t.greetings || [];
+      $('trader-say').textContent = lines.length ? lines[Math.floor(Math.random() * lines.length)] : '';
+      $('trader-say').hidden = !lines.length;
+    }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)) });
     const loot = c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot').reduce((sum, it) => sum + sellValue(t.id, it), 0);
     $('btn-sell-loot').textContent = `出售倉庫裡全部雜物 $${fmt(loot)}`;

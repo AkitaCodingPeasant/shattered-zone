@@ -92,6 +92,7 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 | 掉落 | `items.js` 的 `LOOT` |
 | 商人（貨架、買賣價格） | `traders.js`：物品依類別自動歸到 `homeTrader()` 的商人，新物品不用另外上架 |
 | 地圖 | 用 `/editor.html`；地圖清單在 `data/maps/index.js` |
+| 人物立繪 | 圖片放 `src/assets/portraits/<種類>/<id>.png`（商人：`traders/<商人 id>.png`，`_default.png` 是預設圖），用 `data/portraits.js` 的 `portraitURL()` 取，不要另外寫路徑 |
 
 舊存檔要拿到新物品時，在 `core/save.js` 的 `loadSave()` 加一次性的遷移旗標（參考 `gotRunesV2`）。倉庫的「補齊軍械庫」會自動補上所有武器、符文、配件、盔甲（Demo 用）。
 

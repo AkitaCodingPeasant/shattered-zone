@@ -291,7 +291,15 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
 #stash:not(.trading) .trade-only, #stash.trading .stash-only { display: none !important; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
-#sec-trader { width: min-content; } /* 寬度跟著貨架格子，說明文字自動換行 */
+#sec-trader { width: min-content; }
+/* 商人立繪與寒暄 */
+.trader-head { display: flex; gap: 14px; align-items: flex-end; margin-bottom: 8px; }
+#trader-portrait { width: 150px; height: 170px; object-fit: cover; object-position: 50% 8%; flex-shrink: 0;
+  border: 1px solid #5a5040; border-radius: 6px; background: radial-gradient(ellipse at 50% 30%, #3a3226 0%, #171b17 75%); }
+.trader-info { min-width: 0; flex: 1; }
+.trader-info h3 { margin: 0 0 4px !important; font-size: 18px !important; color: #e8c470; }
+.trader-say { position: relative; margin-top: 8px; padding: 8px 12px; background: #20261f; border: 1px solid #3a3528; border-radius: 6px; line-height: 1.5; color: #e8e2d0; }
+.trader-say::before { content: ''; position: absolute; left: -7px; bottom: 14px; border: 6px solid transparent; border-right-color: #3a3528; border-left: 0; } /* 寬度跟著貨架格子，說明文字自動換行 */
 #shop-grid.drop-hover { outline: 2px dashed #8fdf7a; outline-offset: 2px; }
 #shop-grid .badge { color: #e8d48a; }
 #trader-desc { margin: -4px 0 8px; }
