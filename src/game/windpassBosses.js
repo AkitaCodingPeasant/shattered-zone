@@ -1,11 +1,12 @@
 import { CELL, PLAYER } from '../config.js';
 import { armorMove } from '../data/armor.js';
 import {
-  WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_PREFERRED_DISTANCE,
+  WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
   FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { findHunterRoute, horizontalDistance, hunterPathIsSafe } from './hunterRoutes.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
 import { meleeMotion } from './meleeMotion.js';
 
@@ -20,9 +21,6 @@ const LEON = {
   hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
   armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
-const RELOAD_DIRECTIONS = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8);
-const horizontalDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-
 export class Hunter extends Enemy {
   constructor(raid, pos, site) {
     super(raid, 'hunter', pos, 'witch', HUNTER);
@@ -30,14 +28,16 @@ export class Hunter extends Enemy {
     this.isBoss = true;
     this.perceiveT = 0;
     this.weapon.ammoId = 'ball_ap';
-    this.weapon.def = { ...this.weapon.def, range: HUNTER_SHOT.range };
+    this.weapon.def = { ...this.weapon.def, range: HUNTER_SHOT.range, reload: HUNTER_TIMING.reload };
     this.sniperShot = { ...this.weapon.shot, ...HUNTER_SHOT };
-    this.positions = [this.home, raid.world.cellCenter(...site.retreat)];
-    this.positionIndex = 0;
+    this.patrolPoints = (site.patrol ?? [site.boss]).map((cell) => raid.world.cellCenter(...cell));
+    this.patrolIndex = 0;
     this.buttstroke = null;
     this.buttstrokeUsed = false;
-    this.reloadDestinationFrom = null;
-    this.nextReloadRouteAt = 0;
+    this.reloadMoveUntil = -Infinity;
+    this.nextRouteAt = 0;
+    this.stalledT = 0;
+    this.blockedGoal = null;
     this.buttstrokeWarning = makeMeleeShape(HUNTER_BUTTSTROKE, 0xff2020, 0.3);
     this.buttstrokeWarning.visible = false;
     this.mesh.add(this.buttstrokeWarning);
@@ -46,7 +46,7 @@ export class Hunter extends Enemy {
   }
 
   makeModel() { return makeBossModel('hunter'); }
-  doPatrol() {}
+  doPatrol(dt) { this.moveOnPatrolRoute(dt); }
   hear() {}
   attackWarn() { return 0; }
 
@@ -98,14 +98,16 @@ export class Hunter extends Enemy {
       if (target && this.aimT < lockAt) this.trackShot(Math.min(1, (lockAt - this.aimT) / dt));
       this.aimT += dt;
       if (this.aimT >= this.aimDuration) {
+        const afterShot = Math.min(dt, this.aimT - this.aimDuration);
         const muzzle = muzzleOf(this.pos, this.yaw);
         this.weapon.fire();
         this.recoilAnim = 1;
         this.raid.fireHitscan(this, false, muzzle, this.yaw, 0, this.sniperShot, 1, null, this.shotSlope);
         this.aimT = null;
         this.weapon.startReload();
-        this.nextReloadRouteAt = this.raid.elapsed;
-        this.moveWhileReloading(dt);
+        this.reloadMoveUntil = this.raid.elapsed - afterShot + HUNTER_TIMING.reposition;
+        this.nextRouteAt = this.raid.elapsed;
+        this.moveWhileReloading(afterShot);
       }
       return;
     }
@@ -115,7 +117,6 @@ export class Hunter extends Enemy {
         this.path = [];
         this.trackShot();
         this.aimT = 0;
-        this.relocating = false;
         return;
       }
       if (!this.buttstrokeUsed && horizontalDistance(this.pos, target.pos) <= HUNTER_BUTTSTROKE.range + 0.3) {
@@ -129,68 +130,58 @@ export class Hunter extends Enemy {
       this.moveWhileReloading(dt);
       return;
     }
-    if (!target && !this.relocating && this.lostT >= HUNTER_TIMING.relocateAfterLost) this.relocate();
-    if (this.relocating && this.chase(dt, this.positions[this.positionIndex], this.t.run)) {
-      this.relocating = false;
-      this.lostT = 0;
-      if (!target) {
-        this.yaw = this.yawTo(this.lastKnown);
-        this.state = 'patrol';
-      }
+    if (!target && this.lostT >= HUNTER_TIMING.relocateAfterLost) {
+      this.path = [];
+      this.state = 'patrol';
+      this.moveOnPatrolRoute(dt);
     }
   }
 
   moveWhileReloading(dt) {
-    // 只在開火冷卻期間跑位，之後原地裝完剩下的彈。
-    if (this.weapon.cool <= 0) {
+    const remaining = this.reloadMoveUntil - (this.raid.elapsed - dt);
+    if (remaining <= 0) {
       this.path = [];
       return;
     }
-    const threat = this.lastKnown;
-    const targetMoved = !this.reloadDestinationFrom || horizontalDistance(threat, this.reloadDestinationFrom) >= 2 * CELL;
-    if ((!this.path.length || targetMoved) && this.raid.elapsed >= this.nextReloadRouteAt) {
-      this.path = this.findReloadRoute(threat);
-      this.reloadDestinationFrom = threat.clone();
-      this.nextReloadRouteAt = this.raid.elapsed + 0.2;
-    }
-    if (this.path.length) {
-      this.face(this.yawTo(this.path[0]), dt, 7);
-      this.followPath(dt, this.t.run);
-    }
+    this.moveOnPatrolRoute(Math.min(dt, remaining), remaining);
   }
 
-  findReloadRoute(threat) {
-    const world = this.raid.world;
-    const yaw = this.yawTo(threat);
-    const options = [];
-    for (const reach of [this.t.run, this.t.run / 2]) {
-      for (const angle of RELOAD_DIRECTIONS) {
-        const x = this.pos.x + Math.sin(yaw + angle) * reach;
-        const z = this.pos.z + Math.cos(yaw + angle) * reach;
-        const [cx, cz] = world.toCell(x, z);
-        if (world.isSolid(cx, cz)) continue;
-        const goal = world.cellCenter(cx, cz);
-        const error = Math.abs(horizontalDistance(goal, threat) - HUNTER_PREFERRED_DISTANCE);
-        options.push({ goal, score: error - reach * 0.15 });
+  moveOnPatrolRoute(dt, remainingRun = null) {
+    let goal = this.patrolPoints[this.patrolIndex];
+    if (horizontalDistance(this.pos, goal) < CELL * 0.35) {
+      this.patrolIndex = (this.patrolIndex + 1) % this.patrolPoints.length;
+      goal = this.patrolPoints[this.patrolIndex];
+      this.path = [];
+    }
+    const threats = this.raid.actors.filter((actor) => this.hostileTo(actor)).map((actor) => actor.pos);
+    const nearby = threats.some((pos) => horizontalDistance(this.pos, pos) <= HUNTER_AVOID_DISTANCE);
+    const speed = remainingRun !== null || nearby ? this.t.run : this.t.speed;
+    if (this.path.length && !hunterPathIsSafe(this.pos, this.path, threats)) this.path = [];
+    if (!this.path.length && this.raid.elapsed >= this.nextRouteAt) {
+      this.path = findHunterRoute(this.raid.world, this.pos, goal, threats, {
+        radius: this.radius, budget: speed * (remainingRun ?? HUNTER_TIMING.reposition),
+        repositioning: remainingRun !== null, blockedGoal: this.blockedGoal,
+      });
+      this.nextRouteAt = this.raid.elapsed + 0.2;
+    }
+    if (!this.path.length || dt <= 0) return;
+    const previousX = this.pos.x, previousZ = this.pos.z;
+    const step = this.path[0];
+    if (this.state === 'combat' && this.sees) this.face(this.yawTo(step), dt, 7);
+    this.followPath(dt, speed);
+    const walked = Math.hypot(this.pos.x - previousX, this.pos.z - previousZ);
+    if (this.path[0] !== step || walked >= speed * dt * 0.25) {
+      this.stalledT = 0;
+      this.blockedGoal = null;
+    } else {
+      this.stalledT += dt;
+      if (this.stalledT >= 0.2) {
+        this.blockedGoal = this.path.at(-1);
+        this.path = [];
+        this.stalledT = 0;
+        this.nextRouteAt = this.raid.elapsed;
       }
     }
-    options.sort((a, b) => a.score - b.score);
-    for (const { goal } of options) {
-      if (world.clearPath(this.pos, goal, this.radius)) return [goal];
-    }
-    // 直路被擋住時沿可通行路線繞開，下一次追蹤再修正距離。
-    for (const { goal } of options.slice(0, 4)) {
-      const path = world.findPath(this.pos, goal, this.radius);
-      if (path?.length) return path;
-    }
-    return [];
-  }
-
-  relocate() {
-    this.positionIndex = 1 - this.positionIndex;
-    this.relocating = true;
-    this.path = [];
-    this.repathT = 0;
   }
 
   advanceButtstroke(dt) {
@@ -203,7 +194,7 @@ export class Hunter extends Enemy {
     if (this.buttstroke >= step.windup + step.recover) {
       this.buttstroke = null;
       this.path = [];
-      this.nextReloadRouteAt = this.raid.elapsed;
+      this.nextRouteAt = this.raid.elapsed;
     }
   }
 

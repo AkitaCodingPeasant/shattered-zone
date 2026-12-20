@@ -1,4 +1,4 @@
-// simulationOnly 只在模擬生成。retreat 是杭特備用射位，members 是必定出戰的小隊成員。
+// simulationOnly 只在模擬生成。patrol 是杭特循環巡路的射位，members 是必定出戰的小隊成員。
 export const IRON_FIST_SPAWNS = [
   {
     id: 'east-homes', name: '東區住宅', map: 'harbor', boss: [326, 165], player: [315, 166],
@@ -43,7 +43,8 @@ const JOSH_SPAWNS = [
 
 const HUNTER_SPAWNS = [{
   id: 'west-fields', name: '城外田園', map: 'harbor', simulationOnly: true,
-  boss: [92, 112], player: [24, 159], retreat: [96, 108], enemies: [],
+  boss: [92, 112], player: [24, 159], enemies: [],
+  patrol: [[92, 112], [91, 117], [86, 112], [86, 104], [89, 100], [92, 104]],
 }];
 
 const LEON_SPAWNS = [{
