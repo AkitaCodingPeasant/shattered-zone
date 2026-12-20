@@ -1,6 +1,6 @@
 ﻿/**
  * 地圖：每張地圖在 maps/<id>/（清單在 maps/index.js）。
- * 地形來自 layout.txt（配置）與 height.txt（高度），格式說明見 terrain.js；物件在 objects.js。
+ * 地形來自 layout.txt（配置）與 height.txt（高度），格式說明見 terrain.js。物件在 objects.js，選用的樓板與接點在 surfaces.js。
  * 座標 (x, y) 的 y 對應世界 Z。每格 1 公尺，北方為地圖上方。
  */
 import { parseTerrain, updatePassability, TERRAIN } from './terrain.js';
@@ -14,13 +14,16 @@ export { MAPS, mapInfo, DEFAULT_MAP } from './maps/index.js';
 const LAYOUTS = import.meta.glob('./maps/*/layout.txt', { query: '?raw', import: 'default', eager: true });
 const HEIGHTS = import.meta.glob('./maps/*/height.txt', { query: '?raw', import: 'default', eager: true });
 const OBJECTS = import.meta.glob('./maps/*/objects.js', { eager: true });
+const SURFACES = import.meta.glob('./maps/*/surfaces.js', { eager: true });
 
 /** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、PROPS） */
 export function mapObjects(id) {
   const o = OBJECTS[`./maps/${id}/objects.js`] || {};
+  const s = SURFACES[`./maps/${id}/surfaces.js`] || {};
   return {
     DISTRICTS: o.DISTRICTS || [], PLAYER_SPAWNS: o.PLAYER_SPAWNS || [], EXTRACTS: o.EXTRACTS || [],
     CRATES: o.CRATES || [], ENEMY_SPAWNS: o.ENEMY_SPAWNS || [], PROPS: o.PROPS || [],
+    PLATFORMS: s.PLATFORMS || [], FLOOR_LINKS: s.FLOOR_LINKS || [], TEST_SENTRIES: o.TEST_SENTRIES || [],
   };
 }
 
@@ -32,6 +35,7 @@ export function assembleMap(layoutText, heightText, objs, info = {}) {
   return {
     ...t, crates, props, districts: objs.DISTRICTS,
     playerSpawns: objs.PLAYER_SPAWNS, extracts: objs.EXTRACTS, enemySpawns: objs.ENEMY_SPAWNS,
+    platforms: objs.PLATFORMS, floorLinks: objs.FLOOR_LINKS, testSentries: objs.TEST_SENTRIES,
     outside: info.outside || 'none',
   };
 }

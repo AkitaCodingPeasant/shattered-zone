@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
+import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
 import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, SIGHT_LEVELS, TERRAIN, WALL_TYPE } from '../data/terrain.js';
 
 const DIRS = [
@@ -59,6 +60,8 @@ export class World {
     this.H = map.H;
     this.solid = map.solid;
     this.opaque = map.opaque;
+    this.decks = platformDecks(map.platforms, map.floorLinks);
+    this.deckMeshes = [];
     const N = this.W * this.H;
     // A* 暫存：用版本號標記「這次搜尋寫過的格子」，不必每次清空整張表
     this._g = new Float32Array(N);
@@ -90,6 +93,35 @@ export class World {
     if (!this.inBounds(cx, cz)) return 0;
     return surfaceLevel(this.map, cz * this.W + cx, x / CELL - cx, z / CELL - cz) * LEVEL_H;
   }
+  walkHeightAt(x, z, y) {
+    const deck = this.decks.find((d) => atDeckHeight(d, y) && deckContains(d, x, z));
+    return deck ? deck.height : this.heightAt(x, z);
+  }
+
+  deckShotDist(x, y, z, dx, dy, dz, limit) {
+    return deckRayDistance(this.decks, x, y, z, dx, dy, dz, limit);
+  }
+
+  /** 以兩端胸口之間的線段檢查實心樓板。 */
+  floorBlocks(from, to) {
+    return this.decks.length > 0 && this.deckShotDist(
+      from.x, from.y + 1, from.z, to.x - from.x, to.y - from.y, to.z - from.z, 1,
+    ) < 1 - 1e-6;
+  }
+
+  updatePlatformCutaway(pos) {
+    for (const mesh of this.deckMeshes) {
+      const faded = pos.y + 1 < mesh.deck.height - mesh.deck.thickness && deckContains(mesh.deck, pos.x, pos.z, 1.5);
+      if (mesh.faded === faded) continue;
+      mesh.faded = faded;
+      for (const material of mesh.materials) {
+        material.transparent = faded;
+        material.opacity = faded ? 0.2 : 1;
+        material.depthWrite = !faded;
+        material.needsUpdate = true;
+      }
+    }
+  }
   cellHeight(cx, cz) {
     if (!this.inBounds(cx, cz)) return 0;
     const i = cz * this.W + cx;
@@ -101,17 +133,27 @@ export class World {
   /** 移動並與實心格、崖邊做圓形碰撞；y 會貼齊地面 */
   move(pos, dx, dz, r, stopOnBlock = false) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / MAX_STEP));
+    const sx = dx / n, sz = dz / n;
     let blocked = false;
     for (let k = 0; k < n; k++) {
-      const ref = this.cellIndex(pos.x, pos.z);
-      pos.x += dx / n;
-      pos.z += dz / n;
-      const first = this.collide(pos, r, ref);
-      const second = this.collide(pos, r, ref);
-      blocked ||= first || second;
+      const deck = this.decks.find((d) => atDeckHeight(d, pos.y) && (
+        deckContains(d, pos.x, pos.z) || deckContains(d, pos.x + sx, pos.z + sz, r + 0.005)
+      ));
+      if (deck) {
+        const stepBlocked = stepOnDeck(this, deck, pos, sx, sz, r);
+        blocked ||= stepBlocked;
+      } else {
+        const ref = this.cellIndex(pos.x, pos.z);
+        pos.x += sx;
+        pos.z += sz;
+        const first = this.collide(pos, r, ref);
+        const second = this.collide(pos, r, ref);
+        blocked ||= first || second;
+        if (this.decks.length) pos.y = this.heightAt(pos.x, pos.z);
+      }
       if (stopOnBlock && blocked) break;
     }
-    pos.y = this.heightAt(pos.x, pos.z);
+    if (!this.decks.length) pos.y = this.heightAt(pos.x, pos.z);
     return blocked;
   }
 
@@ -361,8 +403,9 @@ export class World {
     return this.coverDist(ax, az, dx / d, dz / d, d) < d;
   }
 
-  hasLOS(ax, az, bx, bz, ha = 0) {
+  hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
     const dx = bx - ax, dz = bz - az;
+    if (this.decks.length && this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz })) return false;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return true;
     return this.rayDist(ax, az, dx / d, dz / d, d, ha) >= d - 1e-3;
@@ -427,7 +470,7 @@ export class World {
    */
   aimRay(ray, out, lift = 1, fallbackY = 1) {
     const o = ray.origin, d = ray.direction;
-    const below = (t) => o.y + d.y * t - (this.heightAt(o.x + d.x * t, o.z + d.z * t) + lift);
+    const below = (t) => o.y + d.y * t - (this.walkHeightAt(o.x + d.x * t, o.z + d.z * t, fallbackY - lift) + lift);
     const STEP = 0.4;
     let prev = 0;
     for (let t = STEP; t < 120; t += STEP) {
@@ -529,6 +572,8 @@ export class World {
   }
 
   buildMeshes(scene) {
-    return buildMapArt(scene, this.map);
+    const riverTime = buildMapArt(scene, this.map);
+    this.deckMeshes = buildPlatformMeshes(scene, this.decks);
+    return riverTime;
   }
 }

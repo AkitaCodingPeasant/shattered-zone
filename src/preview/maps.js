@@ -7,6 +7,7 @@ import { MAPS, mapInfo, mapObjects, mapTexts } from '../data/map.js';
 import { QUESTS, objNeed } from '../data/quests.js';
 import { loadSave } from '../core/save.js';
 import { buildMapArt } from '../game/mapArt.js';
+import { buildPlatformMeshes, platformDecks } from '../game/platforms.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet } from '../game/chibi.js';
 import { makeItem } from '../data/items.js';
 
@@ -102,6 +103,7 @@ function assemble(layout, height, objs) {
   return {
     ...t, props, crates, districts: objs.districts || [],
     playerSpawns: objs.playerSpawns || [], extracts: objs.extracts || [], enemySpawns: objs.enemySpawns || [],
+    platforms: objs.platforms, floorLinks: objs.floorLinks,
     labels: objs.labels || [], figures: objs.figures || [], outside: objs.outside || 'none',
   };
 }
@@ -260,6 +262,7 @@ function show(m) {
   scene.add(root);
   map = m;
   riverTime = buildMapArt(root, map);
+  buildPlatformMeshes(root, platformDecks(map.platforms, map.floorLinks));
 
   const crates = new THREE.Group();
   map.crates.forEach((c, k) => {
@@ -609,6 +612,7 @@ function rebuild(recenter = false) {
         m = assemble(fullText.layout, fullText.height, {
           props: OBJ.PROPS, crates: OBJ.CRATES, districts: OBJ.DISTRICTS,
           playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS,
+          platforms: OBJ.PLATFORMS, floorLinks: OBJ.FLOOR_LINKS,
           outside: mapInfo(ui.map).outside,
         });
       } else if (ui.mode === 'parts') m = partsBoard();

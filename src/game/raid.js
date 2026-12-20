@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
+import { LEVEL_H } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
@@ -10,7 +11,7 @@ import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from 
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
 import { Player, SLOT_COUNT } from './player.js';
-import { Enemy } from './enemy.js';
+import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { EnemyFieldActions } from './enemyField.js';
 import { spawnMercenarySquads } from './mercenaries.js';
 import { setIronHelmetVisible } from './bossModels.js';
@@ -148,7 +149,7 @@ export class Raid {
     const bossSite = bossTest?.site;
     const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
     // 撤離點離出生點 120 公尺以上
-    const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > EXTRACT_MIN_TRAVEL);
+    const far = map.extracts.filter((e) => info.testOnly || Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > EXTRACT_MIN_TRAVEL);
     this.extracts = bossTest ? [] : shuffle(far).slice(0, 2).map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
@@ -185,6 +186,14 @@ export class Raid {
         this.enemies.push(e);
         scene.add(e.mesh);
       }
+    }
+    for (const { cell, level, name, yaw } of map.testSentries) {
+      const pos = this.world.cellCenter(...cell, level * LEVEL_H);
+      const profile = { ...ENEMY_TYPES.musketeer, name, speed: 0, run: 0, mods: [0, 0] };
+      const enemy = new Enemy(this, 'musketeer', pos, 'witch', profile);
+      enemy.yaw = yaw;
+      this.enemies.push(enemy);
+      scene.add(enemy.mesh);
     }
     this.bosses = [];
     for (const [id, site] of bossSites) {
@@ -259,6 +268,7 @@ export class Raid {
 
     ui.bind(this);
     ui.message(bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
+    if (info.testOnly) ui.message(info.desc, '#9fc8ff');
   }
 
   // =========================================================
@@ -419,7 +429,7 @@ export class Raid {
         const ang = Math.atan2(dx, dz) + p.recoilH;
         a.x = p.pos.x + Math.sin(ang) * nd;
         a.z = p.pos.z + Math.cos(ang) * nd;
-        a.y = this.world.heightAt(a.x, a.z) + 1;
+        a.y = this.world.walkHeightAt(a.x, a.z, this.player.pos.y) + 1;
         // 準星畫在實際瞄準點：算出相對滑鼠的螢幕偏移
         _s1.copy(a).project(this.camera);
         this.crossOffset.set(((_s1.x + 1) / 2) * innerWidth - input.mouse.x, ((1 - _s1.y) / 2) * innerHeight - input.mouse.y);
@@ -478,7 +488,9 @@ export class Raid {
    */
   updateVisibility() {
     const p = this.player;
+    this.world.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
+      if (this.world.floorBlocks(p.pos, e.pos)) { e.mesh.visible = false; continue; }
       if (e.dead) { e.mesh.visible = true; continue; }
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       // 玩家死亡後、探知範圍內：整隻顯示，不裁切
@@ -500,7 +512,7 @@ export class Raid {
       const dd = Math.hypot(ax, az);
       const range = dd < s.base ? s.base
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
-      if (dd >= range || !w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y)) continue;
+      if (dd >= range || !w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, e.pos.y)) continue;
       // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
       if (o !== 0 && !w.hasLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
       return true;
@@ -512,8 +524,9 @@ export class Raid {
   //  戰鬥
   // =========================================================
   /** 攻擊能命中不同隊的傭兵及不同陣營，包含戰鬥範圍內的第三方。 */
-  targetsFor(attacker) {
-    return this.actors.filter((other) => other.alive && other !== attacker && !sameCombatSide(attacker, other));
+  targetsFor(attacker, from = attacker.pos) {
+    return this.actors.filter((other) => other.alive && other !== attacker &&
+      !sameCombatSide(attacker, other) && !this.world.floorBlocks(from, other.pos));
   }
 
   nearbyMercenary(pos, range) {
@@ -550,6 +563,7 @@ export class Raid {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       const dx = Math.sin(a), dz = Math.cos(a);
       let best = this.world.shotDist(origin.x, origin.z, dx, dz, def.range, shooter.pos.y);
+      best = this.world.deckShotDist(origin.x, origin.y, origin.z, dx, slope, dz, best);
       // 掩體：離射手超過一格的掩體擋子彈；爆擊可以射穿，但穿過去只打得到爆擊的目標
       const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, shooter.pos.x, shooter.pos.z);
       let hit = null, behind = null, behindD = Infinity;
@@ -629,14 +643,15 @@ export class Raid {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const step = Math.min(p.speed * dt, p.range - p.dist);
-      const wallD = this.world.shotDist(p.x, p.z, p.dx, p.dz, step, p.from.y);
+      const terrainD = this.world.shotDist(p.x, p.z, p.dx, p.dz, step, p.from.y);
+      const wallD = this.world.deckShotDist(p.x, p.y, p.z, p.dx, p.slope, p.dz, terrainD);
       // 掩體：離射手超過一格的擋箭；爆擊的箭可以射穿，穿過後只打得到爆擊的目標
       const coverD = this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
       // 玩家的箭有爆擊目標，或場上有烙印目標時，可以穿過掩體（穿過後只打得到爆擊、烙印目標）；敵人的爆擊不能
       const pierce = p.isPlayer && (!!p.crit || this.anyBranded());
       const stopD = pierce ? wallD : Math.min(wallD, coverD);
       let best = stopD, hit = null;
-      for (const t of this.targetsFor(p.shooter)) {
+      for (const t of this.targetsFor(p.shooter, p.from)) {
         if (t.invuln) continue;
         const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
         if (d == null || d >= best) continue;
@@ -668,7 +683,7 @@ export class Raid {
         // 箭被掩體擋下，後面其實有人：那個人知道被攻擊了；玩家射的就提示怎麼射穿
         if (coverD < wallD) {
           let behind = null, bd = p.range - p.dist;
-          for (const t of this.targetsFor(p.shooter)) {
+          for (const t of this.targetsFor(p.shooter, p.from)) {
             const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
             if (d != null && d < bd) { behind = t; bd = d; }
           }
@@ -768,7 +783,7 @@ export class Raid {
   groundImpact(attacker, pos, def) {
     const isPlayer = attacker === this.player;
     let hits = 0;
-    for (const t of this.targetsFor(attacker)) {
+    for (const t of this.targetsFor(attacker, pos)) {
       if (t.invuln || t.airborne) continue;
       const dx = t.pos.x - pos.x, dz = t.pos.z - pos.z;
       const d = Math.hypot(dx, dz);
@@ -1063,6 +1078,10 @@ export class Raid {
    * 回傳 false = 打到但被屏障擋掉（原因記在 this.blockReason）；盔甲結果記在 this.lastHit
    */
   hitTarget(t, dmg, attacker, from = t.pos, o = {}) {
+    if (this.world.floorBlocks(from, t.pos)) {
+      this.blockReason = 'floor';
+      return false;
+    }
     const shield = o.pierce ? null : this.shieldOf(t, from);
     if (shield && (attacker === this.player || shield === 'cover' || !ENEMY_GAP_DAMAGE)) {
       this.blockReason = shield;

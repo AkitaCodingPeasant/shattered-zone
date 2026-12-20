@@ -424,7 +424,7 @@ export class Enemy {
     if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
       if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
     }
-    return this.raid.world.hasLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y);
+    return this.raid.world.hasLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y, o.pos.y);
   }
 
   yawTo(v) { return Math.atan2(v.x - this.pos.x, v.z - this.pos.z); }

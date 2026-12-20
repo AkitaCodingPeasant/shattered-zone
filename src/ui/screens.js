@@ -526,7 +526,7 @@ export class StashScreen {
     if (this.deployMap === id) return;
     this.deployMap = id;
     $('map-frame').src = `/maps.html?embed=1&map=${id}`;
-    $('map-select').innerHTML = MAPS.map((m) => `
+    $('map-select').innerHTML = MAPS.filter((m) => !m.testOnly).map((m) => `
       <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
         <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人${m.mercenaries ? `、另有 ${[...new Set(m.mercenaries)].join('～')} 名傭兵` : ''}）</span>
       </div>`).join('');

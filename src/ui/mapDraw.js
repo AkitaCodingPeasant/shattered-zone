@@ -34,6 +34,12 @@ export function drawMapBase(map, s = 2, { fontSize = 12 } = {}) {
     if (x + 1 < W && Math.abs(map.top[i] - map.top[i + 1]) >= 0.99 && flat(i) && flat(i + 1)) c.fillRect((x + 1) * s - 1, z * s, 1, s);
     if (z + 1 < H && Math.abs(map.top[i] - map.top[i + W]) >= 0.99 && flat(i) && flat(i + W)) c.fillRect(x * s, (z + 1) * s - 1, s, 1);
   }
+  c.setLineDash([2 * s, s]);
+  c.strokeStyle = '#d8b381';
+  for (const platform of map.platforms || []) {
+    for (const [x, z, w, d] of platform.rects) c.strokeRect(x * s, z * s, w * s, d * s);
+  }
+  c.setLineDash([]);
   c.textAlign = 'center';
   c.font = `bold ${fontSize}px system-ui, sans-serif`;
   c.lineWidth = Math.max(3, fontSize / 4);

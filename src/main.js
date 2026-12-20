@@ -40,6 +40,15 @@ const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
   ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y') ? [+testQ.get('x'), +testQ.get('y')] : null }
   : null;
+
+function bridgeTestLoadout() {
+  return {
+    weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
+    armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
+    pockets: [['ball', 20], ['bolt', 20], ['bandage', 3]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
+    skill: 'dash',
+  };
+}
 let raid = null;
 let state = 'menu';
 let paused = false;
@@ -76,7 +85,8 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
-    const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save) : { ...deepClone(save.loadout), skill: save.skill };
+    const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
+      : TEST?.map === 'bridge-test' ? bridgeTestLoadout() : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
