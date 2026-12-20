@@ -91,15 +91,16 @@ export function statsHTML(item, preview = null) {
 /**
  * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
  * sel：選中的槽位序號；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
+ * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
-export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons }) {
+export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod' }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
   const slotCells = slots.map((k, i) => {
     const m = item.mods && item.mods[k];
     return `<div class="mslot ${i === sel ? 'sel' : ''}"><span class="sname">${MOD_SLOTS[k]}${k === 'engrave' ? '（Q）' : ''}</span>`
-      + itemCell(m, 'mod', i, { emptyLabel: '空' }) + '</div>';
+      + itemCell(m, modSrc, i, { emptyLabel: '空' }) + '</div>';
   }).join('');
   const selKey = slots[sel];
   const selMod = selKey && item.mods && item.mods[selKey];

@@ -108,8 +108,6 @@ export class Raid {
     this.near = null;
     this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
     this.revealedItem = null; // 剛揭示的物品（UI 播放出現動畫用）
-    this.detail = null;       // 詳情面板打開的物品
-    this.openPack = null;     // 正在查看內容的背包（不是身上背的那個）
     this.extractT = 0;
     this.extractZone = null;
     this.deathT = null;
@@ -1265,8 +1263,7 @@ export class Raid {
   closeInv() {
     this.invOpen = false;
     this.lootTarget = null;
-    this.detail = null;
-    this.openPack = null;
+    this.ui.fw.closeAll();
     this.ui.closeInv();
     // 清掉空的地面物品
     this.containers = this.containers.filter((c) => {
@@ -1277,19 +1274,21 @@ export class Raid {
 
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
-   * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器 / open 正在查看的背包（容器裡的）
-   *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 詳情面板裡武器的配件槽
-   * 詳情面板打開的物品在 this.detail。
+   * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
+   *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環
+   *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽
    */
   invList(src) {
     const p = this.player;
     const loot = this.lootTarget;
-    switch (src) {
+    const [base, wid] = src.split('.');
+    const win = wid ? this.ui.fw.get(wid) : null;
+    switch (base) {
       case 'pocket': return gridList(p.pockets, { swapFallback: p.bag });
       case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'loot': return loot ? gridList(loot.grid) : null;
-      case 'open': return this.openPack && loot?.grid.has(this.openPack) ? gridList(packGrid(this.openPack)) : null;
+      case 'open': return win && packOf(win.item) && loot?.grid.has(win.item) ? gridList(packGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
         set: (i, it) => {
@@ -1309,7 +1308,7 @@ export class Raid {
         set: (i, it) => p.setArmor(i, it),
         accepts: (it, i) => armorFits(it.id, i),
       };
-      case 'mod': return this.detail && ITEMS[this.detail.id].weapon ? this.modList(this.detail) : null;
+      case 'mod': return win && ITEMS[win.item.id].weapon ? this.modList(win.item) : null;
     }
     return null;
   }
@@ -1317,7 +1316,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'loot', 'open']) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'loot', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, 3);
@@ -1398,14 +1397,9 @@ export class Raid {
     this.ui.renderInv();
   }
 
-  /** 打開詳情面板（武器是改裝面板；背包會列出內容） */
+  /** 打開詳情視窗（武器是改裝面板；容器裡的背包會列出內容） */
   openDetail(item) {
-    const loc = this.locate(item);
-    this.detail = item;
-    // 容器裡的背包：打開查看內容；點背包裡的東西時保留，好回到背包
-    if (packOf(item) && loc?.src === 'loot') this.openPack = item;
-    else if (loc?.src !== 'open') this.openPack = null;
-    this.ui.modSel = 0;
+    this.ui.fw.open(item, { modSel: 0 });
   }
 
   /** 配件快速安裝到出戰武器（優先目前武器的空槽） */
@@ -1458,25 +1452,26 @@ export class Raid {
 
   /**
    * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 快速移動）/ install（改裝面板的候選配件）/ panel（面板按鈕）
+   * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號、panel 的按鈕
    */
-  invAction(kind, src, idx, arg) {
+  invAction(kind, src, idx, arg, win = null) {
     const p = this.player;
     if (!p.alive) return;
-    if (kind === 'panel') { this.panelAction(arg); this.ui.renderInv(); return; }
+    if (kind === 'panel') { if (win) this.panelAction(arg, win); this.ui.renderInv(); return; }
     const list = this.invList(src);
     const it = list && list.get(idx);
 
     if (kind === 'install') {
       // 候選配件：裝進面板選中的槽
-      if (it) moveItem(list, idx, this.invList('mod'), arg);
-    } else if (src === 'mod') {
-      if (kind === 'primary') this.ui.modSel = idx;              // 選槽：列出可用配件
+      if (it && win) moveItem(list, idx, this.invList(`mod.${win.id}`), arg);
+    } else if (src.startsWith('mod.')) {
+      if (kind === 'primary') { const w = this.ui.fw.get(src.slice(4)); if (w) w.modSel = idx; } // 選槽：列出可用配件
       else if (it && !list.readonly) transfer(list, idx, p.bag) || this.ui.message('背包已滿', '#ff8a6a'); // 右鍵：拆回背包
     } else if (!it) {
       return;
     } else if (kind === 'primary') {
       this.openDetail(it);
-    } else if (src === 'loot' || src === 'open') {
+    } else if (src === 'loot' || src.startsWith('open.')) {
       this.giveToPlayer(list, idx);
     } else if (src === 'pocket' || src === 'pack') {
       const cat = ITEMS[it.id].cat;
@@ -1500,11 +1495,10 @@ export class Raid {
   }
 
   /** 詳情面板的按鈕 */
-  panelAction(act) {
+  panelAction(act, win) {
     const p = this.player;
-    const it = this.detail;
-    if (act === 'close' || !it) { this.detail = this.openPack = null; return; }
-    if (act === 'back') { this.detail = this.openPack; return; }
+    const it = win.item;
+    if (act === 'close') { this.ui.fw.close(win); return; }
     const loc = this.locate(it);
     if (!loc) return;
     const list = this.invList(loc.src);
@@ -1527,7 +1521,7 @@ export class Raid {
     const worn = ['weapon', 'armor', 'rune', 'packslot'].includes(loc.src);
     const carried = loc.src === 'pocket' || loc.src === 'pack';
     const away = this.lootTarget ? '放到容器' : '卸到背包';
-    if (loc.src === 'loot' || loc.src === 'open') {
+    if (loc.src === 'loot' || loc.src.startsWith('open.')) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
       btns.push({ act: 'take', label: '拿取' });
     } else if (worn) {
@@ -1540,7 +1534,6 @@ export class Raid {
       if (modSlotOf(it.id) && this.player.modTarget(it.id) >= 0) btns.push({ act: 'install', label: '裝到出戰武器' });
       btns.push({ act: 'drop', label: '丟在地上' });
     }
-    if (this.openPack && it !== this.openPack && loc.src === 'open') btns.push({ act: 'back', label: `回到${ITEMS[this.openPack.id].name}` });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
   }

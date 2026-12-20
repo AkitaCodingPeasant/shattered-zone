@@ -6,12 +6,13 @@ import { itemCell, describeItem, iconHTML } from './itemCell.js';
  * 格子欄位的 HTML（倉庫、口袋、背包、容器）。
  * 先鋪 w×h 個空格（拖放的目標，data-idx = 格子序號），物品再蓋在上面（data-idx = 左上角的格子序號）。
  * opts：
- *   active      要加外框的物品（詳情面板打開的那件）
+ *   active      要加外框的物品（詳情視窗打開的；可以是物品或判斷函式）
  *   revealed    剛揭示的物品（播出現動畫）
  *   searching   正在搜索的物品（顯示進度條）；其他看不到的物品顯示「?」
  */
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
+  const isActive = typeof opts.active === 'function' ? opts.active : (it) => it === opts.active;
   let html = '';
   for (let i = 0; i < w * h; i++) {
     html += `<div class="cell empty gbg" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
@@ -26,7 +27,7 @@ export function gridHTML(grid, src, opts = {}) {
         : `<div class="cell unknown gi" data-src="${src}" data-idx="${idx}" style="${place}"><span>?</span></div>`;
       continue;
     }
-    const cls = [it === opts.active ? 'active' : '', it === opts.revealed ? 'revealed' : ''].join(' ');
+    const cls = [isActive(it) ? 'active' : '', it === opts.revealed ? 'revealed' : ''].join(' ');
     html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls });
   }
   return `<div class="igrid" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;

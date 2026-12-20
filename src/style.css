@@ -134,6 +134,15 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
 
 /* ===== 物品格 ===== */
+/* 捲軸：細的深色軌道、黃銅色滑塊 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #141814; border-left: 1px solid #262b26; }
+::-webkit-scrollbar-thumb { background: #5c5236; border: 2px solid #141814; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #7a6a44; }
+::-webkit-scrollbar-thumb:active { background: #d9a441; }
+::-webkit-scrollbar-corner { background: #141814; }
+::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #5c5236 #141814; } }
 :root { --item-size: 80px; --cs: 54px; } /* --cs：格子欄位一格的大小（間距 2px，與 dragdrop.js 的 GAP 一致） */
 .grid { display: grid; gap: 4px; margin-bottom: 10px; }
 .g2 { grid-template-columns: repeat(2, var(--item-size)); }
@@ -249,7 +258,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 
 /* ===== 倉庫 ===== */
 #stash { flex-direction: column; justify-content: flex-start; padding: 20px 28px; overflow: auto; }
-#stash header { display: flex; align-items: baseline; gap: 24px; width: 100%; max-width: 1560px; }
+#stash header { display: flex; align-items: baseline; gap: 24px; width: 100%; max-width: 1560px; align-self: center; }
 #stash header h2 { margin: 0; }
 /* 倉庫／商人分頁 */
 .tabs { display: flex; gap: 4px; }
@@ -268,7 +277,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .shop-scroll .grid { grid-template-columns: repeat(4, var(--item-size)); margin-bottom: 4px; }
 #trader-desc { margin: -4px 0 8px; }
 #stash .money { margin-left: auto; font-size: 26px; color: #8fdf7a; font-weight: 700; }
-.stash-cols { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 12px; width: 100%; max-width: 1560px; }
+.stash-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center; }
 .stash-cols > section { max-width: 100%; min-width: 0; }
 .stash-scroll { max-height: calc(100vh - 230px); overflow: auto; width: max-content; padding: 2px 8px 2px 2px; margin-bottom: 8px; }
 #skill-select, #map-select { width: 332px; }
@@ -311,6 +320,12 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .dt-value { margin-top: 8px; color: #9aa39a; }
 .dt-value b { color: #8fdf7a; }
 .mp-btns button.dim { opacity: .55; }
+/* 詳情浮動視窗（ui/floatWin.js）：拖標題列移動 */
+.fwin-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.fwin { position: absolute; pointer-events: auto; margin: 0 !important; max-height: calc(100vh - 12px); overflow: auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,.65); }
+.fwin .mp-head { cursor: move; user-select: none; margin: -14px -16px 0; padding: 10px 16px 8px; background: #20261f; border-bottom: 1px solid #3a3528; position: sticky; top: -14px; z-index: 2; }
+.fwin.moving .mp-head { cursor: grabbing; }
 .mp-head .mp-x { margin-left: auto; padding: 2px 8px; }
 .mp-stats { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }

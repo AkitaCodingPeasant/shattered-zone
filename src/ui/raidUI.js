@@ -6,6 +6,7 @@ import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
+import { FloatWins } from './floatWin.js';
 import { packGrid } from '../core/grid.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
@@ -39,7 +40,7 @@ export class RaidUI {
       prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
-      invWeapons: $('inv-weapons'), invMod: $('inv-mod'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
+      invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
@@ -50,7 +51,7 @@ export class RaidUI {
     this.critFlash = 0; // 爆擊時準星閃金色的剩餘秒數
     this.invDirty = false;
     this.msgList = [];
-    this.modSel = 0; // 改裝面板選中的槽位
+    this.fw = new FloatWins(this.el.invWins, { onUserClose: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
     // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
     const live = () => this.raid && this.raid.invOpen;
@@ -60,29 +61,32 @@ export class RaidUI {
       canDrop: (src, idx, dst, didx, o) => live() && this.raid.canDrop(src, idx, dst, didx, o),
       drop: (src, idx, dst, didx, o) => live() && this.raid.invDrop(src, idx, dst, didx, o),
       dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
-      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint'),
+      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
       click: (kind, src, idx, cell) => {
         if (!live()) return;
-        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, +cell.dataset.install);
-        else if (kind === 'primary' && src === 'mod') { this.modSel = idx; this.renderInv(); }
+        const win = this.fw.winOf(cell);
+        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, +cell.dataset.install, win);
+        else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.renderInv(); }
         else this.raid.invAction(kind, src, idx);
       },
     });
-    // 改裝面板的按鈕
-    this.el.invMod.addEventListener('click', (e) => {
+    // 詳情視窗的按鈕
+    this.el.invWins.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
-      if (b && live()) this.raid.invAction('panel', null, 0, b.dataset.act);
+      const win = this.fw.winOf(e.target);
+      if (b && win && live()) this.raid.invAction('panel', null, 0, b.dataset.act, win);
     });
     // 滑鼠移到候選配件上：預覽裝上後的數值
-    this.el.invMod.addEventListener('mouseover', (e) => {
+    this.el.invWins.addEventListener('mouseover', (e) => {
+      const win = this.fw.winOf(e.target);
+      const stats = win && win.el.querySelector('.mp-stats');
+      if (!this.raid || !stats || !ITEMS[win.item.id].weapon) return;
+      const w = win.item;
       const c = e.target.closest('[data-install]');
-      const w = this.raid && this.raid.detail;
-      const stats = this.el.invMod.querySelector('.mp-stats');
-      if (!w || !ITEMS[w.id].weapon || !stats) return;
       const it = c && this.raid.invList(c.dataset.src)?.get(+c.dataset.idx);
       const key = it ? `${c.dataset.src}${c.dataset.idx}` : '';
-      if (key === this.previewKey) return;
-      this.previewKey = key;
+      if (key === win.previewKey) return;
+      win.previewKey = key;
       stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+c.dataset.install], id: it.id } : null);
     });
     $('btn-take-all').addEventListener('click', () => this.raid && this.raid.takeAll());
@@ -370,8 +374,8 @@ export class RaidUI {
     if (!r) return;
     const p = r.player;
     const el = this.el;
-    const open = r.detail;
-    const act = (it) => (it && it === open ? 'active' : '');
+    const open = (it) => this.fw.has(it);
+    const act = (it) => (it && open(it) ? 'active' : '');
     el.invWeapons.innerHTML = p.weapons
       .map((it, i) => itemCell(it, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: `${i === p.cur ? 'cur' : ''} ${act(it)}` }))
       .join('');
@@ -395,45 +399,42 @@ export class RaidUI {
       this.updateSearchBar();
     }
     r.revealedItem = null; // 出現動畫只播一次
-    this.renderDetail();
+    this.renderWins();
     this.dd.refresh();
   }
 
-  /** 詳情面板：跟隨物品目前所在的位置；武器顯示改裝面板 */
-  renderDetail() {
-    const r = this.raid, p = r.player, it = r.detail, el = this.el.invMod;
-    const loc = it && r.locate(it);
-    if (!loc) {
-      r.detail = null;
-      el.classList.add('hidden');
-      el.innerHTML = '';
-      return;
-    }
-    const loot = r.lootTarget;
-    const where = loc.src === 'weapon' ? SLOT_LABELS[loc.idx] : loc.src === 'loot' ? loot.label
-      : loc.src === 'open' ? `${loot.label}・${ITEMS[r.openPack.id].name}` : WHERE[loc.src];
-    const buttons = r.detailButtons(it, loc);
-    if (ITEMS[it.id].weapon) {
-      const editable = loc.src !== 'loot' && loc.src !== 'open';
-      const detachable = editable || loot?.kind === 'body';
-      const slots = weaponSlots(it.id);
-      this.modSel = Math.min(this.modSel, Math.max(0, slots.length - 1));
-      const key = slots[this.modSel];
-      const candidates = [];
-      if (editable && key) {
-        for (const [src, g] of [['pocket', p.pockets], ['pack', p.bag.pack]]) {
-          if (!g) continue;
-          for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
+  /** 詳情視窗：跟隨物品目前所在的位置（不見了就關掉）；武器顯示改裝面板 */
+  renderWins() {
+    const r = this.raid, p = r.player, loot = r.lootTarget;
+    for (const win of [...this.fw.wins]) {
+      const it = win.item;
+      const loc = r.locate(it);
+      if (!loc) { this.fw.close(win); continue; }
+      const base = loc.src.split('.')[0];
+      const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
+        : base === 'open' ? `${loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
+      const buttons = r.detailButtons(it, loc);
+      if (ITEMS[it.id].weapon) {
+        const editable = base !== 'loot' && base !== 'open';
+        const detachable = editable || loot?.kind === 'body';
+        const slots = weaponSlots(it.id);
+        win.modSel = Math.min(win.modSel, Math.max(0, slots.length - 1));
+        const key = slots[win.modSel];
+        const candidates = [];
+        if (editable && key) {
+          for (const [src, g] of [['pocket', p.pockets], ['pack', p.bag.pack]]) {
+            if (!g) continue;
+            for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
+          }
         }
+        win.el.innerHTML = modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` });
+      } else {
+        const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
+          : packOf(it) && base === 'loot' ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
+        win.el.innerHTML = detailHTML(it, { where, buttons, inner });
       }
-      el.innerHTML = modPanelHTML({ item: it, where, editable, detachable, sel: this.modSel, candidates, buttons });
-    } else {
-      const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
-        : packOf(it) && r.invList('open') && r.openPack === it ? packInnerHTML(it, packGrid(it), 'open') : '';
-      el.innerHTML = detailHTML(it, { where, buttons, inner });
+      win.previewKey = '';
     }
-    el.classList.remove('hidden');
-    this.previewKey = '';
   }
 
   updateSearchBar() {
