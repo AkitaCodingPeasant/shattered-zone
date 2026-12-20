@@ -138,15 +138,17 @@ export class StashScreen {
       if (await this.onDeploy()) this.closeDeploy();
     });
     // 口袋、背包裡的東西全部存入倉庫
-    $('btn-bag-to-stash').addEventListener('click', () => this.mutate((c) => {
+    // 口袋／背包裡的東西全部存入倉庫（分開兩個按鈕）
+    const storeAll = (src) => this.mutate((c) => {
+      const g = src === 'pocket' ? c.pockets : c.carry.pack;
+      if (!g || g.isEmpty()) { this.flash(src === 'pocket' ? '口袋是空的' : '背包是空的'); return; }
+      const l = this.list(c, src);
       let fail = 0;
-      for (const [src, g] of [['pocket', c.pockets], ['pack', c.carry.pack]]) {
-        if (!g) continue;
-        const l = this.list(c, src);
-        for (const it of [...g.items]) if (!transfer(l, g.indexOf(it), c.stash)) fail++;
-      }
+      for (const it of [...g.items]) if (!transfer(l, g.indexOf(it), c.stash)) fail++;
       if (fail) this.flash('倉庫已滿，有東西沒存進去');
-    }));
+    });
+    $('btn-pockets-to-stash').addEventListener('click', () => storeAll('pocket'));
+    $('btn-pack-to-stash').addEventListener('click', () => storeAll('pack'));
     $('btn-sell-loot').addEventListener('click', () => this.mutate(({ stash, save }) => {
       if (!this.trader) return;
       let total = 0;
@@ -583,6 +585,7 @@ export class StashScreen {
     $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open });
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    $('btn-pack-to-stash').hidden = !pack;
     $('load-count').textContent = pack ? `${ITEMS[save.loadout.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `
       <div class="skill-card ${save.skill === id ? 'on' : ''}" data-skill="${id}">
