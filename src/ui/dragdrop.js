@@ -9,7 +9,7 @@ import { itemSize } from '../data/items.js';
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
  * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
  *   opts = { r 放下時的方向, over 滑鼠指著的格子 }；放得下的範圍標 .drop-fit，放不下標 .drop-bad，
- *   要堆疊或放進背包時改標指著的那件物品。
+ *   要堆疊、放進背包、和大小相同的物品交換位置時，改標指著的那件物品。
  * 槽位（武器欄、盔甲…）：拖曳中能放的格子加 .drop-ok、游標下的格子加 .drop-hover。
  *
  * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
@@ -157,7 +157,7 @@ export class DragDrop {
       return;
     }
     const kind = this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts);
-    if ((kind === 'merge' || kind === 'into') && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-ok'); return; }
+    if ((kind === 'merge' || kind === 'into' || kind === 'swap') && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-ok'); return; }
     for (let y = t.ay; y < Math.min(t.H, t.ay + d.h); y++) {
       for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad');
     }

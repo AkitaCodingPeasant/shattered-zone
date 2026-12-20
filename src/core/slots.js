@@ -1,4 +1,4 @@
-import { ITEMS, modFits, modSlotOf, weaponSlots, packOf } from '../data/items.js';
+import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, itemSize } from '../data/items.js';
 import { packGrid } from './grid.js';
 
 /**
@@ -48,10 +48,41 @@ function mergePlan(from, fi, a, b) {
   });
 }
 
+/** 物品 it 用哪個方向剛好是 [w, h]（都不行回傳 null） */
+const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = itemSize(it, r); return iw === w && ih === h; }) ?? null;
+
+/**
+ * 交換：a 拖到格子裡一件大小相同的 b 上，a 放到 b 的位置，b 放回 a 原本的位置
+ * （a 原本在槽位的話，b 要能放進那個槽位）
+ */
+function swapGridPlan(from, fi, a, to, b) {
+  const ra = orientFor(a, itemSize(b));
+  if (ra == null || !to.grid.accepts(a)) return null;
+  const { x: bx, y: by } = b;
+  if (from.grid) {
+    const fg = from.grid;
+    const rb = orientFor(b, itemSize(a));
+    if (rb == null || !fg.accepts(b)) return null;
+    const { x: ax, y: ay } = a;
+    return plan('swap', () => {
+      fg.remove(a);
+      to.grid.remove(b);
+      to.grid.place(a, bx, by, ra);
+      fg.place(b, ax, ay, rb);
+    });
+  }
+  if (!from.accepts(b, fi)) return null;
+  return plan('swap', () => {
+    to.grid.remove(b);
+    from.set(fi, b);
+    to.grid.place(a, bx, by, ra);
+  });
+}
+
 /**
  * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
  * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
- * （指著同種可堆疊的物品就合併，指著背包就放進背包裡）。
+ * （指著同種可堆疊的物品就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
 export function planMove(from, fi, to, ti, { r, over } = {}) {
   if (!from || !to || from.readonly || to.readonly) return null;
@@ -66,13 +97,14 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
     if (b && b !== a && packOf(b)) {
       const pg = packGrid(b);
       const spot = pg.findSpot(a);
-      if (!spot) return null;
-      return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });
+      if (spot) return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });
     }
     const rr = r ?? !!a.r;
     const x = ti % g.w, y = Math.floor(ti / g.w);
-    if (!g.fits(a, x, y, rr, a)) return null;
-    return plan('place', () => { takeOut(from, fi, a); g.place(a, x, y, rr); });
+    if (g.fits(a, x, y, rr, a)) return plan('place', () => { takeOut(from, fi, a); g.place(a, x, y, rr); });
+    // 放不下：指著一件大小相同的物品就交換位置
+    if (b && b !== a) return swapGridPlan(from, fi, a, to, b);
+    return null;
   }
 
   if (!to.accepts(a, ti)) return null;
