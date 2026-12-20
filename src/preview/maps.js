@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
 import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, TERRAIN, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, footprintCells } from '../data/footprints.js';
-import { MAPS, mapInfo, mapObjects } from '../data/map.js';
+import { MAPS, mapInfo, mapObjects, mapTexts } from '../data/map.js';
 import { buildMapArt } from '../game/mapArt.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet } from '../game/chibi.js';
 import { makeItem } from '../data/items.js';
@@ -13,6 +13,8 @@ import { makeItem } from '../data/items.js';
  *   全圖：讀 src/data/maps/<id>/ 的配置圖、高度圖，加上箱子、點位、地區名稱（網址 ?map=<id> 選地圖）
  *   零件：每種牆、掩體、地面、階梯、高低差、河與橋、道具、箱子排在一起
  *   片段：自己打的（或從全圖截取的）ASCII 片段，改完按套用馬上看
+ * 嵌入模式（?embed=1，遊戲出發前的選地圖畫面用 iframe 開）：只有全圖、沒有側欄與比例人偶，
+ *   不標出生點（玩家、敵人），地圖文字用打包進遊戲的版本，鏡頭從整張斜看開始。
  */
 const $ = (id) => document.getElementById(id);
 
@@ -37,9 +39,11 @@ const CRATE_LOOK = {
 const MODES = { full: '全圖', parts: '零件', snippet: '片段' };
 
 const QUERY = new URLSearchParams(location.search);
+const EMBED = QUERY.has('embed');
+if (EMBED) document.body.classList.add('embed');
 const ui = {
   map: mapInfo(QUERY.get('map') || 'harbor').id,
-  mode: QUERY.get('mode') in MODES ? QUERY.get('mode') : 'full', markers: true, names: true, crates: true, dummy: true, grid: false, fog: false, shadow: true,
+  mode: !EMBED && QUERY.get('mode') in MODES ? QUERY.get('mode') : 'full', markers: true, names: true, crates: true, dummy: !EMBED, grid: false, fog: false, shadow: true,
 };
 
 // ---------- 場景（燈光與遊戲相同） ----------
@@ -82,6 +86,7 @@ const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0)
 let OBJ = mapObjects(ui.map);
 async function fetchFull() {
   OBJ = mapObjects(ui.map);
+  if (EMBED) { fullText = mapTexts(ui.map); return; }
   const get = (f) => fetch(`/src/data/maps/${ui.map}/${f}?t=${Date.now()}`).then((r) => r.text());
   const [layout, height] = await Promise.all([get('layout.txt'), get('height.txt')]);
   fullText = { layout, height };
@@ -267,8 +272,9 @@ function show(m) {
     markers.add(extractMesh(x, z));
     if (e.name) markers.add(spriteLabel(e.name, x, heightAt(x, z) + 3.4, z, 0.03, '#9fe0a8'));
   }
-  for (const [x, y] of map.playerSpawns) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));
-  for (const [x, y, guard] of map.enemySpawns) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, guard ? 0xffa040 : 0xff5a4a, guard ? 3.4 : 2.6));
+  const spawns = EMBED ? { player: [], enemy: [] } : { player: map.playerSpawns, enemy: map.enemySpawns };
+  for (const [x, y] of spawns.player) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));
+  for (const [x, y, guard] of spawns.enemy) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, guard ? 0xffa040 : 0xff5a4a, guard ? 3.4 : 2.6));
 
   const names = new THREE.Group();
   for (const d of map.districts) {
@@ -598,7 +604,7 @@ function rebuild(recenter = false) {
           if (at && ui.mode === 'full') {
             const p = new THREE.Vector3((+at[1] + 0.5) * CELL, 0, (+at[2] + 0.5) * CELL);
             if (QUERY.get('view') === 'tilt') camTilt(p); else camGame(p);
-          } else if (ui.mode === 'full') camTop();
+          } else if (ui.mode === 'full') { if (EMBED) camOverview(); else camTop(); }
           else camOverview();
         }
       }
@@ -669,7 +675,7 @@ function frame(now) {
     cellInfo = mouse.inside ? describeCell(groundHit(mouse.x, mouse.y)) : '';
   }
   const center = describeCell(t);
-  $('hint').textContent = `${MODES[ui.mode]}${map ? ` ${map.W}×${map.H}` : ''} · 中心 ${center || '—'}${cellInfo ? `　｜　游標 ${cellInfo}` : ''}`;
+  if (!EMBED) $('hint').textContent = `${MODES[ui.mode]}${map ? ` ${map.W}×${map.H}` : ''} · 中心 ${center || '—'}${cellInfo ? `　｜　游標 ${cellInfo}` : ''}`;
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

@@ -36,6 +36,11 @@ export function assembleMap(layoutText, heightText, objs, info = {}) {
   };
 }
 
+/** 地圖的原始文字（打包進遊戲的版本）{ layout, height } */
+export function mapTexts(id) {
+  return { layout: LAYOUTS[`./maps/${id}/layout.txt`], height: HEIGHTS[`./maps/${id}/height.txt`] };
+}
+
 export function buildMap(id = DEFAULT_MAP) {
   const info = mapInfo(id);
   const layout = LAYOUTS[`./maps/${info.id}/layout.txt`], height = HEIGHTS[`./maps/${info.id}/height.txt`];

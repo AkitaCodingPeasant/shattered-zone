@@ -155,20 +155,22 @@
     <div id="skill-pop" class="boxed hidden"><div id="skill-select"></div></div>
     <!-- 準備：選地圖 → 預覽 → 進入戰局 -->
     <button id="btn-ready" class="primary">準備</button>
-    <div id="deploy-pop" class="hidden">
-      <div class="deploy-card boxed">
-        <div class="mp-head"><b>選擇地圖</b><span class="dim">選好地圖後確認預覽，再進入戰局</span><button class="mp-x" data-deploy="close">✕</button></div>
-        <div class="deploy-body">
-          <div id="map-select"></div>
-          <div id="map-preview-box" class="hidden">
-            <canvas id="map-preview"></canvas>
-            <button id="btn-deploy" class="primary big">進入戰局</button>
-          </div>
-        </div>
-      </div>
-    </div>
     <div id="stash-wins" class="fwin-layer"></div>
     <div id="stash-toast"></div>
+  </div>
+
+  <!-- ===== 選擇地圖（按「準備」進來） ===== -->
+  <div id="deploy" class="screen hidden">
+    <header>
+      <h2>選擇地圖</h2>
+      <span class="dim">預覽：拖曳旋轉、滾輪縮放、右鍵平移、點一下畫面後可用 WASD 移動</span>
+      <button id="btn-deploy-back">返回倉庫</button>
+    </header>
+    <div class="deploy-body">
+      <div id="map-select"></div>
+      <div class="map-view"><iframe id="map-frame" title="地圖預覽"></iframe></div>
+    </div>
+    <button id="btn-deploy" class="primary">進入戰局</button>
   </div>
 
   <!-- ===== 結算 ===== -->

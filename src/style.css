@@ -208,14 +208,16 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #skill-pop { position: fixed; z-index: 60; background: #171b17; border: 1px solid #4f7fa8; border-radius: 6px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
 /* 準備鈕（右下角常駐）與選地圖視窗 */
 #btn-ready { position: fixed; right: 28px; bottom: 20px; z-index: 40; font-size: 20px; padding: 12px 44px; letter-spacing: 4px; }
-#deploy-pop { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
-#deploy-pop.hidden { display: none; }
-.deploy-card { background: #171b17; border: 1px solid #5a5040; border-radius: 6px; padding: 14px 16px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
-.deploy-card .mp-head { margin-bottom: 12px; }
-.deploy-body { display: flex; gap: 16px; min-height: 0; }
-#map-preview-box { display: flex; flex-direction: column; min-height: 0; }
-#map-preview-box.hidden { display: none; }
-#map-preview { display: block; max-width: min(820px, calc(100vw - 480px)); max-height: calc(100vh - 190px); border: 1px solid #3a403a; border-radius: 4px; background: #0c0e0c; }
+/* 選擇地圖畫面 */
+#deploy { flex-direction: column; justify-content: flex-start; padding: 20px 28px; overflow: hidden; }
+#deploy header { display: flex; align-items: baseline; gap: 20px; width: 100%; }
+#deploy header h2 { margin: 0; }
+#btn-deploy-back { margin-left: auto; }
+.deploy-body { display: flex; gap: 20px; width: 100%; flex: 1; min-height: 0; margin: 14px 0 70px; }
+#map-select { flex: 0 0 340px; overflow-y: auto; }
+.map-view { flex: 1; min-width: 0; border: 1px solid #3a403a; border-radius: 6px; overflow: hidden; background: #0c0e0c; }
+#map-frame { width: 100%; height: 100%; border: 0; display: block; }
+#btn-deploy { position: fixed; right: 28px; bottom: 20px; font-size: 20px; padding: 12px 36px; }
 /* 盔甲・背包：3 格的總寬與口袋 4 格對齊 */
 .grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
 .eslots .cell { width: auto; }

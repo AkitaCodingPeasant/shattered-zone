@@ -26,6 +26,9 @@
     #errors .ok { color: #7ddc8a; }
     #hint { position: absolute; left: 10px; bottom: 8px; background: #000a; padding: 4px 8px; border-radius: 4px; pointer-events: none; color: #bbb; }
     #loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #0008; font-size: 15px; color: #ffd34d; }
+    /* 嵌入模式（遊戲的選地圖畫面）：只留 3D 畫面 */
+    body.embed #side, body.embed #hint { display: none; }
+    body.embed { background: #0c0e0c; }
   </style>
 </head>
 <body data-mode="full">

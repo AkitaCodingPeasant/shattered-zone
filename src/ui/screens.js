@@ -8,8 +8,6 @@ import { MAPS } from '../data/maps/index.js';
 import { Grid, Carry, packGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';
-import { buildMap } from '../data/map.js';
-import { drawMapBase } from './mapDraw.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -18,10 +16,11 @@ import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['menu', 'boss-sim', 'stash', 'result', 'pause'];
+const SCREENS = ['menu', 'boss-sim', 'stash', 'deploy', 'result', 'pause'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
+const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
@@ -104,17 +103,17 @@ export class StashScreen {
       $('skill-pop').classList.add('hidden');
       this.render();
     });
-    // 準備：選地圖 → 預覽 → 進入戰局
+    // 準備：到選地圖畫面（3D 預覽）→ 進入戰局
     $('btn-ready').addEventListener('click', () => this.openDeploy());
-    $('deploy-pop').addEventListener('click', (e) => {
-      if (e.target.closest('[data-deploy="close"]') || e.target === $('deploy-pop')) { this.closeDeploy(); return; }
+    $('btn-deploy-back').addEventListener('click', () => this.closeDeploy());
+    $('map-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-map]');
       if (card) this.pickMap(card.dataset.map);
     });
     addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' || $('stash').classList.contains('hidden')) return;
-      if (!$('deploy-pop').classList.contains('hidden')) this.closeDeploy();
-      $('skill-pop').classList.add('hidden');
+      if (e.code !== 'Escape') return;
+      if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
+      else if (!$('stash').classList.contains('hidden')) $('skill-pop').classList.add('hidden');
     });
     // Demo：補齊所有武器、符文、刻印、配件、盔甲、背包與彈藥（免費）
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
@@ -135,7 +134,7 @@ export class StashScreen {
       const save = this.getSave();
       save.map = this.deployMap;
       writeSave(save);
-      if (await this.onDeploy()) this.closeDeploy();
+      if (await this.onDeploy()) $('map-frame').src = 'about:blank'; // 進戰局了：放掉預覽的 3D 場景
     });
     // 口袋、背包裡的東西全部存入倉庫
     // 口袋／背包裡的東西全部存入倉庫（分開兩個按鈕）
@@ -468,40 +467,32 @@ export class StashScreen {
     pop.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
   }
 
-  /** 準備：打開選地圖視窗（還沒選地圖，不顯示預覽） */
+  /** 準備：切到選地圖畫面，預設選海崖港城 */
   openDeploy() {
-    this.deployMap = null;
     $('skill-pop').classList.add('hidden');
-    $('deploy-pop').classList.remove('hidden');
-    this.renderDeploy();
+    this.fw.closeAll();
+    showScreen('deploy');
+    this.deployMap = null;
+    this.pickMap(DEPLOY_DEFAULT_MAP);
   }
 
-  closeDeploy() { $('deploy-pop').classList.add('hidden'); }
+  /** 回倉庫（放掉預覽的 3D 場景） */
+  closeDeploy() {
+    $('map-frame').src = 'about:blank';
+    showScreen('stash');
+    this.render();
+  }
 
-  /** 選了地圖：畫出整張地圖的預覽（只有地形與地區名稱，不標敵人） */
+  /** 選地圖：右邊用地圖預覽器（maps.html 的嵌入模式）顯示 3D 全圖，不標出生點 */
   pickMap(id) {
+    if (this.deployMap === id) return;
     this.deployMap = id;
-    this.mapPreviews ||= new Map();
-    if (!this.mapPreviews.has(id)) {
-      const map = buildMap(id);
-      const s = Math.max(2, Math.floor(820 / map.W));
-      this.mapPreviews.set(id, drawMapBase(map, s, { fontSize: 7 * s }));
-    }
-    const src = this.mapPreviews.get(id);
-    const cv = $('map-preview');
-    cv.width = src.width;
-    cv.height = src.height;
-    cv.getContext('2d').drawImage(src, 0, 0);
-    this.renderDeploy();
-  }
-
-  renderDeploy() {
+    $('map-frame').src = `/maps.html?embed=1&map=${id}`;
     $('map-select').innerHTML = MAPS.map((m) => `
-      <div class="skill-card ${this.deployMap === m.id ? 'on' : ''}" data-map="${m.id}">
+      <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
         <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人）</span>
       </div>`).join('');
-    $('map-preview-box').classList.toggle('hidden', !this.deployMap);
-    if (this.deployMap) $('btn-deploy').textContent = `進入「${MAPS.find((m) => m.id === this.deployMap).name}」`;
+    $('btn-deploy').textContent = `進入「${MAPS.find((m) => m.id === id).name}」`;
   }
 
   /** 分頁列、商人貨架 */

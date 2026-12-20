@@ -25,7 +25,7 @@ npm run build    # 輸出到 dist/（gitignore）
 |---|---|
 | `/` | 遊戲本體。選單 → 倉庫 → 戰局；選單有「Boss 模擬」 |
 | `/characters.html` | 角色預覽：盔甲組合（旁邊一排 Boss 裝備）、陣營、武器、Boss、髮型；可播放各種動作 |
-| `/maps.html` | 地圖預覽：全圖、零件展示板、ASCII 片段 |
+| `/maps.html` | 地圖預覽：全圖、零件展示板、ASCII 片段。`?embed=1` 是遊戲選地圖畫面用的嵌入模式（只有 3D 全圖、不標出生點），所以這頁也會打包進 `dist/` |
 | `/editor.html` | 地圖編輯器（存檔走 `tools/mapEditorServer.js` 的 API） |
 | `/?test=<地圖>&x=<格>&y=<格>` | 從某格直接進戰局，結束不寫存檔 |
 
