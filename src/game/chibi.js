@@ -152,6 +152,7 @@ export function makeChibi(opts = {}) {
     weaponId: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
   };
   addGear(root, opts.faction ?? 'player');
+  if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
   // 隊長：背後多一件陣營色披風
   if (opts.captain) {
     const c = cape(mat(`capeCaptain${tunicHex}`, darken(tunicHex, 0.2), { r: 0.85, side: THREE.DoubleSide }), 0.72);
@@ -272,6 +273,45 @@ function setGloves(char, type) {
 
 // ---------- 陣營裝飾（帽子類標記 hat，戴頭盔時藏起來） ----------
 const hat = (o) => { o.userData.hat = true; return o; };
+const FEATHER_MOUNT = {
+  cap: [0.18, 0.25, -0.12],
+  iron: [0.20, 0.25, -0.10],
+  great: [0.22, 0.28, -0.10],
+  circlet: [0.28, 0.11, -0.10],
+};
+
+/** 傭兵的黑羽毛跟著佩戴的頭飾調整位置。 */
+function addMercenaryHeadwear(char) {
+  const u = char.userData;
+  const cloth = mat('mercenaryCap', 0x29292c);
+  const band = mat('mercenaryCapBand', 0x1b1b1d);
+  u.inner.add(
+    hat(part(sphere(0.324, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), cloth, 0, HEAD_Y + 0.02)),
+    hat(part(torus(0.318, 0.025, 8, 24), band, 0, HEAD_Y + 0.02, 0, Math.PI / 2)),
+  );
+  const vane = geo('mercenaryFeatherVane', () => {
+    const outline = new THREE.Shape();
+    outline.moveTo(0, 0.06);
+    outline.quadraticCurveTo(-0.08, 0.12, -0.044, 0.24);
+    outline.lineTo(-0.024, 0.22);
+    outline.quadraticCurveTo(-0.052, 0.32, 0.046, 0.39);
+    outline.quadraticCurveTo(0.105, 0.30, 0.063, 0.21);
+    outline.lineTo(0.047, 0.225);
+    outline.quadraticCurveTo(0.063, 0.14, 0, 0.06);
+    return new THREE.ShapeGeometry(outline, 10);
+  });
+  const quill = geo('mercenaryFeatherQuill', () => new THREE.TubeGeometry(
+    new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(0.008, 0.17, 0), new THREE.Vector3(0.044, 0.37, 0)),
+    12, 0.008, 5, false,
+  ));
+  const feather = new THREE.Group();
+  feather.add(part(vane, mat('mercenaryFeather', 0x141417, { r: 0.82, side: THREE.DoubleSide })),
+    part(quill, mat('mercenaryFeatherQuill', 0x353539), 0, 0, 0.003));
+  feather.rotation.set(-0.62, 0.18, -0.38);
+  u.inner.add(feather);
+  u.mercenaryFeather = feather;
+}
+
 /** 背後的披風：半圈開口圓柱，下襬張開 */
 function cape(m, h = 0.68) {
   const o = part(cyl(0.35, 0.43, h, 14, true, Math.PI - 1.05, 2.1), m, 0, Y(0.92 - h / 2), -0.02);
@@ -452,7 +492,7 @@ const HEAD_LOOKS = {
       part(boxG(0.045, 0.34, 0.03), trim, 0, HEAD_Y - 0.08, 0.34),
       part(torus(0.343, 0.018, 8, 24), trim, 0, HEAD_Y + 0.13, 0, Math.PI / 2),
       // 陣營色羽飾
-      part(boxG(0.07, 0.13, 0.42), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.37, -0.03),
+      ...(!u.mercenaryFeather ? [part(boxG(0.07, 0.13, 0.42), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.37, -0.03)] : []),
     ];
   },
   circlet: (u) => [
@@ -516,6 +556,10 @@ export function setChibiArmor(char, armor) {
     if (o.userData.hat) o.visible = !helmet;
   });
   u.hairMesh.visible = !helmet || headDef.look === 'circlet';
+  if (u.mercenaryFeather) {
+    const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
+    u.mercenaryFeather.position.set(x, HEAD_Y + y, z);
+  }
 }
 
 // =========================================================
