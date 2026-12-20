@@ -16,6 +16,9 @@ const HEIGHTS = import.meta.glob('./maps/*/height.txt', { query: '?raw', import:
 const OBJECTS = import.meta.glob('./maps/*/objects.js', { eager: true });
 const SURFACES = import.meta.glob('./maps/*/surfaces.js', { eager: true });
 
+// 地圖變更只重新載入使用這個模組的遊戲與預覽頁，編輯器保留復原紀錄。
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());
+
 /** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、PROPS） */
 export function mapObjects(id) {
   const o = OBJECTS[`./maps/${id}/objects.js`] || {};

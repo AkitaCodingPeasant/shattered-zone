@@ -33,6 +33,10 @@
     label input:not([type]), label select { flex: 1; min-width: 0; }
     .help { color: #8b939c; font-size: 12px; line-height: 1.6; }
     .section[hidden] { display: none; }
+    #palette[hidden], #palette-title[hidden], #surface-form[hidden], #surface-part-row[hidden] { display: none; }
+    .surface-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+    .surface-fields label { justify-content: space-between; }
+    .surface-fields input { width: 60px; min-width: 0; }
     #stamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .stamp { background: #2c3037; border: 1px solid #444b55; border-radius: 4px; padding: 3px; cursor: pointer; position: relative; font-size: 11px; text-align: center; overflow: hidden; }
     .stamp:hover { border-color: #ffd34d; }
@@ -69,6 +73,7 @@
       <button id="mode-layout" class="on">配置圖 (1)</button>
       <button id="mode-height">高度圖 (2)</button>
       <button id="mode-objects">物件 (3)</button>
+      <button id="mode-surfaces">樓板／吊橋 (4)</button>
     </div>
 
     <div class="section" id="sec-tools">
@@ -91,6 +96,44 @@
     <div class="section" id="sec-objprops" hidden>
       <h3>選取的物件</h3>
       <div id="obj-props"></div>
+    </div>
+
+    <div class="section" id="sec-surfaces" hidden>
+      <h3>樓板／吊橋</h3>
+      <div class="row">
+        <button id="add-platform">框選新增樓板</button>
+        <button id="add-bridge">框選新增吊橋</button>
+      </div>
+      <label>選取 <select id="surface-select"></select></label>
+      <form id="surface-form" hidden>
+        <label id="surface-part-row">矩形 <select id="surface-part"></select></label>
+        <label>樣式 <select name="style">
+          <option value="timber">木樓板</option>
+          <option value="stone">石樓板</option>
+          <option value="suspension">吊橋</option>
+          <option value="roof">屋頂</option>
+        </select></label>
+        <div class="surface-fields">
+          <label>西側 X <input name="x" type="number" min="0" required></label>
+          <label>北側 Z <input name="z" type="number" min="0" required></label>
+          <label>寬度 <input name="width" type="number" min="1" required></label>
+          <label>深度 <input name="depth" type="number" min="1" required></label>
+          <label>高度層 <input name="level" type="number" min="0" required></label>
+          <label>厚度（公尺） <input name="thickness" type="number" min="0.001" step="any" required></label>
+        </div>
+        <h3>接地邊</h3>
+        <div class="row">
+          <label><input name="edge" value="north" type="checkbox"> 北</label>
+          <label><input name="edge" value="south" type="checkbox"> 南</label>
+          <label><input name="edge" value="west" type="checkbox"> 西</label>
+          <label><input name="edge" value="east" type="checkbox"> 東</label>
+        </div>
+        <div class="row">
+          <button type="submit">套用</button>
+          <button type="button" id="delete-surface">刪除樓板</button>
+        </div>
+      </form>
+      <div id="surface-hint" class="help">點選橋面後可拖曳整座橋，接地邊須連到同高度的地形。</div>
     </div>
 
     <div class="section" id="sec-clip">
@@ -119,6 +162,7 @@
     <h3>顯示</h3>
     <label><input type="checkbox" id="show-grid" checked> 格線</label>
     <label><input type="checkbox" id="show-objects" checked> 物件與佔地</label>
+    <label><input type="checkbox" id="show-surfaces" checked> 樓板與吊橋</label>
     <label><input type="checkbox" id="show-shade" checked> 配置圖顯示高度明暗</label>
     <label><input type="checkbox" id="show-overlay"> 疊加另一層（高度圖上看到配置）</label>
     <label><input type="checkbox" id="show-edges" checked> 高度交界線</label>

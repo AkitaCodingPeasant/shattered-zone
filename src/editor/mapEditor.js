@@ -1,6 +1,6 @@
 /**
  * 地圖編輯器（開發用，npm run dev 後開 /editor.html，網址 ?map=<id> 選地圖）。
- * 編輯 src/data/maps/<id>/ 的 layout.txt（配置）、height.txt（高度）、objects.js（物件），每格 1 公尺。
+ * 編輯 src/data/maps/<id>/ 的配置、高度、物件和樓板，每格 1 公尺。
  * 讀寫透過開發伺服器 API（tools/mapEditorServer.js），存檔後編輯器頁面不會被熱更新重新整理，復原紀錄會保留。
  *   state.js       狀態與復原      tools.js     格子工具、剪貼簿、改尺寸
  *   objectsEdit.js 物件模式        render.js    繪製、小地圖      analysis.js  檢查與分區統計
@@ -8,8 +8,9 @@
 import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, HEIGHT_CHARS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
 import {
   S, inb, gridOf, textOf, beginEdit, commitEdit, cancelEdit, touchGrid, undo, redo, cloneObjs,
-  parseObjects, serializeObjects,
+  parseObjects, serializeObjects, parseSurfaces,
 } from './state.js';
+import { serializeSurfaces } from '../data/surfaces.js';
 import {
   HEIGHT_OPS, brushCells, thickLine, rectCells, floodCells, applyBrush, normRect, copyRegion, transformClip,
   floatOrigin, pasteClip, resizeMap,
@@ -19,6 +20,10 @@ import { initRender, rebuildBase, draw, view, layoutColor, heightColor, FLOOR_NA
 import {
   OBJECT_TYPES, objPointerDown, objPointerMove, objPointerUp, objDragging, objKey, ghostCells, renderProps, initProps, hitTest,
 } from './objectsEdit.js';
+import {
+  initSurfaceEditor, renderSurfaceProps, selectedPlatform, surfaceKey,
+  surfacePointerDown, surfacePointerMove, surfacePointerUp, abortSurfaceDrag,
+} from './surfacesEdit.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv');
@@ -46,6 +51,7 @@ S.onChange = () => {
   rebuildBase();
   redraw();
   renderProps();
+  renderSurfaceProps();
   clearTimeout(checkTimer);
   checkTimer = setTimeout(runCheck, 150);
 };
@@ -89,11 +95,14 @@ async function load() {
   S.L = rows(j.layout).map((r) => r.split(''));
   S.Hm = rows(j.height).map((r) => r.split(''));
   S.H = S.L.length; S.W = S.L[0].length;
-  const { objs, header } = await parseObjects(j.objects);
+  const [{ objs, header }, surfaces] = await Promise.all([parseObjects(j.objects), parseSurfaces(j.surfaces)]);
   S.O = objs; S.objectsHeader = header;
+  S.surfaces = surfaces; S.surfaceSource = j.surfaces ?? ''; S.surfaceSel = null;
+  abortSurfaceDrag();
   S.undo = []; S.redo = []; S.edit = null;
   S.sel = null; S.floating = null; S.objSel = [];
-  S.dirty = false; S.objDirty = false;
+  S.dirty = false; S.gridDirty = false; S.objDirty = false; S.surfaceDirty = false;
+  S.revision++;
   fitView();
   S.onChange();
   runCheck();
@@ -102,12 +111,16 @@ async function load() {
 // ---------- 存檔 ----------
 async function save() {
   const msg = $('save-msg');
+  const revision = S.revision;
   try {
-    await api('/__map/save', {
-      map: S.id, layout: textOf(S.L), height: textOf(S.Hm),
+    const result = await api('/__map/save', {
+      map: S.id,
+      ...(S.gridDirty ? { layout: textOf(S.L), height: textOf(S.Hm) } : {}),
       objects: S.objDirty ? serializeObjects(S.O, S.objectsHeader, S.info.name) : undefined,
+      ...(S.surfaceDirty ? { surfaces: S.surfaces, surfaceBase: S.surfaceSource } : {}),
     });
-    S.dirty = false; S.objDirty = false;
+    if (result.surfacesText != null) S.surfaceSource = result.surfacesText;
+    if (S.revision === revision) S.dirty = S.gridDirty = S.objDirty = S.surfaceDirty = false;
     msg.textContent = `已存回專案（${new Date().toLocaleTimeString()}）`;
     return true;
   } catch (e) {
@@ -119,6 +132,7 @@ async function save() {
 }
 function download() {
   const files = [['layout.txt', textOf(S.L)], ['height.txt', textOf(S.Hm)], ['objects.js', serializeObjects(S.O, S.objectsHeader, S.info.name)]];
+  if (S.surfaces.platforms.length || S.surfaceDirty) files.push(['surfaces.js', serializeSurfaces(S.surfaces)]);
   for (const [name, text] of files) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -128,9 +142,15 @@ function download() {
   }
 }
 async function playtest() {
-  const at = S.hover && inb(...S.hover) ? S.hover : viewCenter();
+  const platform = S.mode === 'surfaces' ? selectedPlatform() : null;
+  const rect = platform?.rects[S.surfaceSel.rectIndex];
+  const at = S.hover && inb(...S.hover) ? S.hover : rect
+    ? [rect[0] + Math.floor(rect[2] / 2), rect[1] + Math.floor(rect[3] / 2)] : viewCenter();
+  const [x, z] = at;
+  const level = platform?.rects.some(([a, b, w, d]) => x >= a && x < a + w && z >= b && z < b + d)
+    ? `&level=${platform.level}` : '';
   if (S.dirty && !(await save())) return;
-  open(`/?test=${S.id}&x=${at[0]}&y=${at[1]}`, '_blank');
+  open(`/?test=${S.id}&x=${x}&y=${z}${level}`, '_blank');
 }
 
 // ---------- 視角 ----------
@@ -197,13 +217,17 @@ function buildPalette() {
   }
 }
 function setMode(m) {
-  if (m !== S.mode) { endFloating(); preview = {}; }
+  if (m !== S.mode) { endFloating(); abortSurfaceDrag(); preview = {}; }
   S.mode = m;
-  for (const k of ['layout', 'height', 'objects']) $(`mode-${k}`).classList.toggle('on', m === k);
+  for (const k of ['layout', 'height', 'objects', 'surfaces']) $(`mode-${k}`).classList.toggle('on', m === k);
   const obj = m === 'objects';
-  $('sec-tools').hidden = obj; $('sec-clip').hidden = obj; $('sec-stamps').hidden = obj;
+  const surfaces = m === 'surfaces';
+  $('sec-tools').hidden = obj || surfaces; $('sec-clip').hidden = obj || surfaces; $('sec-stamps').hidden = obj || surfaces;
   $('sec-objprops').hidden = !obj;
-  buildPalette();
+  $('sec-surfaces').hidden = !surfaces;
+  $('palette-title').hidden = surfaces; $('palette').hidden = surfaces;
+  if (!surfaces) buildPalette();
+  else renderSurfaceProps();
   renderProps();
   rebuildBase();
   redraw();
@@ -425,10 +449,10 @@ $('map-new').onclick = () => newMap(false);
 $('map-copy').onclick = () => newMap(true);
 $('map-settings').onclick = mapSettings;
 $('map-resize').onclick = resizeDialog;
-for (const k of ['layout', 'height', 'objects']) $(`mode-${k}`).onclick = () => setMode(k);
+for (const k of ['layout', 'height', 'objects', 'surfaces']) $(`mode-${k}`).onclick = () => setMode(k);
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('size').oninput = (e) => setSize(+e.target.value);
-const VIEW_BOXES = { 'show-edges': 'edges', 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
+const VIEW_BOXES = { 'show-edges': 'edges', 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-surfaces': 'showSurfaces', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
 for (const [id, key] of Object.entries(VIEW_BOXES)) $(id).onchange = (e) => { view[key] = e.target.checked; rebuildBase(); redraw(); };
 $('save').onclick = save;
 $('download').onclick = download;
@@ -441,6 +465,7 @@ $('sel-fill').onclick = fillSel;
 $('sel-none').onclick = () => { S.sel = null; redraw(); };
 $('stamp-save').onclick = saveStamp;
 initProps(redraw);
+initSurfaceEditor(redraw);
 
 // ---------- 滑鼠 ----------
 let panning = null, spaceDown = false;
@@ -450,10 +475,12 @@ const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && heightLevel(S
 
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
+  if (!S.L) return;
   cv.setPointerCapture(e.pointerId);
   const [fx, fy] = toWorld(e), x = Math.floor(fx), y = Math.floor(fy);
   if (e.button === 1 || (e.button === 0 && spaceDown)) { panning = { sx: e.clientX, sy: e.clientY, ox: S.ox, oy: S.oy }; return; }
   if (e.button === 2) {
+    if (S.mode === 'surfaces') return;
     if (S.floating) { endFloating(); return; }
     if (S.mode === 'objects') {
       const hit = hitTest(fx, fy);
@@ -468,6 +495,7 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
+  if (S.mode === 'surfaces') { surfacePointerDown(x, y); preview = { surface: surfacePointerMove(x, y) }; redraw(); return; }
   if (S.mode === 'objects') { objPointerDown(e, x, y, fx, fy); redraw(); return; }
   if (S.floating) { placeFloating(); return; }
   switch (S.tool) {
@@ -505,6 +533,11 @@ cv.addEventListener('pointermove', (e) => {
   const [fx, fy] = toWorld(e), x = Math.floor(fx), y = Math.floor(fy);
   const moved = !S.hover || S.hover[0] !== x || S.hover[1] !== y;
   S.hover = [x, y];
+  if (S.mode === 'surfaces') {
+    preview = { surface: surfacePointerMove(x, y) };
+    redraw();
+    return;
+  }
   if (S.mode === 'objects') {
     if (objDragging()) {
       const box = objPointerMove(x, y, fx, fy);
@@ -524,6 +557,7 @@ cv.addEventListener('pointermove', (e) => {
 });
 cv.addEventListener('pointerup', () => {
   if (panning) { panning = null; return; }
+  if (S.mode === 'surfaces') { surfacePointerUp(); preview = {}; redraw(); return; }
   if (S.mode === 'objects') { objPointerUp(); preview = {}; redraw(); return; }
   if (stroke) { stroke = null; commitEdit(); }
   if (dragTool) {
@@ -539,6 +573,13 @@ cv.addEventListener('pointerup', () => {
     }
     preview = {};
   }
+  redraw();
+});
+cv.addEventListener('pointercancel', () => {
+  if (S.mode !== 'surfaces') return;
+  abortSurfaceDrag();
+  preview = {};
+  renderSurfaceProps();
   redraw();
 });
 cv.addEventListener('pointerleave', () => { S.hover = null; if (S.mode === 'objects') preview = {}; redraw(); });
@@ -569,16 +610,26 @@ addEventListener('keydown', (e) => {
   const tag = e.target.tagName;
   if ((tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') || tag === 'SELECT' || $('dlg').open) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-  if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
+  if (ctrl && (k === 'z' || k === 'y')) {
+    e.preventDefault();
+    if (S.mode === 'surfaces') { abortSurfaceDrag(); preview = {}; renderSurfaceProps(); }
+    if (k === 'y' || e.shiftKey) redo();
+    else undo();
+    redraw();
+    return;
+  }
   if (ctrl && k === 's') { e.preventDefault(); save(); return; }
   if (e.code === 'Space') { spaceDown = true; cv.style.cursor = 'grab'; e.preventDefault(); return; }
-  if (e.key === 'Tab') { e.preventDefault(); setMode({ layout: 'height', height: 'objects', objects: 'layout' }[S.mode]); return; }
-  if (k === '1' || k === '2' || k === '3') { setMode(['layout', 'height', 'objects'][+k - 1]); return; }
+  if (e.key === 'Tab') { e.preventDefault(); setMode({ layout: 'height', height: 'objects', objects: 'surfaces', surfaces: 'layout' }[S.mode]); return; }
+  if (['1', '2', '3', '4'].includes(k)) { setMode(['layout', 'height', 'objects', 'surfaces'][+k - 1]); return; }
   if (e.key === 'Home') { fitView(); redraw(); return; }
   if (k === 'p') { playtest(); return; }
   if (k === '[') { setSize(S.size - 1); return; }
   if (k === ']') { setSize(S.size + 1); return; }
+  if (S.mode === 'surfaces') {
+    if (surfaceKey(e)) { e.preventDefault(); preview = {}; redraw(); }
+    return;
+  }
   if (S.mode === 'objects') {
     if (objKey(e)) { e.preventDefault(); redraw(); }
     return;

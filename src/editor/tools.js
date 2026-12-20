@@ -296,6 +296,17 @@ export function resizeMap(top, bottom, left, right, fill, level) {
       return x + left >= 0 && y + top >= 0 && x + left < W && y + top < H;
     });
   }
+  S.surfaces.platforms = S.surfaces.platforms.flatMap((p) => {
+    const rects = p.rects.flatMap(([x, y, w, h]) => {
+      const x0 = Math.max(0, x + left), y0 = Math.max(0, y + top);
+      const x1 = Math.min(W, x + left + w), y1 = Math.min(H, y + top + h);
+      return x1 > x0 && y1 > y0 ? [[x0, y0, x1 - x0, y1 - y0]] : [];
+    });
+    return rects.length ? [{ ...p, rects }] : [];
+  });
+  const ids = new Set(S.surfaces.platforms.map((p) => p.id));
+  S.surfaces.floorLinks = S.surfaces.floorLinks.filter((link) => ids.has(link.platform));
+  S.surfaceSel = null;
   S.objSel = [];
 }
 

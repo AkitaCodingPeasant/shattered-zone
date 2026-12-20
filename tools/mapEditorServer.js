@@ -1,8 +1,8 @@
 /**
  * 地圖編輯器（/editor.html）的開發伺服器 API：只在 npm run dev 時存在。
  *   GET  /__map/list                 地圖清單（src/data/maps/index.js 的 MAPS）
- *   GET  /__map/load?map=<id>        layout.txt、height.txt、objects.js 的文字
- *   POST /__map/save                 { map, layout, height, objects? } 寫回地圖資料夾
+ *   GET  /__map/load?map=<id>        配置、高度、物件和樓板檔的文字
+ *   POST /__map/save                 { map, layout?, height?, objects?, surfaces? } 寫回修改的資料
  *   POST /__map/create               { id, name, desc, W, H, fill, level, copyFrom? } 新增地圖（或複製現有地圖）
  *   POST /__map/settings             { id, name, desc, raidTime, enemyCount, outside } 改地圖設定
  *   GET  /__map/stamps、POST /__map/stamps   建築印章（src/editor/stamps.json）
@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { heightChar, readHeightSetting } from '../src/data/terrain.js';
+import { serializeSurfaces, validateSurfaces } from '../src/data/surfaces.js';
 
 const ID_RE = /^[a-z0-9_-]+$/;
 
@@ -49,18 +50,32 @@ export function mapEditorServer(projectRoot) {
     'GET /__map/load': async (_, q) => {
       const dir = mapDir(q.get('map'));
       const read = (f) => (existsSync(resolve(dir, f)) ? readFileSync(resolve(dir, f), 'utf8') : '');
-      return { layout: read('layout.txt'), height: read('height.txt'), objects: read('objects.js') };
+      return { layout: read('layout.txt'), height: read('height.txt'), objects: read('objects.js'), surfaces: read('surfaces.js') };
     },
-    'POST /__map/save': async ({ map, layout, height, objects }) => {
+    'POST /__map/save': async ({ map, layout, height, objects, surfaces, surfaceBase }) => {
       const dir = mapDir(map);
-      const [L, H] = checkGrids(layout, height);
-      writeFileSync(resolve(dir, 'layout.txt'), L);
-      writeFileSync(resolve(dir, 'height.txt'), H);
+      const files = [];
+      let surfacesText;
+      if (layout != null || height != null) {
+        if (typeof layout !== 'string' || typeof height !== 'string') throw new Error('配置圖與高度圖需一起存檔');
+        const [L, H] = checkGrids(layout, height);
+        files.push(['layout.txt', L], ['height.txt', H]);
+      }
       if (objects != null) {
         if (!/export const PROPS/.test(objects)) throw new Error('物件檔內容不完整');
-        writeFileSync(resolve(dir, 'objects.js'), objects);
+        files.push(['objects.js', objects]);
       }
-      return {};
+      if (surfaces != null) {
+        const file = resolve(dir, 'surfaces.js');
+        const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+        if (surfaceBase != null && surfaceBase !== current) throw new Error('樓板檔已在其他地方修改，請比對後再存檔');
+        const currentLayout = rows(layout ?? readFileSync(resolve(dir, 'layout.txt'), 'utf8'));
+        validateSurfaces(surfaces, currentLayout[0].length, currentLayout.length);
+        surfacesText = serializeSurfaces(surfaces);
+        files.push(['surfaces.js', surfacesText]);
+      }
+      for (const [file, contents] of files) writeFileSync(resolve(dir, file), contents);
+      return { surfacesText };
     },
     'POST /__map/create': async ({ id, name, desc = '', W, H, fill = '.', level = '0', copyFrom, raidTime = 900, enemyCount = 45, outside = 'none' }) => {
       if (!ID_RE.test(id || '')) throw new Error('地圖代號只能用小寫英文、數字、- 和 _');
@@ -72,6 +87,7 @@ export function mapEditorServer(projectRoot) {
         const src = mapDir(copyFrom);
         mkdirSync(dir);
         for (const f of ['layout.txt', 'height.txt', 'objects.js']) copyFileSync(resolve(src, f), resolve(dir, f));
+        if (existsSync(resolve(src, 'surfaces.js'))) copyFileSync(resolve(src, 'surfaces.js'), resolve(dir, 'surfaces.js'));
         const base = maps.find((m) => m.id === copyFrom) || {};
         info = { ...base, id, name: name || `${base.name}（複製）` };
       } else {

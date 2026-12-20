@@ -38,7 +38,8 @@ let save = loadSave();
 // 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>，直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
 const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
-  ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y') ? [+testQ.get('x'), +testQ.get('y')] : null }
+  ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y')
+    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null }
   : null;
 
 function mapTestLoadout() {

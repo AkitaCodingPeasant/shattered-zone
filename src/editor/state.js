@@ -14,8 +14,11 @@ export const S = {
   W: 0, H: 0,
   L: null, Hm: null,            // 二維字元陣列（配置圖、高度圖）
   O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, PROPS }
+  surfaces: { platforms: [], floorLinks: [] },
+  surfaceSource: '',
+  surfaceSel: null,             // { id, rectIndex }
   objectsHeader: '',            // objects.js 開頭的說明註解（存檔時保留）
-  mode: 'layout',               // layout | height | objects
+  mode: 'layout',               // layout | height | objects | surfaces
   brush: { layout: ':', height: '4', objects: 'tree' },
   tool: 'brush',                // brush | line | rect | hollow | fill | select | pick
   size: 1,
@@ -28,7 +31,7 @@ export const S = {
   floating: null,               // 正在擺放的剪貼簿／印章
   objSel: [],                   // 選取的物件 [{ k: 'PROPS', o: 物件本身 }]
   analysis: null,               // 檢查結果（地形、錯誤、走得到的格子、分區…）
-  dirty: false, objDirty: false,
+  dirty: false, gridDirty: false, objDirty: false, surfaceDirty: false, revision: 0,
   onChange: () => {},           // 內容改變後（檢查、更新小地圖）
 };
 
@@ -39,7 +42,7 @@ export const cloneObjs = (o) => JSON.parse(JSON.stringify(o));
 
 // ---------- 編輯與復原 ----------
 export function beginEdit() {
-  if (!S.edit) S.edit = { cells: new Map(), objs: null, grid: null };
+  if (!S.edit) S.edit = { cells: new Map(), objs: null, surfaces: null, grid: null };
   return S.edit;
 }
 /** 改一格（layer：layout | height）。要在 beginEdit() 之後 */
@@ -61,18 +64,25 @@ export function touchObjects() {
   beginEdit();
   if (!S.edit.objs && !S.edit.grid) S.edit.objs = cloneObjs(S.O);
 }
+export function touchSurfaces() {
+  beginEdit();
+  if (!S.edit.surfaces && !S.edit.grid) S.edit.surfaces = cloneObjs(S.surfaces);
+}
 /** 要整張圖一起改（改尺寸）之前呼叫 */
 export function touchGrid() {
   beginEdit();
   if (!S.edit.grid) S.edit.grid = snapshot();
 }
-const snapshot = () => ({ W: S.W, H: S.H, L: S.L.map((r) => r.slice()), Hm: S.Hm.map((r) => r.slice()), O: cloneObjs(S.O) });
+const snapshot = () => ({
+  W: S.W, H: S.H, L: S.L.map((r) => r.slice()), Hm: S.Hm.map((r) => r.slice()),
+  O: cloneObjs(S.O), surfaces: cloneObjs(S.surfaces),
+});
 
 export function cancelEdit() {
   if (!S.edit) return;
   const e = S.edit;
   S.edit = null;
-  restore({ cells: e.cells, objs: e.objs, grid: e.grid });
+  restore(e);
 }
 export function commitEdit() {
   const e = S.edit;
@@ -82,58 +92,73 @@ export function commitEdit() {
   if (e.grid) { entry.before = { grid: e.grid }; entry.after = { grid: snapshot() }; }
   else {
     if (e.objs && JSON.stringify(e.objs) === JSON.stringify(S.O)) e.objs = null;
-    if (!e.cells.size && !e.objs) return false;
+    if (e.surfaces && JSON.stringify(e.surfaces) === JSON.stringify(S.surfaces)) e.surfaces = null;
+    if (!e.cells.size && !e.objs && !e.surfaces) return false;
     const after = new Map();
     for (const i of e.cells.keys()) after.set(i, [S.L[(i / S.W) | 0][i % S.W], S.Hm[(i / S.W) | 0][i % S.W]]);
-    entry.before = { cells: e.cells, objs: e.objs };
-    entry.after = { cells: after, objs: e.objs ? cloneObjs(S.O) : null };
+    entry.before = { cells: e.cells, objs: e.objs, surfaces: e.surfaces };
+    entry.after = { cells: after, objs: e.objs ? cloneObjs(S.O) : null, surfaces: e.surfaces ? cloneObjs(S.surfaces) : null };
   }
   S.undo.push(entry);
   if (S.undo.length > 300) S.undo.shift();
   S.redo = [];
-  markDirty(entry.before);
+  markDirty(entry);
   S.onChange();
   return true;
 }
-function markDirty(state) {
+function markDirty({ before, after }) {
+  S.revision++;
   S.dirty = true;
-  if (state.objs || state.grid) S.objDirty = true;
+  if (before.cells?.size || before.grid) S.gridDirty = true;
+  if (before.objs || before.grid) S.objDirty = true;
+  if (before.surfaces || (before.grid && JSON.stringify(before.grid.surfaces) !== JSON.stringify(after.grid.surfaces))) {
+    S.surfaceDirty = true;
+  }
 }
 function restore(state) {
   if (state.grid) {
     const g = state.grid;
     S.W = g.W; S.H = g.H;
     S.L = g.L.map((r) => r.slice()); S.Hm = g.Hm.map((r) => r.slice()); S.O = cloneObjs(g.O);
+    S.surfaces = cloneObjs(g.surfaces);
   } else {
     for (const [i, [l, h]] of state.cells) { S.L[(i / S.W) | 0][i % S.W] = l; S.Hm[(i / S.W) | 0][i % S.W] = h; }
     if (state.objs) S.O = cloneObjs(state.objs);
+    if (state.surfaces) S.surfaces = cloneObjs(state.surfaces);
   }
   if (state.objs || state.grid) S.objSel = [];
 }
 export function undo() {
   const s = S.undo.pop();
   if (!s) return;
-  restore(s.before); S.redo.push(s); markDirty(s.before); S.onChange();
+  restore(s.before); S.redo.push(s); markDirty(s); S.onChange();
 }
 export function redo() {
   const s = S.redo.pop();
   if (!s) return;
-  restore(s.after); S.undo.push(s); markDirty(s.after); S.onChange();
+  restore(s.after); S.undo.push(s); markDirty(s); S.onChange();
 }
 
 // ---------- 物件檔 objects.js ----------
 /** 讀 objects.js 的文字（用 Blob 匯入，不進 Vite 的模組圖，存檔時編輯器不會被重新整理） */
-export async function parseObjects(text) {
+async function readMapModule(text) {
   const url = URL.createObjectURL(new Blob([text || ''], { type: 'text/javascript' }));
   try {
-    const m = await import(/* @vite-ignore */ url);
-    const o = {};
-    for (const k of OBJECT_KEYS) o[k] = cloneObjs(m[k] || []);
-    const header = (text.match(/^(\s*\/\/.*\n)+/) || [''])[0].trim();
-    return { objs: o, header };
+    return await import(/* @vite-ignore */ url);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+export async function parseObjects(text) {
+  const m = await readMapModule(text);
+  const o = {};
+  for (const k of OBJECT_KEYS) o[k] = cloneObjs(m[k] || []);
+  const header = (text.match(/^(\s*\/\/.*\n)+/) || [''])[0].trim();
+  return { objs: o, header };
+}
+export async function parseSurfaces(text) {
+  const m = await readMapModule(text);
+  return cloneObjs({ platforms: m.PLATFORMS || [], floorLinks: m.FLOOR_LINKS || [] });
 }
 /** 物件轉回 objects.js 的文字（格式跟產生器輸出的一樣） */
 export function serializeObjects(o, header, mapName) {

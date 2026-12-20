@@ -4,9 +4,70 @@
  *   警告：從出生點走不到的撤離點、箱子、敵人點
  *   分區：每格屬於最近的分區中心（跟遊戲決定掩體材質的方式一樣），統計各區的箱子、敵人點
  */
-import { parseTerrain, updatePassability } from '../data/terrain.js';
+import { parseTerrain, surfaceLevel, updatePassability } from '../data/terrain.js';
 import { placeObjects } from '../data/footprints.js';
+import { PLATFORM_JOIN_LEVELS, validateSurfaces } from '../data/surfaces.js';
 import { S, textOf, OBJ, OBJECT_KEYS } from './state.js';
+
+const EDGE_NAME = { north: '北', south: '南', west: '西', east: '東' };
+
+/** 樓板上連成一片的矩形共用接地點，谷底的格子仍照原本的地形走法。 */
+function surfaceConnections(terrain, surfaces, errors) {
+  const { W, H } = terrain, connections = new Map();
+  try {
+    validateSurfaces(surfaces, W, H);
+  } catch (e) {
+    errors.push({ msg: e.message, kind: 'surface', level: 'error' });
+    return connections;
+  }
+  const touching = ([ax, az, aw, ad], [bx, bz, bw, bd]) => {
+    const dx = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
+    const dz = Math.min(az + ad, bz + bd) - Math.max(az, bz);
+    return dx >= 0 && dz >= 0 && (dx > 0 || dz > 0);
+  };
+  for (const p of surfaces.platforms) {
+    const edges = surfaces.floorLinks.filter((link) => link.platform === p.id).map((link) => link.edge);
+    const matched = new Set();
+    const remaining = new Set(p.rects);
+    while (remaining.size) {
+      const first = remaining.values().next().value;
+      remaining.delete(first);
+      const group = [first], entry = new Set();
+      for (const r of group) {
+        for (const candidate of remaining) {
+          if (touching(r, candidate)) { group.push(candidate); remaining.delete(candidate); }
+        }
+        const [x, z, w, d] = r;
+        for (const edge of edges) {
+          const across = edge === 'north' || edge === 'south';
+          const count = across ? w : d;
+          for (let k = 0; k < count; k++) {
+            const tx = across ? x + k : edge === 'west' ? x - 1 : x + w;
+            const tz = across ? edge === 'north' ? z - 1 : z + d : z + k;
+            const i = tz * W + tx;
+            const u = across ? 0.5 : edge === 'west' ? 1 : 0;
+            const v = across ? edge === 'north' ? 1 : 0 : 0.5;
+            if (tx < 0 || tx >= W || tz < 0 || tz >= H || terrain.solid[i] ||
+                Math.abs(surfaceLevel(terrain, i, u, v) - p.level) > PLATFORM_JOIN_LEVELS) continue;
+            if (p.rects.some(([a, b, rw, rd]) => tx >= a && tx < a + rw && tz >= b && tz < b + rd)) continue;
+            entry.add(i);
+            matched.add(edge);
+          }
+        }
+      }
+      for (const i of entry) {
+        if (!connections.has(i)) connections.set(i, []);
+        connections.get(i).push(entry);
+      }
+    }
+    for (const edge of edges) {
+      if (!matched.has(edge)) {
+        errors.push({ msg: `樓板「${p.id}」${EDGE_NAME[edge]}側接不到同高度的地形 (${p.rects[0][0]}, ${p.rects[0][1]})`, kind: 'surface', level: 'warn' });
+      }
+    }
+  }
+  return connections;
+}
 
 export function analyze() {
   const t = parseTerrain(textOf(S.L), textOf(S.Hm));
@@ -16,6 +77,7 @@ export function analyze() {
   updatePassability(t);
   const { W, H } = t;
   const errors = t.errors.map((msg, n) => ({ msg, kind: n < objErrStart ? 'terrain' : 'object', level: 'error' }));
+  const connections = surfaceConnections(t, S.surfaces, errors);
   const solidAt = (x, y) => x < 0 || y < 0 || x >= W || y >= H || t.solid[y * W + x];
   const onSolid = (label, x, y) => { if (solidAt(x, y)) errors.push({ msg: `${label}站在實心格上 (${x}, ${y})`, kind: 'object', level: 'error' }); };
   for (const [x, y] of O.PLAYER_SPAWNS) onSolid('出生點', x, y);
@@ -25,6 +87,7 @@ export function analyze() {
   // 從所有出生點出發走得到的格子（上下左右）
   const reach = new Uint8Array(W * H);
   const queue = [];
+  const usedPlatforms = new Set();
   for (const [x, y] of O.PLAYER_SPAWNS) {
     if (solidAt(x, y)) continue;
     const i = y * W + x;
@@ -36,6 +99,13 @@ export function analyze() {
       if (!t.passOrth[i * 4 + d]) continue;
       const j = d === 0 ? i - W : d === 1 ? i + W : d === 2 ? i - 1 : i + 1;
       if (!reach[j]) { reach[j] = 1; queue.push(j); }
+    }
+    for (const entry of connections.get(i) || []) {
+      if (usedPlatforms.has(entry)) continue;
+      usedPlatforms.add(entry);
+      for (const j of entry) {
+        if (!reach[j]) { reach[j] = 1; queue.push(j); }
+      }
     }
   }
   let open = 0;

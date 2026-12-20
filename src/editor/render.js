@@ -51,7 +51,7 @@ function rgb(css) {
 // ---------- 底圖 ----------
 export const base = document.createElement('canvas');
 const bctx = base.getContext('2d');
-export const view = { edges: true, showGrid: true, showObjects: true, shade: true, overlay: false, unreachable: false, gaps: true, districts: false, digits: true };
+export const view = { edges: true, showGrid: true, showObjects: true, showSurfaces: true, shade: true, overlay: false, unreachable: false, gaps: true, districts: false, digits: true };
 
 /** 重畫底圖（每格 1 像素） */
 export function rebuildBase() {
@@ -111,11 +111,51 @@ export function draw(extra = {}) {
 
   drawEdges(z);
   if (view.showGrid && z >= 6) drawGrid(x0, y0, x1, y1);
+  if (view.showSurfaces || S.mode === 'surfaces') drawSurfaces(extra.surface, z);
   if (z >= 10) drawGlyphs(x0, y0, x1, y1, z);
   if (view.showObjects || S.mode === 'objects') drawObjects(z);
   drawErrors(z);
   drawTools(extra, z);
   drawMini(vw, vh);
+}
+
+function drawSurfaces(preview, zoom) {
+  const platforms = [...S.surfaces.platforms].sort((a, b) => a.level - b.level);
+  if (preview && !preview.id) platforms.push(preview);
+  for (const p of platforms) {
+    const selected = S.mode === 'surfaces' && p.id === S.surfaceSel?.id;
+    const ghost = preview && p.id === preview.id;
+    const active = selected || ghost;
+    const links = new Set(S.surfaces.floorLinks.filter((link) => link.platform === p.id).map((link) => link.edge));
+    const rects = ghost ? preview.rects : p.rects;
+    ctx.save();
+    ctx.font = '12px system-ui';
+    ctx.textBaseline = 'top';
+    for (const [i, [x, z, w, d]] of rects.entries()) {
+      const a = px(x), b = py(z), width = w * zoom, depth = d * zoom;
+      ctx.fillStyle = p.style === 'roof' ? '#b7b0d054' : '#d99a4d65';
+      ctx.fillRect(a, b, width, depth);
+      ctx.strokeStyle = active ? '#ffe49a' : '#c88d49';
+      ctx.lineWidth = selected && i === S.surfaceSel.rectIndex ? 2.5 : 1.2;
+      ctx.setLineDash(ghost ? [5, 3] : []);
+      ctx.strokeRect(a, b, width, depth);
+      ctx.setLineDash([]);
+      if (links.size) {
+        ctx.strokeStyle = '#78e3df'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (links.has('north')) { ctx.moveTo(a, b); ctx.lineTo(a + width, b); }
+        if (links.has('south')) { ctx.moveTo(a, b + depth); ctx.lineTo(a + width, b + depth); }
+        if (links.has('west')) { ctx.moveTo(a, b); ctx.lineTo(a, b + depth); }
+        if (links.has('east')) { ctx.moveTo(a + width, b); ctx.lineTo(a + width, b + depth); }
+        ctx.stroke();
+      }
+      if (S.mode === 'surfaces' && p.id && width >= 34 && depth >= 16) {
+        ctx.fillStyle = '#1d1712e0';
+        ctx.fillText(`${p.id} · ${p.level} 層`, a + 4, b + 3, width - 8);
+      }
+    }
+    ctx.restore();
+  }
 }
 
 // ---------- 高度交界線 ----------
@@ -368,6 +408,12 @@ function drawMini(vw, vh) {
   mctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   mctx.imageSmoothingEnabled = true;
   mctx.drawImage(base, 0, 0, mw, mh);
+  if (view.showSurfaces || S.mode === 'surfaces') {
+    mctx.fillStyle = '#dda860';
+    for (const p of S.surfaces.platforms) {
+      for (const [x, z, w, d] of p.rects) mctx.fillRect(x * s, z * s, Math.max(1, w * s), Math.max(1, d * s));
+    }
+  }
   mctx.strokeStyle = '#ffd34d'; mctx.lineWidth = 1.5;
   mctx.strokeRect(S.ox * s, S.oy * s, (vw / S.zoom) * s, (vh / S.zoom) * s);
 }

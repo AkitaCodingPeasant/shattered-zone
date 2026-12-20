@@ -160,6 +160,11 @@ export class Raid {
     // ---- 玩家 ----
     this.player = new Player(this, loadout, loadout.skill);
     this.player.pos.copy(this.world.cellCenter(spawn[0], spawn[1]));
+    if (Number.isInteger(spawnAt?.[2]) && !bossTest) {
+      const { x, z } = this.player.pos;
+      const deck = this.world.deckAt(x, z, spawnAt[2] * LEVEL_H);
+      if (deck) this.player.pos.y = deck.height;
+    }
     if (bossTest) this.player.yaw = Math.atan2(bossSite.boss[0] - spawn[0], bossSite.boss[1] - spawn[1]);
     this.player.syncMesh();
     scene.add(this.player.mesh);

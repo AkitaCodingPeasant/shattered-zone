@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { LEVEL_H } from '../data/terrain.js';
+import { PLATFORM_JOIN_LEVELS } from '../data/surfaces.js';
 
-const JOIN_TOLERANCE = LEVEL_H / 3;
+const JOIN_TOLERANCE = LEVEL_H * PLATFORM_JOIN_LEVELS;
 const RAY = new THREE.Ray();
 const HIT = new THREE.Vector3();
 
@@ -86,20 +87,21 @@ export function buildPlatformMeshes(scene, decks) {
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     };
-    const addSuspension = (x0, x1, z) => {
+    const addSuspension = (start, end, fixed, alongX) => {
       const cableHeight = (t) => deck.height + 0.68 + 2.05 * (2 * t - 1) ** 2;
+      const point = (distance, y) => alongX ? [distance, y, fixed] : [fixed, y, distance];
       const points = Array.from({ length: 13 }, (_, i) => {
         const t = i / 12;
-        return new THREE.Vector3(x0 + (x1 - x0) * t, cableHeight(t), z);
+        return new THREE.Vector3(...point(start + (end - start) * t, cableHeight(t)));
       });
       const curve = new THREE.CatmullRomCurve3(points);
       const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.055, 6, false), rail);
       cable.castShadow = cable.receiveShadow = true;
       group.add(cable);
-      for (const x of [x0, x1]) add(0.3, 2.86, 0.3, x, deck.height + 1.43, z, wood);
-      for (let x = x0 + 1.25; x < x1; x += 1.25) {
-        const top = cableHeight((x - x0) / (x1 - x0));
-        add(0.045, top - deck.height, 0.045, x, (top + deck.height) / 2, z, rail);
+      for (const endPoint of [start, end]) add(0.3, 2.86, 0.3, ...point(endPoint, deck.height + 1.43), wood);
+      for (let distance = start + 1.25; distance < end; distance += 1.25) {
+        const top = cableHeight((distance - start) / (end - start));
+        add(0.045, top - deck.height, 0.045, ...point(distance, (top + deck.height) / 2), rail);
       }
     };
     for (const { x0, x1, z0, z1 } of deck.rects) {
@@ -107,6 +109,9 @@ export function buildPlatformMeshes(scene, decks) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       add(w, deck.thickness, d, cx, deck.height - deck.thickness / 2, cz, wood);
       if (deck.style === 'roof') continue;
+      const horizontal = deck.links.some(({ edge }) => edge === 'west' || edge === 'east');
+      const vertical = deck.links.some(({ edge }) => edge === 'north' || edge === 'south');
+      const suspensionX = horizontal === vertical ? w >= d : horizontal;
       // 板縫是表面標記，抬離板面並只接收陰影。
       for (let x = x0 + 0.5; x < x1; x += 0.5) {
         const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.026, d), rail);
@@ -120,8 +125,9 @@ export function buildPlatformMeshes(scene, decks) {
         ['north', cx, z0 + 0.08, w, true], ['south', cx, z1 - 0.08, w, true],
       ]) {
         if (deck.links.some((link) => link.edge === edge)) continue;
-        if (deck.style === 'suspension' && across) {
-          addSuspension(x0 + 0.15, x1 - 0.15, z);
+        if (deck.style === 'suspension' && across === suspensionX) {
+          if (suspensionX) addSuspension(x0 + 0.15, x1 - 0.15, z, true);
+          else addSuspension(z0 + 0.15, z1 - 0.15, x, false);
           continue;
         }
         add(across ? length : 0.14, 0.12, across ? 0.14 : length, x, deck.height + 0.62, z, rail);
