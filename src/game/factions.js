@@ -5,6 +5,7 @@ import * as THREE from 'three';
  *  attacks：會主動攻擊的對象（'player' = 玩家）。被打的一方不在名單內時，
  *           會對攻擊者記仇，連同附近的同陣營一起反擊（見 Raid.provoke）。
  *  flees：看到會攻擊自己的人就逃跑，被追上或無路可逃時才反擊
+ *  loots：安全時搜刮寶箱與屍體
  *  weight：出現比例
  */
 export const FACTIONS = {
@@ -17,11 +18,11 @@ export const FACTIONS = {
     attacks: { player: true, merchant: true, raider: true, wanderer: true },
   },
   raider: {
-    name: '劫掠民', color: 0x8a6232, weight: 35,
+    name: '劫掠民', color: 0x8a6232, weight: 35, loots: true,
     attacks: { player: true, merchant: true, witch: true },
   },
   wanderer: {
-    name: '流浪者', color: 0x5f7350, weight: 15, flees: true,
+    name: '拾荒者', color: 0x5f7350, weight: 15, flees: true, loots: true,
     attacks: {},
   },
 };

@@ -60,29 +60,38 @@ export function makeVisClip(root) {
   const clipOn = { value: 1 };
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), { clipOn });
-  const meshes = [];
+  const meshes = new Map();
   let outlined = false;
   const setLayers = () => {
-    for (const o of meshes) {
+    for (const o of meshes.keys()) {
       o.layers.disable(OUTLINE_LAYER);
       o.layers.disable(OUTLINE_FULL_LAYER);
       if (outlined) o.layers.enable(clipOn.value ? OUTLINE_LAYER : OUTLINE_FULL_LAYER);
     }
   };
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    meshes.push(o);
-    let m = mats.get(o.material);
-    if (!m) {
-      m = injectClip(o.material.clone(), { clipOn });
-      delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
-      mats.set(o.material, m);
-    }
-    o.material = m;
-    o.customDepthMaterial = depth;
-  });
+  const track = (...parts) => {
+    for (const part of parts) part?.traverse((o) => {
+      if (!o.isMesh || meshes.get(o) === o.material) return;
+      let m = mats.get(o.material);
+      if (!m) {
+        m = injectClip(o.material.clone(), { clipOn });
+        delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
+        mats.set(o.material, m);
+      }
+      o.material = m;
+      o.customDepthMaterial = depth;
+      meshes.set(o, m);
+    });
+    setLayers();
+  };
+  const untrack = (...parts) => {
+    for (const part of parts) part?.traverse((o) => meshes.delete(o));
+  };
+  track(root);
   return {
     mats,
+    track,
+    untrack,
     get on() { return clipOn.value === 1; },
     set(on) {
       const v = on ? 1 : 0;

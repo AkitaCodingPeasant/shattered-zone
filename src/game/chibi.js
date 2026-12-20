@@ -655,6 +655,12 @@ export function poseChibi(char, st = {}) {
     ry += (0 - ry) * healW;
     rz += (-0.15 - rz) * healW;
   }
+  if (st.search) {
+    pos.set(0.32, Y(0.65), 0.08);
+    rx = -1.15;
+    ry = 0;
+    rz = -0.22;
+  }
   u.pivot.position.copy(pos);
   u.pivot.rotation.set(rx, ry, rz);
   u.pivot.updateMatrix();
@@ -670,6 +676,11 @@ export function poseChibi(char, st = {}) {
     u.inner.position.add(_v.fromArray(attack.body));
     u.inner.rotation.set(...attack.torso);
   }
+  if (st.search) {
+    const body = st.search === 'body';
+    u.inner.rotation.x = body ? 0.66 : 0.36;
+    u.inner.position.y -= body ? 0.23 : 0.07;
+  }
 
   // 武器座標 → inner 座標
   const W = (p, out = new THREE.Vector3()) => out.set(...p).applyMatrix4(u.pivot.matrix);
@@ -684,6 +695,15 @@ export function poseChibi(char, st = {}) {
   if (healW > 0) {
     const a = st.heal * Math.PI * 6;
     hands.l = { p: new THREE.Vector3(-0.02 + Math.cos(a) * 0.1, Y(0.68) + Math.sin(a) * 0.08, 0.34), w: healW };
+  }
+  if (st.search) {
+    // 左手翻找，右手把武器收在身側。屍體較低，伸手動作更貼近地面。
+    const body = st.search === 'body';
+    const sweep = t * (body ? 7 : 9);
+    hands.l = {
+      p: new THREE.Vector3(-0.16 + Math.sin(sweep) * 0.13, Y(body ? 0.34 : 0.58) + Math.cos(sweep) * 0.045, 0.48),
+      w: 1,
+    };
   }
   // 施放符文：左手往前伸，掌心發光
   const castW = st.cast != null ? smooth(seg(st.cast, 0, 0.25)) * (1 - smooth(seg(st.cast, 0.8, 1))) : 0;

@@ -211,9 +211,10 @@ export class IronFist extends Enemy {
   attackWarn() { return this.attack?.kind === 'dashWindup' ? 0.35 + 0.65 * this.attack.t / DASH.windup : 0; }
 
   poseBody(dt, pose, attackMotion, moving) {
-    const st = { time: this.raid.elapsed, moving: moving && !attackMotion ? 1 : 0, running: this.running, attackMotion };
+    const heal = this.field?.healProgress ?? null;
+    const st = { time: this.raid.elapsed, moving: moving && !attackMotion ? 1 : 0, running: this.running, attackMotion, heal };
     poseChibi(this.mesh, st);
-    poseIronFists(this.mesh, st);
+    if (heal == null) poseIronFists(this.mesh, st);
   }
 
   update(dt) {

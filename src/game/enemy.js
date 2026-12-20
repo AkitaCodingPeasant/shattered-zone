@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MOD_ITEM_IDS, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
+import { LOOT_AWARENESS, SCAVENGER_WEAPON } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
@@ -62,7 +63,7 @@ export const ENEMY_TYPES = {
 /**
  * 敵人 AI 有限狀態機：
  *  patrol（巡邏）→ alert（發現，反應延遲）→ combat（交戰）→ search（搜索最後位置）→ patrol
- *  flee（逃跑，只有流浪者）→ patrol
+ *  flee（逃跑，只有拾荒者）→ patrol
  * 交戰行為依武器分成近戰與遠程兩套。
  * 目標（target）可以是玩家或其他陣營的敵人，見 hostileTo。
  */
@@ -118,7 +119,7 @@ export class Enemy {
     this.name = `${this.f.name}・${this.t.name}`;
     this.grudge = new Set();  // 打過自己的對象：不論陣營關係都會攻擊
     this.target = null;       // 目前（或最後）交戰的對象
-    this.threat = null;       // 流浪者正在躲的對象
+    this.threat = null;       // 拾荒者正在躲的對象
     this.calmT = 0;
     this.pos = pos.clone();
     this.home = pos.clone();
@@ -145,18 +146,17 @@ export class Enemy {
     this.staggerT = 0;
     this.kbX = this.kbZ = 0;
 
-    this.weapon = this.t.weapon ? new Weapon(rollWeapon(this.t.weapon, this.t.mods)) : null;
+    const weaponId = this.t.weapon;
+    const weakWeapon = faction === 'wanderer' && weaponId ? SCAVENGER_WEAPON[ITEMS[weaponId].weapon.kind] : null;
+    this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods)) : null;
     // 穿甲彈：這一類裡穿甲最高的
-    if (this.t.ap && this.weapon.def.ammo && Math.random() < this.t.ap) {
+    if (!weakWeapon && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
       const group = AMMO_GROUPS[this.weapon.def.ammo];
       this.weapon.ammoId = group.reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
     }
     this.armor = this.t.armor ? this.t.armor.map((id) => makeItem(id)) : rollArmor(typeId, faction);
-    this.moveMul = armorMove(this.armor);
-    // 視野：兵種的基礎視野 + 武器瞄具的加成（瞄準視野比原本武器多出來的部分）+ 頭盔（巨盔會遮視線）
-    this.view = this.t.view + (this.weapon ? Math.max(0, this.weapon.def.aimView - ITEMS[this.t.weapon].weapon.aimView) : 0) + armorView(this.armor);
+    this.refreshEquipmentStats();
     this.status = new StatusEffects(this);
-    this.isMelee = !this.weapon || this.weapon.kind === 'melee';
     // 敵人冷卻 ×2（維持原本的難度）
     this.skill = this.t.skill ? new Skill(this.t.skill, 2) : null;
 
@@ -172,6 +172,18 @@ export class Enemy {
     this.mesh.add(this.indicator);
     this.statusMark = makeStatusMark();
     this.mesh.add(this.statusMark);
+    this.buildAttackWarnings();
+  }
+
+  refreshEquipmentStats() {
+    const w = this.weapon;
+    this.isMelee = !w || w.kind === 'melee';
+    this.moveMul = armorMove(this.armor);
+    // 視野：兵種的基礎視野＋瞄具加成＋頭盔
+    this.view = this.t.view + (w ? Math.max(0, w.def.aimView - ITEMS[w.id].weapon.aimView) : 0) + armorView(this.armor);
+  }
+
+  buildAttackWarnings() {
     // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線
     if (this.weapon && this.isMelee) {
       this.telegraphs = this.weapon.def.combo.map((step) => {
@@ -186,10 +198,40 @@ export class Enemy {
     }
   }
 
+  setLootWeapon(item) {
+    const u = this.mesh.userData;
+    this.weapon = new Weapon(item);
+    this.aimT = null;
+    this.refreshEquipmentStats();
+    if (u.weaponId !== item.id) {
+      this.clip.untrack(u.weaponMesh, u.arrow);
+      setChibiWeapon(this.mesh, item.id);
+      this.clip.track(u.weaponMesh, u.arrow);
+    }
+    for (const warning of [...(this.telegraphs || []), this.aimLine].filter(Boolean)) {
+      warning.removeFromParent();
+      warning.geometry.dispose();
+      warning.material.dispose();
+    }
+    this.telegraphs = this.aimLine = null;
+    this.buildAttackWarnings();
+  }
+
+  setLootArmor(armor) {
+    const u = this.mesh.userData;
+    this.clip.untrack(u.armorGroup);
+    this.armor = armor;
+    setChibiArmor(this.mesh, armor);
+    this.clip.track(u.armorGroup, u.hands.l.userData.fist, u.hands.r.userData.fist);
+    this.refreshEquipmentStats();
+  }
+
+  get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
+
   makeModel() {
     const mesh = makeChibi({ tunic: this.f.color, faction: this.faction, captain: this.typeId === 'captain' });
     setChibiArmor(mesh, this.armor);
-    setChibiWeapon(mesh, this.t.weapon);
+    setChibiWeapon(mesh, this.weapon?.id ?? null);
     return mesh;
   }
 
@@ -204,17 +246,17 @@ export class Enemy {
     return of !== this.faction && !!this.f.attacks[of];
   }
 
-  /** 流浪者會躲 o：o 會攻擊自己（玩家一律算） */
+  /** 拾荒者會躲 o：o 會攻擊自己（玩家一律算） */
   fears(o) {
     if (!this.f.flees || !o.alive || this.hostileTo(o)) return false;
     return o.hostileTo ? o.hostileTo(this) : true;
   }
 
-  /** 找視線內最近的敵對目標（目前的目標還看得到就不換）；流浪者另外找威脅 */
+  /** 找視線內最近的敵對目標（目前的目標還看得到就不換）；拾荒者另外找威脅 */
   scan() {
     if (this.target && !this.target.alive) this.target = null;
     const actors = this.raid.actors;
-    const view = this.view * 1.15;
+    const view = this.view * this.awarenessScale * 1.15;
     const near = [];
     for (const o of actors) {
       if (o === this || !o.alive) continue;
@@ -246,7 +288,7 @@ export class Enemy {
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;
     if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
-    if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false) w.startReload(1.2);
+    if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
     stepKnock(this, this.raid.world, dt);
 
@@ -273,8 +315,12 @@ export class Enemy {
     }
 
     const walkX = this.pos.x, walkZ = this.pos.z;
-    // 流浪者：沒有要反擊的對象時，看到威脅就逃
+    // 拾荒者：沒有要反擊的對象時，看到威脅就逃
     if (this.threat && !this.sees && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
+    if (this.field?.update(dt)) {
+      this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
+      return;
+    }
     switch (this.state) {
       case 'patrol':
         this.doPatrol(dt);
@@ -317,7 +363,7 @@ export class Enemy {
     if (!o.alive) return false;
     const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z;
     const d = Math.hypot(dx, dz);
-    const view = this.view * (o.sprinting ? 1.15 : 1);
+    const view = this.view * this.awarenessScale * (o.sprinting ? 1.15 : 1);
     if (d > view) return false;
     if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
       if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
@@ -336,6 +382,7 @@ export class Enemy {
   }
 
   enterSearch(pos, reached = false) {
+    this.field?.stop();
     this.state = 'search';
     this.lastKnown.copy(pos);
     this.searchPhase = reached ? 'look' : 'go';
@@ -346,13 +393,14 @@ export class Enemy {
     this.aimT = null;
   }
 
-  /** 聽到聲音就去查看；流浪者不會靠近聲音 */
+  /** 聽到聲音就去查看；拾荒者不會靠近聲音 */
   hear(pos) {
     if (this.dead || this.f.flees || this.state === 'combat' || this.state === 'alert' || this.state === 'flee') return;
     this.enterSearch(pos);
   }
 
   enterFlee() {
+    this.field?.stop();
     this.state = 'flee';
     this.calmT = FLEE_CALM;
     this.path = [];
@@ -382,6 +430,7 @@ export class Enemy {
   /** 被近戰打中：中斷攻擊、短暫無法行動 */
   stagger(time) {
     if (this.dead) return;
+    this.field?.stop();
     this.staggerT = Math.max(this.staggerT, time * (this.t.poise ?? 1));
     if (this.weapon) {
       this.weapon.melee = null;
@@ -397,6 +446,7 @@ export class Enemy {
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
     if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker); return; }
+    if (!opts.dot) this.field?.stop();
     this.onAttacked(attacker);
   }
 
@@ -404,6 +454,7 @@ export class Enemy {
   onAttacked(attacker) {
     if (this.dead) return;
     if (!attacker || !attacker.alive || factionOf(attacker) === this.faction) return;
+    this.field?.stop();
     // 原本不敵對的對象打過來：自己與附近同陣營一起記仇反擊
     if (!this.hostileTo(attacker)) this.raid.provoke(this, attacker);
     // 正在打別人且還看得到，就不轉移目標
@@ -530,7 +581,7 @@ export class Enemy {
     });
   }
 
-  // ---------- 逃跑（流浪者）----------
+  // ---------- 逃跑（拾荒者）----------
   doFlee(dt) {
     // 出現要反擊的對象（記仇）：改成交戰
     if (this.sees) { this.lastKnown.copy(this.target.pos); this.enterCombat(); return; }
@@ -674,6 +725,8 @@ export class Enemy {
       reload: w.reloading ? w.reloadProgress : null,
       cycle: w.cycling ? w.cycleProgress : null,
       draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.t.aimTime) : 0,
+      heal: this.field?.healProgress,
+      search: this.field?.searching,
       melee: pose,
       attackMotion,
     });
@@ -709,6 +762,7 @@ export class Enemy {
 
   die() {
     this.dead = true;
+    this.field?.stop();
     this.clip.outline(false);
     this.clip.set(false);
     this.aimT = null;

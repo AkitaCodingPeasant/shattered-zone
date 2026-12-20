@@ -4,12 +4,13 @@ import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
-import { Grid, packGrid, packItems } from '../core/grid.js';
+import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { Enemy } from './enemy.js';
+import { EnemyFieldActions } from './enemyField.js';
 import { setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
@@ -202,15 +203,22 @@ export class Raid {
       }
       boss.syncMesh(0, 0, 0);
     }
-    // 一般敵人可能背背包（外觀看得到，死亡時連同內容物掉落）；Boss 不背背包
+    // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
     for (const e of this.enemies) {
-      if (e.isBoss) continue;
-      e.pack = rollEnemyPack(e.t.loot);
-      if (!e.pack) continue;
-      const loose = e.pack.contents;
-      e.pack.contents = [];
-      packItems(packGrid(e.pack), loose);
-      setChibiPack(e.mesh, e.pack.id);
+      const [w, h] = e.isBoss ? CONTAINER_INFO.body.bossGrid : CONTAINER_INFO.body.grid;
+      const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
+      const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
+      e.unpackedLoot = packItems(pockets, items);
+      e.pack = e.isBoss ? null : rollEnemyPack(e.t.loot);
+      e.bag = new Carry(pockets, () => e.pack);
+      e.field = new EnemyFieldActions(e);
+      if (e.pack) {
+        const loose = e.pack.contents;
+        e.pack.contents = [];
+        e.unpackedLoot.push(...packItems(e.bag.pack, loose));
+        setChibiPack(e.mesh, e.pack.id);
+        e.clip.track(e.mesh.userData.packMesh);
+      }
     }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
@@ -1126,7 +1134,7 @@ export class Raid {
 
   makeNoise(pos, radius) {
     for (const e of this.enemies) {
-      if (!e.dead && e.pos.distanceTo(pos) < radius) e.hear(pos);
+      if (!e.dead && e.pos.distanceTo(pos) < radius * e.awarenessScale) e.hear(pos);
     }
   }
 
@@ -1134,7 +1142,7 @@ export class Raid {
   alertNearby(src) {
     for (const e of this.enemies) {
       if (e === src || e.dead || e.isBoss || e.faction !== src.faction || e.state !== 'patrol') continue;
-      if (e.pos.distanceTo(src.pos) < ALLY_RANGE) e.enterSearch(src.lastKnown);
+      if (e.pos.distanceTo(src.pos) < ALLY_RANGE * e.awarenessScale) e.enterSearch(src.lastKnown);
     }
   }
 
@@ -1159,6 +1167,7 @@ export class Raid {
   }
 
   onEnemyKilled(e, killer = null) {
+    if (e.dead) return;
     e.die();
     const byPlayer = killer === this.player;
     if (byPlayer) {
@@ -1166,8 +1175,7 @@ export class Raid {
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
-    // Boss 沒有背包，但口袋比較大：掉落表多骰幾次
-    const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
+    const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
     const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
@@ -1210,6 +1218,24 @@ export class Raid {
     darkenChibi(mesh);
   }
 
+  setBodyWeapon(c, slot, item) {
+    c.body.weapons[slot] = item;
+    if (slot !== c.body.heldSlot) return;
+    setChibiWeapon(c.mesh, item?.id ?? null);
+    poseChibi(c.mesh, {});
+    darkenChibi(c.mesh);
+  }
+
+  setBodyArmor(c, slot, item) {
+    c.body.armor[slot] = item;
+    this.refreshBodyArmor(c.mesh, c.body.armor);
+  }
+
+  addBodyOverflow(c, it) {
+    c.overflow ??= new Grid(c.grid.w, 1, [], { hidden: hiddenItem });
+    c.overflow.addGrow(it);
+  }
+
   killPlayer(outcome) {
     if (this.deathT != null) return;
     const p = this.player;
@@ -1237,29 +1263,44 @@ export class Raid {
     for (const c of this.containers) {
       if (c.kind === 'pile' && c.grid.isEmpty()) continue;
       const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
-      const r = c.walkable ? 1.8 : 2.4;
-      if (d < r && d < bd && Math.abs(c.pos.y - p.pos.y) < 1.2) { best = c; bd = d; }
+      if (d < bd && this.inLootReach(p.pos, c, d)) { best = c; bd = d; }
     }
     this.near = best;
     this.updateSearch(dt);
     if (best && p.alive && !this.invOpen && input.wasPressed('KeyE')) this.openLoot(best);
   }
 
+  inLootReach(pos, c, distance = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z)) {
+    return distance < (c.walkable ? 1.8 : 2.4) && Math.abs(c.pos.y - pos.y) < 1.2;
+  }
+
+  isLootPointerBusy(c) {
+    return this.lootTarget === c && !!(this.ui.dd?.press || this.ui.dd?.drag);
+  }
+
   /**
    * 搜索：容器打開時依格子順序逐一揭示內容物，每件花 reveal 秒。
-   * 只在容器開著時進行；揭示過的物品與當前進度都記在容器上，離開後再打開會直接顯示。
+   * 玩家與敵人共用每個容器的搜尋進度。
    */
   updateSearch(dt) {
     const c = this.lootTarget;
-    if (!c || c.searched) return;
+    if (c) this.advanceContainerSearch(c, dt);
+  }
+
+  advanceContainerSearch(c, dt) {
+    if (c.searched || c.searchFrame === this.elapsed) return;
+    c.searchFrame = this.elapsed;
+    const open = this.lootTarget === c;
     const it = this.nextSearchItem(c);
     if (it) {
       c.searchT += dt;
       if (c.searchT < c.reveal) return;
       c.searchT = 0;
       delete it.hidden;
-      this.revealedItem = it;
-      playTone(520, 0.04, 0.05, 'triangle');
+      if (open) {
+        this.revealedItem = it;
+        playTone(520, 0.04, 0.05, 'triangle');
+      }
     }
     if (!this.nextSearchItem(c)) {
       c.searched = true;
@@ -1268,9 +1309,9 @@ export class Raid {
         lid.material.color.setHex(0x555555);
         lid.material.emissive.setHex(0x000000);
       }
-      playTone(660, 0.08, 0.08, 'triangle');
+      if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
-    this.ui.renderInv();
+    if (open) this.ui.renderInv();
   }
 
   nextSearchItem(c) {
@@ -1345,21 +1386,12 @@ export class Raid {
       }) : null;
       case 'bodyWeapon': return loot?.body ? {
         get: (i) => loot.body.weapons[i] || null,
-        set: (i, it) => {
-          loot.body.weapons[i] = it;
-          if (i !== loot.body.heldSlot) return;
-          setChibiWeapon(loot.mesh, it?.id ?? null);
-          poseChibi(loot.mesh, {});
-          darkenChibi(loot.mesh);
-        },
+        set: (i, it) => this.setBodyWeapon(loot, i, it),
         accepts: (it, i) => i >= 0 && i < SLOT_COUNT && fitsSlot(it.id, i),
       } : null;
       case 'bodyArmor': return loot?.body ? {
         get: (i) => loot.body.armor[i] || null,
-        set: (i, it) => {
-          loot.body.armor[i] = it;
-          this.refreshBodyArmor(loot.mesh, loot.body.armor);
-        },
+        set: (i, it) => this.setBodyArmor(loot, i, it),
         accepts: (it, i) => armorFits(it.id, i),
       } : null;
       case 'open': return win && packOf(win.item) && (loot?.grid.has(win.item) || loot?.overflow?.has(win.item))
