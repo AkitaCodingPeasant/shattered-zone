@@ -11,6 +11,7 @@ import { meleeMotion } from './meleeMotion.js';
 
 const HUNTER = {
   ...ENEMY_TYPES.musketeer, name: BOSSES.hunter.name, weapon: BOSSES.hunter.weaponId,
+  speed: ENEMY_TYPES.bandit.speed, run: ENEMY_TYPES.bandit.run, autoReload: false,
   hp: WINDPASS_BOSS_HP.hunter, view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
   mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
@@ -58,13 +59,15 @@ export class Hunter extends Enemy {
     if (this.sees && this.state !== 'combat') this.enterCombat();
   }
 
-  trackShot(target) {
-    const distance = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
-    // 共用槍口在角色中心線右方，先補角度，讓預警線和彈道都通過瞄準點。
-    this.yaw = this.yawTo(target.pos) - Math.asin(Math.min(1, 0.24 / Math.max(0.24, distance)));
-    const muzzle = muzzleOf(this.pos, this.yaw);
+  trackShot(fraction = 1) {
     const aim = this.raid.aimHeightFor(this);
-    this.shotSlope = this.raid.slopeTo(muzzle, aim.x, aim.y, aim.z);
+    this.shotAim ??= aim.clone();
+    this.shotAim.lerp(aim, fraction);
+    const distance = horizontalDistance(this.pos, this.shotAim);
+    // 共用槍口在角色中心線右方，先補角度，讓預警線和彈道都通過瞄準點。
+    this.yaw = this.yawTo(this.shotAim) - Math.asin(Math.min(1, 0.24 / Math.max(0.24, distance)));
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    this.shotSlope = this.raid.slopeTo(muzzle, this.shotAim.x, this.shotAim.y, this.shotAim.z);
   }
 
   doCombat(dt) {
@@ -79,7 +82,8 @@ export class Hunter extends Enemy {
     }
     if (this.aimT !== null) {
       const lockAt = this.aimDuration - HUNTER_TIMING.lockBeforeShot;
-      if (target && this.aimT < lockAt) this.trackShot(target);
+      // 跨過熄線時刻的那一幀，取玩家在鎖定時間點的位置。
+      if (target && this.aimT < lockAt) this.trackShot(Math.min(1, (lockAt - this.aimT) / dt));
       this.aimT += dt;
       if (this.aimT >= this.aimDuration) {
         const muzzle = muzzleOf(this.pos, this.yaw);
@@ -87,16 +91,17 @@ export class Hunter extends Enemy {
         this.recoilAnim = 1;
         this.raid.fireHitscan(this, false, muzzle, this.yaw, 0, this.sniperShot, 1, null, this.shotSlope);
         this.aimT = null;
-        this.weapon.startReload(1.2);
+        this.weapon.startReload();
         this.nextReloadRouteAt = this.raid.elapsed;
         this.moveWhileReloading(dt);
       }
       return;
     }
+    if (!this.weapon.mag && !this.weapon.reloading) this.weapon.startReload();
     if (target) {
       if (this.weapon.ready()) {
         this.path = [];
-        this.trackShot(target);
+        this.trackShot();
         this.aimT = 0;
         this.relocating = false;
         return;
@@ -194,9 +199,8 @@ export class Hunter extends Enemy {
 
   updateAimLine() {
     const line = this.aimLine;
-    const left = this.aimT == null ? Infinity : this.aimDuration - this.aimT;
     this.buttstrokeWarning.visible = this.buttstroke !== null && this.buttstroke < HUNTER_BUTTSTROKE.windup;
-    line.visible = left <= this.aimDuration && left > HUNTER_TIMING.lockBeforeShot;
+    line.visible = this.aimT !== null && this.aimT < this.aimDuration - HUNTER_TIMING.lockBeforeShot;
     if (!line.visible) return;
     const muzzle = muzzleOf(this.pos, this.yaw);
     const dx = Math.sin(this.yaw), dz = Math.cos(this.yaw), slope = this.shotSlope;
