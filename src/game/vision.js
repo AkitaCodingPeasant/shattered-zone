@@ -11,16 +11,23 @@ const YAW_EPS = 0.02;       // 瞄準方向變化超過這麼多弧度才重算
 const WALL_FADE = 0.08;     // 牆格亮暗漸變時間常數（秒），吸收單幀的邊界抖動
 const WALL_BITE = 0.3;      // 射線多伸進牆內一點，讓牆的正面被照亮
 const DARKNESS = 0.28;      // 視野外變暗的程度（0 = 不變，1 = 全黑）
-const VIS_RES = 1024;       // 可視圖解析度（寬）
+// 可視圖只涵蓋玩家周圍 VIS_SPAN 公尺見方（約 7 公分一像素），視窗對齊整數像素移動。
+// 以前整張地圖塞進 1024 像素（約 23 公分一像素），陰影邊緣稍微一動就有整排像素來回翻轉，看起來在抖。
+const VIS_RES = 2048;
+const VIS_SPAN = 144;       // 要涵蓋最遠的瞄準視野（60 公尺）再留一些
+const VIS_TEXEL = VIS_SPAN / VIS_RES;
+const VIS_BLUR = 0.2;       // 合成時邊緣柔化的取樣距離（公尺）
 const HORIZON_ANGLES = 720;
 const HORIZON_STEPS = 256;
+const HORIZON_MARCH = 128;  // 陰影邊緣精確計算最多走幾格（要大於最遠視野的格數）
 const TAU = Math.PI * 2;
 const HORIZON_DIRS = Array.from({ length: HORIZON_ANGLES }, (_, i) => {
   const angle = (i + 0.5) * TAU / HORIZON_ANGLES;
   return [Math.cos(angle), Math.sin(angle)];
 });
-const MASK_STEP = 0.1;     // 視野遮罩是畫面效果，敵人能見度仍逐幀判定
-const MASK_INTERVAL = 1 / 30;
+const FAN_STEP = 0.01;     // 玩家移動超過這麼多公尺就重算可視多邊形（便宜，幾乎每幀）
+const MASK_STEP = 0.05;    // 地形仰角表的重算距離
+const MASK_INTERVAL = 1 / 30; // 地形仰角表最快多久重算一次（比較貴）
 const OUTLINE_COLOR = 0xff2a2a;
 /** 放在這個圖層的物件（看得到的敵人身體）被擋住時，會描出紅色輪廓 */
 export const OUTLINE_LAYER = 2;
@@ -28,25 +35,68 @@ export const OUTLINE_LAYER = 2;
 // ---- 可視圖裁切：敵人只畫出在玩家視野內的部分 ----
 const partBounds = new THREE.Box3();
 const TERRAIN_HORIZON = /* glsl */ `
-uniform sampler2D tHorizon;
+uniform sampler2D tHorizon, tSurface;
 uniform vec3 horizonEye;
-uniform float horizonRange;
+uniform float horizonRange, horizonSkip;
+uniform vec2 mapSize;
+
+// 從眼睛沿 dir（XZ 單位向量）逐格走過高度圖，回傳 limit 公尺內地形的最大仰角（同 rebuildHorizon 的算法）。
+// 只用在陰影邊緣附近的像素：仰角表是每 0.5° 一條射線，射線掃過懸崖角時數值會跳，邊緣跟著前後抖。
+float exactPeak(vec2 dir, float limit) {
+  const float CELL_M = ${CELL.toFixed(4)};
+  vec2 o = horizonEye.xz;
+  vec2 cell = floor(o / CELL_M);
+  vec2 stp = vec2(dir.x < 0.0 ? -1.0 : 1.0, dir.y < 0.0 ? -1.0 : 1.0);
+  vec2 ad = max(abs(dir), vec2(1e-6));
+  vec2 tDelta = CELL_M / ad;
+  vec2 nxt = (stp * ((cell + max(stp, 0.0)) * CELL_M - o)) / ad;
+  vec2 cells = mapSize / CELL_M;
+  float start = 0.0, peak = -1e6;
+  for (int i = 0; i < ${HORIZON_MARCH}; i++) {
+    if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, cells))) break;
+    float end = min(min(nxt.x, nxt.y), limit);
+    if (end > start) {
+      vec4 h = texture2D(tSurface, (cell + 0.5) / cells);
+      for (int k = 0; k < 3; k++) {
+        float t = mix(start, end, float(k) * 0.5);
+        vec2 f = clamp((o + dir * t) / CELL_M - cell, 0.0, 1.0);
+        float y = mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+        if (y >= horizonSkip) peak = max(peak, (y - horizonEye.y) / max(t, 0.001));
+      }
+    }
+    if (end >= limit) break;
+    start = end;
+    if (nxt.x < nxt.y) { cell.x += stp.x; nxt.x += tDelta.x; }
+    else { cell.y += stp.y; nxt.y += tDelta.y; }
+  }
+  return peak;
+}
 
 bool blockedByTerrain(vec3 point) {
   vec3 offset = point - horizonEye;
   float d = length(offset.xz);
-  float col = floor(d * ${HORIZON_STEPS}.0 / horizonRange) - 1.0;
+  // 第 col 欄存的是距離 (col + 1) 格以內的最大仰角。取「離這一點還差一格」處的仰角
+  // （不會被這一點自己所在的柱子擋住），並在距離與方向上都連續內插：
+  // 只取整數格時，玩家稍微一動，陰影邊緣附近的點就會在相鄰兩格之間來回跳，看起來在抖。
+  float col = d * ${HORIZON_STEPS}.0 / horizonRange - 2.0;
   if (col < 0.0) return false;
-  // 相鄰兩個方向的仰角線性內插：只取最近的方向時，陰影邊緣會是鋸齒，走路時鋸齒跟著跳動
+  float col0 = floor(col);
   float row = fract(atan(offset.z, offset.x) / 6.283185307 + 1.0) * ${HORIZON_ANGLES}.0 - 0.5;
   float row0 = floor(row);
-  float u = (col + 0.5) / ${HORIZON_STEPS}.0;
-  float s0 = texture2D(tHorizon, vec2(u, (mod(row0, ${HORIZON_ANGLES}.0) + 0.5) / ${HORIZON_ANGLES}.0)).r;
-  float s1 = texture2D(tHorizon, vec2(u, (mod(row0 + 1.0, ${HORIZON_ANGLES}.0) + 0.5) / ${HORIZON_ANGLES}.0)).r;
+  vec2 u = (vec2(col0, min(col0 + 1.0, ${HORIZON_STEPS - 1}.0)) + 0.5) / ${HORIZON_STEPS}.0;
+  vec2 v = (mod(vec2(row0, row0 + 1.0), ${HORIZON_ANGLES}.0) + 0.5) / ${HORIZON_ANGLES}.0;
   // 沒有遮擋物的方向存的是極小值，先夾到「剛好擋不住這一點」附近再內插，邊緣才不會偏向一邊
   float own = offset.y / d - 1.0;
-  float slope = mix(max(s0, own), max(s1, own), row - row0);
-  return offset.y + 0.025 < slope * d;
+  float s00 = max(texture2D(tHorizon, vec2(u.x, v.x)).r, own);
+  float s10 = max(texture2D(tHorizon, vec2(u.y, v.x)).r, own);
+  float s01 = max(texture2D(tHorizon, vec2(u.x, v.y)).r, own);
+  float s11 = max(texture2D(tHorizon, vec2(u.y, v.y)).r, own);
+  float need = (offset.y + 0.025) / d;
+  float lo = min(min(s00, s10), min(s01, s11)), hi = max(max(s00, s10), max(s01, s11));
+  if (need >= hi) return false;
+  if (need < lo) return true;
+  // 相鄰取樣的結果不一致：這一點在陰影邊緣上，沿它自己的方向精確計算
+  return need < exactPeak(offset.xz / d, d - horizonRange / ${HORIZON_STEPS}.0);
 }
 `;
 const PLATFORM_SIGHT = /* glsl */ `
@@ -86,7 +136,7 @@ vec3 raisedSightPoint(vec3 point, float surfaceY) {
 `;
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
-uniform vec2 clipMapSize;
+uniform vec2 visOrigin;
 uniform float clipOn, clipFootY, clipOnDeck;
 varying vec3 vClipW;
 ${TERRAIN_HORIZON}
@@ -95,7 +145,9 @@ ${PLATFORM_SIGHT}
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
 const CLIP_TEST = /* glsl */ `
   vec3 footprint = raisedSightPoint(vClipW, clipFootY);
-  if (clipOn > 0.5 && (texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5 || blockedByTerrain(footprint))) discard;
+  vec2 clipUv = (vClipW.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
+  float clipSeen = clipUv == clamp(clipUv, 0.0, 1.0) ? texture2D(tVisClip, clipUv).r : 0.0;
+  if (clipOn > 0.5 && (clipSeen < 0.5 || blockedByTerrain(footprint))) discard;
   if ((clipOn > 0.5 || clipOnDeck > 0.5) && blockedBySlab(footprint)) discard;
 `;
 
@@ -209,25 +261,28 @@ export class Vision {
     }
     this.surfaceTexture = new THREE.DataTexture(surfaceCorners, world.W, world.H, THREE.RGBAFormat, THREE.FloatType);
     this.surfaceTexture.needsUpdate = true;
+    this.horizonSkip = { value: 0 };
     const horizonUniforms = {
+      tSurface: { value: this.surfaceTexture },
+      mapSize: { value: new THREE.Vector2(this.mapW, this.mapH) },
+      horizonSkip: this.horizonSkip,
       tHorizon: { value: this.horizonTexture },
       horizonEye: { value: this.horizonEye },
       horizonRange: this.horizonRange,
     };
 
     // ---- 可視圖 ----
-    this.visRT = new THREE.WebGLRenderTarget(VIS_RES, Math.round((VIS_RES * this.mapH) / this.mapW), {
-      depthBuffer: false,
-    });
+    this.visRT = new THREE.WebGLRenderTarget(VIS_RES, VIS_RES, { depthBuffer: false });
+    this.visOrigin = new THREE.Vector2();
     this.clipUniforms = {
       ...slabUniforms, ...horizonUniforms,
       tVisClip: { value: this.visRT.texture },
-      clipMapSize: { value: new THREE.Vector2(this.mapW, this.mapH) },
+      visOrigin: { value: this.visOrigin },
     };
     this.visScene = new THREE.Scene();
     this.visScene.background = new THREE.Color(0x000000);
-    // 正交相機：x = 世界 X，y = 世界 Z
-    this.visCam = new THREE.OrthographicCamera(0, this.mapW, this.mapH, 0, -1, 1);
+    // 正交相機：x = 世界 X，y = 世界 Z；範圍跟著玩家（見 moveVisWindow）
+    this.visCam = new THREE.OrthographicCamera(0, VIS_SPAN, VIS_SPAN, 0, -1, 1);
     const white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
 
     // 扇形三角形（相鄰兩條射線構成一個三角形）
@@ -262,7 +317,6 @@ export class Vision {
     this.wallsFading = false;
     this.maskOrigin = new THREE.Vector2();
     this.maskTime = 0;
-    this.maskElapsed = 0;
     this._c = new THREE.Color();
     this.wallQuads.frustumCulled = false;
     this.visScene.add(this.wallQuads);
@@ -285,10 +339,10 @@ export class Vision {
       uniforms: {
         ...slabUniforms,
         ...horizonUniforms,
-        tSurface: { value: this.surfaceTexture },
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
+        visOrigin: { value: this.visOrigin },
         tEnemyDepth: { value: this.outlineRT.depthTexture },
         screenTexel: { value: new THREE.Vector2(1, 1) },
         camNear: { value: 0.5 },
@@ -297,8 +351,6 @@ export class Vision {
         outlineColor: { value: new THREE.Color(OUTLINE_COLOR) },
         projInv: { value: new THREE.Matrix4() },
         viewInv: { value: new THREE.Matrix4() },
-        mapSize: { value: new THREE.Vector2(this.mapW, this.mapH) },
-        texel: { value: new THREE.Vector2(1 / this.visRT.width, 1 / this.visRT.height) },
         darkness: { value: DARKNESS },
       },
       vertexShader: /* glsl */ `
@@ -307,9 +359,9 @@ export class Vision {
       `,
       defines: { OUTLINE_PX: '2.0', SIGHT_SLABS: slabs.length },
       fragmentShader: /* glsl */ `
-        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth, tSurface;
+        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth;
         uniform mat4 projInv, viewInv;
-        uniform vec2 mapSize, texel, screenTexel;
+        uniform vec2 visOrigin, screenTexel;
         uniform float darkness, camNear, camFar, outlineOn;
         uniform vec3 outlineColor;
         varying vec2 vUv;
@@ -379,10 +431,11 @@ export class Vision {
           vec3 normal = cross(dFdx(wp), dFdy(wp));
           float vis = 1.0;
           if (depth < 1.0) {
-            vec2 uv = wp.xz / mapSize;
+            vec2 uv = (wp.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
             // 5 點取樣讓邊緣柔和
-            vec2 o = texel * 1.5;
-            vis = texture2D(tVis, uv).r * 0.4
+            vec2 o = vec2(${(VIS_BLUR / VIS_SPAN).toFixed(6)});
+            if (uv != clamp(uv, 0.0, 1.0)) vis = 0.0;
+            else vis = texture2D(tVis, uv).r * 0.4
                 + texture2D(tVis, uv + vec2(o.x, 0.0)).r * 0.15
                 + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
@@ -428,13 +481,13 @@ export class Vision {
 
   /** 淡出的橋不寫入場景深度，直接在材質上計算橋面各處的陰影。 */
   addPlatformShading() {
-    const { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange } = this.quadMat.uniforms;
+    const { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange, tSurface, mapSize, horizonSkip } = this.quadMat.uniforms;
     for (const { deck, materials } of this.world.deckMeshes) {
       const deckY = { value: deck.height };
       for (const material of materials) {
         material.defines = { ...material.defines, SIGHT_SLABS: slabMin.value.length };
         material.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange, deckY });
+          Object.assign(shader.uniforms, { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange, tSurface, mapSize, horizonSkip, deckY });
           shader.vertexShader = 'varying vec3 vDeckWorld;\n' + shader.vertexShader.replace(
             '#include <project_vertex>',
             '#include <project_vertex>\n  vDeckWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
@@ -487,7 +540,7 @@ ${PLATFORM_SIGHT}
   rebuildHorizon(origin) {
     const w = this.world, m = w.map;
     const x = origin.x, z = origin.z, eye = origin.y + 1;
-    const skip = sightSkipTop(origin.y);
+    const skip = (this.horizonSkip.value = sightSkipTop(origin.y));
     const range = Math.max(this.sight.base, this.sight.far);
     const step = range / HORIZON_STEPS;
     this.horizonEye.set(x, eye, z);
@@ -524,10 +577,21 @@ ${PLATFORM_SIGHT}
     return d < s.cone ? s.far : s.base;
   }
 
+  /** 可視圖的範圍移到玩家周圍，對齊整數像素（同一個世界位置永遠落在同一個像素格上） */
+  moveVisWindow(x, z) {
+    const snap = (v) => Math.round((v - VIS_SPAN / 2) / VIS_TEXEL) * VIS_TEXEL;
+    const ox = snap(x), oz = snap(z);
+    if (ox === this.visOrigin.x && oz === this.visOrigin.y) return;
+    this.visOrigin.set(ox, oz);
+    Object.assign(this.visCam, { left: ox, right: ox + VIS_SPAN, bottom: oz, top: oz + VIS_SPAN });
+    this.visCam.updateProjectionMatrix();
+  }
+
   /** 依玩家位置重算可視多邊形與被看到的牆 */
   rebuildFan(origin) {
     const w = this.world;
     const ox = origin.x, oz = origin.z;
+    this.moveVisWindow(ox, oz);
     const s = this.sight;
     const wide = s.far > s.base && s.cone > 0;
 
@@ -592,11 +656,7 @@ ${PLATFORM_SIGHT}
   update(origin, dt = 1 / 60, sight = null) {
     this.sightEye.set(origin.x, origin.y + 1, origin.z);
     this.maskTime += dt;
-    this.maskElapsed += dt;
-    if (!this.firstUpdate && this.maskTime + 1e-6 < MASK_INTERVAL) return;
-    this.maskTime = this.firstUpdate ? 0 : Math.max(0, (this.maskTime + 1e-6) % MASK_INTERVAL - 1e-6);
-    const elapsed = this.maskElapsed;
-    this.maskElapsed = 0;
+    const elapsed = dt;
     const dx = origin.x - this.maskOrigin.x;
     const dz = origin.z - this.maskOrigin.y;
     // 視野距離、瞄準方向變了也要重算（瞄準扇形）
@@ -610,14 +670,17 @@ ${PLATFORM_SIGHT}
           || Math.abs(Math.atan2(Math.sin(sight.yaw - s.yaw), Math.cos(sight.yaw - s.yaw))) > YAW_EPS));
       if (sightChanged) Object.assign(s, { base: sight.base, far: wide ? sight.far : sight.base, yaw: sight.yaw, cone: sight.cone });
     }
-    if (this.firstUpdate || sightChanged || dx * dx + dz * dz >= MASK_STEP * MASK_STEP ||
-        Math.abs(this.sightEye.y - this.horizonEye.y) >= MASK_STEP) {
+    // 可視多邊形每幀都可以重算（便宜）；地形仰角表較貴，限制頻率
+    const hx = origin.x - this.horizonEye.x, hz = origin.z - this.horizonEye.z;
+    const horizonDue = this.firstUpdate || (this.maskTime + 1e-6 >= MASK_INTERVAL &&
+      (hx * hx + hz * hz >= MASK_STEP * MASK_STEP ||
+        Math.abs(this.sightEye.y - this.horizonEye.y) >= MASK_STEP ||
+        Math.abs(Math.max(s.base, s.far) - this.horizonRange.value) > SIGHT_EPS));
+    if (this.firstUpdate || sightChanged || horizonDue || dx * dx + dz * dz >= FAN_STEP * FAN_STEP) {
       this.maskOrigin.set(origin.x, origin.z);
-      const hx = origin.x - this.horizonEye.x, hz = origin.z - this.horizonEye.z;
-      if (this.firstUpdate || hx * hx + hz * hz >= MASK_STEP * MASK_STEP ||
-          Math.abs(this.sightEye.y - this.horizonEye.y) >= MASK_STEP ||
-          Math.abs(Math.max(s.base, s.far) - this.horizonRange.value) > SIGHT_EPS) {
+      if (horizonDue) {
         this.rebuildHorizon(origin);
+        this.maskTime = 0;
       }
       this.rebuildFan(origin);
       this.wallsFading = true;
