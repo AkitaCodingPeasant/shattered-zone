@@ -1,7 +1,7 @@
 import { ITEMS, BOSS_NAMES, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
-import { itemCell, iconHTML } from './itemCell.js';
+import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
 
 /**
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
@@ -114,7 +114,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
   }
   return `
     <div class="mp-head">
-      <b class="${d.boss ? 'relic' : ''}">${d.name}</b><span class="dim">${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}・${where}</span>
+      <b class="${d.boss ? 'relic' : ''}"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</b><span class="dim">${rarityPrefix(d)}${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}・${where}</span>
       <button class="mp-x" data-act="close">✕</button>
     </div>
     ${iconHTML(item, { cls: 'dt-icon' })}

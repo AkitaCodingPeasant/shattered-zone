@@ -169,7 +169,7 @@ const saber = variant(longsword, { dmg: 0.8, time: 0.8, bleed: true }, (s, i) =>
   return s;
 });
 const boarspear = [0, 1].map(() => ({
-  ...spear[0], name: '連刺', damage: 40, range: 2.9, windup: 0.2, recover: 0.3, lunge: 0.5,
+  ...spear[0], name: '連刺', damage: 42, range: 2.9, windup: 0.2, recover: 0.3, lunge: 0.5,
 }));
 const poleaxe = [
   { ...spear[0], damage: 46 },

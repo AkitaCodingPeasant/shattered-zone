@@ -1,6 +1,6 @@
 import { ITEMS, itemSize, itemValue, packOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
-import { itemCell, describeItem, iconHTML } from './itemCell.js';
+import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 
 /**
  * 格子欄位的 HTML（倉庫、口袋、背包、容器）。
@@ -42,7 +42,7 @@ export function detailHTML(item, { where, buttons, inner = '' }) {
   const { d, lines, kind, relic } = describeItem(item);
   return `
     <div class="mp-head">
-      <b class="${d.boss ? 'relic' : ''}">${d.name}</b><span class="dim">${kind}・${where}</span>
+      <b class="${d.boss ? 'relic' : ''}"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</b><span class="dim">${kind}・${where}</span>
       <button class="mp-x" data-act="close">✕</button>
     </div>
     ${iconHTML(item, { cls: 'dt-icon' })}

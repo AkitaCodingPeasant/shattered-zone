@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -93,14 +93,17 @@ export function describeItem(item) {
   lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot] : CAT_NAME[d.cat];
   const relic = d.boss ? `Boss 遺物：${BOSS_NAMES[d.boss]}` : '';
-  return { d, w, meta, lines, kind, relic };
+  return { d, w, meta, lines, kind: rarityPrefix(d) + kind, relic };
 }
 
-/** 彈藥穿甲等級 1～5 的邊框顏色：灰、綠、藍、紫、紅 */
-export const PEN_COLORS = [null, '#9a9a9a', '#5fbf6a', '#4f8fe8', '#a86fe8', '#e85a50'];
+/** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的稀有度就是穿甲等級 */
+export const rarityColor = (d) => RARITY[rarityOf(d)]?.color ?? null;
 
-/** 物品的格子邊框顏色（彈藥依穿甲等級，其他依種類） */
-export const itemColor = (d) => (d.ammo ? PEN_COLORS[Math.min(5, Math.max(1, d.ammo.pen))] : CAT_COLOR[d.cat]);
+/** 物品的格子邊框顏色：有稀有度用稀有度，其他依種類 */
+export const itemColor = (d) => rarityColor(d) ?? CAT_COLOR[d.cat];
+
+/** 名稱前的稀有度標示，例如「名匠・」 */
+export const rarityPrefix = (d) => (rarityOf(d) ? `${RARITY[rarityOf(d)].name}・` : '');
 
 /**
  * 物品圖示的 <img>（沒有圖示回傳空字串）。
@@ -136,7 +139,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(d.name)}">
     ${icon}
-    <div class="nm">${d.name}</div>
+    <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
     ${badge ? `<div class="badge">${badge}</div>` : ''}
     ${dur != null ? `<div class="durbar ${dur <= 0 ? 'broken' : dur < 0.4 ? 'low' : ''}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
   </div>`;
