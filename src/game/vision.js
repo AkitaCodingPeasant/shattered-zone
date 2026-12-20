@@ -317,11 +317,39 @@ export class Vision {
         varying vec2 vUv;
         ${TERRAIN_HORIZON}
         ${PLATFORM_SIGHT}
-        vec3 surfaceSightPoint(vec3 point) {
+        float columnTopAt(vec2 xz) {
+          vec2 cell = xz / ${CELL.toFixed(4)};
+          vec2 uv = (floor(cell) + 0.5) * ${CELL.toFixed(4)} / mapSize;
+          vec4 h = texture2D(tSurface, uv);
+          vec2 f = fract(cell);
+          return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+        }
+
+        vec3 faceSightPoint(vec3 point, vec3 normal) {
+          // 直立的臨崖面朝低處取樣，避免角度取樣誤把這一面當成它自己的遮擋物。
+          const float cellSize = ${CELL.toFixed(4)};
+          vec2 axis = abs(normal.x) > abs(normal.z) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+          float edge = dot(round(point.xz / cellSize) * cellSize - point.xz, axis);
+          if (abs(edge) > 0.025) return point;
+          vec2 seam = point.xz + edge * axis;
+          float a = columnTopAt(seam - 0.028 * axis);
+          float b = columnTopAt(seam + 0.028 * axis);
+          if (point.y <= min(a, b) + 0.01 || point.y > max(a, b) + 0.02) return point;
+          vec2 outside = a < b ? -axis : axis;
+          vec2 observer = horizonEye.xz - seam;
+          if (dot(observer, outside) <= 0.0) return point;
+          float bias = clamp(length(observer) * 3.141592654 / ${HORIZON_ANGLES}.0 + 0.015, 0.028, cellSize * 0.16);
+          vec2 sampleXZ = seam + outside * bias;
+          return vec3(sampleXZ.x, point.y, sampleXZ.y);
+        }
+
+        vec3 surfaceSightPoint(vec3 point, vec3 normal) {
+          if (abs(normal.y) < 0.35 * length(normal)) return faceSightPoint(point, normal);
         #if SIGHT_SLABS > 0
           for (int i = 0; i < SIGHT_SLABS; i++) {
-            if (all(greaterThanEqual(point, slabMin[i] - vec3(0.002, 0.015, 0.002))) &&
-                all(lessThanEqual(point, slabMax[i] + vec3(0.002, 0.018, 0.002)))) {
+            if (abs(point.y - slabMax[i].y) <= 0.018 &&
+                all(greaterThanEqual(point.xz, slabMin[i].xz - vec2(0.002))) &&
+                all(lessThanEqual(point.xz, slabMax[i].xz + vec2(0.002)))) {
               return raisedSightPoint(point, slabMax[i].y);
             }
           }
@@ -348,11 +376,11 @@ export class Vision {
         void main() {
           vec4 col = texture2D(tColor, vUv);
           float depth = texture2D(tDepth, vUv).x;
+          vec4 v = projInv * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+          vec3 wp = (viewInv * (v / v.w)).xyz;
+          vec3 normal = cross(dFdx(wp), dFdy(wp));
           float vis = 1.0;
           if (depth < 1.0) {
-            vec4 v = projInv * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-            v /= v.w;
-            vec3 wp = (viewInv * v).xyz;
             vec2 uv = wp.xz / mapSize;
             // 5 點取樣讓邊緣柔和
             vec2 o = texel * 1.5;
@@ -362,7 +390,7 @@ export class Vision {
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
             // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
-            vec3 samplePoint = surfaceSightPoint(wp);
+            vec3 samplePoint = surfaceSightPoint(wp, normal);
             if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
