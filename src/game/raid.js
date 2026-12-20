@@ -511,11 +511,11 @@ export class Raid {
     w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
-      const underDeck = deck && w.isUnderDeck(p.pos, deck);
       if (e.dead) {
-        e.mesh.visible = deck ? !underDeck : !w.floorBlocks(p.pos, e.pos);
+        e.mesh.visible = deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos);
         continue;
       }
+      const underDeck = deck && w.isUnderDeck(p.pos, deck);
       const footCell = deck ? w.cellCenter(...w.toCell(e.pos.x, e.pos.z), deck.height) : e.pos;
       const floorHidden = underDeck || w.floorBlocks(p.pos, footCell);
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);

@@ -129,6 +129,11 @@ export class World {
       }
     }
   }
+
+  isDeckFaded(deck) {
+    return this.deckMeshes.some((mesh) => mesh.deck === deck && mesh.faded);
+  }
+
   cellHeight(cx, cz) {
     if (!this.inBounds(cx, cz)) return 0;
     const i = cz * this.W + cx;
