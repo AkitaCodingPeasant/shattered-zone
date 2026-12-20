@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
 import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
-import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
+import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
 import { mountainDepths, mountainHeight, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 
 const DIRS = [
@@ -281,15 +281,18 @@ export class World {
     return Number.isNaN(this.wallTop[i]) ? surfaceLevel(this.map, i, u, v) * LEVEL_H : this.wallTop[i];
   }
 
-  terrainDist(x, y, z, dx, dy, dz, limit) {
+  /** skipBelow：柱頂低於這個高度的地形不算遮擋（視線用，見 sightSkipTop） */
+  terrainDist(x, y, z, dx, dy, dz, limit, skipBelow = -Infinity) {
     const m = this.map;
     let hit = limit;
     this.traceTerrain(x, z, dx, dz, limit, (i, cx, cz, start, end) => {
       const curved = Number.isNaN(this.wallTop[i]) && (m.ramp[i] || m.slope[i]);
       const flat = curved ? 0 : this.columnHeight(i, 0, 0);
-      const ground = (d) => curved
-        ? this.columnHeight(i, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz)
-        : flat;
+      if (!curved && flat < skipBelow) return false;
+      const ground = (d) => {
+        const h = curved ? this.columnHeight(i, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) : flat;
+        return h < skipBelow ? -1e6 : h; // 不用 -Infinity：下面內插會變成 NaN
+      };
       let a = start, above = y + dy * a - ground(a) + SURFACE_EPS;
       if (above <= 0) { hit = a; return true; }
       const segments = m.slope[i] ? 2 : 1;
@@ -310,9 +313,9 @@ export class World {
   }
 
   /** 柱狀地形與懸空樓板共用射線，低掩體及專擋彈的物件各自保留規則。 */
-  solidDist(x, y, z, dx, dy, dz, limit) {
+  solidDist(x, y, z, dx, dy, dz, limit, skipBelow) {
     const opaque = this.opaqueDist(x, z, dx, dz, limit);
-    const columns = this.terrainDist(x, y, z, dx, dy, dz, opaque);
+    const columns = this.terrainDist(x, y, z, dx, dy, dz, opaque, skipBelow);
     return this.deckShotDist(x, y, z, dx, dy, dz, columns);
   }
 
@@ -451,12 +454,22 @@ export class World {
     return this.coverDist(ax, az, dx / d, dz / d, d) < d;
   }
 
+  /** 實際的直線（彈道、攻擊範圍）有沒有被擋住 */
   hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
+    return this._clearLine(ax, az, bx, bz, ha, hb);
+  }
+
+  /** 看不看得到：同 hasLOS，但比觀察者腳下（ha）高不到 SIGHT_LEVELS 層的地形不擋視線 */
+  hasSightLOS(ax, az, bx, bz, ha = 0, hb = ha) {
+    return this._clearLine(ax, az, bx, bz, ha, hb, sightSkipTop(ha));
+  }
+
+  _clearLine(ax, az, bx, bz, ha, hb, skipBelow) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
     if (d < 1e-4) {
       return !this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz });
     }
-    return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
+    return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d, skipBelow) >= d - 1e-3;
   }
 
   hasTerrainLOS(ax, az, bx, bz, ha, hb = ha) {
@@ -468,10 +481,12 @@ export class World {
     return this.terrainDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
   }
 
-  visibleBodyHeight(from, body, scale = 1) {
+  /** 身體最先看得到的高度；sight：用視線規則（低地形不擋），否則用彈道直線 */
+  visibleBodyHeight(from, body, scale = 1, sight = false) {
+    const los = sight ? this.hasSightLOS : this.hasLOS;
     for (const height of BODY_SIGHT_HEIGHTS) {
       const lift = height * scale;
-      if (this.hasLOS(from.x, from.z, body.x, body.z, from.y, body.y + lift - 1)) return lift;
+      if (los.call(this, from.x, from.z, body.x, body.z, from.y, body.y + lift - 1)) return lift;
     }
     return null;
   }

@@ -169,7 +169,7 @@ export class EnemyFieldActions {
       if (!upgrade && !hasSupplies(c)) continue;
       const priority = upgrade ? 1 : 0;
       if (priority < bestPriority || (priority === bestPriority && distance >= bestDistance)) continue;
-      if (!e.raid.world.hasLOS(e.pos.x, e.pos.z, c.pos.x, c.pos.z, e.pos.y)) continue;
+      if (!e.raid.world.hasSightLOS(e.pos.x, e.pos.z, c.pos.x, c.pos.z, e.pos.y)) continue;
       best = c;
       bestPriority = priority;
       bestDistance = distance;

@@ -433,7 +433,7 @@ export class Enemy {
     if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
       if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
     }
-    return this.raid.world.visibleBodyHeight(this.pos, o.mesh.position, o.mesh.scale.y) != null;
+    return this.raid.world.visibleBodyHeight(this.pos, o.mesh.position, o.mesh.scale.y, true) != null;
   }
 
   yawTo(v) { return Math.atan2(v.x - this.pos.x, v.z - this.pos.z); }

@@ -41,8 +41,13 @@ export function readHeightSetting(value) {
 }
 /** 判定近戰、移動與其他地形規則中的明顯高低差 */
 export const GAP_LEVELS = 2;
-/** 高台表面視野開始收窄與編輯器標記較高崖邊的層數門檻 */
+/**
+ * 視線的高低差門檻（層）：比觀察者腳下高不到這麼多的地形不擋視線（看得到後方的人與地面，
+ * 但仍擋子彈）；高台表面的視野也從這個高差開始收窄。編輯器用它標記較高的崖邊。
+ */
 export const SIGHT_LEVELS = 3;
+/** 腳下高度 footY 的觀察者：地形柱頂低於這個高度就不擋他的視線 */
+export const sightSkipTop = (footY) => footY + (SIGHT_LEVELS - 0.25) * LEVEL_H;
 
 /** 可走面與牆頂的視野採樣高度從三層高差起平順收窄。 */
 export function surfaceSightLift(footY, surfaceY) {

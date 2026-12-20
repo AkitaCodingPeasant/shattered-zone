@@ -44,6 +44,13 @@ const nextHidden = (grid) => grid?.items.filter(hiddenItem).sort((a, b) => a.y -
 
 const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
 const SHADOW_INTERVAL = 1 / 30;
+// 太陽：相對玩家的位置固定；陰影貼圖範圍 ±SHADOW_HALF 公尺、SHADOW_RES 像素
+const SUN_OFFSET = new THREE.Vector3(18, 27, -12);
+const SHADOW_HALF = 34, SHADOW_RES = 1024;
+const SHADOW_TEXEL = (SHADOW_HALF * 2) / SHADOW_RES;
+// 陰影相機的橫、縱軸（同 lookAt 的算法）：跟著玩家移動時對齊到整數像素，陰影邊緣才不會閃動
+const SUN_AXIS_X = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize()).normalize();
+const SUN_AXIS_Y = SUN_OFFSET.clone().normalize().cross(SUN_AXIS_X);
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
 // 隨機敵人的出現權重（固定點位另外指定）
@@ -132,11 +139,11 @@ export class Raid {
     scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
     const sun = (this.sun = new THREE.DirectionalLight(0xffe0bd, 1.8));
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.autoUpdate = false;
     sun.shadow.needsUpdate = true;
     this.nextShadowUpdate = SHADOW_INTERVAL / 2;
-    Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 90 });
+    Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 90 });
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
 
@@ -460,7 +467,7 @@ export class Raid {
       if (!w.hasLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, aimHeight)) continue;
       const footY = deck?.height ?? e.pos.y;
       const shadowY = footY + surfaceSightLift(p.pos.y, footY) - 1;
-      if (e.clip.on && !w.hasLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, shadowY)) continue;
+      if (e.clip.on && !w.hasSightLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, shadowY)) continue;
       if (!e.clip.on && deck && w.floorBlocks(p.pos, { x: _aimHit.x, y: shadowY, z: _aimHit.z })) continue;
       bestDistance = distance;
       best = e;
@@ -501,8 +508,14 @@ export class Raid {
     const fy = this.camFocus.y;
     this.camera.position.set(this.camFocus.x + sx, fy + CAMERA.height, this.camFocus.z + CAMERA.back + sz);
     this.camera.lookAt(this.camFocus.x + sx, fy, this.camFocus.z + sz);
-    this.sun.position.set(p.x + 18, p.y + 27, p.z - 12);
-    this.sun.target.position.set(p.x, p.y, p.z);
+    const snap = (axis) => {
+      const d = p.dot(axis);
+      return (Math.round(d / SHADOW_TEXEL) * SHADOW_TEXEL - d);
+    };
+    const t = this.sun.target.position.copy(p)
+      .addScaledVector(SUN_AXIS_X, snap(SUN_AXIS_X))
+      .addScaledVector(SUN_AXIS_Y, snap(SUN_AXIS_Y));
+    this.sun.position.copy(t).add(SUN_OFFSET);
   }
 
   /**
@@ -519,7 +532,12 @@ export class Raid {
       const footY = deck?.height ?? e.pos.y;
       e.clip.setFootHeight(footY, !e.dead && !!deck);
       if (e.dead) {
-        e.mesh.visible = deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos);
+        // 屍體：玩家看到（哪怕只露出一部分）之後就一直完整顯示；還沒發現、在陰影裡的不顯示
+        if (!e.corpseFound && (!p.alive || this.partlySeen(e, footY))) {
+          e.corpseFound = true;
+          e.clip.set(false);
+        }
+        e.mesh.visible = !!e.corpseFound && (deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos));
         continue;
       }
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
@@ -558,7 +576,7 @@ export class Raid {
       const dd = Math.hypot(ax, az);
       const range = dd < s.base ? s.base
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
-      return dd < range && w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, y);
+      return dd < range && w.hasSightLOS(p.pos.x, p.pos.z, x, z, p.pos.y, y);
     };
     for (const o of SEEN_OFFSETS) {
       if (seen(e.pos.x + nx * o, e.pos.z + nz * o)) return true;

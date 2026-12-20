@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { LEVEL_H, SIGHT_LEVELS } from '../data/terrain.js';
+import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -37,8 +37,15 @@ bool blockedByTerrain(vec3 point) {
   float d = length(offset.xz);
   float col = floor(d * ${HORIZON_STEPS}.0 / horizonRange) - 1.0;
   if (col < 0.0) return false;
-  float angle = fract(atan(offset.z, offset.x) / 6.283185307 + 1.0);
-  float slope = texture2D(tHorizon, vec2((col + 0.5) / ${HORIZON_STEPS}.0, angle)).r;
+  // 相鄰兩個方向的仰角線性內插：只取最近的方向時，陰影邊緣會是鋸齒，走路時鋸齒跟著跳動
+  float row = fract(atan(offset.z, offset.x) / 6.283185307 + 1.0) * ${HORIZON_ANGLES}.0 - 0.5;
+  float row0 = floor(row);
+  float u = (col + 0.5) / ${HORIZON_STEPS}.0;
+  float s0 = texture2D(tHorizon, vec2(u, (mod(row0, ${HORIZON_ANGLES}.0) + 0.5) / ${HORIZON_ANGLES}.0)).r;
+  float s1 = texture2D(tHorizon, vec2(u, (mod(row0 + 1.0, ${HORIZON_ANGLES}.0) + 0.5) / ${HORIZON_ANGLES}.0)).r;
+  // 沒有遮擋物的方向存的是極小值，先夾到「剛好擋不住這一點」附近再內插，邊緣才不會偏向一邊
+  float own = offset.y / d - 1.0;
+  float slope = mix(max(s0, own), max(s1, own), row - row0);
   return offset.y + 0.025 < slope * d;
 }
 `;
@@ -476,10 +483,11 @@ ${PLATFORM_SIGHT}
     return (this.corners = new Float32Array(out));
   }
 
-  /** 記錄每個方向與距離前方最高的地形仰角，供場景和角色共用。 */
+  /** 記錄每個方向與距離前方最高的地形仰角，供場景和角色共用。比腳下高不到 SIGHT_LEVELS 層的地形不算（見 sightSkipTop）。 */
   rebuildHorizon(origin) {
     const w = this.world, m = w.map;
     const x = origin.x, z = origin.z, eye = origin.y + 1;
+    const skip = sightSkipTop(origin.y);
     const range = Math.max(this.sight.base, this.sight.far);
     const step = range / HORIZON_STEPS;
     this.horizonEye.set(x, eye, z);
@@ -493,7 +501,7 @@ ${PLATFORM_SIGHT}
         const flat = w.columnHeight(cell, 0, 0);
         const sample = (d) => {
           const y = curved ? w.columnHeight(cell, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) : flat;
-          peak = Math.max(peak, (y - eye) / Math.max(d, 0.001));
+          if (y >= skip) peak = Math.max(peak, (y - eye) / Math.max(d, 0.001));
         };
         sample(start);
         while (col < HORIZON_STEPS && (col + 1) * step <= end) {

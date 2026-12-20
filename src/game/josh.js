@@ -172,7 +172,7 @@ export class Josh extends Enemy {
     const target = this.target, w = this.weapon;
     if (!target) { this.disengage(); return; }
     this.attackGap = Math.max(0, this.attackGap - dt);
-    const visible = this.sees && this.raid.world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y);
+    const visible = this.sees && this.raid.world.hasSightLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y);
     const heard = this.cue?.owner === target && this.cue.until > this.raid.elapsed;
     if (visible) this.lastKnown.copy(target.pos);
     else if (heard) this.lastKnown.copy(this.cue.pos);
