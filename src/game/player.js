@@ -18,7 +18,7 @@ import { stepKnock, drawHeight } from '../core/util.js';
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
 const ROLL_AXIS = new THREE.Vector3();
 
-const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
+export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 
 // 散佈倍率：腰射（不瞄準）較散、右鍵瞄準較準。散彈武器的彈丸散佈是設計的一部分，倍率差距較小
 const HIP_MUL = 1.8, AIM_MUL = 0.6;

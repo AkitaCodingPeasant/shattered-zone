@@ -8,8 +8,9 @@ import { Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
-import { Player } from './player.js';
+import { Player, SLOT_COUNT } from './player.js';
 import { Enemy } from './enemy.js';
+import { setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
 import { FACTIONS, FACTION_IDS } from './factions.js';
@@ -18,7 +19,7 @@ import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
 import { QuestTracker } from './quests.js';
 import { makeWeaponMesh } from './models.js';
-import { poseChibiFeet, setChibiPack } from './chibi.js';
+import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { armorHit, ARMOR, armorFits, armorIndex } from '../data/armor.js';
 
@@ -32,6 +33,8 @@ const CONTAINER_INFO = {
   pile:    { label: '地面物品', reveal: 0, grid: [8, 6] },
 };
 const hiddenItem = (it) => !!it.hidden;
+const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
+const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || BODY_SLOTS.includes(src) || src.startsWith('open.');
 /** 下一件要揭示的物品：由上而下、由左而右 */
 const nextHidden = (grid) => grid.items.filter(hiddenItem).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null;
 
@@ -1154,25 +1157,46 @@ export class Raid {
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
     // Boss 沒有背包，但口袋比較大：掉落表多骰幾次
     const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
-    // 背包：連同裡面的東西一起掉
-    if (e.pack) items.unshift(e.pack);
+    const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
+    const weapons = Array(SLOT_COUNT).fill(null);
+    const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
     if (e.isBoss) {
-      // Boss：身上的武器與胸甲就是他的遺物，改由遺物掉落規則決定（50% 一件、50% 兩件）；頭盔照常掉
-      items.unshift(...rollBossDrops(e.typeId), ...e.armor.slice(1).filter(Boolean));
-    } else {
-      // 武器一定掉落，配件、彈匣裡剩下的彈藥都留在上面
-      if (e.weapon) items.unshift(e.weapon.item);
-      // 盔甲也一定掉落（保留目前的耐久）
-      items.splice(e.weapon ? 1 : 0, 0, ...e.armor.filter(Boolean));
+      // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留
+      armor[0] = null;
+      for (const it of rollBossDrops(e.typeId)) {
+        if (ITEMS[it.id].weapon && heldSlot != null) weapons[heldSlot] = it;
+        else if (armorFits(it.id, 0)) armor[0] = it;
+        else items.unshift(it);
+      }
+      for (const part of e.mesh.userData.bossArmorParts) part.removeFromParent();
+      this.refreshBodyArmor(e.mesh, armor);
+      setChibiWeapon(e.mesh, weapons[heldSlot]?.id ?? null);
+      poseChibi(e.mesh, {});
+      darkenChibi(e.mesh);
+    } else if (heldSlot != null) {
+      weapons[heldSlot] = e.weapon.item;
     }
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
-    this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh);
+    const corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh);
+    corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     if (byPlayer) {
       this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
       playTone(600, 0.1, 0.08, 'triangle');
     }
+  }
+
+  refreshBodyArmor(mesh, armor) {
+    if (mesh.userData.helmetMesh) {
+      const originalHelmet = armor[1]?.id === 'helm_iron';
+      setIronHelmetVisible(mesh, originalHelmet);
+      setChibiArmor(mesh, originalHelmet ? [armor[0], null] : armor);
+      if (originalHelmet) mesh.userData.hairMesh.visible = false;
+    } else {
+      setChibiArmor(mesh, armor);
+    }
+    darkenChibi(mesh);
   }
 
   killPlayer(outcome) {
@@ -1297,6 +1321,31 @@ export class Raid {
       case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'loot': return loot ? gridList(loot.grid) : null;
+      case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
+      case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
+        loot.body.backpack = it;
+        setChibiPack(loot.mesh, it?.id);
+        darkenChibi(loot.mesh);
+      }) : null;
+      case 'bodyWeapon': return loot?.body ? {
+        get: (i) => loot.body.weapons[i] || null,
+        set: (i, it) => {
+          loot.body.weapons[i] = it;
+          if (i !== loot.body.heldSlot) return;
+          setChibiWeapon(loot.mesh, it?.id ?? null);
+          poseChibi(loot.mesh, {});
+          darkenChibi(loot.mesh);
+        },
+        accepts: (it, i) => i >= 0 && i < SLOT_COUNT && fitsSlot(it.id, i),
+      } : null;
+      case 'bodyArmor': return loot?.body ? {
+        get: (i) => loot.body.armor[i] || null,
+        set: (i, it) => {
+          loot.body.armor[i] = it;
+          this.refreshBodyArmor(loot.mesh, loot.body.armor);
+        },
+        accepts: (it, i) => armorFits(it.id, i),
+      } : null;
       case 'open': return win && packOf(win.item) && loot?.grid.has(win.item) ? gridList(packGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
@@ -1325,10 +1374,10 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'loot', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', ...BODY_SLOTS, 'bodyPack', 'loot', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
-      const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, 3);
+      const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
       if (i >= 0) return { src, idx: i };
     }
     return null;
@@ -1341,9 +1390,10 @@ export class Raid {
 
   /** 身上的武器可改裝，屍體上搜出的武器可拆配件 */
   modList(w) {
-    const p = this.player, loot = this.lootTarget;
+    const p = this.player;
     const owned = p.weapons.includes(w) || p.bag.has(w);
-    const detachOnly = !owned && loot?.kind === 'body' && !w.hidden && loot.grid.has(w);
+    const loc = !owned && this.lootTarget?.body ? this.locate(w) : null;
+    const detachOnly = !!loc && isLootSource(loc.src);
     return weaponModList(w, (item) => this.afterModChange(item), {
       readonly: !owned && !detachOnly,
       detachOnly,
@@ -1379,7 +1429,8 @@ export class Raid {
   /** 拖放的實際目的地（配件拖到武器上、物品拖到背包槽） */
   dropTarget(src, idx, dst, didx, opts) {
     const from = this.invList(src);
-    const [to, ti, o] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w), opts, () => this.invList('pack'));
+    const pack = dst === 'bodyPackSlot' ? 'bodyPack' : 'pack';
+    const [to, ti, o] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w), opts, () => this.invList(pack));
     return { from, to, ti, o };
   }
 
@@ -1480,7 +1531,7 @@ export class Raid {
       return;
     } else if (kind === 'primary') {
       this.openDetail(it);
-    } else if (src === 'loot' || src.startsWith('open.')) {
+    } else if (isLootSource(src)) {
       this.giveToPlayer(list, idx);
     } else if (src === 'pocket' || src === 'pack') {
       const cat = ITEMS[it.id].cat;
@@ -1530,7 +1581,7 @@ export class Raid {
     const worn = ['weapon', 'armor', 'rune', 'packslot'].includes(loc.src);
     const carried = loc.src === 'pocket' || loc.src === 'pack';
     const away = this.lootTarget ? '放到容器' : '卸到背包';
-    if (loc.src === 'loot' || loc.src.startsWith('open.')) {
+    if (isLootSource(loc.src)) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
       btns.push({ act: 'take', label: '拿取' });
     } else if (worn) {
@@ -1549,11 +1600,14 @@ export class Raid {
 
   takeAll() {
     const loot = this.lootTarget;
-    if (!loot) return;
-    const list = this.invList('loot');
-    for (const it of loot.grid.items.filter((x) => !x.hidden)) {
-      const i = loot.grid.indexOf(it);
-      if (i >= 0) this.giveToPlayer(list, i, true);
+    if (!loot || !this.player.alive) return;
+    for (const src of [...BODY_SLOTS, 'loot', 'bodyPack']) {
+      const list = this.invList(src);
+      if (!list) continue;
+      const indices = list.grid
+        ? list.grid.items.filter((it) => !list.grid.isHidden(it)).map((it) => list.grid.indexOf(it))
+        : Array.from({ length: list.packSlot ? 1 : SLOT_COUNT }, (_, i) => i);
+      for (const i of indices) this.giveToPlayer(list, i, true);
     }
     this.ui.renderInv();
   }

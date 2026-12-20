@@ -25,6 +25,15 @@ export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const renderedMarkup = new WeakMap();
 const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', armor: '穿著', rune: '符文手環' };
 
+function weaponCells(weapons, src, held, active) {
+  return weapons.map((it, i) => itemCell(it, src, i, { emptyLabel: SLOT_LABELS[i], cls: `${i === held ? 'cur' : ''} ${active(it)}` })).join('');
+}
+
+function armorCells(armor, backpack, armorSrc, packSrc, active) {
+  return armor.map((it, i) => itemCell(it, armorSrc, i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: active(it) })).join('')
+    + itemCell(backpack, packSrc, 0, { emptyLabel: '背包', cls: active(backpack) });
+}
+
 function setMarkup(el, html) {
   if (renderedMarkup.get(el) === html) return;
   el.innerHTML = html;
@@ -353,11 +362,8 @@ export class RaidUI {
     const el = this.el;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
-    el.invWeapons.innerHTML = p.weapons
-      .map((it, i) => itemCell(it, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: `${i === p.cur ? 'cur' : ''} ${act(it)}` }))
-      .join('');
-    el.invArmor.innerHTML = p.armor.map((it, i) => itemCell(it, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(it) })).join('')
-      + itemCell(p.backpack, 'packslot', 0, { emptyLabel: '背包', cls: act(p.backpack) });
+    el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
+    el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
     const pack = p.bag.pack;
@@ -371,7 +377,19 @@ export class RaidUI {
       el.invLootTitle.textContent = loot.searched ? loot.label : `${loot.label}（搜索中…）`;
       // 還沒搜到的物品顯示成「?」，正在搜的那件顯示進度
       const searching = loot.searched ? null : loot.grid.items.filter((it) => it.hidden).sort((a, b) => a.y - b.y || a.x - b.x)[0];
-      el.invLoot.innerHTML = gridHTML(loot.grid, 'loot', { active: open, revealed: r.revealedItem, searching });
+      const contents = gridHTML(loot.grid, 'loot', { active: open, revealed: r.revealedItem, searching });
+      const body = loot.body;
+      const bodyPack = r.invList('bodyPack')?.grid;
+      el.invLoot.innerHTML = body ? `
+        <h3>武器</h3>
+        <div class="grid wslots">${weaponCells(body.weapons, 'bodyWeapon', body.heldSlot, act)}</div>
+        <h3>盔甲・背包</h3>
+        <div class="grid eslots">${armorCells(body.armor, body.backpack, 'bodyArmor', 'bodyPackSlot', act)}</div>
+        <h3>口袋</h3>
+        ${contents}
+        ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.w * bodyPack.h}</span></h3>
+        ${gridHTML(bodyPack, 'bodyPack', { active: open })}` : ''}
+      ` : contents;
       this.searchBar = el.invLoot.querySelector('.search-bar i');
       this.updateSearchBar();
     }
@@ -389,11 +407,14 @@ export class RaidUI {
       if (!loc) { this.fw.close(win); continue; }
       const base = loc.src.split('.')[0];
       const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
-        : base === 'open' ? `${loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
+        : base === 'open' ? `${loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
+        : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
+        : base === 'bodyPack' || base === 'bodyPackSlot' ? `${loot.label}・背包` : WHERE[base];
       const buttons = r.detailButtons(it, loc);
       if (ITEMS[it.id].weapon) {
-        const editable = base !== 'loot' && base !== 'open';
-        const detachable = editable || loot?.kind === 'body';
+        const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
+        const detachable = !r.modList(it).readonly;
         const slots = weaponSlots(it.id);
         win.modSel = Math.min(win.modSel, Math.max(0, slots.length - 1));
         const key = slots[win.modSel];
@@ -407,6 +428,7 @@ export class RaidUI {
         win.el.innerHTML = modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` });
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
+          : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && base === 'loot' ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
         win.el.innerHTML = detailHTML(it, { where, buttons, inner });
       }

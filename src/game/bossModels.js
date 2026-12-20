@@ -99,7 +99,9 @@ export function makeBossModel(id) {
   if (id === 'josh') {
     joshParts ??= { armor: joshArmor(), repeater: joshRepeater() };
     const char = makeChibi({ tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });
-    char.userData.inner.add(joshParts.armor.clone());
+    const armor = joshParts.armor.clone();
+    char.userData.inner.add(armor);
+    char.userData.bossArmorParts = [armor];
     setChibiWeapon(char, BOSSES.josh.weaponId);
     char.userData.weaponMesh.add(joshParts.repeater.clone());
     return char;
@@ -117,10 +119,17 @@ export function makeBossModel(id) {
   head.add(helmet);
   char.userData.helmetMesh = helmet;
   setIronHelmetVisible(char, true);
-  inner.add(ironParts.armor.clone());
-  hands.r.add(ironParts.fist.clone());
-  hands.l.add(ironParts.fist.clone());
-  for (const boot of boots) boot.add(ironParts.boot.clone());
+  const armor = ironParts.armor.clone();
+  const fists = [ironParts.fist.clone(), ironParts.fist.clone()];
+  const bootPlates = boots.map((boot) => {
+    const plate = ironParts.boot.clone();
+    boot.add(plate);
+    return plate;
+  });
+  inner.add(armor);
+  hands.r.add(fists[0]);
+  hands.l.add(fists[1]);
+  char.userData.bossArmorParts = [armor, ...fists, ...bootPlates];
   return char;
 }
 

@@ -234,7 +234,11 @@ export function tintChibiHex(char, hex) {
 /** 死亡：整隻變暗 */
 export function darkenChibi(char, k = 0.45) {
   tintChibi(char);
-  for (const m of ownMats(char)) m.color.multiplyScalar(k);
+  for (const m of ownMats(char)) {
+    if (m.userData.darkened) continue;
+    m.color.multiplyScalar(k);
+    m.userData.darkened = true;
+  }
 }
 
 // ---------- 手 ----------
