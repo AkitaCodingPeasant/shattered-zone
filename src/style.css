@@ -269,12 +269,9 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
 #stash:not(.trading) .trade-only, #stash.trading .stash-only { display: none !important; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
-#sec-trader { width: calc(var(--item-size) * 4 + 4px * 3 + 12px); }
-.shop-scroll { max-height: calc(100vh - 260px); overflow: auto; padding: 2px 8px 2px 2px; margin-bottom: 8px; }
-.shop-scroll.drop-hover { outline: 2px dashed #8fdf7a; outline-offset: 2px; }
-.shop-scroll h4 { margin: 8px 0 6px; font-size: 13px; color: #c9b98a; font-weight: 600; }
-.shop-scroll h4:first-child { margin-top: 0; }
-.shop-scroll .grid { grid-template-columns: repeat(4, var(--item-size)); margin-bottom: 4px; }
+#sec-trader { width: min-content; } /* 寬度跟著貨架格子，說明文字自動換行 */
+#shop-grid.drop-hover { outline: 2px dashed #8fdf7a; outline-offset: 2px; }
+#shop-grid .badge { color: #e8d48a; }
 #trader-desc { margin: -4px 0 8px; }
 #stash .money { margin-left: auto; font-size: 26px; color: #8fdf7a; font-weight: 700; }
 .stash-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center; }

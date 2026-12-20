@@ -9,6 +9,7 @@ import { itemCell, describeItem, iconHTML } from './itemCell.js';
  *   active      要加外框的物品（詳情視窗打開的；可以是物品或判斷函式）
  *   revealed    剛揭示的物品（播出現動畫）
  *   searching   正在搜索的物品（顯示進度條）；其他看不到的物品顯示「?」
+ *   price       (物品) => 價格：格子上顯示價格而不是數量（商人貨架）
  */
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
@@ -28,7 +29,7 @@ export function gridHTML(grid, src, opts = {}) {
       continue;
     }
     const cls = [isActive(it) ? 'active' : '', it === opts.revealed ? 'revealed' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls });
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined });
   }
   return `<div class="igrid" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }

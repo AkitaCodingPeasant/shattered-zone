@@ -73,8 +73,6 @@ export function traderStock(traderId) {
   STOCK.set(traderId, groups);
   return groups;
 }
-/** 貨架上第 i 件（平鋪索引） */
-export const stockAt = (traderId, i) => traderStock(traderId).flatMap((g) => g.items)[i] || null;
 export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
 /** 買下來的物品實例 */
 export const buyItem = (s) => makeItem(s.id, s.qty);
