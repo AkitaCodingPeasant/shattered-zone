@@ -33,7 +33,7 @@ export function roomFor(store, it) {
 
 const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
 
-/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包／place 放到格子／slot 放進槽位／swap 交換） */
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
 
 /** 堆疊 a 到 b 上 */
@@ -64,7 +64,7 @@ function swapGridPlan(from, fi, a, to, b) {
     const rb = orientFor(b, itemSize(a));
     if (rb == null || !fg.accepts(b)) return null;
     const { x: ax, y: ay } = a;
-    return plan('swap', () => {
+    return plan('swapPos', () => {
       fg.remove(a);
       to.grid.remove(b);
       to.grid.place(a, bx, by, ra);
@@ -72,7 +72,7 @@ function swapGridPlan(from, fi, a, to, b) {
     });
   }
   if (!from.accepts(b, fi)) return null;
-  return plan('swap', () => {
+  return plan('swapPos', () => {
     to.grid.remove(b);
     from.set(fi, b);
     to.grid.place(a, bx, by, ra);

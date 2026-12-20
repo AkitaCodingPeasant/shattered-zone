@@ -330,10 +330,15 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 }
 body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .cell.dragging { opacity: 0.35; }
-.cell.drop-ok { box-shadow: inset 0 0 0 1px #6f9a62; }
-.cell.drop-ok.empty { background: #1f281d; }
-.cell.drop-hover.drop-ok { background: #33452f; box-shadow: inset 0 0 0 2px #8fdf7a; }
-.cell.drop-hover:not(.drop-ok):not(.dragging) { box-shadow: inset 0 0 0 2px #a04a40; }
+/* 拖曳中能放／能互動的目標：亮綠框＋呼吸光暈；游標指著時填色加亮 */
+@keyframes drop-ok-pulse {
+  from { box-shadow: inset 0 0 0 2px #8fdf7a, 0 0 4px 1px rgba(143,223,122,.35); }
+  to { box-shadow: inset 0 0 0 2px #b8f5a4, 0 0 10px 3px rgba(143,223,122,.7); }
+}
+.cell.drop-ok { border-color: #8fdf7a; animation: drop-ok-pulse .6s ease-in-out infinite alternate; z-index: 1; }
+.cell.drop-ok.empty { background: #24331f; }
+.cell.drop-hover.drop-ok { background: #3d5a36; border-color: #c8ffb4; animation: none; box-shadow: inset 0 0 0 2px #c8ffb4, 0 0 12px 4px rgba(160,240,140,.8); }
+.cell.drop-hover:not(.drop-ok):not(.drop-fit):not(.dragging) { box-shadow: inset 0 0 0 2px #a04a40; }
 .cell .modded { margin-left: 4px; padding: 0 3px; border-radius: 2px; background: #4a2f1f; color: #f0b080; font-size: 10px; }
 
 /* ===== 改裝面板 ===== */

@@ -11,7 +11,8 @@ import { itemSize } from '../data/items.js';
  * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
  *   opts = { r 放下時的方向, over 滑鼠指著的格子 }；放得下的範圍標 .drop-fit，放不下標 .drop-bad，
  *   要堆疊、放進背包、和大小相同的物品交換位置時，改標指著的那件物品。
- * 槽位（武器欄、盔甲…）：拖曳中能放的格子加 .drop-ok、游標下的格子加 .drop-hover。
+ * 槽位（武器欄、盔甲…）與格子裡能互動的物品（堆疊、放進背包、裝上配件）：拖曳一開始就加 .drop-ok，
+ *   游標下的格子加 .drop-hover。
  *
  * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
  *          drop, dropOutside, click, isOutside(el) }
@@ -19,6 +20,8 @@ import { itemSize } from '../data/items.js';
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
 const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
 const MARKS = ['drop-ok', 'drop-hover', 'drop-fit', 'drop-bad'];
+// 拖到格子裡的物品上會「互動」的種類（堆疊、放進背包、配件裝上武器），拖曳一開始就標出來
+const INTERACT = new Set(['merge', 'into', 'slot', 'swap']);
 
 export class DragDrop {
   constructor(root, hooks) {
@@ -163,7 +166,8 @@ export class DragDrop {
       return;
     }
     const kind = this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts);
-    if ((kind === 'merge' || kind === 'into' || kind === 'swap') && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-ok'); return; }
+    if (INTERACT.has(kind) && t.cell) { this.mark(t.cell, 'drop-hover'); return; }
+    if (kind === 'swapPos' && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-fit'); return; }
     for (let y = t.ay; y < Math.min(t.H, t.ay + d.h); y++) {
       for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad');
     }
@@ -229,7 +233,13 @@ export class DragDrop {
     for (const c of this.root.querySelectorAll('.cell[data-src]')) {
       const src = c.dataset.src, idx = +c.dataset.idx;
       if (src === d.src && idx === d.idx && !c.classList.contains('gbg')) { c.classList.add('dragging'); continue; }
-      if (c.closest('.igrid') || c.dataset.install != null) continue;
+      if (c.dataset.install != null) continue;
+      if (c.closest('.igrid')) {
+        // 格子裡的物品：能堆疊、能放進去、能裝上的才標（空格與單純換位置不標）
+        if (!c.classList.contains('gi') || c.classList.contains('unknown') || c.classList.contains('searching')) continue;
+        if (INTERACT.has(this.hooks.canDrop(d.src, d.idx, src, idx, { over: idx }))) this.mark(c, 'drop-ok');
+        continue;
+      }
       if (this.hooks.canDrop(d.src, d.idx, src, idx, {})) this.mark(c, 'drop-ok');
     }
     d.key = null;
