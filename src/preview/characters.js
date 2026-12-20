@@ -43,7 +43,7 @@ const FACTION_LIST = [
 const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
-const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
 let meleeWeaponIds = [];
 let meleeTime = 0;
@@ -131,8 +131,8 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
   const f = factionOf(faction);
   let mesh;
   if (boss) {
-    mesh = makeBossModel(boss);
-    weaponId = BOSSES[boss].weaponId;
+    mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
+    weaponId = BOSSES[boss]?.weaponId ?? weaponId;
   } else if (old) {
     mesh = makeCharacter(f.color, faction === 'player' ? 'player' : 'swordsman');
     if (faction !== 'player') addFactionGear(mesh, faction);
@@ -244,16 +244,34 @@ function buildLayout() {
     });
     cols *= 1.3; rows *= 1.4;
   } else if (ui.mode === 'boss') {
-    cols = 3; rows = 1;
-    const addBoss = (id, x) => {
+    rows = 1;
+    const addBoss = (id, x, z = 0, labelOffset = 1.27) => {
       const boss = BOSSES[id];
-      place(makeActor({ boss: id }), x, 0);
-      layoutGroup.add(label(boss.name, x, 1.27, 0.27, boss.color));
+      place(makeActor({ boss: id }), x, z);
+      layoutGroup.add(label(boss.name, x, z + labelOffset, 0.27, boss.color));
     };
-    addBoss('josh', 0);
-    place(makeActor({ faction: 'player', armor: SETS[1].ids, weaponId: null }), DX, 0);
-    layoutGroup.add(label('一般角色', DX, 1.27, 0.25));
-    addBoss('ironFist', 2 * DX);
+    if (ui.bossLineup === 'hunter') {
+      cols = 1;
+      addBoss('hunter', 0, 0, 1.94);
+    } else if (ui.bossLineup === 'leon') {
+      cols = 5;
+      addBoss('leon', 2 * DX, -0.85);
+      const squad = [
+        ['saber', '焚風刀手', 0, -0.17], ['poleaxe', '焚風斧手', 1, 0.24],
+        ['poleaxe', '焚風斧手', 3, 0.24], ['saber', '焚風刀手', 4, -0.17],
+      ];
+      for (const [weaponId, name, column, z] of squad) {
+        const x = column * DX;
+        place(makeActor({ boss: 'flameteam', weaponId }), x, z);
+        layoutGroup.add(label(name, x, z + (weaponId === 'poleaxe' ? 1.87 : 1.33), 0.24, '#ebbcad'));
+      }
+    } else {
+      cols = 3;
+      addBoss('josh', 0);
+      place(makeActor({ faction: 'player', armor: SETS[1].ids, weaponId: null }), DX, 0);
+      layoutGroup.add(label('一般角色', DX, 1.27, 0.25));
+      addBoss('ironFist', 2 * DX);
+    }
   } else if (ui.mode === 'hair') {
     const styles = Object.entries(HAIR_STYLES);
     cols = styles.length; rows = 1;
@@ -277,7 +295,8 @@ function buildLayout() {
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
   $('regular-options').hidden = ui.mode === 'boss' || ui.mode === 'hair';
-  $('boss-hair-options').hidden = ui.mode !== 'boss';
+  $('boss-options').hidden = ui.mode !== 'boss';
+  $('boss-hair-options').hidden = !showsIronFist();
   $('hair-style-options').hidden = ui.mode === 'hair';
   updateHairPreview();
   syncMeleeControls();
@@ -310,6 +329,10 @@ renderer.domElement.addEventListener('dblclick', (e) => {
 
 // ---------- 動作 ----------
 const smooth = (x) => x * x * (3 - 2 * x);
+function showsIronFist() {
+  return ui.mode === 'boss' && ui.bossLineup === 'comparison';
+}
+
 /** 依動作與武器算出這一幀的姿勢狀態 */
 function stateFor(a, t, dt) {
   const def = a.weaponId ? a.weapon.def : null;
@@ -428,7 +451,7 @@ function syncMeleeControls() {
     const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
     return new Option(name, `${id}:${index}`);
   }));
-  if (ui.action === 'attack' && ui.mode === 'boss') {
+  if (ui.action === 'attack' && showsIronFist()) {
     individual.push(...IRON_FIST_ATTACKS.map(({ name }, index) => new Option(name, `ironFist:${index}`)));
   }
   $('melee-actions').hidden = !individual.length;
@@ -436,7 +459,20 @@ function syncMeleeControls() {
   if (individual.some((option) => option.value === previous)) select.value = previous;
   meleeTime = 0;
 }
-buttons($('modes'), MODES, 'mode', () => { buildLayout(); camGame(); });
+function showLayout() {
+  buildLayout();
+  if (ui.mode !== 'boss' || ui.bossLineup === 'comparison') camGame();
+  else if (ui.bossLineup === 'hunter') {
+    camNear(center.clone().add(new THREE.Vector3(0, 0, 0.36)), 5.15);
+    camera.position.x += 1.35;
+  } else camNear(center, 9.5);
+}
+
+buttons($('modes'), MODES, 'mode', showLayout);
+$('boss-lineup').onchange = (e) => {
+  ui.bossLineup = e.target.value;
+  showLayout();
+};
 buttons($('actions'), ACTIONS, 'action', syncMeleeControls);
 $('melee-step').onchange = () => { meleeTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
@@ -488,7 +524,7 @@ function frame(now) {
       attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
     }
   }
-  const ironMotion = ui.action === 'attack' && ui.mode === 'boss' && (!selectedWeapon || selectedWeapon === 'ironFist')
+  const ironMotion = ui.action === 'attack' && showsIronFist() && (!selectedWeapon || selectedWeapon === 'ironFist')
     ? ironFistMotionAt(ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1)
     : null;
   for (const a of actors) {
@@ -529,7 +565,7 @@ function frame(now) {
   }
   controls.update();
   renderer.render(scene, camera);
-  const actionLabel = ui.mode === 'boss' && ui.action === 'heal' ? '治療／鐵拳暈眩' : ACTIONS[ui.action];
+  const actionLabel = showsIronFist() && ui.action === 'heal' ? '治療／鐵拳暈眩' : ACTIONS[ui.action];
   $('hint').textContent = `${MODES[ui.mode]} · ${actionLabel} · 角色 ${actors.length}`;
   requestAnimationFrame(frame);
 }

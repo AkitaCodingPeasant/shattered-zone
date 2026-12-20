@@ -311,7 +311,9 @@ export function makeItem(id, qty = 1) {
  * Boss 遺物：每個 Boss 兩件專屬裝備。
  * 打倒時 50% 掉其中一件（隨機），50% 兩件都掉。
  */
-export const BOSS_NAMES = { josh: '賞金獵人賈許', ironFist: '鐵拳特西桑特' };
+export const BOSS_NAMES = {
+  josh: '賞金獵人賈許', ironFist: '鐵拳特西桑特', hunter: '狙擊手杭特', leon: '焚風里昂',
+};
 export const BOSS_DROPS = {
   josh: ['josh_repeater', 'josh_cloak'],
   ironFist: ['ironfist_plate', 'rune_charge'],

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './models.js';
-import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
+import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
 import { ARMOR } from '../data/armor.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
@@ -620,15 +620,16 @@ export function setChibiWeapon(char, id) {
   const look = id && BOSS_WEAPON_LOOKS[id];
   const base = look ? look.base : id;
   // 連弩：拉桿另外掛上去，動作時會轉
-  u.weaponMesh = base ? makeWeaponMesh(base === 'repeater' ? 'repeater:body' : base) : null;
+  u.weaponMesh = base ? makeWeaponMesh(base === 'repeater' ? 'repeater:body' : id) : null;
   u.lever = null;
   if (base === 'repeater') { u.lever = makeRepeaterLever(); u.weaponMesh.add(u.lever); }
-  if (look) u.weaponMesh.add(look.deco());
+  if (base === 'repeater' && look?.deco) u.weaponMesh.add(look.deco());
   if (u.weaponMesh) u.pivot.add(u.weaponMesh);
+  u.weaponMechanism = look?.mechanism ? u.weaponMesh.getObjectByName('武器活動零件') : null;
   u.weaponId = id;
   u.matsDirty = true;
   const wh = base && WEAPON_HOLD[base];
-  u.hold = wh ? { ...HOLDS[wh.hold], ...wh } : HOLDS.none;
+  u.hold = wh ? { ...HOLDS[wh.hold], ...wh, ...look?.hold } : HOLDS.none;
   // 弓：搭在弦上的箭（拉弓時顯示）
   if (wh && wh.hold === 'bow') {
     u.arrow = new THREE.Group();
@@ -964,6 +965,8 @@ function leverHandle(a) {
 const BOLT_KNOB = [0.145, 0.09, 0.12]; // 拉栓把手末端（武器座標，見 models.js rifle）
 
 /** 每發之間的動作：拉栓（右手開栓再推回）、上弦（左手把弦拉回扣上） */
+const winchAngle = (k) => Math.PI * 2 * smooth(seg(k, 0.2, 0.78));
+
 function cyclePose(H, k) {
   const w = smooth(seg(k, 0, 0.15)) * (1 - smooth(seg(k, 0.85, 1)));
   const lerpV = (a, b, x) => a.clone().lerp(b, smooth(clamp01(x)));
@@ -1002,6 +1005,19 @@ function cyclePose(H, k) {
       },
     };
   }
+  if (H.cycle === 'winch') {
+    return {
+      pos: [0.19, Y(0.72), 0.27], rx: 0.36, w,
+      hands: (W, out) => {
+        const [, y, z] = LEON_CRANK_CENTER;
+        const handle = (a) => W([-0.173, y + LEON_CRANK_RADIUS * Math.cos(a), z + LEON_CRANK_RADIUS * Math.sin(a)]);
+        const rest = W(H.grip.l);
+        const p = k < 0.2 ? lerpV(rest, handle(0), seg(k, 0.02, 0.2))
+          : k < 0.78 ? handle(winchAngle(k)) : lerpV(handle(0), rest, seg(k, 0.78, 0.96));
+        out.l = { p, w: 1, onWeapon: true };
+      },
+    };
+  }
   if (H.cycle === 'string') {
     return {
       pos: [0.18, Y(0.72), 0.2], rx: 0.4, w,
@@ -1019,12 +1035,13 @@ function cyclePose(H, k) {
   return null;
 }
 
-/** 通條：裝填時顯示在左手（poseChibi 之後呼叫） */
+/** 更新通條與武器活動零件（poseChibi 之後呼叫）。 */
 export function updateChibiProps(char, st) {
   const u = char.userData;
   const H = u.hold;
   const k = st.reload;
   u.ramrod.visible = !!H.muzzle && k != null && k > 0.3 && k < 0.85;
+  if (u.weaponMechanism) BOSS_WEAPON_LOOKS[u.weaponId].pose(u.weaponMechanism, st, winchAngle(st.cycle ?? 0));
 }
 
 // ---------- 腳步 ----------

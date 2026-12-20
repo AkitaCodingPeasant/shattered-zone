@@ -160,9 +160,55 @@ export const BOSS_BODY_LOOKS = {
   ironPlate: { glove: 'gauntlet', waist: null, build: () => [gearParts().ironPlate.clone()] },
 };
 
+function hunterSight() {
+  const sight = new THREE.Group();
+  const aperture = mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 16), brightSilver, 0, 0.084, 0);
+  sight.add(slab(0.029, 0.066, 0.02, 0.004, silver, 0, 0.033, 0), aperture);
+  sight.position.set(0, 0.093, 0.32);
+  sight.rotation.x = Math.PI / 2;
+  return sight;
+}
+
+export const LEON_CRANK_CENTER = [0, 0.061, -0.111];
+export const LEON_CRANK_RADIUS = 0.088;
+
+function leonCrank() {
+  const crank = new THREE.Group();
+  crank.position.set(...LEON_CRANK_CENTER);
+  for (const side of [-1, 1]) {
+    const gear = new THREE.Group();
+    const hub = mesh(new THREE.CylinderGeometry(0.057, 0.057, 0.036, 16), darkSilver, 0, 0, 0);
+    hub.rotation.z = Math.PI / 2;
+    gear.position.x = side * 0.101;
+    gear.add(hub);
+    for (let i = 0; i < 10; i++) {
+      const tooth = slab(0.032, 0.026, 0.024, 0.003, silver, 0, 0.059, 0);
+      const a = i * Math.PI / 5;
+      tooth.position.set(0, 0.059 * Math.cos(a), 0.059 * Math.sin(a));
+      tooth.rotation.x = a;
+      gear.add(tooth);
+    }
+    gear.add(slab(0.035, LEON_CRANK_RADIUS, 0.026, 0.005, silver, side * 0.024, LEON_CRANK_RADIUS / 2, 0),
+      slab(0.073, 0.03, 0.03, 0.005, darkSilver, side * 0.066, LEON_CRANK_RADIUS, 0));
+    crank.add(gear);
+  }
+  return crank;
+}
+
+let sight, crank;
 /**
- * Boss 武器外觀：沿用 base 武器的模型、握法與動作，再加上專屬外裝 deco。
+ * Boss 武器外觀：base 提供握法與基本動作。deco 疊加外裝，mechanism 是自製模型的活動零件。
  */
 export const BOSS_WEAPON_LOOKS = {
   josh_repeater: { base: 'repeater', deco: () => gearParts().joshRepeater.clone() },
+  hunter_musket: {
+    base: 'musket', mechanism: () => (sight ??= hunterSight()).clone(),
+    hold: { muzzle: [0, 0.055, 1.653] },
+    pose: (part, st) => { part.rotation.x = (1 - (st.aimK ?? 0)) * Math.PI / 2; },
+  },
+  leon_crossbow: {
+    base: 'heavyxbow', mechanism: () => (crank ??= leonCrank()).clone(),
+    hold: { cycle: 'winch' },
+    pose: (part, st, angle) => { part.rotation.x = angle; },
+  },
 };

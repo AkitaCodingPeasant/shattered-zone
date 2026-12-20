@@ -6,6 +6,8 @@ import { BOSS_WEAPON_LOOKS } from './bossGear.js';
 const CENTER_Y = 0.8; // 翻滾時繞著這個高度旋轉
 
 const M = {
+  blackStock: new THREE.MeshStandardMaterial({ color: 0x191a1d, roughness: 0.82 }),
+  blackSteel: new THREE.MeshStandardMaterial({ color: 0x25282e, roughness: 0.51, metalness: 0.55 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }),
   darkWood: new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.8 }),
   walnut: new THREE.MeshStandardMaterial({ color: 0x855232, roughness: 0.72 }),
@@ -57,12 +59,12 @@ function sideProfile(points, width, bevel, material) {
   return stock;
 }
 
-function bowstring(x, tipZ, centerZ, y) {
+function bowstring(x, tipZ, centerZ, y, material = M.string) {
   const segments = new THREE.Group();
   const reach = tipZ - centerZ;
   const length = Math.hypot(x, reach);
   for (const side of [-1, 1]) {
-    const segment = box(0.018, 0.018, length, M.string, x * side / 2, y, (tipZ + centerZ) / 2);
+    const segment = box(0.018, 0.018, length, material, x * side / 2, y, (tipZ + centerZ) / 2);
     segment.rotation.y = Math.atan2(x * side, reach);
     segments.add(segment);
   }
@@ -173,6 +175,51 @@ export function makeRepeaterLever() {
 function buildWeaponMesh(id) {
   const g = new THREE.Group();
   switch (id) {
+    case 'hunter_musket': {
+      const cock = box(0.035, 0.118, 0.034, M.blackSteel, 0.084, 0.092, 0.105);
+      cock.rotation.x = -0.35;
+      g.add(sideProfile([
+        [0.019, -0.365], [0.044, -0.22], [0.038, -0.04], [0.063, 0.15], [0.026, 0.72],
+        [-0.023, 0.84], [-0.065, 0.42], [-0.078, 0.06], [-0.093, -0.13], [-0.16, -0.35],
+      ], 0.111, 0.012, M.blackStock),
+      rod(0.035, 1.58, M.blackSteel, 0.86, 0.055), rod(0.043, 0.084, M.steel, 1.608, 0.055),
+      rod(0.022, 0.006, M.recess, 1.651, 0.055), box(0.103, 0.078, 0.04, M.steel, 0, 0.012, 0.78),
+      box(0.034, 0.057, 0.042, M.steel, 0, 0.095, 1.515),
+      box(0.038, 0.092, 0.235, M.steel, 0.065, 0.012, 0.134), cock,
+      box(0.108, 0.152, 0.024, M.steel, 0, -0.065, -0.355),
+      box(0.078, 0.018, 0.25, M.blackSteel, 0, -0.118, 0.02),
+      box(0.026, 0.06, 0.018, M.steel, 0, -0.088, 0.032));
+      for (const side of [-1, 1]) {
+        g.add(box(0.018, 0.024, 0.363, M.steel, side * 0.052, -0.041, 0.965),
+          box(0.03, 0.041, 0.035, M.blackSteel, side * 0.052, -0.041, 1.145));
+      }
+      break;
+    }
+    case 'leon_crossbow': {
+      const arm = [
+        [0, 0.778], [0.24, 0.832], [0.45, 0.757], [0.73, 0.525], [0.97, 0.49], [0.91, 0.385],
+        [0.73, 0.406], [0.36, 0.606], [0.16, 0.667], [0, 0.652],
+      ];
+      for (const side of [-1, 1]) {
+        const upper = flatProfile(arm.map(([x, z]) => [x * side, z]), 0.069, 0.012, M.steel);
+        const lower = flatProfile(arm.map(([x, z]) => [x * side * 0.86, z - 0.09]), 0.042, 0.009, M.blackSteel);
+        upper.position.y = 0.102;
+        lower.position.y = -0.029;
+        g.add(upper, lower, box(0.078, 0.176, 0.067, M.blackSteel, side * 0.758, 0.044, 0.48),
+          box(0.128, 0.152, 0.192, M.blackSteel, side * 0.145, 0.045, 0.71));
+      }
+      g.add(sideProfile([
+        [0.041, -0.355], [0.11, -0.23], [0.08, -0.017], [0.13, 0.23], [0.103, 0.81],
+        [-0.037, 0.9], [-0.095, 0.68], [-0.11, 0.37], [-0.064, 0.019], [-0.148, -0.26],
+      ], 0.137, 0.017, M.blackStock), bowstring(0.91, 0.465, 0.26, 0.151, M.steel),
+      box(0.048, 0.028, 0.621, M.steel, 0, 0.135, 0.501),
+      box(0.145, 0.152, 0.046, M.steel, 0, -0.027, -0.321),
+      box(0.022, 0.027, 0.532, M.blackSteel, 0, 0.166, 0.565));
+      const tip = flatProfile([[-0.053, 0.809], [0, 0.925], [0.053, 0.809]], 0.023, 0.004, M.steel);
+      tip.position.y = 0.168;
+      g.add(tip);
+      break;
+    }
     case 'musket':
       g.add(sideProfile([
         [0.012, -0.34], [0.043, -0.27], [0.034, -0.08], [0.063, 0.13], [0.032, 0.38], [0.006, 0.84],
@@ -554,7 +601,7 @@ const weaponModels = new Map();
 export function makeWeaponMesh(id) {
   // Boss 武器：原型武器加上專屬外裝
   const look = BOSS_WEAPON_LOOKS[id];
-  if (look) return makeWeaponMesh(look.base).add(look.deco());
+  if (look?.deco) return makeWeaponMesh(look.base).add(look.deco());
   if (!weaponModels.has(id)) {
     const parts = buildWeaponMesh(id);
     parts.updateMatrixWorld(true);
@@ -578,7 +625,13 @@ export function makeWeaponMesh(id) {
     }
     weaponModels.set(id, model);
   }
-  return weaponModels.get(id).clone();
+  const model = weaponModels.get(id).clone();
+  if (look?.mechanism) {
+    const mechanism = look.mechanism();
+    mechanism.name = '武器活動零件';
+    model.add(mechanism);
+  }
+  return model;
 }
 
 const FOOT_X = 0.20;
