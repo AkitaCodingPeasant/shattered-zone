@@ -6,6 +6,7 @@ import {
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { FlameSquadIntel } from './flameSquadIntel.js';
 import { findHunterRoute, horizontalDistance, hunterPathIsSafe } from './hunterRoutes.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
 import { meleeMotion } from './meleeMotion.js';
@@ -238,6 +239,7 @@ export class Leon extends Enemy {
     this.name = LEON.name;
     this.weapon.def = { ...this.weapon.def, range: LEON_RANGE };
     this.members = [];
+    this.intel = new FlameSquadIntel(this);
   }
 
   makeModel() { return makeBossModel('leon'); }
@@ -246,7 +248,7 @@ export class Leon extends Enemy {
     if (distance < this.t.band[0] && this.aimT == null) {
       const target = this.target.pos;
       const shield = this.members.filter((member) => member.alive && member.role === 'axe' &&
-        horizontalDistance(member.pos, this.pos) <= member.t.returnRadius &&
+        this.intel.within(member.pos, member.t.returnDistance) &&
         member.pos.distanceToSquared(target) > distance ** 2)
         .sort((a, b) => a.pos.distanceToSquared(this.pos) - b.pos.distanceToSquared(this.pos))[0];
       if (shield && shield.pos.distanceToSquared(this.pos) > 1) {
@@ -260,6 +262,7 @@ export class Leon extends Enemy {
 
   die() {
     super.die();
+    this.intel.invalidateSightings();
     const survivors = this.members.filter((member) => member.alive);
     for (const member of survivors) member.weapon.windupBonus = FLAME_WEAKENED_WINDUP;
     if (survivors.length) this.raid.ui.message('里昂已倒下，焚風小隊的出手變慢了', '#ffd27a');
@@ -280,51 +283,90 @@ export class FlameSquadMember extends Enemy {
     this.alwaysActive = true;
     this.pursuitTarget = null;
     this.releasedTarget = null;
+    this.guardPoint = null;
+    this.viaLeader = false;
   }
 
   makeModel() { return makeBossModel('flameteam', this.weapon.id); }
-  doPatrol() {}
+  doPatrol(dt) {
+    if (this.guardPoint && horizontalDistance(this.pos, this.guardPoint) > CELL * 0.35) {
+      this.chase(dt, this.guardPoint, this.t.run);
+    }
+  }
   enterSearch() {} // 隊員只按照里昂的位置接敵與歸隊，不追槍聲或附近的支援警報。
   enterCombat() { this.scan(); }
 
-  inRadius(pos, radius) {
-    return horizontalDistance(pos, this.leader.pos) <= radius;
+  inRange(pos, limit) {
+    return this.leader.intel.within(pos, limit);
   }
 
   canPursue(target) {
-    return !!target?.alive && this.inRadius(target.pos, this.t.pursuitRadius) &&
-      this.inRadius(this.pos, this.t.pursuitRadius);
+    return !!target?.alive && this.inRange(this.lastKnown, this.t.pursuitDistance) &&
+      this.inRange(this.pos, this.t.pursuitDistance);
   }
 
   scan() {
+    const sightings = this.leader.intel.sightings();
+    const tracked = sightings.get(this.pursuitTarget);
+    if (tracked) this.lastKnown.copy(tracked);
     if (this.pursuitTarget && !this.canPursue(this.pursuitTarget)) this.returnToLeader();
     if (!this.pursuitTarget) {
-      if (this.inRadius(this.pos, this.t.returnRadius)) {
-        this.releasedTarget = null;
-        if (this.state === 'search') this.path = [];
-        this.state = 'patrol';
-      } else if (this.state !== 'search') this.returnToLeader();
+      if (this.state === 'search' && this.inRange(this.pos, this.t.returnDistance)) this.holdPosition();
 
       let nearest = Infinity;
-      for (const actor of this.raid.actors) {
-        if (!this.hostileTo(actor) || !this.canPursue(actor)) continue;
-        const distance = horizontalDistance(this.pos, actor.pos);
-        if (distance >= nearest) continue;
-        const inEngageRadius = this.inRadius(actor.pos, this.t.engageRadius);
-        const encountered = this.state === 'search' && actor !== this.releasedTarget && this.canSee(actor);
-        if (!inEngageRadius && !encountered) continue;
-        nearest = distance;
-        this.pursuitTarget = actor;
+      const returning = this.state === 'search';
+      if (this.inRange(this.pos, this.t.pursuitDistance)) {
+        for (const [actor, seenAt] of sightings) {
+          if (!this.hostileTo(actor)) continue;
+          const limit = returning && actor !== this.releasedTarget ? this.t.pursuitDistance : this.t.engageDistance;
+          const distance = horizontalDistance(this.pos, seenAt);
+          if (distance >= nearest || !this.inRange(seenAt, limit)) continue;
+          nearest = distance;
+          this.pursuitTarget = actor;
+          this.lastKnown.copy(seenAt);
+        }
       }
       if (this.pursuitTarget) {
+        this.guardPoint = null;
+        this.viaLeader = false;
         this.path = [];
         this.repathT = 0;
-        this.lastKnown.copy(this.pursuitTarget.pos);
         super.enterCombat();
+      } else if (!returning) {
+        this.updateGuardPoint(sightings);
+        if (!this.guardPoint && !this.inRange(this.pos, this.t.returnDistance)) this.returnToLeader();
       }
     }
     this.target = this.pursuitTarget;
     this.sees = !!this.target && this.canSee(this.target);
+  }
+
+  updateGuardPoint(sightings) {
+    if (this.role !== 'axe') return;
+    let next = null;
+    let nearest = Infinity;
+    for (const [actor, seenAt] of sightings) {
+      if (!this.hostileTo(actor)) continue;
+      const distance = horizontalDistance(this.pos, seenAt);
+      if (distance >= nearest || this.inRange(seenAt, this.t.pursuitDistance)) continue;
+      const point = this.leader.intel.guardPoint(actor, seenAt);
+      if (!point) continue;
+      nearest = distance;
+      next = point;
+    }
+    if (next === this.guardPoint) return;
+    this.guardPoint = next;
+    this.viaLeader = false;
+    this.path = [];
+    this.repathT = 0;
+  }
+
+  holdPosition() {
+    this.state = 'patrol';
+    this.path = [];
+    this.releasedTarget = null;
+    this.viaLeader = false;
+    this.repathT = 0;
   }
 
   returnToLeader() {
@@ -332,17 +374,16 @@ export class FlameSquadMember extends Enemy {
     this.target = this.pursuitTarget = null;
     this.sees = false;
     this.state = 'search';
+    this.guardPoint = null;
+    this.viaLeader = false;
     this.weapon.melee = null;
     this.path = [];
     this.repathT = 0;
   }
 
   doSearch(dt) {
-    if (this.inRadius(this.pos, this.t.returnRadius)) {
-      this.state = 'patrol';
-      this.path = [];
-      this.releasedTarget = null;
-    } else this.chase(dt, this.leader.pos, this.t.run);
+    if (this.inRange(this.pos, this.t.returnDistance)) this.holdPosition();
+    else this.chase(dt, this.leader.pos, this.t.run);
   }
 
   doCombat(dt) {
@@ -356,18 +397,44 @@ export class FlameSquadMember extends Enemy {
       this.meleeAttacking(dt);
       return;
     }
-    this.lastKnown.copy(target.pos);
     if (this.sees) this.meleeCombat(dt, this.pos.distanceTo(target.pos), this.yawTo(target.pos));
-    else this.chase(dt, target.pos, this.t.run);
+    else if (horizontalDistance(this.pos, this.lastKnown) <= CELL * 0.35 &&
+      !this.leader.intel.sightings().has(target)) this.returnToLeader();
+    else this.chase(dt, this.lastKnown, this.t.run);
+  }
+
+  chase(dt, target, speed) {
+    // 若近路會跨出追擊界線，先沿可走路線靠回里昂，再從範圍內前進。
+    if (this.viaLeader && horizontalDistance(this.pos, this.leader.pos) <= CELL * 0.5) {
+      this.viaLeader = false;
+      this.repathT = 0;
+    }
+    const goal = this.viaLeader ? this.leader.pos : target;
+    this.repathT -= dt;
+    if (this.repathT <= 0) {
+      this.repathT = 0.35 + Math.random() * 0.2;
+      this.path = this.raid.world.findPath(this.pos, goal, this.radius) ?? [];
+    }
+    return this.followPath(dt, speed);
   }
 
   followPath(dt, speed) {
-    // 牆角繞路和碰撞滑動也不能把追擊中的隊員帶出半徑。
-    const previous = this.state === 'combat' ? this.pos.clone() : null;
+    const step = this.path[0];
+    if (step && this.state !== 'combat' && horizontalDistance(this.pos, step) > CELL * 0.35) {
+      this.yaw = this.yawTo(step);
+    }
+    const limited = this.state === 'combat' || this.guardPoint;
+    const previous = limited ? this.pos.clone() : null;
     const arrived = super.followPath(dt, speed);
-    if (!previous || this.inRadius(this.pos, this.t.pursuitRadius)) return arrived;
+    if (!previous || this.inRange(this.pos, this.t.pursuitDistance)) return arrived;
     this.pos.copy(previous);
-    this.returnToLeader();
+    this.running = false;
+    if (this.viaLeader || !this.inRange(previous, this.t.pursuitDistance)) this.returnToLeader();
+    else {
+      this.viaLeader = true;
+      this.path = [];
+      this.repathT = 0;
+    }
     return true;
   }
 

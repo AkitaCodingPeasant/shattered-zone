@@ -18,15 +18,15 @@ export const HUNTER_BUTTSTROKE = {
   followPose: { ...buttstrokeBase.followPose, grip: [-0.10, -0.04, 0.16], blade: [0.06, 2.24, 0.18] },
 };
 
-// 接敵、追擊與返回距離以里昂為中心。刀手的奔跑速度是裝備減速後的速度。
+// 接敵、追擊與返回使用以里昂為起點的可走距離。刀手奔跑速度已包含裝備減速。
 export const FLAME_SQUAD = {
   blade: {
     base: 'bandit', name: '焚風刀手', hp: 100, weapon: 'saber', armor: ['armor_leather', 'helm_iron'],
-    sprint: PLAYER.sprint * 1.05, engageRadius: 50, pursuitRadius: 75, returnRadius: 5,
+    sprint: PLAYER.sprint * 1.05, engageDistance: 50, pursuitDistance: 75, returnDistance: 5,
   },
   axe: {
     base: 'captain', name: '焚風斧手', hp: 250, weapon: 'poleaxe', armor: ['armor_plate', 'helm_iron'],
-    engageRadius: 15, pursuitRadius: 20, returnRadius: 10,
+    engageDistance: 15, pursuitDistance: 20, returnDistance: 10,
   },
 };
 export const LEON_RANGE = 50;

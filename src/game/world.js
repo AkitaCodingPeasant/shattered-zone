@@ -10,6 +10,20 @@ const DIRS = [
   [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
 ];
 
+// 同一套通行規則用於路線搜尋和以起點為中心的距離表。
+function pathNeighbor(passOrth, width, cell, dx, dz) {
+  const horizontal = dx < 0 ? 2 : 3;
+  const vertical = dz < 0 ? 0 : 1;
+  if (dx && dz) {
+    const across = cell + dx, along = cell + dz * width;
+    if (!passOrth[cell * 4 + horizontal] || !passOrth[cell * 4 + vertical] ||
+        !passOrth[across * 4 + vertical] || !passOrth[along * 4 + horizontal]) return -1;
+    return across + dz * width;
+  }
+  if (!passOrth[cell * 4 + (dx ? horizontal : vertical)]) return -1;
+  return cell + dx + dz * width;
+}
+
 class MinHeap {
   constructor() { this.idx = []; this.f = []; }
   get size() { return this.idx.length; }
@@ -63,6 +77,7 @@ export class World {
     this.opaque = map.opaque.slice();
     this.decks = platformDecks(map.platforms, map.floorLinks);
     this.deckMeshes = [];
+    this.pathRevision = 0;
     const N = this.W * this.H;
     this.wallTop = new Float32Array(N).fill(NaN);
     let mountains;
@@ -409,12 +424,14 @@ export class World {
     const saved = cells.map((i) => [i, m.solid[i], m.cover[i], m.wallType[i]]);
     for (const i of cells) { m.solid[i] = 1; m.cover[i] = 1; m.wallType[i] = WALL_TYPE.cover; }
     updatePassability(m);
+    this.pathRevision++;
     return saved;
   }
   removeTempCover(saved) {
     const m = this.map;
     for (const [i, solid, cover, type] of saved) { m.solid[i] = solid; m.cover[i] = cover; m.wallType[i] = type; }
     updatePassability(m);
+    this.pathRevision++;
   }
   /** 可以升起臨時掩體的格子：一般地面（不是牆、水、階梯） */
   canRaiseCover(cx, cz) {
@@ -565,6 +582,30 @@ export class World {
     return out.copy(o).addScaledVector(d, t);
   }
 
+  /** 填入起點到各格中心的可走距離，只搜尋指定上限以內的格子。 */
+  fillPathDistances(start, limit, distances) {
+    distances.fill(Infinity);
+    if (start < 0 || this.solid[start]) return;
+    const open = new MinHeap();
+    const settled = new Uint8Array(distances.length);
+    const passOrth = this.map.passOrth;
+    distances[start] = 0;
+    open.push(start, 0);
+    while (open.size) {
+      const cell = open.pop();
+      if (settled[cell]) continue;
+      settled[cell] = 1;
+      for (const [dx, dz, cost] of DIRS) {
+        const next = pathNeighbor(passOrth, this.W, cell, dx, dz);
+        if (next < 0 || settled[next]) continue;
+        const distance = distances[cell] + cost * CELL;
+        if (distance > limit || distance >= distances[next]) continue;
+        distances[next] = distance;
+        open.push(next, distance);
+      }
+    }
+  }
+
   /** A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點） */
   findPath(from, to, r = 0.45) {
     const W = this.W;
@@ -606,20 +647,9 @@ export class World {
       if (hc < bestH) { bestH = hc; best = cur; }
       if (++expanded > PATH_NODE_LIMIT) break;
       // 直接查預先算好的四方向通行表（出界的邊一定是 0），斜走要兩個轉角都能通行（不切角）
-      for (let k = 0; k < 8; k++) {
-        const ox = DIRS[k][0], oz = DIRS[k][1], cost = DIRS[k][2];
-        const dh = ox < 0 ? 2 : 3, dv = oz < 0 ? 0 : 1;
-        let ni;
-        if (ox && oz) {
-          if (!po[cur * 4 + dh] || !po[cur * 4 + dv]) continue;
-          const p = cur + ox, q = cur + oz * W;
-          if (!po[p * 4 + dv] || !po[q * 4 + dh]) continue;
-          ni = p + oz * W;
-        } else {
-          if (!po[cur * 4 + (ox ? dh : dv)]) continue;
-          ni = cur + ox + oz * W;
-        }
-        if (closed[ni] === G) continue;
+      for (const [ox, oz, cost] of DIRS) {
+        const ni = pathNeighbor(po, W, cur, ox, oz);
+        if (ni < 0 || closed[ni] === G) continue;
         const ng = g[cur] + cost;
         if (seen[ni] !== G || ng < g[ni]) { seen[ni] = G; g[ni] = ng; parent[ni] = cur; open.push(ni, ng + h(ni)); }
       }
