@@ -141,7 +141,7 @@ export const ITEMS = {
   ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1 },
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
 
-  // ---------- 背包（pack：內部格子 [寬, 高]；背包裡不能再放背包）----------
+  // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, pack: [4, 2] },
   bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, pack: [4, 4] },
   bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, pack: [5, 5] },

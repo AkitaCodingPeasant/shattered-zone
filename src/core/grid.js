@@ -7,7 +7,7 @@ import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf } from '../data/items.js'
  *
  * opts：
  *   only1x1  只放得下 1×1 的物品（口袋）
- *   noPacks  不能放背包（背包內部）
+ *   emptyPacksOnly  只能放空的背包（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -23,7 +23,7 @@ export class Grid {
     if (!it) return false;
     const [w, h] = itemSize(it, false);
     if (this.opts.only1x1 && (w > 1 || h > 1)) return false;
-    if (this.opts.noPacks && packOf(it)) return false;
+    if (this.opts.emptyPacksOnly && packOf(it) && it.contents?.length) return false;
     return true;
   }
 
@@ -173,7 +173,7 @@ export function packGrid(item) {
   const p = packOf(item);
   if (!p) return null;
   item.contents ||= [];
-  return new Grid(p[0], p[1], item.contents, { noPacks: true });
+  return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true });
 }
 
 /** 把一堆沒有位置的物品依序擺進格子（舊存檔轉換、預設存檔用）；放不下的回傳 */

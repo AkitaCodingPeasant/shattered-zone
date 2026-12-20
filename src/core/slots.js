@@ -91,10 +91,11 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
 
   if (to.grid) {
     const g = to.grid;
+    if (a.contents && g.items === a.contents) return null; // 背包不能放進自己裡面
     const b = over != null ? to.get(over) : null;
     if (stackable(a, b)) return mergePlan(from, fi, a, b);
-    // 指著背包：放進背包裡找得到的空位
-    if (b && b !== a && packOf(b)) {
+    // 指著背包：放進背包裡找得到的空位（收在背包裡的空背包不能再往裡面放東西）
+    if (b && b !== a && packOf(b) && !g.opts.emptyPacksOnly) {
       const pg = packGrid(b);
       const spot = pg.findSpot(a);
       if (spot) return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });

@@ -84,7 +84,7 @@ export function describeItem(item) {
   } else if (pack) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     meta = `${pack[0]}×${pack[1]}<span class="dur">${used}/${pack[0] * pack[1]}</span>`;
-    lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '背包裡不能再放背包');
+    lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '空背包可以收進背包裡；裝了東西的不行');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
   const [sw, sh] = itemSize(item, false);
