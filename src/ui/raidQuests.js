@@ -1,0 +1,92 @@
+import { MODE_HINT, objText } from '../game/quests.js';
+
+const TYPES = [
+  ['handover', '上交物品'],
+  ['visit', '到達地點'],
+  ['plant', '安裝物品'],
+  ['kill', '擊殺'],
+];
+
+const completed = ({ o, cur, need }) => cur >= need && o.mode !== 'raid';
+const tally = (objectives) => `${objectives.filter(completed).length}／${objectives.length} 已達成`;
+const EMPTY = '<p class="dim">目前沒有進行中的任務。</p>';
+
+function objectiveRow({ o, cur, need, here, stored, carried }, title) {
+  const pending = cur >= need && o.mode === 'raid';
+  const location = o.type === 'handover' ? `倉庫 ${stored} 個・身上 ${carried} 個（上交時從倉庫扣除）`
+    : here === false ? '目標位於其他地圖' : '';
+  const hint = [location, MODE_HINT[o.mode]].filter(Boolean).join('。');
+  return `<li class="${completed({ o, cur, need }) ? 'ok' : ''}">
+    <span>${title ? `<span class="q-hint">${title}</span>` : ''}${objText(o)}
+      ${hint ? `<span class="q-hint">${hint}</span>` : ''}
+    </span>
+    <b>${cur}/${need}${pending ? '<span class="raid-quest-pending">待撤離</span>' : ''}</b>
+  </li>`;
+}
+
+/** 戰局背包旁的任務與目標統計 */
+export class RaidQuestPanel {
+  constructor(el) {
+    this.el = el;
+    this.list = el.querySelector('#inv-quest-list');
+    this.stats = el.querySelector('#inv-quest-stats');
+    this.fold = el.querySelector('#inv-quest-fold');
+    this.tabs = el.querySelectorAll('[data-quest-tab]');
+    el.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-quest-tab]');
+      if (tab) this.select(tab.dataset.questTab);
+      const fold = e.target.closest('[data-quest-fold]');
+      if (fold) this.list.querySelectorAll('details').forEach((entry) => { entry.open = fold.dataset.questFold === 'open'; });
+    });
+  }
+
+  open(show) {
+    this.el.classList.toggle('hidden', !show);
+    if (!show) return;
+    this.list.querySelectorAll('details[open]').forEach((entry) => { entry.open = false; });
+    this.list.scrollTop = this.stats.scrollTop = 0;
+    this.select('list');
+  }
+
+  select(page) {
+    this.tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.questTab === page)));
+    this.list.classList.toggle('hidden', page !== 'list');
+    this.stats.classList.toggle('hidden', page !== 'stats');
+    this.fold.classList.toggle('hidden', page !== 'list' || !this.list.querySelector('details'));
+  }
+
+  render(tracker) {
+    if (this.el.classList.contains('hidden')) return;
+    const groups = tracker?.inventoryGroups() ?? [];
+    const list = groups.map(({ q, objectives }) => `
+      <details data-quest-id="${q.id}">
+        <summary>${q.title}<span class="dim">${tally(objectives)}</span></summary>
+        <ul class="q-objs">${objectives.map((o) => objectiveRow(o)).join('')}</ul>
+      </details>
+    `).join('') || EMPTY;
+    if (list !== this.listMarkup) {
+      const expanded = new Set(Array.from(this.list.querySelectorAll('details[open]'), (entry) => entry.dataset.questId));
+      this.list.innerHTML = list;
+      this.list.querySelectorAll('details').forEach((entry) => { entry.open = expanded.has(entry.dataset.questId); });
+      this.listMarkup = list;
+    }
+
+    const all = groups.flatMap(({ q, objectives }) => objectives.map((o) => ({ ...o, title: q.title })));
+    const stats = all.length ? `
+      <p class="raid-quest-total">全部目標 <b>${tally(all)}</b></p>
+      ${TYPES.map(([type, label]) => {
+        const rows = all.filter(({ o }) => o.type === type);
+        if (!rows.length) return '';
+        return `<section class="raid-quest-category">
+          <h3>${label}<span class="dim">${tally(rows)}</span></h3>
+          <ul class="q-objs">${rows.map((row) => objectiveRow(row, row.title)).join('')}</ul>
+        </section>`;
+      }).join('')}
+    ` : EMPTY;
+    if (stats !== this.statsMarkup) {
+      this.stats.innerHTML = stats;
+      this.statsMarkup = stats;
+    }
+    this.fold.classList.toggle('hidden', this.list.classList.contains('hidden') || !groups.length);
+  }
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
-import { loadSave, writeSave } from './core/save.js';
+import { loadSave, stashGrid, writeSave } from './core/save.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
@@ -83,6 +83,7 @@ async function deploy(bossTest = null) {
       renderer, loadout, ui: raidUI, onEnd: onRaidEnd, bossTest,
       mapId: bossTest?.site.map ?? (TEST ? TEST.map : save.map), spawnAt: TEST?.spawn,
       quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
+      questStash: bossTest || TEST ? null : stashGrid(save),
     });
     await nextRaid.prewarm();
     nextRaid.render();

@@ -95,7 +95,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null }) {
+  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -235,7 +235,7 @@ export class Raid {
     this.updateVisibility();
     this.vision.update(this.player.pos, 1 / 60, this.player.sight);
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
-    this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id) : null;
+    this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash) : null;
 
     ui.bind(this);
     ui.message(bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
@@ -1283,7 +1283,7 @@ export class Raid {
 
   toggleInv() {
     if (this.invOpen) this.closeInv();
-    else if (this.player.alive) { this.invOpen = true; this.ui.openInv(); }
+    else if (this.player.alive) { this.invOpen = true; this.ui.openInv({ showQuests: true }); }
   }
 
   openLoot(c) {

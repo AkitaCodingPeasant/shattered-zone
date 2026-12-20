@@ -130,18 +130,20 @@ export function resendQuestItems(save, q) {
  * 結束時 result(outcome) 依進度模式算出要寫回存檔的進度。
  */
 export class QuestTracker {
-  constructor(raid, quests, mapId) {
+  constructor(raid, quests, mapId, stash = null) {
     this.raid = raid;
     this.mapId = mapId;
+    this.stash = stash;
+    this.active = [];
     this.objs = [];
     this.plantT = 0;
     this.plantAt = null; // 目前站在哪個安裝地點：{ t, hasItem }
     for (const [qid, st] of Object.entries(quests || {})) {
       const q = QUEST[qid];
       if (!q || st.state !== 'active') continue;
-      q.objectives.forEach((o, i) => {
-        if (o.type === 'handover') return;
+      const objectives = q.objectives.map((o, i) => {
         const need = objNeed(o);
+        if (o.type === 'handover') return { o, need };
         const start = o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
         const t = { q, i, o, need, start, cur: start, done: start >= need, here: !o.map || o.map === mapId };
         if ((o.type === 'visit' || o.type === 'plant') && t.here) {
@@ -150,7 +152,9 @@ export class QuestTracker {
           t.revealed = o.mark === 'show';
         }
         this.objs.push(t);
+        return t;
       });
+      this.active.push({ q, objectives });
     }
   }
 
@@ -162,6 +166,7 @@ export class QuestTracker {
   progress(t, n) {
     if (t.done) return;
     t.cur = Math.min(t.need, t.cur + n);
+    this.raid.ui.invDirty = true;
     if (t.cur >= t.need) {
       t.done = true;
       this.msg(`任務「${t.q.title}」目標達成${t.o.mode === 'raid' ? '（記得撤離）' : ''}`, '#ffd27a');
@@ -231,6 +236,19 @@ export class QuestTracker {
   lines() {
     return this.objs.filter((t) => t.here && (!t.done || t.o.mode === 'raid'))
       .map((t) => ({ title: t.q.title, text: objText(t.o), cur: t.cur, need: t.need, done: t.done }));
+  }
+
+  /** 背包任務頁包含所有已接任務的目標，上交進度以倉庫為準 */
+  inventoryGroups() {
+    return this.active.map(({ q, objectives }) => ({
+      q,
+      objectives: objectives.map(({ o, cur, need, here }) => {
+        if (o.type !== 'handover') return { o, cur, need, here };
+        const stored = this.stash?.count(o.item) ?? 0;
+        const carried = this.raid.player.bag.count(o.item);
+        return { o, cur: Math.min(stored, need), need, stored, carried };
+      }),
+    }));
   }
 
   /** 戰局結束：依進度模式算出寫回存檔的進度 { 任務 id: { 目標序號: 進度 } } */

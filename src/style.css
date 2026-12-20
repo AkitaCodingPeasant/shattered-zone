@@ -251,6 +251,26 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .inv-col { flex: 0 0 auto; }
 .inv-col h3 { margin: 4px 0 8px; font-size: 15px; }
 .inv-hint { margin-top: 12px; color: #999; font-size: 13px; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.inv-quests { width: min(370px, calc(100vw - 66px)); }
+.inv-quest-tabs, .inv-quest-fold { display: flex; gap: 6px; margin-bottom: 8px; }
+.inv-quest-tabs { padding-bottom: 8px; border-bottom: 1px solid #3a403a; }
+.inv-quest-tabs button[aria-pressed="true"] { background: #354235; border-color: #748c73; color: #e8f1e7; }
+.inv-quest-fold { justify-content: flex-end; }
+.inv-quest-fold button { padding: 4px 8px; font-size: 12px; }
+.inv-quest-content { max-height: min(70vh, 640px); overflow-y: auto; }
+.inv-quest-content details, .raid-quest-category, .raid-quest-total {
+  background: #1c221c; border: 1px solid #394139; border-radius: 5px; margin: 0 0 6px; padding: 8px 10px;
+}
+.inv-quest-content summary { cursor: pointer; font-size: 14px; }
+.inv-quest-content summary span, .raid-quest-category h3 span { float: right; font-size: 12px; font-weight: normal; }
+.inv-quest-content details[open] summary { margin-bottom: 6px; }
+.raid-quest-total { display: flex; justify-content: space-between; }
+.inv-quest-content .q-objs { font-size: 13px; }
+.inv-quest-content .q-objs li { border-top: 1px solid #343b34; }
+.raid-quest-pending { display: block; font-size: 11px; text-align: right; }
+@media (max-width: 750px) {
+  .inv-panel:has(.inv-quests:not(.hidden)) { flex-wrap: wrap; gap: 12px; }
+}
 
 /* ===== 全螢幕畫面 ===== */
 .screen {

@@ -6,6 +6,7 @@ import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
+import { RaidQuestPanel } from './raidQuests.js';
 import { drawMapBase } from './mapDraw.js';
 import { packGrid } from '../core/grid.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
@@ -59,6 +60,7 @@ export class RaidUI {
     this.critFlash = 0; // 爆擊時準星閃金色的剩餘秒數
     this.invDirty = false;
     this.msgList = [];
+    this.quests = new RaidQuestPanel($('inv-quests'));
     this.fw = new FloatWins(this.el.invWins, { onUserClose: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
     // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
@@ -352,7 +354,11 @@ export class RaidUI {
   }
 
   // ---------- 背包 ----------
-  openInv() { this.el.inv.classList.remove('hidden'); this.renderInv(); }
+  openInv({ showQuests = false } = {}) {
+    this.quests.open(showQuests);
+    this.el.inv.classList.remove('hidden');
+    this.renderInv();
+  }
   closeInv() { this.dd.cancel(); this.el.inv.classList.add('hidden'); }
 
   renderInv() {
@@ -394,6 +400,7 @@ export class RaidUI {
       this.updateSearchBar();
     }
     r.revealedItem = null; // 出現動畫只播一次
+    this.quests.render(r.quests);
     this.renderWins();
     this.dd.refresh();
   }

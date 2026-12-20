@@ -68,6 +68,18 @@
         <div id="inv-loot"></div>
         <button id="btn-take-all">全部拿取</button>
       </div>
+      <section class="inv-col inv-quests hidden" id="inv-quests" aria-label="戰局任務">
+        <div class="inv-quest-tabs" aria-label="戰局任務頁面" role="group">
+          <button type="button" data-quest-tab="list" aria-controls="inv-quest-list" aria-pressed="true">任務</button>
+          <button type="button" data-quest-tab="stats" aria-controls="inv-quest-stats" aria-pressed="false">目標統計</button>
+        </div>
+        <div id="inv-quest-fold" class="inv-quest-fold hidden" role="group" aria-label="展開或收起任務">
+          <button type="button" data-quest-fold="open">全部展開</button>
+          <button type="button" data-quest-fold="close">全部收起</button>
+        </div>
+        <div id="inv-quest-list" class="inv-quest-content"></div>
+        <div id="inv-quest-stats" class="inv-quest-content hidden"></div>
+      </section>
     </div>
     <div id="inv-wins" class="fwin-layer"></div>
     <div class="inv-hint">
