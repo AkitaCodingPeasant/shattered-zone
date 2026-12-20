@@ -46,6 +46,8 @@ const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（�
 const SHADOW_INTERVAL = 1 / 30;
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
+const SEEN_BODY_HEIGHTS = [1, 0.45, 1.45];
+const SEEN_CHEST_HEIGHT = [1];
 // 隨機敵人的出現權重（固定點位另外指定）
 const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
@@ -62,7 +64,7 @@ const PROJ = {
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
 const CRIT_MUL = 2;       // 爆擊傷害倍率（玩家遠程）
-const CRIT_RADIUS = 0.6;  // 準星離敵人中心多近算「在敵人上方」（公尺，量在瞄準平面上）
+const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
 const CRIT_COLOR = 0xffd34d;
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
@@ -87,6 +89,10 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _s1 = new THREE.Vector3();
 const _s2 = new THREE.Vector3();
+const _aimLow = new THREE.Vector3();
+const _aimHigh = new THREE.Vector3();
+const _aimHit = new THREE.Vector3();
+const _aimBest = new THREE.Vector3();
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
 function rayCircle(ox, oz, dx, dz, cx, cz, r) {
@@ -433,16 +439,25 @@ export class Raid {
         // 準星畫在實際瞄準點：算出相對滑鼠的螢幕偏移
         _s1.copy(a).project(this.camera);
         this.crossOffset.set(((_s1.x + 1) / 2) * innerWidth - input.mouse.x, ((1 - _s1.y) / 2) * innerHeight - input.mouse.y);
+        this.raycaster.setFromCamera(ndc.set(_s1.x, _s1.y), this.camera);
       }
     }
-    // 準星下方看得到的敵人：遠程開火時打中他就爆擊
-    let best = null, bd = CRIT_RADIUS;
+    // 用畫面上的準星射線找敵人，把高度也帶入開火方向。
+    const ray = this.raycaster.ray;
+    let best = null, bestDistance = CRIT_RADIUS ** 2;
     for (const e of this.enemies) {
       if (e.dead || !e.mesh.visible) continue;
-      const d = Math.hypot(e.pos.x - a.x, e.pos.z - a.z);
-      if (d < bd) { bd = d; best = e; }
+      const { x, y, z } = e.mesh.position;
+      _aimLow.set(x, y + 0.5, z);
+      _aimHigh.set(x, y + 1.3 * e.mesh.scale.y, z);
+      const distance = ray.distanceSqToSegment(_aimLow, _aimHigh, _aimHit);
+      if (distance >= bestDistance || this.world.floorBlocks(p.pos, e.pos)) continue;
+      bestDistance = distance;
+      best = e;
+      _aimBest.copy(_aimHit);
     }
     this.aimTarget = best;
+    if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
   }
 
   /** 散佈角換算成準星位置的螢幕像素：子彈在準星距離上可能偏離的最大半徑 */
@@ -490,13 +505,13 @@ export class Raid {
     const p = this.player;
     this.world.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
-      if (this.world.floorBlocks(p.pos, e.pos)) { e.mesh.visible = false; continue; }
-      if (e.dead) { e.mesh.visible = true; continue; }
+      const floorHidden = this.world.floorBlocks(p.pos, e.pos);
+      if (e.dead) { e.mesh.visible = !floorHidden; continue; }
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       // 玩家死亡後、探知範圍內：整隻顯示，不裁切
       const revealed = !p.alive || (this.revealT > 0 && d < this.revealR);
       e.clip.set(!revealed);
-      e.mesh.visible = revealed || this.partlySeen(e);
+      e.mesh.visible = (revealed && !floorHidden) || this.partlySeen(e);
     }
   }
 
@@ -506,16 +521,19 @@ export class Raid {
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const d = Math.hypot(dx, dz);
     const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
+    const heights = w.decks.length ? SEEN_BODY_HEIGHTS : SEEN_CHEST_HEIGHT;
     for (const o of SEEN_OFFSETS) {
       const x = e.pos.x + nx * o, z = e.pos.z + nz * o;
       const ax = x - p.pos.x, az = z - p.pos.z;
       const dd = Math.hypot(ax, az);
       const range = dd < s.base ? s.base
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
-      if (dd >= range || !w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, e.pos.y)) continue;
+      if (dd >= range) continue;
       // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
       if (o !== 0 && !w.hasLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
-      return true;
+      for (const height of heights) {
+        if (w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, e.pos.y + height - 1)) return true;
+      }
     }
     return false;
   }

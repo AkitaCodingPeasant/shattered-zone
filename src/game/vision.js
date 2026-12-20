@@ -25,24 +25,56 @@ const clipShared = {
   tVisClip: { value: null },
   clipMapSize: { value: new THREE.Vector2(1, 1) },
 };
+const platformSight = {
+  sightEye: { value: new THREE.Vector3() },
+  slabMin: { value: [] },
+  slabMax: { value: [] },
+};
+const PLATFORM_SIGHT = /* glsl */ `
+#if SIGHT_SLABS > 0
+uniform vec3 sightEye;
+uniform vec3 slabMin[SIGHT_SLABS];
+uniform vec3 slabMax[SIGHT_SLABS];
+#endif
+
+// 以眼睛到這個像素的世界座標線段查樓板。保留起點與終點表面的微小容差。
+bool blockedBySlab(vec3 point) {
+#if SIGHT_SLABS > 0
+  vec3 delta = point - sightEye;
+  vec3 safeDelta = (step(vec3(0.0), delta) * 2.0 - 1.0) * max(abs(delta), vec3(0.00001));
+  vec3 inv = 1.0 / safeDelta;
+  for (int i = 0; i < SIGHT_SLABS; i++) {
+    vec3 lo = (slabMin[i] - sightEye) * inv;
+    vec3 hi = (slabMax[i] - sightEye) * inv;
+    vec3 enter = min(lo, hi), exit = max(lo, hi);
+    float first = max(max(enter.x, enter.y), max(enter.z, 0.00001));
+    float last = min(min(exit.x, exit.y), min(exit.z, 0.99999));
+    if (first < last) return true;
+  }
+#endif
+  return false;
+}
+`;
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
 uniform float clipOn;
-varying vec2 vClipW;
+varying vec3 vClipW;
+${PLATFORM_SIGHT}
 `;
-// 用世界座標 xz 查可視圖，看不到的地方直接不畫（後面的地板會露出來）
+// 用世界座標查可視圖與樓板，看不到的部位直接不畫。
 const CLIP_TEST = /* glsl */ `
-  if (clipOn > 0.5 && texture2D(tVisClip, vClipW / clipMapSize).r < 0.5) discard;
+  if (blockedBySlab(vClipW) || (clipOn > 0.5 && texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5)) discard;
 `;
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
 function injectClip(mat, uniforms) {
+  mat.defines = { ...mat.defines, SIGHT_SLABS: platformSight.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, clipShared, uniforms);
-    shader.vertexShader = 'varying vec2 vClipW;\n' + shader.vertexShader.replace(
+    Object.assign(shader.uniforms, clipShared, platformSight, uniforms);
+    shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xz;',
+      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     );
     shader.fragmentShader = CLIP_HEAD + shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
   };
@@ -116,6 +148,9 @@ export class Vision {
     this.world = world;
     this.mapW = world.W * CELL;
     this.mapH = world.H * CELL;
+    const slabs = world.decks.flatMap((deck) => deck.slabs);
+    platformSight.slabMin.value = slabs.map((slab) => slab.min);
+    platformSight.slabMax.value = slabs.map((slab) => slab.max);
 
     // ---- 可視圖 ----
     this.visRT = new THREE.WebGLRenderTarget(VIS_RES, Math.round((VIS_RES * this.mapH) / this.mapW), {
@@ -178,7 +213,7 @@ export class Vision {
     });
     // 輪廓也要裁切：不然牆後面看不到的那一半會被描出完整身形
     this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 1 } });
-    this.outlineFullMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.outlineFullMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 0 } });
     clipShared.tVisClip.value = this.visRT.texture;
     clipShared.clipMapSize.value.set(this.mapW, this.mapH);
     this.resize();
@@ -186,6 +221,7 @@ export class Vision {
     // ---- 合成 ----
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: {
+        ...platformSight,
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -205,7 +241,7 @@ export class Vision {
         varying vec2 vUv;
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
       `,
-      defines: { OUTLINE_PX: '2.0' },
+      defines: { OUTLINE_PX: '2.0', SIGHT_SLABS: slabs.length },
       fragmentShader: /* glsl */ `
         uniform sampler2D tColor, tDepth, tVis, tEnemyDepth;
         uniform mat4 projInv, viewInv;
@@ -213,6 +249,7 @@ export class Vision {
         uniform float darkness, camNear, camFar, outlineOn;
         uniform vec3 outlineColor;
         varying vec2 vUv;
+        ${PLATFORM_SIGHT}
         float linearZ(float d) {
           float z = d * 2.0 - 1.0;
           return 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
@@ -239,6 +276,7 @@ export class Vision {
                 + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
+            if (blockedBySlab(wp)) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -373,6 +411,7 @@ export class Vision {
 
   /** sight：{ base, far, yaw, cone }（見 Player.sight） */
   update(origin, dt = 1 / 60, sight = null) {
+    platformSight.sightEye.value.set(origin.x, origin.y + 1, origin.z);
     this.maskTime += dt;
     this.maskElapsed += dt;
     if (!this.firstUpdate && this.maskTime + 1e-6 < MASK_INTERVAL) return;
