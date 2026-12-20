@@ -112,20 +112,17 @@
   <!-- ===== 倉庫 ===== -->
   <div id="stash" class="screen hidden">
     <header>
-      <nav id="stash-tabs" class="tabs"></nav>
       <div id="stash-stats" class="dim"></div>
+      <nav id="stash-tabs" class="tabs"></nav>
       <div class="money" id="stash-money"></div>
     </header>
     <div class="stash-cols">
       <!-- 商人分頁：貨架（倉庫分頁時隱藏） -->
       <section id="sec-trader" class="trade-only">
-        <div class="trader-head">
-          <img id="trader-portrait" alt="" />
-          <div class="trader-info">
-            <h3 id="trader-name"></h3>
-            <p id="trader-desc" class="dim small"></p>
-            <div id="trader-say" class="trader-say"></div>
-          </div>
+        <div class="trader-info">
+          <h3 id="trader-name"></h3>
+          <p id="trader-desc" class="dim small"></p>
+          <div id="trader-say" class="trader-say"></div>
         </div>
         <div id="shop-grid" class="stash-scroll" data-drop-zone="shop"></div>
         <div class="btns"><button id="btn-sell-loot"></button></div>
