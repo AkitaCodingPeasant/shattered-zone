@@ -586,7 +586,7 @@ export class StashScreen {
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('btn-pack-to-stash').hidden = !pack;
-    $('load-count').textContent = pack ? `${ITEMS[save.loadout.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
+    $('load-count').textContent = pack ? `${pack.usedCells()}/${pack.w * pack.h}` : '';
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `
       <div class="skill-card ${save.skill === id ? 'on' : ''}" data-skill="${id}">
         <b>${SKILLS[id].name}</b><span>${SKILLS[id].desc}</span>
