@@ -591,6 +591,24 @@ const WEAPON_HOLD = {
   longsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },
   spear: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
   dagger: { hold: 'dagger', grip: { r: [0, 0, 0] } },
+  // 變體武器（見 data/weaponVariants.js）
+  greatsword: { hold: 'sword', grip: { r: [0, 0, 0.02], l: [0, 0, -0.17] } },
+  saber: { hold: 'sword', grip: { r: [0, 0, 0] } },
+  poleaxe: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
+  boarspear: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.55] } },
+  stiletto: { hold: 'dagger', grip: { r: [0, 0, 0] } },
+  skinner: { hold: 'dagger', grip: { r: [0, 0, 0] } },
+  carbine: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.34] }, muzzle: [0, 0.055, 0.87] },
+  deerrifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.45] }, reload: 'clip', cycle: 'bolt' },
+  lightrifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.36] }, reload: 'clip', cycle: 'bolt' },
+  boatgun: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.36] }, muzzle: [0, 0, 1.08] },
+  sawnoff: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.056, 0.6] },
+  twinpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.085, 0.43] },
+  duelpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.59] },
+  recurve: { hold: 'bow', grip: { l: [-0.1, 0, 0.47], r: [-0.1, 0.012, 0.045] } },
+  warbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
+  heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', cycle: 'string' },
+  twinhandxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
 };
 
 export function setChibiWeapon(char, id) {

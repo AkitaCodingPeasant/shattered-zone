@@ -1,0 +1,100 @@
+import { MELEE_ATTACKS } from './meleeAttacks.js';
+
+/**
+ * 第二批武器：現有武器的變體（同一套機制，外觀與數值不同，不用新彈藥）。
+ * base：底版武器 id（握法以外沿用它的機制，例如拉栓、上弦、弓的拉弓）
+ * 其餘欄位與 items.js 的 ITEMS 相同；weapon 欄位說明見 items.js 檔頭。
+ * 目前只在角色預覽（/characters.html）使用，還沒有併進 ITEMS。
+ */
+export const WEAPON_VARIANTS = {
+  // ---------- 近戰 ----------
+  // 大劍：長劍放大，傷害 ×1.4、距離 +0.5、前搖收招 ×1.4，拿著走得慢
+  greatsword: {
+    name: '大劍', base: 'longsword', cat: 'weapon', value: 2200, stack: 1,
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 4, move: 0.9, combo: MELEE_ATTACKS.greatsword },
+  },
+  // 軍刀：長劍縮小，快、橫斬更寬、命中流血
+  saber: {
+    name: '軍刀', base: 'longsword', cat: 'weapon', value: 1500, stack: 1,
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 2, combo: MELEE_ATTACKS.saber },
+  },
+  // 長柄斧：長槍的刺，加上一記慢而重的劈砍
+  poleaxe: {
+    name: '長柄斧', base: 'spear', cat: 'weapon', value: 2000, stack: 1,
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 5, move: 0.9, combo: MELEE_ATTACKS.poleaxe },
+  },
+  // 獵豬矛：短一點的長槍，兩段快速連刺
+  boarspear: {
+    name: '獵豬矛', base: 'spear', cat: 'weapon', value: 1200, stack: 1,
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3, combo: MELEE_ATTACKS.boarspear },
+  },
+  // 破甲錐：短刀，傷害低、範圍窄，但穿甲高
+  stiletto: {
+    name: '破甲錐', base: 'dagger', cat: 'weapon', value: 700, stack: 1,
+    weapon: { kind: 'melee', slot: 'side', noise: 2, backstab: 3, pen: 4, backstabPierce: true, combo: MELEE_ATTACKS.stiletto },
+  },
+  // 剝皮刀：短刀，每段流血，但完全不穿甲
+  skinner: {
+    name: '剝皮刀', base: 'dagger', cat: 'weapon', value: 600, stack: 1,
+    weapon: { kind: 'melee', slot: 'side', noise: 2, backstab: 2, pen: 0, backstabPierce: true, combo: MELEE_ATTACKS.skinner },
+  },
+
+  // ---------- 火器 ----------
+  // 騎兵短銃：燧發長槍的短版，瞄準快、可以邊走邊瞄
+  carbine: {
+    name: '騎兵短銃', base: 'musket', cat: 'weapon', value: 2000, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.018, range: 36, mag: 1, rpm: 60, reload: 1.5, bloom: 0.02, recoilV: 1.3, recoilH: 0.03, noise: 38, aimView: 38, aimPush: 8, aimTime: 0.12, aimMove: 0.75 },
+  },
+  // 獵鹿步槍：拉栓步槍，3 發、拉栓慢，但準、傷害高、看得遠
+  deerrifle: {
+    name: '獵鹿步槍', base: 'rifle', cat: 'weapon', value: 3800, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 85, pellets: 1, spread: 0.006, range: 60, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 2.6, bloom: 0.015, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 52, aimPush: 11, aimMove: 0.5 },
+  },
+  // 輕型拉栓槍：拉栓步槍，7 發、拉栓快，傷害低、越打越散
+  lightrifle: {
+    name: '輕型拉栓槍', base: 'rifle', cat: 'weapon', value: 3000, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 52, pellets: 1, spread: 0.016, range: 44, mag: 7, rpm: 120, cycle: 0.35, autoReload: true, reload: 3.2, bloom: 0.02, recoilV: 1.1, recoilH: 0.03, noise: 38, aimView: 42, aimPush: 9 },
+  },
+  // 船用喇叭槍：更大的喇叭口，彈丸多，射程更短、裝填慢
+  boatgun: {
+    name: '船用喇叭槍', base: 'blunderbuss', cat: 'weapon', value: 2100, stack: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 14, spread: 0.24, range: 11, mag: 1, rpm: 60, reload: 2.6, bloom: 0.03, recoilV: 2.4, recoilH: 0.06, noise: 42, aimView: 30, aimPush: 4, move: 0.95 },
+  },
+  // 短管雙管槍：鋸短的雙管獵槍，改放短武器欄
+  sawnoff: {
+    name: '短管雙管槍', base: 'doublebarrel', cat: 'weapon', value: 1500, stack: 1,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 13, pellets: 7, spread: 0.18, range: 12, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 2.0, recoilH: 0.06, noise: 38, aimView: 30, aimPush: 4 },
+  },
+  // 雙管手槍：上下兩根槍管，2 發
+  twinpistol: {
+    name: '雙管手槍', base: 'flintpistol', cat: 'weapon', value: 1300, stack: 1,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 44, pellets: 1, spread: 0.035, range: 26, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 1.2, recoilH: 0.035, noise: 36, aimView: 34, aimPush: 5 },
+  },
+  // 決鬥手槍：細長槍管，準、傷害高，瞄準慢
+  duelpistol: {
+    name: '決鬥手槍', base: 'flintpistol', cat: 'weapon', value: 1400, stack: 1,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 70, pellets: 1, spread: 0.012, range: 32, mag: 1, rpm: 60, reload: 1.4, bloom: 0.03, recoilV: 1.3, recoilH: 0.03, noise: 36, aimView: 38, aimPush: 6, aimTime: 0.3 },
+  },
+
+  // ---------- 弓弩 ----------
+  // 反曲獵弓：拉滿快、拉弓時走得快，傷害上限與射程低
+  recurve: {
+    name: '反曲獵弓', base: 'longbow', cat: 'weapon', value: 1300, stack: 1,
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.55, dmgMin: 15, dmgMax: 48, speedMin: 24, speedMax: 48, spreadMin: 0.014, spreadMax: 0.09, range: 38, recoilV: 0.25, recoilH: 0.01, noise: 7, aimView: 38, aimPush: 8, aimMove: 0.85 },
+  },
+  // 戰弓：拉滿慢、拉弓時幾乎走不動，傷害上限與箭速高
+  warbow: {
+    name: '戰弓', base: 'longbow', cat: 'weapon', value: 2000, stack: 1,
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 1.2, dmgMin: 22, dmgMax: 85, speedMin: 30, speedMax: 65, spreadMin: 0.01, spreadMax: 0.09, range: 52, recoilV: 0.4, recoilH: 0.012, noise: 9, aimView: 46, aimPush: 10, aimMove: 0.4, move: 0.95 },
+  },
+  // 重弩：十字弩，4 發、上弦慢，單發傷害與箭速高
+  heavyxbow: {
+    name: '重弩', base: 'crossbow', cat: 'weapon', value: 2600, stack: 1,
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 70, speed: 110, spread: 0.008, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, recoilH: 0.012, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9 },
+  },
+  // 雙臂手弩：手弩疊兩組弩臂，2 發
+  twinhandxbow: {
+    name: '雙臂手弩', base: 'handxbow', cat: 'weapon', value: 1200, stack: 1,
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 36, speed: 75, spread: 0.02, range: 34, mag: 2, rpm: 150, reload: 2.4, bloom: 0, recoilV: 0.45, recoilH: 0.015, noise: 6, aimView: 36, aimPush: 6 },
+  },
+};

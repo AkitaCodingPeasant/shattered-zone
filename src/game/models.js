@@ -17,6 +17,7 @@ const M = {
   string: new THREE.MeshBasicMaterial({ color: 0xe8e0c8 }),
   leather: new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.9 }),
   fuller: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.35, metalness: 0.8 }),
+  bone: new THREE.MeshStandardMaterial({ color: 0xd6c9a8, roughness: 0.7 }),
 };
 // 共用材質不要在戰局結束時被釋放
 for (const m of Object.values(M)) m.userData.shared = true;
@@ -108,6 +109,46 @@ function makeLongsword() {
   // 血槽：劍身中央一道較暗的細線，兩面都看得到
   g.add(blade, box(0.015, 0.026, 0.63, M.fuller, 0, 0, 0.53),
     box(0.066, 0.039, 0.048, M.iron, 0, 0, 0.155));
+  return g;
+}
+
+/** 大劍：長握柄（雙手）、平直寬護手、刃根的護指凸耳、又長又寬的劍身 */
+function makeGreatsword() {
+  const g = new THREE.Group();
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), M.iron);
+  pommel.position.z = -0.31;
+  g.add(pommel, rod(0.024, 0.36, M.leather, -0.1), rod(0.029, 0.03, M.iron, -0.27), rod(0.029, 0.03, M.iron, 0.07));
+  g.add(flatProfile([
+    [-0.30, 0.085], [-0.33, 0.155], [-0.26, 0.135], [0.26, 0.135], [0.33, 0.155], [0.30, 0.085],
+  ], 0.04, 0.01, M.iron));
+  // 刃根（不開刃的一段）與兩側凸耳
+  g.add(box(0.09, 0.022, 0.13, M.fuller, 0, 0, 0.2), box(0.2, 0.026, 0.026, M.iron, 0, 0, 0.28));
+  const blade = flatProfile([
+    [-0.06, 0], [-0.072, 0.1], [-0.056, 1.02], [0, 1.28], [0.056, 1.02], [0.072, 0.1], [0.06, 0],
+  ], 0.011, 0.009, M.steel);
+  blade.position.z = 0.26;
+  g.add(blade, box(0.017, 0.03, 0.85, M.fuller, 0, 0, 0.8));
+  return g;
+}
+
+/** 軍刀：往刀背彎的單刃刀身、包住手指的護手弓 */
+function makeSaber() {
+  const g = new THREE.Group();
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M.brass);
+  cap.position.z = -0.115;
+  g.add(cap, rod(0.022, 0.18, M.leather, -0.02));
+  // 護手：刃根的橫板＋刀刃那一側的護手弓
+  g.add(box(0.12, 0.022, 0.035, M.brass, 0.02, 0, 0.08),
+    box(0.016, 0.016, 0.2, M.brass, 0.075, 0, -0.015),
+    box(0.06, 0.016, 0.016, M.brass, 0.048, 0, -0.11));
+  const edge = [], spine = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8, z = 0.09 + 0.84 * t, c = -0.11 * t * t, w = 0.034 * (1 - 0.35 * t);
+    edge.push([c + w, z]);
+    spine.unshift([c - w * 0.8, z]);
+  }
+  edge.push([-0.13, 0.97]);
+  g.add(flatProfile([...edge, ...spine], 0.008, 0.007, M.steel));
   return g;
 }
 
@@ -277,6 +318,227 @@ function buildWeaponMesh(id) {
         [0.16, 0.125], [0.103, 0.137], [0.035, 0.104], [-0.046, 0.099],
       ], 0.033, 0.008, M.brass);
       g.add(rod(0.035, 0.143, M.leather, 0), rod(0.042, 0.045, M.brass, -0.07), guard, blade);
+      break;
+    }
+    // ---------- 變體武器（見 data/weaponVariants.js） ----------
+    case 'greatsword':
+      g.add(makeGreatsword());
+      break;
+    case 'saber':
+      g.add(makeSaber());
+      break;
+    case 'poleaxe': {
+      // 長柄斧：長柄、一側斧刃、另一側尖鉤、頂端短矛尖（劈砍時整把翻轉，斧刃朝下）
+      g.add(rod(0.03, 2.3, M.wood, 0.65), rod(0.042, 0.26, M.leather, 0),
+        rod(0.04, 0.06, M.iron, -0.48), rod(0.04, 0.36, M.gunmetal, 1.6),
+        flatProfile([
+          [0.02, 1.53], [0.12, 1.52], [0.24, 1.42], [0.34, 1.39], [0.385, 1.58], [0.34, 1.77],
+          [0.24, 1.75], [0.12, 1.65], [0.02, 1.64],
+        ], 0.02, 0.01, M.steel),
+        flatProfile([[-0.02, 1.55], [-0.18, 1.59], [-0.02, 1.63]], 0.03, 0.008, M.iron),
+        flatProfile([[-0.03, 1.74], [-0.05, 1.84], [0, 2.0], [0.05, 1.84], [0.03, 1.74]], 0.014, 0.012, M.steel));
+      break;
+    }
+    case 'boarspear': {
+      // 獵豬矛：比長槍短，寬葉形矛頭下有一根橫檔
+      g.add(rod(0.03, 1.85, M.wood, 0.45), rod(0.042, 0.26, M.leather, 0),
+        rod(0.04, 0.06, M.brass, -0.47), rod(0.045, 0.16, M.gunmetal, 1.42),
+        box(0.32, 0.03, 0.03, M.iron, 0, 0, 1.5),
+        flatProfile([
+          [-0.03, 1.52], [-0.09, 1.62], [-0.105, 1.72], [-0.06, 1.84], [0, 1.96],
+          [0.06, 1.84], [0.105, 1.72], [0.09, 1.62], [0.03, 1.52],
+        ], 0.014, 0.015, M.steel));
+      break;
+    }
+    case 'stiletto': {
+      // 破甲錐：細長三稜錐、小十字護手、圓頭
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), M.brass);
+      pommel.position.z = -0.085;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.44, 3), M.steel);
+      spike.rotation.x = Math.PI / 2;
+      spike.position.z = 0.31;
+      g.add(pommel, rod(0.03, 0.13, M.darkWood, 0), box(0.16, 0.024, 0.024, M.brass, 0, 0, 0.075), spike);
+      break;
+    }
+    case 'skinner': {
+      // 剝皮刀：骨柄、寬而上翹的刀腹
+      g.add(rod(0.036, 0.15, M.bone, 0), rod(0.04, 0.03, M.brass, -0.08), box(0.08, 0.04, 0.03, M.brass, 0, 0, 0.085),
+        flatProfile([
+          [-0.035, 0.09], [-0.08, 0.15], [-0.1, 0.25], [-0.09, 0.34], [-0.045, 0.41], [0.03, 0.44],
+          [0.045, 0.37], [0.04, 0.2], [0.035, 0.09],
+        ], 0.012, 0.011, M.steel));
+      break;
+    }
+    case 'carbine': {
+      // 騎兵短銃：燧發長槍的短版，銅箍、側邊掛環
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 12), M.brass);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(0.085, 0.02, 0.12);
+      g.add(sideProfile([
+        [0.012, -0.3], [0.043, -0.24], [0.034, -0.07], [0.063, 0.12], [0.035, 0.3], [0.01, 0.5],
+        [-0.035, 0.53], [-0.059, 0.33], [-0.084, 0.11], [-0.068, -0.03], [-0.11, -0.14], [-0.165, -0.3],
+      ], 0.115, 0.014, M.walnut),
+      rod(0.033, 0.8, M.gunmetal, 0.46, 0.055), box(0.14, 0.087, 0.2, M.iron, 0, 0.05, 0.15),
+      box(0.1, 0.1, 0.035, M.brass, 0, 0.04, 0.45), rod(0.023, 0.012, M.recess, 0.866, 0.055),
+      box(0.012, 0.02, 0.2, M.brass, 0.07, 0.02, 0.15), ring);
+      break;
+    }
+    case 'deerrifle': {
+      // 獵鹿步槍：木托包到槍口附近、長槍管、上方望遠瞄具
+      g.add(sideProfile([
+        [0.018, -0.36], [0.05, -0.28], [0.04, -0.06], [0.06, 0.12], [0.035, 0.95], [-0.025, 0.98],
+        [-0.05, 0.6], [-0.06, 0.14], [-0.075, 0.02], [-0.13, -0.15], [-0.19, -0.36],
+      ], 0.11, 0.014, M.walnut),
+      rod(0.03, 1.2, M.gunmetal, 0.7, 0.06), rod(0.022, 0.012, M.recess, 1.305, 0.06),
+      box(0.1, 0.09, 0.26, M.iron, 0, 0.065, 0.17), rod(0.022, 0.24, M.gunmetal, 0.29, 0.135),
+      rod(0.03, 0.42, M.iron, 0.27, 0.19), rod(0.038, 0.06, M.iron, 0.06, 0.19), rod(0.042, 0.07, M.iron, 0.49, 0.19),
+      rod(0.03, 0.01, M.recess, 0.53, 0.19),
+      box(0.03, 0.06, 0.03, M.brass, 0, 0.14, 0.14), box(0.03, 0.06, 0.03, M.brass, 0, 0.14, 0.38));
+      const handle = box(0.12, 0.018, 0.018, M.gunmetal, 0.08, 0.09, 0.12);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), M.gunmetal);
+      knob.position.set(0.145, 0.09, 0.12);
+      g.add(handle, knob);
+      break;
+    }
+    case 'lightrifle': {
+      // 輕型拉栓槍：短槍管、深色木托、下方方形彈匣、皮背帶
+      g.add(sideProfile([
+        [0.018, -0.3], [0.05, -0.23], [0.036, -0.05], [0.058, 0.12], [0.03, 0.5],
+        [-0.03, 0.53], [-0.055, 0.14], [-0.07, 0.02], [-0.115, -0.12], [-0.17, -0.3],
+      ], 0.105, 0.014, M.darkWood),
+      rod(0.027, 0.85, M.gunmetal, 0.5, 0.06), rod(0.02, 0.012, M.recess, 0.93, 0.06),
+      box(0.1, 0.09, 0.24, M.iron, 0, 0.065, 0.16), rod(0.02, 0.22, M.gunmetal, 0.27, 0.13),
+      box(0.065, 0.11, 0.11, M.gunmetal, 0, -0.06, 0.2), box(0.022, 0.012, 0.7, M.leather, 0, -0.12, 0.1));
+      const handle = box(0.11, 0.018, 0.018, M.gunmetal, 0.075, 0.09, 0.1);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), M.gunmetal);
+      knob.position.set(0.135, 0.09, 0.1);
+      g.add(handle, knob);
+      break;
+    }
+    case 'boatgun': {
+      // 船用喇叭槍：更長的黃銅槍管、鐵箍、特大喇叭口
+      g.add(sideProfile([
+        [0.035, -0.29], [0.068, -0.21], [0.05, 0.01], [0.078, 0.2], [0.045, 0.6],
+        [-0.062, 0.61], [-0.11, 0.25], [-0.075, 0.03], [-0.112, -0.12], [-0.19, -0.26],
+      ], 0.15, 0.016, M.darkWood), rod(0.07, 0.55, M.brass, 0.42),
+      rod(0.078, 0.03, M.iron, 0.3), rod(0.078, 0.03, M.iron, 0.6),
+      box(0.17, 0.106, 0.2, M.iron, 0, 0.022, 0.23));
+      const bell = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.065, 0.66), new THREE.Vector2(0.075, 0.8),
+        new THREE.Vector2(0.13, 0.95), new THREE.Vector2(0.23, 1.04),
+        new THREE.Vector2(0.23, 1.08), new THREE.Vector2(0.17, 1.08),
+        new THREE.Vector2(0.12, 0.98), new THREE.Vector2(0.075, 0.88),
+      ], 12), M.brass);
+      bell.rotation.x = Math.PI / 2;
+      g.add(bell, rod(0.075, 0.018, M.recess, 0.86));
+      break;
+    }
+    case 'sawnoff': {
+      // 短管雙管槍：手槍式握把、鋸短的並排雙管
+      g.add(sideProfile([
+        [-0.2, -0.2], [-0.12, -0.18], [-0.06, -0.1], [0.05, 0.02], [0.075, 0.18],
+        [-0.03, 0.2], [-0.09, 0.09], [-0.13, 0.0], [-0.21, -0.09], [-0.24, -0.16],
+      ], 0.15, 0.016, M.wood), box(0.2, 0.1, 0.16, M.iron, 0, 0.02, 0.17));
+      for (const x of [-0.062, 0.062]) {
+        const barrel = rod(0.048, 0.36, M.gunmetal, 0.42, 0.056);
+        const face = rod(0.034, 0.013, M.recess, 0.6, 0.056);
+        barrel.position.x = face.position.x = x;
+        g.add(barrel, face);
+      }
+      break;
+    }
+    case 'twinpistol': {
+      // 雙管手槍：上下兩根槍管、加高的銅槍機
+      g.add(sideProfile([
+        [-0.218, -0.23], [-0.136, -0.20], [-0.07, -0.13], [0.046, 0.015], [0.06, 0.25],
+        [0.005, 0.29], [-0.057, 0.25], [-0.067, 0.08], [-0.122, 0.018], [-0.204, -0.105], [-0.238, -0.18],
+      ], 0.099, 0.017, M.walnut),
+      box(0.128, 0.11, 0.13, M.brass, 0, 0.06, 0.13),
+      rod(0.042, 0.355, M.gunmetal, 0.251, 0.045), rod(0.042, 0.355, M.gunmetal, 0.251, 0.125),
+      rod(0.026, 0.012, M.recess, 0.43, 0.045), rod(0.026, 0.012, M.recess, 0.43, 0.125));
+      break;
+    }
+    case 'duelpistol': {
+      // 決鬥手槍：細長的八角槍管、槍口銅環、修長的握把
+      g.add(sideProfile([
+        [-0.22, -0.24], [-0.14, -0.21], [-0.07, -0.13], [0.04, 0.01], [0.05, 0.3],
+        [0.005, 0.34], [-0.05, 0.3], [-0.06, 0.08], [-0.12, 0.015], [-0.2, -0.11], [-0.24, -0.19],
+      ], 0.09, 0.016, M.walnut),
+      box(0.11, 0.06, 0.12, M.steel, 0, 0.04, 0.12),
+      rod(0.036, 0.52, M.gunmetal, 0.33, 0.055), rod(0.042, 0.02, M.brass, 0.58, 0.055),
+      rod(0.024, 0.012, M.recess, 0.593, 0.055), box(0.012, 0.02, 0.02, M.brass, 0, 0.1, 0.55),
+      box(0.07, 0.05, 0.05, M.brass, 0, -0.23, -0.22));
+      break;
+    }
+    case 'recurve': {
+      // 反曲獵弓：比長弓短，弓梢往前反彎
+      const part = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const shape = [
+          [0, 0.45], [0.15, 0.43], [0.3, 0.33], [0.41, 0.16], [0.45, 0.05], [0.5, 0.05], [0.55, 0.13],
+          [0.53, 0.155], [0.49, 0.1], [0.47, 0.1], [0.44, 0.2], [0.33, 0.39], [0.16, 0.5], [0, 0.52],
+        ].map(([x, z]) => [x * side, z]);
+        part.add(flatProfile(shape, 0.04, 0.008, M.darkWood));
+      }
+      part.add(box(0.2, 0.06, 0.1, M.leather, 0, 0, 0.47),
+        box(0.92, 0.018, 0.018, M.string, 0, 0.01, 0.045));
+      part.rotation.z = 0.28;
+      g.add(part);
+      g.position.x = -0.1;
+      break;
+    }
+    case 'warbow': {
+      // 戰弓：比長弓更長更粗，握把纏繩、弓梢套角
+      const part = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const shape = [
+          [0, 0.46], [0.17, 0.45], [0.35, 0.38], [0.51, 0.25], [0.65, 0.07], [0.72, -0.015],
+          [0.67, 0.12], [0.545, 0.29], [0.39, 0.43], [0.18, 0.52], [0, 0.54],
+        ].map(([x, z]) => [x * 1.15 * side, z]);
+        part.add(flatProfile(shape, 0.055, 0.009, M.wood),
+          box(0.06, 0.06, 0.06, M.bone, 0.8 * side, 0, 0.02));
+      }
+      part.add(box(0.26, 0.075, 0.12, M.leather, 0, 0, 0.5),
+        box(0.03, 0.08, 0.13, M.string, -0.1, 0, 0.5), box(0.03, 0.08, 0.13, M.string, 0.1, 0, 0.5),
+        box(1.64, 0.02, 0.02, M.string, 0, 0.01, -0.003));
+      part.rotation.z = 0.28;
+      g.add(part);
+      g.position.x = -0.1;
+      break;
+    }
+    case 'heavyxbow': {
+      // 重弩：粗壯弩身、鋼製寬弩臂、前端踏環、尾端絞盤
+      const stock = sideProfile([
+        [0.024, -0.3], [0.08, -0.2], [0.06, -0.02], [0.115, 0.17], [0.098, 0.48],
+        [0.093, 0.82], [-0.018, 0.87], [-0.075, 0.75], [-0.11, 0.42], [-0.062, 0.09], [-0.14, -0.24],
+      ], 0.15, 0.018, M.walnut);
+      const rail = flatProfile([
+        [-0.045, 0.2], [-0.048, 0.72], [-0.028, 0.83], [0.028, 0.83], [0.048, 0.72], [0.045, 0.2],
+      ], 0.02, 0.008, M.iron);
+      rail.position.y = 0.117;
+      const boltTip = flatProfile([
+        [-0.05, 0.82], [0, 0.9], [0.05, 0.82], [0.02, 0.84], [-0.02, 0.84],
+      ], 0.024, 0.006, M.steel);
+      boltTip.position.y = 0.143;
+      g.add(stock, rail, crossbowLimbs(0.8, 0.75, 0.3, 0.4, M.steel),
+        box(0.22, 0.1, 0.13, M.iron, 0, 0.08, 0.74), box(0.035, 0.026, 0.5, M.wood, 0, 0.144, 0.59), boltTip,
+        // 踏環
+        box(0.02, 0.02, 0.16, M.iron, -0.08, 0.02, 0.93), box(0.02, 0.02, 0.16, M.iron, 0.08, 0.02, 0.93),
+        box(0.18, 0.02, 0.02, M.iron, 0, 0.02, 1.01),
+        // 絞盤：橫軸＋兩側搖把
+        box(0.3, 0.05, 0.05, M.iron, 0, 0.06, -0.26),
+        box(0.02, 0.02, 0.12, M.iron, -0.15, 0.06, -0.31), box(0.02, 0.02, 0.12, M.iron, 0.15, 0.06, -0.31));
+      break;
+    }
+    case 'twinhandxbow': {
+      // 雙臂手弩：上下疊兩組弩臂、加大的銅機匣
+      const upper = crossbowLimbs(0.322, 0.365, 0.112, 0.19, M.gunmetal);
+      upper.position.y = 0.075;
+      g.add(sideProfile([
+        [-0.172, -0.13], [-0.113, -0.117], [0.047, 0.013], [0.082, 0.21], [0.057, 0.403],
+        [-0.031, 0.438], [-0.058, 0.245], [-0.07, 0.094], [-0.173, -0.055],
+      ], 0.105, 0.016, M.darkWood), crossbowLimbs(0.322, 0.365, 0.112, 0.19, M.gunmetal), upper,
+      box(0.14, 0.13, 0.17, M.brass, 0, 0.09, 0.17));
       break;
     }
     default:

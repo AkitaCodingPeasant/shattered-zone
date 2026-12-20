@@ -141,4 +141,59 @@ const dagger = [
   },
 ];
 
-export const MELEE_ATTACKS = { longsword, spear, dagger };
+// ---------- 變體武器（見 weaponVariants.js）：大多由底版連段調整數值，姿勢沿用 ----------
+const r2 = (v) => Math.round(v * 100) / 100;
+/**
+ * 依底版連段產生新連段。o：dmg 傷害倍率、time 前搖收招倍率、range 距離加減、
+ * hit 擊退與硬直倍率、shape 扇形角度與直線寬度倍率、bleed 命中流血；each(step, i) 再個別調整
+ */
+function variant(base, o, each = (s) => s) {
+  return base.map((s, i) => each({
+    ...s,
+    damage: Math.round(s.damage * (o.dmg ?? 1)),
+    range: r2(s.range + (o.range ?? 0)),
+    windup: r2(s.windup * (o.time ?? 1)),
+    recover: r2(s.recover * (o.time ?? 1)),
+    knock: r2(s.knock * (o.hit ?? 1)),
+    stagger: r2(s.stagger * (o.hit ?? 1)),
+    ...(s.arc && { arc: r2(s.arc * (o.shape ?? 1)) }),
+    ...(s.width && { width: r2(s.width * (o.shape ?? 1)) }),
+    ...(o.bleed && { bleed: true }),
+  }, i));
+}
+
+const greatsword = variant(longsword, { dmg: 1.4, time: 1.4, range: 0.5, hit: 1.4 });
+const saber = variant(longsword, { dmg: 0.8, time: 0.8, bleed: true }, (s, i) => {
+  if (i === 0) s.arc = 2.3;
+  if (i === 1) s.range = 2.4;
+  return s;
+});
+const boarspear = [0, 1].map(() => ({
+  ...spear[0], name: '連刺', damage: 40, range: 2.9, windup: 0.2, recover: 0.3, lunge: 0.5,
+}));
+const poleaxe = [
+  { ...spear[0], damage: 46 },
+  {
+    name: '舉斧劈', damage: 85, range: 3.0, arc: 0.8, windup: 0.45, recover: 0.70,
+    lunge: 0.45, knock: 1.1, stagger: 0.45, heavy: true, chainAt: 0.8, followTime: 0.15, front: 1,
+    windupPose: {
+      grip: [0.02, 0.62, -0.22], blade: [-1.55, 0.06, -1.5],
+      body: [0.03, 0.03, -0.16], torso: [-0.25, 0.15, 0.08],
+      frontFoot: [0.13, 0.10, 0.14], backFoot: [-0.10, 0, -0.18],
+    },
+    impactPose: {
+      grip: [-0.16, 0.22, 0.30], blade: [0.05, 0.0, -1.5],
+      body: [0, -0.16, 0.24], torso: [0.25, 0, -0.04],
+      frontFoot: [0.16, 0, 0.34], backFoot: [-0.10, 0, -0.18],
+    },
+    followPose: {
+      grip: [-0.14, 0.18, 0.32], blade: [0.08, -0.02, -1.5],
+      body: [0, -0.18, 0.26], torso: [0.28, 0, -0.03],
+      frontFoot: [0.16, 0, 0.34], backFoot: [-0.10, 0, -0.18],
+    },
+  },
+];
+const stiletto = variant(dagger, { dmg: 0.8, shape: 0.7 });
+const skinner = variant(dagger, { bleed: true });
+
+export const MELEE_ATTACKS = { longsword, spear, dagger, greatsword, saber, poleaxe, boarspear, stiletto, skinner };
