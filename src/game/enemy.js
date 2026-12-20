@@ -22,7 +22,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  dodge：玩家朝他攻擊時翻滾閃避的機率
  *  poise：被近戰擊退／硬直的倍率（越小越難打斷）
  *  mods：武器隨機帶幾個配件 [最少, 最多]，'all' = 每個槽都裝（只抽裝得上的）；死亡時整把武器連配件掉落
- *  crit：遠程爆擊機率（傷害加倍、看玩家的頭盔；不像玩家的爆擊能射穿掩體）
+ *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
@@ -648,7 +648,7 @@ export class Enemy {
     let spread = w.fire() + (this.t.aimErr || 0);
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;
-    // 爆擊：這一發打中目標就加倍傷害、看頭盔
+    // 爆擊：這一發打中目標就套用爆擊倍率、看頭盔
     const crit = this.t.crit && Math.random() < this.t.crit ? this.target : null;
     if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, this.t.dmgMul, crit);
     else this.raid.fireProjectile(this, false, muzzle, this.yaw, spread, {

@@ -554,7 +554,7 @@ export class Player {
     this.recoilH += (Math.random() * 2 - 1) * (def.recoilH || 0);
   }
 
-  // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發打中他就 2 倍傷害
+  // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發命中時套用爆擊倍率
   shootRanged(w) {
     const spread = this.spreadOf(w);
     // 賈許的連弩：點射的最後一發穿甲加成

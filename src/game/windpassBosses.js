@@ -1,4 +1,4 @@
-import { HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP } from '../data/windpassBosses.js';
+import { WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
@@ -6,12 +6,12 @@ import { meleeMotion } from './meleeMotion.js';
 
 const HUNTER = {
   ...ENEMY_TYPES.musketeer, name: BOSSES.hunter.name, weapon: BOSSES.hunter.weaponId,
-  view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
+  hp: WINDPASS_BOSS_HP.hunter, view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
   mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
 const LEON = {
   ...ENEMY_TYPES.crossbowman, name: BOSSES.leon.name, weapon: BOSSES.leon.weaponId,
-  hp: ENEMY_TYPES.captain.hp, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
+  hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
   armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
 

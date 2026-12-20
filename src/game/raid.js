@@ -69,7 +69,7 @@ const PROJ = {
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
-const CRIT_MUL = 2;       // 爆擊傷害倍率（玩家遠程）
+const CRIT_MUL = 1.5;     // 遠程爆擊傷害倍率
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
 const CRIT_COLOR = 0xffd34d;
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
@@ -652,7 +652,7 @@ export class Raid {
   }
 
   /**
-   * 火器：瞬間命中，可多顆彈丸。critTarget：打中這個目標就爆擊（看頭盔、傷害加倍）。
+   * 火器：瞬間命中，可多顆彈丸。critTarget：打中這個目標就爆擊（看頭盔、套用爆擊倍率）。
    * def 是裝上彈藥後的射擊數值（Weapon.shot），pen = 穿甲等級。
    * 玩家爆擊可以射穿矮掩體。實心牆、樓板與地形始終擋住彈道。
    */
