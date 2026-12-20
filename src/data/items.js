@@ -142,9 +142,10 @@ export const ITEMS = {
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡不能再放背包）----------
+  bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, pack: [4, 2] },
   bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, pack: [4, 4] },
   bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, pack: [5, 5] },
-  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, pack: [6, 6] },
+  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, pack: [5, 7] },
 };
 
 /**
@@ -154,7 +155,7 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
+  bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
 };
 
 // ---------- 武器數值預設值 ----------
@@ -238,7 +239,7 @@ export const LOOT = {
     ['nails', 20, 1, 4], ['leather', 14, 1, 3], ['tobacco', 12, 1, 2], ['candles', 10, 1, 2],
     ['ball', 10, 6, 14], ['arrow', 10, 8, 20], ['bolt', 10, 6, 14], ['bandage', 10, 1, 2],
     ['ball_shot', 5, 6, 12], ['arrow_broad', 5, 6, 14], ['ball_ap', 3, 4, 8], ['arrow_bodkin', 3, 4, 10],
-    ['lamp', 6, 1, 1], ['pocketwatch', 2, 1, 1], ['helm_leather', 3, 1, 1], ['armor_leather', 2, 1, 1],
+    ['lamp', 6, 1, 1], ['pocketwatch', 2, 1, 1], ['helm_leather', 3, 1, 1], ['armor_leather', 2, 1, 1], ['bag_pouch', 2, 1, 1],
   ] },
   medical: { rolls: [2, 3], entries: [['bandage', 40, 1, 3], ['medkit', 25, 1, 1], ['candles', 15, 1, 2], ['tobacco', 10, 1, 2]] },
   weapon: { rolls: [1, 3], entries: [
@@ -275,6 +276,7 @@ export const SHOP = [
   { id: 'helm_iron', qty: 1 },
   { id: 'bandage', qty: 1 },
   { id: 'medkit', qty: 1 },
+  { id: 'bag_pouch', qty: 1 },
   { id: 'bag_small', qty: 1 },
   { id: 'bag_mid', qty: 1 },
 ];
@@ -313,8 +315,8 @@ export function rollBossDrops(bossId) {
  * 背包裡再多骰一次同一張掉落表，死亡時連同內容物一起掉落。
  */
 export const ENEMY_PACKS = {
-  bandit: [['bag_small', 0.15]],
-  merc: [['bag_mid', 0.1], ['bag_small', 0.2]],
+  bandit: [['bag_small', 0.15], ['bag_pouch', 0.25]],
+  merc: [['bag_mid', 0.1], ['bag_small', 0.2], ['bag_pouch', 0.15]],
   captain: [['bag_large', 0.1], ['bag_mid', 0.25]],
 };
 

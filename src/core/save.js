@@ -20,6 +20,21 @@ export function stashGrid(save) {
 /** 口袋格子（直接包住 loadout.pockets） */
 export const pocketGrid = (items) => new Grid(POCKETS, 1, items, { only1x1: true });
 
+/**
+ * 背包尺寸改過時：內容物超出邊界或互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
+ */
+function refitPack(item) {
+  const g = packGrid(item);
+  if (!g) return [];
+  const all = g.items.splice(0);
+  const bad = [];
+  for (const it of all) {
+    if (it.x != null && g.fits(it, it.x, it.y, !!it.r, it)) g.place(it, it.x, it.y, !!it.r);
+    else bad.push(it);
+  }
+  return packItems(g, bad);
+}
+
 /** 一堆沒有位置的物品擺進倉庫（放不下就往下長） */
 function stashAll(save, items) {
   const g = stashGrid(save);
@@ -53,6 +68,7 @@ export function defaultSave() {
     gotRifleV1: true,
     gotBossRelicsV1: true, // 新存檔的倉庫已經照清單放了 Boss 遺物
     gridV1: true,          // 格子背包
+    packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
   };
   // Demo：倉庫直接放好所有武器（各一把）與彈藥
@@ -63,7 +79,7 @@ export function defaultSave() {
     ...MOD_ITEM_IDS.map((id) => makeItem(id)),
     makeItem('ball', 80), makeItem('arrow', 80), makeItem('bolt', 80),
     makeItem('bandage', 4), makeItem('medkit', 2),
-    makeItem('bag_mid'),
+    makeItem('bag_mid'), makeItem('bag_pouch'),
     ...ARMOR_GIFT(),
   ]);
   return save;
@@ -146,6 +162,13 @@ export function loadSave() {
         delete s.loadout.bag;
         s.loadout.pockets = [];
         s.loadout.backpack = backpack;
+      }
+      // 背包尺寸調整（遠征背包 6×6 → 5×7）：放不下的內容物移到倉庫；拾荒者腰包送一個
+      if (!s.packSizeV2) {
+        s.packSizeV2 = true;
+        const rest = [s.loadout.backpack, ...s.stash].filter(Boolean).flatMap(refitPack);
+        const g = stashGrid(s); // 不整理倉庫，只找空位補進去
+        for (const it of [...rest, makeItem('bag_pouch')]) g.addGrow(it, 9999);
       }
       return s;
     }

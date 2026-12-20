@@ -220,7 +220,7 @@ function buildLayout() {
       place(makeActor({ faction: fac, armor: s.ids, weaponId: s.weaponId === undefined ? wid : s.weaponId, seed: 40 + r }), bx, r * DZ);
       layoutGroup.add(label(s.name, bx, r * DZ + 1.0, 0.22, '#ffd27a'));
     });
-    // 再旁邊一排：三種背包（轉過身讓背後朝鏡頭）
+    // 再旁邊一排：各種背包（轉過身讓背後朝鏡頭）
     const px = bx + 1.6 * DX;
     layoutGroup.add(label('背包', px, -1.4, 0.32, '#e0c49a'));
     PACK_IDS.forEach((id, r) => {

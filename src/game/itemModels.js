@@ -259,6 +259,15 @@ function strap(g, M, x, y, len, z) {
 }
 
 const PACK_BUILDERS = {
+  // 拾荒者腰包：掛在後腰的扁皮包，翻蓋＋銅扣，兩側腰帶往前繞
+  bag_pouch: (g, M) => {
+    const d = 0.1;
+    put(g, box(0.3, 0.17, d, 0.04), M.leather, 0, 0, d / 2);
+    put(g, box(0.31, 0.09, 0.03, 0.015), M.darkLeather, 0, 0.045, d + 0.008, -0.1);
+    put(g, new THREE.BoxGeometry(0.05, 0.04, 0.016), M.brass, 0, 0.01, d + 0.024);
+    put(g, box(0.07, 0.11, 0.06, 0.02), M.canvas, 0.19, -0.01, 0.04); // 側邊小袋
+    for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.012, 0.04, 0.22), M.darkLeather, s * 0.15, 0.0, -0.1);
+  },
   // 小行囊：圓潤的皮革小包，上蓋＋一條扣帶
   bag_small: (g, M) => {
     const d = 0.13;

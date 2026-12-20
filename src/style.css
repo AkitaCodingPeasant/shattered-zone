@@ -188,6 +188,9 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .cell .durbar.broken { background: #6a2a24; }
 /* 武器欄：橫長的格子（4 格寬），放得下長武器的圖 */
 .grid.wslots { grid-template-columns: calc(var(--cs) * 4 + 6px); }
+/* 盔甲・背包、符文手環：3 格的總寬與口袋 4 格對齊 */
+.grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
+.eslots .cell { width: auto; }
 .wslots .cell { width: auto; aspect-ratio: auto; height: 64px; }
 /* 格子欄位：先鋪空格，物品依 grid-column／grid-row 蓋在上面 */
 .igrid { display: grid; grid-template-columns: repeat(var(--w), var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 10px; width: max-content; }
