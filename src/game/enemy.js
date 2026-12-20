@@ -171,7 +171,7 @@ export class Enemy {
     this.animT0 = Math.random() * 10; // 呼吸擺動錯開
     // 身體與武器：被擋住時描紅色輪廓（之後加上的提示圖示、預警線不算）
     // 只畫出在玩家視野內的部分（之後加上的提示圖示、預警線不裁切）
-    this.clip = makeVisClip(this.mesh);
+    this.clip = makeVisClip(this.mesh, raid.vision);
     this.clip.outline(true);
     this.indicator = makeIndicator();
     this.mesh.add(this.indicator);
@@ -428,7 +428,7 @@ export class Enemy {
     if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
       if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
     }
-    return this.raid.world.hasLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y, o.pos.y);
+    return this.raid.world.visibleBodyHeight(this.pos, o.mesh.position, o.mesh.scale.y) != null;
   }
 
   yawTo(v) { return Math.atan2(v.x - this.pos.x, v.z - this.pos.z); }
@@ -838,10 +838,13 @@ export class Enemy {
     }
     const k = this.aimT / this.aimDuration;
     const m = muzzleOf(this.pos, this.yaw);
-    const len = Math.max(0.5, this.raid.world.shotDist(m.x, m.z, Math.sin(this.yaw), Math.cos(this.yaw), this.weapon.def.range, this.pos.y));
+    const aim = this.raid.aimHeightFor(this);
+    const slope = this.raid.slopeTo(m, aim.x, aim.y, aim.z);
+    const len = Math.max(0.01, this.raid.world.shotDist(m.x, m.y, m.z, Math.sin(this.yaw), slope, Math.cos(this.yaw), this.weapon.def.range));
     line.visible = true;
-    line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, len);
-    line.position.set(0.24, 1.0, 0.9 + len / 2);
+    line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, Math.hypot(len, slope * len));
+    line.rotation.x = -Math.atan(slope);
+    line.position.set(0.24, 1.0 + slope * len / 2, 0.9 + len / 2);
     line.material.opacity = 0.25 + 0.6 * k;
   }
 

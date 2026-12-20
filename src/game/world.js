@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
 import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
-import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, SIGHT_LEVELS, TERRAIN, WALL_TYPE } from '../data/terrain.js';
+import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE } from '../data/terrain.js';
 
 const DIRS = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -46,8 +46,8 @@ class MinHeap {
   }
 }
 
-/** 斜坡、崖邊外，低處往高處看的時候，崖邊往內還看得到幾公尺 */
-const EDGE_VIEW = 3;
+const SURFACE_EPS = 0.006;
+const BODY_SIGHT_HEIGHTS = [1, 1.45, 0.45, 1.6];
 const MAX_STEP = 0.5; // 單次移動切成小段，避免一幀跨過崖邊
 // A* 最多展開幾個節點：超過就走向目前最接近目標的點（追擊、搜索不需要橫跨整張地圖的完整路徑）
 const PATH_NODE_LIMIT = 12000;
@@ -69,7 +69,6 @@ export class World {
     this._seen = new Uint32Array(N);    // == _gen：本次 g 有效
     this._closed = new Uint32Array(N);  // == _gen：本次已關閉
     this._gen = 0;
-    this._sight = [];
   }
 
   inBounds(cx, cz) { return cx >= 0 && cz >= 0 && cx < this.W && cz < this.H; }
@@ -243,46 +242,60 @@ export class World {
     }
   }
 
-  /** 站在高度 h（公尺）的觀察者：0 = 不擋，1 = 擋。不透明物體一定擋；比腳下高 SIGHT_LEVELS 層以上的地形也擋 */
-  sightClass(h) { return Math.max(0, Math.floor(h / LEVEL_H + 0.5)); }
-  sightGrid(cls) {
-    let g = this._sight[cls];
-    if (!g) {
-      // 階梯、斜坡用中間高度判斷：站在上面（或底下）時，腳下這格不能把自己的視線擋掉
-      const { top, level, ramp, slope } = this.map;
-      g = this._sight[cls] = new Uint8Array(this.W * this.H);
-      for (let i = 0; i < g.length; i++) {
-        const hBlock = ramp[i] || slope[i] ? (level[i] + top[i]) / 2 : top[i];
-        g[i] = this.opaque[i] || hBlock >= cls + SIGHT_LEVELS ? 1 : 0;
-      }
+  /** 依序走過射線穿越的地形格，保留進出距離，供視野與彈道共用。 */
+  traceTerrain(x, z, dx, dz, limit, visit) {
+    let cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    const sx = dx < 0 ? -1 : 1, sz = dz < 0 ? -1 : 1;
+    const tx = dx ? CELL / Math.abs(dx) : Infinity, tz = dz ? CELL / Math.abs(dz) : Infinity;
+    let nx = dx ? ((cx + (sx > 0 ? 1 : 0)) * CELL - x) / dx : Infinity;
+    let nz = dz ? ((cz + (sz > 0 ? 1 : 0)) * CELL - z) / dz : Infinity;
+    let start = 0;
+    while (this.inBounds(cx, cz) && start < limit) {
+      const end = Math.min(nx, nz, limit);
+      if (end > start && visit(cz * this.W + cx, cx, cz, start, end)) return;
+      start = end;
+      if (nx <= start) { cx += sx; nx += tx; }
+      if (nz <= start) { cz += sz; nz += tz; }
     }
-    return g;
   }
 
-  /**
-   * 子彈／視線用：從高度 h 出發，碰到遮擋的距離。
-   * 擋住的是高地（不是牆）時，還能看進崖邊 EDGE_VIEW 公尺：站在崖邊的人看得到、也打得到。
-   * terrainHit：這次是不是被高地擋住
-   */
-  rayDist(ox, oz, dx, dz, maxDist, h = 0) {
-    const t = this._dda(this.sightGrid(this.sightClass(h)), ox, oz, dx, dz, maxDist);
-    this.terrainHit = false;
-    if (this.hitCell < 0 || this.opaque[this.hitCell]) return t;
-    const cliff = this.hitCell;
-    const lim = Math.min(maxDist, t + EDGE_VIEW);
-    const t2 = this._dda(this.opaque, ox, oz, dx, dz, lim);
-    if (this.hitCell < 0) { this.hitCell = cliff; this.terrainHit = t2 < maxDist; }
-    return t2;
+  wallSightDist(x, z, dx, dz, limit) {
+    return this._dda(this.opaque, x, z, dx, dz, limit);
   }
 
-  /** 子彈用：跟 rayDist 一樣，但不擋視線、只擋子彈的格子（樹）也會擋下（貼著也射不穿、爆擊也不行） */
-  shotDist(ox, oz, dx, dz, maxDist, h = 0) {
-    const t = this.rayDist(ox, oz, dx, dz, maxDist, h);
-    const cell = this.hitCell, terrain = this.terrainHit;
-    const t2 = this._dda(this.map.shotBlock, ox, oz, dx, dz, t);
-    if (this.hitCell >= 0 && t2 < t) { this.terrainHit = false; return t2; }
-    this.hitCell = cell; this.terrainHit = terrain;
-    return t;
+  terrainDist(x, y, z, dx, dy, dz, limit) {
+    const m = this.map;
+    let hit = limit;
+    this.traceTerrain(x, z, dx, dz, limit, (i, cx, cz, start, end) => {
+      const curved = m.ramp[i] || m.slope[i];
+      const ground = (d) => curved
+        ? surfaceLevel(m, i, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) * LEVEL_H
+        : m.level[i] * LEVEL_H;
+      let a = start, above = y + dy * a - ground(a) + SURFACE_EPS;
+      if (above <= 0) { hit = a; return true; }
+      const segments = m.slope[i] ? 2 : 1;
+      for (let k = 1; k <= segments; k++) {
+        const b = start + (end - start) * k / segments;
+        const next = y + dy * b - ground(b) + SURFACE_EPS;
+        if (next <= 0) { hit = a + (b - a) * above / (above - next); return true; }
+        a = b;
+        above = next;
+      }
+      return false;
+    });
+    return hit;
+  }
+
+  rayDist(x, z, dx, dz, limit, h = 0) {
+    return this.terrainDist(x, h + 1, z, dx, 0, dz, this.wallSightDist(x, z, dx, dz, limit));
+  }
+
+  /** 實心地形、牆、樓板與擋彈物都依彈道高度限制距離。 */
+  shotDist(x, y, z, dx, dy, dz, limit) {
+    const wall = this.wallSightDist(x, z, dx, dz, limit);
+    const obstacle = this._dda(this.map.shotBlock, x, z, dx, dz, wall);
+    const terrain = this.terrainDist(x, y, z, dx, dy, dz, obstacle);
+    return this.deckShotDist(x, y, z, dx, dy, dz, terrain);
   }
 
   /**
@@ -417,14 +430,24 @@ export class World {
 
   hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
     if (this.decks.length && this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz })) return false;
-    return this.hasTerrainLOS(ax, az, bx, bz, ha);
+    return this.hasTerrainLOS(ax, az, bx, bz, ha, hb);
   }
 
-  hasTerrainLOS(ax, az, bx, bz, ha) {
+  hasTerrainLOS(ax, az, bx, bz, ha, hb = ha) {
     const dx = bx - ax, dz = bz - az;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return true;
-    return this.rayDist(ax, az, dx / d, dz / d, d, ha) >= d - 1e-3;
+    const wall = this.wallSightDist(ax, az, dx / d, dz / d, d);
+    if (wall < d - 1e-3) return false;
+    return this.terrainDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
+  }
+
+  visibleBodyHeight(from, body, scale = 1) {
+    for (const height of BODY_SIGHT_HEIGHTS) {
+      const lift = height * scale;
+      if (this.hasLOS(from.x, from.z, body.x, body.z, from.y, body.y + lift - 1)) return lift;
+    }
+    return null;
   }
 
   /** 沿直線走過去，每一步跨格都要能通行 */

@@ -39,9 +39,9 @@ export function readHeightSetting(value) {
   if (level < 0 || level > MAX_HEIGHT_LEVEL) throw new Error(`高度需為 0～${MAX_HEIGHT_LEVEL} 層`);
   return level;
 }
-/** 高低差達到這麼多層，就只有爆擊能造成傷害 */
+/** 判定近戰、移動與其他地形規則中的明顯高低差 */
 export const GAP_LEVELS = 2;
-/** 地形比腳下高這麼多層以上才會擋住視線與子彈（低處往高處看） */
+/** 地圖編輯器標記較高崖邊的層數門檻 */
 export const SIGHT_LEVELS = 3;
 
 export const TERRAIN = Object.freeze({

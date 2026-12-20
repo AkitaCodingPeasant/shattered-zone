@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
+import { LEVEL_H, surfaceLevel } from '../data/terrain.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -11,6 +12,13 @@ const WALL_FADE = 0.08;     // 牆格亮暗漸變時間常數（秒），吸收�
 const WALL_BITE = 0.3;      // 射線多伸進牆內一點，讓牆的正面被照亮
 const DARKNESS = 0.28;      // 視野外變暗的程度（0 = 不變，1 = 全黑）
 const VIS_RES = 1024;       // 可視圖解析度（寬）
+const HORIZON_ANGLES = 720;
+const HORIZON_STEPS = 256;
+const TAU = Math.PI * 2;
+const HORIZON_DIRS = Array.from({ length: HORIZON_ANGLES }, (_, i) => {
+  const angle = (i + 0.5) * TAU / HORIZON_ANGLES;
+  return [Math.cos(angle), Math.sin(angle)];
+});
 const MASK_STEP = 0.1;     // 視野遮罩是畫面效果，敵人能見度仍逐幀判定
 const MASK_INTERVAL = 1 / 30;
 const OUTLINE_COLOR = 0xff2a2a;
@@ -20,12 +28,22 @@ export const OUTLINE_LAYER = 2;
 export const OUTLINE_FULL_LAYER = 3;
 
 // ---- 可視圖裁切：敵人只畫出在玩家視野內的部分 ----
-// 所有裁切材質共用同一張可視圖（Vision 建立時填入）
-const clipShared = {
-  tVisClip: { value: null },
-  clipMapSize: { value: new THREE.Vector2(1, 1) },
-};
 const partBounds = new THREE.Box3();
+const TERRAIN_HORIZON = /* glsl */ `
+uniform sampler2D tHorizon;
+uniform vec3 horizonEye;
+uniform float horizonRange;
+
+bool blockedByTerrain(vec3 point) {
+  vec3 offset = point - horizonEye;
+  float d = length(offset.xz);
+  float col = floor(d * ${HORIZON_STEPS}.0 / horizonRange) - 1.0;
+  if (col < 0.0) return false;
+  float angle = fract(atan(offset.z, offset.x) / 6.283185307 + 1.0);
+  float slope = texture2D(tHorizon, vec2((col + 0.5) / ${HORIZON_STEPS}.0, angle)).r;
+  return offset.y + 0.025 < slope * d;
+}
+`;
 const PLATFORM_SIGHT = /* glsl */ `
 #if SIGHT_SLABS > 0
 uniform vec3 sightEye;
@@ -75,23 +93,25 @@ const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
 uniform float clipOn, clipDeckY;
-varying vec2 vClipW;
+varying vec3 vClipW;
 ${PLATFORM_SIGHT}
+${TERRAIN_HORIZON}
 `;
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
 const CLIP_TEST = /* glsl */ `
-  if (clipOn > 0.5 && texture2D(tVisClip, vClipW / clipMapSize).r < 0.5) discard;
-  if (clipDeckY >= 0.0 && blockedBySlab(deckSightPoint(vec3(vClipW.x, 0.0, vClipW.y), clipDeckY))) discard;
+  if (clipOn > 0.5 && (texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5 || blockedByTerrain(vClipW))) discard;
+  if (clipDeckY >= 0.0 && blockedBySlab(deckSightPoint(vClipW, clipDeckY))) discard;
+  if (clipDeckY < 0.0 && clipOn > 0.5 && blockedBySlab(vClipW)) discard;
 `;
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
-function injectClip(mat, uniforms) {
+function injectClip(mat, clipShared, uniforms) {
   mat.defines = { ...mat.defines, SIGHT_SLABS: clipShared.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clipShared, uniforms);
-    shader.vertexShader = 'varying vec2 vClipW;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xz;',
+      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     );
     shader.fragmentShader = CLIP_HEAD + shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
   };
@@ -105,11 +125,12 @@ function injectClip(mat, uniforms) {
  * outline(on)：要不要描紅色輪廓；開著時依裁切與否放在 OUTLINE_LAYER 或 OUTLINE_FULL_LAYER
  * setDeckHeight(y)：設定腳下樓板高度。modelBounds(out)：只量角色模型與裝備的範圍。
  */
-export function makeVisClip(root) {
+export function makeVisClip(root, vision) {
+  const shared = vision.clipUniforms;
   const uniforms = { clipOn: { value: 1 }, clipDeckY: { value: -1 } };
   const { clipOn, clipDeckY } = uniforms;
   const mats = new Map();
-  const depth = injectClip(new THREE.MeshDepthMaterial(), uniforms);
+  const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
   const meshes = new Map();
   let outlined = false;
   const setLayers = () => {
@@ -124,7 +145,7 @@ export function makeVisClip(root) {
       if (!o.isMesh || meshes.get(o) === o.material) return;
       let m = mats.get(o.material);
       if (!m) {
-        m = injectClip(o.material.clone(), uniforms);
+        m = injectClip(o.material.clone(), shared, uniforms);
         delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
         mats.set(o.material, m);
       }
@@ -183,12 +204,25 @@ export class Vision {
       slabMin: { value: slabs.map((slab) => slab.min) },
       slabMax: { value: slabs.map((slab) => slab.max) },
     };
-    Object.assign(clipShared, slabUniforms);
+    this.horizon = new Float32Array(HORIZON_STEPS * HORIZON_ANGLES);
+    this.horizonTexture = new THREE.DataTexture(this.horizon, HORIZON_STEPS, HORIZON_ANGLES, THREE.RedFormat, THREE.FloatType);
+    this.horizonEye = new THREE.Vector3();
+    this.horizonRange = { value: 1 };
+    const horizonUniforms = {
+      tHorizon: { value: this.horizonTexture },
+      horizonEye: { value: this.horizonEye },
+      horizonRange: this.horizonRange,
+    };
 
     // ---- 可視圖 ----
     this.visRT = new THREE.WebGLRenderTarget(VIS_RES, Math.round((VIS_RES * this.mapH) / this.mapW), {
       depthBuffer: false,
     });
+    this.clipUniforms = {
+      ...slabUniforms, ...horizonUniforms,
+      tVisClip: { value: this.visRT.texture },
+      clipMapSize: { value: new THREE.Vector2(this.mapW, this.mapH) },
+    };
     this.visScene = new THREE.Scene();
     this.visScene.background = new THREE.Color(0x000000);
     // 正交相機：x = 世界 X，y = 世界 Z
@@ -200,9 +234,8 @@ export class Vision {
     this.angles = new Float64Array(MAX_RAYS);
     this.hitX = new Float32Array(MAX_RAYS);
     this.hitZ = new Float32Array(MAX_RAYS);
-    this.cornersByClass = [];
+    this.corners = null;
     this.sight = { base: 32, far: 32, yaw: 0, cone: 0 };
-    this.sightCls = -1;
     this.litWalls = new Set();
     const fanGeo = new THREE.BufferGeometry();
     fanGeo.setAttribute('position', new THREE.BufferAttribute(this.fanPos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -245,16 +278,16 @@ export class Vision {
       depthTexture: new THREE.DepthTexture(1, 1),
     });
     // 輪廓也要裁切：不然牆後面看不到的那一半會被描出完整身形
-    this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 1 }, clipDeckY: { value: -1 } });
+    this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), this.clipUniforms,
+      { clipOn: { value: 1 }, clipDeckY: { value: -1 } });
     this.outlineFullMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    clipShared.tVisClip.value = this.visRT.texture;
-    clipShared.clipMapSize.value.set(this.mapW, this.mapH);
     this.resize();
 
     // ---- 合成 ----
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: {
         ...slabUniforms,
+        ...horizonUniforms,
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -283,6 +316,7 @@ export class Vision {
         uniform vec3 outlineColor;
         varying vec2 vUv;
         ${PLATFORM_SIGHT}
+        ${TERRAIN_HORIZON}
         float linearZ(float d) {
           float z = d * 2.0 - 1.0;
           return 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
@@ -310,7 +344,7 @@ export class Vision {
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
             // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
-            if (blockedBySlab(surfaceSightPoint(wp))) vis = 0.0;
+            if (blockedByTerrain(wp) || blockedBySlab(surfaceSightPoint(wp))) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -381,10 +415,10 @@ ${PLATFORM_SIGHT}
    * 對每個頂點兩側各射一條線：任何部分可見的牆面，其可見區段的端點
    * 不是牆面自己的頂點，就是遮擋物的牆角，因此一定會被至少一條射線打到。
    */
-  findCorners(cls) {
-    if (this.cornersByClass[cls]) return this.cornersByClass[cls];
+  findCorners() {
+    if (this.corners) return this.corners;
     const w = this.world;
-    const g = w.sightGrid(cls);
+    const g = w.opaque;
     const blocks = (x, z) => !w.inBounds(x, z) || g[z * w.W + x] === 1;
     const out = [];
     for (let j = 0; j <= w.H; j++) {
@@ -395,7 +429,39 @@ ${PLATFORM_SIGHT}
         if (n > 0 && n < 4) out.push(i * CELL, j * CELL);
       }
     }
-    return (this.cornersByClass[cls] = new Float32Array(out));
+    return (this.corners = new Float32Array(out));
+  }
+
+  /** 記錄每個方向與距離前方最高的地形仰角，供場景和角色共用。 */
+  rebuildHorizon(origin) {
+    const w = this.world, m = w.map;
+    const x = origin.x, z = origin.z, eye = origin.y + 1;
+    const range = Math.max(this.sight.base, this.sight.far);
+    const step = range / HORIZON_STEPS;
+    this.horizonEye.set(x, eye, z);
+    this.horizonRange.value = range;
+    for (let i = 0; i < HORIZON_ANGLES; i++) {
+      const [dx, dz] = HORIZON_DIRS[i];
+      const row = i * HORIZON_STEPS;
+      let col = 0, peak = -10000;
+      w.traceTerrain(x, z, dx, dz, range, (cell, cx, cz, start, end) => {
+        const curved = m.ramp[cell] || m.slope[cell];
+        const flat = m.level[cell] * LEVEL_H;
+        const sample = (d) => {
+          const y = curved ? surfaceLevel(m, cell, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) * LEVEL_H : flat;
+          peak = Math.max(peak, (y - eye) / Math.max(d, 0.001));
+        };
+        sample(start);
+        while (col < HORIZON_STEPS && (col + 1) * step <= end) {
+          sample((col + 1) * step);
+          this.horizon[row + col++] = peak;
+        }
+        sample(end);
+        return false;
+      });
+      this.horizon.fill(peak, row + col, row + HORIZON_STEPS);
+    }
+    this.horizonTexture.needsUpdate = true;
   }
 
   /** 角度 a 方向的視野距離 */
@@ -409,7 +475,7 @@ ${PLATFORM_SIGHT}
   /** 依玩家位置重算可視多邊形與被看到的牆 */
   rebuildFan(origin) {
     const w = this.world;
-    const ox = origin.x, oz = origin.z, oy = origin.y || 0;
+    const ox = origin.x, oz = origin.z;
     const s = this.sight;
     const wide = s.far > s.base && s.cone > 0;
 
@@ -423,7 +489,7 @@ ${PLATFORM_SIGHT}
       for (const e of [-s.cone, s.cone]) { ang[n++] = wrap(s.yaw + e - CORNER_EPS); ang[n++] = wrap(s.yaw + e + CORNER_EPS); }
       for (let i = 1; i < 60; i++) ang[n++] = wrap(s.yaw - s.cone + (2 * s.cone * i) / 60);
     }
-    const cs = this.findCorners(w.sightClass(oy));
+    const cs = this.findCorners();
     const base2 = s.base * s.base, far2 = s.far * s.far;
     for (let k = 0; k < cs.length && n < MAX_RAYS - 2; k += 2) {
       const dx = cs[k] - ox, dz = cs[k + 1] - oz;
@@ -445,7 +511,7 @@ ${PLATFORM_SIGHT}
       const a = sorted[i];
       const dx = Math.sin(a), dz = Math.cos(a);
       const view = this.viewAt(a);
-      let d = w.rayDist(ox, oz, dx, dz, view, oy);
+      let d = w.wallSightDist(ox, oz, dx, dz, view);
       if (d < view) {
         if (w.hitCell >= 0) lit.add(w.hitCell);
         d += WALL_BITE;
@@ -481,7 +547,6 @@ ${PLATFORM_SIGHT}
     this.maskElapsed = 0;
     const dx = origin.x - this.maskOrigin.x;
     const dz = origin.z - this.maskOrigin.y;
-    const cls = this.world.sightClass(origin.y || 0);
     // 視野距離、瞄準方向變了也要重算（瞄準扇形）
     const s = this.sight;
     let sightChanged = false;
@@ -493,9 +558,15 @@ ${PLATFORM_SIGHT}
           || Math.abs(Math.atan2(Math.sin(sight.yaw - s.yaw), Math.cos(sight.yaw - s.yaw))) > YAW_EPS));
       if (sightChanged) Object.assign(s, { base: sight.base, far: wide ? sight.far : sight.base, yaw: sight.yaw, cone: sight.cone });
     }
-    if (this.firstUpdate || sightChanged || cls !== this.sightCls || dx * dx + dz * dz >= MASK_STEP * MASK_STEP) {
-      this.sightCls = cls;
+    if (this.firstUpdate || sightChanged || dx * dx + dz * dz >= MASK_STEP * MASK_STEP ||
+        Math.abs(this.sightEye.y - this.horizonEye.y) >= MASK_STEP) {
       this.maskOrigin.set(origin.x, origin.z);
+      const hx = origin.x - this.horizonEye.x, hz = origin.z - this.horizonEye.z;
+      if (this.firstUpdate || hx * hx + hz * hz >= MASK_STEP * MASK_STEP ||
+          Math.abs(this.sightEye.y - this.horizonEye.y) >= MASK_STEP ||
+          Math.abs(Math.max(s.base, s.far) - this.horizonRange.value) > SIGHT_EPS) {
+        this.rebuildHorizon(origin);
+      }
       this.rebuildFan(origin);
       this.wallsFading = true;
     }
@@ -583,6 +654,7 @@ ${PLATFORM_SIGHT}
   }
 
   dispose() {
+    this.horizonTexture.dispose();
     this.visRT.dispose();
     this.sceneRT.dispose();
     this.sceneRT.depthTexture.dispose();
