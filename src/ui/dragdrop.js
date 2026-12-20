@@ -7,7 +7,7 @@ import { itemSize } from '../data/items.js';
  *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
  *   拖曳中按 R 旋轉物品
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
- * 帶 data-drop-zone 的元素整塊都是放置目標（dst = 它的值、didx = 0）。
+ * 帶 data-drop-zone 的元素整塊都是放置目標（dst = 它的值、didx = 0），能放時整塊標 .drop-ok，裡面的物品不個別標。
  * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
  *   opts = { r 放下時的方向, over 滑鼠指著的格子 }；放得下的範圍標 .drop-fit，放不下標 .drop-bad，
  *   要堆疊、放進背包、和大小相同的物品交換位置時，改標指著的那件物品。
@@ -131,6 +131,9 @@ export class DragDrop {
     const el = document.elementFromPoint(x, y);
     if (!el || !this.root.contains(el)) return null;
     const d = this.drag;
+    // 整塊放置區（例如商人貨架）：裡面的格子、物品、空白都算同一個目標
+    const zone = el.closest('[data-drop-zone]');
+    if (zone) return { dst: zone.dataset.dropZone, didx: 0, opts: {}, cell: zone, zone: true };
     const grid = el.closest('.igrid');
     if (grid) {
       const W = +grid.dataset.w, H = +grid.dataset.h;
@@ -143,11 +146,7 @@ export class DragDrop {
       return { dst: grid.dataset.src, didx: ay * W + ax, opts: { r: d.rot, over: row * W + col }, grid, ax, ay, W, H, cell: el.closest('.cell.gi') };
     }
     const cell = el.closest('.cell[data-src]');
-    if (!cell) {
-      // 整塊放置區（例如商人貨架：放在格子之間的空白也算）
-      const zone = el.closest('[data-drop-zone]');
-      return zone ? { dst: zone.dataset.dropZone, didx: 0, opts: {}, cell: zone } : null;
-    }
+    if (!cell) return null;
     if (cell.dataset.install != null || cell.classList.contains('drag-ghost')) return null;
     return { dst: cell.dataset.src, didx: +cell.dataset.idx, opts: {}, cell };
   }
@@ -161,7 +160,8 @@ export class DragDrop {
     this.unmark('drop-hover', 'drop-fit', 'drop-bad');
     if (!t) return;
     if (!t.grid) {
-      if (t.dst === d.src && t.didx === d.idx) return;
+      if (t.dst === d.src && (t.zone || t.didx === d.idx)) return;
+      if (t.zone && !this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts)) return;
       this.mark(t.cell, 'drop-hover');
       return;
     }
@@ -204,7 +204,7 @@ export class DragDrop {
     const rot = d.rot;
     this.end();
     if (t) {
-      if (t.grid || t.dst !== d.src || t.didx !== d.idx) this.hooks.drop(d.src, d.idx, t.dst, t.didx, { ...t.opts, r: t.grid ? rot : undefined });
+      if (t.grid || (t.dst !== d.src) || (!t.zone && t.didx !== d.idx)) this.hooks.drop(d.src, d.idx, t.dst, t.didx, { ...t.opts, r: t.grid ? rot : undefined });
     } else {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       if (this.hooks.isOutside(el)) this.hooks.dropOutside(d.src, d.idx);
@@ -233,7 +233,7 @@ export class DragDrop {
     for (const c of this.root.querySelectorAll('.cell[data-src]')) {
       const src = c.dataset.src, idx = +c.dataset.idx;
       if (src === d.src && idx === d.idx && !c.classList.contains('gbg')) { c.classList.add('dragging'); continue; }
-      if (c.dataset.install != null) continue;
+      if (c.dataset.install != null || c.closest('[data-drop-zone]')) continue; // 放置區整塊標，裡面的物品不標
       if (c.closest('.igrid')) {
         // 格子裡的物品：能堆疊、能放進去、能裝上的才標（空格與單純換位置不標）
         if (!c.classList.contains('gi') || c.classList.contains('unknown') || c.classList.contains('searching')) continue;
@@ -241,6 +241,10 @@ export class DragDrop {
         continue;
       }
       if (this.hooks.canDrop(d.src, d.idx, src, idx, {})) this.mark(c, 'drop-ok');
+    }
+    for (const z of this.root.querySelectorAll('[data-drop-zone]')) {
+      const dst = z.dataset.dropZone;
+      if (dst !== d.src && this.hooks.canDrop(d.src, d.idx, dst, 0, {})) this.mark(z, 'drop-ok');
     }
     d.key = null;
     if (this.mx != null) this.hover();

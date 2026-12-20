@@ -297,7 +297,13 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .trader-info { min-width: 0; margin-bottom: 8px; }
 .trader-info h3 { margin: 0 0 4px !important; font-size: 18px !important; color: #e8c470; }
 .trader-say { position: relative; margin-top: 8px; padding: 8px 12px; background: #20261f; border: 1px solid #3a3528; border-radius: 6px; line-height: 1.5; color: #e8e2d0; }
-#shop-grid.drop-hover { outline: 2px dashed #8fdf7a; outline-offset: 2px; }
+/* 拖曳中能出售：整個貨架亮綠框呼吸，指著時加亮 */
+@keyframes drop-zone-pulse {
+  from { box-shadow: 0 0 0 2px #8fdf7a, 0 0 6px 2px rgba(143,223,122,.3); }
+  to { box-shadow: 0 0 0 2px #b8f5a4, 0 0 16px 5px rgba(143,223,122,.65); }
+}
+#shop-grid.drop-ok { animation: drop-zone-pulse .6s ease-in-out infinite alternate; }
+#shop-grid.drop-hover { animation: none; background: rgba(143,223,122,.12); box-shadow: 0 0 0 3px #c8ffb4, 0 0 18px 6px rgba(160,240,140,.75); }
 #shop-grid .badge { color: #e8d48a; }
 #trader-desc { margin: -4px 0 8px; }
 #stash .money { justify-self: end; font-size: 26px; color: #8fdf7a; font-weight: 700; }
