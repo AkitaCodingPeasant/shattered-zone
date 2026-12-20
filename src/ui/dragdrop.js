@@ -7,6 +7,7 @@ import { itemSize } from '../data/items.js';
  *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
  *   拖曳中按 R 旋轉物品
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
+ * 帶 data-drop-zone 的元素整塊都是放置目標（dst = 它的值、didx = 0）。
  * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
  *   opts = { r 放下時的方向, over 滑鼠指著的格子 }；放得下的範圍標 .drop-fit，放不下標 .drop-bad，
  *   要堆疊、放進背包、和大小相同的物品交換位置時，改標指著的那件物品。
@@ -139,7 +140,12 @@ export class DragDrop {
       return { dst: grid.dataset.src, didx: ay * W + ax, opts: { r: d.rot, over: row * W + col }, grid, ax, ay, W, H, cell: el.closest('.cell.gi') };
     }
     const cell = el.closest('.cell[data-src]');
-    if (!cell || cell.dataset.install != null || cell.classList.contains('drag-ghost')) return null;
+    if (!cell) {
+      // 整塊放置區（例如商人貨架：放在格子之間的空白也算）
+      const zone = el.closest('[data-drop-zone]');
+      return zone ? { dst: zone.dataset.dropZone, didx: 0, opts: {}, cell: zone } : null;
+    }
+    if (cell.dataset.install != null || cell.classList.contains('drag-ghost')) return null;
     return { dst: cell.dataset.src, didx: +cell.dataset.idx, opts: {}, cell };
   }
 

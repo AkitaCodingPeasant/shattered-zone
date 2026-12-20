@@ -261,28 +261,6 @@ export const LOOT = {
   captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], ['ball', 15, 10, 20]] },
 };
 
-export const SHOP = [
-  { id: 'ball', qty: 20 },
-  { id: 'arrow', qty: 20 },
-  { id: 'bolt', qty: 20 },
-  { id: 'ball_ap', qty: 10 },
-  { id: 'ball_shot', qty: 20 },
-  { id: 'arrow_broad', qty: 20 },
-  { id: 'arrow_bodkin', qty: 10 },
-  { id: 'bolt_ap', qty: 10 },
-  { id: 'armor_leather', qty: 1 },
-  { id: 'armor_chain', qty: 1 },
-  { id: 'helm_leather', qty: 1 },
-  { id: 'helm_iron', qty: 1 },
-  { id: 'bandage', qty: 1 },
-  { id: 'medkit', qty: 1 },
-  { id: 'bag_pouch', qty: 1 },
-  { id: 'bag_small', qty: 1 },
-  { id: 'bag_mid', qty: 1 },
-];
-export const BUY_MUL = 1.5;
-export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
-
 export function makeItem(id, qty = 1) {
   const d = ITEMS[id];
   const it = { id, qty };

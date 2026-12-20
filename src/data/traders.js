@@ -1,0 +1,80 @@
+/**
+ * 商人：每個商人賣自己類別的貨（無限量），收購什麼都收。
+ *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
+ *   買價 = 物品價值 × BUY_MUL。
+ * 物品歸哪個商人由 homeTrader() 依類別決定；Boss 遺物不上架。
+ * 貨架數量：彈藥一份 AMMO_QTY 發（穿甲 4 以上 AMMO_QTY_AP 發），其他一次一件。
+ */
+import { ITEMS, makeItem } from './items.js';
+import { MODS } from './mods.js';
+
+export const BUY_MUL = 1.5;   // 買價倍率
+export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
+const AMMO_QTY = 20, AMMO_QTY_AP = 10;
+
+/** 商人清單（分頁順序）；groups：貨架分區 [標題, 判斷物品 id 的函式] */
+export const TRADERS = [
+  {
+    id: 'grocer', name: '雜貨商人', desc: '盔甲、背包、醫療用品；雜物在這裡賣最好',
+    groups: [['盔甲', (d) => d.armor && d.armor.slot === 'body'], ['頭盔', (d) => d.armor && d.armor.slot !== 'body'],
+      ['背包', (d) => d.pack], ['醫療', (d) => d.cat === 'med']],
+  },
+  {
+    id: 'guild', name: '獵巫公會', desc: '火器、弓弩、彈藥與遠程配件',
+    groups: [['武器', (d) => d.weapon], ['彈藥', (d) => d.ammo], ['配件', (d) => d.mod]],
+  },
+  {
+    id: 'black', name: '黑市商人', desc: '近戰武器、符文、刻印與近戰配件',
+    groups: [['武器', (d) => d.weapon], ['符文', (d) => d.rune], ['刻印', (d) => d.engrave], ['配件', (d) => d.mod]],
+  },
+];
+export const TRADER = Object.fromEntries(TRADERS.map((t) => [t.id, t]));
+
+const isMelee = (weaponId) => ITEMS[weaponId].weapon.kind === 'melee';
+
+/** 物品的自家商人 id */
+export function homeTrader(id) {
+  const d = ITEMS[id];
+  if (d.weapon) return isMelee(id) ? 'black' : 'guild';
+  if (d.ammo) return 'guild';
+  if (d.rune || d.engrave) return 'black';
+  if (d.mod) return MODS[d.mod].weapons.some((w) => !isMelee(w)) ? 'guild' : 'black';
+  return 'grocer'; // 盔甲、背包、醫療、雜物
+}
+
+/** 商人 traderId 收購 id 的倍率 */
+export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF);
+
+/** 賣給商人的價格（武器配件、背包內容物各自依類別算） */
+export function sellValue(traderId, it) {
+  if (!it) return 0;
+  const d = ITEMS[it.id];
+  let v = d.value * it.qty;
+  if (d.armor) v *= Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur); // 盔甲依耐久折價（同 itemValue）
+  v *= sellRate(traderId, it.id);
+  if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(traderId, m.id);
+  if (it.contents) for (const c of it.contents) v += sellValue(traderId, c);
+  return Math.round(v);
+}
+
+/** 貨架：[{ title, items: [{ id, qty }] }] */
+const STOCK = new Map();
+export function traderStock(traderId) {
+  if (STOCK.has(traderId)) return STOCK.get(traderId);
+  const t = TRADER[traderId];
+  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && homeTrader(id) === traderId);
+  const groups = t.groups.map(([title, test]) => ({
+    title,
+    items: ids.filter((id) => test(ITEMS[id])).sort((a, b) => ITEMS[a].value - ITEMS[b].value).map((id) => {
+      const a = ITEMS[id].ammo;
+      return { id, qty: a ? (a.pen >= 4 ? AMMO_QTY_AP : AMMO_QTY) : 1 };
+    }),
+  })).filter((g) => g.items.length);
+  STOCK.set(traderId, groups);
+  return groups;
+}
+/** 貨架上第 i 件（平鋪索引） */
+export const stockAt = (traderId, i) => traderStock(traderId).flatMap((g) => g.items)[i] || null;
+export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
+/** 買下來的物品實例 */
+export const buyItem = (s) => makeItem(s.id, s.qty);

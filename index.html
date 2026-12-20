@@ -112,23 +112,31 @@
   <!-- ===== 倉庫 ===== -->
   <div id="stash" class="screen hidden">
     <header>
-      <h2>倉庫</h2>
+      <nav id="stash-tabs" class="tabs"></nav>
       <div id="stash-stats" class="dim"></div>
       <div class="money" id="stash-money"></div>
     </header>
     <div class="stash-cols">
-      <section>
-        <h3>倉庫 <span id="stash-count" class="dim"></span></h3>
-        <div id="stash-grid" class="stash-scroll"></div>
-        <div class="btns">
-          <button id="btn-sort">整理</button>
-          <button id="btn-sell-loot">出售全部雜物</button>
-          <button id="btn-restock" class="demo">Demo：補齊軍械庫</button>
-        </div>
-        <p class="dim small">左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換 · 拖到商店可出售</p>
+      <!-- 商人分頁：貨架（倉庫分頁時隱藏） -->
+      <section id="sec-trader" class="trade-only">
+        <h3 id="trader-name"></h3>
+        <p id="trader-desc" class="dim small"></p>
+        <div id="shop-grid" class="shop-scroll" data-drop-zone="shop"></div>
+        <div class="btns"><button id="btn-sell-loot"></button></div>
+        <p id="trader-hint" class="dim small"></p>
       </section>
-      <section>
-        <h3>出戰裝備</h3>
+      <section id="sec-stash">
+        <h3>倉庫 <span id="stash-count" class="dim"></span><span class="side-tabs trade-only"></span></h3>
+        <div id="stash-grid" class="stash-scroll"></div>
+        <div class="btns stash-only">
+          <button id="btn-sort">整理</button>
+          <button id="btn-restock" class="demo">Demo：補齊軍械庫</button>
+          <button id="btn-reset" class="danger">重置存檔</button>
+        </div>
+        <p id="stash-hint" class="dim small"></p>
+      </section>
+      <section id="sec-load">
+        <h3>出戰裝備<span class="side-tabs trade-only"></span></h3>
         <div id="load-weapons" class="grid wslots"></div>
         <h3>盔甲・背包 <span class="dim small">（陣亡會失去；盔甲左鍵可修理）</span></h3>
         <div id="load-armor" class="grid eslots"></div>
@@ -138,21 +146,17 @@
         <div id="load-pockets"></div>
         <h3>背包 <span id="load-count" class="dim"></span></h3>
         <div id="load-bag"></div>
-        <div class="btns"><button id="btn-bag-to-stash">口袋、背包全部存入倉庫</button></div>
-        <h3>位移技能 <span class="dim small">（空白鍵）</span></h3>
-        <div id="skill-select"></div>
-        <h3>地圖</h3>
-        <div id="map-select"></div>
-        <p id="load-value" class="dim small"></p>
-        <button id="btn-deploy" class="primary big">進入戰局</button>
-      </section>
-      <section>
-        <div id="shop-area">
-          <h3>商店</h3>
-          <div id="shop-grid" class="grid g2"></div>
-          <p class="dim small">點擊購買，物品送入倉庫 · 把物品拖到這裡的格子上出售</p>
-          <button id="btn-reset" class="danger small-btn">重置存檔</button>
+        <div class="stash-only">
+          <div class="btns"><button id="btn-bag-to-stash">口袋、背包全部存入倉庫</button></div>
+          <h3>位移技能 <span class="dim small">（空白鍵）</span></h3>
+          <div id="skill-select"></div>
+          <h3>地圖</h3>
+          <div id="map-select"></div>
+          <p id="load-value" class="dim small"></p>
+          <button id="btn-deploy" class="primary big">進入戰局</button>
         </div>
+      </section>
+      <section id="sec-detail">
         <div id="stash-mod" class="mod-panel boxed hidden"></div>
       </section>
     </div>

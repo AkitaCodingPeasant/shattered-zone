@@ -1,6 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
-import { ITEMS, SHOP, buyPrice, makeItem, itemValue, packOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ITEMS, makeItem, itemValue, packOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
+import { TRADERS, TRADER, traderStock, stockAt, buyPrice, buyItem, sellValue, SELL_OFF } from '../data/traders.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { MAPS, DEFAULT_MAP } from '../data/maps/index.js';
 import { Carry, packGrid } from '../core/grid.js';
@@ -24,9 +25,10 @@ export function showScreen(name) {
 }
 
 /**
- * 倉庫畫面：整理裝備、改裝、買賣、出發。
+ * 倉庫畫面：整理裝備、改裝、出發；上方分頁切到商人（data/traders.js）買賣。
+ * 商人分頁：左邊貨架，右邊只顯示自己的倉庫或身上裝備（side 切換）。
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽 / open 詳情面板裡查看的背包（倉庫裡的）
- *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 詳情面板裡武器的配件槽 / shop 商店（拖進去 = 出售）
+ *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 詳情面板裡武器的配件槽 / shop 商人貨架（拖進去 = 賣給這個商人）
  * 左鍵：詳情（武器是改裝面板）；右鍵：快速移動（倉庫 ↔ 身上）
  */
 export class StashScreen {
@@ -37,7 +39,15 @@ export class StashScreen {
     this.detail = null;   // 詳情面板打開的物品
     this.openPack = null; // 正在查看內容的背包（倉庫裡的）
     this.modSel = 0;
+    this.tab = 'stash';   // 'stash' 或商人 id
+    this.side = 'stash';  // 商人分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     const root = $('stash');
+    root.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-tab]');
+      if (t) { this.tab = t.dataset.tab; this.render(); return; }
+      const sd = e.target.closest('[data-side]');
+      if (sd) { this.side = sd.dataset.side; this.render(); }
+    });
 
     this.dd = new DragDrop(root, {
       canDrag: (src, idx) => src !== 'shop' && !!this.list(this.ctx(), src)?.get(idx),
@@ -115,9 +125,10 @@ export class StashScreen {
       if (fail) this.flash('倉庫已滿，有東西沒存進去');
     }));
     $('btn-sell-loot').addEventListener('click', () => this.mutate(({ stash, save }) => {
+      if (!this.trader) return;
       let total = 0;
       for (const it of [...stash.items]) {
-        if (ITEMS[it.id].cat === 'loot') { total += itemValue(it); stash.remove(it); }
+        if (ITEMS[it.id].cat === 'loot') { total += sellValue(this.tab, it); stash.remove(it); }
       }
       save.money += total;
       this.flash(total ? `賣出雜物，獲得 $${fmt(total)}` : '沒有可賣的雜物');
@@ -131,6 +142,9 @@ export class StashScreen {
       this.render();
     });
   }
+
+  /** 目前的商人（倉庫分頁時 null） */
+  get trader() { return TRADER[this.tab] || null; }
 
   /** 存檔包成格子與欄位（直接用存檔裡的物品物件，不複製） */
   ctx() {
@@ -228,7 +242,7 @@ export class StashScreen {
     const c = this.ctx();
     const from = this.list(c, src);
     const a = from && from.get(idx);
-    if (dst === 'shop') return a ? 'slot' : false; // 出售
+    if (dst === 'shop') return a && this.trader ? 'slot' : false; // 賣給商人
     const t = this.dropTarget(c, src, idx, dst, didx, opts);
     return canMoveItem(t.from, idx, t.to, t.ti, t.o);
   }
@@ -242,11 +256,11 @@ export class StashScreen {
   sell(c, src, idx) {
     const l = this.list(c, src);
     const it = l && l.get(idx);
-    if (!it) return;
-    const v = itemValue(it);
+    if (!it || !this.trader) return;
+    const v = sellValue(this.tab, it);
     c.save.money += v;
     if (l.grid) l.grid.remove(it); else l.set(idx, null);
-    this.flash(`賣出 ${ITEMS[it.id].name}，獲得 $${fmt(v)}`);
+    this.flash(`${ITEMS[it.id].name}賣給${this.trader.name}，獲得 $${fmt(v)}`);
   }
 
   /** 改裝面板的候選配件：裝進第 slotIdx 槽 */
@@ -292,10 +306,11 @@ export class StashScreen {
   action(c, kind, src, idx) {
     const { save, stash } = c;
     if (src === 'shop') {
-      const s = SHOP[idx];
+      const s = this.trader && stockAt(this.tab, idx);
+      if (!s) return;
       const price = buyPrice(s);
       if (save.money < price) { this.flash('資金不足'); return; }
-      if (stash.addGrow(makeItem(s.id, s.qty), 9999) > 0) { this.flash('倉庫已滿'); return; }
+      if (stash.addGrow(buyItem(s), 9999) > 0) { this.flash('倉庫已滿'); return; }
       save.money -= price;
       this.flash(`購買 ${ITEMS[s.id].name}${s.qty > 1 ? ' ×' + s.qty : ''}`);
       return;
@@ -357,10 +372,35 @@ export class StashScreen {
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
     const cost = d.armor ? repairCost(it) : 0;
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
-    btns.push({ act: 'sell', label: `出售 $${fmt(itemValue(it))}` });
+    if (this.trader) btns.push({ act: 'sell', label: `賣給${this.trader.name} $${fmt(sellValue(this.tab, it))}` });
     if (this.openPack && it !== this.openPack && loc.src === 'open') btns.push({ act: 'back', label: `回到${ITEMS[this.openPack.id].name}` });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
+  }
+
+  /** 分頁列、商人貨架 */
+  renderTabs(c) {
+    const root = $('stash');
+    const t = this.trader;
+    root.classList.toggle('trading', !!t);
+    root.classList.toggle('side-gear', this.side === 'gear');
+    $('stash-tabs').innerHTML = [{ id: 'stash', name: '倉庫' }, ...TRADERS]
+      .map((x) => `<button data-tab="${x.id}" class="${this.tab === x.id ? 'on' : ''}">${x.name}</button>`).join('');
+    for (const el of root.querySelectorAll('.side-tabs')) {
+      el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
+        .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
+    }
+    $('stash-hint').textContent = t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：快速移動'
+      : '左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換';
+    if (!t) { $('shop-grid').innerHTML = ''; return; }
+    $('trader-name').textContent = t.name;
+    $('trader-desc').textContent = t.desc;
+    let i = 0;
+    $('shop-grid').innerHTML = traderStock(t.id).map((g) => `<h4>${g.title}</h4><div class="grid">${
+      g.items.map((s) => itemCell(buyItem(s), 'shop', i++, { price: buyPrice(s) })).join('')}</div>`).join('');
+    const loot = c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot').reduce((sum, it) => sum + sellValue(t.id, it), 0);
+    $('btn-sell-loot').textContent = `出售倉庫裡全部雜物 $${fmt(loot)}`;
+    $('trader-hint').textContent = `點擊購買（送入倉庫）· 拖到貨架上出售 · 自家類別全價收購，其他類別 ${Math.round(SELL_OFF * 10)} 折`;
   }
 
   flash(text) {
@@ -375,7 +415,6 @@ export class StashScreen {
     const el = $('stash-mod');
     const it = this.detail;
     const loc = it && this.locate(c, it);
-    $('shop-area').classList.toggle('hidden', !!loc);
     if (!loc) {
       this.detail = this.openPack = null;
       el.classList.add('hidden');
@@ -433,7 +472,7 @@ export class StashScreen {
       </div>`).join('');
     const loadValue = c.pockets.totalValue() + [save.loadout.backpack, ...c.weapons, ...c.runes, ...c.armor].reduce((s, w) => s + itemValue(w), 0);
     $('load-value').textContent = `出戰裝備價值 $${fmt(loadValue)}（陣亡將全部失去）`;
-    $('shop-grid').innerHTML = SHOP.map((s, i) => itemCell(makeItem(s.id, s.qty), 'shop', i, { price: buyPrice(s) })).join('');
+    this.renderTabs(c);
     this.renderDetail(c);
     this.dd.refresh();
   }

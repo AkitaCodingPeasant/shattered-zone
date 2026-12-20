@@ -38,8 +38,9 @@ main.js            狀態切換（menu／stash／boss-sim／raid／result）與�
 config.js          全域常數（格子大小、玩家速度、口袋與倉庫格數、相機）
 core/              input、audio（合成音效）、grid（格子物品欄 Grid、口袋＋背包 Carry）、save（localStorage、舊存檔遷移）、slots（各種物品欄的共用介面：拖放、快速移動）、util
 data/
-  items.js         所有物品：武器數值、彈藥、醫療、物資、符文／刻印銀片、掉落表 LOOT、商店、Boss 遺物 BOSS_DROPS
+  items.js         所有物品：武器數值、彈藥、醫療、物資、符文／刻印銀片、掉落表 LOOT、Boss 遺物 BOSS_DROPS
                    makeItem() 建物品實例、effectiveDef() 算出套上配件後的武器數值（有快取）
+  traders.js       商人：三個商人的類別、貨架（依類別自動產生）、買價 BUY_MUL、非自家類別收購折扣 SELL_OFF
   armor.js         盔甲數值（抗射／抗刃／抗魔、耐久、移速…）、命中計算 armorHit、敵人盔甲機率
   mods.js          武器配件與每把武器的槽位
   runes.js         符文、刻印數值，魔力
@@ -88,7 +89,8 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 | 新符文 | `runes.js` 數值＋`items.js` 銀片物品 → `game/runes.js` 的瞄準與施放（依 `type`）→ 效果寫在 `raid.js` |
 | 新兵種 | `enemy.js` 的 `ENEMY_TYPES`、`armor.js` 的 `ENEMY_ARMOR` |
 | 新 Boss | 繼承 `Enemy` 的類別（參考 `josh.js`）→ `raid.js` 的 `BOSS_TYPES` → `bossSpawns.js` → `bossModels.js` 模型 → `items.js` 的 `BOSS_NAMES`／`BOSS_DROPS` 與遺物 → `bossGear.js` 遺物外觀 → 預覽的 `BOSS_GEAR_SETS` |
-| 掉落、商店 | `items.js` 的 `LOOT`、`SHOP` |
+| 掉落 | `items.js` 的 `LOOT` |
+| 商人（貨架、買賣價格） | `traders.js`：物品依類別自動歸到 `homeTrader()` 的商人，新物品不用另外上架 |
 | 地圖 | 用 `/editor.html`；地圖清單在 `data/maps/index.js` |
 
 舊存檔要拿到新物品時，在 `core/save.js` 的 `loadSave()` 加一次性的遷移旗標（參考 `gotRunesV2`）。倉庫的「補齊軍械庫」會自動補上所有武器、符文、配件、盔甲（Demo 用）。
