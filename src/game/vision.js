@@ -273,11 +273,8 @@ export class Vision {
                 + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
-            if (blockedBySlab(wp)) {
-              // 已通過腳下樓板判定的敵人沿用垂直遮罩，避免又被樓板陰影橫切。
-              float enemy = outlineOn > 0.5 ? texture2D(tEnemyDepth, vUv).x : 1.0;
-              if (enemy >= 1.0 || abs(linearZ(enemy) - linearZ(depth)) > 0.02) vis = 0.0;
-            }
+            // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
+            if (blockedBySlab(wp)) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
