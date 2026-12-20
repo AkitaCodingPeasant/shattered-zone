@@ -305,8 +305,9 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .stash-cols section > .grid { overflow-x: auto; padding: 2px; margin: -2px -2px 8px; }
 .stash-cols section h3 { margin: 6px 0 8px; font-size: 15px; }
 .btns { display: flex; gap: 8px; }
-.stash-cols section h3:has(.h3-btn) { display: flex; align-items: center; gap: 8px; }
-.h3-btn { margin-left: 4px; font-size: 12px; font-weight: normal; padding: 1px 10px; line-height: 18px; }
+/* 標題列的按鈕靠右，對齊口袋第四格的右緣 */
+.stash-cols section h3:has(.h3-btn) { display: flex; align-items: center; gap: 8px; width: calc(var(--cs) * 4 + 6px); }
+.h3-btn { margin-left: auto; font-size: 12px; font-weight: normal; padding: 1px 10px; line-height: 18px; }
 .small-btn { margin-top: 20px; font-size: 12px; padding: 4px 10px; }
 #stash-toast {
   position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
