@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'fs';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
+import { heightChar, readHeightSetting } from '../src/data/terrain.js';
 
 const ID_RE = /^[a-z0-9_-]+$/;
 
@@ -76,10 +77,11 @@ export function mapEditorServer(projectRoot) {
       } else {
         W = Math.round(+W); H = Math.round(+H);
         if (!(W >= 8 && W <= 1000 && H >= 8 && H <= 1000)) throw new Error('大小要在 8～1000 格之間');
-        if (fill.length !== 1 || level.length !== 1) throw new Error('填滿字元要一個字');
+        if (fill.length !== 1) throw new Error('地面填滿字元要一個字');
+        const fillHeight = heightChar(readHeightSetting(level));
         mkdirSync(dir);
         writeFileSync(resolve(dir, 'layout.txt'), `${fill.repeat(W)}\n`.repeat(H));
-        writeFileSync(resolve(dir, 'height.txt'), `${level.repeat(W)}\n`.repeat(H));
+        writeFileSync(resolve(dir, 'height.txt'), `${fillHeight.repeat(W)}\n`.repeat(H));
         const c = (v) => JSON.stringify(v);
         writeFileSync(resolve(dir, 'objects.js'), [
           `// ${info.name}的物件（座標為格子 x, y；每格 1 公尺，y 往南增加）。可用地圖編輯器（/editor.html）編輯。`,

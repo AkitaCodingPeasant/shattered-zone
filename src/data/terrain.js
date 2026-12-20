@@ -11,7 +11,7 @@
  *   掩體：c  矮掩體   w  窗戶（建築牆上的窗台，外觀跟著相鄰的牆）
  *         掩體擋路、不擋視線，子彈從上面飛過；在掩體後的人只有爆擊打得痛（見 World.coverBetween）
  * 高度圖（height）字元
- *   0～9  高度層（每層 LEVEL_H 公尺）
+ *   0～9、A～K  高度層 0～20（每層 LEVEL_H 公尺）
  *   ^ v < >  直梯，箭頭＝往上的方向（^ 往北上、v 往南上、< 往西上、> 往東上）。
  *         梯底接箭頭反方向那格地面、梯頂接箭頭方向那格地面，高度自動取自這兩格；兩側封住不能走。
  *         同方向的階梯排成一直線＝一段較長的樓梯（平均分攤高度）；並排＝較寬的樓梯。
@@ -23,6 +23,22 @@
 import { CELL } from '../config.js';
 
 export const LEVEL_H = 0.75;
+export const HEIGHT_CHARS = '0123456789ABCDEFGHIJK';
+export const MAX_HEIGHT_LEVEL = HEIGHT_CHARS.length - 1;
+
+/** 讀取高度字元，階梯、斜坡和不支援的字元回傳 -1。 */
+export const heightLevel = (ch) => typeof ch === 'string' && ch.length === 1 ? HEIGHT_CHARS.indexOf(ch) : -1;
+
+/** 把整數層數限制在地圖範圍後寫成單一字元。 */
+export const heightChar = (level) => HEIGHT_CHARS[Math.max(0, Math.min(MAX_HEIGHT_LEVEL, level))];
+
+/** 建圖和改尺寸可輸入十進位層數或對應字元。 */
+export function readHeightSetting(value) {
+  const text = String(value).trim();
+  const level = /^\d+$/.test(text) ? Number(text) : heightLevel(text.toUpperCase());
+  if (level < 0 || level > MAX_HEIGHT_LEVEL) throw new Error(`高度需為 0～${MAX_HEIGHT_LEVEL} 層`);
+  return level;
+}
 /** 高低差達到這麼多層，就只有爆擊能造成傷害 */
 export const GAP_LEVELS = 2;
 /** 地形比腳下高這麼多層以上才會擋住視線與子彈（低處往高處看） */
@@ -104,9 +120,10 @@ export function parseTerrain(layoutText, heightText) {
         if (ch === '=' || ch === 'h') bridge[i] = 1;
       }
       const hc = Hm[y][x] ?? '0';
-      if (hc in STAIR_DIRS) { ramp[i] = 1; rampDir[i] = STAIR_DIRS[hc]; }
+      const h = heightLevel(hc);
+      if (h >= 0) level[i] = h;
+      else if (hc in STAIR_DIRS) { ramp[i] = 1; rampDir[i] = STAIR_DIRS[hc]; }
       else if (hc === '/') slope[i] = 1;
-      else if (hc >= '0' && hc <= '9') level[i] = hc.charCodeAt(0) - 48;
       else errors.push(`未知的高度字元 '${hc}' (${x}, ${y})`);
     }
   }

@@ -36,7 +36,6 @@ export const inb = (x, y) => x >= 0 && y >= 0 && x < S.W && y < S.H;
 export const gridOf = (layer) => (layer === 'layout' ? S.L : S.Hm);
 export const textOf = (grid) => grid.map((r) => r.join('')).join('\n') + '\n';
 export const cloneObjs = (o) => JSON.parse(JSON.stringify(o));
-export const isDigit = (c) => c >= '0' && c <= '9';
 
 // ---------- 編輯與復原 ----------
 export function beginEdit() {

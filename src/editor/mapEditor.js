@@ -5,9 +5,9 @@
  *   state.js       狀態與復原      tools.js     格子工具、剪貼簿、改尺寸
  *   objectsEdit.js 物件模式        render.js    繪製、小地圖      analysis.js  檢查與分區統計
  */
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS } from '../data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, HEIGHT_CHARS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
 import {
-  S, inb, gridOf, textOf, beginEdit, commitEdit, cancelEdit, touchGrid, undo, redo, cloneObjs, isDigit,
+  S, inb, gridOf, textOf, beginEdit, commitEdit, cancelEdit, touchGrid, undo, redo, cloneObjs,
   parseObjects, serializeObjects,
 } from './state.js';
 import {
@@ -30,7 +30,7 @@ const LAYOUT_BRUSHES = [
   ...Object.keys(WALL_CHARS).map((ch) => ({ ch, name: WALL_NAMES[ch] || ch })),
 ];
 const HEIGHT_BRUSHES = [
-  ...'0123456789'.split('').map((ch) => ({ ch, name: `第 ${ch} 層` })),
+  ...Array.from(HEIGHT_CHARS, (ch, level) => ({ ch, name: `第 ${level} 層` })),
   ...Object.keys(STAIR_DIRS).map((ch) => ({ ch, name: `階梯 ${STAIR_GLYPH[ch]}` })),
   { ch: '/', name: '斜坡（自動內插）' },
   ...Object.entries(HEIGHT_OPS).map(([ch, name]) => ({ ch, name })),
@@ -167,7 +167,8 @@ function updateStatus() {
   let s = `${S.W}×${S.H}　縮放 ${S.zoom.toFixed(1)}`;
   if (h && inb(h[0], h[1])) {
     const l = S.L[h[1]][h[0]], hc = S.Hm[h[1]][h[0]];
-    s += `　(${h[0]}, ${h[1]})　${FLOOR_NAMES[l] || WALL_NAMES[l] || l} '${l}'　高度 '${hc}'`;
+    const level = heightLevel(hc);
+    s += `　(${h[0]}, ${h[1]})　${FLOOR_NAMES[l] || WALL_NAMES[l] || l} '${l}'　高度 ${level >= 0 ? `${level} 層` : `'${hc}'`}`;
     const A = S.analysis;
     if (A && A.district.length === S.W * S.H) { const d = S.O.DISTRICTS[A.district[h[1] * S.W + h[0]]]; if (d) s += `　${d.name}`; }
   }
@@ -367,7 +368,7 @@ async function newMap(copy) {
     { key: 'W', label: '寬（格）', value: 240, type: 'number' },
     { key: 'H', label: '高（格）', value: 184, type: 'number' },
     { key: 'fill', label: '地面字元', value: '.' },
-    { key: 'level', label: '高度', value: '2' },
+    { key: 'level', label: `高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: '2' },
     { key: 'outside', label: '地圖外面', value: 'none', options: OUTSIDE },
   );
   const v = await ask(copy ? `複製「${S.info.name}」` : '新增地圖', fields, copy ? '複製' : '建立');
@@ -402,12 +403,12 @@ async function resizeDialog() {
     { key: 'left', label: '西邊（左）', value: 0, type: 'number' },
     { key: 'right', label: '東邊（右）', value: 0, type: 'number' },
     { key: 'fill', label: '新格子的配置', value: S.L[0][0] },
-    { key: 'level', label: '新格子的高度', value: isDigit(S.Hm[0][0]) ? S.Hm[0][0] : '0' },
+    { key: 'level', label: `新格子的高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: Math.max(0, heightLevel(S.Hm[0][0])) },
   ], '套用');
   if (!v) return;
   try {
     touchGrid();
-    resizeMap(+v.top || 0, +v.bottom || 0, +v.left || 0, +v.right || 0, v.fill || '.', isDigit(v.level) ? v.level : '0');
+    resizeMap(+v.top || 0, +v.bottom || 0, +v.left || 0, +v.right || 0, v.fill || '.', v.level || '0');
     S.sel = null;
     commitEdit();
     fitView();
@@ -445,7 +446,7 @@ initProps(redraw);
 let panning = null, spaceDown = false;
 let stroke = null;   // 筆刷這一筆 { done, flat, seed, last }
 let dragTool = null; // 直線／矩形／選取拖曳中 { x0, y0, x1, y1 }
-const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && isDigit(S.Hm[y][x]) ? S.Hm[y][x] : '0', seed: (Math.random() * 10000) | 0 });
+const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && heightLevel(S.Hm[y][x]) >= 0 ? S.Hm[y][x] : '0', seed: (Math.random() * 10000) | 0 });
 
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {

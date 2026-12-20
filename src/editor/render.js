@@ -2,9 +2,9 @@
  * 地圖編輯器的繪製。整張地圖先畫成「每格 1 像素」的底圖（內容改變才重畫），
  * 畫面上放大貼上，再疊格線、高度交界、物件、選取框等。小地圖也用同一張底圖。
  */
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, GAP_LEVELS, SIGHT_LEVELS } from '../data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, GAP_LEVELS, SIGHT_LEVELS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
 import { footprintCells } from '../data/footprints.js';
-import { S, isDigit, OBJ } from './state.js';
+import { S, OBJ } from './state.js';
 import { floatOrigin, normRect } from './tools.js';
 
 // ---------- 顏色與名稱 ----------
@@ -32,9 +32,9 @@ export function heightColor(hc) {
   if (hc in STAIR_DIRS) return '#c9a86a';
   if (hc === '/') return '#8fae7a';
   if (hc && hc.startsWith('@')) return '#6a8fc9';
-  const n = hc.charCodeAt(0) - 48;
-  if (n < 0 || n > 9) return '#ff00ff';
-  const v = Math.round(30 + n * 22);
+  const n = heightLevel(hc);
+  if (n < 0) return '#ff00ff';
+  const v = Math.round(30 + n / MAX_HEIGHT_LEVEL * 198);
   return `rgb(${v},${v},${Math.round(v * 1.08)})`;
 }
 const rgbCache = new Map();
@@ -70,8 +70,8 @@ export function rebuildBase() {
     } else {
       [r, g, b] = rgb(layoutColor(l));
       if (view.shade && !WALL_CHARS[l]) {
-        const n = h in STAIR_DIRS ? 3 : isDigit(h) ? +h : 3;
-        const a = Math.min(0.3, n * 0.035);
+        const level = heightLevel(h);
+        const a = Math.min(0.3, (level < 0 ? 3 : level) * 0.035);
         r += (255 - r) * a; g += (236 - g) * a; b += (200 - b) * a;
       }
     }
@@ -129,11 +129,11 @@ let edgeRuns = [[], [], []]; // 每類一串 [x0, y0, x1, y1]（格子座標）
 export function rebuildEdges() {
   const { W, H, L, Hm } = S;
   const runs = [[], [], []];
-  const lv = (x, y) => (isDigit(Hm[y][x]) ? Hm[y][x].charCodeAt(0) - 48 : null);
+  const lv = (x, y) => heightLevel(Hm[y][x]);
   const solid = (x, y) => !!WALL_CHARS[L[y][x]] || L[y][x] === '~';
   const kind = (ax, ay, bx, by) => {
     const a = lv(ax, ay), b = lv(bx, by);
-    if (a == null || b == null || a === b) return -1;
+    if (a < 0 || b < 0 || a === b) return -1;
     const g = Math.abs(a - b);
     if (g === 1 || solid(ax, ay) || solid(bx, by)) return 0;
     return g >= SIGHT_LEVELS ? 2 : g >= GAP_LEVELS ? 1 : 0;
@@ -210,11 +210,12 @@ function drawGlyphs(x0, y0, x1, y1, z) {
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const h = S.Hm[y][x];
     const stair = h in STAIR_DIRS;
-    if (S.mode === 'height') ctx.fillStyle = '#000c';
+    const level = heightLevel(h);
+    if (S.mode === 'height') ctx.fillStyle = level >= 0 && level < MAX_HEIGHT_LEVEL / 2 ? '#fffd' : '#000c';
     else if (stair) ctx.fillStyle = '#fff';
     else if (view.digits && view.overlay && !WALL_CHARS[S.L[y][x]]) ctx.fillStyle = 'rgba(255,255,255,0.55)';
     else continue;
-    ctx.fillText(STAIR_GLYPH[h] || h, px(x) + z / 2, py(y) + z / 2 + 1);
+    ctx.fillText(level >= 0 ? String(level) : STAIR_GLYPH[h] || h, px(x) + z / 2, py(y) + z / 2 + 1);
   }
 }
 

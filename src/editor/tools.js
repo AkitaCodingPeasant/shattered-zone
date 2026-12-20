@@ -2,8 +2,8 @@
  * 地圖編輯器的格子工具：筆刷形狀、直線、填滿、高度操作（加高、降低、整平、彎曲交界、墊平台），
  * 以及剪貼簿／印章（複製、旋轉、翻轉、貼上）。
  */
-import { S, inb, gridOf, setCell, original, touchObjects, isDigit, cloneObjs, OBJ, OBJECT_KEYS, footprintSize } from './state.js';
-import { WALL_CHARS, FLOOR_CHARS } from '../data/terrain.js';
+import { S, inb, gridOf, setCell, original, touchObjects, cloneObjs, OBJ, OBJECT_KEYS, footprintSize } from './state.js';
+import { WALL_CHARS, FLOOR_CHARS, MAX_HEIGHT_LEVEL, heightLevel, heightChar, readHeightSetting } from '../data/terrain.js';
 
 // ---------- 高度操作筆刷（高度圖調色盤裡 @ 開頭的） ----------
 export const HEIGHT_OPS = {
@@ -98,22 +98,22 @@ function applyHeightOp(op, cells, stroke) {
   if (op === '@up' || op === '@down') {
     const d = op === '@up' ? 1 : -1;
     for (const [x, y] of fresh) {
-      const c = S.Hm[y][x];
-      if (isDigit(c)) setCell(x, y, 'height', String(Math.max(0, Math.min(9, +c + d))));
+      const level = heightLevel(S.Hm[y][x]);
+      if (level >= 0) setCell(x, y, 'height', heightChar(level + d));
     }
   } else if (op === '@flat') {
-    for (const [x, y] of fresh) if (isDigit(S.Hm[y][x])) setCell(x, y, 'height', stroke.flat);
+    for (const [x, y] of fresh) if (heightLevel(S.Hm[y][x]) >= 0) setCell(x, y, 'height', stroke.flat);
   } else if (op === '@rough') {
     // 跟產生器一樣：兩層雜訊，大的彎曲（±4 格）加小的鋸齒（±1.5 格），從這一筆開始前的高度取樣
     const s = stroke.seed;
     for (const [x, y] of fresh) {
-      if (!isDigit(S.Hm[y][x]) || solidFloor(x, y)) continue;
+      if (heightLevel(S.Hm[y][x]) < 0 || solidFloor(x, y)) continue;
       const dx = (vnoise(x + 900 + s, y, 11) - 0.5) * 8 + (vnoise(x + 300 + s, y, 4) - 0.5) * 3;
       const dy = (vnoise(x, y + 700 + s, 11) - 0.5) * 8 + (vnoise(x, y + 500 + s, 4) - 0.5) * 3;
       const sx = Math.round(x + dx), sy = Math.round(y + dy);
       if (!inb(sx, sy) || solidFloor(sx, sy)) continue;
       const src = original(sx, sy, 'height');
-      if (isDigit(src)) setCell(x, y, 'height', src);
+      if (heightLevel(src) >= 0) setCell(x, y, 'height', src);
     }
   } else if (op === '@terrace') {
     terrace(cells);
@@ -121,18 +121,19 @@ function applyHeightOp(op, cells, stroke) {
 }
 /** 墊平台：範圍內每格至少要是「附近（半徑 2）最高的格子 − 1」，反覆做到不再變。只改範圍內的格子 */
 export function terrace(cells, r = 2) {
-  const area = cells.filter(([x, y]) => isDigit(S.Hm[y][x]) && !solidFloor(x, y));
+  const area = cells.filter(([x, y]) => heightLevel(S.Hm[y][x]) >= 0 && !solidFloor(x, y));
   let again = true, guard = 0;
   while (again && guard++ < 20) {
     again = false;
     for (const [x, y] of area) {
-      let need = +S.Hm[y][x];
+      const level = heightLevel(S.Hm[y][x]);
+      let need = level;
       for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
         if (i * i + j * j > r * r + 1 || !inb(x + i, y + j)) continue;
-        const c = S.Hm[y + j][x + i];
-        if (isDigit(c) && !solidFloor(x + i, y + j)) need = Math.max(need, +c - 1);
+        const neighbor = heightLevel(S.Hm[y + j][x + i]);
+        if (neighbor >= 0 && !solidFloor(x + i, y + j)) need = Math.max(need, neighbor - 1);
       }
-      if (need > +S.Hm[y][x]) { setCell(x, y, 'height', String(need)); again = true; }
+      if (need > level) { setCell(x, y, 'height', heightChar(need)); again = true; }
     }
   }
 }
@@ -223,19 +224,22 @@ export function transformClip(clip, kind) {
 export function floatOrigin(fl, hx, hy) {
   return [hx - Math.floor(fl.w / 2), hy - Math.floor(fl.h / 2)];
 }
-const mostCommonDigit = (chars) => {
-  const n = new Array(10).fill(0);
-  for (const c of chars) if (isDigit(c)) n[+c]++;
+const mostCommonLevel = (chars) => {
+  const n = new Array(MAX_HEIGHT_LEVEL + 1).fill(0);
+  for (const c of chars) {
+    const level = heightLevel(c);
+    if (level >= 0) n[level]++;
+  }
   let best = -1, bi = 0;
-  for (let i = 0; i < 10; i++) if (n[i] > best) { best = n[i]; bi = i; }
+  for (let i = 0; i < n.length; i++) if (n[i] > best) { best = n[i]; bi = i; }
   return best > 0 ? bi : null;
 };
 /** 貼上的高度要加多少：剪貼簿最常見的高度 → 目標位置最常見的高度 */
 export function pasteHeightOffset(fl, ox, oy) {
-  const src = mostCommonDigit(fl.Hm.join(''));
+  const src = mostCommonLevel(fl.Hm.join(''));
   const dst = [];
   for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) if (inb(ox + x, oy + y)) dst.push(S.Hm[oy + y][ox + x]);
-  const d = mostCommonDigit(dst);
+  const d = mostCommonLevel(dst);
   return src == null || d == null ? 0 : d - src;
 }
 /**
@@ -253,7 +257,8 @@ export function pasteClip(fl, ox, oy, opt) {
     if (opt.layout && (!opt.wallsOnly || isWall)) setCell(tx, ty, 'layout', l);
     if (opt.height && !opt.wallsOnly) {
       const c = fl.Hm[y][x];
-      setCell(tx, ty, 'height', isDigit(c) ? String(Math.max(0, Math.min(9, +c + off))) : c);
+      const level = heightLevel(c);
+      setCell(tx, ty, 'height', level >= 0 ? heightChar(level + off) : c);
     }
   }
   if (opt.objects) {
@@ -272,13 +277,14 @@ export function resizeMap(top, bottom, left, right, fill, level) {
   const W = S.W + left + right, H = S.H + top + bottom;
   if (W < 8 || H < 8 || W > 1000 || H > 1000) throw new Error('改完的大小要在 8～1000 格之間');
   if (!FLOOR_CHARS[fill] && !WALL_CHARS[fill]) throw new Error(`不認得的配置字元 '${fill}'`);
+  const fillHeight = heightChar(readHeightSetting(level));
   const L = [], Hm = [];
   for (let y = 0; y < H; y++) {
     const sy = y - top, lr = [], hr = [];
     for (let x = 0; x < W; x++) {
       const sx = x - left, ok = sy >= 0 && sy < S.H && sx >= 0 && sx < S.W;
       lr.push(ok ? S.L[sy][sx] : fill);
-      hr.push(ok ? S.Hm[sy][sx] : level);
+      hr.push(ok ? S.Hm[sy][sx] : fillHeight);
     }
     L.push(lr); Hm.push(hr);
   }
