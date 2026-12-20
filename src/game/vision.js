@@ -52,6 +52,23 @@ bool blockedBySlab(vec3 point) {
 #endif
   return false;
 }
+
+// 橋面採樣站在該處時的視線高度，避免從低處看時整座橋都被自己的厚度遮掉。
+vec3 deckSightPoint(vec3 point, float deckY) {
+  return vec3(point.x, deckY + 1.0, point.z);
+}
+
+vec3 surfaceSightPoint(vec3 point) {
+#if SIGHT_SLABS > 0
+  for (int i = 0; i < SIGHT_SLABS; i++) {
+    if (all(greaterThanEqual(point, slabMin[i] - vec3(0.002, 0.015, 0.002))) &&
+        all(lessThanEqual(point, slabMax[i] + vec3(0.002, 0.018, 0.002)))) {
+      return deckSightPoint(point, slabMax[i].y);
+    }
+  }
+#endif
+  return point;
+}
 `;
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
@@ -274,7 +291,7 @@ export class Vision {
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
             // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
-            if (blockedBySlab(wp)) vis = 0.0;
+            if (blockedBySlab(surfaceSightPoint(wp))) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -304,6 +321,33 @@ export class Vision {
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.addPlatformShading();
+  }
+
+  /** 淡出的橋不寫入場景深度，直接在材質上計算橋面各處的陰影。 */
+  addPlatformShading() {
+    const { sightEye, slabMin, slabMax, darkness } = this.quadMat.uniforms;
+    for (const { deck, materials } of this.world.deckMeshes) {
+      const deckY = { value: deck.height };
+      for (const material of materials) {
+        material.defines = { ...material.defines, SIGHT_SLABS: slabMin.value.length };
+        material.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, { sightEye, slabMin, slabMax, darkness, deckY });
+          shader.vertexShader = 'varying vec3 vDeckWorld;\n' + shader.vertexShader.replace(
+            '#include <project_vertex>',
+            '#include <project_vertex>\n  vDeckWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+          );
+          shader.fragmentShader = `
+varying vec3 vDeckWorld;
+uniform float deckY, darkness;
+${PLATFORM_SIGHT}
+` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+  if (opacity < 1.0 && blockedBySlab(deckSightPoint(vDeckWorld, deckY))) outgoingLight *= 1.0 - darkness;
+  #include <opaque_fragment>
+`);
+        };
+      }
+    }
   }
 
   resize() {
