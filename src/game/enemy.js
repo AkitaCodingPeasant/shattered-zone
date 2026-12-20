@@ -343,7 +343,7 @@ export class Enemy {
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
-    if (!this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > Math.max(DORMANT_RANGE, this.view * 1.15) &&
+    if (!this.alwaysActive && !this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > Math.max(DORMANT_RANGE, this.view * 1.15) &&
       !this.raid.nearbyMercenary(this.pos, this.view * 1.15)) return;
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;

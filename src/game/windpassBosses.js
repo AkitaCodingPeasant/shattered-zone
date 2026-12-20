@@ -1,4 +1,9 @@
-import { WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP } from '../data/windpassBosses.js';
+import { CELL } from '../config.js';
+import { armorMove } from '../data/armor.js';
+import {
+  WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_PREFERRED_DISTANCE,
+  FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP,
+} from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
@@ -14,6 +19,8 @@ const LEON = {
   hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
   armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
+const RELOAD_DIRECTIONS = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8);
+const horizontalDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Hunter extends Enemy {
   constructor(raid, pos, site) {
@@ -28,6 +35,8 @@ export class Hunter extends Enemy {
     this.positionIndex = 0;
     this.buttstroke = null;
     this.buttstrokeUsed = false;
+    this.reloadDestinationFrom = null;
+    this.nextReloadRouteAt = 0;
     this.buttstrokeWarning = makeMeleeShape(HUNTER_BUTTSTROKE, 0xff2020, 0.3);
     this.buttstrokeWarning.visible = false;
     this.mesh.add(this.buttstrokeWarning);
@@ -60,7 +69,10 @@ export class Hunter extends Enemy {
 
   doCombat(dt) {
     const target = this.sees ? this.target : null;
-    const distance = target ? Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z) : Infinity;
+    if (target) {
+      this.lastKnown.copy(target.pos);
+      this.lostT = 0;
+    } else this.lostT += dt;
     if (this.buttstroke !== null) {
       this.advanceButtstroke(dt);
       return;
@@ -75,12 +87,13 @@ export class Hunter extends Enemy {
         this.recoilAnim = 1;
         this.raid.fireHitscan(this, false, muzzle, this.yaw, 0, this.sniperShot, 1, null, this.shotSlope);
         this.aimT = null;
+        this.weapon.startReload(1.2);
+        this.nextReloadRouteAt = this.raid.elapsed;
+        this.moveWhileReloading(dt);
       }
       return;
     }
     if (target) {
-      this.lostT = 0;
-      this.lastKnown.copy(target.pos);
       if (this.weapon.ready()) {
         this.path = [];
         this.trackShot(target);
@@ -88,16 +101,18 @@ export class Hunter extends Enemy {
         this.relocating = false;
         return;
       }
-      if (!this.buttstrokeUsed && distance <= HUNTER_BUTTSTROKE.range + 0.3) {
+      if (!this.buttstrokeUsed && horizontalDistance(this.pos, target.pos) <= HUNTER_BUTTSTROKE.range + 0.3) {
         this.yaw = this.yawTo(target.pos);
         this.buttstroke = 0;
         this.buttstrokeUsed = true;
         return;
       }
-    } else {
-      this.lostT += dt;
-      if (!this.relocating && this.lostT >= HUNTER_TIMING.relocateAfterLost) this.relocate();
     }
+    if (this.weapon.reloading) {
+      this.moveWhileReloading(dt);
+      return;
+    }
+    if (!target && !this.relocating && this.lostT >= HUNTER_TIMING.relocateAfterLost) this.relocate();
     if (this.relocating && this.chase(dt, this.positions[this.positionIndex], this.t.run)) {
       this.relocating = false;
       this.lostT = 0;
@@ -106,6 +121,47 @@ export class Hunter extends Enemy {
         this.state = 'patrol';
       }
     }
+  }
+
+  moveWhileReloading(dt) {
+    const threat = this.lastKnown;
+    const targetMoved = !this.reloadDestinationFrom || horizontalDistance(threat, this.reloadDestinationFrom) >= 2 * CELL;
+    if ((!this.path.length || targetMoved) && this.raid.elapsed >= this.nextReloadRouteAt) {
+      this.path = this.findReloadRoute(threat);
+      this.reloadDestinationFrom = threat.clone();
+      this.nextReloadRouteAt = this.raid.elapsed + 0.2;
+    }
+    if (this.path.length) {
+      this.face(this.yawTo(this.path[0]), dt, 7);
+      this.followPath(dt, this.t.run);
+    }
+  }
+
+  findReloadRoute(threat) {
+    const world = this.raid.world;
+    const yaw = this.yawTo(threat);
+    const options = [];
+    for (const reach of [this.t.run, this.t.run / 2]) {
+      for (const angle of RELOAD_DIRECTIONS) {
+        const x = this.pos.x + Math.sin(yaw + angle) * reach;
+        const z = this.pos.z + Math.cos(yaw + angle) * reach;
+        const [cx, cz] = world.toCell(x, z);
+        if (world.isSolid(cx, cz)) continue;
+        const goal = world.cellCenter(cx, cz);
+        const error = Math.abs(horizontalDistance(goal, threat) - HUNTER_PREFERRED_DISTANCE);
+        options.push({ goal, score: error - reach * 0.15 });
+      }
+    }
+    options.sort((a, b) => a.score - b.score);
+    for (const { goal } of options) {
+      if (world.clearPath(this.pos, goal, this.radius)) return [goal];
+    }
+    // 直路被擋住時沿可通行路線繞開，下一次追蹤再修正距離。
+    for (const { goal } of options.slice(0, 4)) {
+      const path = world.findPath(this.pos, goal, this.radius);
+      if (path?.length) return path;
+    }
+    return [];
   }
 
   relocate() {
@@ -124,7 +180,8 @@ export class Hunter extends Enemy {
     }
     if (this.buttstroke >= step.windup + step.recover) {
       this.buttstroke = null;
-      this.relocate();
+      this.path = [];
+      this.nextReloadRouteAt = this.raid.elapsed;
     }
   }
 
@@ -177,6 +234,7 @@ export class Leon extends Enemy {
     if (distance < this.t.band[0] && this.aimT == null) {
       const target = this.target.pos;
       const shield = this.members.filter((member) => member.alive && member.role === 'axe' &&
+        horizontalDistance(member.pos, this.pos) <= member.t.returnRadius &&
         member.pos.distanceToSquared(target) > distance ** 2)
         .sort((a, b) => a.pos.distanceToSquared(this.pos) - b.pos.distanceToSquared(this.pos))[0];
       if (shield && shield.pos.distanceToSquared(this.pos) > 1) {
@@ -199,15 +257,107 @@ export class Leon extends Enemy {
 export class FlameSquadMember extends Enemy {
   constructor(raid, pos, role, leader) {
     const gear = FLAME_SQUAD[role];
+    const base = ENEMY_TYPES[gear.base];
+    const run = gear.sprint ? gear.sprint / armorMove(gear.armor.map((id) => ({ id }))) : base.run;
     super(raid, 'flameteam', pos, 'witch', {
-      ...ENEMY_TYPES[gear.base], ...gear, skill: null, mods: null, attacks: LEON.attacks,
+      ...base, ...gear, run, skill: null, mods: null, attacks: LEON.attacks,
     });
     this.name = gear.name;
     this.role = role;
     this.leader = leader;
+    this.alwaysActive = true;
+    this.pursuitTarget = null;
+    this.releasedTarget = null;
   }
 
   makeModel() { return makeBossModel('flameteam', this.weapon.id); }
+  doPatrol() {}
+  enterSearch() {} // 隊員只按照里昂的位置接敵與歸隊，不追槍聲或附近的支援警報。
+  enterCombat() { this.scan(); }
+
+  inRadius(pos, radius) {
+    return horizontalDistance(pos, this.leader.pos) <= radius;
+  }
+
+  canPursue(target) {
+    return !!target?.alive && this.inRadius(target.pos, this.t.pursuitRadius) &&
+      this.inRadius(this.pos, this.t.pursuitRadius);
+  }
+
+  scan() {
+    if (this.pursuitTarget && !this.canPursue(this.pursuitTarget)) this.returnToLeader();
+    if (!this.pursuitTarget) {
+      if (this.inRadius(this.pos, this.t.returnRadius)) {
+        this.releasedTarget = null;
+        if (this.state === 'search') this.path = [];
+        this.state = 'patrol';
+      } else if (this.state !== 'search') this.returnToLeader();
+
+      let nearest = Infinity;
+      for (const actor of this.raid.actors) {
+        if (!this.hostileTo(actor) || !this.canPursue(actor)) continue;
+        const distance = horizontalDistance(this.pos, actor.pos);
+        if (distance >= nearest) continue;
+        const inEngageRadius = this.inRadius(actor.pos, this.t.engageRadius);
+        const encountered = this.state === 'search' && actor !== this.releasedTarget && this.canSee(actor);
+        if (!inEngageRadius && !encountered) continue;
+        nearest = distance;
+        this.pursuitTarget = actor;
+      }
+      if (this.pursuitTarget) {
+        this.path = [];
+        this.repathT = 0;
+        this.lastKnown.copy(this.pursuitTarget.pos);
+        super.enterCombat();
+      }
+    }
+    this.target = this.pursuitTarget;
+    this.sees = !!this.target && this.canSee(this.target);
+  }
+
+  returnToLeader() {
+    this.releasedTarget = this.pursuitTarget ?? this.releasedTarget;
+    this.target = this.pursuitTarget = null;
+    this.sees = false;
+    this.state = 'search';
+    this.weapon.melee = null;
+    this.path = [];
+    this.repathT = 0;
+  }
+
+  doSearch(dt) {
+    if (this.inRadius(this.pos, this.t.returnRadius)) {
+      this.state = 'patrol';
+      this.path = [];
+      this.releasedTarget = null;
+    } else this.chase(dt, this.leader.pos, this.t.run);
+  }
+
+  doCombat(dt) {
+    const target = this.pursuitTarget;
+    if (!this.canPursue(target)) {
+      this.returnToLeader();
+      this.doSearch(dt);
+      return;
+    }
+    if (this.weapon.melee) {
+      this.meleeAttacking(dt);
+      return;
+    }
+    this.lastKnown.copy(target.pos);
+    if (this.sees) this.meleeCombat(dt, this.pos.distanceTo(target.pos), this.yawTo(target.pos));
+    else this.chase(dt, target.pos, this.t.run);
+  }
+
+  followPath(dt, speed) {
+    // 牆角繞路和碰撞滑動也不能把追擊中的隊員帶出半徑。
+    const previous = this.state === 'combat' ? this.pos.clone() : null;
+    const arrived = super.followPath(dt, speed);
+    if (!previous || this.inRadius(this.pos, this.t.pursuitRadius)) return arrived;
+    this.pos.copy(previous);
+    this.returnToLeader();
+    return true;
+  }
 
   meleeCombat(dt, distance, desired) {
     // 刀手輪流起手。已經開始的攻擊由共用近戰流程播放完畢。
