@@ -338,7 +338,7 @@ export class Raid {
     this.time -= dt;
     if (this.time <= 0) {
       this.time = 0;
-      this.ui.message('時間耗盡，你被困在灰區中…', '#ff6a6a');
+      this.ui.message('時間耗盡，你被困在破碎地帶中…', '#ff6a6a');
       this.killPlayer('mia');
     }
 
