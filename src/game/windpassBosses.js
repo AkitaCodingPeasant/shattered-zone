@@ -122,6 +122,7 @@ export class Hunter extends Enemy {
         }
         if (switched) {
           this.aimT = 0;
+          this.shotEvasionChecks = null;
           return;
         }
       }
@@ -145,11 +146,13 @@ export class Hunter extends Enemy {
       if (this.weapon.ready() && this.trackShot()) {
         this.path = [];
         this.aimT = 0;
+        this.shotEvasionChecks = null;
         return;
       }
       if (!this.buttstrokeUsed && horizontalDistance(this.pos, target.pos) <= HUNTER_BUTTSTROKE.range + 0.3) {
         this.yaw = this.yawTo(target.pos);
         this.buttstroke = 0;
+        this.buttstrokeThreat = {};
         this.buttstrokeUsed = true;
         return;
       }
@@ -219,6 +222,7 @@ export class Hunter extends Enemy {
   advanceButtstroke(dt) {
     const step = HUNTER_BUTTSTROKE;
     const before = this.buttstroke;
+    if (before < step.windup) this.raid.warnMercenariesOfMelee(this, step, step.windup - before, this.buttstrokeThreat);
     this.buttstroke += dt;
     if (before < step.windup && this.buttstroke >= step.windup) {
       this.raid.meleeStrike(this, false, step, this.yaw, ENEMY_TYPES.bandit.dmgMul, 1, 5);
@@ -249,6 +253,7 @@ export class Hunter extends Enemy {
     line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');
     line.position.set(muzzle.x + dx * length / 2, muzzle.y + slope * length / 2, muzzle.z + dz * length / 2);
     line.material.opacity = 0.85;
+    this.raid.warnMercenariesOfGun(this, muzzle, this.yaw, slope, length);
     const end = Math.min(length, this.shotTargetDistance + 1);
     const start = Math.max(0, end - 7);
     this.warningSegment.from.set(muzzle.x + dx * start, muzzle.y + slope * start, muzzle.z + dz * start);

@@ -7,6 +7,10 @@ const LIGHT_LIMIT = 0.25;
 const FULL_LIMIT = 0.75;
 export const MERCENARY_REACTION = 0.6;
 export const MERCENARY_FIRST_AIM = 0.5;
+export const MERCENARY_EVASION_CHANCE = 0.7;
+// 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
+export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
+const EVASION_SKILLS = ['roll', 'dash', 'step', 'sprint'];
 // 武器依稀有度加權抽：4 級約 5%
 const RARITY_WEIGHT = { 1: 5, 2: 4, 3: 3, 4: 1.5 };
 function pickWeapon(ids) {
@@ -36,7 +40,7 @@ export function rollMercenaryLoadout() {
   if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
   return {
-    tier, weapon, ammo, supplies,
+    tier, weapon, ammo, supplies, evasion: pick(EVASION_SKILLS),
     armor: light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])],
     mods: light ? null : full ? 'all' : [0, 1],
     pack: packId ? makeItem(packId) : null,

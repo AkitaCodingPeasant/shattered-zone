@@ -145,6 +145,11 @@ export class IronFist extends Enemy {
 
     const clip = IRON_FIST_ATTACKS[a.index];
     const time = ironFistAttackTime(a.kind, a.t);
+    const previousTime = ironFistAttackTime(a.kind, oldT);
+    if (a.kind === 'punch' && previousTime < clip.hitAt) {
+      const rate = ironFistAttackTime(a.kind, 1);
+      this.raid.warnMercenariesOfMelee(this, PUNCHES[a.index], (clip.hitAt - previousTime) / rate, a);
+    }
     if (a.kind === 'leap') {
       const takeoff = IRON_FIST_TAKEOFF;
       if (!this.leap && oldT <= takeoff && a.t >= takeoff) this.leap = startQuakeLeap(world, this.pos, a.to, RUNES.quake);
@@ -156,7 +161,7 @@ export class IronFist extends Enemy {
           this.raid.groundImpact(this, this.pos, GROUND_HIT);
         }
       }
-    } else if (time >= clip.hitAt && ironFistAttackTime(a.kind, oldT) < clip.hitAt) {
+    } else if (time >= clip.hitAt && previousTime < clip.hitAt) {
       if (a.kind === 'slam') this.raid.groundImpact(this, this.pos, GROUND_HIT);
       else this.raid.meleeStrike(this, false, PUNCHES[a.index], this.yaw, 1, 1, 7, a.index);
     } else if (a.kind === 'punch' && time < clip.hitAt - 0.095 && this.target?.alive) {

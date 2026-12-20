@@ -25,6 +25,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
+ *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
  */
 const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
@@ -362,9 +363,17 @@ export class Enemy {
     // 位移技能進行中：只移動，不做其他事
     if (this.skill) {
       const was = this.skill.moving;
+      const burstRun = this.skill.id === 'sprint' && !this.skill.hold;
+      const x = this.pos.x, z = this.pos.z;
       this.skill.update(dt, this.pos, this.raid.world, this.radius);
       if (was && Math.random() < 0.4) this.raid.effects.dust(this.pos);
-      if (this.skill.active) { this.syncMesh(dt); return; }
+      if (this.skill.active) {
+        if (burstRun) {
+          this.running = was;
+          this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
+        } else this.syncMesh(dt);
+        return;
+      }
     }
 
     // 硬直：什麼都不能做
@@ -579,7 +588,7 @@ export class Enemy {
     this.attackGap -= dt;
     const reach = w.def.combo[0].range + 0.3;
     // 強盜：中距離衝刺拉近
-    if (this.skill && !this.skill.def.iframes && this.skill.ready && d > 3.5 && d < 9 && Math.random() < dt * 1.5) {
+    if (this.skill && !this.t.defensiveSkill && !this.skill.def.iframes && this.skill.ready && d > 3.5 && d < 9 && Math.random() < dt * 1.5) {
       this.skill.start(Math.sin(desired), Math.cos(desired));
       return;
     }
@@ -595,7 +604,10 @@ export class Enemy {
     const w = this.weapon;
     const pose = w.meleePose(this.t.windupMul);
     // 前搖時慢慢轉向，玩家可以繞開或翻滾
-    if (pose && pose.phase === 'windup' && this.target) this.face(this.yawTo(this.target.pos), dt, 2.5);
+    if (pose?.phase === 'windup') {
+      if (this.target) this.face(this.yawTo(this.target.pos), dt, 2.5);
+      this.raid.warnMercenariesOfMelee(this, pose.s, pose.windup - w.melee.t, w.melee);
+    }
     // 敵人收刀要整段做完才接下一段，留給玩家反擊的空檔
     const ev = w.updateMelee(dt, this.t.windupMul, false);
     if (ev && ev.lunge) this.raid.meleeLunge(this, false, this.yaw, ev.lunge);
@@ -640,7 +652,10 @@ export class Enemy {
       this.path = [];
     }
     this.attackGap -= dt;
-    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) this.aimT = 0;
+    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) {
+      this.aimT = 0;
+      this.shotEvasionChecks = null;
+    }
   }
 
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
@@ -773,7 +788,7 @@ export class Enemy {
     }
     const pose = this.weapon?.meleePose(this.t.windupMul);
     const attackMotion = this.attackMotion(pose);
-    if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
+    if (sk?.active && !(sk.id === 'sprint' && !sk.hold)) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
     if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);
@@ -854,6 +869,7 @@ export class Enemy {
     line.rotation.x = -Math.atan(slope);
     line.position.set(0.24, 1.0 + slope * len / 2, 0.9 + len / 2);
     line.material.opacity = 0.25 + 0.6 * k;
+    if (this.weapon.kind === 'gun') this.raid.warnMercenariesOfGun(this, m, this.yaw, slope, len);
   }
 
   die() {

@@ -369,7 +369,12 @@ export class Player {
     // 收刀後段：移動可取消（沒有預約下一段時）
     if (w.melee && !w.melee.queued && (this.moveX || this.moveZ) && w.meleeCancelable) w.endMelee();
     // 連舞：揮砍加快
-    const ev = w.updateMelee(this.flow ? dt * this.flow.def.speed : dt);
+    const speed = this.flow?.def.speed ?? 1;
+    const pose = w.meleePose();
+    if (pose?.phase === 'windup') {
+      this.raid.warnMercenariesOfMelee(this, this.flowStep(pose.s), (pose.windup - w.melee.t) / speed, w.melee);
+    }
+    const ev = w.updateMelee(dt * speed);
     if (ev) {
       if (ev.lunge) this.raid.meleeLunge(this, true, this.yaw, ev.lunge);
       if (ev.strike) this.raid.meleeStrike(this, true, this.flowStep(ev.strike), this.yaw, 1, w.def.backstab, w.def.noise, ev.step);

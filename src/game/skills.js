@@ -33,9 +33,9 @@ export const SKILL_IDS = Object.keys(SKILLS);
 
 export class Skill {
   /** cdMul：冷卻倍率（敵人用較長的冷卻，避免太難） */
-  constructor(id, cdMul = 1) {
+  constructor(id, cdMul = 1, variant = null) {
     this.id = SKILLS[id] ? id : 'roll';
-    this.def = SKILLS[this.id];
+    this.def = variant ?? SKILLS[this.id];
     this.cdTime = this.def.cd * cdMul;
     this.maxCharges = this.def.charges || 1;
     this.charges = this.maxCharges;

@@ -32,10 +32,11 @@ export function bindBossSimulator(onStart, onBack) {
   boss.replaceChildren(...Object.keys(BOSS_SPAWNS).map((id) => new Option(BOSSES[id].name, id)));
   const selectedSite = () => BOSS_SPAWNS[boss.value].find((s) => s.id === site.value);
   const refreshEnemies = () => {
-    const hasExtras = selectedSite().enemies.length > 0;
-    for (const toggle of [allied, hostile]) {
-      toggle.closest('label').classList.toggle('hidden', !hasExtras);
-      toggle.disabled = !hasExtras;
+    const setup = selectedSite();
+    const hasExtras = setup.enemies.length > 0;
+    for (const [toggle, available] of [[allied, hasExtras], [hostile, hasExtras || !!setup.mercenaries?.length]]) {
+      toggle.closest('label').classList.toggle('hidden', !available);
+      toggle.disabled = !available;
     }
   };
   const refreshSites = () => {

@@ -2,10 +2,14 @@ import { CELL, EXTRACT_MIN_TRAVEL, EXTRACT_RADIUS, EXTRACT_TIME } from '../confi
 import { armorDef, durOf } from '../data/armor.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS } from '../data/items.js';
-import { MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout } from '../data/mercenaryLoadout.js';
+import {
+  MERCENARY_EVASION_CHANCE, MERCENARY_EVASION_REACTION_WINDOW,
+  MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout,
+} from '../data/mercenaryLoadout.js';
 import { pick, randInt, shuffle } from '../core/util.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { factionOf, sameCombatSide } from './factions.js';
+import { SKILLS, Skill } from './skills.js';
 
 const TEAM_LIMIT = 4;
 const TEAM_SPACING = 4;
@@ -13,6 +17,7 @@ const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
 const HUNT_FACTIONS = ['witch', 'raider', 'merchant', 'wanderer'];
 const WEAPON_PROFILE = { gun: 'musketeer', bow: 'crossbowman', xbow: 'crossbowman' };
+const SIDE_RUN = { ...SKILLS.dash, name: '側向加速', dur: SKILLS.roll.dur, dist: SKILLS.sprint.speed * SKILLS.roll.dur };
 
 function power(actor) {
   const w = actor.weapon?.def;
@@ -46,10 +51,11 @@ class Mercenary extends Enemy {
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
     super(raid, type, pos, 'mercenary', {
       ...base, hp: original.hp,
-      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, ap: 0,
+      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
+    this.skill = new Skill(gear.evasion, 2, { ...(gear.evasion === 'sprint' ? SIDE_RUN : SKILLS[gear.evasion]), charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.firstShot = true;
     this.squad = squad;
@@ -57,10 +63,77 @@ class Mercenary extends Enemy {
     this.exitT = 0;
     this.extracted = false;
     this.travelGoal = null;
+    this.pendingEvasion = null;
   }
 
   get alive() { return !this.dead && !this.extracted; }
   get aimDuration() { return super.aimDuration * (this.firstShot ? MERCENARY_FIRST_AIM : 1); }
+
+  onAttack() {} // 共用的攻擊事件不含命中時間，傭兵由各種攻擊的預警排定閃避。
+
+  tryShotEvasion(shooter, yaw, eta, lateral, clearance) {
+    if (shooter.typeId === 'hunter') this.squad.observeSniper(shooter);
+    return this.queueEvasion(yaw, eta, clearance, null, lateral);
+  }
+
+  tryMeleeEvasion(attacker, eta, clearance) {
+    if (this.skill.id === 'sprint') return false;
+    return this.queueEvasion(attacker.yaw, eta, clearance, attacker);
+  }
+
+  get canEvade() {
+    return this.alive && this.skill.ready && this.aimT == null && this.staggerT <= 0;
+  }
+
+  queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
+    if (this.pendingEvasion || !this.canEvade || Math.random() >= MERCENARY_EVASION_CHANCE) return false;
+    const { def } = this.skill;
+    // 把預計命中時刻對準閃避有效時段的中點。翻滾起手即無敵，其他位移要先離開攻擊範圍。
+    const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
+    const lead = (clearanceTime + def.dur) / 2;
+    const ideal = Math.max(0, eta - lead);
+    const delay = Math.random() * MERCENARY_EVASION_REACTION_WINDOW;
+    this.pendingEvasion = { at: this.raid.elapsed + ideal + delay, yaw, attacker, lateral };
+    return true;
+  }
+
+  update(dt) {
+    if (this.pendingEvasion && this.pendingEvasion.at <= this.raid.elapsed) {
+      const { yaw, attacker, lateral } = this.pendingEvasion;
+      this.pendingEvasion = null;
+      if (this.canEvade && (!attacker || attacker.alive)) this.startEvasion(yaw, attacker, lateral);
+    }
+    super.update(dt);
+  }
+
+  startEvasion(yaw, attacker, lateral) {
+    let choices;
+    if (attacker) {
+      const dx = this.pos.x - attacker.pos.x, dz = this.pos.z - attacker.pos.z;
+      choices = [dx || dz ? Math.atan2(dx, dz) : yaw + Math.PI];
+    } else if (this.skill.id === 'roll') {
+      choices = [this.yaw];
+    } else {
+      const side = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
+      const offset = side * Math.PI / 2;
+      choices = [yaw + offset, yaw - offset];
+    }
+    const world = this.raid.world;
+    for (const direction of choices) {
+      const dx = Math.sin(direction), dz = Math.cos(direction);
+      const goal = this.pos.clone();
+      goal.x += dx * this.skill.def.dist;
+      goal.z += dz * this.skill.def.dist;
+      if (!world.clearPath(this.pos, goal, this.radius) || world.collide(goal.clone(), this.radius)) continue;
+      if (!this.skill.start(dx, dz)) return false;
+      this.field?.stop();
+      this.weapon.cancel();
+      this.path = [];
+      this.repathT = 0;
+      return true;
+    }
+    return false;
+  }
 
   hostileTo(actor) {
     return !!actor?.alive && !sameCombatSide(this, actor) &&
@@ -142,6 +215,7 @@ class MercenarySquad {
     this.exit = null;
     this.exits = exits;
     this.retreat = null;
+    this.retreatSniper = null;
     this.rivals = new Set();
     this.contacts = new Map();
     this.mission = mission;
@@ -171,6 +245,10 @@ class MercenarySquad {
   observe(member) {
     for (const actor of this.raid.actors) {
       if (!actor.alive || sameCombatSide(member, actor)) continue;
+      if (actor.typeId === 'hunter' && member.canSee(actor)) {
+        this.observeSniper(actor);
+        continue;
+      }
       const rival = factionOf(actor) === 'mercenary' && actor.squadId != null;
       if (!rival && !member.hostileTo(actor)) continue;
       if (!member.canSee(actor)) continue;
@@ -182,6 +260,10 @@ class MercenarySquad {
         hostile: member.hostileTo(actor),
       });
     }
+  }
+
+  observeSniper(actor) {
+    this.contacts.set(actor, { time: this.raid.elapsed, pos: actor.pos.clone(), power: power(actor), hostile: true });
   }
 
   onKill(actor) {
@@ -216,6 +298,27 @@ class MercenarySquad {
     }
     const contacts = [...this.contacts.values()];
     const hostile = contacts.filter((c) => c.hostile || this.rivals.has(c.rival));
+    const sniper = [...this.contacts].find(([actor]) => actor.typeId === 'hunter');
+    if (this.retreatSniper && this.retreatSniper !== sniper?.[0]) {
+      this.retreat = null;
+      this.retreatSniper = null;
+    }
+    if (sniper) {
+      const [actor, threat] = sniper;
+      if (this.retreatSniper === actor && this.retreat && this.shelteredFrom(threat.pos, this.retreat)) return;
+      const cover = this.coverRetreatPoint(threat.pos);
+      const point = cover ?? this.retreatPoint(threat.pos);
+      if (point) {
+        const changed = this.retreatSniper !== actor || !this.retreat || this.retreat.distanceTo(point) > lead.radius;
+        this.retreatSniper = actor;
+        if (changed) {
+          this.retreat = point;
+          this.goal = null;
+          for (const member of alive) member.rally();
+        }
+        return;
+      }
+    }
     const ownPower = alive.filter((a) => a.pos.distanceTo(lead.pos) <= lead.view).reduce((sum, a) => sum + power(a), 0);
     if (!this.retreat && hostile.reduce((sum, c) => sum + c.power, 0) > ownPower) {
       const threat = hostile.reduce((a, b) => a.pos.distanceTo(lead.pos) < b.pos.distanceTo(lead.pos) ? a : b);
@@ -256,6 +359,34 @@ class MercenarySquad {
     const distance = lead.pos.distanceTo(threat);
     return this.waypoints.find((p) => p.distanceTo(threat) > distance && p.distanceTo(lead.pos) <= lead.view * 2) ??
       this.waypoints.find((p) => p.distanceTo(threat) > distance);
+  }
+
+  shelteredFrom(threat, pos) {
+    const world = this.raid.world;
+    return !world.hasLOS(threat.x, threat.z, pos.x, pos.z, threat.y, pos.y) ||
+      world.coverBetween(threat.x, threat.z, pos.x, pos.z);
+  }
+
+  coverRetreatPoint(threat) {
+    const { pos, radius } = this.leader;
+    if (this.shelteredFrom(threat, pos)) return pos.clone();
+    const world = this.raid.world, points = [];
+    for (const reach of [TEAM_SPACING / 2, TEAM_SPACING, TEAM_SPACING * 2]) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        const [x, z] = world.toCell(pos.x + Math.sin(a) * reach, pos.z + Math.cos(a) * reach);
+        if (world.isSolid(x, z)) continue;
+        const point = world.cellCenter(x, z);
+        if (!this.shelteredFrom(threat, point)) continue;
+        if (world.clearPath(pos, point, radius)) return point;
+        points.push(point);
+      }
+    }
+    for (const point of points.slice(0, 6)) {
+      const path = world.findPath(pos, point, radius);
+      if (path?.length && path.at(-1).distanceTo(point) < CELL * 0.35) return point;
+    }
+    return null;
   }
 
   planDestination() {
@@ -309,6 +440,7 @@ class MercenarySquad {
 
   destinationFor(member) {
     if (this.exit) return { pos: this.exit.pos, radius: EXTRACT_RADIUS - member.radius };
+    if (this.retreatSniper && this.retreat) return { pos: this.retreat, radius: member.radius };
     if (member !== this.leader && this.leader) {
       return { pos: this.leader.pos, radius: TEAM_SPACING * (1 + this.members.indexOf(member) / TEAM_LIMIT) };
     }
@@ -337,7 +469,7 @@ function assignMission(raid, waypoints) {
   if (waypoints.length) missions.push({ kind: 'visit', pos: pick(waypoints) });
   const bosses = Object.entries(BOSS_SPAWNS).map(([bossId, sites]) => ({
     kind: 'boss', bossId,
-    sites: shuffle(sites.filter((s) => s.map === raid.mapInfo.id)
+    sites: shuffle(sites.filter((s) => s.map === raid.mapInfo.id && !s.simulationOnly)
       .map((s) => walkablePoint(raid.world, ...s.boss)).filter(Boolean)),
   })).filter((m) => m.sites.length);
   if (bosses.length) missions.push(pick(bosses));
@@ -378,4 +510,13 @@ export function spawnMercenarySquads(raid, map, playerSpawn, bossSites, pickType
     left -= size;
   }
   return squads;
+}
+
+export function spawnSimulationMercenaries(raid, test, pickType) {
+  if (!test.hostile || !test.site.mercenaries?.length) return [];
+  const positions = test.site.mercenaries.map((cell) => raid.world.cellCenter(...cell));
+  const squad = new MercenarySquad(raid, 'mercenary-simulation', positions[0], [], [], { kind: 'loot', state: 'active' });
+  squad.members = positions.map((pos) => new Mercenary(raid, pickType(), pos, squad));
+  squad.leader = squad.members[0];
+  return [squad];
 }

@@ -45,6 +45,7 @@ const HUNTER_SPAWNS = [{
   id: 'west-fields', name: '城外田園', map: 'harbor', simulationOnly: true,
   boss: [92, 112], player: [24, 159], enemies: [],
   patrol: [[92, 112], [91, 117], [86, 112], [86, 104], [89, 100], [92, 104]],
+  mercenaries: [[24, 162], [26, 163], [27, 164], [24, 165]],
 }];
 
 const LEON_SPAWNS = [{

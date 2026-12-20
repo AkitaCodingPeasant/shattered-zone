@@ -4,6 +4,7 @@ import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
+import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
@@ -13,13 +14,14 @@ import { World } from './world.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { EnemyFieldActions } from './enemyField.js';
-import { spawnMercenarySquads } from './mercenaries.js';
+import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
 import { Effects } from './effects.js';
+import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
 import { QuestTracker } from './quests.js';
@@ -101,6 +103,8 @@ const _aimBest = new THREE.Vector3();
 const _seenBounds = new THREE.Box3();
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
+const RANGED_HIT_RADIUS = 0.5;
+
 function rayCircle(ox, oz, dx, dz, cx, cz, r) {
   const lx = cx - ox, lz = cz - oz;
   const t = lx * dx + lz * dz;
@@ -241,12 +245,16 @@ export class Raid {
       }
       boss.syncMesh(0, 0, 0);
     }
-    this.mercenarySquads = bossTest ? [] : spawnMercenarySquads(this, map, spawn, bossSites, () => pickWeighted(ENEMY_WEIGHTS));
+    const pickEnemyType = () => pickWeighted(ENEMY_WEIGHTS);
+    this.mercenarySquads = bossTest
+      ? spawnSimulationMercenaries(this, bossTest, pickEnemyType)
+      : spawnMercenarySquads(this, map, spawn, bossSites, pickEnemyType);
     this.mercenaries = this.mercenarySquads.flatMap((squad) => squad.members);
     this.extractedMercenaries = [];
     for (const member of this.mercenaries) {
       this.enemies.push(member);
       scene.add(member.mesh);
+      member.syncMesh(0, 0, 0);
     }
     // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
     for (const e of this.enemies) {
@@ -635,7 +643,7 @@ export class Raid {
   /** 有樓板時也比對彈道高度，避免同一個平面位置上不同樓層的人互相擋彈。 */
   rangedHitDist(origin, dx, dz, slope, target) {
     const t = target.pos;
-    const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, 0.5);
+    const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, RANGED_HIT_RADIUS);
     if (near == null) return null;
     const bottom = target.mesh.position.y + 0.08, top = target.mesh.position.y + 1.65 * target.mesh.scale.y;
     if (Math.abs(slope) < 1e-5) return origin.y >= bottom && origin.y <= top ? Math.max(0, near) : null;
@@ -652,6 +660,36 @@ export class Raid {
       from.y, shot.y + slope * distance - 1);
   }
 
+  warnMercenariesOfGun(shooter, origin, yaw, slope, limit) {
+    if (!this.mercenaries.length) return;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const from = shooter.pos;
+    shooter.shotEvasionChecks ??= new Set();
+    this.checkMercenaryEvasion({ shooter, origin, from, dx, dz, slope }, limit, null,
+      shooter.shotEvasionChecks, Math.max(0, shooter.aimDuration - shooter.aimT));
+  }
+
+  checkMercenaryEvasion(ray, limit, cover, checked, timeToImpact) {
+    const { shooter, origin = ray, from, dx, dz, slope, isPlayer, crit, pastCover, speed } = ray;
+    for (const member of this.mercenaries) {
+      if (!member.alive || member.invuln || checked.has(member) || member === shooter ||
+          sameCombatSide(shooter, member) || shooter.canHit?.(member) === false) continue;
+      const d = this.rangedHitDist(origin, dx, dz, slope, member);
+      if (d == null || d >= limit) continue;
+      if (cover == null) {
+        // 只有預測路徑真的靠近傭兵時，才額外查射線前方的掩體。
+        limit = this.world.shotDist(origin.x, origin.y, origin.z, dx, slope, dz, limit);
+        cover = this.world.coverDist(origin.x, origin.z, dx, dz, limit, from.x, from.z);
+      }
+      if (d >= limit || ((pastCover || d > cover) && !(isPlayer && (member === crit || member.brandT > 0))) ||
+          !this.canReachImpact(from, origin, dx, dz, slope, d)) continue;
+      checked.add(member);
+      const lateral = (member.pos.x - origin.x) * dz - (member.pos.z - origin.z) * dx;
+      const clearance = Math.max(0, RANGED_HIT_RADIUS - Math.abs(lateral));
+      member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
+    }
+  }
+
   /**
    * 火器：瞬間命中，可多顆彈丸。critTarget：打中這個目標就爆擊（看頭盔、套用爆擊倍率）。
    * def 是裝上彈藥後的射擊數值（Weapon.shot），pen = 穿甲等級。
@@ -659,6 +697,8 @@ export class Raid {
    */
   fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null, lockedSlope = null) {
     const pierceT = isPlayer ? critTarget : null;
+    const checked = shooter.shotEvasionChecks ?? new Set();
+    shooter.shotEvasionChecks = null;
     let slope = lockedSlope;
     if (slope == null) {
       const aim = this.aimHeightFor(shooter);
@@ -674,6 +714,10 @@ export class Raid {
       let best = this.world.shotDist(origin.x, origin.y, origin.z, dx, slope, dz, def.range);
       // 掩體：離射手超過一格的掩體擋子彈；爆擊可以射穿，但穿過去只打得到爆擊的目標
       const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, shooter.pos.x, shooter.pos.z);
+      if (this.mercenaries.length) {
+        this.checkMercenaryEvasion({ shooter, origin, from: shooter.pos, dx, dz, slope, isPlayer, crit: critTarget },
+          best, coverD, checked, 0);
+      }
       let hit = null, behind = null, behindD = Infinity;
       for (const t of targets) {
         if (t.invuln) continue; // 翻滾無敵：子彈穿過
@@ -735,6 +779,7 @@ export class Raid {
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
       from: shooter.pos.clone(), slope,
+      evasionChecks: new Set(),
     });
     if (isPlayer) {
       playTwang(0.5);
@@ -746,6 +791,10 @@ export class Raid {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const step = Math.min(p.speed * dt, p.range - p.dist);
+      if (this.mercenaries.length) {
+        const lead = Math.min(p.speed * (SKILLS.roll.dur + MERCENARY_EVASION_REACTION_WINDOW), p.range - p.dist);
+        this.checkMercenaryEvasion(p, lead, null, p.evasionChecks);
+      }
       const wallD = this.world.shotDist(p.x, p.y, p.z, p.dx, p.slope, p.dz, step);
       // 掩體：離射手超過一格的擋箭；爆擊的箭可以射穿，穿過後只打得到爆擊的目標
       const coverD = this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
@@ -810,6 +859,34 @@ export class Raid {
     this.world.move(attacker.pos, dirX * dist, dirZ * dist, attacker.radius);
   }
 
+  meleeReach(attacker, target, step, yaw) {
+    const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
+    const dx = target.pos.x - attacker.pos.x, dz = target.pos.z - attacker.pos.z;
+    if (step.width) {
+      const along = dx * dirX + dz * dirZ;
+      const lat = Math.abs(dx * dirZ - dz * dirX);
+      return along > -0.3 && along < step.range + 0.4 && lat < step.width / 2 + 0.45;
+    }
+    const d = Math.hypot(dx, dz);
+    return d < step.range + 0.45 && (d < 0.7 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) < step.arc / 2);
+  }
+
+  warnMercenariesOfMelee(attacker, step, timeToImpact, attack) {
+    if (!this.mercenaries.length) return;
+    const checked = attack.evasionChecks ??= new Set();
+    const { x, y, z } = attacker.pos;
+    for (const member of this.mercenaries) {
+      if (!member.alive || member.invuln || member.airborne || checked.has(member) || member === attacker ||
+          sameCombatSide(attacker, member) || attacker.canHit?.(member) === false ||
+          !this.meleeReach(attacker, member, step, attacker.yaw) ||
+          this.world.floorBlocks(attacker.pos, member.pos) || this.world.bigGap(y, member.pos.y) ||
+          !this.world.hasLOS(x, z, member.pos.x, member.pos.z, y)) continue;
+      checked.add(member);
+      const distance = Math.hypot(member.pos.x - x, member.pos.z - z);
+      member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance));
+    }
+  }
+
   meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0) {
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const ax = attacker.pos.x, az = attacker.pos.z;
@@ -821,17 +898,9 @@ export class Raid {
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne) continue; // 跳在空中的砍不到（子彈打得到）
       const dx = t.pos.x - ax, dz = t.pos.z - az;
-      let inside;
-      if (step.width) {
-        const along = dx * dirX + dz * dirZ;
-        const lat = Math.abs(dx * dirZ - dz * dirX);
-        inside = along > -0.3 && along < step.range + 0.4 && lat < step.width / 2 + 0.45;
-      } else {
-        const d = Math.hypot(dx, dz);
-        inside = d < step.range + 0.45 && (d < 0.7 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) < step.arc / 2);
-      }
       // 近戰構不到高低差太大的對手（也沒有爆擊）
-      if (!inside || this.world.bigGap(attacker.pos.y, t.pos.y) || !this.world.hasLOS(ax, az, t.pos.x, t.pos.z, attacker.pos.y)) continue;
+      if (!this.meleeReach(attacker, t, step, yaw) || this.world.bigGap(attacker.pos.y, t.pos.y) ||
+          !this.world.hasLOS(ax, az, t.pos.x, t.pos.z, attacker.pos.y)) continue;
       let dmg = step.damage * dmgMul;
       const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
