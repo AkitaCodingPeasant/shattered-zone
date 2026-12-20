@@ -610,7 +610,8 @@ export class Raid {
   /** 攻擊能命中不同隊的傭兵及不同陣營，包含戰鬥範圍內的第三方。 */
   targetsFor(attacker, from = attacker.pos) {
     return this.actors.filter((other) => other.alive && other !== attacker &&
-      !sameCombatSide(attacker, other) && (!from || !this.world.floorBlocks(from, other.pos)));
+      !sameCombatSide(attacker, other) && (attacker.canHit?.(other) ?? true) &&
+      (!from || !this.world.floorBlocks(from, other.pos)));
   }
 
   nearbyMercenary(pos, range) {

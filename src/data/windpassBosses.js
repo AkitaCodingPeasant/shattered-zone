@@ -4,7 +4,7 @@ import { MELEE_ATTACKS } from './meleeAttacks.js';
 export const WINDPASS_BOSS_HP = { hunter: 125, leon: 220 };
 
 // timing 以秒為單位。shot 是這名 Boss 的最終射擊數值，普通燧發長槍照物品數值。
-export const HUNTER_SHOT = { range: 125, damage: 75, pen: 4 };
+export const HUNTER_SHOT = { range: 100, damage: 75, pen: 4 };
 export const HUNTER_TIMING = { aim: 0.35, lockBeforeShot: 0.15, reload: 2, reposition: 1.33, relocateAfterLost: 8 };
 export const HUNTER_AVOID_DISTANCE = 50;
 export const HUNTER_PREFERRED_DISTANCE = 80;
@@ -21,7 +21,7 @@ export const HUNTER_BUTTSTROKE = {
 // 接敵、追擊與返回使用以里昂為起點的可走距離。刀手奔跑速度已包含裝備減速。
 export const FLAME_SQUAD = {
   blade: {
-    base: 'bandit', name: '焚風刀手', hp: 100, weapon: 'saber', armor: ['armor_leather', 'helm_iron'],
+    base: 'bandit', name: '焚風刀手', hp: 100, weapon: 'saber', armor: ['armor_leather', 'helm_iron'], skill: 'roll',
     sprint: PLAYER.sprint * 1.05, engageDistance: 50, pursuitDistance: 75, returnDistance: 5,
   },
   axe: {

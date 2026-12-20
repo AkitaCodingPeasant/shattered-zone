@@ -488,9 +488,10 @@ export class Enemy {
     if (d > 20 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > 0.3) return;
     if (Math.random() > this.t.dodge) return;
     const side = Math.random() < 0.5 ? 1 : -1;
-    const a = Math.atan2(dx, dz) + (Math.PI / 2) * side;
-    this.skill.start(Math.sin(a), Math.cos(a));
+    this.startDodge(Math.atan2(dx, dz) + (Math.PI / 2) * side);
   }
+
+  startDodge(angle) { return this.skill.start(Math.sin(angle), Math.cos(angle)); }
 
   /** 被近戰打中：中斷攻擊、短暫無法行動 */
   stagger(time) {

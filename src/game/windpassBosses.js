@@ -6,6 +6,7 @@ import {
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { factionOf } from './factions.js';
 import { FlameSquadIntel } from './flameSquadIntel.js';
 import { findHunterRoute, horizontalDistance, hunterPathIsSafe } from './hunterRoutes.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
@@ -15,7 +16,7 @@ const HUNTER = {
   ...ENEMY_TYPES.musketeer, name: BOSSES.hunter.name, weapon: BOSSES.hunter.weaponId,
   speed: PLAYER.speed, run: PLAYER.sprint, fov: Math.PI * 2, autoReload: false,
   hp: WINDPASS_BOSS_HP.hunter, view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
-  mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
+  mods: null, ap: 0, crit: 0,
 };
 const LEON = {
   ...ENEMY_TYPES.crossbowman, name: BOSSES.leon.name, weapon: BOSSES.leon.weaponId,
@@ -48,6 +49,11 @@ export class Hunter extends Enemy {
   }
 
   makeModel() { return makeBossModel('hunter'); }
+  canHit(actor) { return factionOf(actor) === 'mercenary'; }
+  hostileTo(actor) { return !!actor?.alive && this.canHit(actor); }
+  onAttacked(attacker, blocked) {
+    if (this.hostileTo(attacker)) super.onAttacked(attacker, blocked);
+  }
   doPatrol(dt) { this.moveOnPatrolRoute(dt); }
   hear() {}
   attackWarn() { return 0; }
@@ -302,11 +308,13 @@ export class FlameSquadMember extends Enemy {
     const base = ENEMY_TYPES[gear.base];
     const run = gear.sprint ? gear.sprint / armorMove(gear.armor.map((id) => ({ id }))) : base.run;
     super(raid, 'flameteam', pos, 'witch', {
-      ...base, ...gear, run, skill: null, mods: null, attacks: LEON.attacks,
+      ...base, ...gear, run, skill: gear.skill ?? null, dodge: gear.skill ? ENEMY_TYPES.swordsman.dodge : 0,
+      mods: null, attacks: LEON.attacks,
     });
     this.name = gear.name;
     this.role = role;
     this.leader = leader;
+    this.side = leader.members.some((member) => member.role === role) ? 1 : -1;
     this.alwaysActive = true;
     this.pursuitTarget = null;
     this.releasedTarget = null;
@@ -318,6 +326,8 @@ export class FlameSquadMember extends Enemy {
   doPatrol(dt) {
     if (this.guardPoint && horizontalDistance(this.pos, this.guardPoint) > CELL * 0.35) {
       this.chase(dt, this.guardPoint, this.t.run);
+    } else if (!this.guardPoint && this.teammateGap(this.pos) < CELL * 0.25) {
+      this.chase(dt, this.rallyPoint(), this.t.speed);
     }
   }
   enterSearch() {} // 隊員只按照里昂的位置接敵與歸隊，不追槍聲或附近的支援警報。
@@ -376,7 +386,7 @@ export class FlameSquadMember extends Enemy {
       if (!this.hostileTo(actor)) continue;
       const distance = horizontalDistance(this.pos, seenAt);
       if (distance >= nearest || this.inRange(seenAt, this.t.pursuitDistance)) continue;
-      const point = this.leader.intel.guardPoint(actor, seenAt);
+      const point = this.leader.intel.guardPoint(actor, seenAt, this.side);
       if (!point) continue;
       nearest = distance;
       next = point;
@@ -410,7 +420,7 @@ export class FlameSquadMember extends Enemy {
 
   doSearch(dt) {
     if (this.inRange(this.pos, this.t.returnDistance)) this.holdPosition();
-    else this.chase(dt, this.leader.pos, this.t.run);
+    else this.chase(dt, this.rallyPoint(), this.t.run);
   }
 
   doCombat(dt) {
@@ -436,10 +446,11 @@ export class FlameSquadMember extends Enemy {
       this.viaLeader = false;
       this.repathT = 0;
     }
-    const goal = this.viaLeader ? this.leader.pos : target;
     this.repathT -= dt;
     if (this.repathT <= 0) {
       this.repathT = 0.35 + Math.random() * 0.2;
+      const pursuing = this.state === 'combat' && (target === this.lastKnown || target === this.target?.pos);
+      const goal = this.viaLeader ? this.leader.pos : pursuing ? this.flankPoint(target) ?? target : target;
       this.path = this.raid.world.findPath(this.pos, goal, this.radius) ?? [];
     }
     return this.followPath(dt, speed);
@@ -452,7 +463,7 @@ export class FlameSquadMember extends Enemy {
     }
     const limited = this.state === 'combat' || this.guardPoint;
     const previous = limited ? this.pos.clone() : null;
-    const arrived = super.followPath(dt, speed);
+    const arrived = this.steerAroundSquadmate(dt, speed, step) ? false : super.followPath(dt, speed);
     if (!previous || this.inRange(this.pos, this.t.pursuitDistance)) return arrived;
     this.pos.copy(previous);
     this.running = false;
@@ -465,7 +476,83 @@ export class FlameSquadMember extends Enemy {
     return true;
   }
 
+  pointFrom(origin, angle, distance) {
+    const point = origin.clone();
+    point.x += Math.sin(angle) * distance;
+    point.z += Math.cos(angle) * distance;
+    point.y = this.raid.world.heightAt(point.x, point.z);
+    return point;
+  }
+
+  teammateGap(point) {
+    let gap = Infinity;
+    for (const member of [this.leader, ...this.leader.members]) {
+      if (member === this || !member.alive) continue;
+      gap = Math.min(gap, horizontalDistance(point, member.pos) - member.radius - this.radius);
+    }
+    return gap;
+  }
+
+  rallyPoint() {
+    const { leader, raid } = this;
+    const angle = leader.yaw + (this.role === 'axe' ? 0 : Math.PI) + this.side * Math.PI / 4;
+    const point = this.pointFrom(leader.pos, angle, CELL * 2);
+    return raid.world.clearPath(leader.pos, point, this.radius) && !raid.world.collide(point.clone(), this.radius)
+      ? point : leader.pos;
+  }
+
+  flankPoint(target) {
+    const world = this.raid.world;
+    const fromLeader = Math.atan2(this.leader.pos.x - target.x, this.leader.pos.z - target.z);
+    const spread = this.role === 'blade' ? Math.PI / 2 : Math.PI / 5;
+    const reach = (this.weapon.def.combo[0].range + 0.3) * 0.85 - CELL * 0.4;
+    for (const offset of [spread, spread / 2]) {
+      const point = this.pointFrom(target, fromLeader + this.side * offset, reach);
+      if (!world.collide(point.clone(), this.radius) && world.clearPath(target, point, this.radius) &&
+          this.inRange(point, this.t.pursuitDistance)) return point;
+    }
+    return null;
+  }
+
+  steerAroundSquadmate(dt, speed, step) {
+    const gap = this.teammateGap(this.pos);
+    if (!step || gap >= CELL * 0.25 || horizontalDistance(this.pos, step) <= CELL * 0.35) return false;
+    const world = this.raid.world;
+    const forward = this.yawTo(step), distance = speed * this.moveMul * dt;
+    const straightGap = this.teammateGap(this.pointFrom(this.pos, forward, distance));
+    for (const offset of [this.side * Math.PI / 3, -this.side * Math.PI / 3]) {
+      const point = this.pointFrom(this.pos, forward + offset, distance);
+      if (this.teammateGap(point) < Math.max(straightGap, gap + distance * 0.1) ||
+          !world.clearPath(this.pos, point, this.radius) || world.collide(point.clone(), this.radius)) continue;
+      world.move(this.pos, point.x - this.pos.x, point.z - this.pos.z, this.radius);
+      this.running = speed === this.t.run;
+      return true;
+    }
+    // 窄路沒有側向空間時沿原路通過，不讓友軍變成新的碰撞牆。
+    return false;
+  }
+
+  startDodge(angle) {
+    const world = this.raid.world;
+    for (const direction of [angle, angle + Math.PI]) {
+      const point = this.pointFrom(this.pos, direction, this.skill.def.dist);
+      const middle = this.pos.clone().lerp(point, 0.5);
+      if (this.teammateGap(point) < 0 || world.collide(point.clone(), this.radius) ||
+          !world.clearPath(this.pos, point, this.radius) ||
+          !this.inRange(middle, this.t.pursuitDistance) || !this.inRange(point, this.t.pursuitDistance)) continue;
+      return super.startDodge(direction);
+    }
+    return false;
+  }
+
   meleeCombat(dt, distance, desired) {
+    if (this.teammateGap(this.pos) < 0) {
+      const point = this.flankPoint(this.target.pos);
+      if (point && horizontalDistance(this.pos, point) > CELL * 0.35) {
+        this.chase(dt, point, this.t.run);
+        return;
+      }
+    }
     // 刀手輪流起手。已經開始的攻擊由共用近戰流程播放完畢。
     if (this.role === 'blade' && this.leader.members.some((member) =>
       member !== this && member.alive && member.role === 'blade' && member.weapon.meleePose(member.t.windupMul)?.phase === 'windup')) {

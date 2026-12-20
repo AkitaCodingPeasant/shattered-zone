@@ -5,6 +5,17 @@ const MAX_DISTANCE = Math.max(...Object.values(FLAME_SQUAD).map((role) => role.p
 const SCAN_INTERVAL = 0.12;
 const horizontalDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+function pointAlongPath(from, path, distance) {
+  let point = from;
+  for (const end of path) {
+    const length = horizontalDistance(point, end);
+    if (length && length >= distance) return point.clone().lerp(end, distance / length);
+    distance -= length;
+    point = end;
+  }
+  return point.clone();
+}
+
 export class FlameSquadIntel {
   constructor(leader) {
     this.leader = leader;
@@ -83,30 +94,49 @@ export class FlameSquadIntel {
     return distance + horizontalDistance(start, pos);
   }
 
-  guardPoint(actor, seenAt) {
+  guardPoint(actor, seenAt, side = 0) {
     const { world } = this.raid, from = this.leader.pos;
     const saved = this.guardRoutes.get(actor);
     if (saved?.revision === world.pathRevision &&
         horizontalDistance(saved.origin, from) < CELL / 2 &&
-        horizontalDistance(saved.target, seenAt) < CELL / 2) return saved.point;
+        horizontalDistance(saved.target, seenAt) < CELL / 2) return saved.points[side] ?? null;
 
     // 用同一條可走路線量室內和室外，在斧手的接敵邊界停下。
     const path = world.findPath(from, seenAt, this.leader.radius);
-    let remaining = FLAME_SQUAD.axe.engageDistance;
+    const border = FLAME_SQUAD.axe.engageDistance;
+    const accessible = [];
+    let available = 0;
     let start = from;
-    let point = null;
     for (const end of path ?? []) {
       if (!world.clearPath(start, end, this.leader.radius)) break;
-      const length = horizontalDistance(start, end);
-      if (length >= remaining) {
-        point = start.clone().lerp(end, remaining / length);
-        point.y = world.heightAt(point.x, point.z);
-        break;
-      }
-      remaining -= length;
-      start = point = end;
+      accessible.push(end);
+      available += horizontalDistance(start, end);
+      start = end;
+      if (available >= border) break;
     }
-    this.guardRoutes.set(actor, { revision: world.pathRevision, origin: from.clone(), target: seenAt.clone(), point });
-    return point;
+    const points = {};
+    if (available > 0) {
+      const distance = Math.min(available, border);
+      const floorAt = (p) => { p.y = world.heightAt(p.x, p.z); return p; };
+      const center = floorAt(pointAlongPath(from, accessible, distance));
+      const inside = pointAlongPath(from, accessible, Math.max(0, distance - CELL * 0.55));
+      const angle = Math.atan2(center.z - inside.z, center.x - inside.x);
+      points[0] = center;
+      for (const lane of [-1, 1]) {
+        const offset = inside.clone();
+        offset.x -= Math.sin(angle) * lane * CELL * 1.15;
+        offset.z += Math.cos(angle) * lane * CELL * 1.15;
+        floorAt(offset);
+        if (!world.isSolid(...world.toCell(offset.x, offset.z)) && !world.collide(offset.clone(), this.leader.radius) &&
+            world.clearPath(inside, offset, this.leader.radius) && this.within(offset, border)) {
+          points[lane] = offset;
+        } else {
+          // 窄門口沒有左右站位時，一名斧手守前面，另一名沿同一路線往後站。
+          points[lane] = lane < 0 ? center : floorAt(pointAlongPath(from, accessible, Math.max(0, distance - CELL * 1.5)));
+        }
+      }
+    }
+    this.guardRoutes.set(actor, { revision: world.pathRevision, origin: from.clone(), target: seenAt.clone(), points });
+    return points[side] ?? null;
   }
 }
