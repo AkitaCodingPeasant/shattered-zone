@@ -141,6 +141,11 @@ export class Hunter extends Enemy {
   }
 
   moveWhileReloading(dt) {
+    // 只在開火冷卻期間跑位，之後原地裝完剩下的彈。
+    if (this.weapon.cool <= 0) {
+      this.path = [];
+      return;
+    }
     const threat = this.lastKnown;
     const targetMoved = !this.reloadDestinationFrom || horizontalDistance(threat, this.reloadDestinationFrom) >= 2 * CELL;
     if ((!this.path.length || targetMoved) && this.raid.elapsed >= this.nextReloadRouteAt) {
