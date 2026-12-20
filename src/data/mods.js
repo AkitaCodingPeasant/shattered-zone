@@ -19,7 +19,7 @@ export const MOD_SLOTS = {
   pommel: '配重', blade: '刃', head: '槍頭',
 };
 
-/** 每把武器有哪些槽位（依武器而定） */
+/** 每把武器有哪些槽位（依武器而定；變體武器沒列的沿用底版，相容的配件也沿用底版，見 items.js 的 weaponBase） */
 export const WEAPON_SLOTS = {
   musket: ['barrel', 'lock', 'stock', 'sight'],
   rifle: ['barrel', 'stock', 'sight'],
@@ -34,6 +34,7 @@ export const WEAPON_SLOTS = {
   flintpistol: ['lock'],
   dagger: ['engrave', 'blade'],
   handxbow: ['limb'],
+  sawnoff: ['lock'], // 短管雙管槍是短武器，只留槍機槽
 };
 
 const LOCK_GUNS = ['musket', 'doublebarrel', 'flintpistol']; // 有槍機槽的火器（喇叭槍沒有）

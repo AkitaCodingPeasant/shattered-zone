@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const SCREENS = ['menu', 'boss-sim', 'stash', 'deploy', 'result', 'pause'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
+const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
@@ -141,7 +142,7 @@ export class StashScreen {
       if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
       else if (!$('stash').classList.contains('hidden')) $('skill-pop').classList.add('hidden');
     });
-    // Demo：補齊所有武器、符文、刻印、配件、盔甲、背包與彈藥（免費）
+    // Demo：補齊所有武器、符文、刻印、配件、盔甲、背包與彈藥（免費），再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c;
       const all = this.allItems(c);
@@ -154,7 +155,8 @@ export class StashScreen {
         const need = RESTOCK_AMMO - stash.count(id);
         if (need > 0) put(makeItem(id, need));
       }
-      this.flash(added ? `補齊了 ${added} 把武器與彈藥` : '武器已齊全，彈藥已補滿');
+      c.save.money += RESTOCK_MONEY;
+      this.flash(`${added ? `補齊了 ${added} 把武器與彈藥` : '武器已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
     $('btn-deploy').addEventListener('click', async () => {
       const save = this.getSave();

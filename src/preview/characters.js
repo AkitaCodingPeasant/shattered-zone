@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
-import { ITEMS, makeItem, WEAPON_IDS, WEAPON_DEFAULTS } from '../data/items.js';
-import { WEAPON_VARIANTS } from '../data/weaponVariants.js';
+import { ITEMS, makeItem, WEAPON_IDS } from '../data/items.js';
 import { ARMOR } from '../data/armor.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -125,21 +124,6 @@ let layoutGroup = new THREE.Group();
 scene.add(layoutGroup);
 let center = new THREE.Vector3();
 
-// 變體武器還沒併進 ITEMS：排在底版後面，用底版的武器狀態套上變體的數值與連段
-const PREVIEW_WEAPON_IDS = WEAPON_IDS.flatMap((id) => [id, ...Object.keys(WEAPON_VARIANTS).filter((v) => WEAPON_VARIANTS[v].base === id)]);
-const weaponName = (id) => ITEMS[id]?.name ?? `★${WEAPON_VARIANTS[id].name}`;
-const weaponCombo = (id) => (ITEMS[id] ?? WEAPON_VARIANTS[id]).weapon.combo;
-function makePreviewWeapon(id) {
-  const v = WEAPON_VARIANTS[id];
-  if (!v) return new Weapon(makeItem(id));
-  const w = new Weapon(makeItem(v.base));
-  w.def = { ...WEAPON_DEFAULTS, ...v.weapon };
-  w.kind = w.def.kind;
-  w.id = id;
-  if (w.def.mag) w.item.mag = w.def.mag;
-  return w;
-}
-
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
@@ -164,7 +148,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  const w = weaponId ? makePreviewWeapon(weaponId) : null;
+  const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
   const moves = old ? [] : w?.def.combo ?? [];
   const attackShapes = moves.map((attack) => {
     const shape = makeMeleeShape(attack, 0xffca60, 0);
@@ -251,12 +235,12 @@ function buildLayout() {
     SETS.forEach((s, c) => layoutGroup.add(label(s.name, c * DX - 0.7, -1.1, 0.26)));
     FACTION_LIST.forEach((f, r) => layoutGroup.add(label(f.name, -2.1, r * DZ)));
   } else if (ui.mode === 'weapons') {
-    const ids = [...PREVIEW_WEAPON_IDS, null];
+    const ids = [...WEAPON_IDS, null];
     cols = 6; rows = Math.ceil(ids.length / cols);
     ids.forEach((id, i) => {
       const c = i % cols, r = Math.floor(i / cols);
       place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * DX * 1.3, r * DZ * 1.4);
-      layoutGroup.add(label(id ? weaponName(id) : '空手', c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
+      layoutGroup.add(label(id ? ITEMS[id].name : '空手', c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
     });
     cols *= 1.3; rows *= 1.4;
   } else if (ui.mode === 'boss') {
@@ -387,7 +371,7 @@ function stateFor(a, t, dt) {
 
 /** 定格用：從頭模擬近戰連段到時間 t */
 function meleeAt(a, st, t) {
-  const w = makePreviewWeapon(a.weaponId);
+  const w = new Weapon(makeItem(a.weaponId));
   let wait = 0;
   const dt = 1 / 120;
   for (let x = 0; x < t; x += dt) {
@@ -440,8 +424,8 @@ function syncMeleeControls() {
     : [];
   const select = $('melee-step');
   const previous = select.value;
-  const individual = meleeWeaponIds.flatMap((id) => weaponCombo(id).map((attack, index) => {
-    const name = meleeWeaponIds.length > 1 ? `${weaponName(id)}・${attack.name}` : attack.name;
+  const individual = meleeWeaponIds.flatMap((id) => ITEMS[id].weapon.combo.map((attack, index) => {
+    const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
     return new Option(name, `${id}:${index}`);
   }));
   if (ui.action === 'attack' && ui.mode === 'boss') {
@@ -458,7 +442,7 @@ $('melee-step').onchange = () => { meleeTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
-$('weapon').innerHTML = ['', ...PREVIEW_WEAPON_IDS].map((id) => `<option value="${id}" ${id === ui.weapon ? 'selected' : ''}>${id ? weaponName(id) : '空手'}</option>`).join('');
+$('weapon').innerHTML = ['', ...WEAPON_IDS].map((id) => `<option value="${id}" ${id === ui.weapon ? 'selected' : ''}>${id ? ITEMS[id].name : '空手'}</option>`).join('');
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
 $('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
 $('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
@@ -501,7 +485,7 @@ function frame(now) {
   const attacks = new Map();
   for (const id of meleeWeaponIds) {
     if (!selectedWeapon || id === selectedWeapon) {
-      attacks.set(id, meleeAttackAt(weaponCombo(id), ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
+      attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
     }
   }
   const ironMotion = ui.action === 'attack' && ui.mode === 'boss' && (!selectedWeapon || selectedWeapon === 'ironFist')

@@ -4,6 +4,7 @@ import { RUNES, ENGRAVES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
+import { WEAPON_VARIANTS } from './weaponVariants.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
 export const CAT_NAME = { quest: '任務物品', pack: '背包', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
@@ -173,8 +174,17 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
+  // 變體武器
+  greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
+  carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
+  recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
 };
+
+// ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------
+Object.assign(ITEMS, WEAPON_VARIANTS);
+/** 武器的底版 id（不是變體就是自己） */
+export const weaponBase = (id) => ITEMS[id]?.base ?? id;
 
 // ---------- 武器數值預設值 ----------
 export const BASE_VIEW = 32; // 基礎視野（所有方向，公尺）
@@ -201,7 +211,9 @@ export const itemSize = (it, r = it.r) => {
 /** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
 export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
 
-export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon);
+/** 所有武器（變體排在各自的底版後面） */
+export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon && !ITEMS[id].base)
+  .flatMap((id) => [id, ...Object.keys(WEAPON_VARIANTS).filter((v) => WEAPON_VARIANTS[v].base === id)]);
 export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
 export const AMMO_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].ammo);
 export const ARMOR_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].armor);
@@ -248,7 +260,7 @@ export const engraveOf = (id) => (ITEMS[id] && ITEMS[id].engrave ? ENGRAVES[ITEM
 /** 刻印 engId 能不能刻在武器 weaponId 上 */
 export const engraveFits = (engId, weaponId) => {
   const e = engraveOf(engId);
-  return !!e && !!weaponId && e.weapons.includes(weaponId);
+  return !!e && !!weaponId && (e.weapons.includes(weaponId) || e.weapons.includes(weaponBase(weaponId)));
 };
 
 /** 掉落表：[物品 id, 權重, 最小數量, 最大數量] */
@@ -348,7 +360,7 @@ export const itemValue = (it) => {
 //  改裝
 // =========================================================
 /** 武器的槽位清單 */
-export const weaponSlots = (id) => WEAPON_SLOTS[id] || [];
+export const weaponSlots = (id) => WEAPON_SLOTS[id] || WEAPON_SLOTS[weaponBase(id)] || [];
 /** 物品是配件（含刻印）的話回傳它的槽位，否則 null */
 export function modSlotOf(id) {
   const d = ITEMS[id];
@@ -361,7 +373,9 @@ export function modSlotOf(id) {
 export function modFits(id, weaponId, slot = modSlotOf(id)) {
   if (!weaponId || !slot || modSlotOf(id) !== slot || !weaponSlots(weaponId).includes(slot)) return false;
   const d = ITEMS[id];
-  return d.mod ? MODS[d.mod].weapons.includes(weaponId) : engraveFits(id, weaponId);
+  if (!d.mod) return engraveFits(id, weaponId);
+  const fits = MODS[d.mod].weapons;
+  return fits.includes(weaponId) || fits.includes(weaponBase(weaponId));
 }
 /** 武器上裝了幾個配件 */
 export const modCount = (it) => (it && it.mods ? Object.values(it.mods).filter(Boolean).length : 0);

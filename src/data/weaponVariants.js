@@ -5,7 +5,7 @@ import { MELEE_ATTACKS } from './meleeAttacks.js';
  * rarity：稀有度 1～5（見 items.js 的 RARITY）
  * base：底版武器 id（握法以外沿用它的機制，例如拉栓、上弦、弓的拉弓）
  * 其餘欄位與 items.js 的 ITEMS 相同；weapon 欄位說明見 items.js 檔頭。
- * 目前只在角色預覽（/characters.html）使用，還沒有併進 ITEMS。
+ * 由 items.js 併進 ITEMS；配件槽與相容配件沿用底版（weaponBase）。
  */
 export const WEAPON_VARIANTS = {
   // ---------- 近戰 ----------
