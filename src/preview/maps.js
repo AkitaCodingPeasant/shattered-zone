@@ -606,7 +606,7 @@ $('reload').onclick = async () => {
       return response.text();
     };
     const [layout, height] = await Promise.all([read('layout.txt'), read('height.txt')]);
-    if (ui.map === id && fullText === previous) refreshMap(true, true, { layout, height });
+    if (ui.map === id && fullText === previous) refreshMap(false, true, { layout, height });
   } catch (err) {
     if (ui.map === id && fullText === previous) $('errors').textContent = err.message;
   }
@@ -721,7 +721,7 @@ if (import.meta.hot) {
   window.addEventListener('map-data-update', (e) => {
     e.preventDefault();
     mapData = e.detail;
-    refreshMap(ui.mode === 'full', false);
+    refreshMap(false, false);
   });
 }
 requestAnimationFrame(frame);
