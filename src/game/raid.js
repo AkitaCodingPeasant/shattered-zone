@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
@@ -17,7 +17,7 @@ import { Effects } from './effects.js';
 import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
 import { makeWeaponMesh } from './models.js';
-import { poseChibiFeet } from './chibi.js';
+import { poseChibiFeet, setChibiPack } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { armorHit, ARMOR, armorFits, armorIndex } from '../data/armor.js';
 
@@ -199,6 +199,16 @@ export class Raid {
         }
       }
       boss.syncMesh(0, 0, 0);
+    }
+    // 一般敵人可能背背包（外觀看得到，死亡時連同內容物掉落）；Boss 不背背包
+    for (const e of this.enemies) {
+      if (e.isBoss) continue;
+      e.pack = rollEnemyPack(e.t.loot);
+      if (!e.pack) continue;
+      const loose = e.pack.contents;
+      e.pack.contents = [];
+      packItems(packGrid(e.pack), loose);
+      setChibiPack(e.mesh, e.pack.id);
     }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
@@ -1135,15 +1145,10 @@ export class Raid {
     const byPlayer = killer === this.player;
     if (byPlayer) this.kills++;
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
-    const items = rollLoot(e.t.loot);
+    // Boss 沒有背包，但口袋比較大：掉落表多骰幾次
+    const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
     // 背包：連同裡面的東西一起掉
-    const pack = rollEnemyPack(e.t.loot);
-    if (pack) {
-      const loose = pack.contents;
-      pack.contents = [];
-      packItems(packGrid(pack), loose);
-      items.unshift(pack);
-    }
+    if (e.pack) items.unshift(e.pack);
     if (e.isBoss) {
       // Boss：身上的武器與胸甲就是他的遺物，改由遺物掉落規則決定（50% 一件、50% 兩件）；頭盔照常掉
       items.unshift(...rollBossDrops(e.typeId), ...e.armor.slice(1).filter(Boolean));
@@ -1282,7 +1287,7 @@ export class Raid {
     switch (src) {
       case 'pocket': return gridList(p.pockets, { swapFallback: p.bag });
       case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
-      case 'packslot': return packSlotList(() => p.backpack, (it) => { p.backpack = it; });
+      case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'loot': return loot ? gridList(loot.grid) : null;
       case 'open': return this.openPack && loot?.grid.has(this.openPack) ? gridList(packGrid(this.openPack)) : null;
       case 'weapon': return {

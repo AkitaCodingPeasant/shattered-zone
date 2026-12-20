@@ -98,6 +98,13 @@ export class DragDrop {
     const d = this.drag, p = this.pitch(null);
     d.ghost.style.width = `${d.w * p - GAP}px`;
     d.ghost.style.height = `${d.h * p - GAP}px`;
+    // 圖示跟著方向轉（圖片照不轉時的大小畫，轉 90° 放進去）
+    const img = d.ghost.querySelector('img.ic');
+    if (img) {
+      img.classList.toggle('rot', d.rot);
+      img.style.width = d.rot ? `${d.h * p - GAP}px` : '';
+      img.style.height = d.rot ? `${d.w * p - GAP}px` : '';
+    }
   }
 
   placeGhost() {

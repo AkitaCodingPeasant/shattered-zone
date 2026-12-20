@@ -2,6 +2,7 @@ import { ITEMS, BOSS_NAMES, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
+import { iconURL } from './itemIcons.js';
 import { ARMOR_SLOT_NAME, durOf, maxDurOf, repairCost } from '../data/armor.js';
 
 const r1 = (v) => +v.toFixed(1);
@@ -93,26 +94,48 @@ export function describeItem(item) {
   return { d, w, meta, lines, kind, relic };
 }
 
+/** 彈藥穿甲等級 1～5 的邊框顏色：灰、綠、藍、紫、紅 */
+export const PEN_COLORS = [null, '#9a9a9a', '#5fbf6a', '#4f8fe8', '#a86fe8', '#e85a50'];
+
+/** 物品的格子邊框顏色（彈藥依穿甲等級，其他依種類） */
+export const itemColor = (d) => (d.ammo ? PEN_COLORS[Math.min(5, Math.max(1, d.ammo.pen))] : CAT_COLOR[d.cat]);
+
 /**
- * 產生一格物品的 HTML。
- * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格、attrs 額外屬性字串
- *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍；1×1 的格子只顯示名稱和數量／價值
+ * 物品圖示的 <img>（沒有圖示回傳空字串）。
+ * rot：物品轉了 90°，cells 是不轉時的 [寬, 高] 格數（圖片照原方向的大小畫，再用 CSS 轉過來）
+ */
+export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
+  const url = iconURL(item.id);
+  if (!url) return '';
+  if (!rot) return `<img class="${cls}" src="${url}" alt="" draggable="false">`;
+  const [w, h] = ITEMS[item.id].size;
+  const len = (n) => `calc(var(--cs) * ${n} + ${(n - 1) * 2}px)`;
+  return `<img class="${cls} rot" src="${url}" alt="" draggable="false" style="width:${len(w)};height:${len(h)}">`;
+}
+
+/**
+ * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
+ * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、attrs 額外屬性字串
+ *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
 export function itemCell(item, src, idx, opts = {}) {
   const g = opts.grid;
   const place = g ? `grid-column:${g.x + 1}/span ${g.w};grid-row:${g.y + 1}/span ${g.h};` : '';
   const data = `data-src="${src}" data-idx="${idx}" ${opts.attrs || ''}`;
   if (!item) return `<div class="cell empty ${opts.cls || ''}" ${data}${place ? ` style="${place}"` : ''}>${opts.emptyLabel ? `<span class="empty-label">${opts.emptyLabel}</span>` : ''}</div>`;
-  const { d, w, meta, lines, kind, relic } = describeItem(item);
-  const value = opts.price ?? itemValue(item);
-  const title = `${d.name}（${kind}）${relic ? `\n${relic}` : ''}\n價值 $${fmt(itemValue(item))}\n${lines.join('\n')}\n左鍵：詳情 · 右鍵：快速移動`;
+  const d = ITEMS[item.id];
+  const icon = iconHTML(item, { rot: !!(g && item.r) });
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
   const small = g && g.w * g.h === 1;
-  const bottom = small && item.qty > 1 ? `×${item.qty}` : `$${fmt(value)}`;
-  return `<div class="cell ${g ? 'gi' : ''} ${small ? 's1' : ''} ${broken} ${d.boss ? 'relic' : ''} ${opts.cls || ''}" ${data} style="--c:${CAT_COLOR[d.cat]};${place}" title="${esc(title)}">
-    ${w && !small ? `<span class="tag ${w.slot}">${w.slot === 'side' ? '短' : '主'}</span>` : ''}
+  // 右下角：商店價格、可堆疊物品的數量
+  const badge = opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : '';
+  // 盔甲：底部一條耐久
+  const dur = d.armor ? Math.max(0, durOf(item) / maxDurOf(item)) : null;
+  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
+  return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(d.name)}">
+    ${icon}
     <div class="nm">${d.name}</div>
-    ${small ? '' : `<div class="meta">${meta}</div>`}
-    <div class="val">${bottom}</div>
+    ${badge ? `<div class="badge">${badge}</div>` : ''}
+    ${dur != null ? `<div class="durbar ${dur <= 0 ? 'broken' : dur < 0.4 ? 'low' : ''}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
   </div>`;
 }

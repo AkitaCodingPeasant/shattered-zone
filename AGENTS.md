@@ -59,10 +59,11 @@ game/
   runes.js         符文手環（瞄準、魔力、震地擊跳躍、蠻牛衝撞）；效果本身在 raid.js
   chibi.js         目前用的大頭角色模型：身體、盔甲外觀 BODY_LOOKS／HEAD_LOOKS、握法、動作姿勢
   models.js        武器模型、舊版角色模型（新舊對照用）
+  itemModels.js    物品格圖示用的模型：符文牌、三類彈藥、三種背包（背包也掛在角色背後）
   bossModels.js / bossGear.js   Boss 模型；bossGear.js 是一般小人也能穿戴的 Boss 裝備外觀
   vision.js        視野遮罩、被擋住的敵人描紅框
   mapArt.js / coverArt.js       地形、牆、掩體的繪製
-ui/                HUD（raidUI）、倉庫與結算（screens）、物品格（itemCell）、格子欄位與詳情面板（gridView）、改裝面板、拖曳（dragdrop）、Boss 模擬
+ui/                HUD（raidUI）、倉庫與結算（screens）、物品格（itemCell）、3D 圖示（itemIcons：離屏渲染、每種物品快取一張）、格子欄位與詳情面板（gridView）、改裝面板、拖曳（dragdrop）、Boss 模擬
 preview/           characters.html、maps.html 的程式
 editor/            地圖編輯器
 tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執行**，會覆蓋編輯過的檔案）、編輯器伺服器

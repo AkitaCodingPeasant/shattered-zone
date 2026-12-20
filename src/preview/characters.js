@@ -6,7 +6,7 @@ import { ARMOR } from '../data/armor.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
-import { makeChibi, setChibiArmor, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists } from '../game/bossModels.js';
@@ -127,7 +127,7 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, boss, weaponId, hairStyle, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
   if (boss) {
@@ -145,6 +145,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, old = false, see
     });
     setChibiArmor(mesh, armorItems(armor));
     setChibiWeapon(mesh, weaponId);
+    setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
@@ -199,6 +200,7 @@ function place(a, x, z) {
 }
 
 const DX = 1.8, DZ = 2.2;
+const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
@@ -218,7 +220,16 @@ function buildLayout() {
       place(makeActor({ faction: fac, armor: s.ids, weaponId: s.weaponId === undefined ? wid : s.weaponId, seed: 40 + r }), bx, r * DZ);
       layoutGroup.add(label(s.name, bx, r * DZ + 1.0, 0.22, '#ffd27a'));
     });
-    cols += 2.4;
+    // 再旁邊一排：三種背包（轉過身讓背後朝鏡頭）
+    const px = bx + 1.6 * DX;
+    layoutGroup.add(label('背包', px, -1.4, 0.32, '#e0c49a'));
+    PACK_IDS.forEach((id, r) => {
+      const a = makeActor({ faction: fac, armor: ['armor_studded', null], weaponId: wid, pack: id, seed: 50 + r });
+      a.yawOffset = Math.PI * 0.8;
+      place(a, px, r * DZ);
+      layoutGroup.add(label(ITEMS[id].name, px, r * DZ + 1.0, 0.22, '#e0c49a'));
+    });
+    cols += 4;
   } else if (ui.mode === 'faction') {
     cols = SETS.length; rows = FACTION_LIST.length;
     FACTION_LIST.forEach((f, r) => SETS.forEach((s, c) => {
@@ -485,7 +496,7 @@ function frame(now) {
   for (const a of actors) {
     const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
-    a.mesh.rotation.y = yaw;
+    a.mesh.rotation.y = yaw + (a.yawOffset || 0);
     const attack = attacks.get(a.weaponId);
     const st = ui.action === 'attack' && a.attackShapes.length
       ? { time: t, moving: 0, attackMotion: attack?.motion }

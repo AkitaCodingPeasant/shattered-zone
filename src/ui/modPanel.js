@@ -1,6 +1,7 @@
-import { ITEMS, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue } from '../data/items.js';
+import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
-import { itemCell } from './itemCell.js';
+import { itemCell, iconHTML } from './itemCell.js';
 
 /**
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
@@ -112,9 +113,12 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
   }
   return `
     <div class="mp-head">
-      <b>${d.name}</b><span class="dim">${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}・${where}</span>
+      <b class="${d.boss ? 'relic' : ''}">${d.name}</b><span class="dim">${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}・${where}</span>
       <button class="mp-x" data-act="close">✕</button>
     </div>
+    ${iconHTML(item, { cls: 'dt-icon' })}
+    ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
+    <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
     <div class="mp-stats">${statsHTML(item)}</div>
     ${slots.length ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}

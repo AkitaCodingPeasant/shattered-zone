@@ -3,6 +3,7 @@ import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { ARMOR } from '../data/armor.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
+import { makePackModel } from './itemModels.js';
 
 /**
  * 大頭玩具兵風角色（玩家與敵人都用這個；舊的 models.js makeCharacter 只留給預覽頁的新舊對照）。
@@ -277,13 +278,7 @@ function addGear(char, faction) {
   const add = (...o) => { u.inner.add(...o); u.gear.push(...o); };
   const D = THREE.DoubleSide;
   switch (faction) {
-    case 'player': {
-      const wood = mat('pack', 0x7a5532, { r: 0.85 });
-      add(part(boxG(0.44, 0.46, 0.2), wood, 0, Y(0.66), -0.33),
-        part(cyl(0.09, 0.09, 0.5, 10), mat('roll', 0xb39b6e, { r: 0.9 }), 0, Y(0.95), -0.33, 0, 0, Math.PI / 2),
-        part(boxG(0.3, 0.12, 0.06), mat('packFlap', 0x5a3d22), 0, Y(0.78), -0.44));
-      break;
-    }
+    case 'player': break; // 玩家背後的背包依實際背的背包顯示（setChibiPack）
     case 'witch': {
       const black = mat('witchBlack', 0x1c1a1e, { r: 0.85 });
       add(hat(part(cyl(0.5, 0.5, 0.035, 20), black, 0, HEAD_Y + 0.2, 0)),
@@ -454,6 +449,32 @@ const HEAD_LOOKS = {
     part(geo('gem', () => new THREE.OctahedronGeometry(0.055)), mat('hGem', 0x6fb0ff, { r: 0.2, m: 0.3, e: 0x2050a0 }), 0, HEAD_Y + 0.1, 0.305),
   ],
 };
+
+/** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
+export function setChibiPack(char, id) {
+  const u = char.userData;
+  if ((u.packId ?? null) === (id ?? null)) return;
+  if (u.packMesh) u.inner.remove(u.packMesh);
+  u.packMesh = null;
+  if (id) {
+    const m = makePackModel(id);
+    m.rotation.y = Math.PI;
+    m.position.set(0, Y(0.66), -0.27);
+    u.inner.add(m);
+    u.packMesh = m;
+  }
+  u.packId = id ?? null;
+  u.matsDirty = true;
+}
+
+/** 單獨一件盔甲的模型（物品格圖示用）：只有盔甲本身，沒有身體；頭盔的羽飾用中性的紅色 */
+export function makeArmorModel(id) {
+  const def = ARMOR[id];
+  const g = new THREE.Group();
+  const parts = def.slot === 'body' ? (BODY_LOOKS[def.look] || BODY_LOOKS.none).build() : (HEAD_LOOKS[def.look]?.({ accent: 0x9e3a30 }) || []);
+  if (parts.length) g.add(...parts);
+  return g;
+}
 
 /** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環以外也藏頭髮），手套跟著胸甲換 */
 export function setChibiArmor(char, armor) {

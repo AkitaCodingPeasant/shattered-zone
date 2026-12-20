@@ -6,7 +6,7 @@ import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
@@ -76,6 +76,13 @@ export class Player {
     this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hair: 1 });
     this.refreshModel();
     setChibiArmor(this.mesh, this.armor);
+    setChibiPack(this.mesh, this.backpack?.id);
+  }
+
+  /** 背上／卸下背包（外觀跟著換） */
+  setBackpack(item) {
+    this.backpack = item;
+    setChibiPack(this.mesh, item?.id);
   }
 
   get weapon() { return this.states[this.cur]; }

@@ -153,8 +153,7 @@ export const ITEMS = {
 const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
-  crossbow: [2, 2], repeater: [2, 2], josh_repeater: [2, 2],
-  handxbow: [2, 1],
+  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
   bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
 };
 
@@ -318,6 +317,9 @@ export const ENEMY_PACKS = {
   merc: [['bag_mid', 0.1], ['bag_small', 0.2]],
   captain: [['bag_large', 0.1], ['bag_mid', 0.25]],
 };
+
+/** Boss 不背背包，但口袋比較大：死亡時掉落表骰幾次 */
+export const BOSS_LOOT_ROLLS = 2;
 
 /** 骰敵人的背包（沒背回傳 null） */
 export function rollEnemyPack(tableId) {
