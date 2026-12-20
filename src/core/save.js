@@ -1,5 +1,5 @@
 import { START_MONEY } from '../config.js';
-import { makeItem, WEAPON_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS } from '../data/items.js';
+import { makeItem, WEAPON_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -35,6 +35,7 @@ export function defaultSave() {
     gotModsV2: true,
     gotArmorV1: true,
     gotRifleV1: true,
+    gotBossRelicsV1: true, // 新存檔的倉庫已經照清單放了 Boss 遺物
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
   };
 }
@@ -94,6 +95,16 @@ export function loadSave() {
         const free = s.stash.findIndex((x) => !x);
         if (free >= 0) s.stash[free] = it;
         else s.stash.push(it);
+      }
+      // Boss 遺物：舊存檔送一套到倉庫（只送一次）
+      if (!s.gotBossRelicsV1) {
+        s.gotBossRelicsV1 = true;
+        for (const id of Object.values(BOSS_DROPS).flat()) {
+          const it = makeItem(id);
+          const free = s.stash.findIndex((x) => !x);
+          if (free >= 0) s.stash[free] = it;
+          else s.stash.push(it);
+        }
       }
       return s;
     }
