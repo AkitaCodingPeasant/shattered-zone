@@ -1,4 +1,4 @@
-import { CELL } from '../config.js';
+import { CELL, PLAYER } from '../config.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_PREFERRED_DISTANCE,
@@ -11,7 +11,7 @@ import { meleeMotion } from './meleeMotion.js';
 
 const HUNTER = {
   ...ENEMY_TYPES.musketeer, name: BOSSES.hunter.name, weapon: BOSSES.hunter.weaponId,
-  speed: ENEMY_TYPES.bandit.speed, run: ENEMY_TYPES.bandit.run, autoReload: false,
+  speed: PLAYER.speed, run: PLAYER.sprint, fov: Math.PI * 2, autoReload: false,
   hp: WINDPASS_BOSS_HP.hunter, view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
   mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
@@ -55,14 +55,26 @@ export class Hunter extends Enemy {
   }
 
   scan() {
-    super.scan();
-    if (this.sees && this.state !== 'combat') this.enterCombat();
+    let closest = null;
+    let closestDistance = Infinity;
+    for (const actor of this.raid.actors) {
+      if (!this.hostileTo(actor)) continue;
+      const distance = horizontalDistance(this.pos, actor.pos);
+      if (distance >= closestDistance || !this.canSee(actor)) continue;
+      closest = actor;
+      closestDistance = distance;
+    }
+    this.target = closest;
+    this.sees = closest !== null;
+    if (closest && this.state !== 'combat') this.enterCombat();
   }
 
   trackShot(fraction = 1) {
     const aim = this.raid.aimHeightFor(this);
     this.shotAim ??= aim.clone();
-    this.shotAim.lerp(aim, fraction);
+    // 換目標時直接瞄向新的敵人，避免插值瞄到兩個敵人中間。
+    this.shotAim.lerp(aim, this.aimedActor === this.target ? fraction : 1);
+    this.aimedActor = this.target;
     const distance = horizontalDistance(this.pos, this.shotAim);
     // 共用槍口在角色中心線右方，先補角度，讓預警線和彈道都通過瞄準點。
     this.yaw = this.yawTo(this.shotAim) - Math.asin(Math.min(1, 0.24 / Math.max(0.24, distance)));

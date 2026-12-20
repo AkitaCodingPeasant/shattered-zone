@@ -4,7 +4,7 @@ import { MELEE_ATTACKS } from './meleeAttacks.js';
 export const WINDPASS_BOSS_HP = { hunter: 125, leon: 220 };
 
 // timing 以秒為單位。shot 是這名 Boss 的最終射擊數值，普通燧發長槍照物品數值。
-export const HUNTER_SHOT = { range: 100, damage: 75, pen: 4 };
+export const HUNTER_SHOT = { range: 125, damage: 75, pen: 4 };
 export const HUNTER_TIMING = { aim: 0.35, lockBeforeShot: 0.15, relocateAfterLost: 8 };
 export const HUNTER_PREFERRED_DISTANCE = 80;
 const buttstrokeBase = MELEE_ATTACKS.dagger[0];
