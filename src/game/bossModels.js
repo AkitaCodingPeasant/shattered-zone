@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BOSS_NAMES } from '../data/items.js';
 import { makeChibi, setChibiWeapon } from './chibi.js';
 import {
-  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, mesh, rune, silver, slab, y,
+  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, rune, silver, slab, y,
 } from './bossGear.js';
 
 export const BOSSES = {
@@ -12,20 +12,28 @@ export const BOSSES = {
 
 function ironHelmet() {
   const group = new THREE.Group();
-  const shellBand = (profile, mat, opening = 0) => mesh(new THREE.LatheGeometry(
-    profile.map(([radius, h]) => new THREE.Vector2(radius, h)), 28, opening / 2, Math.PI * 2 - opening),
-  mat, 0, 0, 0);
-  // 眉線和臉頰在十字開口處留空，直接露出頭部模型。
-  const vertical = 0.54, horizontal = 1.98;
-  group.add(
-    shellBand([[0.222, -0.224], [0.268, -0.195]], darkSilver),
-    shellBand([[0.268, -0.195], [0.302, -0.141], [0.319, -0.049]], silver, vertical),
-    shellBand([[0.319, -0.049], [0.326, 0.096]], silver, horizontal),
-    shellBand([[0.326, 0.096], [0.322, 0.117]], brightSilver, vertical),
-    shellBand([[0.322, 0.117], [0.309, 0.177]], silver, vertical),
-    shellBand([[0.309, 0.177], [0.254, 0.26], [0.168, 0.309], [0.07, 0.327], [0, 0.329]], silver),
-    slab(0.035, 0.028, 0.174, 0.012, brightSilver, 0, 0.321, -0.028),
-  );
+  const mask = material(0x08090c, 0.96);
+  const sides = 12;
+  const angle = Math.PI * 2 / sides;
+  const shellBand = (profile, steel, maskSides = 0) => {
+    const points = profile.map(([radius, height]) => new THREE.Vector2(radius, height));
+    const addPanels = (mat, count, start) => {
+      const lathe = new THREE.LatheGeometry(points, count, start * angle, count * angle);
+      const panels = lathe.toNonIndexed();
+      panels.computeVertexNormals();
+      group.add(mesh(panels, mat, 0, 0, 0));
+    };
+    // 銀甲與黑面罩共用折面邊緣，正面的十字完全封住。
+    addPanels(steel, sides - maskSides, maskSides ? maskSides / 2 : -0.5);
+    if (maskSides) addPanels(mask, maskSides, -maskSides / 2);
+  };
+
+  shellBand([[0, -0.305], [0.232, -0.305], [0.274, -0.225]], darkSilver);
+  shellBand([[0.274, -0.225], [0.335, -0.143], [0.349, -0.042]], silver, 1);
+  shellBand([[0.349, -0.042], [0.357, 0.073]], darkSilver, 3);
+  shellBand([[0.357, 0.073], [0.365, 0.101]], brightSilver, 1);
+  shellBand([[0.365, 0.101], [0.34, 0.178]], silver, 1);
+  shellBand([[0.34, 0.178], [0.275, 0.297], [0.183, 0.342], [0, 0.342]], silver);
   return group;
 }
 
