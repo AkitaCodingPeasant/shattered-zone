@@ -245,13 +245,15 @@ export class RaidUI {
       const a = Math.atan2(dx, -dz);
       const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
       return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b></div>`;
-    }).join(''));
+    }).join('') + (r.quests ? r.quests.lines().map((q) =>
+      `<div class="qline ${q.done ? 'done' : ''}">${q.title}：${q.text} <b>${q.done ? '✔' : `${q.cur}/${q.need}`}</b></div>`).join('') : ''));
 
     // 提示列
     let prompt = null, prog = 0;
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
     else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
+    else if (r.quests?.prompt()) ({ text: prompt, prog } = r.quests.prompt());
     else if (r.near && !r.invOpen) prompt = r.near.searched ? `[E] 打開 ${r.near.label}` : `[E] 搜索 ${r.near.label}`;
     else if (w && w.reloading) { prompt = '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
@@ -312,6 +314,16 @@ export class RaidUI {
     c.fillStyle = '#5dff8a';
     for (const ex of r.extracts) {
       c.beginPath(); c.arc(ex.pos.x * k, ex.pos.z * k, 8, 0, Math.PI * 2); c.fill();
+    }
+    // 任務地點：金色虛線圈
+    if (r.quests) {
+      c.strokeStyle = '#ffd27a';
+      c.lineWidth = 2;
+      c.setLineDash([5, 4]);
+      for (const z of r.quests.zones()) {
+        c.beginPath(); c.arc(z.pos.x * k, z.pos.z * k, Math.max(10, z.r * k * 2), 0, Math.PI * 2); c.stroke();
+      }
+      c.setLineDash([]);
     }
     // 敵人用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {

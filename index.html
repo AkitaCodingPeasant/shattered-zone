@@ -117,16 +117,24 @@
       <div class="money" id="stash-money"></div>
     </header>
     <div class="stash-cols">
-      <!-- 商人分頁：貨架（倉庫分頁時隱藏） -->
+      <!-- 商人分頁：交易（貨架）／任務（倉庫分頁時隱藏） -->
       <section id="sec-trader" class="trade-only">
-        <div class="trader-info">
-          <h3 id="trader-name"></h3>
-          <p id="trader-desc" class="dim small"></p>
-          <div id="trader-say" class="trader-say"></div>
+        <h3><span id="trader-name"></span><nav id="trader-sub" class="sub-tabs"></nav></h3>
+        <div id="trader-say" class="trader-say"></div>
+        <div id="shop-pane">
+          <div id="shop-grid" class="stash-scroll" data-drop-zone="shop"></div>
+          <div class="pane-foot">
+            <div class="btns"><button id="btn-sell-loot"></button></div>
+            <p id="trader-hint" class="dim small"></p>
+          </div>
         </div>
-        <div id="shop-grid" class="stash-scroll" data-drop-zone="shop"></div>
-        <div class="btns"><button id="btn-sell-loot"></button></div>
-        <p id="trader-hint" class="dim small"></p>
+        <div id="quest-pane" class="side-pane"></div>
+      </section>
+      <!-- 信箱分頁：信件列表＋內容與附件（只能拿出） -->
+      <section id="sec-mail" class="trade-only">
+        <h3>信箱 <span id="mail-count" class="dim"></span></h3>
+        <div id="mail-list" class="side-pane"></div>
+        <div id="mail-view" class="side-pane"></div>
       </section>
       <section id="sec-stash">
         <h3>倉庫 <span id="stash-count" class="dim"></span><span class="side-tabs trade-only"></span></h3>
@@ -136,7 +144,7 @@
           <button id="btn-restock" class="demo">Demo：補齊軍械庫</button>
           <button id="btn-reset" class="danger">重置存檔</button>
         </div>
-        <p id="stash-hint" class="dim small"></p>
+        <p id="stash-hint" class="dim small pane-foot"></p>
       </section>
       <section id="sec-load">
         <h3>出戰裝備<span class="side-tabs trade-only"></span></h3>

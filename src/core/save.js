@@ -70,6 +70,8 @@ export function defaultSave() {
     gridV1: true,          // 格子背包
     packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
+    quests: {},  // 任務進度（game/quests.js）
+    mail: [],    // 信箱（core/mail.js）
   };
   // Demo：倉庫直接放好所有武器（各一把）與彈藥
   stashAll(save, [
@@ -170,6 +172,8 @@ export function loadSave() {
         const g = stashGrid(s); // 不整理倉庫，只找空位補進去
         for (const it of [...rest, makeItem('bag_pouch')]) g.addGrow(it, 9999);
       }
+      s.quests ||= {};
+      s.mail ||= [];
       return s;
     }
   } catch { /* 存檔損壞時重來 */ }

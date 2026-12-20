@@ -36,11 +36,12 @@ npm run build    # 輸出到 dist/（gitignore）
 ```
 main.js            狀態切換（menu／stash／boss-sim／raid／result）與主迴圈 → raid.update(dt, input)
 config.js          全域常數（格子大小、玩家速度、口袋與倉庫格數、相機）
-core/              input、audio（合成音效）、grid（格子物品欄 Grid、口袋＋背包 Carry）、save（localStorage、舊存檔遷移）、slots（各種物品欄的共用介面：拖放、快速移動）、util
+core/              input、audio（合成音效）、grid（格子物品欄 Grid、口袋＋背包 Carry）、save（localStorage、舊存檔遷移）、slots（各種物品欄的共用介面：拖放、快速移動）、mail（信箱：寄信、附件格子）、util
 data/
   items.js         所有物品：武器數值、彈藥、醫療、物資、符文／刻印銀片、掉落表 LOOT、Boss 遺物 BOSS_DROPS
                    makeItem() 建物品實例、effectiveDef() 算出套上配件後的武器數值（有快取）
-  traders.js       商人：三個商人的類別、貨架（依類別自動產生）、買價 BUY_MUL、非自家類別收購折扣 SELL_OFF
+  traders.js       商人：三個商人的類別、貨架（依類別自動產生）、買價 BUY_MUL、非自家類別收購折扣 SELL_OFF、店主與寒暄
+  quests.js        任務：委託劇情、台詞、目標（上交／到達／安裝／擊殺）、進度模式、報酬（欄位說明在檔頭）
   armor.js         盔甲數值（抗射／抗刃／抗魔、耐久、移速…）、命中計算 armorHit、敵人盔甲機率
   mods.js          武器配件與每把武器的槽位
   runes.js         符文、刻印數值，魔力
@@ -58,6 +59,7 @@ game/
   weapon.js        武器實例狀態（彈匣、點射、上弦、近戰連段）
   skills.js        位移技能（衝刺、墊步、高速衝刺、翻滾）
   runes.js         符文手環（瞄準、魔力、震地擊跳躍、蠻牛衝撞）；效果本身在 raid.js
+  quests.js        任務的存檔操作（接受、交付、重寄任務物品）與戰局中的 QuestTracker（擊殺、地點、按住 F 安裝）
   chibi.js         目前用的大頭角色模型：身體、盔甲外觀 BODY_LOOKS／HEAD_LOOKS、握法、動作姿勢
   models.js        武器模型、舊版角色模型（新舊對照用）
   itemModels.js    物品格圖示用的模型：符文牌、三類彈藥、三種背包（背包也掛在角色背後）
@@ -77,6 +79,7 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 - **武器數值**：物品上只存 `{ id, qty, mag, mods, ammo }`，數值永遠用 `effectiveDef(item)`（基礎值＋配件）算；射擊數值再經 `shotDef()` 套上彈藥。
 - **死亡掉落**：`raid.onEnemyKilled()`。一般敵人：武器、盔甲必掉，再加上 `LOOT` 表；Boss：`rollBossDrops()`（50% 一件／50% 兩件）加頭盔。敵人背包依 `ENEMY_PACKS`（以掉落表 id 為鍵）骰出，內容物再骰一次同一張表。
 - **物品欄**：物品大小在 `items.js` 的 `SIZES`（`itemSize(it)`，`it.r` 表示轉 90°），位置存在物品上（`x`、`y`）。倉庫、口袋、背包內部（`item.contents`）、容器都是 `Grid`；玩家的口袋＋背包包成 `Carry`（`player.bag`，彈藥、醫療的數量與消耗都走它）。拖放與右鍵移動都經過 `slots.js` 的欄位介面（`planMove`），存檔格式：`loadout { weapons, runes, armor, pockets, backpack }`。
+- **任務**：進度存在 `save.quests[id] = { state, prog }`。戰局開始時把副本交給 `QuestTracker`（`raid.quests`；Boss 模擬、試玩不追蹤），擊殺從 `onEnemyKilled` 回報（武器取 `applyDamage` 記下的 `t.lastPlayerWeapon`），結束時 `result(outcome)` 依進度模式算好，`main.js` 用 `applyQuestResult()` 寫回。報酬與任務物品用 `core/mail.js` 的 `sendMail()` 寄到 `save.mail`；信箱附件的欄位是 `takeOnly`（`planMove` 不會把東西放進去）。
 - **座標**：1 格 = 1 公尺（`CELL`），高度一層 0.75 公尺（`LEVEL_H`）。北 = -z。`yaw = atan2(dx, dz)`。差兩層以上的高低差有特殊規則（`world.bigGap`）。
 
 ## 常見改動去哪裡
@@ -90,6 +93,7 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 | 新兵種 | `enemy.js` 的 `ENEMY_TYPES`、`armor.js` 的 `ENEMY_ARMOR` |
 | 新 Boss | 繼承 `Enemy` 的類別（參考 `josh.js`）→ `raid.js` 的 `BOSS_TYPES` → `bossSpawns.js` → `bossModels.js` 模型 → `items.js` 的 `BOSS_NAMES`／`BOSS_DROPS` 與遺物 → `bossGear.js` 遺物外觀 → 預覽的 `BOSS_GEAR_SETS` |
 | 掉落 | `items.js` 的 `LOOT` |
+| 任務 | `data/quests.js` 加一筆（目標類型與欄位見檔頭）；新的目標類型要在 `game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |
 | 商人（貨架、買賣價格） | `traders.js`：物品依類別自動歸到 `homeTrader()` 的商人，新物品不用另外上架 |
 | 地圖 | 用 `/editor.html`；地圖清單在 `data/maps/index.js` |
 

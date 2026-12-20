@@ -5,9 +5,9 @@ import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 
-export const CAT_COLOR = { pack: '#b58a5a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
-export const CAT_NAME = { pack: '背包', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
-export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mod: 5, ammo: 6, med: 7, loot: 8 };
+export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
+export const CAT_NAME = { quest: '任務物品', pack: '背包', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
+export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mod: 5, ammo: 6, med: 7, loot: 8, quest: 9 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 
@@ -140,6 +140,9 @@ export const ITEMS = {
   letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1 },
   ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1 },
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
+
+  // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
+  beacon: { name: '信號燈籠', cat: 'quest', value: 0, stack: 1, quest: true, desc: '瑪塔嬸丈夫留下的鯨油燈籠。要掛到海崖港城的燈塔上。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, pack: [4, 2] },

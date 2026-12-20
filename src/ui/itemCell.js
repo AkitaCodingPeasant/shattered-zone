@@ -87,6 +87,8 @@ export function describeItem(item) {
     lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '空背包可以收進背包裡；裝了東西的不行');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
+  if (d.desc) lines.push(d.desc);
+  if (d.quest) lines.push('任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const [sw, sh] = itemSize(item, false);
   lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot] : CAT_NAME[d.cat];

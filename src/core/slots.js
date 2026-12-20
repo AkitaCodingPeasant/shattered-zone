@@ -4,7 +4,7 @@ import { packGrid } from './grid.js';
 /**
  * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
  *
- * 格子欄位（倉庫、口袋、背包內部、容器）：{ grid, readonly?, swapFallback? }
+ * 格子欄位（倉庫、口袋、背包內部、容器）：{ grid, readonly?, takeOnly?, swapFallback? }
  *   序號 i = 格子序號（y * 寬 + x）；get(i) 是蓋住那一格的物品
  * 槽位欄位（武器欄、盔甲、背包槽、符文手環、配件槽）：
  *   get(i)            第 i 格的物品（沒有回傳 null）
@@ -12,6 +12,7 @@ import { packGrid } from './grid.js';
  *   accepts(item, i)  這格能不能放這件物品
  *   readonly          不能拿出也不能放入（例如還在看別人的武器）
  * swapFallback：交換時換下來的物品放不回原處，就放進這裡（Grid 或 Carry）
+ * takeOnly：只能拿出、不能放入（信箱附件）：交換時換下來的物品也不會放回去，改放 swapFallback
  */
 
 /** 以 Grid 建立欄位 */
@@ -57,7 +58,7 @@ const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = i
  */
 function swapGridPlan(from, fi, a, to, b) {
   const ra = orientFor(a, itemSize(b));
-  if (ra == null || !to.grid.accepts(a)) return null;
+  if (ra == null || !to.grid.accepts(a) || from.takeOnly) return null;
   const { x: bx, y: by } = b;
   if (from.grid) {
     const fg = from.grid;
@@ -85,7 +86,7 @@ function swapGridPlan(from, fi, a, to, b) {
  * （指著同種可堆疊的物品就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
 export function planMove(from, fi, to, ti, { r, over } = {}) {
-  if (!from || !to || from.readonly || to.readonly) return null;
+  if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;
   const a = from.get(fi);
   if (!a) return null;
 
@@ -115,12 +116,12 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
   if (!b) return plan('slot', () => { takeOut(from, fi, a); to.set(ti, a); });
 
   // 交換：換下來的 b 放回 a 原本的位置（格子欄位找得到空位也行）
-  if (from.grid) {
+  if (from.grid && !from.takeOnly) {
     const g = from.grid;
     const spot = [false, true].map((rr) => (g.fits(b, a.x, a.y, rr, a) ? { x: a.x, y: a.y, r: rr } : null)).find(Boolean)
       || g.findSpot(b, a);
     if (spot) return plan('swap', () => { g.remove(a); to.set(ti, a); g.place(b, spot.x, spot.y, spot.r); });
-  } else if (from.accepts(b, fi)) {
+  } else if (!from.grid && from.accepts(b, fi)) {
     return plan('swap', () => { to.set(ti, a); from.set(fi, b); });
   }
   const fb = to.swapFallback || from.swapFallback;

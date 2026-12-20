@@ -16,6 +16,7 @@ import { FACTIONS, FACTION_IDS } from './factions.js';
 import { Effects } from './effects.js';
 import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
+import { QuestTracker } from './quests.js';
 import { makeWeaponMesh } from './models.js';
 import { poseChibiFeet, setChibiPack } from './chibi.js';
 import { RUNES } from '../data/runes.js';
@@ -91,7 +92,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt, bossTest = null }) {
+  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -230,6 +231,8 @@ export class Raid {
     this.updateCamera(1);
     this.updateVisibility();
     this.vision.update(this.player.pos, 1 / 60, this.player.sight);
+    // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
+    this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id) : null;
 
     ui.bind(this);
     ui.message(bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
@@ -347,6 +350,7 @@ export class Raid {
     for (const e of this.enemies) e.update(dt);
     this.updateSpells(dt);
     this.updateInteraction(dt, input);
+    this.quests?.update(dt, input);
     this.updateExtraction(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss.dead && this.player.alive) this.finish('bossDown');
@@ -1043,6 +1047,8 @@ export class Raid {
   applyDamage(t, dmg, attacker, o = {}) {
     const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false } : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
     this.lastHit = r;
+    // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
+    if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
     t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen });
     if (r.broke) this.onArmorBroke(t, r.piece);
     return r;
@@ -1141,7 +1147,10 @@ export class Raid {
   onEnemyKilled(e, killer = null) {
     e.die();
     const byPlayer = killer === this.player;
-    if (byPlayer) this.kills++;
+    if (byPlayer) {
+      this.kills++;
+      this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
+    }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
     // Boss 沒有背包，但口袋比較大：掉落表多骰幾次
     const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
@@ -1603,6 +1612,7 @@ export class Raid {
       endValue: p.carriedValue(),
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
+      quests: this.quests?.result(outcome) ?? null,
     });
   }
 
