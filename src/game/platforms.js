@@ -90,8 +90,14 @@ export function buildPlatformMeshes(scene, decks) {
       const w = x1 - x0, d = z1 - z0;
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       add(w, deck.thickness, d, cx, deck.height - deck.thickness / 2, cz, wood);
-      // 每一條縫線貼在木板上，視角拉近時可以看清橋面的方向。
-      for (let x = x0 + 0.5; x < x1; x += 0.5) add(0.026, 0.015, d, x, deck.height + 0.008, cz, rail);
+      // 板縫是表面標記，抬離板面並只接收陰影。
+      for (let x = x0 + 0.5; x < x1; x += 0.5) {
+        const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.026, d), rail);
+        seam.rotation.x = -Math.PI / 2;
+        seam.position.set(x, deck.height + 0.012, cz);
+        seam.receiveShadow = true;
+        group.add(seam);
+      }
       for (const [edge, x, z, length, across] of [
         ['west', x0 + 0.08, cz, d, false], ['east', x1 - 0.08, cz, d, false],
         ['north', cx, z0 + 0.08, w, true], ['south', cx, z1 - 0.08, w, true],

@@ -93,9 +93,16 @@ export class World {
     if (!this.inBounds(cx, cz)) return 0;
     return surfaceLevel(this.map, cz * this.W + cx, x / CELL - cx, z / CELL - cz) * LEVEL_H;
   }
+  deckAt(x, z, y) {
+    return this.decks.find((d) => atDeckHeight(d, y) && deckContains(d, x, z));
+  }
+
+  isUnderDeck(pos, deck, margin = 0) {
+    return pos.y + 1 < deck.height - deck.thickness && deckContains(deck, pos.x, pos.z, margin);
+  }
+
   walkHeightAt(x, z, y) {
-    const deck = this.decks.find((d) => atDeckHeight(d, y) && deckContains(d, x, z));
-    return deck ? deck.height : this.heightAt(x, z);
+    return this.deckAt(x, z, y)?.height ?? this.heightAt(x, z);
   }
 
   deckShotDist(x, y, z, dx, dy, dz, limit) {
@@ -111,7 +118,7 @@ export class World {
 
   updatePlatformCutaway(pos) {
     for (const mesh of this.deckMeshes) {
-      const faded = pos.y + 1 < mesh.deck.height - mesh.deck.thickness && deckContains(mesh.deck, pos.x, pos.z, 1.5);
+      const faded = this.isUnderDeck(pos, mesh.deck, 1.5);
       if (mesh.faded === faded) continue;
       mesh.faded = faded;
       for (const material of mesh.materials) {
@@ -404,8 +411,12 @@ export class World {
   }
 
   hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
-    const dx = bx - ax, dz = bz - az;
     if (this.decks.length && this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz })) return false;
+    return this.hasTerrainLOS(ax, az, bx, bz, ha);
+  }
+
+  hasTerrainLOS(ax, az, bx, bz, ha) {
+    const dx = bx - ax, dz = bz - az;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return true;
     return this.rayDist(ax, az, dx / d, dz / d, d, ha) >= d - 1e-3;

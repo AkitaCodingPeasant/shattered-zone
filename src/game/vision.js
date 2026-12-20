@@ -25,11 +25,6 @@ const clipShared = {
   tVisClip: { value: null },
   clipMapSize: { value: new THREE.Vector2(1, 1) },
 };
-const platformSight = {
-  sightEye: { value: new THREE.Vector3() },
-  slabMin: { value: [] },
-  slabMax: { value: [] },
-};
 const PLATFORM_SIGHT = /* glsl */ `
 #if SIGHT_SLABS > 0
 uniform vec3 sightEye;
@@ -44,6 +39,9 @@ bool blockedBySlab(vec3 point) {
   vec3 safeDelta = (step(vec3(0.0), delta) * 2.0 - 1.0) * max(abs(delta), vec3(0.00001));
   vec3 inv = 1.0 / safeDelta;
   for (int i = 0; i < SIGHT_SLABS; i++) {
+    // 從深度圖還原的橋面可能略低於實際表面。同側觀看時避免樓板擋住自己。
+    if (sightEye.y >= slabMax[i].y && point.y >= slabMax[i].y - 0.015) continue;
+    if (sightEye.y <= slabMin[i].y && point.y <= slabMin[i].y + 0.015) continue;
     vec3 lo = (slabMin[i] - sightEye) * inv;
     vec3 hi = (slabMax[i] - sightEye) * inv;
     vec3 enter = min(lo, hi), exit = max(lo, hi);
@@ -59,22 +57,20 @@ const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
 uniform float clipOn;
-varying vec3 vClipW;
-${PLATFORM_SIGHT}
+varying vec2 vClipW;
 `;
-// 用世界座標查可視圖與樓板，看不到的部位直接不畫。
+// 整個模型沿 XZ 視野邊界垂直裁切。樓板遮擋由角色腳下的位置統一判定。
 const CLIP_TEST = /* glsl */ `
-  if (blockedBySlab(vClipW) || (clipOn > 0.5 && texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5)) discard;
+  if (clipOn > 0.5 && texture2D(tVisClip, vClipW / clipMapSize).r < 0.5) discard;
 `;
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
 function injectClip(mat, uniforms) {
-  mat.defines = { ...mat.defines, SIGHT_SLABS: platformSight.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, clipShared, platformSight, uniforms);
-    shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
+    Object.assign(shader.uniforms, clipShared, uniforms);
+    shader.vertexShader = 'varying vec2 vClipW;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xz;',
     );
     shader.fragmentShader = CLIP_HEAD + shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
   };
@@ -149,8 +145,7 @@ export class Vision {
     this.mapW = world.W * CELL;
     this.mapH = world.H * CELL;
     const slabs = world.decks.flatMap((deck) => deck.slabs);
-    platformSight.slabMin.value = slabs.map((slab) => slab.min);
-    platformSight.slabMax.value = slabs.map((slab) => slab.max);
+    this.sightEye = new THREE.Vector3();
 
     // ---- 可視圖 ----
     this.visRT = new THREE.WebGLRenderTarget(VIS_RES, Math.round((VIS_RES * this.mapH) / this.mapW), {
@@ -213,7 +208,7 @@ export class Vision {
     });
     // 輪廓也要裁切：不然牆後面看不到的那一半會被描出完整身形
     this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 1 } });
-    this.outlineFullMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 0 } });
+    this.outlineFullMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     clipShared.tVisClip.value = this.visRT.texture;
     clipShared.clipMapSize.value.set(this.mapW, this.mapH);
     this.resize();
@@ -221,7 +216,9 @@ export class Vision {
     // ---- 合成 ----
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: {
-        ...platformSight,
+        sightEye: { value: this.sightEye },
+        slabMin: { value: slabs.map((slab) => slab.min) },
+        slabMax: { value: slabs.map((slab) => slab.max) },
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -276,7 +273,11 @@ export class Vision {
                 + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
-            if (blockedBySlab(wp)) vis = 0.0;
+            if (blockedBySlab(wp)) {
+              // 已通過腳下樓板判定的敵人沿用垂直遮罩，避免又被樓板陰影橫切。
+              float enemy = outlineOn > 0.5 ? texture2D(tEnemyDepth, vUv).x : 1.0;
+              if (enemy >= 1.0 || abs(linearZ(enemy) - linearZ(depth)) > 0.02) vis = 0.0;
+            }
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -411,7 +412,7 @@ export class Vision {
 
   /** sight：{ base, far, yaw, cone }（見 Player.sight） */
   update(origin, dt = 1 / 60, sight = null) {
-    platformSight.sightEye.value.set(origin.x, origin.y + 1, origin.z);
+    this.sightEye.set(origin.x, origin.y + 1, origin.z);
     this.maskTime += dt;
     this.maskElapsed += dt;
     if (!this.firstUpdate && this.maskTime + 1e-6 < MASK_INTERVAL) return;

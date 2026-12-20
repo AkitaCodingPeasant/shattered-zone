@@ -46,8 +46,6 @@ const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（�
 const SHADOW_INTERVAL = 1 / 30;
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
-const SEEN_BODY_HEIGHTS = [1, 0.45, 1.45];
-const SEEN_CHEST_HEIGHT = [1];
 // 隨機敵人的出現權重（固定點位另外指定）
 const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
@@ -65,6 +63,8 @@ for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
 const CRIT_MUL = 2;       // 爆擊傷害倍率（玩家遠程）
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
+const BRIDGE_HEAD_HEIGHT = 1.2;
+const BRIDGE_HEAD_RADIUS = 0.31;
 const CRIT_COLOR = 0xffd34d;
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
@@ -457,6 +457,11 @@ export class Raid {
       _aimBest.copy(_aimHit);
     }
     this.aimTarget = best;
+    if (best && this.needsBridgeHeadshot(p.pos, best)) {
+      _aimHigh.copy(best.mesh.position);
+      _aimHigh.y += BRIDGE_HEAD_HEIGHT * best.mesh.scale.y;
+      if (ray.distanceSqToPoint(_aimHigh) > BRIDGE_HEAD_RADIUS ** 2) this.aimTarget = null;
+    }
     if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
   }
 
@@ -502,16 +507,22 @@ export class Raid {
    * 身體本身由可視圖裁切，只畫出視野內的部分（見 makeVisClip）。
    */
   updateVisibility() {
-    const p = this.player;
-    this.world.updatePlatformCutaway(p.pos);
+    const p = this.player, w = this.world;
+    w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
-      const floorHidden = this.world.floorBlocks(p.pos, e.pos);
-      if (e.dead) { e.mesh.visible = !floorHidden; continue; }
+      const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
+      const underDeck = deck && w.isUnderDeck(p.pos, deck);
+      if (e.dead) {
+        e.mesh.visible = deck ? !underDeck : !w.floorBlocks(p.pos, e.pos);
+        continue;
+      }
+      const footCell = deck ? w.cellCenter(...w.toCell(e.pos.x, e.pos.z), deck.height) : e.pos;
+      const floorHidden = underDeck || w.floorBlocks(p.pos, footCell);
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       // 玩家死亡後、探知範圍內：整隻顯示，不裁切
       const revealed = !p.alive || (this.revealT > 0 && d < this.revealR);
       e.clip.set(!revealed);
-      e.mesh.visible = (revealed && !floorHidden) || this.partlySeen(e);
+      e.mesh.visible = !floorHidden && (revealed || this.partlySeen(e));
     }
   }
 
@@ -521,7 +532,6 @@ export class Raid {
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const d = Math.hypot(dx, dz);
     const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
-    const heights = w.decks.length ? SEEN_BODY_HEIGHTS : SEEN_CHEST_HEIGHT;
     for (const o of SEEN_OFFSETS) {
       const x = e.pos.x + nx * o, z = e.pos.z + nz * o;
       const ax = x - p.pos.x, az = z - p.pos.z;
@@ -530,10 +540,8 @@ export class Raid {
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
       if (dd >= range) continue;
       // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
-      if (o !== 0 && !w.hasLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
-      for (const height of heights) {
-        if (w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, e.pos.y + height - 1)) return true;
-      }
+      if (o !== 0 && !w.hasTerrainLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
+      if (w.hasTerrainLOS(p.pos.x, p.pos.z, x, z, p.pos.y)) return true;
     }
     return false;
   }
@@ -552,7 +560,7 @@ export class Raid {
     return this.mercenaries.some((m) => m.alive && m.pos.distanceToSquared(pos) <= r2);
   }
 
-  /** 子彈的上下斜率：從槍口飛向瞄準點的高度（aimY）。只影響彈道外觀，命中判定在水平面上 */
+  /** 子彈的上下斜率：從槍口飛向瞄準點的高度（aimY）。 */
   slopeTo(origin, aimX, aimY, aimZ) {
     const d = Math.max(1.5, Math.hypot(aimX - origin.x, aimZ - origin.z));
     return Math.max(-1.5, Math.min(1.5, (aimY - origin.y) / d));
@@ -562,6 +570,25 @@ export class Raid {
     if (shooter === this.player) return this.aimPoint;
     const t = shooter.target || shooter;
     return _v2.set(t.pos.x, t.pos.y + 1, t.pos.z);
+  }
+
+  needsBridgeHeadshot(from, target) {
+    const { x, y, z } = target.pos;
+    return from.y < y && this.world.bigGap(from.y, y) && !!this.world.deckAt(x, z, y);
+  }
+
+  /** 有樓板時也比對彈道高度，避免同一個平面位置上不同樓層的人互相擋彈。 */
+  rangedHitDist(origin, dx, dz, slope, target) {
+    const t = target.pos;
+    const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, 0.5);
+    if (near == null || !this.world.decks.length) return near;
+    const bottom = t.y + 0.08, top = t.y + 1.65 * target.mesh.scale.y;
+    if (Math.abs(slope) < 1e-5) return origin.y >= bottom && origin.y <= top ? near : null;
+    const yEnter = (bottom - origin.y) / slope, yExit = (top - origin.y) / slope;
+    const center = (t.x - origin.x) * dx + (t.z - origin.z) * dz;
+    const entry = Math.max(0, near, Math.min(yEnter, yExit));
+    const exit = Math.min(2 * center - near, Math.max(yEnter, yExit));
+    return entry <= exit ? entry : null;
   }
 
   /**
@@ -587,7 +614,7 @@ export class Raid {
       let hit = null, behind = null, behindD = Infinity;
       for (const t of targets) {
         if (t.invuln) continue; // 翻滾無敵：子彈穿過
-        const d = rayCircle(origin.x, origin.z, dx, dz, t.pos.x, t.pos.z, 0.5);
+        const d = this.rangedHitDist(origin, dx, dz, slope, t);
         if (d == null || d >= best) continue;
         // 爆擊目標、烙印目標可以隔著掩體打到
         if (d > coverD && t !== pierceT && !(isPlayer && t.brandT > 0)) {
@@ -603,11 +630,13 @@ export class Raid {
         if (behind && isPlayer) anyCover = true;
       }
       const hitWall = !hit && best < def.range;
-      const end = new THREE.Vector3(origin.x + dx * best, hit ? hit.pos.y + 1 : origin.y + slope * best, origin.z + dz * best);
+      const endY = hit && !this.world.decks.length ? hit.pos.y + 1 : origin.y + slope * best;
+      const end = new THREE.Vector3(origin.x + dx * best, endY, origin.z + dz * best);
       this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
       if (hit) {
-        const crit = (!!critTarget && hit === critTarget) || (isPlayer && hit.brandT > 0);
-        const o = { crit, pierce: isPlayer && crit, kind: 'ranged', pen: def.pen ?? 0 };
+        const aimedCrit = hit === critTarget;
+        const crit = aimedCrit || (isPlayer && hit.brandT > 0);
+        const o = { crit, aimedCrit, pierce: isPlayer && crit, kind: 'ranged', pen: def.pen ?? 0 };
         if (this.hitTarget(hit, def.damage * dmgMul * (crit ? CRIT_MUL : 1), shooter, shooter.pos, o)) {
           this.effects.impact(end, this.hitColor(crit));
           anyHit = true;
@@ -671,7 +700,7 @@ export class Raid {
       let best = stopD, hit = null;
       for (const t of this.targetsFor(p.shooter, p.from)) {
         if (t.invuln) continue;
-        const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
+        const d = this.rangedHitDist(p, p.dx, p.dz, p.slope, t);
         if (d == null || d >= best) continue;
         if ((p.pastCover || d > coverD) && !(p.isPlayer && (t === p.crit || t.brandT > 0))) continue;
         best = d; hit = t;
@@ -679,10 +708,11 @@ export class Raid {
       if (pierce && coverD < best) p.pastCover = true;
       p.x += p.dx * best; p.z += p.dz * best; p.dist += best;
       p.y += p.slope * best;
-      p.mesh.position.set(p.x, hit ? hit.pos.y + 1 : p.y, p.z);
+      p.mesh.position.set(p.x, hit && !this.world.decks.length ? hit.pos.y + 1 : p.y, p.z);
       if (hit) {
-        const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        const o = { crit, pierce: p.isPlayer && crit, kind: 'ranged', pen: p.pen };
+        const aimedCrit = hit === p.crit;
+        const crit = aimedCrit || (p.isPlayer && hit.brandT > 0);
+        const o = { crit, aimedCrit, pierce: p.isPlayer && crit, kind: 'ranged', pen: p.pen };
         if (this.hitTarget(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, p.from, o)) {
           this.effects.impact(p.mesh.position, this.hitColor(crit));
           if (crit && p.isPlayer) this.onCrit();
@@ -702,7 +732,7 @@ export class Raid {
         if (coverD < wallD) {
           let behind = null, bd = p.range - p.dist;
           for (const t of this.targetsFor(p.shooter, p.from)) {
-            const d = rayCircle(p.x, p.z, p.dx, p.dz, t.pos.x, t.pos.z, 0.5);
+            const d = this.rangedHitDist(p, p.dx, p.dz, p.slope, t);
             if (d != null && d < bd) { behind = t; bd = d; }
           }
           if (behind) {
@@ -1100,7 +1130,8 @@ export class Raid {
       this.blockReason = 'floor';
       return false;
     }
-    const shield = o.pierce ? null : this.shieldOf(t, from);
+    const headOnly = attacker === this.player && o.kind === 'ranged' && !o.aimedCrit && this.needsBridgeHeadshot(from, t);
+    const shield = headOnly ? 'gap' : o.pierce ? null : this.shieldOf(t, from);
     if (shield && (attacker === this.player || shield === 'cover' || !ENEMY_GAP_DAMAGE)) {
       this.blockReason = shield;
       // 沒有傷害，但還是被攻擊了：記仇、反擊（例如黑商被玩家隔著掩體射）
