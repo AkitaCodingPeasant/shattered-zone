@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
-import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise } from '../data/armor.js';
+import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
@@ -126,7 +126,7 @@ export class Player {
       w.cancel();
       w.mag = 0;
       w.ammoId = next;
-      if (w.startReload()) raid.onPlayerReload();
+      if (w.startReload(armorReload(this.armor))) raid.onPlayerReload();
     } else {
       w.ammoId = next;
     }
@@ -430,10 +430,13 @@ export class Player {
   }
 
   // ---------- 刻印（Q）----------
-  /** 目前武器上的刻印定義（沒有回傳 null） */
+  /** 目前武器上的刻印定義（沒有回傳 null）：近戰武器刻印槽裡的，或武器內建的（焚風的弩） */
   get engrave() {
     const w = this.weapon;
-    const e = w && w.kind === 'melee' && w.item.mods && w.item.mods.engrave;
+    if (!w) return null;
+    const fixed = fixedEngraveOf(w.item.id);
+    if (fixed) return fixed;
+    const e = w.kind === 'melee' && w.item.mods && w.item.mods.engrave;
     return e ? engraveOf(e.id) : null;
   }
 
@@ -443,7 +446,7 @@ export class Player {
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
       const def = this.engrave;
       let why = null;
-      if (!w || w.kind !== 'melee') why = '只有近戰武器有刻印槽';
+      if (!w || (w.kind !== 'melee' && !def)) why = '只有近戰武器有刻印槽';
       else if (!def) why = '這把武器沒有刻印';
       else if (this.heal) why = '治療中不能施放刻印';
       else if (this.runes.mana < def.mana) why = '魔力不足';
@@ -482,6 +485,9 @@ export class Player {
       const heavy = w.def.combo[w.def.combo.length - 1];
       this.spell = { def, t: 0, fired: false, s: { ...heavy, windup: def.windup, recover: def.recover } };
       playWhoosh(0.3);
+    } else if (def === ENGRAVES.scout) {
+      raid.scout.fire(this, raid.aimPoint, def);
+      playTone(880, 0.08, 0.06, 'triangle');
     } else if (def === ENGRAVES.flow) {
       this.flow = { def, t: def.dur };
       playTone(660, 0.12, 0.08, 'sine');
@@ -624,7 +630,7 @@ export class Player {
       this.raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
       return;
     }
-    if (w.startReload()) {
+    if (w.startReload(armorReload(this.armor))) {
       this.raid.onPlayerReload();
       playTone(320, 0.06, 0.06);
     }

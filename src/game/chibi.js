@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './models.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
+import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { ARMOR } from '../data/armor.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
@@ -461,6 +462,7 @@ const BODY_LOOKS = {
     },
   },
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、特西桑特的板甲
+  ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
 };
 // 頭盔：座標相對頭的中心
 const HEAD_LOOKS = {
@@ -499,7 +501,11 @@ const HEAD_LOOKS = {
     part(torus(0.306, 0.024, 8, 26), mat('hSilver', 0xe2e6ee, { r: 0.25, m: 0.8 }), 0, HEAD_Y + 0.09, 0, Math.PI / 2),
     part(geo('gem', () => new THREE.OctahedronGeometry(0.055)), mat('hGem', 0x6fb0ff, { r: 0.2, m: 0.3, e: 0x2050a0 }), 0, HEAD_Y + 0.1, 0.305),
   ],
+  // 焚風的面具、焚風小隊面具
+  ...Object.fromEntries(Object.entries(WINDPASS_HEAD_LOOKS).map(([k, build]) => [k, () => build(HEAD_Y)])),
 };
+/** 遮住整張臉的頭部外觀（戴上時藏起眼睛） */
+const FACE_COVER = new Set(['leonMask', 'flameMask']);
 
 /** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
 /** 背包掛在身上的位置 [世界高度, 往後的 z]：腰包掛在後腰 */
@@ -556,6 +562,7 @@ export function setChibiArmor(char, armor) {
     if (o.userData.hat) o.visible = !helmet;
   });
   u.hairMesh.visible = !helmet || headDef.look === 'circlet';
+  for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, HEAD_Y + y, z);

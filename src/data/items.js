@@ -12,7 +12,7 @@ export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mo
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
- * 稀有度 1～5：之後所有物品都依這個分級（目前只有武器有 rarity 欄位；彈藥依穿甲等級）。
+ * 稀有度 1～5：之後所有物品都依這個分級（武器與部分盔甲有 rarity 欄位；彈藥依穿甲等級）。
  * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人不賣 5 級（見 traders.js）
  */
 export const RARITY = [
@@ -84,6 +84,16 @@ export const ITEMS = {
   josh_repeater: {
     name: '賈許的連弩', cat: 'weapon', value: 7000, stack: 1, rarity: 5, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
+  },
+  // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠，準心固定是黃銅望遠瞄具（沒有瞄具槽）
+  hunter_musket: {
+    name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'hunter',
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.004, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 6, reticle: 'scope' },
+  },
+  // Boss 遺物：焚風的弩。重弩數值，內建探測箭（Q，見 runes.js 的 ENGRAVES.scout，拆不下來）
+  leon_crossbow: {
+    name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'leon', fixedEngrave: 'scout',
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, recoilH: 0.012, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
@@ -173,7 +183,8 @@ export const ITEMS = {
 const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
-  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
+  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
+  hunter_musket: [4, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
@@ -199,7 +210,7 @@ for (const d of Object.values(ITEMS)) {
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, mod: k };
 // ---------- 盔甲（依 armor.js）----------
-for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss };
+for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss, rarity: a.rarity, noShop: a.noShop };
 
 // ---------- 尺寸 ----------
 for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
@@ -211,9 +222,9 @@ export const itemSize = (it, r = it.r) => {
 /** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
 export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
 
-/** 所有武器（變體排在各自的底版後面） */
+/** 所有武器（變體、有底版的 Boss 武器排在各自的底版後面） */
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon && !ITEMS[id].base)
-  .flatMap((id) => [id, ...Object.keys(WEAPON_VARIANTS).filter((v) => WEAPON_VARIANTS[v].base === id)]);
+  .flatMap((id) => [id, ...Object.keys(ITEMS).filter((v) => ITEMS[v].weapon && ITEMS[v].base === id)]);
 export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
 export const AMMO_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].ammo);
 export const ARMOR_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].armor);
@@ -257,6 +268,8 @@ export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engr
 export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);
 /** 物品對應的刻印定義（不是刻印銀片回傳 null） */
 export const engraveOf = (id) => (ITEMS[id] && ITEMS[id].engrave ? ENGRAVES[ITEMS[id].engrave] : null);
+/** 武器內建、拆不下來的刻印（焚風的弩的探測箭）；沒有回傳 null */
+export const fixedEngraveOf = (weaponId) => (ITEMS[weaponId]?.fixedEngrave ? ENGRAVES[ITEMS[weaponId].fixedEngrave] : null);
 /** 刻印 engId 能不能刻在武器 weaponId 上 */
 export const engraveFits = (engId, weaponId) => {
   const e = engraveOf(engId);
@@ -308,8 +321,9 @@ export function makeItem(id, qty = 1) {
 }
 
 /**
- * Boss 遺物：每個 Boss 兩件專屬裝備。
- * 打倒時 50% 掉其中一件（隨機），50% 兩件都掉。
+ * Boss 遺物：每個 Boss 的專屬裝備。
+ * 掉幾件由 BOSS_DROP_COUNTS 一次骰定（[件數, 機率]，不是每件獨立），再從清單隨機挑那麼多件。
+ * 沒列的 Boss：50% 一件、50% 全部（兩件）。
  */
 export const BOSS_NAMES = {
   josh: '賞金獵人賈許', ironFist: '鐵拳特西桑特', hunter: '狙擊手杭特', leon: '焚風里昂',
@@ -317,13 +331,32 @@ export const BOSS_NAMES = {
 export const BOSS_DROPS = {
   josh: ['josh_repeater', 'josh_cloak'],
   ironFist: ['ironfist_plate', 'rune_charge'],
+  hunter: ['hunter_musket', 'hunter_coat'],
+  leon: ['leon_crossbow', 'leon_cloak', 'leon_mask'],
+};
+export const BOSS_DROP_COUNTS = {
+  leon: [[1, 0.5], [2, 0.25], [3, 0.25]],
 };
 export function rollBossDrops(bossId) {
   const ids = BOSS_DROPS[bossId];
   if (!ids) return [];
-  const picked = Math.random() < 0.5 ? [ids[Math.floor(Math.random() * ids.length)]] : ids;
-  return picked.map((id) => makeItem(id));
+  const counts = BOSS_DROP_COUNTS[bossId] ?? [[1, 0.5], [ids.length, 0.5]];
+  let r = Math.random(), n = counts[counts.length - 1][0];
+  for (const [k, p] of counts) { if ((r -= p) < 0) { n = k; break; } }
+  const pool = [...ids];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n).map((id) => makeItem(id));
 }
+
+/**
+ * 小兵的專屬掉落（依敵人 typeId）：chance 機率掉一件 id；每場戰局連續 pity - 1 隻沒掉，下一隻必掉。
+ */
+export const SQUAD_DROPS = {
+  flameteam: { id: 'flame_mask', chance: 0.25, pity: 4 },
+};
 
 /**
  * 敵人背的背包（依掉落表 LOOT 的 id）：[背包, 機率]，依序判定、只背一個。

@@ -74,7 +74,7 @@ const STOCK = new Map();
 export function traderStock(traderId) {
   if (STOCK.has(traderId)) return STOCK.get(traderId);
   const t = TRADER[traderId];
-  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && !ITEMS[id].quest && rarityOf(ITEMS[id]) !== 5 && homeTrader(id) === traderId);
+  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && !ITEMS[id].noShop && !ITEMS[id].quest && rarityOf(ITEMS[id]) !== 5 && homeTrader(id) === traderId);
   const groups = t.groups.map(([title, test]) => ({
     title,
     items: ids.filter((id) => test(ITEMS[id])).sort((a, b) => ITEMS[a].value - ITEMS[b].value).map((id) => {

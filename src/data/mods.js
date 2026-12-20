@@ -35,6 +35,7 @@ export const WEAPON_SLOTS = {
   dagger: ['engrave', 'blade'],
   handxbow: ['limb'],
   sawnoff: ['lock'], // 短管雙管槍是短武器，只留槍機槽
+  hunter_musket: ['barrel', 'lock', 'stock'], // 準心固定黃銅望遠，沒有瞄具槽
 };
 
 const LOCK_GUNS = ['musket', 'doublebarrel', 'flintpistol']; // 有槍機槽的火器（喇叭槍沒有）

@@ -5,7 +5,7 @@ import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
@@ -24,11 +24,12 @@ import { Effects } from './effects.js';
 import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
+import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { makeWeaponMesh } from './models.js';
 import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
-import { armorHit, ARMOR, armorFits, armorIndex } from '../data/armor.js';
+import { armorHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
 
 // reveal：搜索時揭示每件物品所需的秒數；grid：容器格子的寬、高（放不下時往下長）
 const CONTAINER_INFO = {
@@ -287,6 +288,8 @@ export class Raid {
     this.walls = [];     // 石壁
     this.revealT = 0;    // 探知剩餘秒數
     this.revealR = 0;
+    this.scout = new ScoutField(this); // 探測箭的探測區（焚風的弩）
+    this.squadDropMisses = {};         // 小兵專屬掉落的保底計數（SQUAD_DROPS）
     this.makeSpellMeshes();
 
     // ---- 瞄準 ----
@@ -547,6 +550,7 @@ export class Raid {
    */
   updateVisibility() {
     const p = this.player, w = this.world;
+    const afterimage = armorAfterimage(p.armor); // 殘影：看不到之後繼續顯示幾秒（焚風的披風、面具）
     w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
@@ -562,11 +566,17 @@ export class Raid {
         continue;
       }
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-      // 玩家死亡後、探知範圍內：整隻顯示，不裁切
-      const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR)) &&
+      const seen = this.partlySeen(e, footY);
+      if (seen) e.seenAt = this.elapsed;
+      // 感知到但看不到的敵人（探測箭的探測區內、殘影時間內）：整隻顯示並描紅光
+      const sensed = p.alive && (this.scout.covers(e.pos) ||
+        (afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
+      // 玩家死亡後、探知範圍內、感知到：整隻顯示，不裁切
+      const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR) || sensed) &&
         !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY));
       e.clip.set(!revealed);
-      e.mesh.visible = revealed || this.partlySeen(e, footY);
+      e.clip.xray(revealed && sensed && !seen);
+      e.mesh.visible = revealed || seen;
     }
   }
 
@@ -1212,6 +1222,7 @@ export class Raid {
   /** 每幀：探知、烙印、石壁的時間 */
   updateSpells(dt) {
     this.revealT = Math.max(0, this.revealT - dt);
+    this.scout.update(dt);
     for (const e of this.enemies) {
       if (!(e.brandT > 0)) continue;
       e.brandT -= dt;
@@ -1392,20 +1403,32 @@ export class Raid {
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
     if (e.isBoss && BOSS_DROPS[e.typeId]) {
-      // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留
+      // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留，掉了遺物頭部（焚風的面具）就戴面具、頭盔收進口袋
       armor[0] = null;
       for (const it of rollBossDrops(e.typeId)) {
         if (ITEMS[it.id].weapon && heldSlot != null) weapons[heldSlot] = it;
         else if (armorFits(it.id, 0)) armor[0] = it;
-        else items.unshift(it);
+        else if (armorFits(it.id, 1)) {
+          if (armor[1]) items.unshift(armor[1]);
+          armor[1] = it;
+        } else items.unshift(it);
       }
-      for (const part of e.mesh.userData.bossArmorParts) part.removeFromParent();
+      for (const part of e.mesh.userData.bossArmorParts ?? []) part.removeFromParent();
       this.refreshBodyArmor(e.mesh, armor);
       setChibiWeapon(e.mesh, weapons[heldSlot]?.id ?? null);
       poseChibi(e.mesh, {});
       darkenChibi(e.mesh);
     } else if (heldSlot != null) {
       weapons[heldSlot] = e.weapon.item;
+    }
+    // 小兵的專屬掉落（焚風小隊面具）：機率掉落，連續沒掉到保底次數必掉
+    const squadDrop = SQUAD_DROPS[e.typeId];
+    if (squadDrop) {
+      const misses = this.squadDropMisses[e.typeId] ?? 0;
+      if (misses >= squadDrop.pity - 1 || Math.random() < squadDrop.chance) {
+        items.unshift(makeItem(squadDrop.id));
+        this.squadDropMisses[e.typeId] = 0;
+      } else this.squadDropMisses[e.typeId] = misses + 1;
     }
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;
@@ -2011,6 +2034,7 @@ export class Raid {
     this.ui.unbind();
     this.player.runes.dispose();
     this.vision.dispose();
+    this.scout.dispose();
     for (const e of [...this.enemies, ...this.extractedMercenaries]) e.clip.dispose();
     this.effects.dispose();
     this.soundCues.dispose();

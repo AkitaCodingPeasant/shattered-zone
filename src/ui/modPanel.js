@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
@@ -121,6 +121,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
     <div class="mp-stats">${statsHTML(item)}</div>
+    ${fixedEngraveOf(item.id) ? `<div class="mp-effects"><span class="up">內建「${fixedEngraveOf(item.id).name}」（Q，魔力 ${fixedEngraveOf(item.id).mana}，不可拆）：${fixedEngraveOf(item.id).desc}</span></div>` : ''}
     ${slots.length ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}
     ${selMod ? `<div class="mp-effects">${modEffects(selMod.id).length ? effects.map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.text}</span>`).join('') : ''}</div>` : ''}

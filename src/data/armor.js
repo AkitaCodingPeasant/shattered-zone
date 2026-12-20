@@ -16,6 +16,9 @@
  *  boss：Boss 遺物（只有 Boss 會掉，商店不賣），值是掉落它的 Boss id
  *  skillCd：位移技能冷卻倍率（高速衝刺改成耐力回復倍率的倒數）
  *  poise：被擊退距離與踉蹌時間的倍率
+ *  reload：換彈時間倍率（杭特的大衣）
+ *  afterimage：殘影秒數：敵人從看得到變成看不到後，繼續顯示這麼久（焚風的披風、面具；整套相加）
+ *  rarity：稀有度 1～5（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
  */
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
@@ -34,11 +37,16 @@ export const ARMOR = {
   // ---------- Boss 遺物 ----------
   josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, look: 'joshCloak', boss: 'josh' },
   ironfist_plate: { name: '特西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, look: 'ironPlate', boss: 'ironFist' },
+  leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 5, look: 'leonCloak', boss: 'leon' },
+  hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 5, look: 'hunterCoat', boss: 'hunter' },
   // ---------- 頭盔 ----------
   helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300,  look: 'cap' },
   helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, look: 'iron' },
   helm_great:    { name: '巨盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 80, move: 0.96, value: 3200, look: 'great', view: -6 },
   helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, look: 'circlet' },
+  // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
+  flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
+  leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 5, look: 'leonMask', boss: 'leon' },
 };
 
 // 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
@@ -95,6 +103,10 @@ export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDe
 export const armorSkillCd = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.skillCd ?? 1), 1);
 /** 被擊退、踉蹌的倍率（特西桑特的板甲） */
 export const armorPoise = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.poise ?? 1), 1);
+/** 換彈時間倍率（杭特的大衣） */
+export const armorReload = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reload ?? 1), 1);
+/** 殘影秒數（焚風的披風＋面具可疊加） */
+export const armorAfterimage = (armor) => (armor || []).reduce((s, it) => s + (armorDef(it)?.afterimage || 0), 0);
 
 /** 修理費用（修到目前的最大耐久）；不需要修回傳 0 */
 export function repairCost(item) {

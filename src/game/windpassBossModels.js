@@ -178,6 +178,24 @@ function squadMember() {
 }
 
 const outfits = { hunter, leon, flameteam: squadMember };
+
+// ---------- 給一般小人穿戴（焚風、杭特的掉落裝備） ----------
+let wearParts;
+const wearable = () => (wearParts ??= {
+  hunterCoat: hunter().body, leonCloak: leon().body, leonMask: leonMask(), flameMask: squadMember().head,
+});
+/** 胸甲外觀（格式同 chibi.js 的 BODY_LOOKS）：大衣、披風本身有扣帶與胸甲，不加陣營腰帶 */
+export const WINDPASS_BODY_LOOKS = {
+  hunterCoat: { glove: 'leather', waist: null, build: () => [wearable().hunterCoat.clone()] },
+  leonCloak: { glove: 'leather', waist: null, build: () => [wearable().leonCloak.clone()] },
+};
+/**
+ * 頭部外觀：headY 是頭的中心高度（面具的座標相對頭中心）。面具遮住整張臉（見 chibi.js 的 FACE_COVER）。
+ */
+export const WINDPASS_HEAD_LOOKS = {
+  leonMask: (headY) => { const m = wearable().leonMask.clone(); m.position.y = headY; return [m]; },
+  flameMask: (headY) => { const m = wearable().flameMask.clone(); m.position.y = headY; return [m]; },
+};
 const cachedOutfits = new Map();
 
 export function outfitWindpassBoss(char, id) {
@@ -190,5 +208,9 @@ export function outfitWindpassBoss(char, id) {
     for (const part of faceParts) part.visible = false;
     head.add(outfit.head.clone());
   }
-  inner.add(outfit.body.clone());
+  const body = outfit.body.clone();
+  inner.add(body);
+  // 死亡掉落換裝時要拆掉的原始外觀（raid.onEnemyKilled）
+  char.userData.bossArmorParts = [body];
+  if (outfit.head) char.userData.bossArmorParts.push(head.children[head.children.length - 1]);
 }

@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -53,6 +53,8 @@ export function describeItem(item) {
     meta = `${KIND_NAME[w.kind]}${w.mag ? ` ${item.mag ?? w.mag}/${w.mag}` : ''}`;
     lines.push(weaponStats(w, item));
     if (n) lines.push('配件：' + Object.values(item.mods).filter(Boolean).map((m) => ITEMS[m.id].name).join('、'));
+    const fixed = fixedEngraveOf(item.id);
+    if (fixed) lines.push(`內建「${fixed.name}」（Q 施放，魔力 ${fixed.mana}，不可拆）：${fixed.desc}`);
     if (n) meta += `<span class="modded">改${n}</span>`;
   } else if (rune) {
     meta = `魔力 ${rune.mana}`;
@@ -70,7 +72,9 @@ export function describeItem(item) {
     const res = [`抗射 ${a.ranged}`, a.slot === 'body' ? `抗刃 ${a.melee}` : null, `抗魔 ${Math.round(a.magic * 100)}%`].filter(Boolean).join('｜');
     const extra = [a.move !== 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view}m` : null,
       a.skillCd ? `位移技能冷卻 ×${a.skillCd}（高速衝刺：耐力回復 ×${r1(1 / a.skillCd)}）` : null,
-      a.poise ? `被擊退、踉蹌 ×${a.poise}` : null].filter(Boolean).join('｜');
+      a.poise ? `被擊退、踉蹌 ×${a.poise}` : null,
+      a.reload ? `換彈時間 ×${a.reload}` : null,
+      a.afterimage ? `殘影 ${a.afterimage} 秒：敵人離開視線後繼續顯示（可與其他殘影裝備疊加）` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);
     lines.push(res);
     if (extra) lines.push(extra);

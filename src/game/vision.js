@@ -11,10 +11,10 @@ const YAW_EPS = 0.02;       // 瞄準方向變化超過這麼多弧度才重算
 const WALL_FADE = 0.08;     // 牆格亮暗漸變時間常數（秒），吸收單幀的邊界抖動
 const WALL_BITE = 0.3;      // 射線多伸進牆內一點，讓牆的正面被照亮
 const DARKNESS = 0.28;      // 視野外變暗的程度（0 = 不變，1 = 全黑）
-// 可視圖只涵蓋玩家周圍 VIS_SPAN 公尺見方（約 7 公分一像素），視窗對齊整數像素移動。
+// 可視圖只涵蓋玩家周圍 VIS_SPAN 公尺見方（約 9 公分一像素），視窗對齊整數像素移動。
 // 以前整張地圖塞進 1024 像素（約 23 公分一像素），陰影邊緣稍微一動就有整排像素來回翻轉，看起來在抖。
 const VIS_RES = 2048;
-const VIS_SPAN = 144;       // 要涵蓋最遠的瞄準視野（60 公尺）再留一些
+const VIS_SPAN = 192;       // 要涵蓋最遠的瞄準視野（杭特的獵槍 90 公尺）再留一些
 const VIS_TEXEL = VIS_SPAN / VIS_RES;
 const VIS_BLUR = 0.2;       // 合成時邊緣柔化的取樣距離（公尺）
 const HORIZON_ANGLES = 720;
@@ -156,9 +156,11 @@ function injectClip(mat, clipShared, uniforms) {
   mat.defines = { ...mat.defines, SIGHT_SLABS: clipShared.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clipShared, uniforms);
-    shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
+    // 描邊那一輪（outlinePass）把 xray 角色的深度推到最遠：整隻都算「被擋住」，輪廓沿整個剪影描出
+    shader.vertexShader = 'varying vec3 vClipW;\nuniform float outlinePass, clipXray;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        + '\n  if (outlinePass > 0.5 && clipXray > 0.5) gl_Position.z = gl_Position.w * 0.9995;',
     );
     shader.fragmentShader = CLIP_HEAD + shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
   };
@@ -174,8 +176,8 @@ function injectClip(mat, clipShared, uniforms) {
  */
 export function makeVisClip(root, vision) {
   const shared = vision.clipUniforms;
-  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 } };
-  const { clipOn, clipFootY, clipOnDeck } = uniforms;
+  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 }, clipXray: { value: 0 } };
+  const { clipOn, clipFootY, clipOnDeck, clipXray } = uniforms;
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
   const meshes = new Map();
@@ -225,6 +227,8 @@ export function makeVisClip(root, vision) {
     get on() { return clipOn.value === 1; },
     set(on) { clipOn.value = on ? 1 : 0; },
     outline(on) { outlined = !!on; setLayers(); },
+    /** 感知到但看不到（探測箭、殘影）：整個剪影描紅光 */
+    xray(on) { clipXray.value = on ? 1 : 0; },
     dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); },
   };
 }
@@ -278,6 +282,7 @@ export class Vision {
       ...slabUniforms, ...horizonUniforms,
       tVisClip: { value: this.visRT.texture },
       visOrigin: { value: this.visOrigin },
+      outlinePass: { value: 0 },
     };
     this.visScene = new THREE.Scene();
     this.visScene.background = new THREE.Color(0x000000);
@@ -739,7 +744,9 @@ ${PLATFORM_SIGHT}
       camera.layers.set(OUTLINE_LAYER);
       r.setRenderTarget(this.outlineRT);
       r.clear();
+      this.clipUniforms.outlinePass.value = 1;
       r.render(scene, camera);
+      this.clipUniforms.outlinePass.value = 0;
       scene.background = bg; scene.overrideMaterial = mat;
       camera.layers.mask = mask;
     }

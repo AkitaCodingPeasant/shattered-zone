@@ -107,6 +107,15 @@ export const ENGRAVES = {
     dur: 6, speed: 1.35,
     heavyMul: 1.5, heavyRange: 1, heavyKnock: 1.5,
   },
+  // 焚風的弩內建（fixed：沒有對應的銀片，拆不下來也拿不到）
+  scout: {
+    name: '探測箭', weapons: ['leon_crossbow'], fixed: true,
+    desc: '朝準星射出一支探測箭，落點周圍 20 公尺成為探測區 5 秒：區內的敵人顯形並描紅光，走出區域就不再顯示。',
+    mana: 75,
+    radius: 20, dur: 5,
+    range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地
+    speed: 45,     // 公尺／秒
+  },
 };
 
 export const MANA = { max: 100, regen: 4 }; // 魔力上限、每秒自然回復
