@@ -14,6 +14,7 @@ import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { stepKnock, drawHeight } from '../core/util.js';
+import { FACTIONS } from './factions.js';
 
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
 const ROLL_AXIS = new THREE.Vector3();
@@ -31,6 +32,8 @@ const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 export class Player {
   constructor(raid, loadout, skillId) {
     this.raid = raid;
+    this.faction = 'mercenary';
+    this.squadId = 'player';
     this.pos = new THREE.Vector3();
     this.yaw = 0;
     this.hp = PLAYER.hp;
@@ -73,7 +76,7 @@ export class Player {
 
     this.recoilAnim = 0;     // 開火後座動畫 0～1
     this.castT = null;       // 施放符文的動畫進度 0～1
-    this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hair: 1 });
+    this.mesh = makeChibi({ tunic: FACTIONS.mercenary.color, faction: 'player', skin: 0, hair: 1 });
     this.refreshModel();
     setChibiArmor(this.mesh, this.armor);
     setChibiPack(this.mesh, this.backpack?.id);

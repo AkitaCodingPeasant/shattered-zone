@@ -315,6 +315,12 @@ function addGear(char, faction) {
         part(cyl(0.1, 0.1, 0.56, 10), mat('roll', 0xb39b6e, { r: 0.9 }), 0, Y(0.62), -0.4, 0, 0, Math.PI / 2));
       break;
     }
+    case 'mercenary': {
+      const black = mat('mercenaryBlack', 0x222225, { r: 0.9, side: D });
+      add(cape(black, 0.52),
+        part(lathe('mercenaryCollar', [[0.35, 0.74], [0.26, 0.88], [0.24, 0.94]]), black, 0, Y(0)));
+      break;
+    }
   }
 }
 

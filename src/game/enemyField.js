@@ -56,7 +56,7 @@ export class EnemyFieldActions {
 
   update(dt) {
     const e = this.enemy;
-    if (e.state !== 'patrol' || e.sees || e.threat) {
+    if (e.state !== 'patrol' || e.sees || e.threat || e.squad?.withdrawing) {
       this.stop();
       return false;
     }
@@ -91,7 +91,7 @@ export class EnemyFieldActions {
     e.face(e.yawTo(c.pos), dt, 5);
     e.raid.advanceContainerSearch(c, dt);
     if (!c.searched || this.searchT < c.reveal || e.raid.isLootPointerBusy(c)) return true;
-    if (c.body && e.faction === 'wanderer') this.upgrade(c);
+    if (c.body && (e.faction === 'wanderer' || e.f.upgrades)) this.upgrade(c);
     this.takeSupplies(c);
     this.checked.add(c);
     this.stop();
@@ -158,8 +158,8 @@ export class EnemyFieldActions {
     for (const c of e.raid.containers) {
       if (c.kind === 'pile' || this.checked.has(c)) continue;
       const distance = c.pos.distanceTo(e.pos);
-      if (distance > e.view) continue;
-      const body = e.faction === 'wanderer' ? c.body : null;
+      if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c))) continue;
+      const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
       const upgrade = body && (bestWeaponSlot(e, body) >= 0 ||
         body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i])));
       if (!upgrade && !hasSupplies(c)) continue;

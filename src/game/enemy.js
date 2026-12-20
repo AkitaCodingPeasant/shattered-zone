@@ -10,7 +10,7 @@ import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
-import { FACTIONS, factionOf } from './factions.js';
+import { FACTIONS, factionOf, sameCombatSide } from './factions.js';
 
 /**
  * 敵人種類
@@ -243,7 +243,7 @@ export class Enemy {
     if (!o || o === this || !o.alive) return false;
     if (this.grudge.has(o)) return true;
     const of = factionOf(o);
-    return of !== this.faction && !!this.f.attacks[of];
+    return !sameCombatSide(this, o) && !!this.f.attacks[of];
   }
 
   /** 拾荒者會躲 o：o 會攻擊自己（玩家一律算） */
@@ -284,7 +284,8 @@ export class Enemy {
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
-    if (this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > DORMANT_RANGE) return;
+    if (!this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > DORMANT_RANGE &&
+      !this.raid.nearbyMercenary(this.pos, this.view * 1.15)) return;
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;
     if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
@@ -410,7 +411,7 @@ export class Enemy {
 
   /** 被 attacker 打或逼到：記仇，之後會反擊 */
   provokedBy(attacker) {
-    if (!attacker || attacker === this || !attacker.alive || factionOf(attacker) === this.faction) return;
+    if (!attacker || attacker === this || !attacker.alive || sameCombatSide(this, attacker)) return;
     this.grudge.add(attacker);
   }
 
@@ -453,7 +454,7 @@ export class Enemy {
   /** 被 attacker 攻擊（有沒有造成傷害都算，例如被掩體擋下）：記仇、轉向、進入交戰 */
   onAttacked(attacker) {
     if (this.dead) return;
-    if (!attacker || !attacker.alive || factionOf(attacker) === this.faction) return;
+    if (!attacker || !attacker.alive || sameCombatSide(this, attacker)) return;
     this.field?.stop();
     // 原本不敵對的對象打過來：自己與附近同陣營一起記仇反擊
     if (!this.hostileTo(attacker)) this.raid.provoke(this, attacker);
@@ -567,17 +568,16 @@ export class Enemy {
     if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) this.aimT = 0;
   }
 
-  fire(muzzle = muzzleOf(this.pos, this.yaw)) {
+  fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
     let spread = w.fire() + (this.t.aimErr || 0);
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
-    const s = w.shot;
     this.recoilAnim = 1;
     // 爆擊：這一發打中目標就加倍傷害、看頭盔
     const crit = this.t.crit && Math.random() < this.t.crit ? this.target : null;
-    if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, s, this.t.dmgMul, crit);
+    if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, this.t.dmgMul, crit);
     else this.raid.fireProjectile(this, false, muzzle, this.yaw, spread, {
-      damage: s.damage * this.t.dmgMul, pen: s.pen, speed: s.speed, range: s.range, type: 'bolt', noise: s.noise, crit,
+      damage: shot.damage * this.t.dmgMul, pen: shot.pen, speed: shot.speed, range: shot.range, type: 'bolt', noise: shot.noise, crit,
     });
   }
 
@@ -719,7 +719,7 @@ export class Enemy {
     poseChibi(this.mesh, {
       time: this.raid.elapsed + this.animT0,
       moving: moving ? 1 : 0,
-      running: moving && this.running && !pose && !this.retreating,
+      running: moving && this.running && !pose && !this.aimingWhileMoving,
       aimK: this.aimAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,

@@ -5,10 +5,10 @@ import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy } from './enemy.js';
 
 const PROFILE = {
-  name: BOSSES.josh.name, hp: 205, speed: 6.5, run: 9.3,
+  name: BOSSES.josh.name, hp: 205, speed: 4.92, run: 7.08,
   fov: Math.PI * 0.82, view: 32, reaction: 0.23, armor: ['armor_studded'],
   weapon: BOSSES.josh.weaponId, skill: 'roll', loot: 'captain',
-  aimTime: 0.28, dmgMul: 1.75, autoReload: false,
+  aimTime: 0.28, dmgMul: 1, autoReload: false,
 };
 const PREFERRED = 16;
 const CLOSE = 6;
@@ -25,16 +25,24 @@ export class Josh extends Enemy {
     this.weapon.ammoId = 'bolt_ap';
     this.weapon.refresh();
     // 賈許的連射節奏只屬於這個戰鬥實例，掉落的連弩沿用物品數值。
-    this.weapon.def = { ...this.weapon.def, rpm: 200, burstGap: 0.048, cycle: 0.28 };
+    this.weapon.def = { ...this.weapon.def, rpm: 165, burstGap: 0.18, cycle: 0.32 };
     this.skill.cdTime = 1.45;
     this.route = null;
     this.cue = null;
     this.nextRouteAt = 0;
     this.returning = false;
     this.retreating = false;
+    this.burstShot = 0;
+    this.lastBurstTarget = null;
+    this.followUpUntil = 0;
   }
 
   makeModel() { return makeBossModel('josh'); }
+
+  get aimingWhileMoving() {
+    return this.retreating || (this.route?.kind === 'angle' &&
+      (this.aimT != null || this.weapon.burstLeft > 0 || this.recoilAnim > 0.15));
+  }
 
   enterCombat() {
     if (this.state !== 'combat') {
@@ -42,6 +50,7 @@ export class Josh extends Enemy {
       this.path = [];
       this.repathT = 0;
       this.route = null;
+      this.lastBurstTarget = null;
     }
     this.state = 'combat';
     this.returning = false;
@@ -161,6 +170,7 @@ export class Josh extends Enemy {
   doCombat(dt) {
     const target = this.target, w = this.weapon;
     if (!target) { this.disengage(); return; }
+    this.attackGap = Math.max(0, this.attackGap - dt);
     const visible = this.sees && this.raid.world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y);
     const heard = this.cue?.owner === target && this.cue.until > this.raid.elapsed;
     if (visible) this.lastKnown.copy(target.pos);
@@ -194,7 +204,14 @@ export class Josh extends Enemy {
     }
     if (this.route) {
       if (!this.followPath(dt, this.t.run)) {
-        if (visible) this.face(yaw, dt, 7);
+        if (this.route.kind === 'angle' && visible && w.mag > 0 &&
+          this.pos.distanceTo(threat) <= w.def.range && this.shotClear(this.pos, threat)) {
+          this.shootAt(dt, threat, opening);
+        } else {
+          this.aimT = null;
+          w.burstLeft = 0;
+          if (visible) this.face(yaw, dt, 7);
+        }
         return;
       }
       this.route = null;
@@ -206,7 +223,7 @@ export class Josh extends Enemy {
       return;
     }
 
-    if (!clear) {
+    if (!visible || !this.shotClear(this.pos, threat)) {
       this.aimT = null;
       w.burstLeft = 0;
       if (this.planRoute('angle', threat)) return;
@@ -216,7 +233,7 @@ export class Josh extends Enemy {
       return;
     }
 
-    if (distance > w.def.range) {
+    if (this.pos.distanceTo(threat) > w.def.range) {
       if (!this.planRoute('angle', threat)) this.chase(dt, threat, this.t.speed);
       return;
     }
@@ -250,7 +267,6 @@ export class Josh extends Enemy {
     const w = this.weapon;
     const yaw = this.yawTo(threat);
     this.face(yaw, dt, this.retreating ? 12 : this.aimT == null ? 7 : 4);
-    this.attackGap = Math.max(0, this.attackGap - dt);
     if (w.burstLeft > 0) {
       if (w.ready()) this.fireBurstShot(threat);
       return;
@@ -258,9 +274,11 @@ export class Josh extends Enemy {
     if (!w.ready() || (this.attackGap > 0 && !opening)) return;
     if (Math.abs(angleDiff(this.yaw, yaw)) > 0.23) return;
     this.aimT = (this.aimT ?? 0) + dt;
-    const aimTime = opening ? 0.12 : this.retreating ? 0.15 : this.t.aimTime;
+    const followUp = this.lastBurstTarget === this.target && this.raid.elapsed <= this.followUpUntil;
+    const aimTime = followUp ? 0.18 : opening ? 0.12 : this.retreating ? 0.15 : this.t.aimTime;
     if (this.aimT >= aimTime) {
       w.burstLeft = Math.min(w.mag, w.def.burst);
+      this.burstShot = 0;
       this.aimT = null;
       this.fireBurstShot(threat);
     }
@@ -271,9 +289,12 @@ export class Josh extends Enemy {
     const closeOrigin = this.retreating && this.pos.distanceTo(threat) < 1.1
       ? this.pos.clone().add(new THREE.Vector3(0, 1, 0))
       : undefined;
-    this.fire(closeOrigin);
+    this.burstShot++;
+    this.fire(closeOrigin, { ...this.weapon.shot, damage: 35, pen: this.burstShot === 3 ? 5 : 4 });
     if (this.weapon.burstLeft > 0) return;
-    this.attackGap = 0.31;
-    if (!this.retreating && this.weapon.mag > 0) this.planRoute('angle', threat);
+    this.attackGap = 0.34;
+    this.lastBurstTarget = this.target;
+    this.followUpUntil = this.raid.elapsed + 1.12;
+    if (!this.retreating && !this.route && this.weapon.mag > 0) this.planRoute('angle', threat);
   }
 }

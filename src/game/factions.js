@@ -15,21 +15,31 @@ export const FACTIONS = {
   },
   witch: {
     name: '獵巫者', color: 0x8c1c24, weight: 30,
-    attacks: { player: true, merchant: true, raider: true, wanderer: true },
+    attacks: { player: true, mercenary: true, merchant: true, raider: true, wanderer: true },
   },
   raider: {
     name: '劫掠民', color: 0x8a6232, weight: 35, loots: true,
-    attacks: { player: true, merchant: true, witch: true },
+    attacks: { player: true, mercenary: true, merchant: true, witch: true },
   },
   wanderer: {
     name: '拾荒者', color: 0x5f7350, weight: 15, flees: true, loots: true,
     attacks: {},
   },
+  mercenary: {
+    name: '傭兵', color: 0x29292b, loots: true, upgrades: true,
+    attacks: { witch: true, raider: true },
+  },
 };
 export const FACTION_IDS = Object.keys(FACTIONS);
 
-/** 玩家沒有 faction 欄位，當作 'player' */
 export const factionOf = (o) => o.faction ?? 'player';
+
+/** 傭兵只把同一支小隊當成自己人，其餘陣營仍按陣營判斷。 */
+export function sameCombatSide(a, b) {
+  const faction = factionOf(a);
+  if (faction !== factionOf(b)) return false;
+  return faction !== 'mercenary' || (a.squadId != null && a.squadId === b.squadId);
+}
 
 // ---------- 裝飾 ----------
 const CENTER_Y = 0.8;  // 與 models.js 的 inner 原點一致

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL, POCKETS } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
@@ -11,10 +11,11 @@ import { World } from './world.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { Enemy } from './enemy.js';
 import { EnemyFieldActions } from './enemyField.js';
+import { spawnMercenarySquads } from './mercenaries.js';
 import { setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
-import { FACTIONS, FACTION_IDS } from './factions.js';
+import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
 import { Effects } from './effects.js';
 import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
@@ -45,7 +46,7 @@ const SHADOW_INTERVAL = 1 / 30;
 const SEEN_OFFSETS = [0, -0.38, 0.38];
 // 隨機敵人的出現權重（固定點位另外指定）
 const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
-const FACTION_WEIGHTS = FACTION_IDS.map((id) => [id, FACTIONS[id].weight]);
+const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
@@ -146,7 +147,7 @@ export class Raid {
     const bossSite = bossTest?.site;
     const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
     // 撤離點離出生點 120 公尺以上
-    const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > 120);
+    const far = map.extracts.filter((e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > EXTRACT_MIN_TRAVEL);
     this.extracts = bossTest ? [] : shuffle(far).slice(0, 2).map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
@@ -202,6 +203,13 @@ export class Raid {
         }
       }
       boss.syncMesh(0, 0, 0);
+    }
+    this.mercenarySquads = bossTest ? [] : spawnMercenarySquads(this, map, spawn, bossSites, () => pickWeighted(ENEMY_WEIGHTS));
+    this.mercenaries = this.mercenarySquads.flatMap((squad) => squad.members);
+    this.extractedMercenaries = [];
+    for (const member of this.mercenaries) {
+      this.enemies.push(member);
+      scene.add(member.mesh);
     }
     // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
     for (const e of this.enemies) {
@@ -369,6 +377,7 @@ export class Raid {
 
     this.computeAim(input);
     this.player.update(dt, input);
+    for (const squad of this.mercenarySquads) squad.update(dt);
     for (const e of this.enemies) e.update(dt);
     this.updateSpells(dt);
     this.updateInteraction(dt, input);
@@ -498,14 +507,14 @@ export class Raid {
   // =========================================================
   //  戰鬥
   // =========================================================
-  /** attacker 的攻擊打得到誰：玩家打所有敵人；敵人打所有非同陣營的人（包含不相干的第三方） */
+  /** 攻擊能命中不同隊的傭兵及不同陣營，包含戰鬥範圍內的第三方。 */
   targetsFor(attacker) {
-    if (attacker === this.player) return this.enemies.filter((e) => !e.dead);
-    const out = this.player.alive ? [this.player] : [];
-    for (const e of this.enemies) {
-      if (!e.dead && e !== attacker && e.faction !== attacker.faction) out.push(e);
-    }
-    return out;
+    return this.actors.filter((other) => other.alive && other !== attacker && !sameCombatSide(attacker, other));
+  }
+
+  nearbyMercenary(pos, range) {
+    const r2 = range * range;
+    return this.mercenaries.some((m) => m.alive && m.pos.distanceToSquared(pos) <= r2);
   }
 
   /** 子彈的上下斜率：從槍口飛向瞄準點的高度（aimY）。只影響彈道外觀，命中判定在水平面上 */
@@ -1141,7 +1150,7 @@ export class Raid {
   /** 進入交戰時，附近巡邏中的同陣營過來支援 */
   alertNearby(src) {
     for (const e of this.enemies) {
-      if (e === src || e.dead || e.isBoss || e.faction !== src.faction || e.state !== 'patrol') continue;
+      if (e === src || e.dead || e.isBoss || !sameCombatSide(src, e) || e.state !== 'patrol') continue;
       if (e.pos.distanceTo(src.pos) < ALLY_RANGE * e.awarenessScale) e.enterSearch(src.lastKnown);
     }
   }
@@ -1149,8 +1158,8 @@ export class Raid {
   /** src 被原本不敵對的 attacker 攻擊：src 與附近同陣營都對 attacker 記仇 */
   provoke(src, attacker) {
     for (const e of this.enemies) {
-      if (e.dead || e.faction !== src.faction) continue;
-      if (e !== src && e.pos.distanceTo(src.pos) >= ALLY_RANGE) continue;
+      if (e.dead || !sameCombatSide(src, e)) continue;
+      if (!src.squad && e !== src && e.pos.distanceTo(src.pos) >= ALLY_RANGE) continue;
       e.provokedBy(attacker);
       if (e !== src && !e.isBoss && (e.state === 'patrol' || e.state === 'search' || e.state === 'flee')) e.enterSearch(attacker.pos);
     }
@@ -1175,6 +1184,7 @@ export class Raid {
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
+    killer?.squad?.onKill(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
     const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
@@ -1322,7 +1332,7 @@ export class Raid {
     const p = this.player;
     let zone = null;
     for (const ex of this.extracts) {
-      if (Math.hypot(ex.pos.x - p.pos.x, ex.pos.z - p.pos.z) < EXTRACT_RADIUS && Math.abs(ex.pos.y - p.pos.y) < 1.2) zone = ex;
+      if (this.inExtractZone(p.pos, ex)) zone = ex;
     }
     if (zone && p.alive) {
       if (!this.extractZone) playTone(440, 0.1, 0.08, 'sine');
@@ -1335,6 +1345,20 @@ export class Raid {
       this.extractT = 0;
     }
     this.extractZone = zone;
+  }
+
+  inExtractZone(pos, exit) {
+    return Math.hypot(exit.pos.x - pos.x, exit.pos.z - pos.z) < EXTRACT_RADIUS && Math.abs(exit.pos.y - pos.y) < 1.2;
+  }
+
+  withdrawMercenary(member) {
+    member.extracted = true;
+    member.mesh.visible = false;
+    member.clip.outline(false);
+    this.extractedMercenaries.push(member);
+    this.enemies = this.enemies.filter((e) => e !== member);
+    this.actors = this.actors.filter((e) => e !== member);
+    this.mercenaries = this.mercenaries.filter((e) => e !== member);
   }
 
   toggleInv() {
@@ -1793,7 +1817,7 @@ export class Raid {
     this.ui.unbind();
     this.player.runes.dispose();
     this.vision.dispose();
-    for (const e of this.enemies) e.clip.dispose();
+    for (const e of [...this.enemies, ...this.extractedMercenaries]) e.clip.dispose();
     this.effects.dispose();
     this.soundCues.dispose();
     this.sun.shadow.dispose();
