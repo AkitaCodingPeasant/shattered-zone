@@ -1,0 +1,73 @@
+# Boss 遺物、專屬掉落與裝備特殊效果
+
+給要新增或修改 Boss 掉落、Boss 遺物、帶特殊效果的盔甲或武器的人。數值以資料檔為準，這裡只講結構和流程；玩家向說明在 README。
+
+## 資料在哪裡
+
+| 內容 | 位置 |
+|---|---|
+| Boss 名稱、遺物清單、掉幾件 | `data/items.js`：`BOSS_NAMES`、`BOSS_DROPS`、`BOSS_DROP_COUNTS`、`rollBossDrops()` |
+| 小兵專屬掉落（含保底） | `data/items.js`：`SQUAD_DROPS` |
+| 遺物武器 | `data/items.js` 的 `ITEMS`（例：`josh_repeater`、`hunter_musket`、`leon_crossbow`） |
+| 遺物盔甲、面具 | `data/armor.js` 的 `ARMOR`（`items.js` 會自動產生對應物品） |
+| 武器內建刻印 | `data/runes.js` 的 `ENGRAVES`（`fixed: true`），武器上用 `fixedEngrave` 指過去 |
+| 武器外觀 | `game/bossGear.js` 的 `BOSS_WEAPON_LOOKS`（以**物品 id** 為鍵） |
+| 胸甲外觀 | `bossGear.js` 的 `BOSS_BODY_LOOKS`、`windpassBossModels.js` 的 `WINDPASS_BODY_LOOKS`，都併進 `chibi.js` 的 `BODY_LOOKS` |
+| 頭部外觀 | `windpassBossModels.js` 的 `WINDPASS_HEAD_LOOKS`，併進 `chibi.js` 的 `HEAD_LOOKS`；遮臉的列在 `chibi.js` 的 `FACE_COVER` |
+| 預覽 | `preview/characters.js` 的 `BOSS_GEAR_SETS` |
+
+## 物品欄位
+
+武器（`ITEMS[id]`）：
+
+- `boss: '<bossId>'`：Boss 遺物。商人不賣，詳情顯示「Boss 遺物：…」。
+- `rarity`：1～5，遺物一律 5（商人也不賣 5 級）。
+- `base: '<底版武器 id>'`：沿用底版的配件槽（`weaponSlots`）、相容配件（`modFits`）、刻印相容性。`WEAPON_IDS` 會把它排在底版後面。底版要是**根武器**（`WEAPON_SLOTS` 有列的 id），例如焚風的弩的 `base` 是 `crossbow`，不是變體 `heavyxbow`。
+- 配件槽和底版不同時，在 `data/mods.js` 的 `WEAPON_SLOTS` 另列（例：`hunter_musket` 拿掉瞄具槽）。
+- `weapon.reticle`：直接指定準心（`dot`、`ring`、`scope`），不靠瞄具。
+- `presetMods: { 槽: 配件 id }`：出廠就裝好的配件（`makeItem` 會裝上）。
+- `fixedEngrave: '<ENGRAVES id>'`：內建、拆不下來、拿不到的刻印。用 `fixedEngraveOf(weaponId)` 讀，`Player.engrave` 會優先回傳它，所以遠程武器也能按 Q。
+
+盔甲（`ARMOR[id]`，欄位說明在 `armor.js` 檔頭）：
+
+- `boss`、`rarity`：同上。`noShop: true` 表示只能撿到、商人不賣（例：焚風小隊面具）。
+- `look`：外觀鍵，胸甲查 `BODY_LOOKS`，頭部查 `HEAD_LOOKS`。
+- 特殊效果，整套盔甲用 `armor.js` 的彙總函式讀：
+
+| 欄位 | 彙總 | 誰在用 |
+|---|---|---|
+| `move`、`view` | `armorMove`、`armorView` | 玩家、敵人 |
+| `skillCd` | `armorSkillCd` | `player.js` 位移技能 |
+| `poise` | `armorPoise` | `raid.knockPlayer` |
+| `reload` | `armorReload`（相乘） | `player.js` 的 `startReload(armorReload(armor))` |
+| `afterimage` | `armorAfterimage`（相加） | `raid.updateVisibility`，見 [vision.md](vision.md) |
+
+新增效果時，照這個模式在 `armor.js` 加一個彙總函式，並在 `ui/itemCell.js` 的 `describeItem` 補說明文字。
+
+## 掉落流程（`raid.onEnemyKilled`）
+
+1. 一般敵人：武器、盔甲照身上的掉，再加上 `LOOT` 表。
+2. `e.isBoss && BOSS_DROPS[e.typeId]`：
+   - `rollBossDrops(id)` 先依 `BOSS_DROP_COUNTS[id]`（`[[件數, 機率], …]`，一次骰定，不是每件獨立）決定件數，再從清單隨機挑。沒列的 Boss：50% 一件、50% 全部。
+   - 武器放進手上的武器欄；胸甲放胸甲欄（原本的胸甲不掉）。
+   - 頭部遺物放頭盔欄，原本的頭盔收進口袋；其他物品（例：符文）放口袋。
+   - 拆掉 `mesh.userData.bossArmorParts`（Boss 模型原本的外觀），再用 `refreshBodyArmor` 換成實際掉落的外觀。新 Boss 的模型要設定 `bossArmorParts`（參考 `outfitWindpassBoss`），否則屍體會同時有兩套外觀。
+3. `SQUAD_DROPS[e.typeId]`：`{ id, chance, pity }`。每場戰局用 `raid.squadDropMisses[typeId]` 計數，連續 `pity - 1` 隻沒掉，下一隻必掉，掉了就歸零。物品放進屍體口袋（一般敵人的口袋只收 1×1）。
+
+## 武器內建刻印（以探測箭為例）
+
+- 數值：`runes.js` 的 `ENGRAVES.scout`（`fixed: true`、`mana`、`radius`、`dur`、`range`、`speed`）。因為沒有 `eng_*` 銀片物品，所以拿不到、也拆不下來。
+- 施放：`player.updateEngrave` 檢查魔力等條件，然後 `castEngrave` 依 def 分派。探測箭呼叫 `raid.scout.fire(owner, raid.aimPoint, def)`。
+- 效果：`game/scout.js` 的 `ScoutField` 管理飛行中的箭和探測區，`covers(pos)` 只看水平距離。顯示規則見 [vision.md](vision.md)。
+- 說明文字：`describeItem`（物品格詳情）、`modPanel.js`（改裝面板）會自動讀 `fixedEngraveOf` 顯示。
+
+## 新增一件 Boss 遺物的清單
+
+1. 數值：武器加在 `items.js`（`boss`、`rarity: 5`，必要時加 `base`），盔甲加在 `armor.js`（`boss`、`rarity`、`look`）。
+2. 尺寸：武器在 `items.js` 的 `SIZES` 補上（弩類 2 格、長槍 4 格…）。胸甲預設 2×2，頭部 1×1。
+3. 掉落：加進 `BOSS_DROPS[bossId]`，件數規則不同就加 `BOSS_DROP_COUNTS`。
+4. 外觀：武器在 `BOSS_WEAPON_LOOKS` 用物品 id 當鍵（`base` 決定模型與握法，`deco` 加外裝，`mechanism`／`pose` 加活動零件）。盔甲在 `*_BODY_LOOKS`／`*_HEAD_LOOKS` 加外觀，遮臉的頭部外觀加進 `FACE_COVER`。
+5. 特殊效果：照上面「盔甲」的方式加欄位與彙總函式，並在使用的地方讀取。
+6. 預覽：`BOSS_GEAR_SETS` 加一組。
+7. 舊存檔要拿到：`core/save.js` 的 `loadSave()` 加遷移旗標。「補齊軍械庫」會自動補上武器與盔甲。
+8. README 的玩家向說明。

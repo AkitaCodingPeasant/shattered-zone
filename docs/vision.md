@@ -1,0 +1,86 @@
+# 視野與顯示系統
+
+給要修改視線規則、視野陰影（遮罩）、敵人和屍體顯示、顯形效果（探知、探測箭、殘影）的人。
+
+系統分成兩半，改的時候兩邊要一致：
+
+- **CPU 判定**（`world.js`、`raid.js`）：看不看得到、打不打得到。決定遊戲邏輯，以及敵人模型要不要顯示。
+- **GPU 畫面**（`vision.js`）：視野陰影的形狀，以及敵人模型被陰影裁掉的部分。純畫面效果。
+
+## 視線規則（CPU）
+
+`game/world.js`：
+
+| 函式 | 用途 |
+|---|---|
+| `hasLOS(ax, az, bx, bz, ha, hb)` | **實際的直線**：彈道、攻擊範圍、近戰。牆、所有地形柱、樓板都擋。 |
+| `hasSightLOS(...)` | **看不看得到**：同上，但比觀察者腳下（`ha`）高不到 `SIGHT_LEVELS` 層的地形不擋。 |
+| `visibleBodyHeight(from, body, scale, sight)` | 身體最先露出的高度。`sight = true` 用視線規則（索敵），`false` 用彈道（瞄準高度）。 |
+| `terrainDist(..., skipBelow)` | 兩者共用的底層。柱頂低於 `skipBelow` 的地形視為不存在。 |
+
+門檻在 `data/terrain.js`：`SIGHT_LEVELS = 3`，`sightSkipTop(footY)` 回傳「低於這個高度的地形不擋視線」。例：站在 1 層，中間隔 3 層的土坡，看得到後面 2 層的人；子彈仍會打在坡上（同掩體：擋子彈、不擋視線）。
+
+**原則**：「看得到」用 `hasSightLOS`，「打得到」用 `hasLOS`。目前用視線規則的地方：
+
+- 敵人 `canSee`
+- 傭兵與拾荒者找屍體（`enemyField.js`）
+- 賈許的 `visible`
+- 玩家的 `partlySeen`
+- 瞄準吸附的陰影檢查（`raid.computeAim`）
+
+新增 AI 感知時沿用這條原則。
+
+## 視野遮罩（GPU，`game/vision.js`）
+
+`Vision.update(origin, dt, sight)` 每幀由 `raid.updateCommon` 呼叫，`render()` 畫畫面。組成如下：
+
+1. **可視多邊形**（牆，`rebuildFan`）：從玩家往牆角和均勻方向發射射線（`world.opaqueDist`），組成扇形，畫進可視圖 `visRT`。可視圖只涵蓋玩家周圍 `VIS_SPAN` 公尺見方，視窗對齊像素移動（`moveVisWindow`）。玩家移動超過 `FAN_STEP` 就重算（便宜，幾乎每幀）。被看到的牆格整格點亮（`wallQuads`）。
+2. **地形仰角表**（高地、懸崖，`rebuildHorizon`）：每個方向（`HORIZON_ANGLES`）、每段距離（`HORIZON_STEPS`）記錄到該距離為止的最大地形仰角。低於 `sightSkipTop` 的柱子不計（和 CPU 規則一致）。比較貴，用 `MASK_STEP`／`MASK_INTERVAL` 限頻。
+3. **著色器判定** `blockedByTerrain(point)`：在仰角表的距離與方向上做雙線性內插。如果相鄰四個取樣結果不一致（陰影邊緣），改用 `exactPeak` 沿該點自己的方向逐格走高度圖 `tSurface`。少了這一步，邊緣會隨玩家小幅移動前後抖動。
+4. **樓板**（橋、棧橋）：`blockedBySlab` 直接拿眼睛到像素的線段和樓板方塊求交。
+5. **合成**（`quadMat`）：用深度還原每個像素的世界座標，查可視圖、地形、樓板，看不到的地方變暗（`DARKNESS`）。
+
+`surfaceSightLift`／`raisedSightPoint`：從低處看高台表面時，高差超過三層，可見深度會逐步收窄。CPU（`partlySeen` 的取樣高度）和 GPU 用同一個公式。
+
+調整可視範圍時注意：`VIS_SPAN` 要大於「最遠的瞄準視野 × 2」（目前杭特的獵槍 90m），`HORIZON_MARCH` 要大於最遠視野的格數。
+
+## 角色裁切與描邊（`makeVisClip`）
+
+每個敵人有 `e.clip = makeVisClip(mesh, vision)`，把材質換成裁切版本。陰影深度材質也一起換，所以看不到的部分不會投影。
+
+| 方法 | 作用 |
+|---|---|
+| `set(on)` | 開：只畫可視圖內的部分（依 `setFootHeight` 的腳下高度判定）；關：整隻都畫 |
+| `outline(on)` | 加入 `OUTLINE_LAYER`：被物體擋住的部分描紅色輪廓 |
+| `xray(on)` | 描邊那一輪把深度推到最遠，讓**整個剪影**都描紅光。用在「感知到但看不到」的敵人 |
+| `track`／`untrack` | 換裝時加入或移除網格 |
+
+描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 的深度到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），合成時比較敵人深度和場景深度。
+
+## 敵人與屍體顯示（`raid.updateVisibility`，每幀）
+
+活著的敵人：
+
+```
+seen     = partlySeen(e)                       // 視線規則＋視野距離／瞄準扇形
+sensed   = 探測區覆蓋（scout.covers）或 殘影時間內（elapsed - e.seenAt <= armorAfterimage）
+revealed = 玩家死亡 或 探知符文範圍內 或 sensed（再排除樓板擋住）
+clip.set(!revealed)；clip.xray(revealed && sensed && !seen)
+mesh.visible = revealed || seen
+```
+
+- **殘影**：`e.seenAt` 記錄最後一次看到的時間，秒數是玩家整套盔甲 `afterimage` 的總和。
+- **探測區**：`game/scout.js` 的 `ScoutField`（`raid.scout`）。作用在區域上，所以走進來就顯示、走出去就不顯示。
+- 新增顯形效果時：在 `sensed` 加條件，不要另開顯示路徑。
+
+屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切、一直完整顯示。
+
+## 太陽陰影
+
+`raid.updateCamera` 讓太陽跟著玩家移動，但目標點對齊陰影貼圖的像素（`SUN_AXIS_X`／`SUN_AXIS_Y`、`SHADOW_TEXEL`），所以走路時影子邊緣不會閃。改陰影範圍（`SHADOW_HALF`）或解析度（`SHADOW_RES`）時，這個對齊會自動跟著。
+
+## 驗證方式
+
+- 自動化瀏覽器的規則見 AGENTS.md。
+- 抖動：固定鏡頭（覆寫 `raid.updateCamera`，保留太陽那段）、一小步一小步移動玩家並截圖，統計來回翻轉的像素。平順移動時，每個像素最多只會翻一次。
+- 能見度：直接呼叫 `raid.partlySeen(e, y)`、`world.hasSightLOS(...)`，並讀 `e.mesh.visible`。

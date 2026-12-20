@@ -12,6 +12,15 @@
 
 遊戲規則、按鍵、各系統的玩家向說明在 [README.md](README.md)；這份文件講**怎麼改程式**。
 
+### 深入文件
+
+動到這些系統前先讀對應的文件；改了結構就一起更新文件。
+
+| 文件 | 內容 |
+|---|---|
+| [docs/vision.md](docs/vision.md) | 視線規則（`hasLOS`／`hasSightLOS`）、視野遮罩、角色裁切與描邊、敵人與屍體顯示、探測區與殘影、太陽陰影 |
+| [docs/boss-gear.md](docs/boss-gear.md) | Boss 遺物與掉落（件數、保底）、物品與盔甲的特殊欄位、武器內建刻印、遺物外觀、新增遺物清單 |
+
 ## 指令與頁面
 
 ```bash
@@ -64,7 +73,8 @@ game/
   models.js        武器模型、舊版角色模型（新舊對照用）
   itemModels.js    物品格圖示用的模型：符文牌、三類彈藥、三種背包（背包也掛在角色背後）
   bossModels.js / bossGear.js   Boss 模型；bossGear.js 是一般小人也能穿戴的 Boss 裝備外觀
-  vision.js        視野遮罩、被擋住的敵人描紅框
+  vision.js        視野遮罩、被擋住的敵人描紅框（見 docs/vision.md）
+  scout.js         探測箭的箭與探測區（焚風的弩）
   mapArt.js / coverArt.js       地形、牆、掩體的繪製
 ui/                HUD（raidUI）、倉庫與結算（screens）、物品格（itemCell）、3D 圖示（itemIcons：離屏渲染、每種物品快取一張）、詳情浮動視窗（floatWin：最多三個、可拖曳）、格子欄位與詳情面板（gridView）、改裝面板、拖曳（dragdrop）、Boss 模擬
 preview/           characters.html、maps.html 的程式
@@ -91,7 +101,7 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 | 新配件 | 只改 `mods.js`（物品 `mod_xxx` 會自動產生）；新的特殊效果要在使用它的地方讀 `def.flags` |
 | 新符文 | `runes.js` 數值＋`items.js` 銀片物品 → `game/runes.js` 的瞄準與施放（依 `type`）→ 效果寫在 `raid.js` |
 | 新兵種 | `enemy.js` 的 `ENEMY_TYPES`、`armor.js` 的 `ENEMY_ARMOR` |
-| 新 Boss | 繼承 `Enemy` 的類別（參考 `josh.js`）→ `raid.js` 的 `BOSS_TYPES` → `bossSpawns.js` → `bossModels.js` 模型 → `items.js` 的 `BOSS_NAMES`／`BOSS_DROPS` 與遺物 → `bossGear.js` 遺物外觀 → 預覽的 `BOSS_GEAR_SETS` |
+| 新 Boss | 繼承 `Enemy` 的類別（參考 `josh.js`）→ `raid.js` 的 `BOSS_TYPES` → `bossSpawns.js` → `bossModels.js` 模型 → `items.js` 的 `BOSS_NAMES`／`BOSS_DROPS` 與遺物 → `bossGear.js` 遺物外觀 → 預覽的 `BOSS_GEAR_SETS`（遺物細節見 [docs/boss-gear.md](docs/boss-gear.md)） |
 | 掉落 | `items.js` 的 `LOOT` |
 | 任務 | `data/quests.js` 加一筆（目標類型與欄位見檔頭）；新的目標類型要在 `game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |
 | 商人（貨架、買賣價格） | `traders.js`：物品依類別自動歸到 `homeTrader()` 的商人，新物品不用另外上架 |
