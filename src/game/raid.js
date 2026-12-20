@@ -93,6 +93,7 @@ const _aimLow = new THREE.Vector3();
 const _aimHigh = new THREE.Vector3();
 const _aimHit = new THREE.Vector3();
 const _aimBest = new THREE.Vector3();
+const _seenBounds = new THREE.Box3();
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
 function rayCircle(ox, oz, dx, dz, cx, cz, r) {
@@ -511,19 +512,31 @@ export class Raid {
     w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
+      e.clip.setDeckHeight(e.dead ? null : deck?.height);
       if (e.dead) {
         e.mesh.visible = deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos);
         continue;
       }
-      const underDeck = deck && w.isUnderDeck(p.pos, deck);
-      const footCell = deck ? w.cellCenter(...w.toCell(e.pos.x, e.pos.z), deck.height) : e.pos;
-      const floorHidden = underDeck || w.floorBlocks(p.pos, footCell);
+      const floorHidden = deck ? this.deckHidesEnemy(p.pos, e, deck.height) : w.floorBlocks(p.pos, e.pos);
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       // 玩家死亡後、探知範圍內：整隻顯示，不裁切
       const revealed = !p.alive || (this.revealT > 0 && d < this.revealR);
       e.clip.set(!revealed);
       e.mesh.visible = !floorHidden && (revealed || this.partlySeen(e));
     }
+  }
+
+  /** 只有整個模型的水平範圍都被遮住才隱藏角色，其餘交給著色器沿橋面視野邊界裁切。 */
+  deckHidesEnemy(from, enemy, y) {
+    const w = this.world;
+    if (!w.floorBlocks(from, { x: enemy.pos.x, y, z: enemy.pos.z })) return false;
+    const { min, max } = enemy.clip.modelBounds(_seenBounds);
+    for (const x of [min.x, max.x]) {
+      for (const z of [min.z, max.z]) {
+        if (!w.floorBlocks(from, { x, y, z })) return false;
+      }
+    }
+    return true;
   }
 
   /** 敵人身體有沒有任何部分在玩家視野內：檢查中心與左右兩側（垂直於視線方向） */

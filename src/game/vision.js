@@ -25,6 +25,7 @@ const clipShared = {
   tVisClip: { value: null },
   clipMapSize: { value: new THREE.Vector2(1, 1) },
 };
+const partBounds = new THREE.Box3();
 const PLATFORM_SIGHT = /* glsl */ `
 #if SIGHT_SLABS > 0
 uniform vec3 sightEye;
@@ -73,16 +74,19 @@ vec3 surfaceSightPoint(vec3 point) {
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
-uniform float clipOn;
+uniform float clipOn, clipDeckY;
 varying vec2 vClipW;
+${PLATFORM_SIGHT}
 `;
-// 整個模型沿 XZ 視野邊界垂直裁切。樓板遮擋由角色腳下的位置統一判定。
+// 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
 const CLIP_TEST = /* glsl */ `
   if (clipOn > 0.5 && texture2D(tVisClip, vClipW / clipMapSize).r < 0.5) discard;
+  if (clipDeckY >= 0.0 && blockedBySlab(deckSightPoint(vec3(vClipW.x, 0.0, vClipW.y), clipDeckY))) discard;
 `;
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
 function injectClip(mat, uniforms) {
+  mat.defines = { ...mat.defines, SIGHT_SLABS: clipShared.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clipShared, uniforms);
     shader.vertexShader = 'varying vec2 vClipW;\n' + shader.vertexShader.replace(
@@ -99,12 +103,13 @@ function injectClip(mat, uniforms) {
  * 讓 root 底下所有網格只畫出可視圖內的部分：材質換成裁切版本（每個 root 自己一份，
  * 才能單獨開關），陰影也用裁切過的深度材質，看不到的部分不會投出影子。
  * outline(on)：要不要描紅色輪廓；開著時依裁切與否放在 OUTLINE_LAYER 或 OUTLINE_FULL_LAYER
- * 回傳 { on, set(on), outline(on), mats: 原材質 → 裁切材質, dispose() }
+ * setDeckHeight(y)：設定腳下樓板高度。modelBounds(out)：只量角色模型與裝備的範圍。
  */
 export function makeVisClip(root) {
-  const clipOn = { value: 1 };
+  const uniforms = { clipOn: { value: 1 }, clipDeckY: { value: -1 } };
+  const { clipOn, clipDeckY } = uniforms;
   const mats = new Map();
-  const depth = injectClip(new THREE.MeshDepthMaterial(), { clipOn });
+  const depth = injectClip(new THREE.MeshDepthMaterial(), uniforms);
   const meshes = new Map();
   let outlined = false;
   const setLayers = () => {
@@ -119,7 +124,7 @@ export function makeVisClip(root) {
       if (!o.isMesh || meshes.get(o) === o.material) return;
       let m = mats.get(o.material);
       if (!m) {
-        m = injectClip(o.material.clone(), { clipOn });
+        m = injectClip(o.material.clone(), uniforms);
         delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
         mats.set(o.material, m);
       }
@@ -137,6 +142,16 @@ export function makeVisClip(root) {
     mats,
     track,
     untrack,
+    setDeckHeight(y) { clipDeckY.value = y ?? -1; },
+    modelBounds(out) {
+      root.updateWorldMatrix(true, true);
+      out.makeEmpty();
+      for (const o of meshes.keys()) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        out.union(partBounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
+      }
+      return out;
+    },
     get on() { return clipOn.value === 1; },
     set(on) {
       const v = on ? 1 : 0;
@@ -163,6 +178,12 @@ export class Vision {
     this.mapH = world.H * CELL;
     const slabs = world.decks.flatMap((deck) => deck.slabs);
     this.sightEye = new THREE.Vector3();
+    const slabUniforms = {
+      sightEye: { value: this.sightEye },
+      slabMin: { value: slabs.map((slab) => slab.min) },
+      slabMax: { value: slabs.map((slab) => slab.max) },
+    };
+    Object.assign(clipShared, slabUniforms);
 
     // ---- 可視圖 ----
     this.visRT = new THREE.WebGLRenderTarget(VIS_RES, Math.round((VIS_RES * this.mapH) / this.mapW), {
@@ -224,7 +245,7 @@ export class Vision {
       depthTexture: new THREE.DepthTexture(1, 1),
     });
     // 輪廓也要裁切：不然牆後面看不到的那一半會被描出完整身形
-    this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 1 } });
+    this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), { clipOn: { value: 1 }, clipDeckY: { value: -1 } });
     this.outlineFullMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     clipShared.tVisClip.value = this.visRT.texture;
     clipShared.clipMapSize.value.set(this.mapW, this.mapH);
@@ -233,9 +254,7 @@ export class Vision {
     // ---- 合成 ----
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: {
-        sightEye: { value: this.sightEye },
-        slabMin: { value: slabs.map((slab) => slab.min) },
-        slabMax: { value: slabs.map((slab) => slab.max) },
+        ...slabUniforms,
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -531,14 +550,17 @@ ${PLATFORM_SIGHT}
     r.render(scene, camera);
     const u = this.quadMat.uniforms;
     if (outline) {
-      // 只畫敵人：關掉背景、換成單色材質，深度寫進 outlineRT
+      // 只畫敵人：關掉背景，將受視野裁切後的深度寫進 outlineRT。
       const bg = scene.background, fog = scene.fog, mat = scene.overrideMaterial, mask = camera.layers.mask;
-      scene.background = null; scene.fog = null; scene.overrideMaterial = this.outlineMat;
+      const hasDecks = this.world.decks.length > 0;
+      // 有樓板時使用敵人自己的材質，讓輪廓深度使用同樣的樓層裁切。
+      scene.background = null; scene.fog = null; scene.overrideMaterial = hasDecks ? null : this.outlineMat;
       camera.layers.set(OUTLINE_LAYER);
+      if (hasDecks && outlineFull) camera.layers.enable(OUTLINE_FULL_LAYER);
       r.setRenderTarget(this.outlineRT);
       r.clear();
       r.render(scene, camera);
-      if (outlineFull) {
+      if (outlineFull && !hasDecks) {
         // 不裁切的敵人另外畫一次，深度疊進同一張圖（不清除）
         const autoClear = r.autoClear;
         r.autoClear = false;
