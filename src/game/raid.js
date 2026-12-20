@@ -4,7 +4,7 @@ import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
@@ -17,6 +17,7 @@ import { spawnMercenarySquads } from './mercenaries.js';
 import { setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
+import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
 import { Effects } from './effects.js';
 import { SoundCues } from './soundCues.js';
@@ -59,7 +60,7 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon };
 
 // 箭矢與弩矢（共用幾何與材質）
 const PROJ = {
@@ -155,7 +156,7 @@ export class Raid {
 
     // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
     const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
-      .map(([id, sites]) => [id, pick(sites.filter((s) => s.map === info.id))])
+      .map(([id, sites]) => [id, pick(sites.filter((s) => s.map === info.id && !s.simulationOnly))])
       .filter(([, site]) => site);
     const bossSite = bossTest?.site;
     const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
@@ -214,13 +215,23 @@ export class Raid {
     this.bosses = [];
     for (const [id, site] of bossSites) {
       const Boss = BOSS_TYPES[id];
-      const boss = new Boss(this, this.world.cellCenter(...site.boss));
+      const boss = new Boss(this, this.world.cellCenter(...site.boss), site);
       scene.add(boss.mesh);
       this.enemies.push(boss);
       this.bosses.push(boss);
       this.boss ??= boss;
       if (bossTest) {
         boss.yaw = boss.yawTo(this.player.pos);
+        boss.simulationEncounter = !!site.simulationOnly;
+        for (const { role, cell } of site.members ?? []) {
+          const member = new FlameSquadMember(this, this.world.cellCenter(...cell), role, boss);
+          member.simulationEncounter = true;
+          member.yaw = member.yawTo(this.player.pos);
+          boss.members.push(member);
+          this.enemies.push(member);
+          scene.add(member.mesh);
+          member.syncMesh(0, 0, 0);
+        }
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
           const enemy = new Enemy(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
@@ -246,7 +257,7 @@ export class Raid {
       e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot);
       e.bag = new Carry(pockets, () => e.pack);
       e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
-      e.field = new EnemyFieldActions(e);
+      if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
       if (e.pack) {
         if (!gear) {
           const loose = e.pack.contents;
@@ -414,7 +425,9 @@ export class Raid {
     this.quests?.update(dt, input);
     this.updateExtraction(dt);
     this.updateCommon(dt);
-    if (this.bossTest && this.boss.dead && this.player.alive) this.finish('bossDown');
+    if (this.bossTest && this.boss.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
+      this.finish('bossDown');
+    }
   }
 
   updateCommon(dt) {
@@ -643,10 +656,13 @@ export class Raid {
    * def 是裝上彈藥後的射擊數值（Weapon.shot），pen = 穿甲等級。
    * 玩家爆擊可以射穿矮掩體。實心牆、樓板與地形始終擋住彈道。
    */
-  fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null) {
+  fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null, lockedSlope = null) {
     const pierceT = isPlayer ? critTarget : null;
-    const aim = this.aimHeightFor(shooter);
-    const slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
+    let slope = lockedSlope;
+    if (slope == null) {
+      const aim = this.aimHeightFor(shooter);
+      slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
+    }
     let anyCover = false;
     this.onAttack(shooter, origin, yaw);
     const targets = this.targetsFor(shooter, null);
@@ -1305,7 +1321,7 @@ export class Raid {
     const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
-    if (e.isBoss) {
+    if (e.isBoss && BOSS_DROPS[e.typeId]) {
       // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留
       armor[0] = null;
       for (const it of rollBossDrops(e.typeId)) {

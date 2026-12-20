@@ -21,7 +21,7 @@ export class Weapon {
     this.reloadDur = 0;
     this.bloom = 0;
     this.draw = 0;      // 弓的拉弓秒數
-    this.melee = null;  // { step, t, hit, queued }
+    this.melee = null;  // { step, t, hit, queued, windupBonus }，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
@@ -115,7 +115,7 @@ export class Weapon {
     if (m) { m.queued = true; return; }
     if (this.cool > 0) return;
     const step = chain && this.comboT > 0 ? this.comboNext : 0;
-    this.melee = { step, t: 0, hit: false, queued: false };
+    this.melee = { step, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0 };
   }
 
   /** 結束目前揮砍，保留連段記憶 */
@@ -136,7 +136,7 @@ export class Weapon {
     return m.t >= this._windup(s) + s.recover * (s.chainAt ?? CHAIN_AT);
   }
 
-  _windup(s) { return s.windup * (this._wm || 1); }
+  _windup(s, mul = this._wm || 1) { return s.windup * mul + (this.melee?.windupBonus ?? 0); }
 
   /**
    * 推進揮砍。windupMul 放大前搖（敵人用）；earlyChain=false 時要收刀完才接下一段（敵人用，留反擊空檔）。
@@ -162,8 +162,8 @@ export class Weapon {
     const chainAt = windup + s.recover * (earlyChain ? (s.chainAt ?? CHAIN_AT) : 1);
     if (m.queued && m.hit && m.t >= chainAt) {
       const next = m.step + 1;
-      if (next < this.def.combo.length) { m.step = next; m.t = 0; m.hit = false; m.queued = false; }
-      else { this.comboT = 0; this.melee = { step: 0, t: 0, hit: false, queued: false }; } // 第三段後繼續點擊：從頭再來
+      if (next >= this.def.combo.length) this.comboT = 0;
+      this.melee = { step: next % this.def.combo.length, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0 };
     } else if (m.t >= windup + s.recover) {
       this.endMelee();
     }
@@ -186,8 +186,8 @@ export class Weapon {
     const m = this.melee;
     if (!m) return null;
     const s = this.def.combo[m.step];
-    const windup = s.windup * windupMul;
-    if (m.t < windup) return { phase: 'windup', k: m.t / windup, step: m.step, s };
+    const windup = this._windup(s, windupMul);
+    if (m.t < windup) return { phase: 'windup', k: m.t / windup, step: m.step, s, windup };
     return { phase: 'recover', k: Math.min(1, (m.t - windup) / s.recover), step: m.step, s };
   }
 }

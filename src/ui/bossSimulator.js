@@ -27,19 +27,33 @@ export function bindBossSimulator(onStart, onBack) {
   const boss = document.getElementById('boss-sim-boss');
   const site = document.getElementById('boss-sim-site');
   const loadout = document.getElementById('boss-sim-loadout');
+  const allied = document.getElementById('boss-sim-allied');
+  const hostile = document.getElementById('boss-sim-hostile');
   boss.replaceChildren(...Object.keys(BOSS_SPAWNS).map((id) => new Option(BOSSES[id].name, id)));
-  const refreshSites = () => site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s) => new Option(s.name, s.id)));
+  const selectedSite = () => BOSS_SPAWNS[boss.value].find((s) => s.id === site.value);
+  const refreshEnemies = () => {
+    const hasExtras = selectedSite().enemies.length > 0;
+    for (const toggle of [allied, hostile]) {
+      toggle.closest('label').classList.toggle('hidden', !hasExtras);
+      toggle.disabled = !hasExtras;
+    }
+  };
+  const refreshSites = () => {
+    site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s) => new Option(s.name, s.id)));
+    refreshEnemies();
+  };
   boss.onchange = refreshSites;
+  site.onchange = refreshEnemies;
   refreshSites();
   loadout.replaceChildren(...Object.entries(SETS).map(([id, set]) => new Option(set.name, id)));
   loadout.value = 'crossbow';
   document.getElementById('boss-sim-back').onclick = onBack;
   document.getElementById('boss-sim-start').onclick = () => onStart({
     bossId: boss.value,
-    site: BOSS_SPAWNS[boss.value].find((s) => s.id === site.value),
+    site: selectedSite(),
     loadoutId: loadout.value,
-    allied: document.getElementById('boss-sim-allied').checked,
-    hostile: document.getElementById('boss-sim-hostile').checked,
+    allied: !allied.disabled && allied.checked,
+    hostile: !hostile.disabled && hostile.checked,
   });
 }
 

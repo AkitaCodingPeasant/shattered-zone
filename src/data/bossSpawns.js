@@ -1,4 +1,4 @@
-// 海崖港城格子座標。測試出生點和雜兵配置與正式戰局的 Boss 錨點共用。
+// simulationOnly 只在模擬生成。retreat 是杭特備用射位，members 是必定出戰的小隊成員。
 export const IRON_FIST_SPAWNS = [
   {
     id: 'east-homes', name: '東區住宅', map: 'harbor', boss: [326, 165], player: [315, 166],
@@ -41,4 +41,18 @@ const JOSH_SPAWNS = [
   },
 ];
 
-export const BOSS_SPAWNS = { ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS };
+const HUNTER_SPAWNS = [{
+  id: 'west-fields', name: '城外田園', map: 'harbor', simulationOnly: true,
+  boss: [92, 112], player: [24, 159], retreat: [96, 108], enemies: [],
+}];
+
+const LEON_SPAWNS = [{
+  id: 'shipyard', name: '倉庫與造船廠', map: 'harbor', simulationOnly: true,
+  boss: [329, 211], player: [329, 196], enemies: [],
+  members: [
+    { role: 'blade', cell: [325, 206] }, { role: 'blade', cell: [334, 206] },
+    { role: 'axe', cell: [328, 208] }, { role: 'axe', cell: [332, 208] },
+  ],
+}];
+
+export const BOSS_SPAWNS = { ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS, hunter: HUNTER_SPAWNS, leon: LEON_SPAWNS };

@@ -5,7 +5,7 @@ import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
@@ -343,7 +343,7 @@ export class Enemy {
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
-    if (!this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > DORMANT_RANGE &&
+    if (!this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > Math.max(DORMANT_RANGE, this.view * 1.15) &&
       !this.raid.nearbyMercenary(this.pos, this.view * 1.15)) return;
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
     const w = this.weapon;
@@ -354,7 +354,7 @@ export class Enemy {
 
     this.perceiveT -= dt;
     if (this.perceiveT <= 0) {
-      this.perceiveT = 0.12;
+      this.perceiveT = this.t.perceiveInterval ?? 0.12;
       this.scan();
     }
     const tg = this.target;
@@ -803,7 +803,7 @@ export class Enemy {
     const want = ranged && (this.aimT != null || this.watching || (this.state === 'combat' && this.sees)) ? 1 : 0;
     this.aimAnim += (want - this.aimAnim) * (1 - Math.exp(-8 * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
-    poseChibi(this.mesh, {
+    const st = {
       time: this.raid.elapsed + this.animT0,
       moving: moving ? 1 : 0,
       running: moving && this.running && !pose && !this.aimingWhileMoving,
@@ -816,14 +816,16 @@ export class Enemy {
       search: this.field?.searching,
       melee: pose,
       attackMotion,
-    });
+    };
+    poseChibi(this.mesh, st);
+    if (this.mesh.userData.weaponMechanism) updateChibiProps(this.mesh, st);
   }
 
   /** 出手前的白光強度 0～1：近戰前搖、遠程瞄準剩下 WARN_TIME 秒內亮起並淡出 */
   attackWarn(pose) {
     let left = Infinity, total = Infinity;
     if (pose && pose.phase === 'windup') {
-      total = pose.s.windup * this.t.windupMul;
+      total = pose.windup;
       left = (1 - pose.k) * total;
     } else if (this.aimT != null) {
       total = this.aimDuration;

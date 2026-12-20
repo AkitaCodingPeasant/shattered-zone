@@ -1,0 +1,220 @@
+import { HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP } from '../data/windpassBosses.js';
+import { BOSSES, makeBossModel } from './bossModels.js';
+import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { muzzleOf, makeMeleeShape } from './models.js';
+import { meleeMotion } from './meleeMotion.js';
+
+const HUNTER = {
+  ...ENEMY_TYPES.musketeer, name: BOSSES.hunter.name, weapon: BOSSES.hunter.weaponId,
+  view: HUNTER_SHOT.range, aimTime: HUNTER_TIMING.aim, perceiveInterval: 0, armor: [null, null],
+  mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
+};
+const LEON = {
+  ...ENEMY_TYPES.crossbowman, name: BOSSES.leon.name, weapon: BOSSES.leon.weaponId,
+  hp: ENEMY_TYPES.captain.hp, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
+  armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
+};
+
+export class Hunter extends Enemy {
+  constructor(raid, pos, site) {
+    super(raid, 'hunter', pos, 'witch', HUNTER);
+    this.name = HUNTER.name;
+    this.isBoss = true;
+    this.perceiveT = 0;
+    this.weapon.ammoId = 'ball_ap';
+    this.weapon.def = { ...this.weapon.def, range: HUNTER_SHOT.range };
+    this.sniperShot = { ...this.weapon.shot, ...HUNTER_SHOT };
+    this.positions = [this.home, raid.world.cellCenter(...site.retreat)];
+    this.positionIndex = 0;
+    this.buttstroke = null;
+    this.buttstrokeUsed = false;
+    this.buttstrokeWarning = makeMeleeShape(HUNTER_BUTTSTROKE, 0xff2020, 0.3);
+    this.buttstrokeWarning.visible = false;
+    this.mesh.add(this.buttstrokeWarning);
+    // 杭特可能在玩家視野之外，預警線獨立於會被隱藏的角色模型。
+    raid.scene.add(this.aimLine);
+  }
+
+  makeModel() { return makeBossModel('hunter'); }
+  doPatrol() {}
+  hear() {}
+  attackWarn() { return 0; }
+
+  canSee(target) {
+    return Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z) <= HUNTER_SHOT.range && super.canSee(target);
+  }
+
+  scan() {
+    super.scan();
+    if (this.sees && this.state !== 'combat') this.enterCombat();
+  }
+
+  trackShot(target) {
+    const distance = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+    // 共用槍口在角色中心線右方，先補角度，讓預警線和彈道都通過瞄準點。
+    this.yaw = this.yawTo(target.pos) - Math.asin(Math.min(1, 0.24 / Math.max(0.24, distance)));
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    const aim = this.raid.aimHeightFor(this);
+    this.shotSlope = this.raid.slopeTo(muzzle, aim.x, aim.y, aim.z);
+  }
+
+  doCombat(dt) {
+    const target = this.sees ? this.target : null;
+    const distance = target ? Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z) : Infinity;
+    if (this.buttstroke !== null) {
+      this.advanceButtstroke(dt);
+      return;
+    }
+    if (this.aimT !== null) {
+      const lockAt = this.aimDuration - HUNTER_TIMING.lockBeforeShot;
+      if (target && this.aimT < lockAt) this.trackShot(target);
+      this.aimT += dt;
+      if (this.aimT >= this.aimDuration) {
+        const muzzle = muzzleOf(this.pos, this.yaw);
+        this.weapon.fire();
+        this.recoilAnim = 1;
+        this.raid.fireHitscan(this, false, muzzle, this.yaw, 0, this.sniperShot, 1, null, this.shotSlope);
+        this.aimT = null;
+      }
+      return;
+    }
+    if (target) {
+      this.lostT = 0;
+      this.lastKnown.copy(target.pos);
+      if (this.weapon.ready()) {
+        this.path = [];
+        this.trackShot(target);
+        this.aimT = 0;
+        this.relocating = false;
+        return;
+      }
+      if (!this.buttstrokeUsed && distance <= HUNTER_BUTTSTROKE.range + 0.3) {
+        this.yaw = this.yawTo(target.pos);
+        this.buttstroke = 0;
+        this.buttstrokeUsed = true;
+        return;
+      }
+    } else {
+      this.lostT += dt;
+      if (!this.relocating && this.lostT >= HUNTER_TIMING.relocateAfterLost) this.relocate();
+    }
+    if (this.relocating && this.chase(dt, this.positions[this.positionIndex], this.t.run)) {
+      this.relocating = false;
+      this.lostT = 0;
+      if (!target) {
+        this.yaw = this.yawTo(this.lastKnown);
+        this.state = 'patrol';
+      }
+    }
+  }
+
+  relocate() {
+    this.positionIndex = 1 - this.positionIndex;
+    this.relocating = true;
+    this.path = [];
+    this.repathT = 0;
+  }
+
+  advanceButtstroke(dt) {
+    const step = HUNTER_BUTTSTROKE;
+    const before = this.buttstroke;
+    this.buttstroke += dt;
+    if (before < step.windup && this.buttstroke >= step.windup) {
+      this.raid.meleeStrike(this, false, step, this.yaw, ENEMY_TYPES.bandit.dmgMul, 1, 5);
+    }
+    if (this.buttstroke >= step.windup + step.recover) {
+      this.buttstroke = null;
+      this.relocate();
+    }
+  }
+
+  attackMotion(pose) {
+    if (this.buttstroke === null) return super.attackMotion(pose);
+    const s = HUNTER_BUTTSTROKE;
+    const windup = this.buttstroke < s.windup;
+    return meleeMotion({ s, phase: windup ? 'windup' : 'recover', k: windup ? this.buttstroke / s.windup : (this.buttstroke - s.windup) / s.recover });
+  }
+
+  updateAimLine() {
+    const line = this.aimLine;
+    const left = this.aimT == null ? Infinity : this.aimDuration - this.aimT;
+    this.buttstrokeWarning.visible = this.buttstroke !== null && this.buttstroke < HUNTER_BUTTSTROKE.windup;
+    line.visible = left <= this.aimDuration && left > HUNTER_TIMING.lockBeforeShot;
+    if (!line.visible) return;
+    const muzzle = muzzleOf(this.pos, this.yaw);
+    const dx = Math.sin(this.yaw), dz = Math.cos(this.yaw), slope = this.shotSlope;
+    const wall = this.raid.world.shotDist(muzzle.x, muzzle.y, muzzle.z, dx, slope, dz, HUNTER_SHOT.range);
+    const length = Math.min(wall, this.raid.world.coverDist(muzzle.x, muzzle.z, dx, dz, wall, this.pos.x, this.pos.z));
+    line.scale.set(1.45, 1.45, Math.max(0.01, Math.hypot(length, slope * length)));
+    line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');
+    line.position.set(muzzle.x + dx * length / 2, muzzle.y + slope * length / 2, muzzle.z + dz * length / 2);
+    line.material.opacity = 0.85;
+  }
+
+  stagger(time) {
+    super.stagger(time);
+    this.buttstroke = null;
+  }
+
+  die() {
+    super.die();
+    this.buttstrokeWarning.visible = false;
+  }
+}
+
+export class Leon extends Enemy {
+  constructor(raid, pos) {
+    super(raid, 'leon', pos, 'witch', LEON);
+    this.isBoss = true;
+    this.name = LEON.name;
+    this.weapon.def = { ...this.weapon.def, range: LEON_RANGE };
+    this.members = [];
+  }
+
+  makeModel() { return makeBossModel('leon'); }
+
+  rangedCombat(dt, distance, desired) {
+    if (distance < this.t.band[0] && this.aimT == null) {
+      const target = this.target.pos;
+      const shield = this.members.filter((member) => member.alive && member.role === 'axe' &&
+        member.pos.distanceToSquared(target) > distance ** 2)
+        .sort((a, b) => a.pos.distanceToSquared(this.pos) - b.pos.distanceToSquared(this.pos))[0];
+      if (shield && shield.pos.distanceToSquared(this.pos) > 1) {
+        this.face(desired, dt, 6);
+        this.chase(dt, shield.pos, this.t.run);
+        return;
+      }
+    }
+    super.rangedCombat(dt, distance, desired);
+  }
+
+  die() {
+    super.die();
+    const survivors = this.members.filter((member) => member.alive);
+    for (const member of survivors) member.weapon.windupBonus = FLAME_WEAKENED_WINDUP;
+    if (survivors.length) this.raid.ui.message('里昂已倒下，焚風小隊的出手變慢了', '#ffd27a');
+  }
+}
+
+export class FlameSquadMember extends Enemy {
+  constructor(raid, pos, role, leader) {
+    const gear = FLAME_SQUAD[role];
+    super(raid, 'flameteam', pos, 'witch', {
+      ...ENEMY_TYPES[gear.base], ...gear, skill: null, mods: null, attacks: LEON.attacks,
+    });
+    this.name = gear.name;
+    this.role = role;
+    this.leader = leader;
+  }
+
+  makeModel() { return makeBossModel('flameteam', this.weapon.id); }
+
+  meleeCombat(dt, distance, desired) {
+    // 刀手輪流起手。已經開始的攻擊由共用近戰流程播放完畢。
+    if (this.role === 'blade' && this.leader.members.some((member) =>
+      member !== this && member.alive && member.role === 'blade' && member.weapon.meleePose(member.t.windupMul)?.phase === 'windup')) {
+      this.attackGap = Math.max(this.attackGap, 2 * dt);
+    }
+    super.meleeCombat(dt, distance, desired);
+  }
+}
