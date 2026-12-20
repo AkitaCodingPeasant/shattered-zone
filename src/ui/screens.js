@@ -4,10 +4,12 @@ import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, SELL_OFF } from '../data/traders.js';
 import { STASH_W } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
-import { MAPS, DEFAULT_MAP } from '../data/maps/index.js';
+import { MAPS } from '../data/maps/index.js';
 import { Grid, Carry, packGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';
+import { buildMap } from '../data/map.js';
+import { drawMapBase } from './mapDraw.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -87,23 +89,32 @@ export class StashScreen {
       stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+cell.dataset.install], id: it.id } : null);
     });
 
-    // 位移技能選擇
+    // 位移技能：點技能格跳出選單，選了就關
+    root.addEventListener('click', (e) => {
+      const pop = $('skill-pop');
+      if (e.target.closest('[data-skillpick]')) { this.openSkillPop(e.target.closest('[data-skillpick]')); return; }
+      if (!pop.classList.contains('hidden') && !pop.contains(e.target)) pop.classList.add('hidden');
+    });
     $('skill-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-skill]');
       if (!card) return;
       const save = this.getSave();
       save.skill = card.dataset.skill;
       writeSave(save);
+      $('skill-pop').classList.add('hidden');
       this.render();
     });
-    // 地圖選擇
-    $('map-select').addEventListener('click', (e) => {
+    // 準備：選地圖 → 預覽 → 進入戰局
+    $('btn-ready').addEventListener('click', () => this.openDeploy());
+    $('deploy-pop').addEventListener('click', (e) => {
+      if (e.target.closest('[data-deploy="close"]') || e.target === $('deploy-pop')) { this.closeDeploy(); return; }
       const card = e.target.closest('[data-map]');
-      if (!card) return;
-      const save = this.getSave();
-      save.map = card.dataset.map;
-      writeSave(save);
-      this.render();
+      if (card) this.pickMap(card.dataset.map);
+    });
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || $('stash').classList.contains('hidden')) return;
+      if (!$('deploy-pop').classList.contains('hidden')) this.closeDeploy();
+      $('skill-pop').classList.add('hidden');
     });
     // Demo：補齊所有武器、符文、刻印、配件、盔甲、背包與彈藥（免費）
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
@@ -120,7 +131,12 @@ export class StashScreen {
       }
       this.flash(added ? `補齊了 ${added} 把武器與彈藥` : '武器已齊全，彈藥已補滿');
     }));
-    $('btn-deploy').addEventListener('click', () => this.onDeploy());
+    $('btn-deploy').addEventListener('click', async () => {
+      const save = this.getSave();
+      save.map = this.deployMap;
+      writeSave(save);
+      if (await this.onDeploy()) this.closeDeploy();
+    });
     // 口袋、背包裡的東西全部存入倉庫
     $('btn-bag-to-stash').addEventListener('click', () => this.mutate((c) => {
       let fail = 0;
@@ -440,6 +456,52 @@ export class StashScreen {
     return btns;
   }
 
+  /** 位移技能選單：開在技能格下方 */
+  openSkillPop(cell) {
+    const pop = $('skill-pop');
+    pop.classList.remove('hidden');
+    const r = cell.getBoundingClientRect();
+    const h = pop.offsetHeight, w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left))}px`;
+    pop.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+  }
+
+  /** 準備：打開選地圖視窗（還沒選地圖，不顯示預覽） */
+  openDeploy() {
+    this.deployMap = null;
+    $('skill-pop').classList.add('hidden');
+    $('deploy-pop').classList.remove('hidden');
+    this.renderDeploy();
+  }
+
+  closeDeploy() { $('deploy-pop').classList.add('hidden'); }
+
+  /** 選了地圖：畫出整張地圖的預覽（只有地形與地區名稱，不標敵人） */
+  pickMap(id) {
+    this.deployMap = id;
+    this.mapPreviews ||= new Map();
+    if (!this.mapPreviews.has(id)) {
+      const map = buildMap(id);
+      const s = Math.max(2, Math.floor(820 / map.W));
+      this.mapPreviews.set(id, drawMapBase(map, s, { fontSize: 7 * s }));
+    }
+    const src = this.mapPreviews.get(id);
+    const cv = $('map-preview');
+    cv.width = src.width;
+    cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+    this.renderDeploy();
+  }
+
+  renderDeploy() {
+    $('map-select').innerHTML = MAPS.map((m) => `
+      <div class="skill-card ${this.deployMap === m.id ? 'on' : ''}" data-map="${m.id}">
+        <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人）</span>
+      </div>`).join('');
+    $('map-preview-box').classList.toggle('hidden', !this.deployMap);
+    if (this.deployMap) $('btn-deploy').textContent = `進入「${MAPS.find((m) => m.id === this.deployMap).name}」`;
+  }
+
   /** 分頁列、商人貨架 */
   renderTabs(c) {
     const root = $('stash');
@@ -516,15 +578,12 @@ export class StashScreen {
     $('load-weapons').innerHTML = c.weapons.map((w, i) => itemCell(w, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: act(w) })).join('');
     $('load-armor').innerHTML = c.armor.map((a, i) => itemCell(a, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(a) })).join('')
       + itemCell(save.loadout.backpack, 'packslot', 0, { emptyLabel: '背包', cls: act(save.loadout.backpack) });
-    $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('');
+    $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
+      + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
     $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open });
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('load-count').textContent = pack ? `${ITEMS[save.loadout.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
-    $('map-select').innerHTML = MAPS.map((m) => `
-      <div class="skill-card ${(save.map || DEFAULT_MAP) === m.id ? 'on' : ''}" data-map="${m.id}">
-        <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人）</span>
-      </div>`).join('');
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `
       <div class="skill-card ${save.skill === id ? 'on' : ''}" data-skill="${id}">
         <b>${SKILLS[id].name}</b><span>${SKILLS[id].desc}</span>

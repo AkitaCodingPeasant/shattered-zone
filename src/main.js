@@ -89,6 +89,7 @@ async function deploy(bossTest = null) {
     paused = false;
     state = 'raid';
     showScreen(null);
+    return true;
   } catch (error) {
     renderer.setRenderTarget(null);
     nextRaid?.dispose();
@@ -98,6 +99,7 @@ async function deploy(bossTest = null) {
       errorText.textContent = '模擬載入失敗，請再試一次';
       errorText.classList.remove('hidden');
     } else stash.flash('戰局載入失敗，請再試一次');
+    return false;
   } finally {
     button.disabled = false;
     button.textContent = label;

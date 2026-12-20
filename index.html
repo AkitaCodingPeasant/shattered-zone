@@ -140,22 +140,33 @@
         <div id="load-weapons" class="grid wslots"></div>
         <h3>盔甲・背包 <span class="dim small">（陣亡會失去；盔甲左鍵可修理）</span></h3>
         <div id="load-armor" class="grid eslots"></div>
-        <h3>符文手環 <span class="dim small">（Z／X／C，陣亡會失去裝上的符文）</span></h3>
-        <div id="load-runes" class="grid eslots"></div>
+        <h3>符文手環・位移技能 <span class="dim small">（Z／X／C、空白鍵；點技能可切換）</span></h3>
+        <div id="load-runes" class="grid rslots"></div>
         <h3>口袋</h3>
         <div id="load-pockets"></div>
         <h3>背包 <span id="load-count" class="dim"></span></h3>
         <div id="load-bag"></div>
         <div class="stash-only">
           <div class="btns"><button id="btn-bag-to-stash">口袋、背包全部存入倉庫</button></div>
-          <h3>位移技能 <span class="dim small">（空白鍵）</span></h3>
-          <div id="skill-select"></div>
-          <h3>地圖</h3>
-          <div id="map-select"></div>
           <p id="load-value" class="dim small"></p>
-          <button id="btn-deploy" class="primary big">進入戰局</button>
         </div>
       </section>
+    </div>
+    <!-- 位移技能選單（點技能格跳出） -->
+    <div id="skill-pop" class="boxed hidden"><div id="skill-select"></div></div>
+    <!-- 準備：選地圖 → 預覽 → 進入戰局 -->
+    <button id="btn-ready" class="primary">準備</button>
+    <div id="deploy-pop" class="hidden">
+      <div class="deploy-card boxed">
+        <div class="mp-head"><b>選擇地圖</b><span class="dim">選好地圖後確認預覽，再進入戰局</span><button class="mp-x" data-deploy="close">✕</button></div>
+        <div class="deploy-body">
+          <div id="map-select"></div>
+          <div id="map-preview-box" class="hidden">
+            <canvas id="map-preview"></canvas>
+            <button id="btn-deploy" class="primary big">進入戰局</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div id="stash-wins" class="fwin-layer"></div>
     <div id="stash-toast"></div>

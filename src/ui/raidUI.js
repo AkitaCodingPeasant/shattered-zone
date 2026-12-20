@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { ITEMS, weaponSlots, modFits, packOf } from '../data/items.js';
 import { EXTRACT_TIME, CELL } from '../config.js';
-import { TERRAIN } from '../data/map.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
+import { drawMapBase } from './mapDraw.js';
 import { packGrid } from '../core/grid.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
@@ -20,7 +20,6 @@ const AIM_HINT = {
 const $ = (id) => document.getElementById(id);
 const _white = new THREE.Color(0xffffff);
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
-const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495a68', '#685240', '#2f5465', '#4c4846', '#424538', '#4a453f', '#6e6350'];
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
@@ -297,42 +296,8 @@ export class RaidUI {
 
   // ---------- 小地圖 ----------
   drawMinimapBase() {
-    const w = this.raid.world;
-    const s = 2; // 每格 2 像素（整數，格子之間才不會有接縫）
-    const base = document.createElement('canvas');
-    base.width = w.W * s; base.height = w.H * s;
-    const c = base.getContext('2d');
-    for (let z = 0; z < w.H; z++) for (let x = 0; x < w.W; x++) {
-      const i = z * w.W + x;
-      const floor = w.map.floor[i];
-      const wall = w.map.wallType[i];
-      c.fillStyle = MAP_COLORS[floor];
-      if (wall === 3) c.fillStyle = '#7c7c70';
-      if (wall === 4) c.fillStyle = '#c9b48a'; // 窗戶
-      if (wall === 1 || wall === 2) c.fillStyle = floor === TERRAIN.armory ? '#9baab6' : '#a5a09a';
-      if (wall === 1 && w.map.wallStyle[i] === 7) c.fillStyle = '#3a3631'; // 高山
-      if (wall === 1 && w.map.wallStyle[i] === 8) c.fillStyle = '#26331f'; // 密林
-      c.fillRect(x * s, z * s, s, s);
-      // 高度：越高越亮；斜坡畫成淺色，崖邊畫深色線
-      const m = w.map;
-      if (!wall && floor !== TERRAIN.water) {
-        c.fillStyle = `rgba(255,236,200,${Math.min(0.28, m.top[i] * 0.07)})`;
-        c.fillRect(x * s, z * s, s, s);
-        if (m.ramp[i] || m.slope[i]) { c.fillStyle = 'rgba(255,240,200,0.45)'; c.fillRect(x * s, z * s, s, s); }
-      }
-      c.fillStyle = 'rgba(10,10,10,0.75)';
-      if (x + 1 < w.W && Math.abs(m.top[i] - m.top[i + 1]) >= 0.99 && !m.ramp[i] && !m.ramp[i + 1] && !m.slope[i] && !m.slope[i + 1]) c.fillRect((x + 1) * s - 1, z * s, 1, s);
-      if (z + 1 < w.H && Math.abs(m.top[i] - m.top[i + w.W]) >= 0.99 && !m.ramp[i] && !m.ramp[i + w.W] && !m.slope[i] && !m.slope[i + w.W]) c.fillRect(x * s, (z + 1) * s - 1, s, 1);
-    }
-    c.textAlign = 'center';
-    c.font = 'bold 12px system-ui, sans-serif';
-    c.lineWidth = 3;
-    c.strokeStyle = '#20242a';
-    c.fillStyle = '#ebdfca';
-    for (const { name, x, y } of w.map.districts) {
-      c.strokeText(name, (x + 0.5) * s, (y + 0.5) * s);
-      c.fillText(name, (x + 0.5) * s, (y + 0.5) * s);
-    }
+    const s = 2; // 每格 2 像素
+    const base = drawMapBase(this.raid.world.map, s);
     this.mmBase = base;
     this.mmScale = s;
     this.el.minimap.width = base.width;

@@ -197,7 +197,26 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .cell .durbar.broken { background: #6a2a24; }
 /* 武器欄：橫長的格子（4 格寬），放得下長武器的圖 */
 .grid.wslots { grid-template-columns: calc(var(--cs) * 4 + 6px); }
-/* 盔甲・背包、符文手環：3 格的總寬與口袋 4 格對齊 */
+/* 符文手環 3 格＋位移技能 1 格：和口袋一樣 1 倍大小 */
+.grid.rslots { grid-template-columns: repeat(4, var(--cs)); grid-auto-rows: var(--cs); gap: 2px; }
+.rslots .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
+.rslots .cell .nm { font-size: 11px; }
+.cell.skill-cell { background: #1f2a33; border-color: #4f7fa8; justify-content: space-between; }
+.cell.skill-cell:hover { border-color: #6fb3ff; }
+.cell.skill-cell .nm { color: #cfe6ff; font-weight: 600; }
+.cell.skill-cell .key { align-self: flex-end; font-size: 10px; border: 1px solid #6a8aa8; border-radius: 3px; padding: 0 4px; color: #9fc4e8; }
+#skill-pop { position: fixed; z-index: 60; background: #171b17; border: 1px solid #4f7fa8; border-radius: 6px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
+/* 準備鈕（右下角常駐）與選地圖視窗 */
+#btn-ready { position: fixed; right: 28px; bottom: 20px; z-index: 40; font-size: 20px; padding: 12px 44px; letter-spacing: 4px; }
+#deploy-pop { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+#deploy-pop.hidden { display: none; }
+.deploy-card { background: #171b17; border: 1px solid #5a5040; border-radius: 6px; padding: 14px 16px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.deploy-card .mp-head { margin-bottom: 12px; }
+.deploy-body { display: flex; gap: 16px; min-height: 0; }
+#map-preview-box { display: flex; flex-direction: column; min-height: 0; }
+#map-preview-box.hidden { display: none; }
+#map-preview { display: block; max-width: min(820px, calc(100vw - 480px)); max-height: calc(100vh - 190px); border: 1px solid #3a403a; border-radius: 4px; background: #0c0e0c; }
+/* 盔甲・背包：3 格的總寬與口袋 4 格對齊 */
 .grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
 .eslots .cell { width: auto; }
 .wslots .cell { width: auto; aspect-ratio: auto; height: 64px; }
@@ -257,7 +276,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .note { color: #aaa; }
 
 /* ===== 倉庫 ===== */
-#stash { flex-direction: column; justify-content: flex-start; padding: 20px 28px; overflow: auto; }
+/* 倉庫畫面整頁不捲動：只有倉庫（貨架）格子和出戰裝備欄各自捲動 */
+#stash { flex-direction: column; justify-content: flex-start; padding: 20px 28px 16px; overflow: hidden; }
 #stash header { display: flex; align-items: baseline; gap: 24px; width: 100%; max-width: 1560px; align-self: center; }
 #stash header h2 { margin: 0; }
 /* 倉庫／商人分頁 */
@@ -274,10 +294,14 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #shop-grid .badge { color: #e8d48a; }
 #trader-desc { margin: -4px 0 8px; }
 #stash .money { margin-left: auto; font-size: 26px; color: #8fdf7a; font-weight: 700; }
-.stash-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center; }
+.stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center;
+  flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }
+.stash-cols > section { display: flex; flex-direction: column; min-height: 0; }
+.stash-cols .stash-scroll { max-height: none; flex: 0 1 auto; min-height: 0; }
+#sec-load { overflow-y: auto; padding-right: 8px; }
+#sec-load > * { flex-shrink: 0; }
 .stash-cols > section { max-width: 100%; min-width: 0; }
 .stash-scroll { max-height: calc(100vh - 230px); overflow: auto; width: max-content; padding: 2px 8px 2px 2px; margin-bottom: 8px; }
-#skill-select, #map-select { width: 332px; }
 .stash-cols section > .grid { overflow-x: auto; padding: 2px; margin: -2px -2px 8px; }
 .stash-cols section h3 { margin: 6px 0 8px; font-size: 15px; }
 .btns { display: flex; gap: 8px; }
