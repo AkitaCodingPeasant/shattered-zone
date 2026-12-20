@@ -30,4 +30,5 @@ export const FLAME_SQUAD = {
   },
 };
 export const LEON_RANGE = 50;
+export const LEON_FOV = Math.PI * 4 / 3;
 export const FLAME_WEAKENED_WINDUP = 0.2;

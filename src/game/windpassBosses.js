@@ -1,8 +1,9 @@
 import { CELL, PLAYER } from '../config.js';
+import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_RANGE, FLAME_WEAKENED_WINDUP,
+  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_WEAKENED_WINDUP,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
@@ -20,7 +21,7 @@ const HUNTER = {
 };
 const LEON = {
   ...ENEMY_TYPES.crossbowman, name: BOSSES.leon.name, weapon: BOSSES.leon.weaponId,
-  hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
+  hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, fov: LEON_FOV, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
   armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
 };
 export class Hunter extends Enemy {
@@ -277,6 +278,50 @@ export class Leon extends Enemy {
 
   makeModel() { return makeBossModel('leon'); }
 
+  withinFacing(pos) {
+    return Math.abs(angleDiff(this.yaw, this.yawTo(pos))) <= this.t.fov / 2;
+  }
+
+  canSee(actor) {
+    return this.withinFacing(actor.pos) && super.canSee(actor);
+  }
+
+  scan() {
+    const sightings = this.intel.sightings();
+    let target = this.target?.alive && sightings.has(this.target) ? this.target : null;
+    if (!target) {
+      let nearest = Infinity;
+      for (const [actor, seenAt] of sightings) {
+        const distance = horizontalDistance(this.pos, seenAt);
+        if (!actor.alive || distance >= nearest) continue;
+        target = actor;
+        nearest = distance;
+      }
+    }
+    this.target = target;
+    this.sees = !!target && this.canSee(target);
+    if (target) {
+      this.lastKnown.copy(sightings.get(target));
+      if (this.state !== 'combat') this.enterCombat();
+    }
+  }
+
+  doCombat(dt) {
+    const reported = this.intel.sightings().get(this.target);
+    if (reported && this.target.alive && !this.sees) {
+      // 共享視野讓里昂知道要往哪裡看。要舉弩仍得有自己的視線。
+      this.lastKnown.copy(reported);
+      this.aimT = null;
+      this.face(this.yawTo(reported), dt, 6);
+      this.sees = this.canSee(this.target);
+      if (!this.sees) {
+        if (this.withinFacing(reported)) this.chase(dt, reported, this.t.speed);
+        return;
+      }
+    }
+    super.doCombat(dt);
+  }
+
   rangedCombat(dt, distance, desired) {
     if (distance < this.t.band[0] && this.aimT == null) {
       const target = this.target.pos;
@@ -333,13 +378,20 @@ export class FlameSquadMember extends Enemy {
   enterSearch() {} // 隊員只按照里昂的位置接敵與歸隊，不追槍聲或附近的支援警報。
   enterCombat() { this.scan(); }
 
+  get pursuitDistance() {
+    if (this.role === 'axe' && !this.leader.members.some((member) => member.role === 'blade' && member.alive)) {
+      return FLAME_SQUAD.blade.pursuitDistance;
+    }
+    return this.t.pursuitDistance;
+  }
+
   inRange(pos, limit) {
     return this.leader.intel.within(pos, limit);
   }
 
   canPursue(target) {
-    return !!target?.alive && this.inRange(this.lastKnown, this.t.pursuitDistance) &&
-      this.inRange(this.pos, this.t.pursuitDistance);
+    return !!target?.alive && this.inRange(this.lastKnown, this.pursuitDistance) &&
+      this.inRange(this.pos, this.pursuitDistance);
   }
 
   scan() {
@@ -352,10 +404,10 @@ export class FlameSquadMember extends Enemy {
 
       let nearest = Infinity;
       const returning = this.state === 'search';
-      if (this.inRange(this.pos, this.t.pursuitDistance)) {
+      if (this.inRange(this.pos, this.pursuitDistance)) {
         for (const [actor, seenAt] of sightings) {
-          if (!this.hostileTo(actor)) continue;
-          const limit = returning && actor !== this.releasedTarget ? this.t.pursuitDistance : this.t.engageDistance;
+          if (!actor.alive) continue;
+          const limit = returning && actor !== this.releasedTarget ? this.pursuitDistance : this.t.engageDistance;
           const distance = horizontalDistance(this.pos, seenAt);
           if (distance >= nearest || !this.inRange(seenAt, limit)) continue;
           nearest = distance;
@@ -383,9 +435,9 @@ export class FlameSquadMember extends Enemy {
     let next = null;
     let nearest = Infinity;
     for (const [actor, seenAt] of sightings) {
-      if (!this.hostileTo(actor)) continue;
+      if (!actor.alive) continue;
       const distance = horizontalDistance(this.pos, seenAt);
-      if (distance >= nearest || this.inRange(seenAt, this.t.pursuitDistance)) continue;
+      if (distance >= nearest || this.inRange(seenAt, this.pursuitDistance)) continue;
       const point = this.leader.intel.guardPoint(actor, seenAt, this.side);
       if (!point) continue;
       nearest = distance;
@@ -464,10 +516,10 @@ export class FlameSquadMember extends Enemy {
     const limited = this.state === 'combat' || this.guardPoint;
     const previous = limited ? this.pos.clone() : null;
     const arrived = this.steerAroundSquadmate(dt, speed, step) ? false : super.followPath(dt, speed);
-    if (!previous || this.inRange(this.pos, this.t.pursuitDistance)) return arrived;
+    if (!previous || this.inRange(this.pos, this.pursuitDistance)) return arrived;
     this.pos.copy(previous);
     this.running = false;
-    if (this.viaLeader || !this.inRange(previous, this.t.pursuitDistance)) this.returnToLeader();
+    if (this.viaLeader || !this.inRange(previous, this.pursuitDistance)) this.returnToLeader();
     else {
       this.viaLeader = true;
       this.path = [];
@@ -509,7 +561,7 @@ export class FlameSquadMember extends Enemy {
     for (const offset of [spread, spread / 2]) {
       const point = this.pointFrom(target, fromLeader + this.side * offset, reach);
       if (!world.collide(point.clone(), this.radius) && world.clearPath(target, point, this.radius) &&
-          this.inRange(point, this.t.pursuitDistance)) return point;
+          this.inRange(point, this.pursuitDistance)) return point;
     }
     return null;
   }
@@ -539,7 +591,7 @@ export class FlameSquadMember extends Enemy {
       const middle = this.pos.clone().lerp(point, 0.5);
       if (this.teammateGap(point) < 0 || world.collide(point.clone(), this.radius) ||
           !world.clearPath(this.pos, point, this.radius) ||
-          !this.inRange(middle, this.t.pursuitDistance) || !this.inRange(point, this.t.pursuitDistance)) continue;
+          !this.inRange(middle, this.pursuitDistance) || !this.inRange(point, this.pursuitDistance)) continue;
       return super.startDodge(direction);
     }
     return false;
