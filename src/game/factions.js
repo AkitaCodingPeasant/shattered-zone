@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * 敵人陣營。每個陣營都可能出現全部兵種，用身體顏色與裝飾（斗篷、帽子、頭巾）區分。
- *  attacks：看到就主動攻擊的對象（'player' = 玩家）。被打的一方不在名單內時，
+ *  attacks：看到就主動攻擊的對象（'player' = 玩家；玩家本身屬於傭兵陣營，但查這張表時只看 player，不看 mercenary）。被打的一方不在名單內時，
  *           會對攻擊者記仇，連同附近的同陣營一起反擊（見 Raid.provoke）。
  *  wary：戒備的對象：看到時（WARY_WATCH 內）停下來盯著、舉起武器，被靠進 WARY_RANGE 會後退；
  *        對方在 WARY_RANGE 內待滿 WARY_WARN 秒才開打（只有自己記仇，不連坐）。

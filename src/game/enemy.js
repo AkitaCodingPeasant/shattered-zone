@@ -22,6 +22,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  mods：武器隨機帶幾個配件 [最少, 最多]，'all' = 每個槽都裝（只抽裝得上的）；死亡時整把武器連配件掉落
  *  crit：遠程爆擊機率（傷害加倍、看玩家的頭盔；不像玩家的爆擊能射穿掩體）
  *  ap：用穿甲彈的機率（死亡時掉落）
+ *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
  */
 const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
@@ -243,19 +244,22 @@ export class Enemy {
   get alive() { return !this.dead; }
   get aimDuration() { return this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime; }
 
-  /** 會不會攻擊 o：記仇的對象，或陣營表上會主動攻擊的對象 */
+  /** 會不會攻擊 o：記仇的對象，或陣營表（加上兵種的 attacks）上會主動攻擊的對象 */
   hostileTo(o) {
     if (!o || o === this || !o.alive) return false;
     if (this.grudge.has(o)) return true;
-    const of = factionOf(o);
-    return !sameCombatSide(this, o) && !!this.f.attacks[of];
+    const of = this.relationKey(o);
+    return !sameCombatSide(this, o) && !!(this.f.attacks[of] || this.t.attacks?.[of]);
   }
 
   /** 戒備 o：陣營表上戒備、還沒有敵對（記仇或任務目標會變成敵對） */
   waryOf(o) {
     if (!o || o === this || !o.alive || this.hostileTo(o) || sameCombatSide(this, o)) return false;
-    return !!this.f.wary?.[factionOf(o)];
+    return !!this.f.wary?.[this.relationKey(o)];
   }
+
+  /** 查陣營表用的鍵：玩家本身算傭兵陣營，但在 attacks／wary 裡另外用 'player' 查 */
+  relationKey(o) { return o === this.raid.player ? 'player' : factionOf(o); }
 
   /** 拾荒者會躲 o：o 會攻擊或戒備自己（玩家一律算） */
   fears(o) {

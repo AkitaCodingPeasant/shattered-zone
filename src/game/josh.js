@@ -9,6 +9,7 @@ const PROFILE = {
   fov: Math.PI * 0.82, view: 32, reaction: 0.23, armor: ['armor_studded'],
   weapon: BOSSES.josh.weaponId, skill: 'roll', loot: 'captain',
   aimTime: 0.28, dmgMul: 1, autoReload: false,
+  attacks: { mercenary: true }, // 劫掠民對傭兵只是戒備，賈許看到就打
 };
 const PREFERRED = 16;
 const CLOSE = 6;

@@ -14,6 +14,7 @@ const PROFILE = {
   name: BOSSES.ironFist.name, hp: 375, speed: 4.4, run: 6.35, view: 28,
   fov: Math.PI * 0.85, reaction: 0.2, poise: 0.35, loot: 'captain',
   armor: ['armor_plate', 'helm_iron'],
+  attacks: { mercenary: true }, // 獵巫者對傭兵只是戒備，鐵拳看到就打
 };
 const PUNCHES = [
   { damage: 65, pen: 5, width: 1.02, range: 1.72, knock: 6.8, stagger: 0.35 },
