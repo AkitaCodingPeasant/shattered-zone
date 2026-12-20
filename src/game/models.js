@@ -384,18 +384,19 @@ function buildWeaponMesh(id) {
       break;
     }
     case 'deerrifle': {
-      // 獵鹿步槍：木托包到槍口附近、長槍管、上方望遠瞄具
+      // 獵鹿步槍：木托包到槍口附近、銀色長槍管、上方望遠瞄具、前護木前端一圈皮革護墊
       g.add(sideProfile([
         [0.018, -0.36], [0.05, -0.28], [0.04, -0.06], [0.06, 0.12], [0.035, 0.95], [-0.025, 0.98],
         [-0.05, 0.6], [-0.06, 0.14], [-0.075, 0.02], [-0.13, -0.15], [-0.19, -0.36],
       ], 0.11, 0.014, M.walnut),
-      rod(0.03, 1.2, M.gunmetal, 0.7, 0.06), rod(0.022, 0.012, M.recess, 1.305, 0.06),
-      box(0.1, 0.09, 0.26, M.iron, 0, 0.065, 0.17), rod(0.022, 0.24, M.gunmetal, 0.29, 0.135),
+      rod(0.03, 1.2, M.steel, 0.7, 0.06), rod(0.022, 0.012, M.recess, 1.305, 0.06),
+      box(0.13, 0.085, 0.12, M.leather, 0, 0.004, 0.84),
+      box(0.1, 0.09, 0.26, M.iron, 0, 0.065, 0.17), rod(0.022, 0.24, M.steel, 0.29, 0.135),
       rod(0.03, 0.42, M.iron, 0.27, 0.19), rod(0.038, 0.06, M.iron, 0.06, 0.19), rod(0.042, 0.07, M.iron, 0.49, 0.19),
       rod(0.03, 0.01, M.recess, 0.53, 0.19),
       box(0.03, 0.06, 0.03, M.brass, 0, 0.14, 0.14), box(0.03, 0.06, 0.03, M.brass, 0, 0.14, 0.38));
-      const handle = box(0.12, 0.018, 0.018, M.gunmetal, 0.08, 0.09, 0.12);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), M.gunmetal);
+      const handle = box(0.12, 0.018, 0.018, M.steel, 0.08, 0.09, 0.12);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), M.steel);
       knob.position.set(0.145, 0.09, 0.12);
       g.add(handle, knob);
       break;

@@ -50,7 +50,7 @@ export const WEAPON_VARIANTS = {
   // 獵鹿步槍：拉栓步槍，3 發、拉栓慢，但準、傷害高、看得遠
   deerrifle: {
     name: '獵鹿步槍', base: 'rifle', cat: 'weapon', value: 4500, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 120, pellets: 1, spread: 0.004, range: 60, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 2.6, bloom: 0.015, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 52, aimPush: 11, aimMove: 0.5, aimTime: 0.55, hipSpread: 5 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 120, pellets: 1, spread: 0.004, range: 72, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 2.6, bloom: 0.015, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 60, aimPush: 13, aimMove: 0.5, aimTime: 0.55, hipSpread: 8 },
   },
   // 輕型拉栓槍：拉栓步槍，7 發、拉栓快，傷害低、越打越散
   lightrifle: {
