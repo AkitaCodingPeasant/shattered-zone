@@ -9,7 +9,7 @@ import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, mak
 import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
-import { BOSSES, makeBossModel, poseIronFists } from '../game/bossModels.js';
+import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 
 /**
@@ -166,10 +166,7 @@ function updateHairPreview() {
     if (old) continue;
     const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
-    if (boss === 'ironFist') {
-      mesh.userData.helmetMesh.visible = hairPreview.ironHelmet;
-      mesh.userData.hairMesh.visible = !hairPreview.ironHelmet;
-    }
+    if (boss === 'ironFist') setIronHelmetVisible(mesh, hairPreview.ironHelmet);
   }
 }
 

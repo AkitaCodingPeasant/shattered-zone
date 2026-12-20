@@ -13,27 +13,55 @@ export const BOSSES = {
 function ironHelmet() {
   const group = new THREE.Group();
   const mask = material(0x08090c, 0.96);
+  const innerRim = material(0x536171, 0.65, 0.42);
   const sides = 12;
   const angle = Math.PI * 2 / sides;
-  const shellBand = (profile, steel, maskSides = 0) => {
+  const recess = 0.035;
+  const bands = [
+    [[[0, -0.305], [0.232, -0.305], [0.274, -0.225]], darkSilver, 0],
+    [[[0.274, -0.225], [0.335, -0.143], [0.349, -0.042]], silver, 1],
+    [[[0.349, -0.042], [0.357, 0.073]], darkSilver, 3],
+    [[[0.357, 0.073], [0.365, 0.101]], brightSilver, 1],
+    [[[0.365, 0.101], [0.34, 0.178]], silver, 1],
+    [[[0.34, 0.178], [0.275, 0.297], [0.183, 0.342], [0, 0.342]], silver, 0],
+  ];
+  const rimVertices = [];
+  const rimPoint = ([radius, height], side) => [radius * Math.sin(side * angle), height, radius * Math.cos(side * angle)];
+  const addRim = (outerA, outerB) => {
+    const innerA = [outerA[0], outerA[1], outerA[2] - recess];
+    const innerB = [outerB[0], outerB[1], outerB[2] - recess];
+    rimVertices.push(...outerA, ...outerB, ...innerB, ...outerA, ...innerB, ...innerA);
+  };
+
+  bands.forEach(([profile, steel, openingSides], index) => {
     const points = profile.map(([radius, height]) => new THREE.Vector2(radius, height));
-    const addPanels = (mat, count, start) => {
+    const addPanels = (mat, count, start, z = 0) => {
       const lathe = new THREE.LatheGeometry(points, count, start * angle, count * angle);
       const panels = lathe.toNonIndexed();
       panels.computeVertexNormals();
-      group.add(mesh(panels, mat, 0, 0, 0));
+      group.add(mesh(panels, mat, 0, 0, z));
     };
-    // 銀甲與黑面罩共用折面邊緣，正面的十字完全封住。
-    addPanels(steel, sides - maskSides, maskSides ? maskSides / 2 : -0.5);
-    if (maskSides) addPanels(mask, maskSides, -maskSides / 2);
-  };
+    const half = openingSides / 2;
+    addPanels(steel, sides - openingSides, half || -0.5);
+    if (!openingSides) return;
+    addPanels(mask, openingSides, -half, -recess);
 
-  shellBand([[0, -0.305], [0.232, -0.305], [0.274, -0.225]], darkSilver);
-  shellBand([[0.274, -0.225], [0.335, -0.143], [0.349, -0.042]], silver, 1);
-  shellBand([[0.349, -0.042], [0.357, 0.073]], darkSilver, 3);
-  shellBand([[0.357, 0.073], [0.365, 0.101]], brightSilver, 1);
-  shellBand([[0.365, 0.101], [0.34, 0.178]], silver, 1);
-  shellBand([[0.34, 0.178], [0.275, 0.297], [0.183, 0.342], [0, 0.342]], silver);
+    // 十字外緣接到內層面罩，開口相通的地方保留挖空。
+    for (let i = 1; i < profile.length; i++) {
+      addRim(rimPoint(profile[i], -half), rimPoint(profile[i - 1], -half));
+      addRim(rimPoint(profile[i - 1], half), rimPoint(profile[i], half));
+    }
+    const below = bands[index - 1][2] / 2;
+    const above = bands[index + 1][2] / 2;
+    for (let side = -half; side < half; side++) {
+      if (side < -below || side >= below) addRim(rimPoint(profile[0], side), rimPoint(profile[0], side + 1));
+      if (side < -above || side >= above) addRim(rimPoint(profile.at(-1), side + 1), rimPoint(profile.at(-1), side));
+    }
+  });
+  const rimGeometry = new THREE.BufferGeometry();
+  rimGeometry.setAttribute('position', new THREE.Float32BufferAttribute(rimVertices, 3));
+  rimGeometry.computeVertexNormals();
+  group.add(mesh(rimGeometry, innerRim, 0, 0, 0));
 
   // 側面輪廓轉向盔頂中線，前端斜切貼回額甲。
   const ridge = new THREE.Group();
@@ -81,19 +109,26 @@ export function makeBossModel(id) {
     boot: slab(0.145, 0.075, 0.167, 0.021, silver, 0, 0.004, 0.041),
   };
   const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
-  const { inner, head, hands, boots, hairMesh } = char.userData;
+  const { inner, head, hands, boots } = char.userData;
   char.scale.set(1.34, 1.25, 1.29);
   head.scale.set(1 / char.scale.x, 1 / char.scale.y, 1 / char.scale.z);
   head.position.y -= 0.08;
-  hairMesh.visible = false;
   const helmet = ironParts.helmet.clone();
   head.add(helmet);
   char.userData.helmetMesh = helmet;
+  setIronHelmetVisible(char, true);
   inner.add(ironParts.armor.clone());
   hands.r.add(ironParts.fist.clone());
   hands.l.add(ironParts.fist.clone());
   for (const boot of boots) boot.add(ironParts.boot.clone());
   return char;
+}
+
+export function setIronHelmetVisible(char, visible) {
+  const { helmetMesh, hairMesh, faceParts } = char.userData;
+  helmetMesh.visible = visible;
+  hairMesh.visible = !visible;
+  for (const part of faceParts) part.visible = !visible;
 }
 
 export function poseIronFists(char, st) {

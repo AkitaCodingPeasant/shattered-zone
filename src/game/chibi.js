@@ -116,7 +116,8 @@ export function makeChibi(opts = {}) {
     e.scale.set(1, 1.35, 0.55);
     return e;
   });
-  head.add(face, ...eyes);
+  const faceParts = [face, ...eyes];
+  head.add(...faceParts);
   inner.add(torso, head);
 
   // 靴子
@@ -146,7 +147,7 @@ export function makeChibi(opts = {}) {
   hands.l.add(ramrod);
 
   root.userData = {
-    chibi: true, inner, head, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
+    chibi: true, inner, head, faceParts, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
   };
