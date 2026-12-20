@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
@@ -29,14 +29,14 @@ const CONTAINER_INFO = {
   medical: { label: '醫療箱', reveal: 0.5, grid: [4, 3], color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
   weapon:  { label: '武器箱', reveal: 0.8, grid: [6, 4], color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
   safe:    { label: '保險箱', reveal: 1.4, grid: [4, 4], color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
-  body:    { label: '屍體', reveal: 0.7, grid: [6, 5] },
+  body:    { label: '屍體', reveal: 0.7, grid: [POCKETS, 1], bossGrid: [4, 3] },
   pile:    { label: '地面物品', reveal: 0, grid: [8, 6] },
 };
 const hiddenItem = (it) => !!it.hidden;
 const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
-const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || BODY_SLOTS.includes(src) || src.startsWith('open.');
+const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || src === 'bodyOverflow' || BODY_SLOTS.includes(src) || src.startsWith('open.');
 /** 下一件要揭示的物品：由上而下、由左而右 */
-const nextHidden = (grid) => grid.items.filter(hiddenItem).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null;
+const nextHidden = (grid) => grid?.items.filter(hiddenItem).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null;
 
 const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
 const SHADOW_INTERVAL = 1 / 30;
@@ -276,12 +276,23 @@ export class Raid {
     return { name: e.name, pos, group: g, ring };
   }
 
-  addContainer(kind, pos, items, label, mesh) {
+  addContainer(kind, pos, items, label, mesh, { bossBody = false } = {}) {
     const info = CONTAINER_INFO[kind];
-    const grid = new Grid(info.grid[0], info.grid[1], [], { hidden: hiddenItem });
-    for (const it of items) grid.addGrow(it);
+    const [w, h] = bossBody ? info.bossGrid : info.grid;
+    const fixed = kind === 'body';
+    const grid = new Grid(w, h, [], { hidden: hiddenItem, only1x1: fixed && !bossBody });
+    let overflow = null;
+    for (const it of items) {
+      if (!fixed) grid.addGrow(it);
+      else if (grid.add(it) > 0) {
+        // 口袋尺寸固定，放不下的掉落仍可從屍體旁搜到
+        overflow ??= new Grid(w, 1, [], { hidden: hiddenItem });
+        overflow.addGrow(it);
+      }
+    }
     // 地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
     if (kind !== 'pile') for (const it of grid.items) it.hidden = true;
+    if (overflow) for (const it of overflow.items) it.hidden = true;
     if (!mesh) {
       if (kind === 'pile') {
         mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: 0x55504a }));
@@ -314,7 +325,7 @@ export class Raid {
       this.scene.add(mesh);
     }
     const c = {
-      kind, pos: pos.clone(), grid, mesh,
+      kind, pos: pos.clone(), grid, overflow, mesh,
       label: label || info.label,
       reveal: info.reveal,
       searchT: 0, // 目前這件物品的搜索進度（離開容器後保留）
@@ -1179,7 +1190,7 @@ export class Raid {
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
-    const corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh);
+    const corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh, { bossBody: e.isBoss });
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     if (byPlayer) {
       this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
@@ -1241,7 +1252,7 @@ export class Raid {
   updateSearch(dt) {
     const c = this.lootTarget;
     if (!c || c.searched) return;
-    const it = nextHidden(c.grid);
+    const it = this.nextSearchItem(c);
     if (it) {
       c.searchT += dt;
       if (c.searchT < c.reveal) return;
@@ -1250,7 +1261,7 @@ export class Raid {
       this.revealedItem = it;
       playTone(520, 0.04, 0.05, 'triangle');
     }
-    if (!nextHidden(c.grid)) {
+    if (!this.nextSearchItem(c)) {
       c.searched = true;
       const lid = c.mesh.userData.lid;
       if (lid) {
@@ -1260,6 +1271,10 @@ export class Raid {
       playTone(660, 0.08, 0.08, 'triangle');
     }
     this.ui.renderInv();
+  }
+
+  nextSearchItem(c) {
+    return nextHidden(c.grid) ?? nextHidden(c.overflow);
   }
 
   updateExtraction(dt) {
@@ -1321,6 +1336,7 @@ export class Raid {
       case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'loot': return loot ? gridList(loot.grid) : null;
+      case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
       case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
         loot.body.backpack = it;
@@ -1346,7 +1362,8 @@ export class Raid {
         },
         accepts: (it, i) => armorFits(it.id, i),
       } : null;
-      case 'open': return win && packOf(win.item) && loot?.grid.has(win.item) ? gridList(packGrid(win.item)) : null;
+      case 'open': return win && packOf(win.item) && (loot?.grid.has(win.item) || loot?.overflow?.has(win.item))
+        ? gridList(packGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
         set: (i, it) => {
@@ -1374,7 +1391,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', ...BODY_SLOTS, 'bodyPack', 'loot', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
@@ -1383,9 +1400,9 @@ export class Raid {
     return null;
   }
 
-  /** 容器（含地面）當成收納：放不下時往下長 */
+  /** 口袋尺寸固定，其他容器（含地面）放不下時往下長 */
   lootStore(c = this.lootTarget) {
-    return { add: (it) => c.grid.addGrow(it), grids: () => [c.grid] };
+    return { add: (it) => c.kind === 'body' ? c.grid.add(it) : c.grid.addGrow(it), grids: () => [c.grid] };
   }
 
   /** 身上的武器可改裝，屍體上搜出的武器可拆配件 */
@@ -1459,7 +1476,7 @@ export class Raid {
 
   /** 打開詳情視窗（武器是改裝面板；容器裡的背包會列出內容） */
   openDetail(item) {
-    this.ui.fw.open(item, { modSel: 0 });
+    this.ui.fw.toggle(item, { modSel: 0 });
   }
 
   /** 配件快速安裝到出戰武器（優先目前武器的空槽） */
@@ -1506,7 +1523,9 @@ export class Raid {
 
   /** 身上的東西放到容器（開著時）或背包 */
   stow(list, idx) {
-    if (this.lootTarget) { if (!transfer(list, idx, this.lootStore())) this.ui.message('容器已滿', '#ff8a6a'); }
+    if (this.lootTarget) {
+      if (!transfer(list, idx, this.lootStore())) this.ui.message(this.lootTarget.body ? '屍體口袋放不下' : '容器已滿', '#ff8a6a');
+    }
     else if (!transfer(list, idx, this.player.bag)) this.ui.message('背包已滿', '#ff8a6a');
   }
 
@@ -1601,7 +1620,7 @@ export class Raid {
   takeAll() {
     const loot = this.lootTarget;
     if (!loot || !this.player.alive) return;
-    for (const src of [...BODY_SLOTS, 'loot', 'bodyPack']) {
+    for (const src of [...BODY_SLOTS, 'loot', 'bodyPack', 'bodyOverflow']) {
       const list = this.invList(src);
       if (!list) continue;
       const indices = list.grid

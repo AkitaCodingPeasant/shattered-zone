@@ -449,7 +449,7 @@ export class StashScreen {
   }
 
   openDetail(c, it) {
-    this.fw.open(it, { modSel: 0 });
+    this.fw.toggle(it, { modSel: 0 });
   }
 
   panelAction(c, act, win) {

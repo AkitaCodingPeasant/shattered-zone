@@ -3,7 +3,7 @@
  * 開到上限再開新的，會關掉最久沒互動的那個。
  *
  * 視窗內容由呼叫端畫（win.el.innerHTML）；這裡只管開關、位置、前後順序。
- * 標題列是內容裡的 .mp-head（按鈕除外）：拖曳移動、連點兩下關閉。
+ * 標題列是內容裡的 .mp-head：拖曳移動，右鍵或連點兩下關閉。
  * win：{ id, item, el, t 最後互動時間, ...呼叫端自己的欄位 }
  */
 let seq = 0;
@@ -11,7 +11,7 @@ let seq = 0;
 export class FloatWins {
   /**
    * layer：放視窗的容器（全螢幕、本身不吃滑鼠）
-   * onUserClose：玩家自己關掉視窗（連點標題列）後呼叫，讓呼叫端重畫
+   * onUserClose：玩家從標題列關掉視窗後呼叫，讓呼叫端重畫
    */
   constructor(layer, { max = 3, onUserClose = null } = {}) {
     this.layer = layer;
@@ -29,12 +29,15 @@ export class FloatWins {
       const head = e.target.closest('.mp-head');
       if (head && e.button === 0 && !e.target.closest('button')) this.startMove(win, e);
     });
-    layer.addEventListener('dblclick', (e) => {
+    const closeFromHead = (e) => {
       const win = this.winOf(e.target);
-      if (!win || !e.target.closest('.mp-head') || e.target.closest('button')) return;
+      if (!win || !e.target.closest('.mp-head') || (e.type === 'dblclick' && e.target.closest('button'))) return;
+      e.preventDefault();
       this.close(win);
-      if (this.onUserClose) this.onUserClose(win);
-    });
+      this.onUserClose?.(win);
+    };
+    layer.addEventListener('dblclick', closeFromHead);
+    layer.addEventListener('contextmenu', closeFromHead);
   }
 
   get(id) { return this.wins.find((w) => w.id === id) || null; }
@@ -45,10 +48,10 @@ export class FloatWins {
   }
   has(item) { return !!this.find(item); }
 
-  /** 開一個視窗（同一件物品已經開著就拉到最上層）；extra 是呼叫端的欄位 */
-  open(item, extra = {}) {
+  /** 切換這件物品的視窗；extra 是呼叫端的欄位 */
+  toggle(item, extra = {}) {
     const had = this.find(item);
-    if (had) { this.focus(had); return had; }
+    if (had) { this.close(had); return; }
     if (this.wins.length >= this.max) this.close(this.wins.reduce((a, b) => (a.t < b.t ? a : b)));
     const el = document.createElement('div');
     const win = { id: `w${++seq}`, item, el, t: 0, ...extra };

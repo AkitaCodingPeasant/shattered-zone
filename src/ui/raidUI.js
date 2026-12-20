@@ -382,8 +382,9 @@ export class RaidUI {
     if (loot) {
       el.invLootTitle.textContent = loot.searched ? loot.label : `${loot.label}（搜索中…）`;
       // 還沒搜到的物品顯示成「?」，正在搜的那件顯示進度
-      const searching = loot.searched ? null : loot.grid.items.filter((it) => it.hidden).sort((a, b) => a.y - b.y || a.x - b.x)[0];
-      const contents = gridHTML(loot.grid, 'loot', { active: open, revealed: r.revealedItem, searching });
+      const searching = loot.searched ? null : r.nextSearchItem(loot);
+      const searchOpts = { active: open, revealed: r.revealedItem, searching };
+      const contents = gridHTML(loot.grid, 'loot', searchOpts);
       const body = loot.body;
       const bodyPack = r.invList('bodyPack')?.grid;
       el.invLoot.innerHTML = body ? `
@@ -395,6 +396,7 @@ export class RaidUI {
         ${contents}
         ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.w * bodyPack.h}</span></h3>
         ${gridHTML(bodyPack, 'bodyPack', { active: open })}` : ''}
+        ${loot.overflow && !loot.overflow.isEmpty() ? `<h3>散落物品</h3>${gridHTML(loot.overflow, 'bodyOverflow', searchOpts)}` : ''}
       ` : contents;
       this.searchBar = el.invLoot.querySelector('.search-bar i');
       this.updateSearchBar();
@@ -417,6 +419,7 @@ export class RaidUI {
         : base === 'open' ? `${loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
         : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
         : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
+        : base === 'bodyOverflow' ? `${loot.label}・散落物品`
         : base === 'bodyPack' || base === 'bodyPackSlot' ? `${loot.label}・背包` : WHERE[base];
       const buttons = r.detailButtons(it, loc);
       if (ITEMS[it.id].weapon) {
@@ -436,7 +439,7 @@ export class RaidUI {
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
-          : packOf(it) && base === 'loot' ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
+          : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
         win.el.innerHTML = detailHTML(it, { where, buttons, inner });
       }
       win.previewKey = '';
