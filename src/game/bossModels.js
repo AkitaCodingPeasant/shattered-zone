@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BOSS_NAMES } from '../data/items.js';
 import { makeChibi, setChibiWeapon } from './chibi.js';
 import {
-  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, rune, silver, slab, y,
+  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, y,
 } from './bossGear.js';
 
 export const BOSSES = {
@@ -34,6 +34,21 @@ function ironHelmet() {
   shellBand([[0.357, 0.073], [0.365, 0.101]], brightSilver, 1);
   shellBand([[0.365, 0.101], [0.34, 0.178]], silver, 1);
   shellBand([[0.34, 0.178], [0.275, 0.297], [0.183, 0.342], [0, 0.342]], silver);
+
+  // 側面輪廓轉向盔頂中線，前端斜切貼回額甲。
+  const ridge = new THREE.Group();
+  ridge.add(
+    plate([
+      [-0.235, 0.301], [-0.176, 0.353], [0.126, 0.376], [0.263, 0.299],
+      [0.201, 0.292], [-0.17, 0.323],
+    ], 0.062, 0.003, material(0x39434d, 0.55, 0.48), 0, 0, 0),
+    plate([
+      [-0.172, 0.352], [0.126, 0.375], [0.204, 0.331],
+      [0.126, 0.383], [-0.172, 0.36],
+    ], 0.026, 0.001, brightSilver, 0, 0, 0),
+  );
+  ridge.rotation.y = -Math.PI / 2;
+  group.add(ridge);
   return group;
 }
 
