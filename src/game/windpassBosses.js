@@ -42,6 +42,7 @@ export class Hunter extends Enemy {
     this.buttstrokeWarning = makeMeleeShape(HUNTER_BUTTSTROKE, 0xff2020, 0.3);
     this.buttstrokeWarning.visible = false;
     this.mesh.add(this.buttstrokeWarning);
+    this.warningSegment = { from: pos.clone(), to: pos.clone() };
     // 杭特可能在玩家視野之外，預警線獨立於會被隱藏的角色模型。
     raid.scene.add(this.aimLine);
   }
@@ -50,6 +51,9 @@ export class Hunter extends Enemy {
   doPatrol(dt) { this.moveOnPatrolRoute(dt); }
   hear() {}
   attackWarn() { return 0; }
+  get playerAimWarning() {
+    return this.aimLine.visible && this.aimedActor === this.raid.player ? this.warningSegment : null;
+  }
 
   canSee(target) {
     return Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z) <= HUNTER_SHOT.range && super.canSee(target);
@@ -81,6 +85,13 @@ export class Hunter extends Enemy {
     this.yaw = this.yawTo(this.shotAim) - Math.asin(Math.min(1, 0.24 / Math.max(0.24, distance)));
     const muzzle = muzzleOf(this.pos, this.yaw);
     this.shotSlope = this.raid.slopeTo(muzzle, this.shotAim.x, this.shotAim.y, this.shotAim.z);
+    const dx = Math.sin(this.yaw), dz = Math.cos(this.yaw);
+    this.shotTargetDistance = (this.shotAim.x - muzzle.x) * dx + (this.shotAim.z - muzzle.z) * dz;
+    const world = this.raid.world;
+    const wall = world.shotDist(muzzle.x, muzzle.y, muzzle.z, dx, this.shotSlope, dz, HUNTER_SHOT.range);
+    this.shotLength = Math.min(wall, world.coverDist(muzzle.x, muzzle.z, dx, dz, wall, this.pos.x, this.pos.z));
+    return this.shotTargetDistance > 0 && this.shotLength >= this.shotTargetDistance &&
+      this.raid.canReachImpact(this.pos, muzzle, dx, dz, this.shotSlope, this.shotTargetDistance);
   }
 
   doCombat(dt) {
@@ -95,8 +106,18 @@ export class Hunter extends Enemy {
     }
     if (this.aimT !== null) {
       const lockAt = this.aimDuration - HUNTER_TIMING.lockBeforeShot;
-      // 跨過熄線時刻的那一幀，取玩家在鎖定時間點的位置。
-      if (target && this.aimT < lockAt) this.trackShot(Math.min(1, (lockAt - this.aimT) / dt));
+      if (this.aimT < lockAt) {
+        const switched = target !== this.aimedActor;
+        // 跨過熄線時刻的那一幀，取目標在鎖定時間點的位置。
+        if (!target || !this.trackShot(Math.min(1, (lockAt - this.aimT) / dt))) {
+          this.aimT = null;
+          return;
+        }
+        if (switched) {
+          this.aimT = 0;
+          return;
+        }
+      }
       this.aimT += dt;
       if (this.aimT >= this.aimDuration) {
         const afterShot = Math.min(dt, this.aimT - this.aimDuration);
@@ -114,9 +135,8 @@ export class Hunter extends Enemy {
     }
     if (!this.weapon.mag && !this.weapon.reloading) this.weapon.startReload();
     if (target) {
-      if (this.weapon.ready()) {
+      if (this.weapon.ready() && this.trackShot()) {
         this.path = [];
-        this.trackShot();
         this.aimT = 0;
         return;
       }
@@ -129,6 +149,10 @@ export class Hunter extends Enemy {
     }
     if (this.weapon.reloading) {
       this.moveWhileReloading(dt);
+      return;
+    }
+    if (target && this.weapon.ready()) {
+      this.moveOnPatrolRoute(dt);
       return;
     }
     if (!target && this.lostT >= HUNTER_TIMING.relocateAfterLost) {
@@ -213,12 +237,15 @@ export class Hunter extends Enemy {
     if (!line.visible) return;
     const muzzle = muzzleOf(this.pos, this.yaw);
     const dx = Math.sin(this.yaw), dz = Math.cos(this.yaw), slope = this.shotSlope;
-    const wall = this.raid.world.shotDist(muzzle.x, muzzle.y, muzzle.z, dx, slope, dz, HUNTER_SHOT.range);
-    const length = Math.min(wall, this.raid.world.coverDist(muzzle.x, muzzle.z, dx, dz, wall, this.pos.x, this.pos.z));
+    const length = this.shotLength;
     line.scale.set(1.45, 1.45, Math.max(0.01, Math.hypot(length, slope * length)));
     line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');
     line.position.set(muzzle.x + dx * length / 2, muzzle.y + slope * length / 2, muzzle.z + dz * length / 2);
     line.material.opacity = 0.85;
+    const end = Math.min(length, this.shotTargetDistance + 1);
+    const start = Math.max(0, end - 7);
+    this.warningSegment.from.set(muzzle.x + dx * start, muzzle.y + slope * start, muzzle.z + dz * start);
+    this.warningSegment.to.set(muzzle.x + dx * end, muzzle.y + slope * end, muzzle.z + dz * end);
   }
 
   stagger(time) {

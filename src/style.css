@@ -124,6 +124,10 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   background: radial-gradient(ellipse at center, transparent 45%, rgba(180,0,0,.75) 100%);
 }
 /* 準星：中間空心的四條短線，--g 是線到中心的距離（隨散佈變大） */
+#sniper-warning {
+  position: fixed; left: 0; top: 0; height: 3px; pointer-events: none;
+  transform-origin: 0 50%; background: #ff4a40; box-shadow: 0 0 4px #ff382f, 0 0 0 1px #4d1110;
+}
 #crosshair { position: fixed; left: 0; top: 0; pointer-events: none; --g: 8px; --len: 10px; --w: 2px; }
 #crosshair i { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
 #crosshair .t, #crosshair .b { width: var(--w); height: var(--len); left: calc(var(--w) / -2); }
