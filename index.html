@@ -53,23 +53,25 @@
       <div class="inv-col">
         <h3>武器</h3>
         <div id="inv-weapons" class="grid g3"></div>
-        <h3>盔甲 <span class="dim small">胸甲：一般命中、近戰 · 頭盔：爆擊</span></h3>
-        <div id="inv-armor" class="grid g2"></div>
+        <h3>盔甲・背包 <span class="dim small">胸甲：一般命中、近戰 · 頭盔：爆擊</span></h3>
+        <div id="inv-armor" class="grid g3"></div>
         <h3>符文手環 <span class="dim small">Z／X／C</span></h3>
         <div id="inv-runes" class="grid g3"></div>
+        <h3>口袋</h3>
+        <div id="inv-pockets"></div>
         <h3>背包 <span id="inv-bag-info" class="dim"></span></h3>
-        <div id="inv-bag" class="grid g4"></div>
+        <div id="inv-bag"></div>
         <div id="inv-value" class="dim"></div>
       </div>
       <div class="inv-col mod-panel hidden" id="inv-mod"></div>
       <div class="inv-col" id="inv-loot-col">
         <h3 id="inv-loot-title"></h3>
-        <div id="inv-loot" class="grid g4"></div>
+        <div id="inv-loot"></div>
         <button id="btn-take-all">全部拿取</button>
       </div>
     </div>
     <div class="inv-hint">
-      <span>左鍵：查看武器／使用／拿取 · 右鍵：移動 · 配件拖到武器可安裝或替換 · 拖到外面丟在地上</span>
+      <span>左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換 · 拖到外面丟在地上</span>
       <button id="btn-close-inv">關閉</button>
     </div>
   </div>
@@ -117,24 +119,26 @@
     <div class="stash-cols">
       <section>
         <h3>倉庫 <span id="stash-count" class="dim"></span></h3>
-        <div id="stash-grid" class="grid g6"></div>
+        <div id="stash-grid" class="stash-scroll"></div>
         <div class="btns">
           <button id="btn-sort">整理</button>
           <button id="btn-sell-loot">出售全部雜物</button>
           <button id="btn-restock" class="demo">Demo：補齊軍械庫</button>
         </div>
-        <p class="dim small">左鍵：查看武器／放入背包 · 右鍵：移動 · 配件拖到武器可安裝或替換 · 拖到商店可出售</p>
+        <p class="dim small">左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換 · 拖到商店可出售</p>
       </section>
       <section>
         <h3>出戰裝備</h3>
         <div id="load-weapons" class="grid g3"></div>
-        <h3>盔甲 <span class="dim small">（陣亡會失去）</span></h3>
-        <div class="armor-row"><div id="load-armor" class="grid g2"></div><button id="btn-repair">盔甲完好</button></div>
+        <h3>盔甲・背包 <span class="dim small">（陣亡會失去；盔甲左鍵可修理）</span></h3>
+        <div id="load-armor" class="grid g3"></div>
         <h3>符文手環 <span class="dim small">（Z／X／C，陣亡會失去裝上的符文）</span></h3>
         <div id="load-runes" class="grid g3"></div>
+        <h3>口袋</h3>
+        <div id="load-pockets"></div>
         <h3>背包 <span id="load-count" class="dim"></span></h3>
-        <div id="load-bag" class="grid g4"></div>
-        <div class="btns"><button id="btn-bag-to-stash">背包全部存入倉庫</button></div>
+        <div id="load-bag"></div>
+        <div class="btns"><button id="btn-bag-to-stash">口袋、背包全部存入倉庫</button></div>
         <h3>位移技能 <span class="dim small">（空白鍵）</span></h3>
         <div id="skill-select"></div>
         <h3>地圖</h3>

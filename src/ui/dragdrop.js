@@ -1,28 +1,44 @@
+import { itemSize } from '../data/items.js';
+
 /**
  * 物品格的滑鼠操作（戰局背包與倉庫共用）：
- *   左鍵點擊 → click('primary', src, idx, cell)
- *   右鍵點擊 → click('secondary', src, idx, cell)
- *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
+ *   左鍵點擊 → click('primary', src, idx, cell)    （查看詳情）
+ *   右鍵點擊 → click('secondary', src, idx, cell)  （快速移動）
+ *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
+ *   拖曳中按 R 旋轉物品
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
- * 拖曳中能放的格子加 .drop-ok、游標下的格子加 .drop-hover。
+ * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
+ *   opts = { r 放下時的方向, over 滑鼠指著的格子 }；放得下的範圍標 .drop-fit，放不下標 .drop-bad，
+ *   要堆疊或放進背包時改標指著的那件物品。
+ * 槽位（武器欄、盔甲…）：拖曳中能放的格子加 .drop-ok、游標下的格子加 .drop-hover。
  *
- * hooks：{ canDrag(src, idx), canDrop(src, idx, dst, didx), drop, dropOutside, click, isOutside(el) }
+ * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
+ *          drop, dropOutside, click, isOutside(el) }
  */
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
+const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
+const MARKS = ['drop-ok', 'drop-hover', 'drop-fit', 'drop-bad'];
 
 export class DragDrop {
   constructor(root, hooks) {
     this.root = root;
     this.hooks = hooks;
-    this.press = null;  // 按下左鍵的格子 { src, idx, x, y, cell }
-    this.drag = null;   // 拖曳中 { src, idx, ghost }
+    this.press = null;  // 按下左鍵的格子 { src, idx, x, y, cell, grab }
+    this.drag = null;   // 拖曳中 { src, idx, ghost, rot 方向, w, h 目前的格數, ox, oy 抓住的位置 }
+    this.marked = [];   // 目前加了標記的元素
 
     root.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || e.target.closest('[data-act]')) return;
       const cell = e.target.closest('.cell[data-src]');
       if (!cell) return;
       e.preventDefault(); // 避免選取文字
-      this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell };
+      const grid = cell.closest('.igrid');
+      let grab = null; // 抓住的位置（相對物品左上角的像素）
+      if (grid && cell.classList.contains('gi')) {
+        const r = cell.getBoundingClientRect();
+        grab = [e.clientX - r.left, e.clientY - r.top];
+      }
+      this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell, grab };
     });
     root.addEventListener('contextmenu', (e) => {
       const cell = e.target.closest('.cell[data-src]');
@@ -31,6 +47,19 @@ export class DragDrop {
     });
     addEventListener('mousemove', (e) => this.onMove(e));
     addEventListener('mouseup', (e) => this.onUp(e));
+    // 拖曳中按 R 旋轉：攔在最前面，不讓遊戲收到（R 是裝填）
+    addEventListener('keydown', (e) => {
+      if (!this.drag || e.code !== 'KeyR') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) this.rotate();
+    }, true);
+  }
+
+  /** 格子欄位一格的間距（像素） */
+  pitch(grid) {
+    if (grid) return (grid.getBoundingClientRect().width + GAP) / +grid.dataset.w;
+    return (parseFloat(getComputedStyle(this.root).getPropertyValue('--cs')) || 54) + GAP;
   }
 
   onMove(e) {
@@ -40,25 +69,102 @@ export class DragDrop {
       else this.press = null;
     }
     if (!this.drag) return;
-    this.drag.ghost.style.transform = `translate(${e.clientX + 8}px, ${e.clientY + 8}px)`;
-    const over = this.cellAt(e.clientX, e.clientY);
-    if (over !== this.drag.over) {
-      this.drag.over?.classList.remove('drop-hover');
-      over?.classList.add('drop-hover');
-      this.drag.over = over;
-    }
+    this.mx = e.clientX;
+    this.my = e.clientY;
+    this.placeGhost();
+    this.hover();
   }
 
   start(p, e) {
+    const it = this.hooks.item(p.src, p.idx);
+    if (!it) { this.press = null; return; }
+    const [w, h] = itemSize(it);
     const ghost = p.cell.cloneNode(true);
     ghost.classList.add('drag-ghost');
+    ghost.classList.remove('active', 'revealed', 's1');
     ghost.removeAttribute('title');
-    ghost.style.width = `${p.cell.offsetWidth}px`;
+    ghost.style.gridColumn = ghost.style.gridRow = '';
     document.body.appendChild(ghost);
-    this.drag = { src: p.src, idx: p.idx, ghost, over: null };
+    const pp = this.pitch(null);
+    const [ox, oy] = p.grab || [(w * pp - GAP) / 2, (h * pp - GAP) / 2];
+    this.drag = { src: p.src, idx: p.idx, ghost, rot: !!it.r, w, h, ox, oy, key: null };
     document.body.classList.add('dragging-item');
+    this.sizeGhost();
     this.refresh();
     this.onMove(e);
+  }
+
+  sizeGhost() {
+    const d = this.drag, p = this.pitch(null);
+    d.ghost.style.width = `${d.w * p - GAP}px`;
+    d.ghost.style.height = `${d.h * p - GAP}px`;
+  }
+
+  placeGhost() {
+    const d = this.drag;
+    d.ghost.style.transform = `translate(${this.mx - d.ox}px, ${this.my - d.oy}px)`;
+  }
+
+  rotate() {
+    const d = this.drag;
+    d.rot = !d.rot;
+    [d.w, d.h, d.ox, d.oy] = [d.h, d.w, d.oy, d.ox];
+    this.sizeGhost();
+    this.placeGhost();
+    d.key = null;
+    this.hover();
+  }
+
+  /** 游標下的放置目標：{ dst, didx, opts, grid?, cell?, x, y } */
+  targetAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !this.root.contains(el)) return null;
+    const d = this.drag;
+    const grid = el.closest('.igrid');
+    if (grid) {
+      const W = +grid.dataset.w, H = +grid.dataset.h;
+      const r = grid.getBoundingClientRect(), p = this.pitch(grid);
+      const col = Math.max(0, Math.min(W - 1, Math.floor((x - r.left) / p)));
+      const row = Math.max(0, Math.min(H - 1, Math.floor((y - r.top) / p)));
+      // 物品放在影子（拖曳中的物品）最接近的格子上
+      const ax = Math.max(0, Math.min(W - d.w, Math.round((x - d.ox - r.left) / p)));
+      const ay = Math.max(0, Math.min(H - d.h, Math.round((y - d.oy - r.top) / p)));
+      return { dst: grid.dataset.src, didx: ay * W + ax, opts: { r: d.rot, over: row * W + col }, grid, ax, ay, W, H, cell: el.closest('.cell.gi') };
+    }
+    const cell = el.closest('.cell[data-src]');
+    if (!cell || cell.dataset.install != null || cell.classList.contains('drag-ghost')) return null;
+    return { dst: cell.dataset.src, didx: +cell.dataset.idx, opts: {}, cell };
+  }
+
+  hover() {
+    const d = this.drag;
+    const t = this.targetAt(this.mx, this.my);
+    const key = t ? `${t.dst}|${t.didx}|${t.opts.over}|${d.rot}` : '';
+    if (key === d.key) return;
+    d.key = key;
+    this.unmark('drop-hover', 'drop-fit', 'drop-bad');
+    if (!t) return;
+    if (!t.grid) {
+      if (t.dst === d.src && t.didx === d.idx) return;
+      this.mark(t.cell, 'drop-hover');
+      return;
+    }
+    const kind = this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts);
+    if ((kind === 'merge' || kind === 'into') && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-ok'); return; }
+    for (let y = t.ay; y < Math.min(t.H, t.ay + d.h); y++) {
+      for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad');
+    }
+  }
+
+  mark(el, ...cls) {
+    if (!el) return;
+    el.classList.add(...cls);
+    this.marked.push(el);
+  }
+
+  unmark(...cls) {
+    for (const el of this.marked) el.classList.remove(...cls);
+    this.marked = this.marked.filter((el) => MARKS.some((c) => el.classList.contains(c)));
   }
 
   onUp(e) {
@@ -71,16 +177,17 @@ export class DragDrop {
       if (p && p.cell.isConnected && p.cell.contains(e.target)) this.hooks.click('primary', p.src, p.idx, p.cell);
       else if (p) {
         // 按下後介面重畫過：用位置找回同一格
-        const cell = this.cellAt(e.clientX, e.clientY);
-        if (cell && cell.dataset.src === p.src && +cell.dataset.idx === p.idx) this.hooks.click('primary', p.src, p.idx, cell);
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const cell = el && el.closest('.cell[data-src]');
+        if (cell && this.root.contains(cell) && cell.dataset.src === p.src && +cell.dataset.idx === p.idx) this.hooks.click('primary', p.src, p.idx, cell);
       }
       return;
     }
+    const t = this.targetAt(e.clientX, e.clientY);
+    const rot = d.rot;
     this.end();
-    const cell = this.cellAt(e.clientX, e.clientY);
-    if (cell) {
-      const dst = cell.dataset.src, didx = +cell.dataset.idx;
-      if (dst !== d.src || didx !== d.idx) this.hooks.drop(d.src, d.idx, dst, didx);
+    if (t) {
+      if (t.grid || t.dst !== d.src || t.didx !== d.idx) this.hooks.drop(d.src, d.idx, t.dst, t.didx, { ...t.opts, r: t.grid ? rot : undefined });
     } else {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       if (this.hooks.isOutside(el)) this.hooks.dropOutside(d.src, d.idx);
@@ -93,27 +200,26 @@ export class DragDrop {
     d.ghost.remove();
     this.drag = null;
     document.body.classList.remove('dragging-item');
-    for (const c of this.root.querySelectorAll('.drop-ok, .drop-hover, .dragging')) c.classList.remove('drop-ok', 'drop-hover', 'dragging');
+    this.unmark(...MARKS);
+    this.marked = [];
+    for (const c of this.root.querySelectorAll('.dragging')) c.classList.remove('dragging');
   }
 
   /** 取消拖曳（介面關閉時） */
   cancel() { this.press = null; this.end(); }
 
-  /** 介面重畫後重新標記能放的格子 */
+  /** 介面重畫後重新標記：槽位標出能放的格子，格子欄位重算游標下的範圍 */
   refresh() {
     const d = this.drag;
     if (!d) return;
+    this.marked = [];
     for (const c of this.root.querySelectorAll('.cell[data-src]')) {
       const src = c.dataset.src, idx = +c.dataset.idx;
-      if (src === d.src && idx === d.idx) { c.classList.add('dragging'); continue; }
-      c.classList.toggle('drop-ok', this.hooks.canDrop(d.src, d.idx, src, idx));
+      if (src === d.src && idx === d.idx && !c.classList.contains('gbg')) { c.classList.add('dragging'); continue; }
+      if (c.closest('.igrid') || c.dataset.install != null) continue;
+      if (this.hooks.canDrop(d.src, d.idx, src, idx, {})) this.mark(c, 'drop-ok');
     }
-    d.over = null;
-  }
-
-  cellAt(x, y) {
-    const el = document.elementFromPoint(x, y);
-    const cell = el && el.closest('.cell[data-src]');
-    return cell && this.root.contains(cell) && !cell.classList.contains('drag-ghost') ? cell : null;
+    d.key = null;
+    if (this.mx != null) this.hover();
   }
 }

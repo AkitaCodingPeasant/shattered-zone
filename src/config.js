@@ -4,8 +4,9 @@ export const WALL_H = 2.4;        // 牆高
 export const RAID_TIME = 900;     // 戰局時間（秒）
 export const EXTRACT_TIME = 5;    // 撤離倒數（秒）
 export const EXTRACT_RADIUS = 2.6;
-export const BAG_SLOTS = 16;
-export const STASH_SLOTS = 120;
+export const POCKETS = 4;         // 口袋：4 個 1×1 的格子
+export const STASH_W = 10;        // 倉庫寬（格）
+export const STASH_H = 40;        // 倉庫高（格）
 export const START_MONEY = 1500;
 
 export const PLAYER = {

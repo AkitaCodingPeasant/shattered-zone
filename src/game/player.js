@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { PLAYER, BAG_SLOTS } from '../config.js';
+import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
 import { armorMove, armorView, armorSkillCd, armorPoise } from '../data/armor.js';
-import { Inventory } from '../core/inventory.js';
+import { Carry } from '../core/grid.js';
+import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
@@ -56,7 +57,10 @@ export class Player {
     (loadout.weapons || []).forEach((w, i) => { if (i < SLOT_COUNT && w) this.setWeapon(i, w); });
     this.cur = Math.max(0, this.states.findIndex(Boolean));
     this.prev = this.cur;
-    this.bag = new Inventory(BAG_SLOTS, loadout.bag);
+    // 口袋＋背包。bag 對外像一個物品欄（彈藥、醫療用品的數量與消耗都從這裡算）
+    this.pockets = pocketGrid(loadout.pockets || []);
+    this.backpack = loadout.backpack || null;
+    this.bag = new Carry(this.pockets, () => this.backpack);
     this.armor = [0, 1].map((i) => (loadout.armor && loadout.armor[i]) || null); // [胸甲, 頭盔]
     this.skill = new Skill(skillId);
     this.runes = new RuneBracelet(this, raid, loadout.runes || []);
@@ -134,7 +138,7 @@ export class Player {
   }
 
   carriedValue() {
-    return this.bag.totalValue() + [...this.weapons, ...this.armor].reduce((s, w) => s + itemValue(w), 0)
+    return this.pockets.totalValue() + [this.backpack, ...this.weapons, ...this.armor].reduce((s, w) => s + itemValue(w), 0)
       + this.runes.slots.reduce((s, r) => s + itemValue(r), 0);
   }
 
@@ -506,22 +510,6 @@ export class Player {
     if (i === this.cur) { this.spell = null; this.engravePending = 0; }
   }
 
-  /** 戰局中裝上／卸下符文（背包 ↔ 手環） */
-  equipRune(bagIdx) {
-    const item = this.bag.slots[bagIdx];
-    const s = this.runes.slots.findIndex((x) => !x);
-    if (s < 0) { this.raid.ui.message('符文手環已滿', '#ff8a6a'); return; }
-    this.bag.slots[bagIdx] = null;
-    this.runes.setSlot(s, item);
-  }
-
-  unequipRune(slot) {
-    const it = this.runes.slots[slot];
-    if (!it) return;
-    if (this.bag.add(it) > 0) { this.raid.ui.message('背包已滿', '#ff8a6a'); return; }
-    this.runes.setSlot(slot, null);
-  }
-
   /**
    * 目前的視野：base 所有方向的距離；瞄準時準星方向（yaw ± cone）的扇形延伸到 far。
    * 瞄準程度 aimK 由 0 到 1 時，far 從 base 漸漸拉長到武器的瞄準視野
@@ -656,23 +644,6 @@ export class Player {
     this.heal = { id, t: 0, dur: ITEMS[id].useTime };
   }
 
-  /** 從背包裝備：優先放進空的對應欄位，否則和目前（或第一個）對應欄位交換 */
-  equipFromBag(idx) {
-    const item = this.bag.slots[idx];
-    const slots = slotsFor(item.id);
-    let s = slots.find((i) => !this.weapons[i]);
-    if (s == null) {
-      s = fitsSlot(item.id, this.cur) ? this.cur : slots[0];
-      this.bag.slots[idx] = this.weapons[s];
-    } else {
-      this.bag.slots[idx] = null;
-    }
-    if (this.states[s]) this.states[s].cancel();
-    this.setWeapon(s, item);
-    this.switchTo(s);
-    this.refreshModel();
-  }
-
   /** 拿到一把武器：有空的對應欄位就直接裝上 */
   tryEquip(item) {
     const s = slotsFor(item.id).find((i) => !this.weapons[i]);
@@ -689,13 +660,6 @@ export class Player {
       if (other >= 0) this.cur = other;
       this.refreshModel();
     }
-  }
-
-  unequip(slot) {
-    const w = this.weapons[slot];
-    if (!w) return;
-    if (this.bag.add(w) > 0) { this.raid.ui.message('背包已滿', '#ff8a6a'); return; }
-    this.removeWeapon(slot);
   }
 
   /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉、不打斷治療與癒合 */

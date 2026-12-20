@@ -114,10 +114,10 @@ function onRaidEnd(res) {
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
-      save.loadout = { weapons: res.weapons, bag: res.bag, runes: res.runes, armor: res.armor };
+      save.loadout = { weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack };
     } else {
       st.deaths++;
-      save.loadout = { weapons: [null, null, null], bag: [], runes: [null, null, null], armor: [null, null] };
+      save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null };
     }
     writeSave(save);
   }

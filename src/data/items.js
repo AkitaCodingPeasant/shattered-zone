@@ -5,9 +5,9 @@ import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 
-export const CAT_COLOR = { weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
-export const CAT_NAME = { weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
-export const CAT_ORDER = { weapon: 0, armor: 1, rune: 2, engrave: 3, mod: 4, ammo: 5, med: 6, loot: 7 };
+export const CAT_COLOR = { pack: '#b58a5a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
+export const CAT_NAME = { pack: '背包', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
+export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mod: 5, ammo: 6, med: 7, loot: 8 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 
@@ -140,6 +140,22 @@ export const ITEMS = {
   letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1 },
   ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1 },
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
+
+  // ---------- 背包（pack：內部格子 [寬, 高]；背包裡不能再放背包）----------
+  bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, pack: [4, 4] },
+  bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, pack: [5, 5] },
+  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, pack: [6, 6] },
+};
+
+/**
+ * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。沒列的都是 1×1。
+ */
+const SIZES = {
+  musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
+  blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
+  crossbow: [2, 2], repeater: [2, 2], josh_repeater: [2, 2],
+  handxbow: [2, 1],
+  bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
 };
 
 // ---------- 武器數值預設值 ----------
@@ -156,6 +172,16 @@ for (const d of Object.values(ITEMS)) {
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, mod: k };
 // ---------- 盔甲（依 armor.js）----------
 for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss };
+
+// ---------- 尺寸 ----------
+for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
+/** 物品實例目前佔的格數 [寬, 高]（r = 轉 90°） */
+export const itemSize = (it, r = it.r) => {
+  const [w, h] = ITEMS[it.id].size;
+  return r ? [h, w] : [w, h];
+};
+/** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
+export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
 
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon);
 export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
@@ -250,6 +276,8 @@ export const SHOP = [
   { id: 'helm_iron', qty: 1 },
   { id: 'bandage', qty: 1 },
   { id: 'medkit', qty: 1 },
+  { id: 'bag_small', qty: 1 },
+  { id: 'bag_mid', qty: 1 },
 ];
 export const BUY_MUL = 1.5;
 export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
@@ -259,6 +287,7 @@ export function makeItem(id, qty = 1) {
   const it = { id, qty };
   if (d.weapon && d.weapon.mag) it.mag = d.weapon.mag;
   if (d.armor) it.dur = d.armor.dur;
+  if (d.pack) it.contents = [];
   // 出廠就裝好的配件（賈許的連弩的窺孔瞄具）
   if (d.presetMods) it.mods = Object.fromEntries(Object.entries(d.presetMods).map(([slot, id]) => [slot, makeItem(id)]));
   return it;
@@ -280,6 +309,28 @@ export function rollBossDrops(bossId) {
   return picked.map((id) => makeItem(id));
 }
 
+/**
+ * 敵人背的背包（依掉落表 LOOT 的 id）：[背包, 機率]，依序判定、只背一個。
+ * 背包裡再多骰一次同一張掉落表，死亡時連同內容物一起掉落。
+ */
+export const ENEMY_PACKS = {
+  bandit: [['bag_small', 0.15]],
+  merc: [['bag_mid', 0.1], ['bag_small', 0.2]],
+  captain: [['bag_large', 0.1], ['bag_mid', 0.25]],
+};
+
+/** 骰敵人的背包（沒背回傳 null） */
+export function rollEnemyPack(tableId) {
+  for (const [id, p] of ENEMY_PACKS[tableId] || []) {
+    if (Math.random() < p) {
+      const it = makeItem(id);
+      it.contents = rollLoot(tableId);
+      return it;
+    }
+  }
+  return null;
+}
+
 /** 物品價值；武器含裝在上面的配件與刻印 */
 export const itemValue = (it) => {
   if (!it) return 0;
@@ -288,6 +339,8 @@ export const itemValue = (it) => {
   // 盔甲：依耐久折價（最少兩成）
   if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
+  // 背包：連裡面的東西一起算
+  if (it.contents) for (const c of it.contents) v += itemValue(c);
   return v;
 };
 

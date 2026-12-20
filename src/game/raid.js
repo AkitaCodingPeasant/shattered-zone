@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
-import { ITEMS, rollLoot, rollBossDrops, makeItem, fitsSlot, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, invList, weaponModList, itemDropTarget } from '../core/slots.js';
-import { Inventory } from '../core/inventory.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
+import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
+import { Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
@@ -21,15 +21,18 @@ import { poseChibiFeet } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { armorHit, ARMOR, armorFits, armorIndex } from '../data/armor.js';
 
-// reveal：搜索時揭示每件物品所需的秒數
+// reveal：搜索時揭示每件物品所需的秒數；grid：容器格子的寬、高（放不下時往下長）
 const CONTAINER_INFO = {
-  crate:   { label: '物資箱', reveal: 0.6, color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
-  medical: { label: '醫療箱', reveal: 0.5, color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
-  weapon:  { label: '武器箱', reveal: 0.8, color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
-  safe:    { label: '保險箱', reveal: 1.4, color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
-  body:    { label: '屍體', reveal: 0.7 },
-  pile:    { label: '地面物品', reveal: 0 },
+  crate:   { label: '物資箱', reveal: 0.6, grid: [5, 4], color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
+  medical: { label: '醫療箱', reveal: 0.5, grid: [4, 3], color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
+  weapon:  { label: '武器箱', reveal: 0.8, grid: [6, 4], color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
+  safe:    { label: '保險箱', reveal: 1.4, grid: [4, 4], color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
+  body:    { label: '屍體', reveal: 0.7, grid: [6, 5] },
+  pile:    { label: '地面物品', reveal: 0, grid: [8, 6] },
 };
+const hiddenItem = (it) => !!it.hidden;
+/** 下一件要揭示的物品：由上而下、由左而右 */
+const nextHidden = (grid) => grid.items.filter(hiddenItem).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null;
 
 const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
 const SHADOW_INTERVAL = 1 / 30;
@@ -104,7 +107,9 @@ export class Raid {
     this.lootTarget = null;
     this.near = null;
     this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
-    this.revealedIdx = -1; // 剛揭示的格子（UI 播放出現動畫用）
+    this.revealedItem = null; // 剛揭示的物品（UI 播放出現動畫用）
+    this.detail = null;       // 詳情面板打開的物品
+    this.openPack = null;     // 正在查看內容的背包（不是身上背的那個）
     this.extractT = 0;
     this.extractZone = null;
     this.deathT = null;
@@ -259,10 +264,10 @@ export class Raid {
 
   addContainer(kind, pos, items, label, mesh) {
     const info = CONTAINER_INFO[kind];
-    const inv = new Inventory(12);
-    for (const it of items) inv.add(it);
+    const grid = new Grid(info.grid[0], info.grid[1], [], { hidden: hiddenItem });
+    for (const it of items) grid.addGrow(it);
     // 地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
-    if (kind !== 'pile') for (const it of inv.slots) if (it) it.hidden = true;
+    if (kind !== 'pile') for (const it of grid.items) it.hidden = true;
     if (!mesh) {
       if (kind === 'pile') {
         mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: 0x55504a }));
@@ -295,7 +300,7 @@ export class Raid {
       this.scene.add(mesh);
     }
     const c = {
-      kind, pos: pos.clone(), inv, mesh,
+      kind, pos: pos.clone(), grid, mesh,
       label: label || info.label,
       reveal: info.reveal,
       searchT: 0, // 目前這件物品的搜索進度（離開容器後保留）
@@ -1131,6 +1136,14 @@ export class Raid {
     if (byPlayer) this.kills++;
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
     const items = rollLoot(e.t.loot);
+    // 背包：連同裡面的東西一起掉
+    const pack = rollEnemyPack(e.t.loot);
+    if (pack) {
+      const loose = pack.contents;
+      pack.contents = [];
+      packItems(packGrid(pack), loose);
+      items.unshift(pack);
+    }
     if (e.isBoss) {
       // Boss：身上的武器與胸甲就是他的遺物，改由遺物掉落規則決定（50% 一件、50% 兩件）；頭盔照常掉
       items.unshift(...rollBossDrops(e.typeId), ...e.armor.slice(1).filter(Boolean));
@@ -1175,7 +1188,7 @@ export class Raid {
 
     let best = null, bd = Infinity;
     for (const c of this.containers) {
-      if (c.kind === 'pile' && c.inv.isEmpty()) continue;
+      if (c.kind === 'pile' && c.grid.isEmpty()) continue;
       const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
       const r = c.walkable ? 1.8 : 2.4;
       if (d < r && d < bd && Math.abs(c.pos.y - p.pos.y) < 1.2) { best = c; bd = d; }
@@ -1192,16 +1205,16 @@ export class Raid {
   updateSearch(dt) {
     const c = this.lootTarget;
     if (!c || c.searched) return;
-    const idx = c.inv.slots.findIndex((it) => it && it.hidden);
-    if (idx >= 0) {
+    const it = nextHidden(c.grid);
+    if (it) {
       c.searchT += dt;
       if (c.searchT < c.reveal) return;
       c.searchT = 0;
-      delete c.inv.slots[idx].hidden;
-      this.revealedIdx = idx;
+      delete it.hidden;
+      this.revealedItem = it;
       playTone(520, 0.04, 0.05, 'triangle');
     }
-    if (!c.inv.slots.some((it) => it && it.hidden)) {
+    if (!nextHidden(c.grid)) {
       c.searched = true;
       const lid = c.mesh.userData.lid;
       if (lid) {
@@ -1239,7 +1252,7 @@ export class Raid {
 
   openLoot(c) {
     this.lootTarget = c;
-    this.revealedIdx = -1;
+    this.revealedItem = null;
     this.invOpen = true;
     this.ui.openInv();
   }
@@ -1247,31 +1260,31 @@ export class Raid {
   closeInv() {
     this.invOpen = false;
     this.lootTarget = null;
-    this.modPanel = null;
+    this.detail = null;
+    this.openPack = null;
     this.ui.closeInv();
     // 清掉空的地面物品
     this.containers = this.containers.filter((c) => {
-      if (c.kind === 'pile' && c.inv.isEmpty()) { this.scene.remove(c.mesh); return false; }
+      if (c.kind === 'pile' && c.grid.isEmpty()) { this.scene.remove(c.mesh); return false; }
       return true;
     });
   }
 
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
-   * src：bag 背包 / loot 打開的容器 / weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 改裝面板的配件槽
-   * 改裝面板打開的武器在 this.modPanel。
+   * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器 / open 正在查看的背包（容器裡的）
+   *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / mod 詳情面板裡武器的配件槽
+   * 詳情面板打開的物品在 this.detail。
    */
   invList(src) {
     const p = this.player;
     const loot = this.lootTarget;
     switch (src) {
-      case 'bag': return invList(p.bag);
-      case 'loot': {
-        if (!loot) return null;
-        // 還沒搜到的物品：看不到、拿不走，那一格也不能放東西
-        const hidden = (i) => !!(loot.inv.slots[i] && loot.inv.slots[i].hidden);
-        return invList(loot.inv, { get: (i) => (hidden(i) ? null : loot.inv.slots[i] || null), accepts: (it, i) => !hidden(i) });
-      }
+      case 'pocket': return gridList(p.pockets, { swapFallback: p.bag });
+      case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
+      case 'packslot': return packSlotList(() => p.backpack, (it) => { p.backpack = it; });
+      case 'loot': return loot ? gridList(loot.grid) : null;
+      case 'open': return this.openPack && loot?.grid.has(this.openPack) ? gridList(packGrid(this.openPack)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
         set: (i, it) => {
@@ -1291,16 +1304,33 @@ export class Raid {
         set: (i, it) => p.setArmor(i, it),
         accepts: (it, i) => armorFits(it.id, i),
       };
-      case 'mod': return this.modPanel && this.modList(this.modPanel);
+      case 'mod': return this.detail && ITEMS[this.detail.id].weapon ? this.modList(this.detail) : null;
     }
     return null;
+  }
+
+  /** 物品在哪一格：{ src, idx }（找不到 null） */
+  locate(it) {
+    if (!it) return null;
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'loot', 'open']) {
+      const l = this.invList(src);
+      if (!l) continue;
+      const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, 3);
+      if (i >= 0) return { src, idx: i };
+    }
+    return null;
+  }
+
+  /** 容器（含地面）當成收納：放不下時往下長 */
+  lootStore(c = this.lootTarget) {
+    return { add: (it) => c.grid.addGrow(it), grids: () => [c.grid] };
   }
 
   /** 身上的武器可改裝，屍體上搜出的武器可拆配件 */
   modList(w) {
     const p = this.player, loot = this.lootTarget;
-    const owned = p.weapons.includes(w) || p.bag.slots.includes(w);
-    const detachOnly = !owned && loot?.kind === 'body' && !w.hidden && loot.inv.slots.includes(w);
+    const owned = p.weapons.includes(w) || p.bag.has(w);
+    const detachOnly = !owned && loot?.kind === 'body' && !w.hidden && loot.grid.has(w);
     return weaponModList(w, (item) => this.afterModChange(item), {
       readonly: !owned && !detachOnly,
       detachOnly,
@@ -1331,19 +1361,26 @@ export class Raid {
     return !!l && !l.readonly && !!l.get(idx) && this.player.alive;
   }
 
-  canDrop(src, idx, dst, didx) {
-    if (!this.player.alive) return false;
+  dragItem(src, idx) { return this.invList(src)?.get(idx) || null; }
+
+  /** 拖放的實際目的地（配件拖到武器上、物品拖到背包槽） */
+  dropTarget(src, idx, dst, didx, opts) {
     const from = this.invList(src);
-    const [to, ti] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w));
-    return canMoveItem(from, idx, to, ti);
+    const [to, ti, o] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w), opts, () => this.invList('pack'));
+    return { from, to, ti, o };
+  }
+
+  canDrop(src, idx, dst, didx, opts = {}) {
+    if (!this.player.alive) return false;
+    const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
+    return canMoveItem(from, idx, to, ti, o);
   }
 
   /** 拖曳放下 */
-  invDrop(src, idx, dst, didx) {
+  invDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return;
-    const from = this.invList(src);
-    const [to, ti] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w));
-    if (!moveItem(from, idx, to, ti)) this.ui.message('放不進這裡', '#ff8a6a');
+    const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
+    if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
@@ -1352,17 +1389,19 @@ export class Raid {
     const from = this.invList(src);
     if (!from || from.readonly || !from.get(idx) || !this.player.alive) return;
     const pile = this.lootTarget && this.lootTarget.kind === 'pile' ? this.lootTarget : this.dropPile();
-    if (!transfer(from, idx, pile.inv)) this.ui.message('地上放不下了', '#ff8a6a');
+    if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
   }
 
-  /** 打開／關閉改裝面板 */
-  openModPanel(item) {
-    this.modPanel = item;
+  /** 打開詳情面板（武器是改裝面板；背包會列出內容） */
+  openDetail(item) {
+    const loc = this.locate(item);
+    this.detail = item;
+    // 容器裡的背包：打開查看內容；點背包裡的東西時保留，好回到背包
+    if (packOf(item) && loc?.src === 'loot') this.openPack = item;
+    else if (loc?.src !== 'open') this.openPack = null;
     this.ui.modSel = 0;
-    this.ui.renderInv();
   }
-  closeModPanel() { this.modPanel = null; this.ui.renderInv(); }
 
   /** 配件快速安裝到出戰武器（優先目前武器的空槽） */
   quickInstall(src, idx) {
@@ -1377,93 +1416,167 @@ export class Raid {
     }
   }
 
+  /** 裝備武器：有空的對應欄位就放，否則和目前（或第一個）對應欄位交換，換下來的放回原處 */
+  equipWeapon(src, idx) {
+    const p = this.player;
+    const list = this.invList(src);
+    const it = list.get(idx);
+    const slots = slotsFor(it.id);
+    const s = slots.find((i) => !p.weapons[i]) ?? (fitsSlot(it.id, p.cur) ? p.cur : slots[0]);
+    if (p.states[s]) p.states[s].cancel();
+    if (!moveItem(list, idx, this.invList('weapon'), s, {})) { this.ui.message('背包放不下換下來的武器', '#ff8a6a'); return; }
+    p.switchTo(s);
+    p.refreshModel();
+  }
+
+  /** 裝上符文（手環滿了就提示） */
+  equipRune(src, idx) {
+    const s = this.player.runes.slots.findIndex((x) => !x);
+    if (s < 0) { this.ui.message('符文手環已滿', '#ff8a6a'); return; }
+    moveItem(this.invList(src), idx, this.invList('rune'), s);
+  }
+
+  /** 穿上盔甲、背上背包（換下來的放回原處） */
+  equipGear(src, idx) {
+    const it = this.invList(src).get(idx);
+    const ok = packOf(it)
+      ? moveItem(this.invList(src), idx, this.invList('packslot'), 0)
+      : moveItem(this.invList(src), idx, this.invList('armor'), armorIndex(it.id));
+    if (!ok) this.ui.message('換下來的裝備放不下', '#ff8a6a');
+  }
+
+  /** 身上的東西放到容器（開著時）或背包 */
+  stow(list, idx) {
+    if (this.lootTarget) { if (!transfer(list, idx, this.lootStore())) this.ui.message('容器已滿', '#ff8a6a'); }
+    else if (!transfer(list, idx, this.player.bag)) this.ui.message('背包已滿', '#ff8a6a');
+  }
+
   /**
-   * 背包 UI 操作。kind：primary（左鍵）/ secondary（右鍵 = 移動）/ install（改裝面板的候選配件）/ 面板按鈕
-   * src：bag / loot / weapon / rune / mod
+   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 快速移動）/ install（改裝面板的候選配件）/ panel（面板按鈕）
    */
   invAction(kind, src, idx, arg) {
     const p = this.player;
     if (!p.alive) return;
-    const loot = this.lootTarget;
+    if (kind === 'panel') { this.panelAction(arg); this.ui.renderInv(); return; }
     const list = this.invList(src);
     const it = list && list.get(idx);
-    const toBag = (l, i) => { if (!transfer(l, i, p.bag)) this.ui.message('背包已滿', '#ff8a6a'); };
-    const toLoot = (l, i) => { if (!transfer(l, i, loot.inv)) this.ui.message('容器已滿', '#ff8a6a'); };
 
     if (kind === 'install') {
       // 候選配件：裝進面板選中的槽
       if (it) moveItem(list, idx, this.invList('mod'), arg);
-    } else if (kind === 'panel') {
-      // 改裝面板的按鈕
-      const w = this.modPanel;
-      if (arg === 'close') this.modPanel = null;
-      else if (w && arg === 'equip') { const i = p.bag.slots.indexOf(w); if (i >= 0) p.equipFromBag(i); }
-      else if (w && arg === 'unequip') { const i = p.weapons.indexOf(w); if (i >= 0) p.unequip(i); }
-      else if (w && arg === 'take' && loot) { const i = loot.inv.slots.indexOf(w); if (i >= 0) this.giveToPlayer(loot.inv, i); }
-    } else if (!it) {
-      return;
     } else if (src === 'mod') {
       if (kind === 'primary') this.ui.modSel = idx;              // 選槽：列出可用配件
-      else if (!list.readonly) toBag(list, idx);                // 右鍵：拆回背包
-    } else if (ITEMS[it.id].weapon && kind === 'primary') {
-      this.openModPanel(it);                                    // 左鍵點武器：打開改裝面板
+      else if (it && !list.readonly) transfer(list, idx, p.bag) || this.ui.message('背包已滿', '#ff8a6a'); // 右鍵：拆回背包
+    } else if (!it) {
       return;
-    } else if (src === 'loot') {
-      this.giveToPlayer(loot.inv, idx);
-    } else if (src === 'bag') {
+    } else if (kind === 'primary') {
+      this.openDetail(it);
+    } else if (src === 'loot' || src === 'open') {
+      this.giveToPlayer(list, idx);
+    } else if (src === 'pocket' || src === 'pack') {
       const cat = ITEMS[it.id].cat;
-      if (loot && (kind === 'secondary' || cat !== 'med')) toLoot(list, idx);
-      else if (cat === 'med') { if (kind === 'primary') p.startHeal(it.id); }
-      else if (cat === 'weapon') p.equipFromBag(idx);
-      else if (cat === 'rune') p.equipRune(idx);
-      else if (cat === 'armor') moveItem(list, idx, this.invList('armor'), armorIndex(it.id));
-      else if (modSlotOf(it.id)) this.quickInstall('bag', idx);
-    } else if (src === 'weapon' || src === 'rune' || src === 'armor') {
-      if (loot) toLoot(list, idx);
-      else toBag(list, idx);
+      if (this.lootTarget) this.stow(list, idx);
+      else if (cat === 'weapon') this.equipWeapon(src, idx);
+      else if (cat === 'rune') this.equipRune(src, idx);
+      else if (cat === 'armor') this.equipGear(src, idx);
+      else if (modSlotOf(it.id) && p.modTarget(it.id) >= 0) this.quickInstall(src, idx);
+      else {
+        // 口袋 ↔ 背包
+        const other = src === 'pocket' ? p.bag.pack : p.pockets;
+        if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
+      }
+    } else if (src === 'packslot') {
+      if (this.lootTarget) this.stow(list, idx);
+      else this.ui.message('要卸下背包：打開容器後右鍵，或拖到外面丟在地上', '#ff8a6a');
+    } else {
+      this.stow(list, idx);
     }
     this.ui.renderInv();
+  }
+
+  /** 詳情面板的按鈕 */
+  panelAction(act) {
+    const p = this.player;
+    const it = this.detail;
+    if (act === 'close' || !it) { this.detail = this.openPack = null; return; }
+    if (act === 'back') { this.detail = this.openPack; return; }
+    const loc = this.locate(it);
+    if (!loc) return;
+    const list = this.invList(loc.src);
+    if (act === 'equip') {
+      const cat = ITEMS[it.id].cat;
+      if (cat === 'weapon') this.equipWeapon(loc.src, loc.idx);
+      else if (cat === 'rune') this.equipRune(loc.src, loc.idx);
+      else this.equipGear(loc.src, loc.idx);
+    } else if (act === 'unequip') this.stow(list, loc.idx);
+    else if (act === 'take') this.giveToPlayer(list, loc.idx);
+    else if (act === 'use') p.startHeal(it.id);
+    else if (act === 'install') this.quickInstall(loc.src, loc.idx);
+    else if (act === 'drop') this.invDropOutside(loc.src, loc.idx);
+  }
+
+  /** 詳情面板的按鈕清單（依物品種類與所在位置） */
+  detailButtons(it, loc) {
+    const d = ITEMS[it.id];
+    const btns = [];
+    const worn = ['weapon', 'armor', 'rune', 'packslot'].includes(loc.src);
+    const carried = loc.src === 'pocket' || loc.src === 'pack';
+    const away = this.lootTarget ? '放到容器' : '卸到背包';
+    if (loc.src === 'loot' || loc.src === 'open') {
+      if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
+      btns.push({ act: 'take', label: '拿取' });
+    } else if (worn) {
+      if (loc.src === 'packslot') btns.push(this.lootTarget ? { act: 'unequip', label: '卸下放到容器' } : { act: 'drop', label: '卸下丟在地上' });
+      else btns.push({ act: 'unequip', label: away });
+    } else if (carried) {
+      if (d.weapon || d.rune) btns.push({ act: 'equip', label: '裝備' });
+      if (d.armor) btns.push({ act: 'equip', label: '穿上' });
+      if (d.heal) btns.push({ act: 'use', label: '使用' });
+      if (modSlotOf(it.id) && this.player.modTarget(it.id) >= 0) btns.push({ act: 'install', label: '裝到出戰武器' });
+      btns.push({ act: 'drop', label: '丟在地上' });
+    }
+    if (this.openPack && it !== this.openPack && loc.src === 'open') btns.push({ act: 'back', label: `回到${ITEMS[this.openPack.id].name}` });
+    btns.push({ act: 'close', label: '關閉' });
+    return btns;
   }
 
   takeAll() {
-    if (!this.lootTarget) return;
-    const inv = this.lootTarget.inv;
-    for (let i = 0; i < inv.size; i++) if (inv.slots[i]) this.giveToPlayer(inv, i, true);
+    const loot = this.lootTarget;
+    if (!loot) return;
+    const list = this.invList('loot');
+    for (const it of loot.grid.items.filter((x) => !x.hidden)) {
+      const i = loot.grid.indexOf(it);
+      if (i >= 0) this.giveToPlayer(list, i, true);
+    }
     this.ui.renderInv();
   }
 
-  giveToPlayer(inv, idx, quiet = false) {
+  /** 從容器拿東西：武器、符文、盔甲、背包、配件有空位就直接裝上，否則放進口袋／背包 */
+  giveToPlayer(list, idx, quiet = false) {
     const p = this.player;
-    const it = inv.slots[idx];
-    if (!it || it.hidden) return; // 還沒搜到的拿不走
-    // 武器：有空的對應欄位（主武器／短武器）就直接裝上
-    if (ITEMS[it.id].cat === 'weapon' && p.tryEquip(it)) {
-      inv.slots[idx] = null;
-      return;
+    const it = list && list.get(idx);
+    if (!it) return; // 還沒搜到的拿不走
+    const cat = ITEMS[it.id].cat;
+    if (cat === 'weapon') {
+      const s = slotsFor(it.id).find((i) => !p.weapons[i]);
+      if (s != null && moveItem(list, idx, this.invList('weapon'), s)) return;
     }
-    // 符文：手環有空格就直接裝上
-    const free = p.runes.slots.findIndex((x) => !x);
-    if (ITEMS[it.id].cat === 'rune' && free >= 0) {
-      p.runes.setSlot(free, it);
-      inv.slots[idx] = null;
-      return;
+    if (cat === 'rune') {
+      const s = p.runes.slots.findIndex((x) => !x);
+      if (s >= 0 && moveItem(list, idx, this.invList('rune'), s)) return;
     }
-    // 盔甲：那個部位沒穿就直接穿上
-    if (ITEMS[it.id].cat === 'armor' && !p.armor[armorIndex(it.id)]) {
-      p.setArmor(armorIndex(it.id), it);
-      inv.slots[idx] = null;
-      return;
-    }
+    if (cat === 'armor' && !p.armor[armorIndex(it.id)] && moveItem(list, idx, this.invList('armor'), armorIndex(it.id))) return;
+    if (packOf(it) && !p.backpack && moveItem(list, idx, this.invList('packslot'), 0)) return;
     // 配件、刻印：出戰武器有空的對應槽就直接裝上
     const slot = modSlotOf(it.id);
     if (slot) {
       const s = p.modTarget(it.id, true);
       if (s >= 0) {
         const w = p.weapons[s];
-        if (moveItem(invList(inv), idx, this.modList(w), weaponSlots(w.id).indexOf(slot))) return;
+        if (moveItem(list, idx, this.modList(w), weaponSlots(w.id).indexOf(slot))) return;
       }
     }
-    if (!p.bag.moveFrom(inv, idx) && !quiet) this.ui.message('背包已滿', '#ff8a6a');
+    if (!transfer(list, idx, p.bag) && !quiet) this.ui.message(packOf(it) ? '已經背著背包了' : '背包已滿', '#ff8a6a');
   }
 
   dropPile() {
@@ -1484,7 +1597,8 @@ export class Raid {
       kills: this.kills,
       elapsed: this.elapsed,
       weapons: deepClone(p.weapons),
-      bag: p.bag.toJSON(),
+      pockets: deepClone(p.pockets.items),
+      backpack: deepClone(p.backpack),
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
       startValue: this.startValue,

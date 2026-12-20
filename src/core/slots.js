@@ -1,51 +1,124 @@
-import { ITEMS, modFits, modSlotOf, weaponSlots } from '../data/items.js';
+import { ITEMS, modFits, modSlotOf, weaponSlots, packOf } from '../data/items.js';
+import { packGrid } from './grid.js';
 
 /**
- * 物品欄位的共用介面（背包、倉庫、容器、武器欄、符文手環、配件槽都包成這個樣子），拖曳與右鍵移動共用：
+ * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
+ *
+ * 格子欄位（倉庫、口袋、背包內部、容器）：{ grid, readonly?, swapFallback? }
+ *   序號 i = 格子序號（y * 寬 + x）；get(i) 是蓋住那一格的物品
+ * 槽位欄位（武器欄、盔甲、背包槽、符文手環、配件槽）：
  *   get(i)            第 i 格的物品（沒有回傳 null）
  *   set(i, item)      放入（null = 清空），各欄位自己處理副作用（例如換武器要重建武器狀態）
  *   accepts(item, i)  這格能不能放這件物品
- *   inv               背後是 Inventory 的話附上（可以用 add 自動找空格、堆疊）
  *   readonly          不能拿出也不能放入（例如還在看別人的武器）
+ * swapFallback：交換時換下來的物品放不回原處，就放進這裡（Grid 或 Carry）
  */
 
-/** 確認目標和換下的物品都有可用的位置 */
-export function canMoveItem(from, fi, to, ti) {
-  if (!from || !to || from.readonly || to.readonly) return false;
-  const a = from.get(fi);
-  if (!a || !to.accepts(a, ti)) return false;
-  const b = to.get(ti);
-  if (a === b) return false;
-  if (!b) return true;
-  if (b.id === a.id && ITEMS[a.id].stack > 1) return b.qty < ITEMS[a.id].stack;
-  return from.accepts(b, fi) || !!to.swapFallback?.slots.includes(null);
+/** 以 Grid 建立欄位 */
+export function gridList(grid, opts = {}) {
+  return { grid, get: (i) => grid.get(i), ...opts };
 }
 
-/** 把 from 第 fi 格移到 to 第 ti 格：放入、堆疊或交換 */
-export function moveItem(from, fi, to, ti) {
-  if (!canMoveItem(from, fi, to, ti)) return false;
-  const a = from.get(fi);
-  const b = to.get(ti);
-  // 同種、可堆疊：合併，多的留在原處
-  if (b && b.id === a.id && ITEMS[a.id].stack > 1) {
-    const n = Math.min(a.qty, ITEMS[a.id].stack - b.qty);
+/** 從欄位拿掉物品 */
+function takeOut(list, idx, it) {
+  if (list.grid) list.grid.remove(it);
+  else list.set(idx, null);
+}
+
+/** 收納（Grid 或 Carry）有沒有空位放得下整件物品 */
+export function roomFor(store, it) {
+  const grids = store.grids ? store.grids() : [store];
+  return grids.some((g) => g.findSpot(it));
+}
+
+const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
+
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包／place 放到格子／slot 放進槽位／swap 交換） */
+const plan = (kind, fn) => Object.assign(fn, { kind });
+
+/** 堆疊 a 到 b 上 */
+function mergePlan(from, fi, a, b) {
+  const max = ITEMS[a.id].stack;
+  if (b.qty >= max) return null;
+  return plan('merge', () => {
+    const n = Math.min(a.qty, max - b.qty);
     b.qty += n;
     a.qty -= n;
-    if (a.qty <= 0) from.set(fi, null);
-    to.set(ti, b);
-    return true;
+    if (a.qty <= 0) takeOut(from, fi, a);
+  });
+}
+
+/**
+ * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
+ * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
+ * （指著同種可堆疊的物品就合併，指著背包就放進背包裡）。
+ */
+export function planMove(from, fi, to, ti, { r, over } = {}) {
+  if (!from || !to || from.readonly || to.readonly) return null;
+  const a = from.get(fi);
+  if (!a) return null;
+
+  if (to.grid) {
+    const g = to.grid;
+    const b = over != null ? to.get(over) : null;
+    if (stackable(a, b)) return mergePlan(from, fi, a, b);
+    // 指著背包：放進背包裡找得到的空位
+    if (b && b !== a && packOf(b)) {
+      const pg = packGrid(b);
+      const spot = pg.findSpot(a);
+      if (!spot) return null;
+      return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });
+    }
+    const rr = r ?? !!a.r;
+    const x = ti % g.w, y = Math.floor(ti / g.w);
+    if (!g.fits(a, x, y, rr, a)) return null;
+    return plan('place', () => { takeOut(from, fi, a); g.place(a, x, y, rr); });
   }
-  if (b && !from.accepts(b, fi)) {
-    const storage = to.swapFallback;
-    storage.slots[storage.slots.indexOf(null)] = b;
-    to.set(ti, a);
-    from.set(fi, null);
-    return true;
+
+  if (!to.accepts(a, ti)) return null;
+  const b = to.get(ti);
+  if (b === a) return null;
+  if (stackable(a, b)) return mergePlan(from, fi, a, b);
+  if (!b) return plan('slot', () => { takeOut(from, fi, a); to.set(ti, a); });
+
+  // 交換：換下來的 b 放回 a 原本的位置（格子欄位找得到空位也行）
+  if (from.grid) {
+    const g = from.grid;
+    const spot = [false, true].map((rr) => (g.fits(b, a.x, a.y, rr, a) ? { x: a.x, y: a.y, r: rr } : null)).find(Boolean)
+      || g.findSpot(b, a);
+    if (spot) return plan('swap', () => { g.remove(a); to.set(ti, a); g.place(b, spot.x, spot.y, spot.r); });
+  } else if (from.accepts(b, fi)) {
+    return plan('swap', () => { to.set(ti, a); from.set(fi, b); });
   }
-  // 先放進目標、再把原本的換回來（同一個欄位內交換也成立）
-  to.set(ti, a);
-  from.set(fi, b || null);
+  const fb = to.swapFallback || from.swapFallback;
+  if (fb && roomFor(fb, b)) return plan('swap', () => { takeOut(from, fi, a); to.set(ti, a); fb.add(b); });
+  return null;
+}
+
+/** 能不能移動：可以的話回傳 plan 的種類（見 planMove），不行回傳 false */
+export const canMoveItem = (from, fi, to, ti, opts) => planMove(from, fi, to, ti, opts)?.kind || false;
+
+/** 移動；成功回傳 true */
+export function moveItem(from, fi, to, ti, opts) {
+  const plan = planMove(from, fi, to, ti, opts);
+  if (plan) plan();
+  return !!plan;
+}
+
+/** 把 from 第 fi 格放進收納（Grid 或 Carry，自動堆疊、找空位）；全部放得下回傳 true，放不下的留在原處 */
+export function transfer(from, fi, store) {
+  if (!from || from.readonly) return false;
+  const it = from.get(fi);
+  if (!it) return false;
+  if (store.add(it) > 0) return false;
+  takeOut(from, fi, it);
   return true;
+}
+
+/** 物品在槽位欄位的第幾格（找不到 -1） */
+export function slotIndexOf(list, it, n) {
+  for (let i = 0; i < n; i++) if (list.get(i) === it) return i;
+  return -1;
 }
 
 /** 武器的配件槽，沿用物品格的拖曳與交換流程 */
@@ -64,34 +137,28 @@ export function weaponModList(weapon, onChange, { readonly = false, detachOnly =
   };
 }
 
-/** 配件拖到武器格時，將目的地轉成該武器的對應配件槽 */
-export function itemDropTarget(list, idx, item, getModList) {
-  const slot = modSlotOf(item?.id);
-  const target = slot && list?.get(idx);
-  if (target && ITEMS[target.id].weapon) {
-    return [getModList(target), weaponSlots(target.id).indexOf(slot)];
+/**
+ * 換算拖放的目的地，回傳 [欄位, 序號, 移動選項]：
+ *   配件拖到武器上（格子裡指著武器、或武器欄）→ 那把武器的對應配件槽
+ *   一般物品拖到背包槽 → 背包裡找得到的空位（getPackList 回傳背包內部的欄位）
+ * opts：{ r, over }，格子欄位用 over（滑鼠指著的格子）找目標物品
+ */
+export function itemDropTarget(list, idx, item, getModList, opts = {}, getPackList = null) {
+  if (!list || !item) return [list, idx, opts];
+  const slot = modSlotOf(item.id);
+  const target = slot && list.get(list.grid ? opts.over ?? idx : idx);
+  if (target && target !== item && ITEMS[target.id].weapon) {
+    return [getModList(target), weaponSlots(target.id).indexOf(slot), {}];
   }
-  return [list, idx];
+  if (list.packSlot && !packOf(item) && list.get(0) && getPackList) {
+    const pl = getPackList();
+    const spot = pl && pl.grid.findSpot(item);
+    if (spot) return [pl, spot.y * pl.grid.w + spot.x, { r: spot.r }];
+  }
+  return [list, idx, opts];
 }
 
-/** 把 from 第 fi 格放進 Inventory（自動找空格、堆疊）；全部放得下回傳 true，放不下的留在原處 */
-export function transfer(from, fi, inv) {
-  if (!from || from.readonly) return false;
-  const it = from.get(fi);
-  if (!it) return false;
-  const left = inv.add(it);
-  if (left === 0) { from.set(fi, null); return true; }
-  it.qty = left;
-  return false;
-}
-
-/** 以 Inventory 建立欄位 */
-export function invList(inv, opts = {}) {
-  return {
-    inv,
-    get: (i) => inv.slots[i] || null,
-    set: (i, it) => { inv.slots[i] = it; },
-    accepts: () => true,
-    ...opts,
-  };
+/** 背包槽：只放背包 */
+export function packSlotList(get, set) {
+  return { packSlot: true, get: () => get(), set: (i, it) => set(it), accepts: (it) => !!packOf(it) };
 }

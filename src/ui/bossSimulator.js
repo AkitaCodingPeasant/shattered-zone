@@ -1,5 +1,6 @@
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { makeItem } from '../data/items.js';
+import { packGrid, packItems } from '../core/grid.js';
 import { deepClone } from '../core/util.js';
 import { BOSSES } from '../game/bossModels.js';
 
@@ -52,5 +53,7 @@ export function simulatorLoadout(id, save) {
     weapons[0].ammo = set.ammo;
     bag.push(makeItem(set.ammo, 40), makeItem(set.ammo, 30));
   }
-  return { weapons, bag, armor: items(set.armor, 2), runes: items(set.runes, 3), skill: set.skill };
+  const backpack = makeItem('bag_mid');
+  packItems(packGrid(backpack), bag);
+  return { weapons, pockets: [], backpack, armor: items(set.armor, 2), runes: items(set.runes, 3), skill: set.skill };
 }

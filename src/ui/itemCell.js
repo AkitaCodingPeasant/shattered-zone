@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -37,32 +37,29 @@ export function modFitsText(id) {
 const esc = (s) => String(s).replace(/"/g, '&quot;');
 
 /**
- * 產生一格物品的 HTML。
- * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格、attrs 額外屬性字串
+ * 物品的說明：kind 種類文字、relic Boss 遺物文字、meta 格子上的小字、lines 詳細說明（每行一筆）
  */
-export function itemCell(item, src, idx, opts = {}) {
-  const data = `data-src="${src}" data-idx="${idx}" ${opts.attrs || ''}`;
-  if (!item) return `<div class="cell empty ${opts.cls || ''}" ${data}>${opts.emptyLabel ? `<span class="empty-label">${opts.emptyLabel}</span>` : ''}</div>`;
+export function describeItem(item) {
   const d = ITEMS[item.id];
-  const value = opts.price ?? itemValue(item);
   let meta = '';
-  let tip = '';
+  const lines = [];
   const w = d.weapon && effectiveDef(item);
   const slot = modSlotOf(item.id);
   const rune = d.rune ? RUNES[d.rune] : engraveOf(item.id);
+  const pack = packOf(item);
   if (w) {
     const n = modCount(item);
     meta = `${KIND_NAME[w.kind]}${w.mag ? ` ${item.mag ?? w.mag}/${w.mag}` : ''}`;
-    const mods = n ? '\n配件：' + Object.values(item.mods).filter(Boolean).map((m) => ITEMS[m.id].name).join('、') : '';
-    tip = `\n${weaponStats(w, item)}${mods}\n左鍵：改裝面板`;
+    lines.push(weaponStats(w, item));
+    if (n) lines.push('配件：' + Object.values(item.mods).filter(Boolean).map((m) => ITEMS[m.id].name).join('、'));
     if (n) meta += `<span class="modded">改${n}</span>`;
   } else if (rune) {
     meta = `魔力 ${rune.mana}`;
-    tip = `\n${rune.desc}\n魔力 ${rune.mana}${rune.cd ? `｜冷卻 ${rune.cd}s` : ''}`;
-    if (d.engrave) tip += `\n刻印槽，可刻在：${modFitsText(item.id)}（Q 施放）`;
+    lines.push(rune.desc, `魔力 ${rune.mana}${rune.cd ? `｜冷卻 ${rune.cd}s` : ''}`);
+    if (d.engrave) lines.push(`刻印槽，可刻在：${modFitsText(item.id)}（Q 施放）`);
   } else if (slot) {
     meta = MOD_SLOTS[slot];
-    tip = `\n${modEffects(item.id).map((e) => `${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}`).join('\n')}\n${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`;
+    lines.push(...modEffects(item.id).map((e) => `${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}`), `${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`);
   } else if (d.armor) {
     const a = d.armor;
     const dur = durOf(item), max = maxDurOf(item);
@@ -74,21 +71,48 @@ export function itemCell(item, src, idx, opts = {}) {
       a.skillCd ? `位移技能冷卻 ×${a.skillCd}（高速衝刺：耐力回復 ×${r1(1 / a.skillCd)}）` : null,
       a.poise ? `被擊退、踉蹌 ×${a.poise}` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);
-    tip = `\n${res}${extra ? `\n${extra}` : ''}\n耐久 ${Math.ceil(dur)}/${Math.round(max)}（原始 ${a.dur}）${dur <= 0 ? '\n已損壞：抗射、抗刃失效（抗魔仍有效）' : ''}`
-      + `\n${a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔'}${cost ? `\n倉庫修理 $${fmt(cost)}（最大耐久會降低）` : ''}`;
+    lines.push(res);
+    if (extra) lines.push(extra);
+    lines.push(`耐久 ${Math.ceil(dur)}/${Math.round(max)}（原始 ${a.dur}）`);
+    if (dur <= 0) lines.push('已損壞：抗射、抗刃失效（抗魔仍有效）');
+    lines.push(a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔');
+    if (cost) lines.push(`倉庫修理 $${fmt(cost)}（最大耐久會降低）`);
   } else if (d.ammo) {
     meta = `×${item.qty} <span class="dur">穿${d.ammo.pen}</span>`;
-    tip = `\n${ammoTip(d.ammo)}\n戰局中按 B 切換彈藥`;
+    lines.push(ammoTip(d.ammo), '戰局中按 B 切換彈藥');
+  } else if (pack) {
+    const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
+    meta = `${pack[0]}×${pack[1]}<span class="dur">${used}/${pack[0] * pack[1]}</span>`;
+    lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '背包裡不能再放背包');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
-  if (d.heal) tip += `\n回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`;
+  if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
+  const [sw, sh] = itemSize(item, false);
+  lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot] : CAT_NAME[d.cat];
-  const relic = d.boss ? `\nBoss 遺物：${BOSS_NAMES[d.boss]}` : '';
-  const title = `${d.name}（${kind}）${relic}\n價值 $${fmt(itemValue(item))}${tip}`;
+  const relic = d.boss ? `Boss 遺物：${BOSS_NAMES[d.boss]}` : '';
+  return { d, w, meta, lines, kind, relic };
+}
+
+/**
+ * 產生一格物品的 HTML。
+ * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格、attrs 額外屬性字串
+ *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍；1×1 的格子只顯示名稱和數量／價值
+ */
+export function itemCell(item, src, idx, opts = {}) {
+  const g = opts.grid;
+  const place = g ? `grid-column:${g.x + 1}/span ${g.w};grid-row:${g.y + 1}/span ${g.h};` : '';
+  const data = `data-src="${src}" data-idx="${idx}" ${opts.attrs || ''}`;
+  if (!item) return `<div class="cell empty ${opts.cls || ''}" ${data}${place ? ` style="${place}"` : ''}>${opts.emptyLabel ? `<span class="empty-label">${opts.emptyLabel}</span>` : ''}</div>`;
+  const { d, w, meta, lines, kind, relic } = describeItem(item);
+  const value = opts.price ?? itemValue(item);
+  const title = `${d.name}（${kind}）${relic ? `\n${relic}` : ''}\n價值 $${fmt(itemValue(item))}\n${lines.join('\n')}\n左鍵：詳情 · 右鍵：快速移動`;
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
-  return `<div class="cell ${broken} ${d.boss ? 'relic' : ''} ${opts.cls || ''}" ${data} style="--c:${CAT_COLOR[d.cat]}" title="${esc(title)}">
-    ${w ? `<span class="tag ${w.slot}">${w.slot === 'side' ? '短' : '主'}</span>` : ''}
+  const small = g && g.w * g.h === 1;
+  const bottom = small && item.qty > 1 ? `×${item.qty}` : `$${fmt(value)}`;
+  return `<div class="cell ${g ? 'gi' : ''} ${small ? 's1' : ''} ${broken} ${d.boss ? 'relic' : ''} ${opts.cls || ''}" ${data} style="--c:${CAT_COLOR[d.cat]};${place}" title="${esc(title)}">
+    ${w && !small ? `<span class="tag ${w.slot}">${w.slot === 'side' ? '短' : '主'}</span>` : ''}
     <div class="nm">${d.name}</div>
-    <div class="meta">${meta}</div>
-    <div class="val">$${fmt(value)}</div>
+    ${small ? '' : `<div class="meta">${meta}</div>`}
+    <div class="val">${bottom}</div>
   </div>`;
 }

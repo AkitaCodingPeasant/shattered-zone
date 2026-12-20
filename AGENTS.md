@@ -35,8 +35,8 @@ npm run build    # 輸出到 dist/（gitignore）
 
 ```
 main.js            狀態切換（menu／stash／boss-sim／raid／result）與主迴圈 → raid.update(dt, input)
-config.js          全域常數（格子大小、玩家速度、背包格數、相機）
-core/              input、audio（合成音效）、inventory、save（localStorage、舊存檔遷移）、slots（各種物品欄的共用介面）、util
+config.js          全域常數（格子大小、玩家速度、口袋與倉庫格數、相機）
+core/              input、audio（合成音效）、grid（格子物品欄 Grid、口袋＋背包 Carry）、save（localStorage、舊存檔遷移）、slots（各種物品欄的共用介面：拖放、快速移動）、util
 data/
   items.js         所有物品：武器數值、彈藥、醫療、物資、符文／刻印銀片、掉落表 LOOT、商店、Boss 遺物 BOSS_DROPS
                    makeItem() 建物品實例、effectiveDef() 算出套上配件後的武器數值（有快取）
@@ -62,7 +62,7 @@ game/
   bossModels.js / bossGear.js   Boss 模型；bossGear.js 是一般小人也能穿戴的 Boss 裝備外觀
   vision.js        視野遮罩、被擋住的敵人描紅框
   mapArt.js / coverArt.js       地形、牆、掩體的繪製
-ui/                HUD（raidUI）、倉庫與結算（screens）、物品格（itemCell）、改裝面板、拖曳、Boss 模擬
+ui/                HUD（raidUI）、倉庫與結算（screens）、物品格（itemCell）、格子欄位與詳情面板（gridView）、改裝面板、拖曳（dragdrop）、Boss 模擬
 preview/           characters.html、maps.html 的程式
 editor/            地圖編輯器
 tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執行**，會覆蓋編輯過的檔案）、編輯器伺服器
@@ -73,7 +73,8 @@ tools/             gen-harbor.mjs（產生 harbor 初版地圖，**不要再執�
 - **傷害**：所有命中最後都進 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })` → `armorHit()` 依盔甲算傷害、扣耐久。`kind` 是 `ranged`／`melee`／`magic`（符文、刻印算 magic）。
 - **擊退**：敵人用 `addKnock(t, …, knock * t.t.poise)` 加 `t.stagger()`；玩家一律走 `raid.knockPlayer()`（會乘上盔甲的 poise）。
 - **武器數值**：物品上只存 `{ id, qty, mag, mods, ammo }`，數值永遠用 `effectiveDef(item)`（基礎值＋配件）算；射擊數值再經 `shotDef()` 套上彈藥。
-- **死亡掉落**：`raid.onEnemyKilled()`。一般敵人：武器、盔甲必掉，再加上 `LOOT` 表；Boss：`rollBossDrops()`（50% 一件／50% 兩件）加頭盔。
+- **死亡掉落**：`raid.onEnemyKilled()`。一般敵人：武器、盔甲必掉，再加上 `LOOT` 表；Boss：`rollBossDrops()`（50% 一件／50% 兩件）加頭盔。敵人背包依 `ENEMY_PACKS`（以掉落表 id 為鍵）骰出，內容物再骰一次同一張表。
+- **物品欄**：物品大小在 `items.js` 的 `SIZES`（`itemSize(it)`，`it.r` 表示轉 90°），位置存在物品上（`x`、`y`）。倉庫、口袋、背包內部（`item.contents`）、容器都是 `Grid`；玩家的口袋＋背包包成 `Carry`（`player.bag`，彈藥、醫療的數量與消耗都走它）。拖放與右鍵移動都經過 `slots.js` 的欄位介面（`planMove`），存檔格式：`loadout { weapons, runes, armor, pockets, backpack }`。
 - **座標**：1 格 = 1 公尺（`CELL`），高度一層 0.75 公尺（`LEVEL_H`）。北 = -z。`yaw = atan2(dx, dz)`。差兩層以上的高低差有特殊規則（`world.bigGap`）。
 
 ## 常見改動去哪裡

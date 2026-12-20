@@ -134,7 +134,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
 
 /* ===== 物品格 ===== */
-:root { --item-size: 80px; }
+:root { --item-size: 80px; --cs: 54px; } /* --cs：格子欄位一格的大小（間距 2px，與 dragdrop.js 的 GAP 一致） */
 .grid { display: grid; gap: 4px; margin-bottom: 10px; }
 .g2 { grid-template-columns: repeat(2, var(--item-size)); }
 .g3 { grid-template-columns: repeat(3, var(--item-size)); }
@@ -146,7 +146,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 }
 .cell:hover { background: #333a33; border-color: var(--c, #6a746a); }
 .cell.empty { background: #1b1f1b; border-color: #2a2f2a; cursor: default; }
-.cell.active { outline: 2px solid #d9a441; }
+.cell.active { outline: 2px solid #d9a441; outline-offset: -2px; }
+.cell.cur { box-shadow: inset 0 0 0 2px #5f8fb0; }
 .cell .nm {
   font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-shrink: 0;
@@ -175,6 +176,17 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .cell .search-bar { position: absolute; left: 6px; right: 6px; bottom: 7px; height: 4px; background: #333a33; }
 .cell .search-bar i { display: block; height: 100%; width: 0; background: #d9a441; }
 .cell.revealed { animation: reveal 0.25s ease-out; }
+/* 格子欄位：先鋪空格，物品依 grid-column／grid-row 蓋在上面 */
+.igrid { display: grid; grid-template-columns: repeat(var(--w), var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 10px; width: max-content; }
+.igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
+.igrid .cell.gbg { background: #1b1f1b; border: 1px solid #2a2f2a; }
+.igrid .cell.gi { z-index: 1; }
+.igrid .cell .nm { font-size: 11px; }
+.igrid .cell.s1 .nm { font-size: 10.5px; line-height: 1.15; }
+.igrid .cell.s1 .val { font-size: 10.5px; }
+.igrid .cell.s1.relic::after { font-size: 8px; }
+.cell.drop-fit { background: #2c4a29 !important; border-color: #8fdf7a !important; }
+.cell.drop-bad { background: #4a2420 !important; border-color: #a04a40 !important; }
 @keyframes search-pulse { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes reveal { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
 
@@ -221,12 +233,12 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 
 /* ===== 倉庫 ===== */
 #stash { flex-direction: column; justify-content: flex-start; padding: 20px 28px; overflow: auto; }
-#stash header { display: flex; align-items: baseline; gap: 24px; width: 100%; max-width: 1240px; }
+#stash header { display: flex; align-items: baseline; gap: 24px; width: 100%; max-width: 1560px; }
 #stash header h2 { margin: 0; }
 #stash .money { margin-left: auto; font-size: 26px; color: #8fdf7a; font-weight: 700; }
-.stash-cols { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 12px; width: 100%; max-width: 1240px; }
+.stash-cols { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 12px; width: 100%; max-width: 1560px; }
 .stash-cols > section { max-width: 100%; min-width: 0; }
-.stash-cols > section:first-child { width: 506px; }
+.stash-scroll { max-height: calc(100vh - 230px); overflow: auto; width: max-content; padding: 2px 8px 2px 2px; margin-bottom: 8px; }
 #skill-select, #map-select { width: 332px; }
 .stash-cols section > .grid { overflow-x: auto; padding: 2px; margin: -2px -2px 8px; }
 .stash-cols section h3 { margin: 6px 0 8px; font-size: 15px; }
@@ -241,7 +253,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 
 /* ===== 拖曳 ===== */
 .drag-ghost {
-  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; opacity: 0.85;
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; opacity: 0.85; aspect-ratio: auto; font-size: 11px;
   box-shadow: 0 6px 18px rgba(0,0,0,.6);
 }
 body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
@@ -253,12 +265,19 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .cell .modded { margin-left: 4px; padding: 0 3px; border-radius: 2px; background: #4a2f1f; color: #f0b080; font-size: 10px; }
 
 /* ===== 改裝面板 ===== */
-.mod-panel { width: 300px; font-size: 13px; }
+.mod-panel { width: 440px; font-size: 13px; }
 /* 倉庫：面板開著時取代商店欄 */
 .mod-panel.boxed { margin-top: 6px; background: #171b17; border: 1px solid #5a5040; border-radius: 6px; padding: 14px 16px; }
 .mod-panel h4 { margin: 10px 0 6px; font-size: 13px; }
 .mp-head { display: flex; align-items: baseline; gap: 10px; }
 .mp-head b { font-size: 17px; color: #e8c470; }
+.mp-head b.relic { color: #ffd27a; }
+.dt-relic { margin-top: 6px; color: #ffcf6a; }
+.dt-lines { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
+.dt-lines div { border-bottom: 1px solid #252a25; padding-bottom: 2px; }
+.dt-value { margin-top: 8px; color: #9aa39a; }
+.dt-value b { color: #8fdf7a; }
+.mp-btns button.dim { opacity: .55; }
 .mp-head .mp-x { margin-left: auto; padding: 2px 8px; }
 .mp-stats { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }
@@ -273,7 +292,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mslot .cell.empty[data-src] { cursor: pointer; }
 .mslot.sel .cell { outline: 2px solid #d98a5a; }
 .mp-effects { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
-.mp-btns { display: flex; gap: 8px; margin-top: 12px; }
+.mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ===== 狀態效果（血條旁）===== */
 #buffs { position: absolute; left: 16px; bottom: 156px; display: flex; gap: 6px; }
@@ -328,9 +347,6 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #armor-hud .ap.low .bar i { background: #e0a040; }
 #armor-hud .ap.broken { color: #ff7a6a; }
 #armor-hud .ap.none { color: #666; }
-.armor-row { display: flex; gap: 4px; align-items: stretch; margin-bottom: 10px; }
-.armor-row .grid { margin-bottom: 0; grid-template-columns: repeat(2, var(--item-size)); }
-.armor-row button { width: 118px; margin: 0; }
 .cell .dur { display: inline-block; margin-left: 4px; font-size: 10px; color: #9fc0dc; }
 .cell .dur.low { color: #e0a040; }
 .cell .dur.broken { color: #ff6a5a; }

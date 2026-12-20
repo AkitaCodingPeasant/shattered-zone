@@ -1,0 +1,60 @@
+import { ITEMS, itemSize, itemValue, packOf } from '../data/items.js';
+import { fmt } from '../core/util.js';
+import { itemCell, describeItem } from './itemCell.js';
+
+/**
+ * 格子欄位的 HTML（倉庫、口袋、背包、容器）。
+ * 先鋪 w×h 個空格（拖放的目標，data-idx = 格子序號），物品再蓋在上面（data-idx = 左上角的格子序號）。
+ * opts：
+ *   active      要加外框的物品（詳情面板打開的那件）
+ *   revealed    剛揭示的物品（播出現動畫）
+ *   searching   正在搜索的物品（顯示進度條）；其他看不到的物品顯示「?」
+ */
+export function gridHTML(grid, src, opts = {}) {
+  const { w, h } = grid;
+  let html = '';
+  for (let i = 0; i < w * h; i++) {
+    html += `<div class="cell empty gbg" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
+  }
+  for (const it of grid.items) {
+    const [iw, ih] = itemSize(it);
+    const idx = it.y * w + it.x;
+    const place = `grid-column:${it.x + 1}/span ${iw};grid-row:${it.y + 1}/span ${ih};`;
+    if (grid.isHidden(it)) {
+      html += it === opts.searching
+        ? `<div class="cell searching gi" data-src="${src}" data-idx="${idx}" style="${place}"><div class="nm">搜索中…</div><div class="search-bar"><i></i></div></div>`
+        : `<div class="cell unknown gi" data-src="${src}" data-idx="${idx}" style="${place}"><span>?</span></div>`;
+      continue;
+    }
+    const cls = [it === opts.active ? 'active' : '', it === opts.revealed ? 'revealed' : ''].join(' ');
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls });
+  }
+  return `<div class="igrid" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
+}
+
+/**
+ * 非武器物品的詳情面板（武器用 modPanel）。
+ * where：所在位置；buttons：[{ act, label, cls? }]；inner：額外的 HTML（例如背包內容）
+ */
+export function detailHTML(item, { where, buttons, inner = '' }) {
+  const { d, lines, kind, relic } = describeItem(item);
+  return `
+    <div class="mp-head">
+      <b class="${d.boss ? 'relic' : ''}">${d.name}</b><span class="dim">${kind}・${where}</span>
+      <button class="mp-x" data-act="close">✕</button>
+    </div>
+    ${relic ? `<div class="dt-relic">★ ${relic}</div>` : ''}
+    <div class="dt-lines">${lines.map((l) => `<div>${l}</div>`).join('')}</div>
+    <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${item.qty > 1 ? `（×${item.qty}）` : ''}</div>
+    ${inner}
+    <div class="mp-btns">${buttons.map((b) => `<button data-act="${b.act}" class="${b.cls || ''}">${b.label}</button>`).join('')}</div>`;
+}
+
+/** 背包詳情裡的內容格子 */
+export function packInnerHTML(item, grid, src) {
+  const p = packOf(item);
+  return `<h4>內容物 <span class="dim small">${p[0]}×${p[1]}</span></h4>${gridHTML(grid, src)}`;
+}
+
+export const isPack = (it) => !!(it && packOf(it));
+export const catOf = (it) => ITEMS[it.id].cat;

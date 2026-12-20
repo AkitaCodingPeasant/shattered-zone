@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { ITEMS, weaponSlots, modFits } from '../data/items.js';
+import { ITEMS, weaponSlots, modFits, packOf } from '../data/items.js';
 import { EXTRACT_TIME, CELL } from '../config.js';
 import { TERRAIN } from '../data/map.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
+import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
+import { packGrid } from '../core/grid.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
 
@@ -21,15 +23,7 @@ const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
-
-/** 容器中有東西但還沒搜到的格子 */
-const unknownCell = (idx) => `<div class="cell unknown" data-src="loot" data-idx="${idx}"><span>?</span></div>`;
-
-/** 容器中正在搜索的那一格 */
-const searchingCell = (idx) => `<div class="cell searching" data-src="loot" data-idx="${idx}">
-    <div class="nm">搜索中…</div>
-    <div class="search-bar"><i></i></div>
-  </div>`;
+const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', armor: '穿著', rune: '符文手環' };
 
 function setMarkup(el, html) {
   if (renderedMarkup.get(el) === html) return;
@@ -45,7 +39,7 @@ export class RaidUI {
       prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
-      invWeapons: $('inv-weapons'), invMod: $('inv-mod'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'),
+      invWeapons: $('inv-weapons'), invMod: $('inv-mod'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
@@ -58,12 +52,13 @@ export class RaidUI {
     this.msgList = [];
     this.modSel = 0; // 改裝面板選中的槽位
 
-    // 物品格：左鍵點擊（武器開改裝面板）、右鍵移動、左鍵拖曳
+    // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
     const live = () => this.raid && this.raid.invOpen;
     this.dd = new DragDrop(this.el.inv, {
       canDrag: (src, idx) => live() && this.raid.canDrag(src, idx),
-      canDrop: (src, idx, dst, didx) => live() && this.raid.canDrop(src, idx, dst, didx),
-      drop: (src, idx, dst, didx) => live() && this.raid.invDrop(src, idx, dst, didx),
+      item: (src, idx) => (live() ? this.raid.dragItem(src, idx) : null),
+      canDrop: (src, idx, dst, didx, o) => live() && this.raid.canDrop(src, idx, dst, didx, o),
+      drop: (src, idx, dst, didx, o) => live() && this.raid.invDrop(src, idx, dst, didx, o),
       dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
       isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint'),
       click: (kind, src, idx, cell) => {
@@ -81,9 +76,9 @@ export class RaidUI {
     // 滑鼠移到候選配件上：預覽裝上後的數值
     this.el.invMod.addEventListener('mouseover', (e) => {
       const c = e.target.closest('[data-install]');
-      const w = this.raid && this.raid.modPanel;
+      const w = this.raid && this.raid.detail;
       const stats = this.el.invMod.querySelector('.mp-stats');
-      if (!w || !stats) return;
+      if (!w || !ITEMS[w.id].weapon || !stats) return;
       const it = c && this.raid.invList(c.dataset.src)?.get(+c.dataset.idx);
       const key = it ? `${c.dataset.src}${c.dataset.idx}` : '';
       if (key === this.previewKey) return;
@@ -375,62 +370,68 @@ export class RaidUI {
     if (!r) return;
     const p = r.player;
     const el = this.el;
+    const open = r.detail;
+    const act = (it) => (it && it === open ? 'active' : '');
     el.invWeapons.innerHTML = p.weapons
-      .map((it, i) => itemCell(it, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: i === p.cur ? 'active' : '' }))
+      .map((it, i) => itemCell(it, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: `${i === p.cur ? 'cur' : ''} ${act(it)}` }))
       .join('');
-    el.invArmor.innerHTML = p.armor.map((it, i) => itemCell(it, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]] })).join('');
-    el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}` })).join('');
-    el.invBag.innerHTML = p.bag.slots.map((it, i) => itemCell(it, 'bag', i)).join('');
-    el.invBagInfo.textContent = `${p.bag.usedSlots()}/${p.bag.size}`;
+    el.invArmor.innerHTML = p.armor.map((it, i) => itemCell(it, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(it) })).join('')
+      + itemCell(p.backpack, 'packslot', 0, { emptyLabel: '背包', cls: act(p.backpack) });
+    el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
+    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
+    const pack = p.bag.pack;
+    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
     el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
     const loot = r.lootTarget;
     el.invLootCol.classList.toggle('hidden', !loot);
     this.searchBar = null;
     if (loot) {
       el.invLootTitle.textContent = loot.searched ? loot.label : `${loot.label}（搜索中…）`;
-      // 還沒搜到的物品顯示成「?」，與空格區分；正在搜的那一格顯示進度
-      const searchIdx = loot.searched ? -1 : loot.inv.slots.findIndex((it) => it && it.hidden);
-      el.invLoot.innerHTML = loot.inv.slots.map((it, i) => {
-        if (i === searchIdx) return searchingCell(i);
-        if (it && it.hidden) return unknownCell(i);
-        return itemCell(it, 'loot', i, { cls: i === r.revealedIdx ? 'revealed' : '' });
-      }).join('');
+      // 還沒搜到的物品顯示成「?」，正在搜的那件顯示進度
+      const searching = loot.searched ? null : loot.grid.items.filter((it) => it.hidden).sort((a, b) => a.y - b.y || a.x - b.x)[0];
+      el.invLoot.innerHTML = gridHTML(loot.grid, 'loot', { active: open, revealed: r.revealedItem, searching });
       this.searchBar = el.invLoot.querySelector('.search-bar i');
       this.updateSearchBar();
     }
-    r.revealedIdx = -1; // 出現動畫只播一次
-    this.renderModPanel();
+    r.revealedItem = null; // 出現動畫只播一次
+    this.renderDetail();
     this.dd.refresh();
   }
 
-  /** 改裝面板跟隨武器目前所在的位置 */
-  renderModPanel() {
-    const r = this.raid, p = r.player, w = r.modPanel, el = this.el.invMod;
-    const loot = r.lootTarget;
-    const wi = w ? p.weapons.indexOf(w) : -1;
-    const bi = w ? p.bag.slots.indexOf(w) : -1;
-    const li = w && !w.hidden && loot ? loot.inv.slots.indexOf(w) : -1;
-    if (!w || (wi < 0 && bi < 0 && li < 0)) {
-      r.modPanel = null;
+  /** 詳情面板：跟隨物品目前所在的位置；武器顯示改裝面板 */
+  renderDetail() {
+    const r = this.raid, p = r.player, it = r.detail, el = this.el.invMod;
+    const loc = it && r.locate(it);
+    if (!loc) {
+      r.detail = null;
       el.classList.add('hidden');
       el.innerHTML = '';
       return;
     }
-    const buttons = [];
-    let where;
-    if (wi >= 0) { where = SLOT_LABELS[wi]; buttons.push({ act: 'unequip', label: '卸到背包' }); }
-    else if (bi >= 0) { where = '背包'; buttons.push({ act: 'equip', label: '裝備' }); }
-    else { where = loot.label; buttons.push({ act: 'take', label: '拿取' }); }
-    buttons.push({ act: 'close', label: '關閉' });
-    const editable = li < 0;
-    const detachable = editable || loot.kind === 'body';
-    const slots = weaponSlots(w.id);
-    this.modSel = Math.min(this.modSel, Math.max(0, slots.length - 1));
-    const key = slots[this.modSel];
-    const candidates = editable && key
-      ? p.bag.slots.map((it, i) => (it && modFits(it.id, w.id, key) ? { src: 'bag', idx: i, item: it } : null)).filter(Boolean)
-      : [];
-    el.innerHTML = modPanelHTML({ item: w, where, editable, detachable, sel: this.modSel, candidates, buttons });
+    const loot = r.lootTarget;
+    const where = loc.src === 'weapon' ? SLOT_LABELS[loc.idx] : loc.src === 'loot' ? loot.label
+      : loc.src === 'open' ? `${loot.label}・${ITEMS[r.openPack.id].name}` : WHERE[loc.src];
+    const buttons = r.detailButtons(it, loc);
+    if (ITEMS[it.id].weapon) {
+      const editable = loc.src !== 'loot' && loc.src !== 'open';
+      const detachable = editable || loot?.kind === 'body';
+      const slots = weaponSlots(it.id);
+      this.modSel = Math.min(this.modSel, Math.max(0, slots.length - 1));
+      const key = slots[this.modSel];
+      const candidates = [];
+      if (editable && key) {
+        for (const [src, g] of [['pocket', p.pockets], ['pack', p.bag.pack]]) {
+          if (!g) continue;
+          for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
+        }
+      }
+      el.innerHTML = modPanelHTML({ item: it, where, editable, detachable, sel: this.modSel, candidates, buttons });
+    } else {
+      const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
+        : packOf(it) && r.invList('open') && r.openPack === it ? packInnerHTML(it, packGrid(it), 'open') : '';
+      el.innerHTML = detailHTML(it, { where, buttons, inner });
+    }
     el.classList.remove('hidden');
     this.previewKey = '';
   }
