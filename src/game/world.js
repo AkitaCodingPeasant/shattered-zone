@@ -75,6 +75,8 @@ export class World {
     this.H = map.H;
     this.solid = map.solid;
     this.opaque = map.opaque.slice();
+    // 視線用：外牆、建築牆、山一律擋（不管站多高）；opaque 則把牆改成依牆頂高度判定，給彈道用
+    this.sightOpaque = map.opaque.slice();
     this.decks = platformDecks(map.platforms, map.floorLinks);
     this.deckMeshes = [];
     this.pathRevision = 0;
@@ -101,7 +103,7 @@ export class World {
 
   inBounds(cx, cz) { return cx >= 0 && cz >= 0 && cx < this.W && cz < this.H; }
   isSolid(cx, cz) { return !this.inBounds(cx, cz) || this.solid[cz * this.W + cx] === 1; }
-  isOpaque(cx, cz) { return !this.inBounds(cx, cz) || this.opaque[cz * this.W + cx] === 1; }
+  isOpaque(cx, cz) { return !this.inBounds(cx, cz) || this.sightOpaque[cz * this.W + cx] === 1; }
   toCell(x, z) { return [Math.floor(x / CELL), Math.floor(z / CELL)]; }
   /** 格子中心；y 預設為該格地面高度 */
   cellCenter(cx, cz, y) {
@@ -287,8 +289,9 @@ export class World {
     }
   }
 
-  opaqueDist(x, z, dx, dz, limit) {
-    return this._dda(this.opaque, x, z, dx, dz, limit);
+  /** 到第一格不透明格的距離；sight：用視線規則（牆不論高度都擋），否則牆依牆頂高度交給 terrainDist */
+  opaqueDist(x, z, dx, dz, limit, sight = false) {
+    return this._dda(sight ? this.sightOpaque : this.opaque, x, z, dx, dz, limit);
   }
 
   /** 格子中的實心柱從地形底部延伸到地面、牆頂或山頂。 */
@@ -328,8 +331,8 @@ export class World {
   }
 
   /** 柱狀地形與懸空樓板共用射線，低掩體及專擋彈的物件各自保留規則。 */
-  solidDist(x, y, z, dx, dy, dz, limit, skipBelow) {
-    const opaque = this.opaqueDist(x, z, dx, dz, limit);
+  solidDist(x, y, z, dx, dy, dz, limit, skipBelow, sight = false) {
+    const opaque = this.opaqueDist(x, z, dx, dz, limit, sight);
     const columns = this.terrainDist(x, y, z, dx, dy, dz, opaque, skipBelow);
     return this.deckShotDist(x, y, z, dx, dy, dz, columns);
   }
@@ -476,24 +479,27 @@ export class World {
     return this._clearLine(ax, az, bx, bz, ha, hb);
   }
 
-  /** 看不看得到：同 hasLOS，但比觀察者腳下（ha）高不到 SIGHT_LEVELS 層的地形不擋視線 */
+  /**
+   * 看不看得到：同 hasLOS，但比觀察者腳下（ha）高不到 SIGHT_LEVELS 層的地形不擋視線，
+   * 牆（外牆、建築牆、山）則不管站多高都擋
+   */
   hasSightLOS(ax, az, bx, bz, ha = 0, hb = ha) {
-    return this._clearLine(ax, az, bx, bz, ha, hb, sightSkipTop(ha));
+    return this._clearLine(ax, az, bx, bz, ha, hb, sightSkipTop(ha), true);
   }
 
-  _clearLine(ax, az, bx, bz, ha, hb, skipBelow) {
+  _clearLine(ax, az, bx, bz, ha, hb, skipBelow, sight = false) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
     if (d < 1e-4) {
       return !this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz });
     }
-    return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d, skipBelow) >= d - 1e-3;
+    return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d, skipBelow, sight) >= d - 1e-3;
   }
 
   hasTerrainLOS(ax, az, bx, bz, ha, hb = ha) {
     const dx = bx - ax, dz = bz - az;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return true;
-    const wall = this.opaqueDist(ax, az, dx / d, dz / d, d);
+    const wall = this.opaqueDist(ax, az, dx / d, dz / d, d, true);
     if (wall < d - 1e-3) return false;
     return this.terrainDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
   }

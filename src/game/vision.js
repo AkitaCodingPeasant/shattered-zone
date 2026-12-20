@@ -527,7 +527,7 @@ ${PLATFORM_SIGHT}
   findCorners() {
     if (this.corners) return this.corners;
     const w = this.world;
-    const g = w.opaque;
+    const g = w.sightOpaque;
     const blocks = (x, z) => !w.inBounds(x, z) || g[z * w.W + x] === 1;
     const out = [];
     for (let j = 0; j <= w.H; j++) {
@@ -632,7 +632,7 @@ ${PLATFORM_SIGHT}
       const a = sorted[i];
       const dx = Math.sin(a), dz = Math.cos(a);
       const view = this.viewAt(a);
-      let d = w.opaqueDist(ox, oz, dx, dz, view);
+      let d = w.opaqueDist(ox, oz, dx, dz, view, true);
       if (d < view) {
         if (w.hitCell >= 0) lit.add(w.hitCell);
         d += WALL_BITE;

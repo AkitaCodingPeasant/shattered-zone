@@ -14,9 +14,10 @@
 | 函式 | 用途 |
 |---|---|
 | `hasLOS(ax, az, bx, bz, ha, hb)` | **實際的直線**：彈道、攻擊範圍、近戰。牆、所有地形柱、樓板都擋。 |
-| `hasSightLOS(...)` | **看不看得到**：同上，但比觀察者腳下（`ha`）高不到 `SIGHT_LEVELS` 層的地形不擋。 |
+| `hasSightLOS(...)` | **看不看得到**：同上，但比觀察者腳下（`ha`）高不到 `SIGHT_LEVELS` 層的地形不擋；牆（外牆、建築牆、山）不管站多高都擋。 |
 | `visibleBodyHeight(from, body, scale, sight)` | 身體最先露出的高度。`sight = true` 用視線規則（索敵），`false` 用彈道（瞄準高度）。 |
 | `terrainDist(..., skipBelow)` | 兩者共用的底層。柱頂低於 `skipBelow` 的地形視為不存在。 |
+| `opaqueDist(..., sight)` | 不透明格。牆在 `world.opaque`（彈道用）裡被清成 0，改由 `wallTop` 當地形柱、依高度判定；`world.sightOpaque`（`sight = true`）保留牆為 1，所以視線一律被牆擋。 |
 
 門檻在 `data/terrain.js`：`SIGHT_LEVELS = 3`，`sightSkipTop(footY)` 回傳「低於這個高度的地形不擋視線」。例：站在 1 層，中間隔 3 層的土坡，看得到後面 2 層的人；子彈仍會打在坡上（同掩體：擋子彈、不擋視線）。
 
@@ -34,7 +35,7 @@
 
 `Vision.update(origin, dt, sight)` 每幀由 `raid.updateCommon` 呼叫，`render()` 畫畫面。組成如下：
 
-1. **可視多邊形**（牆，`rebuildFan`）：從玩家往牆角和均勻方向發射射線（`world.opaqueDist`），組成扇形，畫進可視圖 `visRT`。可視圖只涵蓋玩家周圍 `VIS_SPAN` 公尺見方，視窗對齊像素移動（`moveVisWindow`）。玩家移動超過 `FAN_STEP` 就重算（便宜，幾乎每幀）。被看到的牆格整格點亮（`wallQuads`）。
+1. **可視多邊形**（牆，`rebuildFan`）：從玩家往牆角（`findCorners`，取自 `sightOpaque`）和均勻方向發射射線（`world.opaqueDist(..., true)`），組成扇形，畫進可視圖 `visRT`。可視圖只涵蓋玩家周圍 `VIS_SPAN` 公尺見方，視窗對齊像素移動（`moveVisWindow`）。玩家移動超過 `FAN_STEP` 就重算（便宜，幾乎每幀）。被看到的牆格整格點亮（`wallQuads`）。
 2. **地形仰角表**（高地、懸崖，`rebuildHorizon`）：每個方向（`HORIZON_ANGLES`）、每段距離（`HORIZON_STEPS`）記錄到該距離為止的最大地形仰角。低於 `sightSkipTop` 的柱子不計（和 CPU 規則一致）。比較貴，用 `MASK_STEP`／`MASK_INTERVAL` 限頻。
 3. **著色器判定** `blockedByTerrain(point)`：在仰角表的距離與方向上做雙線性內插。如果相鄰四個取樣結果不一致（陰影邊緣），改用 `exactPeak` 沿該點自己的方向逐格走高度圖 `tSurface`。少了這一步，邊緣會隨玩家小幅移動前後抖動。
 4. **樓板**（橋、棧橋）：`blockedBySlab` 直接拿眼睛到像素的線段和樓板方塊求交。

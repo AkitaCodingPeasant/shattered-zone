@@ -85,10 +85,10 @@ export const ITEMS = {
     name: '賈許的連弩', cat: 'weapon', value: 7000, stack: 1, rarity: 5, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
   },
-  // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠，準心固定是黃銅望遠瞄具（沒有瞄具槽）
+  // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠、極準（腰射和瞄準一樣準），準心固定是黃銅望遠瞄具（沒有瞄具槽）
   hunter_musket: {
     name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'hunter',
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.004, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 6, reticle: 'scope' },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.0015, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 0.34, reticle: 'scope' },
   },
   // Boss 遺物：焚風的弩。重弩數值，內建探測箭（Q，見 runes.js 的 ENGRAVES.scout，拆不下來）
   leon_crossbow: {
