@@ -255,7 +255,7 @@ function buildLayout() {
       addBoss('hunter', 0, 0, 1.94);
     } else if (ui.bossLineup === 'leon') {
       cols = 5;
-      addBoss('leon', 2 * DX, -0.85);
+      addBoss('leon', 2 * DX, -0.85, 1.65);
       const squad = [
         ['saber', '焚風刀手', 0, -0.17], ['poleaxe', '焚風斧手', 1, 0.24],
         ['poleaxe', '焚風斧手', 3, 0.24], ['saber', '焚風刀手', 4, -0.17],

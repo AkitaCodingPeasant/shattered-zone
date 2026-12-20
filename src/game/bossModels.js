@@ -14,7 +14,7 @@ export const BOSSES = {
 };
 
 const WINDPASS_APPEARANCES = {
-  hunter: { tunic: 0x403832, accent: 0x55483b, skin: 1 },
+  hunter: { tunic: 0x403832, accent: 0x55483b, skin: 1, hair: 2, hairStyle: 'sidePart' },
   leon: { tunic: 0x24242a, accent: 0x642822, skin: 2, hairStyle: 'tied' },
   flameteam: { tunic: 0x29262b, accent: 0x682724, skin: 1 },
 };
@@ -106,7 +106,7 @@ function ironGauntlet() {
 let joshParts, ironParts;
 export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   if (Object.hasOwn(WINDPASS_APPEARANCES, id)) {
-    const char = makeChibi({ ...WINDPASS_APPEARANCES[id], faction: 'witch', hair: 0 });
+    const char = makeChibi({ hair: 0, ...WINDPASS_APPEARANCES[id], faction: 'witch' });
     if (id === 'hunter') char.scale.set(0.97, 1.045, 0.98);
     if (id === 'leon') char.scale.set(1.13, 1.075, 1.09);
     outfitWindpassBoss(char, id);
