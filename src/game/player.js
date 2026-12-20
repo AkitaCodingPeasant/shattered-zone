@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER, BAG_SLOTS } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView } from '../data/armor.js';
+import { armorMove, armorView, armorSkillCd, armorPoise } from '../data/armor.js';
 import { Inventory } from '../core/inventory.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
@@ -43,6 +43,7 @@ export class Player {
     this.heal = null;        // { id, t, dur }
     this.triggerReady = true;
     this.hurtT = 0;
+    this.stunT = 0;          // 蠻牛衝撞撞牆的暈眩秒數
     this.noAmmoWarned = false;
     this.skillBuffer = 0;    // 技能進行中按下的空白鍵，結束後補發
     this.aiming = false;     // 右鍵瞄準中
@@ -79,6 +80,8 @@ export class Player {
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
   get armorMove() { return armorMove(this.armor); }
+  /** 被擊退、踉蹌的倍率（特西桑特的板甲） */
+  get poise() { return armorPoise(this.armor); }
 
   /** 穿上／脫下盔甲（slot 0 胸甲、1 頭盔） */
   setArmor(slot, item) {
@@ -148,12 +151,25 @@ export class Player {
     this.recoilH *= recover;
     this.slowT = Math.max(0, (this.slowT || 0) - dt);
     // ---- 符文：震地擊跳躍中不能做別的事 ----
+    const preX = this.pos.x, preZ = this.pos.z;
     const leapY = this.runes.update(dt);
     if (this.runes.airborne || leapY != null) {
       this.yaw = Math.atan2(raid.aimPoint.x - this.pos.x, raid.aimPoint.z - this.pos.z);
       this.moving = this.sprinting = this.aiming = false;
       this.aimK = Math.max(0, this.aimK - dt / AIM_TIME);
       this.syncMesh(dt, 0, 0, leapY);
+      return;
+    }
+    // ---- 蠻牛衝撞中、撞牆暈眩：不能做別的事 ----
+    const charge = this.runes.charge;
+    if (this.stunT > 0) this.stunT = Math.max(0, this.stunT - dt);
+    if (charge || this.stunT > 0) {
+      if (charge) this.yaw = charge.heading;
+      this.moving = this.sprinting = !!charge && charge.t >= charge.def.windup;
+      this.aiming = false;
+      this.aimK = Math.max(0, this.aimK - dt / AIM_TIME);
+      stepKnock(this, raid.world, dt);
+      this.syncMesh(dt, this.pos.x - preX, this.pos.z - preZ);
       return;
     }
     stepKnock(this, raid.world, dt);
@@ -177,6 +193,10 @@ export class Player {
       this.skillBuffer -= dt;
       if (this.skill.ready) { this.skillBuffer = 0; this.useSkill(); }
     }
+    // 賈許的披風：位移技能冷卻變短；高速衝刺沒有冷卻，改成耐力回復變快
+    const cdMul = armorSkillCd(this.armor);
+    this.skill.cdTime = this.skill.def.cd * cdMul;
+    this.skill.regenMul = 1 / cdMul;
     const wasMoving = this.skill.moving;
     this.skill.update(dt, this.pos, raid.world, this.radius);
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
@@ -376,7 +396,7 @@ export class Player {
     r.updateAim(raid.rawAim.x, raid.rawAim.z);
     if (input.wasPressed('Mouse0')) { this.holdFire = true; this.castPending = true; }
     // 會移動角色的符文（跳躍、瞬移）：揮砍、翻滾／衝刺中按確認，等動作結束再施放；其他立即生效
-    const moves = ['leap', 'blink'].includes(r.aimDef?.type);
+    const moves = ['leap', 'blink', 'charge'].includes(r.aimDef?.type);
     if (this.castPending && (!moves || (!(w && w.melee) && !this.skill.active && !this.spell))) {
       this.castPending = false;
       const why = r.confirm();
@@ -540,11 +560,13 @@ export class Player {
   // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發打中他就 2 倍傷害
   shootRanged(w) {
     const spread = this.spreadOf(w);
+    // 賈許的連弩：點射的最後一發穿甲加成
+    const lastPen = w.def.lastBurstPen && w.burstLeft === 1 ? w.def.lastBurstPen : 0;
     w.fire();
     const muzzle = muzzleOf(this.pos, this.yaw);
     const yaw = this.aimYaw(muzzle);
     const crit = this.raid.aimTarget;
-    const s = w.shot;
+    const s = lastPen ? { ...w.shot, pen: w.shot.pen + lastPen } : w.shot;
     if (w.kind === 'gun') this.raid.fireHitscan(this, true, muzzle, yaw, spread, s, 1, crit);
     else this.raid.fireProjectile(this, true, muzzle, yaw, spread, { damage: s.damage, pen: s.pen, speed: s.speed, range: s.range, type: 'bolt', noise: s.noise, crit });
     this.kick(w.def);

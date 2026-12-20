@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, CAMERA, CELL } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
-import { ITEMS, rollLoot, makeItem, fitsSlot, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, makeItem, fitsSlot, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, invList, weaponModList, itemDropTarget } from '../core/slots.js';
 import { Inventory } from '../core/inventory.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
@@ -693,10 +693,7 @@ export class Raid {
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
         if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
-      } else if (t.alive) {
-        addKnock(t, kx, kz, knock * 0.6);
-        t.slowT = Math.max(t.slowT || 0, 0.15);
-      }
+      } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
       const pen = this.lastHit.pen;
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
@@ -732,10 +729,7 @@ export class Raid {
       const kx = d > 0.05 ? dx : Math.sin(attacker.yaw), kz = d > 0.05 ? dz : Math.cos(attacker.yaw);
       if (t !== this.player) {
         if (!t.dead) { addKnock(t, kx, kz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
-      } else if (t.alive) {
-        addKnock(t, kx, kz, def.knock * 0.6);
-        t.slowT = Math.max(t.slowT || 0, 0.3);
-      }
+      } else if (t.alive) this.knockPlayer(kx, kz, def.knock, 0.3);
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
       hits++;
     }
@@ -892,6 +886,45 @@ export class Raid {
     playNoise({ vol: 0.25, from: 600, to: 120, dur: 0.3, type: 'lowpass' });
   }
 
+  /** 玩家被打：只會被推開、短暫踉蹌（特西桑特的板甲減半） */
+  knockPlayer(dx, dz, knock, slow) {
+    const p = this.player, poise = p.poise;
+    addKnock(p, dx, dz, knock * 0.6 * poise);
+    p.slowT = Math.max(p.slowT || 0, slow * poise);
+  }
+
+  /** 蠻牛衝撞：撞到第一個擋在前面的對手就停下，造成傷害並震退。回傳有沒有撞到 */
+  chargeHit(owner, dx, dz, def) {
+    for (const t of this.targetsFor(owner)) {
+      if (t.invuln || t.airborne || this.world.bigGap(owner.pos.y, t.pos.y)) continue;
+      const rx = t.pos.x - owner.pos.x, rz = t.pos.z - owner.pos.z;
+      if (rx * dx + rz * dz < -0.1 || Math.hypot(rx, rz) > owner.radius + t.radius + 0.5) continue;
+      this.applyDamage(t, def.damage, owner, { kind: 'magic' });
+      if (t !== this.player) {
+        if (!t.dead) { addKnock(t, dx, dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
+      } else if (t.alive) this.knockPlayer(dx, dz, def.knock, 0.3);
+      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
+      playTone(120, 0.16, 0.25, 'square');
+      if (owner === this.player) this.shake = Math.min(this.shake + 0.5, 0.8);
+      this.cueShot(owner, owner.pos, def.noise);
+      if (owner === this.player) this.makeNoise(owner.pos, def.noise);
+      return true;
+    }
+    return false;
+  }
+
+  /** 蠻牛衝撞撞牆：自己暈眩 */
+  chargeStun(owner, def) {
+    owner.stunT = def.stun;
+    this.effects.dust(owner.pos);
+    playTone(94, 0.18, owner === this.player ? 0.3 : 0.15, 'triangle');
+    this.cueShot(owner, owner.pos, def.noise);
+    if (owner === this.player) {
+      this.shake = Math.min(this.shake + 0.4, 0.8);
+      this.ui.message('撞牆暈眩！', '#ffca78');
+    }
+  }
+
   /** 刻印・劍氣：往 yaw 揮出一道斬波 */
   fireWave(owner, def, yaw) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -928,10 +961,7 @@ export class Raid {
         this.applyDamage(t, def.damage, wv.owner, { kind: 'magic' });
         if (t !== this.player) {
           if (!t.dead) { addKnock(t, wv.dx, wv.dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
-        } else if (t.alive) {
-          addKnock(t, wv.dx, wv.dz, def.knock * 0.6);
-          t.slowT = Math.max(t.slowT || 0, 0.2);
-        }
+        } else if (t.alive) this.knockPlayer(wv.dx, wv.dz, def.knock, 0.2);
         this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
         playTone(200, 0.1, 0.15, 'square');
       }
@@ -1101,10 +1131,15 @@ export class Raid {
     if (byPlayer) this.kills++;
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
     const items = rollLoot(e.t.loot);
-    // 武器一定掉落，配件、彈匣裡剩下的彈藥都留在上面
-    if (e.weapon) items.unshift(e.weapon.item);
-    // 盔甲也一定掉落（保留目前的耐久）
-    items.splice(e.weapon ? 1 : 0, 0, ...e.armor.filter(Boolean));
+    if (e.isBoss) {
+      // Boss：身上的武器與胸甲就是他的遺物，改由遺物掉落規則決定（50% 一件、50% 兩件）；頭盔照常掉
+      items.unshift(...rollBossDrops(e.typeId), ...e.armor.slice(1).filter(Boolean));
+    } else {
+      // 武器一定掉落，配件、彈匣裡剩下的彈藥都留在上面
+      if (e.weapon) items.unshift(e.weapon.item);
+      // 盔甲也一定掉落（保留目前的耐久）
+      items.splice(e.weapon ? 1 : 0, 0, ...e.armor.filter(Boolean));
+    }
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));

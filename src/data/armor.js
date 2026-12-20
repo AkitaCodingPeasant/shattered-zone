@@ -12,7 +12,10 @@
  * 壞了回倉庫花錢修，每修一次最大耐久減少 REPAIR_LOSS。
  *
  *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
- *  look：外觀（models.js 的 ARMOR_LOOKS）
+ *  look：外觀（chibi.js 的 BODY_LOOKS／HEAD_LOOKS；Boss 遺物在 bossGear.js）
+ *  boss：Boss 遺物（只有 Boss 會掉，商店不賣），值是掉落它的 Boss id
+ *  skillCd：位移技能冷卻倍率（高速衝刺改成耐力回復倍率的倒數）
+ *  poise：被擊退距離與踉蹌時間的倍率
  */
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
@@ -28,6 +31,9 @@ export const ARMOR = {
   armor_chain:   { name: '鎖子甲',   slot: 'body', ranged: 2, melee: 4, magic: 0,    dur: 70,  move: 0.94, value: 1500, look: 'chain' },
   armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, look: 'plate' },
   armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, look: 'robe' },
+  // ---------- Boss 遺物 ----------
+  josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, look: 'joshCloak', boss: 'josh' },
+  ironfist_plate: { name: '特西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, look: 'ironPlate', boss: 'ironFist' },
   // ---------- 頭盔 ----------
   helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300,  look: 'cap' },
   helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, look: 'iron' },
@@ -85,6 +91,10 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
 /** 整套盔甲的移速倍率、視野加減 */
 export const armorMove = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.move ?? 1), 1);
 export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDef(it)?.view || 0), 0);
+/** 位移技能冷卻倍率（披風） */
+export const armorSkillCd = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.skillCd ?? 1), 1);
+/** 被擊退、踉蹌的倍率（特西桑特的板甲） */
+export const armorPoise = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.poise ?? 1), 1);
 
 /** 修理費用（修到目前的最大耐久）；不需要修回傳 0 */
 export function repairCost(item) {

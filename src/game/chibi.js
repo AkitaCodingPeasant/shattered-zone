@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './models.js';
+import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { ARMOR } from '../data/armor.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 
@@ -413,6 +414,7 @@ const BODY_LOOKS = {
       ];
     },
   },
+  ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、特西桑特的板甲
 };
 // 頭盔：座標相對頭的中心
 const HEAD_LOOKS = {
@@ -517,14 +519,18 @@ export function setChibiWeapon(char, id) {
   if (u.weaponId === id) return;
   if (u.weaponMesh) u.pivot.remove(u.weaponMesh);
   if (u.arrow) { u.pivot.remove(u.arrow); u.arrow = null; }
+  // Boss 武器：沿用原型武器的模型與握法，再加上專屬外裝
+  const look = id && BOSS_WEAPON_LOOKS[id];
+  const base = look ? look.base : id;
   // 連弩：拉桿另外掛上去，動作時會轉
-  u.weaponMesh = id ? makeWeaponMesh(id === 'repeater' ? 'repeater:body' : id) : null;
+  u.weaponMesh = base ? makeWeaponMesh(base === 'repeater' ? 'repeater:body' : base) : null;
   u.lever = null;
-  if (id === 'repeater') { u.lever = makeRepeaterLever(); u.weaponMesh.add(u.lever); }
+  if (base === 'repeater') { u.lever = makeRepeaterLever(); u.weaponMesh.add(u.lever); }
+  if (look) u.weaponMesh.add(look.deco());
   if (u.weaponMesh) u.pivot.add(u.weaponMesh);
   u.weaponId = id;
   u.matsDirty = true;
-  const wh = id && WEAPON_HOLD[id];
+  const wh = base && WEAPON_HOLD[base];
   u.hold = wh ? { ...HOLDS[wh.hold], ...wh } : HOLDS.none;
   // 弓：搭在弦上的箭（拉弓時顯示）
   if (wh && wh.hold === 'bow') {

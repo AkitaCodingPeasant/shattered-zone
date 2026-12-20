@@ -1,0 +1,168 @@
+import * as THREE from 'three';
+
+/**
+ * Boss 專屬裝備的外觀（Boss 模型與一般小人共用）。
+ * 座標是小人 inner 的座標（CENTER_Y 與 chibi.js 相同），Boss 模型整體放大時跟著縮放。
+ */
+const CENTER_Y = 0.8;
+export const y = (height) => height - CENTER_Y;
+export const material = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+export const leather = material(0x462b22, 0.93);
+export const leatherEdge = material(0x815539, 0.84);
+export const brass = material(0xcb9b52, 0.46, 0.48);
+export const bluedSteel = material(0x496674, 0.57, 0.48);
+export const cloth = new THREE.MeshStandardMaterial({ color: 0xb96a47, roughness: 0.98, side: THREE.DoubleSide });
+export const binding = new THREE.MeshStandardMaterial({ color: 0xc38a59, roughness: 0.92, side: THREE.DoubleSide });
+export const silver = material(0xc2cdd6, 0.36, 0.58);
+export const brightSilver = material(0xe9f0f4, 0.28, 0.48);
+export const darkSilver = material(0x78899b, 0.52, 0.51);
+export const runeBlue = material(0x61baff, 0.34);
+runeBlue.emissive.setHex(0x228aff);
+runeBlue.emissiveIntensity = 0.7;
+
+export function mesh(geometry, mat, x, height, z) {
+  geometry.userData.shared = true;
+  mat.userData.shared = true;
+  const part = new THREE.Mesh(geometry, mat);
+  part.position.set(x, height, z);
+  part.castShadow = true;
+  return part;
+}
+
+export function plate(points, depth, bevel, mat, x, height, z) {
+  const shape = new THREE.Shape(points.map(([px, py]) => new THREE.Vector2(px, py)));
+  return mesh(new THREE.ExtrudeGeometry(shape, {
+    depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1,
+  }), mat, x, height, z - depth / 2);
+}
+
+export function slab(w, h, d, bevel, mat, x, height, z) {
+  return plate([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]],
+    d, bevel, mat, x, height, z);
+}
+
+export function stud(r, mat, x, height, z) {
+  return mesh(new THREE.SphereGeometry(r, 8, 5), mat, x, height, z);
+}
+
+// 披風由左肩扣到背後，寬度與褶線往下散開。
+function capeSurface(start, end, mat) {
+  const positions = [], faces = [];
+  const across = 18, down = 14;
+  for (let row = 0; row <= down; row++) {
+    const v = start + (end - start) * row / down;
+    for (let col = 0; col <= across; col++) {
+      const u = col / across;
+      const x = -0.25 + u * 0.36 + v * (-0.31 + u * 0.48);
+      const length = 0.77 - 0.20 * u + 0.025 * Math.cos(u * Math.PI * 3);
+      const height = y(0.99 - u * 0.09 - v * length);
+      const z = -0.09 - 0.35 * Math.sin(v * Math.PI / 2) - 0.14 * Math.sin(u * Math.PI)
+        + Math.cos(u * Math.PI * 7) * (0.016 + 0.038 * v);
+      positions.push(x, height, z);
+      if (row && col) {
+        const i = row * (across + 1) + col, prev = i - across - 1;
+        faces.push(prev - 1, prev, i, prev - 1, i, i - 1);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return mesh(geo, mat, 0, 0, 0);
+}
+
+export function joshArmor() {
+  const group = new THREE.Group();
+  const base = mesh(new THREE.CapsuleGeometry(0.273, 0.24, 5, 12), leather, 0, y(0.57), 0);
+  base.scale.set(1.02, 1, 0.92);
+  group.add(base, capeSurface(0, 0.944, cloth), capeSurface(0.944, 1, binding));
+  const shoulder = mesh(new THREE.SphereGeometry(0.146, 12, 8), cloth, -0.259, y(0.9), 0.008);
+  shoulder.scale.set(0.96, 0.46, 1.55);
+  shoulder.rotation.z = 0.25;
+  group.add(shoulder);
+  for (let row = 0; row < 3; row++) {
+    const width = 0.37 - row * 0.033;
+    const band = plate([[-width / 2, 0.025], [-width * 0.44, -0.029], [0, -0.043],
+      [width * 0.44, -0.029], [width / 2, 0.025]], 0.023, 0.008, bluedSteel, 0, y(0.74 - row * 0.073), 0.244);
+    group.add(band);
+    for (const s of [-1, 1]) group.add(stud(0.016, brass, s * width * 0.4, band.position.y, 0.263));
+  }
+  const strap = slab(0.04, 0.36, 0.027, 0.005, leatherEdge, -0.107, y(0.71), 0.278);
+  strap.rotation.z = -0.48;
+  const fold = plate([[-0.105, 0.085], [-0.03, 0.1], [0.065, -0.045], [0.045, -0.098], [-0.08, -0.041]],
+    0.027, 0.01, cloth, -0.237, y(0.84), 0.22);
+  group.add(strap, fold, stud(0.044, brass, -0.187, y(0.829), 0.257), stud(0.022, leather, -0.187, y(0.829), 0.293));
+  group.add(slab(0.096, 0.14, 0.073, 0.014, leather, 0.216, y(0.43), 0.138));
+  return group;
+}
+
+export function joshRepeater() {
+  const group = new THREE.Group();
+  // 弩匣與弩臂的外裝沿用既有握點與拉桿的活動空間。
+  group.add(slab(0.115, 0.124, 0.188, 0.012, brass, 0, 0.185, 0.402));
+  for (const side of [-1, 1]) {
+    group.add(slab(0.012, 0.064, 0.154, 0.006, bluedSteel, side * 0.071, 0.185, 0.405));
+    const limb = slab(0.188, 0.031, 0.067, 0.012, bluedSteel, side * 0.142, 0.115, 0.567);
+    limb.rotation.y = side * 0.26;
+    group.add(limb, stud(0.025, brass, side * 0.212, 0.122, 0.562));
+  }
+  group.add(slab(0.117, 0.102, 0.049, 0.01, bluedSteel, 0, -0.024, -0.234));
+  return group;
+}
+
+export function rune(size, x, height, z) {
+  const sign = new THREE.Group();
+  const diamond = [[0, size], [-size * 0.61, 0], [0, -size], [size * 0.61, 0]];
+  for (let i = 0; i < diamond.length; i++) {
+    const [ax, ay] = diamond[i], [bx, by] = diamond[(i + 1) % diamond.length];
+    const stroke = mesh(new THREE.BoxGeometry(Math.hypot(bx - ax, by - ay), size * 0.15, 0.007),
+      runeBlue, (ax + bx) / 2, (ay + by) / 2, 0);
+    stroke.rotation.z = Math.atan2(by - ay, bx - ax);
+    sign.add(stroke);
+  }
+  sign.add(stud(size * 0.19, runeBlue, 0, 0, 0.003));
+  sign.position.set(x, height, z);
+  return sign;
+}
+
+export function ironArmor() {
+  const group = new THREE.Group();
+  const chest = [[-0.21, 0.19], [0.21, 0.19], [0.26, 0.09], [0.22, -0.11], [0.12, -0.19],
+    [-0.12, -0.19], [-0.22, -0.11], [-0.26, 0.09]];
+  const shell = mesh(new THREE.CapsuleGeometry(0.28, 0.29, 5, 12), darkSilver, 0, y(0.56), 0);
+  shell.scale.set(1.1, 1, 0.94);
+  group.add(shell, plate(chest, 0.11, 0.035, silver, 0, y(0.65), 0.21),
+    plate(chest.map(([x, h]) => [x * 0.67, h * 0.61]), 0.028, 0.015, brightSilver, 0, y(0.66), 0.298),
+    rune(0.069, 0, y(0.66), 0.333));
+  for (const side of [-1, 1]) {
+    const pauldron = slab(0.208, 0.102, 0.318, 0.044, silver, side * 0.312, y(0.809), -0.014);
+    pauldron.rotation.z = side * -0.28;
+    const edge = slab(0.172, 0.053, 0.284, 0.027, brightSilver, side * 0.337, y(0.739), -0.01);
+    edge.rotation.z = side * -0.26;
+    group.add(pauldron, edge);
+  }
+  group.add(slab(0.324, 0.1, 0.108, 0.023, silver, 0, y(0.42), 0.194));
+
+  return group;
+}
+
+// ---------- 給一般小人穿戴（Boss 遺物） ----------
+let gear;
+const gearParts = () => (gear ??= { joshCloak: joshArmor(), ironPlate: ironArmor(), joshRepeater: joshRepeater() });
+
+/**
+ * Boss 胸甲外觀：look → { glove 手套、waist 腰帶半徑（null = 不加陣營腰帶）、build }。
+ * 賈許的披風本身就有皮帶與扣環，特西桑特的板甲有自己的腰甲，所以都不加陣營腰帶。
+ */
+export const BOSS_BODY_LOOKS = {
+  joshCloak: { glove: 'leather', waist: null, build: () => [gearParts().joshCloak.clone()] },
+  ironPlate: { glove: 'gauntlet', waist: null, build: () => [gearParts().ironPlate.clone()] },
+};
+
+/**
+ * Boss 武器外觀：沿用 base 武器的模型、握法與動作，再加上專屬外裝 deco。
+ */
+export const BOSS_WEAPON_LOOKS = {
+  josh_repeater: { base: 'repeater', deco: () => gearParts().joshRepeater.clone() },
+};

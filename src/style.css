@@ -159,6 +159,10 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   border-radius: 2px; background: #4a3c1c; color: #e8c470;
 }
 .cell .tag.side { background: #1f3a4a; color: #8fc8e8; }
+/* Boss 遺物：金色名稱、角落一顆星 */
+.cell.relic { background: linear-gradient(160deg, #3a3220, #252a25 60%); }
+.cell.relic .nm { color: #ffd27a; }
+.cell.relic::after { content: '★'; position: absolute; right: 3px; top: 1px; font-size: 10px; color: #ffcf6a; }
 /* 容器搜索：正在揭示的格子、剛揭示的物品 */
 .cell.unknown {
   background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px);

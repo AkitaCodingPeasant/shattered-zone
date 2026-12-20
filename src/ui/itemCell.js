@@ -1,4 +1,4 @@
-import { ITEMS, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, engraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -13,7 +13,7 @@ function weaponStats(w, item) {
   }
   const ammo = ammoText(item.ammo || w.ammo);
   if (w.kind === 'bow') return `傷害 ${Math.round(w.dmgMin)}～${Math.round(w.dmgMax)}（依拉弓程度）｜射程 ${r1(w.range)}m｜用${ammo}`;
-  const mode = w.burst ? `${w.burst} 連發點射` : w.auto ? '全自動' : w.cycle ? `單發・${w.kind === 'xbow' ? '上弦' : '拉栓'} ${r1(w.cycle)}s` : '單發';
+  const mode = w.burst ? `${w.burst} 連發點射${w.lastBurstPen ? `（最後一發穿甲 +${w.lastBurstPen}）` : ''}` : w.auto ? '全自動' : w.cycle ? `單發・${w.kind === 'xbow' ? '上弦' : '拉栓'} ${r1(w.cycle)}s` : '單發';
   return `傷害 ${Math.round(w.damage)}${w.pellets > 1 ? '×' + w.pellets : ''}｜${mode}｜彈匣 ${w.mag}｜射程 ${r1(w.range)}m｜裝填 ${r1(w.reload)}s｜用${ammo}`;
 }
 
@@ -70,7 +70,9 @@ export function itemCell(item, src, idx, opts = {}) {
     meta = `${a.slot === 'body' ? `射${a.ranged} 刃${a.melee}` : `射${a.ranged}`}${a.magic ? ` 魔${Math.round(a.magic * 100)}%` : ''}`
       + `<span class="dur ${dur <= 0 ? 'broken' : k < 0.4 ? 'low' : ''}">${dur <= 0 ? '損壞' : `${Math.ceil(dur)}/${Math.round(max)}`}</span>`;
     const res = [`抗射 ${a.ranged}`, a.slot === 'body' ? `抗刃 ${a.melee}` : null, `抗魔 ${Math.round(a.magic * 100)}%`].filter(Boolean).join('｜');
-    const extra = [a.move < 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view}m` : null].filter(Boolean).join('｜');
+    const extra = [a.move !== 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view}m` : null,
+      a.skillCd ? `位移技能冷卻 ×${a.skillCd}（高速衝刺：耐力回復 ×${r1(1 / a.skillCd)}）` : null,
+      a.poise ? `被擊退、踉蹌 ×${a.poise}` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);
     tip = `\n${res}${extra ? `\n${extra}` : ''}\n耐久 ${Math.ceil(dur)}/${Math.round(max)}（原始 ${a.dur}）${dur <= 0 ? '\n已損壞：抗射、抗刃失效（抗魔仍有效）' : ''}`
       + `\n${a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔'}${cost ? `\n倉庫修理 $${fmt(cost)}（最大耐久會降低）` : ''}`;
@@ -80,9 +82,10 @@ export function itemCell(item, src, idx, opts = {}) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) tip += `\n回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`;
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot] : CAT_NAME[d.cat];
-  const title = `${d.name}（${kind}）\n價值 $${fmt(itemValue(item))}${tip}`;
+  const relic = d.boss ? `\nBoss 遺物：${BOSS_NAMES[d.boss]}` : '';
+  const title = `${d.name}（${kind}）${relic}\n價值 $${fmt(itemValue(item))}${tip}`;
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
-  return `<div class="cell ${broken} ${opts.cls || ''}" ${data} style="--c:${CAT_COLOR[d.cat]}" title="${esc(title)}">
+  return `<div class="cell ${broken} ${d.boss ? 'relic' : ''} ${opts.cls || ''}" ${data} style="--c:${CAT_COLOR[d.cat]}" title="${esc(title)}">
     ${w ? `<span class="tag ${w.slot}">${w.slot === 'side' ? '短' : '主'}</span>` : ''}
     <div class="nm">${d.name}</div>
     <div class="meta">${meta}</div>

@@ -45,6 +45,7 @@ export class Skill {
     this.stamina = this.def.stamina || 0;
     this.holding = false;
     this.regenT = 0;
+    this.regenMul = 1; // 耐力回復倍率（賈許的披風）
   }
 
   get hold() { return !!this.def.hold; }
@@ -88,7 +89,7 @@ export class Skill {
         this.regenT = d.regenDelay;
         if (this.stamina <= 0) this.holding = false;
       } else if ((this.regenT -= dt) <= 0) {
-        this.stamina = Math.min(d.stamina, this.stamina + d.regen * dt);
+        this.stamina = Math.min(d.stamina, this.stamina + d.regen * this.regenMul * dt);
       }
       return;
     }

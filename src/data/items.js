@@ -64,6 +64,11 @@ export const ITEMS = {
     // 18 發彈匣、一次三連發（發與發間隔 burstGap），每串之間扳拉桿上弦 cycle 0.5 秒
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 18, speed: 68, spread: 0.04, range: 36, mag: 18, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.5, reload: 3.4, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7 },
   },
+  // Boss 遺物：賈許的三連發。上弦更快、第三發穿甲 +1；彈匣小、換彈慢，沒有連發機構槽
+  josh_repeater: {
+    name: '賈許的連弩', cat: 'weapon', value: 7000, stack: 1, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
+  },
   // ---------- 主武器：近戰 ----------
   longsword: {
     name: '長劍', cat: 'weapon', value: 1600, stack: 1,
@@ -115,6 +120,7 @@ export const ITEMS = {
   rune_brand:  { name: '烙印符文',   cat: 'rune', value: 1700, stack: 1, rune: 'brand' },
   rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rune: 'mend' },
   rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rune: 'blink' },
+  rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rune: 'charge', boss: 'ironFist' },
 
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
   eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, engrave: 'wave' },
@@ -149,7 +155,7 @@ for (const d of Object.values(ITEMS)) {
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, mod: k };
 // ---------- 盔甲（依 armor.js）----------
-for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a };
+for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss };
 
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon);
 export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
@@ -253,7 +259,25 @@ export function makeItem(id, qty = 1) {
   const it = { id, qty };
   if (d.weapon && d.weapon.mag) it.mag = d.weapon.mag;
   if (d.armor) it.dur = d.armor.dur;
+  // 出廠就裝好的配件（賈許的連弩的窺孔瞄具）
+  if (d.presetMods) it.mods = Object.fromEntries(Object.entries(d.presetMods).map(([slot, id]) => [slot, makeItem(id)]));
   return it;
+}
+
+/**
+ * Boss 遺物：每個 Boss 兩件專屬裝備。
+ * 打倒時 50% 掉其中一件（隨機），50% 兩件都掉。
+ */
+export const BOSS_NAMES = { josh: '賞金獵人賈許', ironFist: '鐵拳特西桑特' };
+export const BOSS_DROPS = {
+  josh: ['josh_repeater', 'josh_cloak'],
+  ironFist: ['ironfist_plate', 'rune_charge'],
+};
+export function rollBossDrops(bossId) {
+  const ids = BOSS_DROPS[bossId];
+  if (!ids) return [];
+  const picked = Math.random() < 0.5 ? [ids[Math.floor(Math.random() * ids.length)]] : ids;
+  return picked.map((id) => makeItem(id));
 }
 
 /** 物品價值；武器含裝在上面的配件與刻印 */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOR as ARMOR_DEFS } from '../data/armor.js';
+import { BOSS_WEAPON_LOOKS } from './bossGear.js';
 
 const CENTER_Y = 0.8; // 翻滾時繞著這個高度旋轉
 
@@ -288,6 +289,9 @@ function buildWeaponMesh(id) {
 const weaponModels = new Map();
 
 export function makeWeaponMesh(id) {
+  // Boss 武器：原型武器加上專屬外裝
+  const look = BOSS_WEAPON_LOOKS[id];
+  if (look) return makeWeaponMesh(look.base).add(look.deco());
   if (!weaponModels.has(id)) {
     const parts = buildWeaponMesh(id);
     parts.updateMatrixWorld(true);

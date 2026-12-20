@@ -28,6 +28,7 @@ export const WEAPON_SLOTS = {
   longbow: ['string', 'rest', 'sight'],
   crossbow: ['limb', 'magazine', 'sight'],
   repeater: ['burst', 'magazine', 'sight'],
+  josh_repeater: ['magazine', 'sight'], // 三連發是它的招牌，沒有連發機構槽
   longsword: ['engrave', 'pommel', 'blade'],
   spear: ['engrave', 'head'],
   flintpistol: ['lock'],
@@ -37,8 +38,8 @@ export const WEAPON_SLOTS = {
 
 const LOCK_GUNS = ['musket', 'doublebarrel', 'flintpistol']; // 有槍機槽的火器（喇叭槍沒有）
 const LONG_GUNS = ['musket', 'rifle', 'blunderbuss', 'doublebarrel'];
-const MAG_XBOWS = ['crossbow', 'repeater'];
-const SIGHTED = ['musket', 'rifle', 'doublebarrel', 'longbow', 'crossbow', 'repeater']; // 有瞄具槽的武器
+const MAG_XBOWS = ['crossbow', 'repeater', 'josh_repeater'];
+const SIGHTED = ['musket', 'rifle', 'doublebarrel', 'longbow', 'crossbow', 'repeater', 'josh_repeater']; // 有瞄具槽的武器
 
 export const MODS = {
   // ---------- 火器 ----------

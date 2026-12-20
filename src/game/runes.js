@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RUNES, MANA, RUNE_SLOTS } from '../data/runes.js';
 import { ITEMS } from '../data/items.js';
 import { CELL } from '../config.js';
+import { turnToward } from '../core/util.js';
 
 /**
  * 符文手環：3 格符文銀片（Z／X／C）、魔力、各格冷卻、施放瞄準與震地擊的跳躍。
@@ -69,6 +70,7 @@ export class RuneBracelet {
     this.maxMana = MANA.max;
     this.aim = -1;      // 正在瞄準的格子（-1 = 沒有）
     this.leap = null;   // 震地擊跳躍中
+    this.charge = null; // 蠻牛衝撞中 { def, t, heading, dist }
     this.target = null; // 瞄準中的落點 { x, z }；鎖定型是敵人；石壁另有 wallCells
     this.wallCells = [];
     this.markers = makeMarkers();
@@ -80,6 +82,7 @@ export class RuneBracelet {
     return it ? RUNES[ITEMS[it.id].rune] : null;
   }
   get airborne() { return !!this.leap; }
+  get charging() { return !!this.charge; }
   get aiming() { return this.aim >= 0; }
   get aimDef() { return this.aiming ? this.defOf(this.aim) : null; }
 
@@ -148,6 +151,16 @@ export class RuneBracelet {
         this.target = w.blinkTarget(o.x, o.z, aimX, aimZ, def.range, this.owner.radius);
         r = this.owner.radius + 0.1;
         break;
+      case 'charge': {
+        // 落點：沿滑鼠方向衝到最遠（被牆擋住就停在牆前）
+        let dx = aimX - o.x, dz = aimZ - o.z;
+        const d0 = Math.hypot(dx, dz) || 1;
+        dx /= d0; dz /= d0;
+        const d = Math.max(0, Math.min(def.range, w.rayDist(o.x, o.z, dx, dz, def.range, o.y) - this.owner.radius));
+        this.target = { x: o.x + dx * d, z: o.z + dz * d };
+        r = this.owner.radius + 0.2;
+        break;
+      }
       case 'target': {
         const e = this.raid.runeTargetAt(aimX, aimZ, o, def);
         this.target = e;
@@ -203,6 +216,9 @@ export class RuneBracelet {
       case 'blink':
         this.raid.blink(this.owner, to, def);
         break;
+      case 'charge':
+        this.charge = { def, t: 0, heading: Math.atan2(to.x - o.x, to.z - o.z), dist: 0 };
+        break;
       case 'target':
         this.raid.brand(this.owner, this.target, def);
         break;
@@ -214,10 +230,11 @@ export class RuneBracelet {
     return null;
   }
 
-  /** 每幀：魔力回復、冷卻、跳躍。回傳跳躍中的畫面高度（沒在跳回傳 null） */
+  /** 每幀：魔力回復、冷卻、跳躍、衝撞。回傳跳躍中的畫面高度（沒在跳回傳 null） */
   update(dt) {
     this.mana = Math.min(this.maxMana, this.mana + MANA.regen * dt);
     for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
+    if (this.charge) this.updateCharge(dt);
     const L = this.leap;
     if (!L) return null;
     const drawY = advanceQuakeLeap(this.raid.world, this.owner, L, dt);
@@ -226,6 +243,25 @@ export class RuneBracelet {
       this.raid.groundImpact(this.owner, this.owner.pos, L.def);
     }
     return drawY;
+  }
+
+  /** 蠻牛衝撞：蓄力 → 直線衝出（朝滑鼠微調）→ 撞到敵人或衝完就停，撞牆暈眩 */
+  updateCharge(dt) {
+    const C = this.charge, def = C.def, o = this.owner, raid = this.raid;
+    C.t += dt;
+    if (C.t < def.windup) return;
+    const aim = raid.rawAim;
+    if (aim) C.heading = turnToward(C.heading, Math.atan2(aim.x - o.pos.x, aim.z - o.pos.z), def.turnRate * dt);
+    const step = Math.min(def.speed * dt, def.range - C.dist);
+    const dx = Math.sin(C.heading), dz = Math.cos(C.heading);
+    const wall = raid.world.move(o.pos, dx * step, dz * step, o.radius, true);
+    C.dist += step;
+    if (Math.random() < 0.5) raid.effects.dust(o.pos);
+    if (raid.chargeHit(o, dx, dz, def)) this.charge = null;
+    else if (wall) {
+      this.charge = null;
+      raid.chargeStun(o, def);
+    } else if (C.dist >= def.range - 1e-3) this.charge = null;
   }
 
   setSlot(i, item) { this.slots[i] = item; if (this.aim === i) this.cancelAim(); }

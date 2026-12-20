@@ -29,6 +29,13 @@ const SETS = [
   { name: '板甲＋巨盔', ids: ['armor_plate', 'helm_great'] },
   { name: '法袍＋頭環', ids: ['armor_robe', 'helm_circlet'] },
 ];
+// 盔甲組合旁邊的 Boss 裝備（weaponId 沒填 = 用目前選的武器）
+const BOSS_GEAR_SETS = [
+  { name: '賈許的披風＋賈許的連弩', ids: ['josh_cloak', null], weaponId: 'josh_repeater' },
+  { name: '賈許的披風＋皮帽', ids: ['josh_cloak', 'helm_leather'], weaponId: 'josh_repeater' },
+  { name: '特西桑特的板甲', ids: ['ironfist_plate', null] },
+  { name: '特西桑特的板甲＋鐵盔', ids: ['ironfist_plate', 'helm_iron'] },
+];
 const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
@@ -204,6 +211,14 @@ function buildLayout() {
     }));
     HEADS.forEach((h, c) => layoutGroup.add(label(nameOf(h), c * DX - 0.4, -1.1)));
     BODIES.forEach((b, r) => layoutGroup.add(label(nameOf(b), -1.9, r * DZ)));
+    // 旁邊另站一排：Boss 遺物（一般比例小人穿戴）
+    const bx = (HEADS.length + 0.9) * DX;
+    layoutGroup.add(label('Boss 裝備', bx, -1.4, 0.32, '#ffd27a'));
+    BOSS_GEAR_SETS.forEach((s, r) => {
+      place(makeActor({ faction: fac, armor: s.ids, weaponId: s.weaponId === undefined ? wid : s.weaponId, seed: 40 + r }), bx, r * DZ);
+      layoutGroup.add(label(s.name, bx, r * DZ + 1.0, 0.22, '#ffd27a'));
+    });
+    cols += 2.4;
   } else if (ui.mode === 'faction') {
     cols = SETS.length; rows = FACTION_LIST.length;
     FACTION_LIST.forEach((f, r) => SETS.forEach((s, c) => {
