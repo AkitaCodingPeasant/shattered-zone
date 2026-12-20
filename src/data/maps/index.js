@@ -10,6 +10,7 @@
 export const MAPS = [
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none' },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea' },
+  { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上山或過吊橋，從谷底與松林繞行北風哨堡', raidTime: 900, enemyCount: 24, outside: 'none' },
   { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
 ];
 export const DEFAULT_MAP = 'oldtown';

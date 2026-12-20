@@ -41,7 +41,7 @@ const TEST = import.meta.env.DEV && testQ.has('test')
   ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y') ? [+testQ.get('x'), +testQ.get('y')] : null }
   : null;
 
-function bridgeTestLoadout() {
+function mapTestLoadout() {
   return {
     weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
     armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
@@ -85,8 +85,9 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
+    const useTestKit = ['bridge-test', 'windpass'].includes(TEST?.map);
     const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
-      : TEST?.map === 'bridge-test' ? bridgeTestLoadout() : { ...deepClone(save.loadout), skill: save.skill };
+      : useTestKit ? mapTestLoadout() : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
