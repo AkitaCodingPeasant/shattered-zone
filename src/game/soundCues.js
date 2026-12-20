@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * 聲音方向提示：看不到的地方有人開火或近戰揮砍時，主角腳邊出現一小段灰色扇形指向聲源。
- * 每次開火一個，越近越明顯。扇形跟著主角移動，方向每幀重新對準聲源。
+ * 聽得到的敵人聲音在主角腳邊顯示方向。連續聲音更新同一個聲源的扇形。
  */
-const HEAR_MUL = 2.5;    // 聽得到的距離 = 武器噪音半徑 × 這個倍率（火槍 40 → 100 公尺）
 const LIFE = 1.1;        // 秒
 const RADIUS = [1.5, 1.85];
 const ARC = 0.55;        // 扇形角度（弧度）
@@ -22,24 +20,26 @@ export class SoundCues {
     this.pool = [];
   }
 
-  /** 在 origin 開火、噪音半徑 noise；聽者在 listener */
-  add(origin, noise, listener) {
-    const range = noise * HEAR_MUL;
+  /** strength 是依實際播放音量換算的 0～1 強度。 */
+  add(source, origin, listener, strength) {
     const d = Math.hypot(origin.x - listener.x, origin.z - listener.z);
-    if (d > range || d < 1) return;
-    let c = this.pool.pop();
+    if (d < 0.05) return;
+    let c = this.list.find((cue) => cue.source === source);
     if (!c) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xc4c4c4, transparent: true, depthTest: false, depthWrite: false });
-      const mesh = new THREE.Mesh(ringGeo, mat);
-      mesh.renderOrder = 9;
-      c = { mesh, src: new THREE.Vector3() };
+      c = this.pool.pop();
+      if (!c) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xc4c4c4, transparent: true, depthTest: false, depthWrite: false });
+        const mesh = new THREE.Mesh(ringGeo, mat);
+        mesh.renderOrder = 9;
+        c = { mesh, src: new THREE.Vector3() };
+      }
+      this.scene.add(c.mesh);
+      this.list.push(c);
     }
+    c.source = source;
     c.src.copy(origin);
     c.t = LIFE;
-    // 越近越不透明
-    c.peak = MIN_OPACITY + (MAX_OPACITY - MIN_OPACITY) * (1 - d / range);
-    this.scene.add(c.mesh);
-    this.list.push(c);
+    c.peak = MIN_OPACITY + (MAX_OPACITY - MIN_OPACITY) * strength;
   }
 
   update(dt, listener) {
@@ -48,6 +48,7 @@ export class SoundCues {
       c.t -= dt;
       if (c.t <= 0) {
         this.scene.remove(c.mesh);
+        c.source = null;
         this.pool.push(c);
         this.list.splice(i, 1);
         continue;

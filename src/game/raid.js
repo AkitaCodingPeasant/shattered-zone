@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
+import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
@@ -215,15 +216,18 @@ export class Raid {
     for (const e of this.enemies) {
       const [w, h] = e.isBoss ? CONTAINER_INFO.body.bossGrid : CONTAINER_INFO.body.grid;
       const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
-      const items = Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
-      e.unpackedLoot = packItems(pockets, items);
-      e.pack = e.isBoss ? null : rollEnemyPack(e.t.loot);
+      const gear = e.spawnGear;
+      const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
+      e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot);
       e.bag = new Carry(pockets, () => e.pack);
+      e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
       e.field = new EnemyFieldActions(e);
       if (e.pack) {
-        const loose = e.pack.contents;
-        e.pack.contents = [];
-        e.unpackedLoot.push(...packItems(e.bag.pack, loose));
+        if (!gear) {
+          const loose = e.pack.contents;
+          e.pack.contents = [];
+          e.unpackedLoot.push(...packItems(e.bag.pack, loose));
+        }
         setChibiPack(e.mesh, e.pack.id);
         e.clip.track(e.mesh.userData.packMesh);
       }
@@ -591,13 +595,12 @@ export class Raid {
     else if (anyCover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
     this.effects.muzzle(origin);
     this.effects.smoke(origin, yaw);
-    this.cueShot(shooter, origin, def.noise);
-    const vol = isPlayer ? 0.75 : 0.6 * Math.max(0, 1 - origin.distanceTo(this.player.pos) / 50);
-    playShot(vol, def.pellets > 1 ? 0.65 : 0.8);
+    const tone = def.pellets > 1 ? 0.65 : 0.8;
     if (isPlayer) {
+      playShot(0.75, tone);
       this.shake = Math.min(this.shake + 0.25, 0.7);
       this.makeNoise(origin, def.noise);
-    }
+    } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone));
   }
 
   /** 弓弩：實體箭矢，有飛行時間 */
@@ -616,10 +619,10 @@ export class Raid {
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
       from: shooter.pos.clone(), slope,
     });
-    const vol = isPlayer ? 0.5 : 0.4 * Math.max(0, 1 - origin.distanceTo(this.player.pos) / 30);
-    playTwang(vol);
-    this.cueShot(shooter, origin, opt.noise);
-    if (isPlayer) this.makeNoise(origin, opt.noise);
+    if (isPlayer) {
+      playTwang(0.5);
+      this.makeNoise(origin, opt.noise);
+    } else this.enemySound(shooter, 'projectile', origin, playTwang);
   }
 
   updateProjectiles(dt) {
@@ -702,7 +705,6 @@ export class Raid {
     const wdef = attacker.weapon && attacker.weapon.def;
     let armored = false;
     this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
-    this.cueShot(attacker, attacker.pos, noise);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne) continue; // 跳在空中的砍不到（子彈打得到）
@@ -749,10 +751,10 @@ export class Raid {
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
       hits++;
     }
-    const vol = isPlayer ? 0.4 : 0.35 * Math.max(0, 1 - attacker.pos.distanceTo(this.player.pos) / 20);
-    playSwing(vol);
+    const vol = isPlayer ? 0.4 : this.enemySound(attacker, 'melee', attacker.pos, playSwing);
+    if (isPlayer) playSwing(vol);
     if (hits) {
-      playTone(isPlayer ? (step.heavy ? 150 : 220) : 160, step.heavy ? 0.14 : 0.08, step.heavy ? 0.2 : 0.15, 'square');
+      if (vol > 0) playTone(isPlayer ? (step.heavy ? 150 : 220) : 160, step.heavy ? 0.14 : 0.08, vol * (step.heavy ? 0.5 : 0.375), 'square');
       if (armored && isPlayer) this.hitSound(true);
       if (isPlayer) this.shake = Math.min(this.shake + (step.heavy ? 0.45 : 0.22), 0.8);
     }
@@ -782,17 +784,16 @@ export class Raid {
       hits++;
     }
     this.effects.shockwave(pos, def.radius);
-    this.cueShot(attacker, pos, def.noise);
-    const vol = isPlayer ? 1 : Math.max(0, 1 - attacker.pos.distanceTo(this.player.pos) / 25);
-    if (vol > 0) {
+    const playImpact = (vol) => {
       playTone(70, 0.3, 0.3 * vol, 'sine');
       playTone(110, 0.16, 0.18 * vol, 'triangle');
       playNoise({ vol: 0.25 * vol, from: 900, to: 120, dur: 0.3, type: 'lowpass' });
-    }
+    };
     if (isPlayer) {
+      playImpact(1);
       this.shake = Math.min(this.shake + (hits ? 0.7 : 0.5), 1);
       this.makeNoise(pos, def.noise);
-    }
+    } else this.enemySound(attacker, 'slam', pos, playImpact);
     return hits;
   }
 
@@ -952,10 +953,11 @@ export class Raid {
         if (!t.dead) { addKnock(t, dx, dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
       } else if (t.alive) this.knockPlayer(dx, dz, def.knock, 0.3);
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
-      playTone(120, 0.16, 0.25, 'square');
-      if (owner === this.player) this.shake = Math.min(this.shake + 0.5, 0.8);
-      this.cueShot(owner, owner.pos, def.noise);
-      if (owner === this.player) this.makeNoise(owner.pos, def.noise);
+      if (owner === this.player) {
+        playTone(120, 0.16, 0.25, 'square');
+        this.shake = Math.min(this.shake + 0.5, 0.8);
+        this.makeNoise(owner.pos, def.noise);
+      } else this.enemySound(owner, 'impact', owner.pos, (vol) => playTone(120, 0.16, vol, 'square'));
       return true;
     }
     return false;
@@ -965,12 +967,11 @@ export class Raid {
   chargeStun(owner, def) {
     owner.stunT = def.stun;
     this.effects.dust(owner.pos);
-    playTone(94, 0.18, owner === this.player ? 0.3 : 0.15, 'triangle');
-    this.cueShot(owner, owner.pos, def.noise);
     if (owner === this.player) {
+      playTone(94, 0.18, 0.3, 'triangle');
       this.shake = Math.min(this.shake + 0.4, 0.8);
       this.ui.message('撞牆暈眩！', '#ffca78');
-    }
+    } else this.enemySound(owner, 'impact');
   }
 
   /** 刻印・劍氣：往 yaw 揮出一道斬波 */
@@ -986,10 +987,11 @@ export class Raid {
     this.scene.add(mesh);
     this.waves.push({ owner, def, x, z, y: owner.pos.y, dx, dz, dist: 0, hit: new Set(), mesh });
     this.effects.slash(owner.pos, yaw, owner.weapon.def.combo[owner.weapon.def.combo.length - 1], 0xcfe8ff, -1);
-    playSwing(owner === this.player ? 0.5 : 0.3);
-    playWhoosh(0.35);
-    this.cueShot(owner, owner.pos, def.noise);
-    if (owner === this.player) this.makeNoise(owner.pos, def.noise);
+    if (owner === this.player) {
+      playSwing(0.5);
+      playWhoosh(0.35);
+      this.makeNoise(owner.pos, def.noise);
+    } else this.enemySound(owner, 'melee', owner.pos, (vol) => { playSwing(vol); playWhoosh(vol); });
   }
 
   updateWaves(dt) {
@@ -1011,7 +1013,8 @@ export class Raid {
           if (!t.dead) { addKnock(t, wv.dx, wv.dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
         } else if (t.alive) this.knockPlayer(wv.dx, wv.dz, def.knock, 0.2);
         this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
-        playTone(200, 0.1, 0.15, 'square');
+        if (wv.owner === this.player) playTone(200, 0.1, 0.15, 'square');
+        else this.enemySound(wv.owner, 'impact', t.pos, (vol) => playTone(200, 0.1, vol, 'square'));
       }
       wv.x += wv.dx * move; wv.z += wv.dz * move; wv.dist += move;
       wv.mesh.position.set(wv.x, wv.y + 0.9, wv.z);
@@ -1100,9 +1103,13 @@ export class Raid {
   /** 盔甲被打壞 */
   onArmorBroke(t, piece) {
     const name = ARMOR[piece.id].name;
-    playTone(260, 0.12, 0.1, 'sawtooth');
-    if (t === this.player) this.ui.message(`${name}損壞了！`, '#ff8a6a');
-    else if (t.mesh && t.mesh.visible) this.ui.message(`擊壞了${t.name}的${name}`, '#9fc0dc');
+    if (t === this.player) {
+      playTone(260, 0.12, 0.1, 'sawtooth');
+      this.ui.message(`${name}損壞了！`, '#ff8a6a');
+    } else {
+      this.enemySound(t, 'armorBreak');
+      if (t.mesh && t.mesh.visible) this.ui.message(`擊壞了${t.name}的${name}`, '#9fc0dc');
+    }
     if (this.ui) this.ui.invDirty = true;
   }
 
@@ -1125,10 +1132,21 @@ export class Raid {
     playTone(2600, 0.05, 0.08, 'square');
   }
 
-  /** 看不到的敵人開火或近戰揮砍：主角腳邊出現灰色扇形指向聲源 */
-  cueShot(shooter, origin, noise) {
-    if (shooter === this.player || !this.player.alive || shooter.mesh.visible) return;
-    this.soundCues.add(origin, noise, this.player.pos);
+  /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。 */
+  enemySound(source, kind, origin = source.pos, play = null) {
+    if (!this.player.alive || source === this.player) return 0;
+    const def = ENEMY_AUDIO[kind];
+    const strength = 1 - origin.distanceTo(this.player.pos) / def.range;
+    const vol = strength * def.volume;
+    if (vol < MIN_AUDIBLE_GAIN) return 0;
+    if (play) play(vol);
+    else if (def.noise) playNoise({ ...def.noise, vol });
+    else if (def.tone) {
+      const [frequency, duration, wave] = def.tone;
+      playTone(frequency, duration, vol, wave);
+    }
+    this.soundCues.add(source, origin, this.player.pos, strength);
+    return vol;
   }
 
   /** 讓會翻滾的敵人有機會閃避正在跟他交戰的對象的攻擊 */
@@ -1322,6 +1340,7 @@ export class Raid {
       if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
     if (open) this.ui.renderInv();
+    return !!it;
   }
 
   nextSearchItem(c) {

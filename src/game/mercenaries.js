@@ -1,8 +1,10 @@
 import { CELL, EXTRACT_MIN_TRAVEL, EXTRACT_RADIUS, EXTRACT_TIME } from '../config.js';
 import { armorDef, durOf } from '../data/armor.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
+import { ITEMS } from '../data/items.js';
+import { MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout } from '../data/mercenaryLoadout.js';
 import { pick, randInt, shuffle } from '../core/util.js';
-import { Enemy } from './enemy.js';
+import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { factionOf, sameCombatSide } from './factions.js';
 
 const TEAM_LIMIT = 4;
@@ -10,6 +12,7 @@ const TEAM_SPACING = 4;
 const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
 const HUNT_FACTIONS = ['witch', 'raider', 'merchant', 'wanderer'];
+const WEAPON_PROFILE = { gun: 'musketeer', bow: 'crossbowman', xbow: 'crossbowman' };
 
 function power(actor) {
   const w = actor.weapon?.def;
@@ -37,7 +40,18 @@ function distanceToPath(from, path) {
 
 class Mercenary extends Enemy {
   constructor(raid, type, pos, squad) {
-    super(raid, type, pos, 'mercenary');
+    const gear = rollMercenaryLoadout();
+    const kind = ITEMS[gear.weapon].weapon.kind;
+    const original = ENEMY_TYPES[type];
+    const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
+    super(raid, type, pos, 'mercenary', {
+      ...base, hp: original.hp,
+      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, ap: 0,
+      reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
+    });
+    this.spawnGear = gear;
+    if (gear.ammo) this.weapon.ammoId = gear.ammo;
+    this.firstShot = true;
     this.squad = squad;
     this.squadId = squad.id;
     this.exitT = 0;
@@ -46,6 +60,7 @@ class Mercenary extends Enemy {
   }
 
   get alive() { return !this.dead && !this.extracted; }
+  get aimDuration() { return super.aimDuration * (this.firstShot ? MERCENARY_FIRST_AIM : 1); }
 
   hostileTo(actor) {
     return !!actor?.alive && !sameCombatSide(this, actor) &&
@@ -67,8 +82,14 @@ class Mercenary extends Enemy {
   }
 
   enterCombat() {
-    if (!this.squad.withdrawing) super.enterCombat();
-    else this.aimT = null;
+    if (this.squad.withdrawing) { this.aimT = null; return; }
+    if (this.state !== 'combat') this.firstShot = true;
+    super.enterCombat();
+  }
+
+  fire(muzzle, shot) {
+    super.fire(muzzle, shot);
+    this.firstShot = false;
   }
 
   enterSearch(pos, reached) {

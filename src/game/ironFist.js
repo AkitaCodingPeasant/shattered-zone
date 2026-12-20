@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { angleDiff, clamp, turnToward } from '../core/util.js';
-import { playTone, playWhoosh } from '../core/audio.js';
 import { RUNES } from '../data/runes.js';
 import { BOSSES, makeBossModel, poseIronFists } from './bossModels.js';
 import { poseChibi } from './chibi.js';
@@ -137,7 +136,7 @@ export class IronFist extends Enemy {
     if (a.kind === 'dashWindup') {
       if (a.t >= DASH.windup) {
         this.attack = { kind: 'dash', t: 0, heading: a.heading };
-        playWhoosh(0.28 * this.nearPlayer());
+        this.raid.enemySound(this, 'rush');
       }
       return;
     }
@@ -178,15 +177,12 @@ export class IronFist extends Enemy {
       this.staggerT = IRON_FIST_STUN_DURATION;
       this.wallStunUntil = this.raid.elapsed + IRON_FIST_STUN_DURATION;
       this.raid.effects.dust(this.pos);
-      playTone(94, 0.18, 0.28 * this.nearPlayer(), 'triangle');
-      if (this.nearPlayer() > 0) this.raid.ui.message('鐵拳撞牆暈眩', '#ffca78');
+      if (this.raid.enemySound(this, 'impact') > 0) this.raid.ui.message('鐵拳撞牆暈眩', '#ffca78');
     } else if (target?.alive && Math.hypot(this.pos.x - target.pos.x, this.pos.z - target.pos.z) < 1.48 &&
       !world.bigGap(this.pos.y, target.pos.y) && world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y)) {
       this.attack = { kind: 'slam', index: 2, t: 0 };
     } else if (a.t >= DASH.seconds) this.endAttack(0.38);
   }
-
-  nearPlayer() { return Math.max(0, 1 - this.pos.distanceTo(this.raid.player.pos) / 24); }
 
   endAttack(cooldown) {
     this.attack = null;

@@ -41,7 +41,7 @@ const FACTION_LIST = [
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
 const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', cast: '施放符文', roll: '翻滾' };
+const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -316,6 +316,7 @@ function stateFor(a, t, dt) {
   const kind = def ? def.kind : null;
   const st = { time: t, moving: 0, aimK: 0 };
   const act = ui.action;
+  if (act === 'searchCrate' || act === 'searchBody') st.search = act === 'searchBody' ? 'body' : 'crate';
   if (act === 'walk' || act === 'run') st.moving = 1;
   if (act === 'run') st.running = true;
   if (act === 'aim' && kind && kind !== 'melee') {
@@ -517,7 +518,7 @@ function frame(now) {
     } else {
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, st.attackMotion);
       poseChibi(a.mesh, st);
-      if (a.boss === 'ironFist') poseIronFists(a.mesh, st);
+      if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
       a.attackShapes.forEach((shape, index) => {

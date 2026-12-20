@@ -15,7 +15,7 @@ import { FACTIONS, factionOf, sameCombatSide } from './factions.js';
 /**
  * 敵人種類
  *  windupMul：近戰前搖倍率（比玩家慢，留反應時間）
- *  aimTime：遠程瞄準時間（期間顯示紅色預警線）
+ *  aimTime：遠程瞄準時間
  *  band：遠程敵人偏好的交戰距離 [近, 遠]
  *  dodge：玩家朝他攻擊時翻滾閃避的機率
  *  poise：被近戰擊退／硬直的倍率（越小越難打斷）
@@ -28,6 +28,7 @@ const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停�
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
 const GAP_SPREAD_ADD = 0.05;
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
+const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const FLEE_DIST = 14;       // 逃跑時一次往外跑多遠
 const FLEE_CALM = 3;        // 看不到威脅多久後停止逃跑
 const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
@@ -154,7 +155,7 @@ export class Enemy {
       const group = AMMO_GROUPS[this.weapon.def.ammo];
       this.weapon.ammoId = group.reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
     }
-    this.armor = this.t.armor ? this.t.armor.map((id) => makeItem(id)) : rollArmor(typeId, faction);
+    this.armor = this.t.armor ? this.t.armor.map((id) => id ? makeItem(id) : null) : rollArmor(typeId, faction);
     this.refreshEquipmentStats();
     this.status = new StatusEffects(this);
     // 敵人冷卻 ×2（維持原本的難度）
@@ -237,6 +238,7 @@ export class Enemy {
 
   get invuln() { return !!(this.skill && this.skill.invuln); }
   get alive() { return !this.dead; }
+  get aimDuration() { return this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime; }
 
   /** 會不會攻擊 o：記仇的對象，或陣營表上會主動攻擊的對象 */
   hostileTo(o) {
@@ -349,7 +351,7 @@ export class Enemy {
         this.doSearch(dt);
         if (this.sees) {
           this.state = 'alert';
-          this.alertT = 0.25;
+          this.alertT = 0.25 * (this.t.reactionMul ?? 1);
           this.lastKnown.copy(tg.pos);
         }
         break;
@@ -536,12 +538,13 @@ export class Enemy {
   // ---------- 遠程 ----------
   rangedCombat(dt, d, desired) {
     const w = this.weapon;
-    const [near, far] = this.t.band;
+    const far = Math.min(this.t.band[1], w.def.range);
+    const near = Math.min(this.t.band[0], far * 0.8);
     if (this.aimT != null) {
       // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
       this.face(desired, dt, 2.2);
       this.aimT += dt;
-      if (this.aimT >= this.t.aimTime) { this.fire(); this.aimT = null; this.attackGap = rand(0.3, 0.8); }
+      if (this.aimT >= this.aimDuration) { this.fire(); this.aimT = null; this.attackGap = rand(0.3, 0.8); }
       return;
     }
     this.face(desired, dt, 6);
@@ -570,6 +573,7 @@ export class Enemy {
 
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
+    if (w.kind === 'bow') w.draw = w.def.draw;
     let spread = w.fire() + (this.t.aimErr || 0);
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;
@@ -577,8 +581,10 @@ export class Enemy {
     const crit = this.t.crit && Math.random() < this.t.crit ? this.target : null;
     if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, this.t.dmgMul, crit);
     else this.raid.fireProjectile(this, false, muzzle, this.yaw, spread, {
-      damage: shot.damage * this.t.dmgMul, pen: shot.pen, speed: shot.speed, range: shot.range, type: 'bolt', noise: shot.noise, crit,
+      damage: (shot.damage ?? shot.dmgMax) * this.t.dmgMul, pen: shot.pen, speed: shot.speed ?? shot.speedMax,
+      range: shot.range, type: w.kind === 'bow' ? 'arrow' : 'bolt', noise: shot.noise, crit,
     });
+    w.draw = 0;
   }
 
   // ---------- 逃跑（拾荒者）----------
@@ -683,6 +689,16 @@ export class Enemy {
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
     const roll = rolling ? sk.progress * Math.PI * 2 : 0;
+    if (sk?.active && !this.soundedSkill) this.raid.enemySound(this, 'rush');
+    this.soundedSkill = !!sk?.active;
+    const weaponNoise = this.weapon?.reloading ? 'reload' : this.weapon?.cycling ? 'cycle' : null;
+    if (weaponNoise && weaponNoise !== this.soundedWeapon) this.raid.enemySound(this, 'reload');
+    this.soundedWeapon = weaponNoise;
+    this.stepDistance = (this.stepDistance ?? 0) + Math.hypot(stepX ?? 0, stepZ ?? 0);
+    if (this.stepDistance >= 0.8) {
+      this.stepDistance %= 0.8;
+      this.raid.enemySound(this, this.running ? 'run' : 'walk');
+    }
     const pose = this.weapon?.meleePose(this.t.windupMul);
     const attackMotion = this.attackMotion(pose);
     if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
@@ -724,7 +740,7 @@ export class Enemy {
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,
       cycle: w.cycling ? w.cycleProgress : null,
-      draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.t.aimTime) : 0,
+      draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0,
       heal: this.field?.healProgress,
       search: this.field?.searching,
       melee: pose,
@@ -739,7 +755,7 @@ export class Enemy {
       total = pose.s.windup * this.t.windupMul;
       left = (1 - pose.k) * total;
     } else if (this.aimT != null) {
-      total = this.t.aimTime;
+      total = this.aimDuration;
       left = total - this.aimT;
     }
     const win = Math.min(WARN_TIME, total);
@@ -750,8 +766,11 @@ export class Enemy {
   /** 紅色預警線：長度到牆為止，越接近開火越亮 */
   updateAimLine() {
     const line = this.aimLine;
-    if (this.aimT == null) { line.visible = false; return; }
-    const k = this.aimT / this.t.aimTime;
+    if (this.aimT == null || (this.typeId !== 'josh' && this.aimDuration - this.aimT > AIM_LINE_LEAD)) {
+      line.visible = false;
+      return;
+    }
+    const k = this.aimT / this.aimDuration;
     const m = muzzleOf(this.pos, this.yaw);
     const len = Math.max(0.5, this.raid.world.shotDist(m.x, m.z, Math.sin(this.yaw), Math.cos(this.yaw), this.weapon.def.range, this.pos.y));
     line.visible = true;

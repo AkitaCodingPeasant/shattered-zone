@@ -1,0 +1,37 @@
+import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem } from './items.js';
+import { armorIndex } from './armor.js';
+import { pick } from '../core/util.js';
+
+// 傭兵出戰裝備。比例依序為輕裝 25%、一般 50%、全裝 25%。
+const LIGHT_LIMIT = 0.25;
+const FULL_LIMIT = 0.75;
+export const MERCENARY_REACTION = 0.6;
+export const MERCENARY_FIRST_AIM = 0.5;
+
+const ordinary = (id) => !ITEMS[id].boss;
+const weapons = WEAPON_IDS.filter(ordinary);
+const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
+const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && armorIndex(id) === i));
+const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
+const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
+
+export function rollMercenaryLoadout() {
+  const roll = Math.random();
+  const tier = roll < LIGHT_LIMIT ? 'light' : roll < FULL_LIMIT ? 'regular' : 'full';
+  const light = tier === 'light';
+  const full = tier === 'full';
+  const weapon = pick(light ? sidearms : weapons);
+  const spare = full ? pick(sidearms.filter((id) => id !== weapon)) : null;
+  const packId = pick(light ? [null, 'bag_pouch'] : packs);
+  const ammoGroup = ITEMS[weapon].weapon.ammo;
+  const ammo = ammoGroup && (full ? pick(AMMO_GROUPS[ammoGroup]) : ammoGroup);
+  const supplies = ammo ? [makeItem(ammo, ITEMS[ammo].stack)] : [];
+  if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
+  if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
+  return {
+    tier, weapon, ammo, supplies,
+    armor: light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])],
+    mods: light ? null : full ? 'all' : [0, 1],
+    pack: packId ? makeItem(packId) : null,
+  };
+}

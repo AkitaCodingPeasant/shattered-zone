@@ -1,0 +1,17 @@
+/** 聲音的衰減半徑（公尺）、近距離音量及選用的合成音色。方位提示用同一組音量。 */
+export const ENEMY_AUDIO = {
+  gun: { range: 50, volume: 0.6 },
+  projectile: { range: 30, volume: 0.4 },
+  melee: { range: 20, volume: 0.35 },
+  slam: { range: 25, volume: 1 },
+  impact: { range: 24, volume: 0.28, tone: [94, 0.18, 'triangle'] },
+  rush: { range: 24, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
+  walk: { range: 8, volume: 0.13, noise: { from: 260, to: 110, dur: 0.06, type: 'lowpass' } },
+  run: { range: 13, volume: 0.21, noise: { from: 430, to: 130, dur: 0.08, type: 'lowpass' } },
+  reload: { range: 12, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
+  search: { range: 8, volume: 0.15, noise: { from: 1050, to: 420, dur: 0.11 } },
+  heal: { range: 8, volume: 0.14, noise: { from: 1500, to: 680, dur: 0.14 } },
+  armorBreak: { range: 16, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
+};
+
+export const MIN_AUDIBLE_GAIN = 0.02;
