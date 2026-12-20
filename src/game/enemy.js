@@ -10,7 +10,7 @@ import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
-import { FACTIONS, factionOf, sameCombatSide } from './factions.js';
+import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
  * 敵人種類
@@ -121,6 +121,9 @@ export class Enemy {
     this.grudge = new Set();  // 打過自己的對象：不論陣營關係都會攻擊
     this.target = null;       // 目前（或最後）交戰的對象
     this.threat = null;       // 拾荒者正在躲的對象
+    this.watch = null;        // 正在戒備（盯著）的對象，見 FACTIONS 的 wary
+    this.warnT = 0;           // 戒備對象待在 WARY_RANGE 內多久了
+    this.watching = false;    // 這一格停下來盯人（舉起武器）
     this.calmT = 0;
     this.pos = pos.clone();
     this.home = pos.clone();
@@ -248,13 +251,19 @@ export class Enemy {
     return !sameCombatSide(this, o) && !!this.f.attacks[of];
   }
 
-  /** 拾荒者會躲 o：o 會攻擊自己（玩家一律算） */
-  fears(o) {
-    if (!this.f.flees || !o.alive || this.hostileTo(o)) return false;
-    return o.hostileTo ? o.hostileTo(this) : true;
+  /** 戒備 o：陣營表上戒備、還沒有敵對（記仇或任務目標會變成敵對） */
+  waryOf(o) {
+    if (!o || o === this || !o.alive || this.hostileTo(o) || sameCombatSide(this, o)) return false;
+    return !!this.f.wary?.[factionOf(o)];
   }
 
-  /** 找視線內最近的敵對目標（目前的目標還看得到就不換）；拾荒者另外找威脅 */
+  /** 拾荒者會躲 o：o 會攻擊或戒備自己（玩家一律算） */
+  fears(o) {
+    if (!this.f.flees || !o.alive || this.hostileTo(o)) return false;
+    return o.hostileTo ? o.hostileTo(this) || !!o.waryOf?.(this) : true;
+  }
+
+  /** 找視線內最近的敵對目標（目前的目標還看得到就不換）；拾荒者另外找威脅；沒有敵對目標時找戒備對象 */
   scan() {
     if (this.target && !this.target.alive) this.target = null;
     const actors = this.raid.actors;
@@ -263,26 +272,65 @@ export class Enemy {
     for (const o of actors) {
       if (o === this || !o.alive) continue;
       const d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
-      if (d <= view && (this.hostileTo(o) || this.fears(o))) near.push([d, o]);
+      if (d <= view && (this.hostileTo(o) || this.fears(o) || (d <= WARY_WATCH && this.waryOf(o)))) near.push([d, o]);
     }
     near.sort((a, b) => a[0] - b[0]);
-    let foe = null, threat = null;
+    let foe = null, threat = null, watch = null;
     if (this.target && this.hostileTo(this.target) && this.canSee(this.target)) foe = this.target;
     for (const [, o] of near) {
       if (foe && (threat || !this.f.flees)) break;
-      const hostile = this.hostileTo(o);
-      if (hostile ? foe : threat) continue;
+      const kind = this.hostileTo(o) ? 'foe' : this.fears(o) ? 'threat' : 'watch';
+      if (kind === 'foe' ? foe : kind === 'threat' ? threat : watch || foe || this.isBoss) continue;
       if (!this.canSee(o)) continue;
-      if (hostile) foe = o; else threat = o;
+      if (kind === 'foe') foe = o; else if (kind === 'threat') threat = o; else watch = o;
     }
     if (foe) this.target = foe;
     this.sees = !!foe;
     this.threat = threat;
+    this.watch = foe ? null : watch;
+    if (!this.watch) this.warnT = 0;
+  }
+
+  /**
+   * 戒備：盯著戒備對象、舉起武器，被靠進 WARY_RANGE 就往後退；對方在 WARY_RANGE 內待滿 WARY_WARN 秒就記仇開打。
+   * 回傳 true = 這一格只做戒備（停下巡邏）。傭兵照小隊路線走，只計算警告時間。
+   */
+  doWatch(dt) {
+    const o = this.watch;
+    if (!o.alive) { this.watch = null; this.warnT = 0; return false; }
+    const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < WARY_RANGE) {
+      this.warnT += dt;
+      if (this.warnT >= WARY_WARN) {
+        this.provokedBy(o);
+        this.watch = null;
+        this.warnT = 0;
+        this.target = o;
+        this.sees = true;
+        this.lastKnown.copy(o.pos);
+        this.path = [];
+        this.enterCombat();
+        return true;
+      }
+    } else this.warnT = 0;
+    if (this.squad) return false;
+    this.field?.stop();
+    this.path = [];
+    this.watching = true;
+    const yaw = Math.atan2(dx, dz);
+    this.face(yaw, dt, 5);
+    if (d < WARY_RANGE + 1.5) {
+      const sp = this.t.speed * 0.5 * dt;
+      this.raid.world.move(this.pos, -Math.sin(yaw) * sp, -Math.cos(yaw) * sp, this.radius);
+    }
+    return true;
   }
 
   update(dt) {
     if (this.dead) return;
     this.running = false;
+    this.watching = false;
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
@@ -320,6 +368,11 @@ export class Enemy {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 拾荒者：沒有要反擊的對象時，看到威脅就逃
     if (this.threat && !this.sees && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
+    // 戒備：巡邏或搜索中看到戒備對象
+    if (this.watch && !this.sees && (this.state === 'patrol' || this.state === 'search') && this.doWatch(dt)) {
+      this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
+      return;
+    }
     if (this.field?.update(dt)) {
       this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
       return;
@@ -453,13 +506,22 @@ export class Enemy {
     this.onAttacked(attacker);
   }
 
-  /** 被 attacker 攻擊（有沒有造成傷害都算，例如被掩體擋下）：記仇、轉向、進入交戰 */
-  onAttacked(attacker) {
+  /**
+   * 被 attacker 攻擊（有沒有造成傷害都算，blocked = 被掩體擋下）：記仇、轉向、進入交戰。
+   * 被不相干的人誤傷（對方的目標不是自己，例如流彈）：被掩體擋下不理會；
+   * 受傷時 STRAY_PROVOKE 機率附近同陣營一起記仇，否則只有自己記仇。玩家打的一律連坐。
+   */
+  onAttacked(attacker, blocked = false) {
     if (this.dead) return;
     if (!attacker || !attacker.alive || sameCombatSide(this, attacker)) return;
+    if (!this.hostileTo(attacker)) {
+      const stray = attacker !== this.raid.player && attacker.target !== this;
+      if (stray && blocked) return;
+      // 原本不敵對的對象打過來：自己與附近同陣營一起記仇反擊
+      if (!stray || Math.random() < STRAY_PROVOKE) this.raid.provoke(this, attacker);
+      else this.provokedBy(attacker);
+    }
     this.field?.stop();
-    // 原本不敵對的對象打過來：自己與附近同陣營一起記仇反擊
-    if (!this.hostileTo(attacker)) this.raid.provoke(this, attacker);
     // 正在打別人且還看得到，就不轉移目標
     if (!this.sees || !this.target || this.target === attacker) {
       this.target = attacker;
@@ -729,7 +791,7 @@ export class Enemy {
   poseBody(dt, pose, attackMotion, moving) {
     const w = this.weapon;
     const ranged = w.kind !== 'melee';
-    const want = ranged && (this.aimT != null || (this.state === 'combat' && this.sees)) ? 1 : 0;
+    const want = ranged && (this.aimT != null || this.watching || (this.state === 'combat' && this.sees)) ? 1 : 0;
     this.aimAnim += (want - this.aimAnim) * (1 - Math.exp(-8 * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
     poseChibi(this.mesh, {

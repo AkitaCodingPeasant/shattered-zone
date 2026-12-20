@@ -53,8 +53,8 @@ export class IronFist extends Enemy {
   // 鐵拳單獨行動，只有自己看到或受到的攻擊會開始交戰。
   hear() {}
 
-  onAttacked(attacker) {
-    super.onAttacked(attacker);
+  onAttacked(attacker, blocked) {
+    super.onAttacked(attacker, blocked);
     if (attacker?.alive && this.target === attacker && this.state === 'combat') {
       this.retaliateUntil = this.raid.elapsed + RETALIATION_TIME;
     }

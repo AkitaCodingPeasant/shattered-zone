@@ -2,34 +2,48 @@ import * as THREE from 'three';
 
 /**
  * 敵人陣營。每個陣營都可能出現全部兵種，用身體顏色與裝飾（斗篷、帽子、頭巾）區分。
- *  attacks：會主動攻擊的對象（'player' = 玩家）。被打的一方不在名單內時，
+ *  attacks：看到就主動攻擊的對象（'player' = 玩家）。被打的一方不在名單內時，
  *           會對攻擊者記仇，連同附近的同陣營一起反擊（見 Raid.provoke）。
- *  flees：看到會攻擊自己的人就逃跑，被追上或無路可逃時才反擊
+ *  wary：戒備的對象：看到時（WARY_WATCH 內）停下來盯著、舉起武器，被靠進 WARY_RANGE 會後退；
+ *        對方在 WARY_RANGE 內待滿 WARY_WARN 秒才開打（只有自己記仇，不連坐）。
+ *  flees：看到會攻擊或戒備自己的人就逃跑，被追上或無路可逃時才反擊
  *  loots：安全時搜刮寶箱與屍體
  *  weight：出現比例
+ * 死敵（互相 attacks）：黑商 ↔ 獵巫者、獵巫者 ↔ 劫掠民。傭兵小隊的獵殺任務目標另外算敵對（見 mercenaries.js）。
  */
 export const FACTIONS = {
   merchant: {
     name: '黑商', color: 0x5b3a7a, weight: 20,
-    attacks: { witch: true, raider: true },
+    attacks: { witch: true },
+    wary: { raider: true },
   },
   witch: {
     name: '獵巫者', color: 0x8c1c24, weight: 30,
-    attacks: { player: true, mercenary: true, merchant: true, raider: true, wanderer: true },
+    attacks: { player: true, merchant: true, raider: true },
+    wary: { wanderer: true, mercenary: true },
   },
   raider: {
     name: '劫掠民', color: 0x8a6232, weight: 35, loots: true,
-    attacks: { player: true, mercenary: true, merchant: true, witch: true },
+    attacks: { player: true, witch: true },
+    wary: { merchant: true, mercenary: true },
   },
   wanderer: {
     name: '拾荒者', color: 0x5f7350, weight: 15, flees: true, loots: true,
     attacks: {},
+    wary: {},
   },
   mercenary: {
     name: '傭兵', color: 0x29292b, loots: true, upgrades: true,
-    attacks: { witch: true, raider: true },
+    attacks: {},
+    wary: { witch: true, raider: true },
   },
 };
+
+// 戒備與流彈
+export const WARY_WATCH = 14;      // 看到戒備對象時，多近開始停下來盯著（公尺）
+export const WARY_RANGE = 8;       // 戒備對象靠進這個距離就舉槍警告，並往後退（公尺）
+export const WARY_WARN = 1;        // 警告多久對方還不退就開火（秒）
+export const STRAY_PROVOKE = 1 / 3; // 被不相干的人誤傷（流彈、範圍傷害）時，附近同陣營一起記仇的機率；其餘只有自己記仇。被掩體擋下不算
 export const FACTION_IDS = Object.keys(FACTIONS);
 
 export const factionOf = (o) => o.faction ?? 'player';

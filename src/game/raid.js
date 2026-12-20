@@ -565,7 +565,7 @@ export class Raid {
         best = d; hit = t;
       }
       // 打在掩體上：躲在後面的人還是知道被攻擊了（記仇、反擊）
-      if (!hit && behind && behind.onAttacked) behind.onAttacked(shooter);
+      if (!hit && behind && behind.onAttacked) behind.onAttacked(shooter, true);
       if (!hit && coverD < best && !pierceT) {
         best = coverD; // 打在掩體上
         if (behind && isPlayer) anyCover = true;
@@ -673,7 +673,7 @@ export class Raid {
             if (d != null && d < bd) { behind = t; bd = d; }
           }
           if (behind) {
-            if (behind.onAttacked) behind.onAttacked(p.shooter);
+            if (behind.onAttacked) behind.onAttacked(p.shooter, true);
             if (p.isPlayer) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
           }
         }
@@ -1067,7 +1067,7 @@ export class Raid {
     if (shield && (attacker === this.player || shield === 'cover' || !ENEMY_GAP_DAMAGE)) {
       this.blockReason = shield;
       // 沒有傷害，但還是被攻擊了：記仇、反擊（例如黑商被玩家隔著掩體射）
-      if (t.onAttacked) t.onAttacked(attacker);
+      if (t.onAttacked) t.onAttacked(attacker, true);
       return false;
     }
     this.applyDamage(t, dmg, attacker, o);

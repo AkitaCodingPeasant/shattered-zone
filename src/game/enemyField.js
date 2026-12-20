@@ -56,7 +56,7 @@ export class EnemyFieldActions {
 
   update(dt) {
     const e = this.enemy;
-    if (e.state !== 'patrol' || e.sees || e.threat || e.squad?.withdrawing) {
+    if (e.state !== 'patrol' || e.sees || e.threat || e.watch || e.squad?.withdrawing) {
       this.stop();
       return false;
     }
