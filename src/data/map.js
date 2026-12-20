@@ -16,8 +16,10 @@ const HEIGHTS = import.meta.glob('./maps/*/height.txt', { query: '?raw', import:
 const OBJECTS = import.meta.glob('./maps/*/objects.js', { eager: true });
 const SURFACES = import.meta.glob('./maps/*/surfaces.js', { eager: true });
 
-// 地圖變更只重新載入使用這個模組的遊戲與預覽頁，編輯器保留復原紀錄。
-if (import.meta.hot) import.meta.hot.accept(() => location.reload());
+// 預覽器可直接接收新版地圖。戰局沿用原本的重新載入流程，編輯器不受影響。
+if (import.meta.hot) import.meta.hot.accept((data) => {
+  if (!data || window.dispatchEvent(new CustomEvent('map-data-update', { detail: data, cancelable: true }))) location.reload();
+});
 
 /** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、PROPS） */
 export function mapObjects(id) {

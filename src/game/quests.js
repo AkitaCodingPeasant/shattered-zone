@@ -2,7 +2,7 @@ import { CELL } from '../config.js';
 import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, MODE_NAME, objNeed } from '../data/quests.js';
 import { ITEMS, KIND_NAME, BOSS_NAMES, makeItem } from '../data/items.js';
 import { TRADER } from '../data/traders.js';
-import { mapInfo } from '../data/maps/index.js';
+import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
 import { FACTIONS } from './factions.js';
 

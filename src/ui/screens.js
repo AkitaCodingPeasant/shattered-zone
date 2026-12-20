@@ -7,7 +7,7 @@ import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQ
 import { mailGrid, unreadMail } from '../core/mail.js';
 import { STASH_W } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
-import { MAPS } from '../data/maps/index.js';
+import { MAPS } from '../data/map.js';
 import { Grid, Carry, packGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';

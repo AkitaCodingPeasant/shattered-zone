@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
 import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, TERRAIN, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, footprintCells } from '../data/footprints.js';
-import { MAPS, mapInfo, mapObjects, mapTexts } from '../data/map.js';
+import * as initialMapData from '../data/map.js';
 import { QUESTS, objNeed } from '../data/quests.js';
 import { loadSave } from '../core/save.js';
 import { buildMapArt } from '../game/mapArt.js';
@@ -44,8 +44,9 @@ const MODES = { full: '全圖', parts: '零件', snippet: '片段' };
 const QUERY = new URLSearchParams(location.search);
 const EMBED = QUERY.has('embed');
 if (EMBED) document.body.classList.add('embed');
+let mapData = initialMapData;
 const ui = {
-  map: mapInfo(QUERY.get('map') || 'harbor').id,
+  map: mapData.mapInfo(QUERY.get('map') || 'harbor').id,
   mode: !EMBED && QUERY.get('mode') in MODES ? QUERY.get('mode') : 'full', markers: true, names: true, crates: true, dummy: !EMBED, grid: false, fog: false, shadow: true,
 };
 
@@ -86,14 +87,7 @@ let fullText = null;       // 全圖原始文字 { layout, height }
 const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
 
 /** 目前地圖的物件 */
-let OBJ = mapObjects(ui.map);
-async function fetchFull() {
-  OBJ = mapObjects(ui.map);
-  if (EMBED) { fullText = mapTexts(ui.map); return; }
-  const get = (f) => fetch(`/src/data/maps/${ui.map}/${f}?t=${Date.now()}`).then((r) => r.text());
-  const [layout, height] = await Promise.all([get('layout.txt'), get('height.txt')]);
-  fullText = { layout, height };
-}
+let OBJ;
 
 /** 解析＋擺物件，跟 data/map.js 的 buildMap 一樣，只是文字與物件由參數給 */
 function assemble(layout, height, objs) {
@@ -579,14 +573,20 @@ function districtButtons() {
     camGame(new THREE.Vector3((d.x + 0.5) * CELL, 0, (d.y + 0.5) * CELL));
   }, () => false);
 }
-$('mapsel').innerHTML = MAPS.map((m) => `<option value="${m.id}" ${m.id === ui.map ? 'selected' : ''}>${m.name}</option>`).join('');
-$('mapsel').onchange = async (e) => {
+/** 同步更新地圖資料與側欄。重新截取時才會覆寫片段文字。 */
+function refreshMap(recenter, recut, text) {
+  ui.map = mapData.mapInfo(ui.map).id;
+  fullText = text ?? mapData.mapTexts(ui.map);
+  OBJ = mapData.mapObjects(ui.map);
+  $('mapsel').replaceChildren(...mapData.MAPS.map((m) => new Option(m.name, m.id, false, m.id === ui.map)));
+  districtButtons();
+  if (recut) cutRegion();
+  if (recenter || ui.mode === 'full') rebuild(recenter);
+}
+$('mapsel').onchange = (e) => {
   ui.map = e.target.value;
   history.replaceState(null, '', `?map=${ui.map}&mode=${ui.mode}`);
-  await fetchFull();
-  districtButtons();
-  if (ui.mode === 'snippet') cutRegion();
-  rebuild(true);
+  refreshMap(true, ui.mode === 'snippet');
 };
 
 for (const key of ['markers', 'names', 'crates', 'dummy', 'grid', 'fog', 'shadow']) {
@@ -597,7 +597,20 @@ $('cam-game').onclick = () => camGame();
 $('cam-tilt').onclick = () => camTilt();
 $('cam-top').onclick = () => camTop();
 $('cam-all').onclick = () => camOverview();
-$('reload').onclick = async () => { await fetchFull(); rebuild(); };
+$('reload').onclick = async () => {
+  const id = ui.map, previous = fullText;
+  try {
+    const read = async (file) => {
+      const response = await fetch(`/src/data/maps/${id}/${file}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`讀取 ${file} 失敗`);
+      return response.text();
+    };
+    const [layout, height] = await Promise.all([read('layout.txt'), read('height.txt')]);
+    if (ui.map === id && fullText === previous) refreshMap(true, true, { layout, height });
+  } catch (err) {
+    if (ui.map === id && fullText === previous) $('errors').textContent = err.message;
+  }
+};
 $('cut').onclick = () => { cutRegion(); rebuild(true); };
 $('apply').onclick = () => rebuild();
 $('coverkind').onchange = () => rebuild();
@@ -613,7 +626,7 @@ function rebuild(recenter = false) {
           props: OBJ.PROPS, crates: OBJ.CRATES, districts: OBJ.DISTRICTS,
           playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS,
           platforms: OBJ.PLATFORMS, floorLinks: OBJ.FLOOR_LINKS,
-          outside: mapInfo(ui.map).outside,
+          outside: mapData.mapInfo(ui.map).outside,
         });
       } else if (ui.mode === 'parts') m = partsBoard();
       else m = snippetMap();
@@ -703,9 +716,13 @@ function frame(now) {
 
 document.body.dataset.mode = ui.mode;
 resize();
-await fetchFull();
-districtButtons();
-cutRegion();
-rebuild(true);
+refreshMap(true, true);
+if (import.meta.hot) {
+  window.addEventListener('map-data-update', (e) => {
+    e.preventDefault();
+    mapData = e.detail;
+    refreshMap(ui.mode === 'full', false);
+  });
+}
 requestAnimationFrame(frame);
 window.__mapPreview = { ui, get map() { return map; }, rebuild, camGame, camTop, camera, controls, scene };
