@@ -46,7 +46,6 @@ const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（�
 const SHADOW_INTERVAL = 1 / 30;
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
-const SEEN_HEIGHTS = [1, 1.45, 0.45];
 // 隨機敵人的出現權重（固定點位另外指定）
 const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
@@ -458,9 +457,11 @@ export class Raid {
       if (distance >= bestDistance) continue;
       const w = this.world, deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const aimHeight = _aimHit.y - 1;
-      const slabHeight = deck ? deck.height + surfaceSightLift(p.pos.y, deck.height) - 1 : aimHeight;
-      if (!w.hasTerrainLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, aimHeight) ||
-          w.floorBlocks(p.pos, { x: _aimHit.x, y: slabHeight, z: _aimHit.z })) continue;
+      if (!w.hasLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, aimHeight)) continue;
+      const footY = deck?.height ?? e.pos.y;
+      const shadowY = footY + surfaceSightLift(p.pos.y, footY) - 1;
+      if (e.clip.on && !w.hasLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, shadowY)) continue;
+      if (!e.clip.on && deck && w.floorBlocks(p.pos, { x: _aimHit.x, y: shadowY, z: _aimHit.z })) continue;
       bestDistance = distance;
       best = e;
       _aimBest.copy(_aimHit);
@@ -515,17 +516,18 @@ export class Raid {
     w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
-      e.clip.setDeckHeight(e.dead ? null : deck?.height);
+      const footY = deck?.height ?? e.pos.y;
+      e.clip.setFootHeight(footY, !e.dead && !!deck);
       if (e.dead) {
         e.mesh.visible = deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos);
         continue;
       }
-      const floorHidden = deck && this.deckHidesEnemy(p.pos, e, deck.height);
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       // 玩家死亡後、探知範圍內：整隻顯示，不裁切
-      const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR)) && !w.floorBlocks(p.pos, e.pos);
+      const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR)) &&
+        !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY));
       e.clip.set(!revealed);
-      e.mesh.visible = !floorHidden && (revealed || this.partlySeen(e, deck));
+      e.mesh.visible = revealed || this.partlySeen(e, footY);
     }
   }
 
@@ -543,31 +545,30 @@ export class Raid {
     return true;
   }
 
-  /** 敵人身體有沒有任何部分在玩家視野內：檢查中心與左右兩側（垂直於視線方向） */
-  partlySeen(e, deck) {
+  /** 只檢查腳下平面的能見度，整個模型由相同的地面視野邊界裁切。 */
+  partlySeen(e, footY) {
     const p = this.player, s = p.sight, w = this.world;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const d = Math.hypot(dx, dz);
     const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
-    let topY;
-    for (const o of SEEN_OFFSETS) {
-      const x = e.pos.x + nx * o, z = e.pos.z + nz * o;
+    if (d > Math.max(s.base, s.far) + 2) return false;
+    const y = footY + surfaceSightLift(p.pos.y, footY) - 1;
+    const seen = (x, z) => {
       const ax = x - p.pos.x, az = z - p.pos.z;
       const dd = Math.hypot(ax, az);
       const range = dd < s.base ? s.base
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
-      if (dd >= range) continue;
-      // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
-      if (o !== 0 && !w.hasTerrainLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
-      if (dd > 1e-4 && w.opaqueDist(p.pos.x, p.pos.z, ax / dd, az / dd, dd) < dd - 1e-3) continue;
-      for (const height of SEEN_HEIGHTS) {
-        const targetY = e.mesh.position.y + height * e.mesh.scale.y - 1;
-        if (deck ? w.hasTerrainLOS(p.pos.x, p.pos.z, x, z, p.pos.y, targetY)
-          : w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, targetY)) return true;
+      return dd < range && w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, y);
+    };
+    for (const o of SEEN_OFFSETS) {
+      if (seen(e.pos.x + nx * o, e.pos.z + nz * o)) return true;
+    }
+    // 模型前後伸出的武器或肢體也可能先越過陰影邊界。
+    const { min, max } = e.clip.modelBounds(_seenBounds);
+    for (const x of [min.x, e.pos.x, max.x]) {
+      for (const z of [min.z, e.pos.z, max.z]) {
+        if (seen(x, z)) return true;
       }
-      topY ??= e.clip.modelBounds(_seenBounds).max.y - 1;
-      if (deck ? w.hasTerrainLOS(p.pos.x, p.pos.z, x, z, p.pos.y, topY)
-        : w.hasLOS(p.pos.x, p.pos.z, x, z, p.pos.y, topY)) return true;
     }
     return false;
   }
@@ -1874,7 +1875,7 @@ export class Raid {
       // 陰影更新與輪廓的各種組合都畫過（輪廓那一輪沒有光源，深度材質會是另一組著色器）
       for (const [shadow, outline] of [[true, true], [true, false], [false, true], [false, false]]) {
         this.sun.shadow.needsUpdate = shadow;
-        this.vision.render(this.scene, this.camera, outline, outline);
+        this.vision.render(this.scene, this.camera, outline);
       }
     } finally {
       for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
@@ -1892,17 +1893,8 @@ export class Raid {
       this.sun.shadow.needsUpdate = true;
       this.nextShadowUpdate += (Math.floor(delay / SHADOW_INTERVAL) + 1) * SHADOW_INTERVAL;
     }
-    // 看得到的敵人被物體擋住時描紅色輪廓
-    // 被探知的敵人不裁切，輪廓要另外畫
-    let outline = false, outlineFull = false;
-    if (this.player.alive) {
-      for (const e of this.enemies) {
-        if (e.dead || !e.mesh.visible) continue;
-        outline = true;
-        if (!e.clip.on) { outlineFull = true; break; }
-      }
-    }
-    this.vision.render(this.scene, this.camera, outline, outlineFull);
+    const outline = this.player.alive && this.enemies.some((e) => !e.dead && e.mesh.visible);
+    this.vision.render(this.scene, this.camera, outline);
   }
 
   resize() {

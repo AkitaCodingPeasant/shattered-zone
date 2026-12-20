@@ -24,8 +24,6 @@ const MASK_INTERVAL = 1 / 30;
 const OUTLINE_COLOR = 0xff2a2a;
 /** 放在這個圖層的物件（看得到的敵人身體）被擋住時，會描出紅色輪廓 */
 export const OUTLINE_LAYER = 2;
-/** 同上，但不裁切（被探知、玩家死亡時整隻顯示的敵人）：描輪廓時另外畫一次 */
-export const OUTLINE_FULL_LAYER = 3;
 
 // ---- 可視圖裁切：敵人只畫出在玩家視野內的部分 ----
 const partBounds = new THREE.Box3();
@@ -82,16 +80,16 @@ vec3 raisedSightPoint(vec3 point, float surfaceY) {
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
-uniform float clipOn, clipDeckY;
+uniform float clipOn, clipFootY, clipOnDeck;
 varying vec3 vClipW;
 ${TERRAIN_HORIZON}
 ${PLATFORM_SIGHT}
 `;
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
 const CLIP_TEST = /* glsl */ `
-  if (clipOn > 0.5 && (texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5 || blockedByTerrain(vClipW))) discard;
-  if (clipDeckY >= 0.0 && blockedBySlab(raisedSightPoint(vClipW, clipDeckY))) discard;
-  if (clipDeckY < 0.0 && clipOn > 0.5 && blockedBySlab(vClipW)) discard;
+  vec3 footprint = raisedSightPoint(vClipW, clipFootY);
+  if (clipOn > 0.5 && (texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5 || blockedByTerrain(footprint))) discard;
+  if ((clipOn > 0.5 || clipOnDeck > 0.5) && blockedBySlab(footprint)) discard;
 `;
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
@@ -112,22 +110,21 @@ function injectClip(mat, clipShared, uniforms) {
 /**
  * 讓 root 底下所有網格只畫出可視圖內的部分：材質換成裁切版本（每個 root 自己一份，
  * 才能單獨開關），陰影也用裁切過的深度材質，看不到的部分不會投出影子。
- * outline(on)：要不要描紅色輪廓；開著時依裁切與否放在 OUTLINE_LAYER 或 OUTLINE_FULL_LAYER
- * setDeckHeight(y)：設定腳下樓板高度。modelBounds(out)：只量角色模型與裝備的範圍。
+ * outline(on)：要不要描紅色輪廓。setFootHeight(y, onDeck)：設定整個模型共用的腳下高度。
+ * modelBounds(out)：只量角色模型與裝備的範圍。
  */
 export function makeVisClip(root, vision) {
   const shared = vision.clipUniforms;
-  const uniforms = { clipOn: { value: 1 }, clipDeckY: { value: -1 } };
-  const { clipOn, clipDeckY } = uniforms;
+  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 } };
+  const { clipOn, clipFootY, clipOnDeck } = uniforms;
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
   const meshes = new Map();
   let outlined = false;
   const setLayers = () => {
     for (const o of meshes.keys()) {
-      o.layers.disable(OUTLINE_LAYER);
-      o.layers.disable(OUTLINE_FULL_LAYER);
-      if (outlined) o.layers.enable(clipOn.value ? OUTLINE_LAYER : OUTLINE_FULL_LAYER);
+      if (outlined) o.layers.enable(OUTLINE_LAYER);
+      else o.layers.disable(OUTLINE_LAYER);
     }
   };
   const track = (...parts) => {
@@ -153,7 +150,10 @@ export function makeVisClip(root, vision) {
     mats,
     track,
     untrack,
-    setDeckHeight(y) { clipDeckY.value = y ?? -1; },
+    setFootHeight(y, onDeck) {
+      clipFootY.value = y;
+      clipOnDeck.value = onDeck ? 1 : 0;
+    },
     modelBounds(out) {
       root.updateWorldMatrix(true, true);
       out.makeEmpty();
@@ -164,12 +164,7 @@ export function makeVisClip(root, vision) {
       return out;
     },
     get on() { return clipOn.value === 1; },
-    set(on) {
-      const v = on ? 1 : 0;
-      if (v === clipOn.value) return;
-      clipOn.value = v;
-      setLayers();
-    },
+    set(on) { clipOn.value = on ? 1 : 0; },
     outline(on) { outlined = !!on; setLayers(); },
     dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); },
   };
@@ -276,10 +271,6 @@ export class Vision {
       type: THREE.HalfFloatType,
       depthTexture: new THREE.DepthTexture(1, 1),
     });
-    // 輪廓也要裁切：不然牆後面看不到的那一半會被描出完整身形
-    this.outlineMat = injectClip(new THREE.MeshBasicMaterial({ color: 0xffffff }), this.clipUniforms,
-      { clipOn: { value: 1 }, clipDeckY: { value: -1 } });
-    this.outlineFullMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.resize();
 
     // ---- 合成 ----
@@ -391,7 +382,11 @@ export class Vision {
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
             // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
             vec3 samplePoint = surfaceSightPoint(wp, normal);
-            if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) vis = 0.0;
+            if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) {
+              // 敵人的模型已用腳下高度裁切，場景遮罩不再沿角色高度重新分配陰影。
+              float enemy = outlineOn > 0.5 ? texture2D(tEnemyDepth, vUv).x : 1.0;
+              if (enemy >= 1.0 || abs(linearZ(enemy) - linearZ(depth)) > 0.02) vis = 0.0;
+            }
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -655,11 +650,7 @@ ${PLATFORM_SIGHT}
     }
   }
 
-  /**
-   * outline：有要描輪廓的敵人（放在 OUTLINE_LAYER）時為 true
-   * outlineFull：有不裁切的敵人（放在 OUTLINE_FULL_LAYER）時為 true
-   */
-  render(scene, camera, outline = false, outlineFull = false) {
+  render(scene, camera, outline = false) {
     const r = this.renderer;
     if (this.maskDirty) {
       r.setRenderTarget(this.visRT);
@@ -671,25 +662,14 @@ ${PLATFORM_SIGHT}
     const u = this.quadMat.uniforms;
     if (outline) {
       // 只畫敵人：關掉背景，將受視野裁切後的深度寫進 outlineRT。
-      const bg = scene.background, fog = scene.fog, mat = scene.overrideMaterial, mask = camera.layers.mask;
-      const hasDecks = this.world.decks.length > 0;
-      // 有樓板時使用敵人自己的材質，讓輪廓深度使用同樣的樓層裁切。
-      scene.background = null; scene.fog = null; scene.overrideMaterial = hasDecks ? null : this.outlineMat;
+      const bg = scene.background, mat = scene.overrideMaterial, mask = camera.layers.mask;
+      // 使用敵人自己的材質，讓輪廓依各自的腳下高度裁切。
+      scene.background = null; scene.overrideMaterial = null;
       camera.layers.set(OUTLINE_LAYER);
-      if (hasDecks && outlineFull) camera.layers.enable(OUTLINE_FULL_LAYER);
       r.setRenderTarget(this.outlineRT);
       r.clear();
       r.render(scene, camera);
-      if (outlineFull && !hasDecks) {
-        // 不裁切的敵人另外畫一次，深度疊進同一張圖（不清除）
-        const autoClear = r.autoClear;
-        r.autoClear = false;
-        scene.overrideMaterial = this.outlineFullMat;
-        camera.layers.set(OUTLINE_FULL_LAYER);
-        r.render(scene, camera);
-        r.autoClear = autoClear;
-      }
-      scene.background = bg; scene.fog = fog; scene.overrideMaterial = mat;
+      scene.background = bg; scene.overrideMaterial = mat;
       camera.layers.mask = mask;
     }
     r.setRenderTarget(null);
@@ -710,8 +690,6 @@ ${PLATFORM_SIGHT}
     this.sceneRT.depthTexture.dispose();
     this.outlineRT.dispose();
     this.outlineRT.depthTexture.dispose();
-    this.outlineMat.dispose();
-    this.outlineFullMat.dispose();
     this.quadMat.dispose();
     this.quad.geometry.dispose();
     this.fan.geometry.dispose();
