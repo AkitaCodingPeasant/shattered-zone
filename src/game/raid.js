@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
-import { LEVEL_H } from '../data/terrain.js';
+import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
@@ -453,8 +453,9 @@ export class Raid {
       if (distance >= bestDistance) continue;
       const w = this.world, deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const aimHeight = _aimHit.y - 1;
+      const slabHeight = deck ? deck.height + surfaceSightLift(p.pos.y, deck.height) - 1 : aimHeight;
       if (!w.hasTerrainLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, aimHeight) ||
-          w.floorBlocks(p.pos, { x: _aimHit.x, y: deck?.height ?? aimHeight, z: _aimHit.z })) continue;
+          w.floorBlocks(p.pos, { x: _aimHit.x, y: slabHeight, z: _aimHit.z })) continue;
       bestDistance = distance;
       best = e;
       _aimBest.copy(_aimHit);
@@ -524,8 +525,9 @@ export class Raid {
   }
 
   /** 只有整個模型的水平範圍都被遮住才隱藏角色，其餘交給著色器沿橋面視野邊界裁切。 */
-  deckHidesEnemy(from, enemy, y) {
+  deckHidesEnemy(from, enemy, deckY) {
     const w = this.world;
+    const y = deckY + surfaceSightLift(from.y, deckY) - 1;
     if (!w.floorBlocks(from, { x: enemy.pos.x, y, z: enemy.pos.z })) return false;
     const { min, max } = enemy.clip.modelBounds(_seenBounds);
     for (const x of [min.x, max.x]) {
@@ -552,7 +554,7 @@ export class Raid {
       if (dd >= range) continue;
       // 側邊取樣點不能穿過牆（敵人貼牆時，取樣點可能落在牆的另一邊）
       if (o !== 0 && !w.hasTerrainLOS(e.pos.x, e.pos.z, x, z, e.pos.y)) continue;
-      if (dd > 1e-4 && w.wallSightDist(p.pos.x, p.pos.z, ax / dd, az / dd, dd) < dd - 1e-3) continue;
+      if (dd > 1e-4 && w.opaqueDist(p.pos.x, p.pos.z, ax / dd, az / dd, dd) < dd - 1e-3) continue;
       for (const height of SEEN_HEIGHTS) {
         const targetY = e.mesh.position.y + height * e.mesh.scale.y - 1;
         if (deck ? w.hasTerrainLOS(p.pos.x, p.pos.z, x, z, p.pos.y, targetY)

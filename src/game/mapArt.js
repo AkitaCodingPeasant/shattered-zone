@@ -1,14 +1,11 @@
 ﻿import * as THREE from 'three';
-import { CELL, WALL_H } from '../config.js';
+import { CELL } from '../config.js';
 import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/terrain.js';
+import { mountainDepths, mountainHeight, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { addCover, COVER_H } from './coverArt.js';
 
 const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
-// 依 WALL_STYLE：[高度, 顏色]（廢墟牆的高度另外隨機）
-const WALL_LOOK = [
-  [2.94, 0x666d76], [3.3, 0x8d8a84], [WALL_H, 0xaaa39b], [WALL_H, 0xaf9a80], [WALL_H, 0x8c9bab], [WALL_H, 0x928e7f], [0.8, 0xb6aa97], // 矮掩體實際由 coverArt.js 畫
-  [0, 0x6e655a], [0, 0x3f5a3a], // 高山、密林另外畫（addMountains、addForest）
-];
+const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
 const WATER_DROP = 0.6;    // 水面比岸低多少
 const PALETTE = {
@@ -16,11 +13,6 @@ const PALETTE = {
   stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367,
   water: 0x4b7580, teal: 0x427371, ochre: 0xb58a50, red: 0x8c5348, leaf: 0x53674d,
 };
-
-function noise(x, y) {
-  const bits = Math.imul(x + 1, 0x45d9f3b) ^ Math.imul(y + 1, 0x119de1f3);
-  return ((bits ^ (bits >>> 13)) & 255) / 255;
-}
 
 function canvasTexture(canvas, anisotropy = 4) {
   const texture = new THREE.CanvasTexture(canvas);
@@ -82,8 +74,7 @@ function pushQuad(positions, uvs, indices, quad, uvOf, want) {
 }
 
 export function cellHeight(map, x, y) {
-  const i = y * map.W + x;
-  return ((map.level[i] + map.top[i]) / 2) * LEVEL_H;
+  return wallBaseHeight(map, y * map.W + x);
 }
 
 function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
@@ -426,38 +417,15 @@ function rockTexture() {
   for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, Math.floor(noise(k, 17) * 64), 64, 1); }
   return canvasTexture(canvas);
 }
-/** 平滑的低頻雜訊（0～1），讓山頂高低起伏 */
-function smoothNoise(x, y, s) {
-  const fx = x / s, fy = y / s, x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, v = fy - y0;
-  const k = (a, b) => noise(a + 500, b + 500);
-  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-  return (k(x0, y0) * (1 - su) + k(x0 + 1, y0) * su) * (1 - sv) + (k(x0, y0 + 1) * (1 - su) + k(x0 + 1, y0 + 1) * su) * sv;
-}
-
 /** 高山：每格一根岩柱，離可走的地方越遠越高；地圖外也延伸出去 */
 function addMountains(scene, map) {
-  const { W, H, wallStyle, wallType } = map;
+  const { wallStyle, wallType } = map;
   const isMt = (i) => wallType[i] && wallStyle[i] === WALL_STYLE.mountain;
-  // 每格到最近的非高山格的距離（4 鄰）
-  const dist = new Int16Array(W * H).fill(-1);
-  const queue = [];
-  for (let i = 0; i < W * H; i++) if (!isMt(i)) { dist[i] = 0; queue.push(i); }
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q], x = i % W, y = (i / W) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const j = ny * W + nx;
-      if (dist[j] < 0) { dist[j] = dist[i] + 1; queue.push(j); }
-    }
-  }
+  const dist = mountainDepths(map);
   const cells = [];
   forPadded(map, (x, y, i, out) => {
     if (!isMt(i)) return;
-    const d = (dist[i] < 0 ? 40 : dist[i]) + out;
-    const rise = Math.min(1, d / 16);
-    const h = 2.6 + d * 0.85 * (1 - rise * 0.45) + smoothNoise(x, y, 9) * 5 * rise + noise(x, y) * 0.6;
-    cells.push([x, y, Math.min(h, 22), cellHeight(map, i % W, (i / W) | 0)]);
+    cells.push([x, y, mountainHeight(x, y, dist[i], out), wallBaseHeight(map, i)]);
   });
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, 1, CELL),
     new THREE.MeshStandardMaterial({ map: rockTexture(), roughness: 0.97 }), cells.length);
@@ -515,7 +483,7 @@ function addWalls(scene, map) {
   });
   const body = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, 1, CELL),
     new THREE.MeshStandardMaterial({ map: masonryTexture(), roughness: 0.92 }), indices.length);
-  const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL - 0.025, 0.14, CELL - 0.025),
+  const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL - 0.025, WALL_CAP_HEIGHT, CELL - 0.025),
     new THREE.MeshStandardMaterial({ roughness: 0.82 }), indices.length);
   const matrix = new THREE.Matrix4();
   const tint = new THREE.Color();
@@ -525,7 +493,7 @@ function addWalls(scene, map) {
     const style = map.wallStyle[i];
     const gx = (x + 0.5) * CELL, gz = (y + 0.5) * CELL;
     const ground = cellHeight(map, x, y);
-    tint.setHex(WALL_LOOK[style][1]).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.075);
+    tint.setHex(WALL_COLORS[style]).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.075);
     if (map.wallType[i] === WALL_TYPE.window) {
       // 窗戶：牆上一段及腰的窗台，比牆薄，上面一條木窗台板
       const along = isWallAt(map, x - 1, y) || isWallAt(map, x + 1, y); // 牆沿東西向
@@ -533,16 +501,16 @@ function addWalls(scene, map) {
       matrix.makeScale(sx, WINDOW_H, sz).setPosition(gx, ground + WINDOW_H / 2, gz);
       body.setMatrixAt(n, matrix);
       body.setColorAt(n, tint);
-      matrix.makeScale(sx * 1.04, 1, sz * 1.25).setPosition(gx, ground + WINDOW_H + 0.075, gz);
+      matrix.makeScale(sx * 1.04, 1, sz * 1.25).setPosition(gx, ground + WINDOW_H + WALL_CAP_OFFSET, gz);
       caps.setMatrixAt(n, matrix);
       caps.setColorAt(n, tint.setHex(PALETTE.wood));
       continue;
     }
-    const height = style === WALL_STYLE.ruin ? 1.37 + noise(x + 27, y) * 0.96 : WALL_LOOK[style][0];
+    const height = wallBodyHeight(style, x, y);
     matrix.makeScale(1, height, 1).setPosition(gx, ground + height / 2, gz);
     body.setMatrixAt(n, matrix);
     body.setColorAt(n, tint);
-    matrix.makeTranslation(gx, ground + height + 0.075, gz);
+    matrix.makeTranslation(gx, ground + height + WALL_CAP_OFFSET, gz);
     caps.setMatrixAt(n, matrix);
     caps.setColorAt(n, tint.offsetHSL(0, -0.025, 0.018));
   }

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
 import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
-import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE } from '../data/terrain.js';
+import { passable, surfaceLevel, edgeCrossable, updatePassability, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
+import { mountainDepths, mountainHeight, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 
 const DIRS = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -59,10 +60,22 @@ export class World {
     this.W = map.W;
     this.H = map.H;
     this.solid = map.solid;
-    this.opaque = map.opaque;
+    this.opaque = map.opaque.slice();
     this.decks = platformDecks(map.platforms, map.floorLinks);
     this.deckMeshes = [];
     const N = this.W * this.H;
+    this.wallTop = new Float32Array(N).fill(NaN);
+    let mountains;
+    for (let i = 0; i < N; i++) {
+      const type = map.wallType[i], style = map.wallStyle[i];
+      if ((type !== WALL_TYPE.outer && type !== WALL_TYPE.building) || style === WALL_STYLE.forest) continue;
+      const x = i % this.W, z = (i / this.W) | 0;
+      const height = style === WALL_STYLE.mountain
+        ? mountainHeight(x, z, (mountains ??= mountainDepths(map))[i])
+        : wallBodyHeight(style, x, z) + WALL_CAP_OFFSET + WALL_CAP_HEIGHT / 2;
+      this.wallTop[i] = wallBaseHeight(map, i) + height;
+      this.opaque[i] = 0;
+    }
     // A* 暫存：用版本號標記「這次搜尋寫過的格子」，不必每次清空整張表
     this._g = new Float32Array(N);
     this._parent = new Int32Array(N);
@@ -259,18 +272,24 @@ export class World {
     }
   }
 
-  wallSightDist(x, z, dx, dz, limit) {
+  opaqueDist(x, z, dx, dz, limit) {
     return this._dda(this.opaque, x, z, dx, dz, limit);
+  }
+
+  /** 格子中的實心柱從地形底部延伸到地面、牆頂或山頂。 */
+  columnHeight(i, u, v) {
+    return Number.isNaN(this.wallTop[i]) ? surfaceLevel(this.map, i, u, v) * LEVEL_H : this.wallTop[i];
   }
 
   terrainDist(x, y, z, dx, dy, dz, limit) {
     const m = this.map;
     let hit = limit;
     this.traceTerrain(x, z, dx, dz, limit, (i, cx, cz, start, end) => {
-      const curved = m.ramp[i] || m.slope[i];
+      const curved = Number.isNaN(this.wallTop[i]) && (m.ramp[i] || m.slope[i]);
+      const flat = curved ? 0 : this.columnHeight(i, 0, 0);
       const ground = (d) => curved
-        ? surfaceLevel(m, i, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) * LEVEL_H
-        : m.level[i] * LEVEL_H;
+        ? this.columnHeight(i, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz)
+        : flat;
       let a = start, above = y + dy * a - ground(a) + SURFACE_EPS;
       if (above <= 0) { hit = a; return true; }
       const segments = m.slope[i] ? 2 : 1;
@@ -287,15 +306,19 @@ export class World {
   }
 
   rayDist(x, z, dx, dz, limit, h = 0) {
-    return this.terrainDist(x, h + 1, z, dx, 0, dz, this.wallSightDist(x, z, dx, dz, limit));
+    return this.solidDist(x, h + 1, z, dx, 0, dz, limit);
   }
 
-  /** 實心地形、牆、樓板與擋彈物都依彈道高度限制距離。 */
+  /** 柱狀地形與懸空樓板共用射線，低掩體及專擋彈的物件各自保留規則。 */
+  solidDist(x, y, z, dx, dy, dz, limit) {
+    const opaque = this.opaqueDist(x, z, dx, dz, limit);
+    const columns = this.terrainDist(x, y, z, dx, dy, dz, opaque);
+    return this.deckShotDist(x, y, z, dx, dy, dz, columns);
+  }
+
   shotDist(x, y, z, dx, dy, dz, limit) {
-    const wall = this.wallSightDist(x, z, dx, dz, limit);
-    const obstacle = this._dda(this.map.shotBlock, x, z, dx, dz, wall);
-    const terrain = this.terrainDist(x, y, z, dx, dy, dz, obstacle);
-    return this.deckShotDist(x, y, z, dx, dy, dz, terrain);
+    const obstacle = this._dda(this.map.shotBlock, x, z, dx, dz, limit);
+    return this.solidDist(x, y, z, dx, dy, dz, obstacle);
   }
 
   /**
@@ -429,15 +452,18 @@ export class World {
   }
 
   hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
-    if (this.decks.length && this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz })) return false;
-    return this.hasTerrainLOS(ax, az, bx, bz, ha, hb);
+    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
+    if (d < 1e-4) {
+      return !this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz });
+    }
+    return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
   }
 
   hasTerrainLOS(ax, az, bx, bz, ha, hb = ha) {
     const dx = bx - ax, dz = bz - az;
     const d = Math.hypot(dx, dz);
     if (d < 1e-4) return true;
-    const wall = this.wallSightDist(ax, az, dx / d, dz / d, d);
+    const wall = this.opaqueDist(ax, az, dx / d, dz / d, d);
     if (wall < d - 1e-3) return false;
     return this.terrainDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d) >= d - 1e-3;
   }

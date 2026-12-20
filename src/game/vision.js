@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { LEVEL_H, surfaceLevel } from '../data/terrain.js';
+import { LEVEL_H, SIGHT_LEVELS } from '../data/terrain.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -72,21 +72,11 @@ bool blockedBySlab(vec3 point) {
   return false;
 }
 
-// 橋面採樣站在該處時的視線高度，避免從低處看時整座橋都被自己的厚度遮掉。
-vec3 deckSightPoint(vec3 point, float deckY) {
-  return vec3(point.x, deckY + 1.0, point.z);
-}
-
-vec3 surfaceSightPoint(vec3 point) {
-#if SIGHT_SLABS > 0
-  for (int i = 0; i < SIGHT_SLABS; i++) {
-    if (all(greaterThanEqual(point, slabMin[i] - vec3(0.002, 0.015, 0.002))) &&
-        all(lessThanEqual(point, slabMax[i] + vec3(0.002, 0.018, 0.002)))) {
-      return deckSightPoint(point, slabMax[i].y);
-    }
-  }
-#endif
-  return point;
+// 超過三層後逐漸縮短牆頂與高台的可見深度，採樣高度和腳下高差連續變化。
+vec3 raisedSightPoint(vec3 point, float surfaceY) {
+  const float threshold = ${(SIGHT_LEVELS * LEVEL_H).toFixed(4)};
+  float gap = surfaceY - (horizonEye.y - 1.0);
+  return vec3(point.x, surfaceY + threshold / max(gap, threshold), point.z);
 }
 `;
 const CLIP_HEAD = /* glsl */ `
@@ -94,13 +84,13 @@ uniform sampler2D tVisClip;
 uniform vec2 clipMapSize;
 uniform float clipOn, clipDeckY;
 varying vec3 vClipW;
-${PLATFORM_SIGHT}
 ${TERRAIN_HORIZON}
+${PLATFORM_SIGHT}
 `;
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
 const CLIP_TEST = /* glsl */ `
   if (clipOn > 0.5 && (texture2D(tVisClip, vClipW.xz / clipMapSize).r < 0.5 || blockedByTerrain(vClipW))) discard;
-  if (clipDeckY >= 0.0 && blockedBySlab(deckSightPoint(vClipW, clipDeckY))) discard;
+  if (clipDeckY >= 0.0 && blockedBySlab(raisedSightPoint(vClipW, clipDeckY))) discard;
   if (clipDeckY < 0.0 && clipOn > 0.5 && blockedBySlab(vClipW)) discard;
 `;
 
@@ -208,6 +198,15 @@ export class Vision {
     this.horizonTexture = new THREE.DataTexture(this.horizon, HORIZON_STEPS, HORIZON_ANGLES, THREE.RedFormat, THREE.FloatType);
     this.horizonEye = new THREE.Vector3();
     this.horizonRange = { value: 1 };
+    const surfaceCorners = new Float32Array(world.W * world.H * 4);
+    for (let i = 0; i < world.W * world.H; i++) {
+      surfaceCorners[i * 4] = world.columnHeight(i, 0, 0);
+      surfaceCorners[i * 4 + 1] = world.columnHeight(i, 1, 0);
+      surfaceCorners[i * 4 + 2] = world.columnHeight(i, 0, 1);
+      surfaceCorners[i * 4 + 3] = world.columnHeight(i, 1, 1);
+    }
+    this.surfaceTexture = new THREE.DataTexture(surfaceCorners, world.W, world.H, THREE.RGBAFormat, THREE.FloatType);
+    this.surfaceTexture.needsUpdate = true;
     const horizonUniforms = {
       tHorizon: { value: this.horizonTexture },
       horizonEye: { value: this.horizonEye },
@@ -288,6 +287,7 @@ export class Vision {
       uniforms: {
         ...slabUniforms,
         ...horizonUniforms,
+        tSurface: { value: this.surfaceTexture },
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -309,14 +309,32 @@ export class Vision {
       `,
       defines: { OUTLINE_PX: '2.0', SIGHT_SLABS: slabs.length },
       fragmentShader: /* glsl */ `
-        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth;
+        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth, tSurface;
         uniform mat4 projInv, viewInv;
         uniform vec2 mapSize, texel, screenTexel;
         uniform float darkness, camNear, camFar, outlineOn;
         uniform vec3 outlineColor;
         varying vec2 vUv;
-        ${PLATFORM_SIGHT}
         ${TERRAIN_HORIZON}
+        ${PLATFORM_SIGHT}
+        vec3 surfaceSightPoint(vec3 point) {
+        #if SIGHT_SLABS > 0
+          for (int i = 0; i < SIGHT_SLABS; i++) {
+            if (all(greaterThanEqual(point, slabMin[i] - vec3(0.002, 0.015, 0.002))) &&
+                all(lessThanEqual(point, slabMax[i] + vec3(0.002, 0.018, 0.002)))) {
+              return raisedSightPoint(point, slabMax[i].y);
+            }
+          }
+        #endif
+          vec2 cell = point.xz / ${CELL.toFixed(4)};
+          vec2 uv = (floor(cell) + 0.5) * ${CELL.toFixed(4)} / mapSize;
+          if (min(uv.x, uv.y) <= 0.0 || max(uv.x, uv.y) >= 1.0) return point;
+          vec4 h = texture2D(tSurface, uv);
+          vec2 f = fract(cell);
+          float height = mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+          float tolerance = abs(h.x - h.w) + abs(h.y - h.z) > 0.001 ? 0.10 : 0.018;
+          return abs(point.y - height) <= tolerance ? raisedSightPoint(point, point.y) : point;
+        }
         float linearZ(float d) {
           float z = d * 2.0 - 1.0;
           return 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
@@ -344,7 +362,8 @@ export class Vision {
                 + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
                 + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
             // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
-            if (blockedByTerrain(wp) || blockedBySlab(surfaceSightPoint(wp))) vis = 0.0;
+            vec3 samplePoint = surfaceSightPoint(wp);
+            if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) vis = 0.0;
           }
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
@@ -379,13 +398,13 @@ export class Vision {
 
   /** 淡出的橋不寫入場景深度，直接在材質上計算橋面各處的陰影。 */
   addPlatformShading() {
-    const { sightEye, slabMin, slabMax, darkness } = this.quadMat.uniforms;
+    const { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange } = this.quadMat.uniforms;
     for (const { deck, materials } of this.world.deckMeshes) {
       const deckY = { value: deck.height };
       for (const material of materials) {
         material.defines = { ...material.defines, SIGHT_SLABS: slabMin.value.length };
         material.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, { sightEye, slabMin, slabMax, darkness, deckY });
+          Object.assign(shader.uniforms, { sightEye, slabMin, slabMax, darkness, tHorizon, horizonEye, horizonRange, deckY });
           shader.vertexShader = 'varying vec3 vDeckWorld;\n' + shader.vertexShader.replace(
             '#include <project_vertex>',
             '#include <project_vertex>\n  vDeckWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
@@ -393,9 +412,11 @@ export class Vision {
           shader.fragmentShader = `
 varying vec3 vDeckWorld;
 uniform float deckY, darkness;
+${TERRAIN_HORIZON}
 ${PLATFORM_SIGHT}
 ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
-  if (opacity < 1.0 && blockedBySlab(deckSightPoint(vDeckWorld, deckY))) outgoingLight *= 1.0 - darkness;
+  vec3 point = raisedSightPoint(vDeckWorld, deckY);
+  if (opacity < 1.0 && (blockedBySlab(point) || blockedByTerrain(point))) outgoingLight *= 1.0 - darkness;
   #include <opaque_fragment>
 `);
         };
@@ -446,9 +467,9 @@ ${PLATFORM_SIGHT}
       let col = 0, peak = -10000;
       w.traceTerrain(x, z, dx, dz, range, (cell, cx, cz, start, end) => {
         const curved = m.ramp[cell] || m.slope[cell];
-        const flat = m.level[cell] * LEVEL_H;
+        const flat = w.columnHeight(cell, 0, 0);
         const sample = (d) => {
-          const y = curved ? surfaceLevel(m, cell, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) * LEVEL_H : flat;
+          const y = curved ? w.columnHeight(cell, (x + dx * d) / CELL - cx, (z + dz * d) / CELL - cz) : flat;
           peak = Math.max(peak, (y - eye) / Math.max(d, 0.001));
         };
         sample(start);
@@ -511,7 +532,7 @@ ${PLATFORM_SIGHT}
       const a = sorted[i];
       const dx = Math.sin(a), dz = Math.cos(a);
       const view = this.viewAt(a);
-      let d = w.wallSightDist(ox, oz, dx, dz, view);
+      let d = w.opaqueDist(ox, oz, dx, dz, view);
       if (d < view) {
         if (w.hitCell >= 0) lit.add(w.hitCell);
         d += WALL_BITE;
@@ -655,6 +676,7 @@ ${PLATFORM_SIGHT}
 
   dispose() {
     this.horizonTexture.dispose();
+    this.surfaceTexture.dispose();
     this.visRT.dispose();
     this.sceneRT.dispose();
     this.sceneRT.depthTexture.dispose();

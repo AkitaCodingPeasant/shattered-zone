@@ -41,8 +41,14 @@ export function readHeightSetting(value) {
 }
 /** 判定近戰、移動與其他地形規則中的明顯高低差 */
 export const GAP_LEVELS = 2;
-/** 地圖編輯器標記較高崖邊的層數門檻 */
+/** 高台表面視野開始收窄與編輯器標記較高崖邊的層數門檻 */
 export const SIGHT_LEVELS = 3;
+
+/** 可走面與牆頂的視野採樣高度從三層高差起平順收窄。 */
+export function surfaceSightLift(footY, surfaceY) {
+  const limit = SIGHT_LEVELS * LEVEL_H;
+  return limit / Math.max(surfaceY - footY, limit);
+}
 
 export const TERRAIN = Object.freeze({
   earth: 0, street: 1, plaza: 2, garden: 3, timber: 4, armory: 5, dock: 6, water: 7, brick: 8, ruin: 9, rock: 10, sand: 11,
