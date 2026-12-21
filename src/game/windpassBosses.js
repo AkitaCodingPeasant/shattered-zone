@@ -383,11 +383,20 @@ export class FlameSquadMember extends Enemy {
   enterSearch() {} // 隊員只按照里昂的位置接敵與歸隊，不追槍聲或附近的支援警報。
   enterCombat() { this.scan(); }
 
+  get replacingBlades() {
+    return this.role === 'axe' && !this.leader.members.some((member) => member.role === 'blade' && member.alive);
+  }
+
   get pursuitDistance() {
-    if (this.role === 'axe' && !this.leader.members.some((member) => member.role === 'blade' && member.alive)) {
-      return FLAME_SQUAD.blade.pursuitDistance;
+    return this.replacingBlades ? FLAME_SQUAD.blade.pursuitDistance : this.t.pursuitDistance;
+  }
+
+  update(dt) {
+    if (this.role === 'axe' && this.alive) {
+      // 共用移動會乘上護甲係數，因此先抵銷它以達到玩家的基礎奔跑速度。
+      this.t.run = this.replacingBlades ? PLAYER.sprint / this.moveMul : ENEMY_TYPES[this.t.base].run;
     }
-    return this.t.pursuitDistance;
+    super.update(dt);
   }
 
   inRange(pos, limit) {
