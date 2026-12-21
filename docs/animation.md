@@ -1,0 +1,18 @@
+# 角色模型與動作
+
+## 入口
+
+| 改動 | 位置 |
+|---|---|
+| 角色的身體、盔甲與握法 | `src/game/chibi.js` 的 `BODY_LOOKS`、`HEAD_LOOKS`、`WEAPON_HOLD` |
+| 武器與舊版角色模型 | `src/game/models.js` 的 `buildWeaponMesh()` 等模型函式 |
+| Boss 模型與專屬裝備外觀 | `src/game/bossModels.js`、`src/game/bossGear.js`、`src/game/windpassBossModels.js`。欄位見 [Boss 裝備說明](boss-gear.md) |
+| 物品圖示模型與角色背包 | `src/game/itemModels.js`。離屏渲染由 `src/ui/itemIcons.js` 處理 |
+| 人物姿勢、走路腳步、活動武器零件 | `src/game/chibi.js` 的 `poseChibi()`、`poseChibiFeet()`、`updateChibiProps()` |
+| 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
+
+## 角色預覽與資源
+
+- 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
+- 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
+- 共用幾何、材質與貼圖標記 `userData.shared = true`，戰局結束時才會略過這些資源。角色受擊發光時會複製材質給該角色使用。涉及視野裁切的模型變更另見 [視野與顯示系統](vision.md)。

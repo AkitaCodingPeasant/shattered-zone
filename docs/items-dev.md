@@ -1,0 +1,29 @@
+# 物品與存檔開發
+
+玩家操作見 [遊玩指南](gameplay.md)。遺物、內建刻印與 Demo 召喚護符見 [Boss 裝備說明](boss-gear.md)。
+
+## 常見改動
+
+| 想改哪裡 | 入口 |
+|---|---|
+| 物品名稱、類型、格數與掉落 | `src/data/items.js` 的 `ITEMS`、`SIZES`、`LOOT` 和 `BOSS_DROPS` |
+| 新武器 | `items.js` 加上 `weapon` 定義。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型與握法見 [角色模型與動作](animation.md) |
+| 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
+| 新配件 | `src/data/mods.js` 會產生 `mod_xxx` 物品。新的特殊效果在實際使用處讀取 `def.flags` |
+| 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
+| 新任務 | `src/data/quests.js` 加上委託與報酬。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |
+| 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Demo 軍械庫的發放清單在 `src/ui/screens.js` |
+
+## 物品、格子與顯示
+
+- `makeItem()` 建立物品實例。武器持久化欄位包括 `id`、`qty`、`mag`、`mods`、`ammo`。戰鬥數值用 `effectiveDef(item)` 合併配件，再用 `shotDef()` 套上彈藥。兩者都有快取。
+- 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
+- 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
+- `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
+
+## 存檔、死亡掉落與任務
+
+- 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack }`。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
+- 死亡掉落由 `raid.onEnemyKilled()` 建立。一般敵人掉身上的武器與盔甲，物資依 `LOOT` 與 `ENEMY_PACKS` 配置。Boss 遺物件數由 `rollBossDrops()` 決定，細節見 [Boss 裝備說明](boss-gear.md)。
+- 任務進度存在 `save.quests[id] = { state, prog }`。正常入場時把副本交給 `QuestTracker`，Boss 模擬與試玩不追蹤。`onEnemyKilled()` 回報擊殺，指定武器取 `applyDamage()` 記下的 `lastPlayerWeapon`。
+- 結束時 `QuestTracker.result(outcome)` 依進度模式算結果，`main.js` 用 `applyQuestResult()` 寫回。報酬與任務物品透過 `core/mail.js` 的 `sendMail()` 寄到 `save.mail`。

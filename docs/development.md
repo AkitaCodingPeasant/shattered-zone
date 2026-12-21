@@ -1,0 +1,42 @@
+# 開發與驗證
+
+專案工作規則與按主題查找的入口在 [AGENTS.md](../AGENTS.md)。遊戲是純前端，存檔使用 `localStorage`。
+
+## 專案分工
+
+| 位置 | 職責 |
+|---|---|
+| `src/main.js` | 選單、倉庫、Boss 模擬、戰局、暫停與結算的切換。主迴圈呼叫 `raid.update(dt)` |
+| `src/config.js` | 共用常數，包括格子大小、玩家速度、口袋、倉庫與相機 |
+| `src/core/` | 輸入、合成音效、格子物品欄、存檔與遷移、欄位操作、信箱 |
+| `src/data/` | 玩法數值、物品、裝備、符文、任務、商人、地形與地圖資料 |
+| `src/game/` | 戰局、角色與敵人行為、命中判定、3D 模型、特效與視野 |
+| `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 模擬與結算介面 |
+| `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` |
+
+## 指令與開發頁面
+
+| 指令或頁面 | 用途 |
+|---|---|
+| `npm run dev` | 啟動開發伺服器，預設用 `http://localhost:5173` |
+| `npm run build` | 建置到 Git 忽略的 `dist/` |
+| `/` | 遊戲本體，可從選單進入 Boss 模擬 |
+| `/characters.html` | 開發模式的角色預覽，可檢查武器、盔甲、陣營、Boss、髮型和動作 |
+| `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點。此頁也會打包進正式建置 |
+| `/editor.html` | 開發模式的地圖編輯器 |
+| `/?test=<地圖>&x=<格>&y=<格>` | 開發模式指定出生格直接進戰局。結束時不寫存檔 |
+
+## 驗證
+
+專案目前沒有自動測試或 linter。
+
+1. 程式變更用 `npx vite build --outDir <暫存資料夾> --emptyOutDir` 檢查語法與匯入。暫存輸出請避開 `dist/`。
+2. 在瀏覽器執行受影響的操作。可透過開發模式的 `window.__game.raid`、`__game.save`、`__game.state` 檢查狀態，或用 `window.__freeze = true` 暫停遊戲來檢視畫面。也可在主控台執行 `await import('/src/data/items.js')` 讀取資料。測試 Boss 戰時，可以從主選單進 Boss 模擬並使用預設套裝或目前出戰裝備。
+3. 文件變更檢查相對連結與章節錨點，並確認搬移內容能從 README 或工作入口找到。
+
+自動化瀏覽器使用以下設定。
+
+- Chrome 加 `--mute-audio`。用獨立的 `--user-data-dir` 保護使用者存檔。
+- 遠端除錯用 9444，9333 已有其他程式使用。只關閉自己啟動的 Chrome。
+- 若 5173 已有此專案的 Vite，直接共用。若瀏覽器仍取得舊版檔案，更新該檔的修改時間觸發監看。
+- 無頭 Chrome 的軟體繪圖可能跑得較慢。進戰局時輪詢 `__game.raid`，等待遊戲內事件時看 `raid.elapsed`。
