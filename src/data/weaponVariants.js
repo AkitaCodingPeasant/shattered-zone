@@ -44,59 +44,59 @@ export const WEAPON_VARIANTS = {
   // 騎兵短銃：燧發長槍的短版，瞄準快、可以邊走邊瞄
   carbine: {
     name: '騎兵短銃', base: 'musket', cat: 'weapon', value: 2000, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.018, range: 36, mag: 1, rpm: 60, reload: 1.5, bloom: 0.02, recoilV: 1.3, recoilH: 0.03, noise: 38, aimView: 38, aimPush: 8, aimTime: 0.12, aimMove: 0.75 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.018, range: 36, mag: 1, rpm: 60, reload: 1.5, bloom: 0.02, recoilV: 1.3, noise: 38, aimView: 38, aimPush: 8, aimTime: 0.12, aimMove: 0.75 },
   },
   // 精準武器（獵鹿步槍、重弩、決鬥手槍）：腰射非常散（hipSpread）、進入瞄準慢，瞄準後很準、傷害非常高
   // 獵鹿步槍：拉栓步槍，3 發、拉栓慢，但準、傷害高、看得遠
   deerrifle: {
     name: '獵鹿步槍', base: 'rifle', cat: 'weapon', value: 4500, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 120, pellets: 1, spread: 0.004, range: 72, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 2.6, bloom: 0.015, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 60, aimPush: 13, aimMove: 0.5, aimTime: 0.55, hipSpread: 8 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 120, pellets: 1, spread: 0.004, range: 72, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 2.6, bloom: 0.015, recoilV: 1.6, noise: 42, aimView: 60, aimPush: 13, aimMove: 0.5, aimTime: 0.55, hipSpread: 8 },
   },
   // 輕型拉栓槍：拉栓步槍，7 發、拉栓快，傷害低、越打越散
   lightrifle: {
     name: '輕型拉栓槍', base: 'rifle', cat: 'weapon', value: 3000, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 62, pellets: 1, spread: 0.011, range: 44, mag: 7, rpm: 120, cycle: 0.35, autoReload: true, reload: 2.8, bloom: 0.014, recoilV: 1.1, recoilH: 0.03, noise: 38, aimView: 42, aimPush: 9 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 62, pellets: 1, spread: 0.011, range: 44, mag: 7, rpm: 120, cycle: 0.35, autoReload: true, reload: 2.8, bloom: 0.014, recoilV: 1.1, noise: 38, aimView: 42, aimPush: 9 },
   },
   // 船用喇叭槍：更大的喇叭口，彈丸多，射程更短、裝填慢
   boatgun: {
     name: '船用喇叭槍', base: 'blunderbuss', cat: 'weapon', value: 2100, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 14, spread: 0.24, range: 11, mag: 1, rpm: 60, reload: 2.6, bloom: 0.03, recoilV: 2.4, recoilH: 0.06, noise: 42, aimView: 30, aimPush: 4, move: 0.95 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 14, spread: 0.24, range: 11, mag: 1, rpm: 60, reload: 2.6, bloom: 0.03, recoilV: 2.4, noise: 42, aimView: 30, aimPush: 4, move: 0.95 },
   },
   // 短管雙管槍：鋸短的雙管獵槍，改放短武器欄
   sawnoff: {
     name: '短管雙管槍', base: 'doublebarrel', cat: 'weapon', value: 1500, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 13, pellets: 7, spread: 0.18, range: 12, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 2.0, recoilH: 0.06, noise: 38, aimView: 30, aimPush: 4 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 13, pellets: 7, spread: 0.18, range: 12, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 2.0, noise: 38, aimView: 30, aimPush: 4 },
   },
   // 雙管手槍：上下兩根槍管，2 發
   twinpistol: {
     name: '雙管手槍', base: 'flintpistol', cat: 'weapon', value: 1300, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 40, pellets: 1, spread: 0.035, range: 26, mag: 2, rpm: 200, reload: 2.1, bloom: 0.03, recoilV: 1.2, recoilH: 0.035, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 40, pellets: 1, spread: 0.035, range: 26, mag: 2, rpm: 200, reload: 2.1, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   // 決鬥手槍：細長槍管，準、傷害高，瞄準慢
   duelpistol: {
     name: '決鬥手槍', base: 'flintpistol', cat: 'weapon', value: 2000, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 100, pellets: 1, spread: 0.008, range: 32, mag: 1, rpm: 60, reload: 1.4, bloom: 0.03, recoilV: 1.3, recoilH: 0.03, noise: 36, aimView: 38, aimPush: 6, aimTime: 0.45, hipSpread: 4 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 100, pellets: 1, spread: 0.008, range: 32, mag: 1, rpm: 60, reload: 1.4, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6, aimTime: 0.45, hipSpread: 4 },
   },
 
   // ---------- 弓弩 ----------
   // 反曲獵弓：拉滿快、拉弓時走得快，傷害上限與射程低
   recurve: {
     name: '反曲獵弓', base: 'longbow', cat: 'weapon', value: 1300, stack: 1, rarity: 2,
-    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.55, dmgMin: 15, dmgMax: 48, speedMin: 24, speedMax: 48, spreadMin: 0.014, spreadMax: 0.09, range: 38, recoilV: 0.25, recoilH: 0.01, noise: 7, aimView: 38, aimPush: 8, aimMove: 0.85 },
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.55, dmgMin: 15, dmgMax: 48, speedMin: 24, speedMax: 48, spreadMin: 0.014, spreadMax: 0.09, range: 38, recoilV: 0.25, noise: 7, aimView: 38, aimPush: 8, aimMove: 0.85 },
   },
   // 戰弓：拉滿慢、拉弓時幾乎走不動，傷害上限與箭速高
   warbow: {
     name: '戰弓', base: 'longbow', cat: 'weapon', value: 2000, stack: 1, rarity: 3,
-    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 1.2, dmgMin: 22, dmgMax: 85, speedMin: 30, speedMax: 65, spreadMin: 0.01, spreadMax: 0.09, range: 52, recoilV: 0.4, recoilH: 0.012, noise: 9, aimView: 46, aimPush: 10, aimMove: 0.4, move: 0.95 },
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 1.2, dmgMin: 22, dmgMax: 85, speedMin: 30, speedMax: 65, spreadMin: 0.01, spreadMax: 0.09, range: 52, recoilV: 0.4, noise: 9, aimView: 46, aimPush: 10, aimMove: 0.4, move: 0.95 },
   },
   // 重弩：十字弩，4 發、上弦慢，單發傷害與箭速高
   heavyxbow: {
     name: '重弩', base: 'crossbow', cat: 'weapon', value: 3400, stack: 1, rarity: 4,
-    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, recoilH: 0.012, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
   // 雙臂手弩：手弩疊兩組弩臂，2 發
   twinhandxbow: {
     name: '雙臂手弩', base: 'handxbow', cat: 'weapon', value: 1200, stack: 1, rarity: 2,
-    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 36, speed: 75, spread: 0.02, range: 34, mag: 2, rpm: 150, reload: 2.4, bloom: 0, recoilV: 0.45, recoilH: 0.015, noise: 6, aimView: 36, aimPush: 6 },
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 36, speed: 75, spread: 0.02, range: 34, mag: 2, rpm: 150, reload: 2.4, bloom: 0, recoilV: 0.45, noise: 6, aimView: 36, aimPush: 6 },
   },
 };

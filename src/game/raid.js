@@ -47,6 +47,7 @@ const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || src === 'b
 const nextHidden = (grid) => grid?.items.filter(hiddenItem).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null;
 
 const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
+const AIM_KICK_TIME = 0.1; // 每發後座力把準星拉向角色的時間（秒）
 const SHADOW_INTERVAL = 1 / 30;
 // 太陽：相對玩家的位置固定；陰影貼圖範圍 ±SHADOW_HALF 公尺、SHADOW_RES 像素
 const SUN_OFFSET = new THREE.Vector3(18, 27, -12);
@@ -297,6 +298,7 @@ export class Raid {
     this.raycaster = new THREE.Raycaster();
     this.aimPoint = this.player.pos.clone().add(new THREE.Vector3(0, 1, -5)); // 實際瞄準點（含敵人吸附）
     this.rawAim = this.aimPoint.clone(); // 準星指向的地形位置
+    this.aimKicks = [];
     this.camFocus = this.player.pos.clone();
     this.updateCamera(1);
     this.updateVisibility();
@@ -428,6 +430,7 @@ export class Raid {
 
     if (input.wasPressed('Tab') || input.wasPressed('KeyI')) this.toggleInv();
 
+    this.updateAimKick(dt);
     this.computeAim();
     this.player.update(dt, input);
     for (const squad of this.mercenarySquads) squad.update(dt);
@@ -486,19 +489,35 @@ export class Raid {
     if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
   }
 
-  /** 射擊結束後，將後座位移直接加到瞄準游標，留給玩家用滑鼠修正。 */
-  kickAim({ recoilV = 0, recoilH = 0 }) {
+  /** 沿準星和角色在畫面上的連線計算這一發的後座位移。 */
+  kickAim({ recoilV = 0 }) {
+    if (recoilV <= 0) return;
     const p = this.player.pos, a = this.rawAim;
-    const dx = a.x - p.x, dz = a.z - p.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance <= 1e-3 || (!recoilV && !recoilH)) return;
-    const reach = Math.max(Math.min(distance, 1.5), distance - recoilV);
-    const angle = Math.atan2(dx, dz) + rand(-recoilH, recoilH);
-    const x = p.x + Math.sin(angle) * reach, z = p.z + Math.cos(angle) * reach;
-    const lift = this.world.walkHeightAt(x, z, p.y) + 1;
-    _s1.set(x, lift, z).project(this.camera);
+    const distance = Math.hypot(a.x - p.x, a.z - p.z);
+    const pull = Math.min(recoilV, distance - 1.5);
+    if (pull <= 0) return;
+    _s1.copy(a).lerp(_v.set(p.x, p.y + 1, p.z), pull / distance).project(this.camera);
     _s2.copy(a).project(this.camera);
-    this.input.moveAim((_s1.x - _s2.x) * innerWidth / 2, (_s2.y - _s1.y) * innerHeight / 2);
+    this.aimKicks.push({
+      x: (_s1.x - _s2.x) * innerWidth / 2,
+      y: (_s2.y - _s1.y) * innerHeight / 2,
+      remaining: AIM_KICK_TIME,
+    });
+  }
+
+  updateAimKick(dt) {
+    if (!this.aimKicks.length) return;
+    let dx = 0, dy = 0;
+    // 每發各自計時，連射時也能疊加，並保留玩家同時輸入的滑鼠移動。
+    for (let i = this.aimKicks.length - 1; i >= 0; i--) {
+      const kick = this.aimKicks[i];
+      const step = Math.min(dt, kick.remaining);
+      dx += kick.x * step / AIM_KICK_TIME;
+      dy += kick.y * step / AIM_KICK_TIME;
+      kick.remaining -= step;
+      if (kick.remaining <= 0) this.aimKicks.splice(i, 1);
+    }
+    this.input.moveAim(dx, dy);
   }
 
   /** 散佈角換算成準星位置的螢幕像素：子彈在準星距離上可能偏離的最大半徑 */

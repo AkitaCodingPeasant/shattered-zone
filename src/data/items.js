@@ -36,7 +36,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
- *         recoilV 垂直後座力（公尺）：準星往角色方向拉回；recoilH 水平後座力（弧度）：準星隨機往左或右偏，偏移由玩家用滑鼠修正
+ *         recoilV 後座力（公尺）：準星往角色方向拉回，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～5（見 RARITY）
  * 共通：slot（main 主武器 / side 短武器）、ammo（彈藥種類 = 預設彈藥的 id，見 AMMO_GROUPS）、noise（聲音傳播距離，公尺）
  * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
@@ -50,50 +50,50 @@ export const ITEMS = {
   // ---------- 主武器：火器 ----------
   musket: {
     name: '燧發長槍', cat: 'weapon', value: 2400, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 48, mag: 1, rpm: 60, reload: 2.13, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 40, aimView: 44, aimPush: 10 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 48, mag: 1, rpm: 60, reload: 2.13, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
   },
   rifle: {
     name: '拉栓步槍', cat: 'weapon', value: 3200, stack: 1, rarity: 3,
     // 5 發彈匣；每發之間拉栓 cycle 0.5 秒，打空自動換彈（autoReload）
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, recoilH: 0.03, noise: 40, aimView: 46, aimPush: 10 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, noise: 40, aimView: 46, aimPush: 10 },
   },
   blunderbuss: {
     name: '喇叭槍', cat: 'weapon', value: 1800, stack: 1, rarity: 1,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 10, spread: 0.2, range: 14, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 2, recoilH: 0.05, noise: 40, aimView: 32, aimPush: 4 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 10, spread: 0.2, range: 14, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 2, noise: 40, aimView: 32, aimPush: 4 },
   },
   doublebarrel: {
     name: '雙管獵槍', cat: 'weapon', value: 2100, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 15, pellets: 7, spread: 0.12, range: 18, mag: 2, rpm: 200, reload: 1.73, bloom: 0.03, recoilV: 1.4, recoilH: 0.04, noise: 38, aimView: 34, aimPush: 6 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 15, pellets: 7, spread: 0.12, range: 18, mag: 2, rpm: 200, reload: 1.73, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
   },
   // ---------- 主武器：弓弩 ----------
   longbow: {
     name: '長弓', cat: 'weapon', value: 1500, stack: 1, rarity: 2,
-    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, recoilH: 0.01, noise: 8, aimView: 42, aimPush: 9 },
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, noise: 8, aimView: 42, aimPush: 9 },
   },
   crossbow: {
     name: '十字弩', cat: 'weapon', value: 2000, stack: 1, rarity: 2,
     // 8 發彈匣、單發；每發之間要上弦 cycle 0.6 秒
-    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 45, speed: 90, spread: 0.01, range: 50, mag: 8, rpm: 100, cycle: 0.6, reload: 3.0, bloom: 0.004, recoilV: 0.5, recoilH: 0.01, noise: 8, aimView: 42, aimPush: 9 },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 45, speed: 90, spread: 0.01, range: 50, mag: 8, rpm: 100, cycle: 0.6, reload: 3.0, bloom: 0.004, recoilV: 0.5, noise: 8, aimView: 42, aimPush: 9 },
   },
   repeater: {
     name: '連弩', cat: 'weapon', value: 2200, stack: 1, rarity: 3,
     // 18 發彈匣、一次三連發（發與發間隔 burstGap），每串之間扳拉桿上弦 cycle 0.5 秒
-    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 18, speed: 68, spread: 0.04, range: 36, mag: 18, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.5, reload: 3.4, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7 },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 18, speed: 68, spread: 0.04, range: 36, mag: 18, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.5, reload: 3.4, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7 },
   },
   // Boss 遺物：賈許的三連發。上弦更快、第三發穿甲 +1；彈匣小、換彈慢，沒有連發機構槽
   josh_repeater: {
     name: '賈許的連弩', cat: 'weapon', value: 7000, stack: 1, rarity: 5, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
-    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, recoilH: 0.025, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
   },
   // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠、極準（腰射和瞄準一樣準），準心固定是黃銅望遠瞄具（沒有瞄具槽）
   hunter_musket: {
     name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'hunter',
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.0015, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, recoilH: 0.03, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 0.34, reticle: 'scope' },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.0015, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 0.34, reticle: 'scope' },
   },
   // Boss 遺物：焚風的弩。重弩數值，內建探測箭（Q，見 runes.js 的 ENGRAVES.scout，拆不下來）
   leon_crossbow: {
     name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'leon', fixedEngrave: 'scout',
-    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, recoilH: 0.012, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
@@ -113,7 +113,7 @@ export const ITEMS = {
   // ---------- 短武器 ----------
   flintpistol: {
     name: '燧發手槍', cat: 'weapon', value: 900, stack: 1, rarity: 1,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 1.2, bloom: 0.03, recoilV: 1.2, recoilH: 0.035, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 1.2, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   dagger: {
     name: '短刀', cat: 'weapon', value: 500, stack: 1, rarity: 1,
@@ -124,7 +124,7 @@ export const ITEMS = {
   },
   handxbow: {
     name: '手弩', cat: 'weapon', value: 800, stack: 1, rarity: 1,
-    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 40, speed: 75, spread: 0.02, range: 34, mag: 1, rpm: 60, reload: 1.5, bloom: 0, recoilV: 0.4, recoilH: 0.015, noise: 6, aimView: 36, aimPush: 6 },
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 40, speed: 75, spread: 0.02, range: 34, mag: 1, rpm: 60, reload: 1.5, bloom: 0, recoilV: 0.4, noise: 6, aimView: 36, aimPush: 6 },
   },
 
   // ---------- 彈藥 ----------
@@ -423,7 +423,7 @@ export const modCount = (it) => (it && it.mods ? Object.values(it.mods).filter(B
 // 修正 key → 武器欄位（一個 key 可能同時改多個欄位，例如傷害也改弓的最小／最大傷害）
 const FIELDS = {
   damage: ['damage', 'dmgMin', 'dmgMax'], dmgMax: ['dmgMax'], spread: ['spread', 'spreadMin', 'spreadMax'],
-  range: ['range'], reload: ['reload'], rpm: ['rpm'], recoil: ['recoilV', 'recoilH'], recoilV: ['recoilV'],
+  range: ['range'], reload: ['reload'], rpm: ['rpm'], recoil: ['recoilV'], recoilV: ['recoilV'],
   bloom: ['bloom'], noise: ['noise'], draw: ['draw'], speed: ['speed', 'speedMin', 'speedMax'],
   pellets: ['pellets'], cycle: ['cycle'], burst: ['burst'], backstab: ['backstab'], move: ['move'], mag: ['mag'],
   aimView: ['aimView'], aimPush: ['aimPush'], aimTime: ['aimTime'], aimMove: ['aimMove'], aimCone: ['aimCone'], hipSpread: ['hipSpread'],
