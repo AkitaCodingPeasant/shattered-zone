@@ -3,6 +3,7 @@ import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { ARMOR } from '../data/armor.js';
+import { BLADE_PARRY } from '../data/bladeParry.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 
@@ -663,6 +664,14 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _qId = new THREE.Quaternion();
+
+/** 刀返起手後經過的時間。contact 是彈開飛行物的時刻，以起手為零點。 */
+export function bladeParryPose(time, contact = null) {
+  const { duration, window } = BLADE_PARRY;
+  if (time >= duration) return null;
+  if (contact != null && time >= contact) return { sweep: (time - contact) / (duration - contact) };
+  return { guard: Math.min(time / (window / 4), 1, (duration - time) / (duration - window)) };
+}
 
 /**
  * 擺姿勢。state：

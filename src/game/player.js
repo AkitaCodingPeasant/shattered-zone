@@ -6,7 +6,7 @@ import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
@@ -719,7 +719,6 @@ export class Player {
       : w?.meleePose();
     const attackMotion = meleeMotion(melee);
     const parry = this.parry;
-    const parryTime = parry && this.raid.elapsed - parry.start;
     this.recoilAnim *= Math.exp(-14 * dt);
     if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }
     const st = {
@@ -733,10 +732,8 @@ export class Player {
       draw: w && w.kind === 'bow' ? w.drawK : 0,
       melee,
       attackMotion,
-      parry: parry && (parry.contact == null
-        ? { guard: Math.min(parryTime / (BLADE_PARRY.window / 4), 1,
-          (BLADE_PARRY.duration - parryTime) / (BLADE_PARRY.duration - BLADE_PARRY.window)) }
-        : { sweep: (this.raid.elapsed - parry.contact) / (parry.start + BLADE_PARRY.duration - parry.contact) }),
+      parry: parry && bladeParryPose(this.raid.elapsed - parry.start,
+        parry.contact == null ? null : parry.contact - parry.start),
       heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,

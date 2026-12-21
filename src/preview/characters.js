@@ -3,10 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { ITEMS, makeItem, WEAPON_IDS } from '../data/items.js';
 import { ARMOR } from '../data/armor.js';
+import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
-import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps } from '../game/chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
@@ -44,12 +45,12 @@ const FACTION_LIST = [
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
 const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
+const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
 let meleeWeaponIds = [];
-let meleeTime = 0;
+let actionTime = 0;
 
 // ---------- 場景（燈光與遊戲相同） ----------
 const view = $('view');
@@ -336,12 +337,19 @@ function showsIronFist() {
   return ui.mode === 'boss' && ui.bossLineup === 'comparison';
 }
 
+const canPreviewParry = (a) => !a.old && !a.boss && a.weapon?.def.bladeParry;
+
 /** 依動作與武器算出這一幀的姿勢狀態 */
 function stateFor(a, t, dt) {
   const def = a.weaponId ? a.weapon.def : null;
   const kind = def ? def.kind : null;
   const st = { time: t, moving: 0, aimK: 0 };
   const act = ui.action;
+  if (act === 'parry' && canPreviewParry(a)) {
+    // 在有效時間內模擬一次成功彈開，讓架刀和甩刀都能定格檢查。
+    const phase = (ui.fixedTime ?? actionTime) % BLADE_PARRY.cooldown;
+    st.parry = bladeParryPose(phase, BLADE_PARRY.window * 0.75);
+  }
   if (act === 'searchCrate' || act === 'searchBody') st.search = act === 'searchBody' ? 'body' : 'crate';
   if (act === 'walk' || act === 'run') st.moving = 1;
   if (act === 'run') st.running = true;
@@ -460,7 +468,7 @@ function syncMeleeControls() {
   $('melee-actions').hidden = !individual.length;
   select.replaceChildren(new Option('完整播放', ''), ...individual);
   if (individual.some((option) => option.value === previous)) select.value = previous;
-  meleeTime = 0;
+  actionTime = 0;
 }
 function showLayout() {
   buildLayout();
@@ -477,7 +485,7 @@ $('boss-lineup').onchange = (e) => {
   showLayout();
 };
 buttons($('actions'), ACTIONS, 'action', syncMeleeControls);
-$('melee-step').onchange = () => { meleeTime = 0; };
+$('melee-step').onchange = () => { actionTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
@@ -517,18 +525,18 @@ function frame(now) {
   last = now;
   time += dt;
   if (ui.fixedTime != null) time = ui.fixedTime;
-  else meleeTime += dt;
+  else actionTime += dt;
   if (ui.spin) { ui.yaw = ((ui.yaw + dt * 40 + 180) % 360) - 180; $('yaw').value = ui.yaw; }
   const yaw = (ui.yaw * Math.PI) / 180;
   const [selectedWeapon, selectedStep] = $('melee-step').value.split(':');
   const attacks = new Map();
   for (const id of meleeWeaponIds) {
     if (!selectedWeapon || id === selectedWeapon) {
-      attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1));
+      attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1));
     }
   }
   const ironMotion = ui.action === 'attack' && showsIronFist() && (!selectedWeapon || selectedWeapon === 'ironFist')
-    ? ironFistMotionAt(ui.fixedTime ?? meleeTime, selectedWeapon ? +selectedStep : -1)
+    ? ironFistMotionAt(ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1)
     : null;
   for (const a of actors) {
     const t = ui.fixedTime ?? (time + a.t0);
@@ -541,7 +549,7 @@ function frame(now) {
     if (a.boss === 'ironFist') {
       if (ui.action === 'heal') {
         st.heal = null;
-        st.attackMotion = ironFistStunMotionAt((ui.fixedTime ?? meleeTime) % (IRON_FIST_STUN_DURATION + 0.55));
+        st.attackMotion = ironFistStunMotionAt((ui.fixedTime ?? actionTime) % (IRON_FIST_STUN_DURATION + 0.55));
       } else st.attackMotion = ironMotion;
     }
     const moveSpeed = st.moving * (st.running ? 4.4 : 3);
@@ -569,7 +577,8 @@ function frame(now) {
   controls.update();
   renderer.render(scene, camera);
   const actionLabel = showsIronFist() && ui.action === 'heal' ? '治療／鐵拳暈眩' : ACTIONS[ui.action];
-  $('hint').textContent = `${MODES[ui.mode]} · ${actionLabel} · 角色 ${actors.length}`;
+  const parryHint = ui.action === 'parry' && !actors.some(canPreviewParry) ? ' · 請切到武器排列，或選用長劍、大劍、軍刀' : '';
+  $('hint').textContent = `${MODES[ui.mode]} · ${actionLabel} · 角色 ${actors.length}${parryHint}`;
   requestAnimationFrame(frame);
 }
 
