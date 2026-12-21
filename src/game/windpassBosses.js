@@ -3,7 +3,7 @@ import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_WEAKENED_WINDUP,
+  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
@@ -437,7 +437,7 @@ export class FlameSquadMember extends Enemy {
         super.enterCombat();
       } else if (!returning) {
         this.updateGuardPoint(sightings);
-        if (!this.guardPoint && !this.inRange(this.pos, this.t.returnDistance)) this.returnToLeader();
+        if (!this.guardPoint && !this.inRange(this.pos, this.t.returnDistance + FLAME_RETURN_BUFFER)) this.returnToLeader();
       }
     }
     this.target = this.pursuitTarget;
