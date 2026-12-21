@@ -7,7 +7,7 @@ import {
   MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
 import { pick, randInt, shuffle } from '../core/util.js';
-import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { Enemy, ENEMY_TYPES, STANDARD_ENEMY_MOVEMENT } from './enemy.js';
 import { factionOf, sameCombatSide } from './factions.js';
 import { SKILLS, Skill } from './skills.js';
 
@@ -50,7 +50,7 @@ class Mercenary extends Enemy {
     const original = ENEMY_TYPES[type];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
     super(raid, type, pos, 'mercenary', {
-      ...base, hp: original.hp,
+      ...base, ...STANDARD_ENEMY_MOVEMENT, hp: original.hp,
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });

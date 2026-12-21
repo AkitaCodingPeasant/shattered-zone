@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MOD_ITEM_IDS, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
@@ -36,6 +37,9 @@ const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const FLEE_DIST = 14;       // 逃跑時一次往外跑多遠
 const FLEE_CALM = 3;        // 看不到威脅多久後停止逃跑
 const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
+
+// 一般敵人與傭兵使用玩家的基礎速度。Boss 與特殊遭遇的自訂配置仍可指定速度。
+export const STANDARD_ENEMY_MOVEMENT = { speed: PLAYER.speed, run: PLAYER.sprint };
 
 export const ENEMY_TYPES = {
   bandit: {
@@ -118,7 +122,7 @@ function rollArmor(typeId, faction) {
 }
 
 export class Enemy {
-  constructor(raid, typeId, pos, faction = 'raider', profile = ENEMY_TYPES[typeId]) {
+  constructor(raid, typeId, pos, faction = 'raider', profile = { ...ENEMY_TYPES[typeId], ...STANDARD_ENEMY_MOVEMENT }) {
     this.raid = raid;
     this.typeId = typeId;
     this.t = profile;
