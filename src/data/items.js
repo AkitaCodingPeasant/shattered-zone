@@ -36,7 +36,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
- *         recoilV 後座力（公尺）：準星往角色方向拉回，偏移由玩家用滑鼠修正
+ *         recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～5（見 RARITY）
  * 共通：slot（main 主武器 / side 短武器）、ammo（彈藥種類 = 預設彈藥的 id，見 AMMO_GROUPS）、noise（聲音傳播距離，公尺）
  * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
