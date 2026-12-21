@@ -3,7 +3,7 @@ import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MOD_ITEM_IDS, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
-import { LOOT_AWARENESS, SCAVENGER_WEAPON } from '../data/enemyField.js';
+import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
@@ -145,6 +145,7 @@ export class Enemy {
     this.radius = 0.45;
     this.dead = false;
     this.state = 'patrol';
+    this.followingSummoner = false;
     this.path = [];
     this.repathT = 0;
     this.idleT = rand(0.5, 3);
@@ -367,6 +368,10 @@ export class Enemy {
       this.scan();
     }
     const tg = this.target;
+    if (this.followingSummoner && (this.sees || (this.state !== 'patrol' && this.state !== 'search'))) {
+      this.followingSummoner = false;
+      this.path = [];
+    }
 
     // 位移技能進行中：只移動，不做其他事
     if (this.skill) {
@@ -622,7 +627,10 @@ export class Enemy {
 
   followSummoner(dt) {
     const from = this.summoner.pos;
-    if (this.pos.distanceTo(from) > this.radius + this.summoner.radius + 1) this.chase(dt, from, this.t.run);
+    const stop = this.radius + this.summoner.radius + SUMMON_FOLLOW_GAP;
+    const distance = this.pos.distanceTo(from);
+    this.followingSummoner = distance > stop + (this.followingSummoner ? 0 : SUMMON_FOLLOW_BUFFER);
+    if (this.followingSummoner) this.chase(dt, from, this.t.run);
     else this.path = [];
   }
 

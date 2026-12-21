@@ -9,3 +9,7 @@ export const LOOT_AWARENESS = 0.4;
 
 /** 實際飛過的彈道離敵人多近會觸發警戒（公尺）。 */
 export const NEAR_SHOT_RANGE = 2;
+
+/** 召喚 Boss 停下時的額外間距，以及重新追趕所需的額外距離（公尺）。 */
+export const SUMMON_FOLLOW_GAP = 1;
+export const SUMMON_FOLLOW_BUFFER = 2;
