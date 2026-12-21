@@ -215,7 +215,7 @@ for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'a
 // ---------- Demo 召喚護符 ----------
 export const DEMO_SUMMON_IDS = Object.keys(SUMMON_RUNES);
 for (const id of DEMO_SUMMON_IDS) {
-  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rune: id, demoOnly: true, noShop: true };
+  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rarity: 5, rune: id, demoOnly: true, noShop: true };
 }
 
 // ---------- 尺寸 ----------
