@@ -73,6 +73,7 @@ mesh.visible = revealed || seen
 - **殘影**：`e.seenAt` 記錄最後一次看到的時間，秒數是玩家整套盔甲 `afterimage` 的總和。
 - **探測區**：`game/scout.js` 的 `ScoutField`（`raid.scout`）。作用在區域上，所以走進來就顯示、走出去就不顯示。
 - 新增顯形效果時：在 `sensed` 加條件，不要另開顯示路徑。
+- 每幀的 CPU 可見度檢查、相機與 `Vision.update()` 共用一份玩家視野資料。同一輪中，角色輪廓取樣與樓板遮擋都需要包圍盒時，只量一次。下一輪會依最新模型姿勢重新量測。
 
 屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切、一直完整顯示。
 

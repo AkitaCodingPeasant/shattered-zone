@@ -106,6 +106,7 @@ const _aimHigh = new THREE.Vector3();
 const _aimHit = new THREE.Vector3();
 const _aimBest = new THREE.Vector3();
 const _seenBounds = new THREE.Box3();
+const measureSeenBounds = (enemy) => enemy.clip.modelBounds(_seenBounds);
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
 const RANGED_HIT_RADIUS = 0.5;
@@ -305,9 +306,10 @@ export class Raid {
     this.rawAim = this.aimPoint.clone(); // 準星指向的地形位置
     this.aimKicks = [];
     this.camFocus = this.player.pos.clone();
-    this.updateCamera(1);
-    this.updateVisibility();
-    this.vision.update(this.player.pos, 1 / 60, this.player.sight);
+    const sight = this.player.sight;
+    this.updateCamera(1, sight.push);
+    this.updateVisibility(sight);
+    this.vision.update(this.player.pos, 1 / 60, sight);
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
     this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash) : null;
 
@@ -456,9 +458,10 @@ export class Raid {
     this.updateWaves(dt);
     this.effects.update(dt);
     this.soundCues.update(dt, this.player.pos);
-    this.updateVisibility();
-    this.updateCamera(dt);
-    this.vision.update(this.player.pos, dt, this.player.sight);
+    const sight = this.player.sight;
+    this.updateVisibility(sight);
+    this.updateCamera(dt, sight.push);
+    this.vision.update(this.player.pos, dt, sight);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
   }
@@ -540,14 +543,13 @@ export class Raid {
     return Math.hypot(((_s1.x - _s2.x) * innerWidth) / 2, ((_s1.y - _s2.y) * innerHeight) / 2);
   }
 
-  updateCamera(dt) {
+  updateCamera(dt, push = this.player.sight.push) {
     const p = this.player.pos;
     // 鏡頭跟隨準星指向的地形，開火震動在下方另行疊加。
     const off = _v.copy(this.rawAim).sub(p);
     off.y = 0;  // 加回 p 之後，鏡頭高度跟著角色所在的地面
     // 瞄準時鏡頭往準星方向推遠（距離依武器與瞄具），看得到更遠的地方
     const k = this.player.alive ? this.player.aimK : 0;
-    const push = this.player.sight.push;
     off.multiplyScalar(CAMERA.lookAhead + (AIM_LOOK - CAMERA.lookAhead) * k);
     const maxOff = CAMERA.maxLookAhead + Math.max(0, push - CAMERA.maxLookAhead) * k;
     if (off.length() > maxOff) off.setLength(maxOff);
@@ -575,9 +577,18 @@ export class Raid {
    * 身體只露出一部分時整隻都算「看得到」（血條、提示照常顯示），
    * 身體本身由可視圖裁切，只畫出視野內的部分（見 makeVisClip）。
    */
-  updateVisibility() {
+  updateVisibility(sight = this.player.sight) {
     const p = this.player, w = this.world;
     const afterimage = armorAfterimage(p.armor); // 殘影：看不到之後繼續顯示幾秒（焚風的披風、面具）
+    // 同一角色的可見度與樓板遮擋檢查共用包圍盒，只有走到需要尺寸的分支才量。
+    let measuredEnemy;
+    const boundsFor = (enemy) => {
+      if (measuredEnemy !== enemy) {
+        measureSeenBounds(enemy);
+        measuredEnemy = enemy;
+      }
+      return _seenBounds;
+    };
     w.updatePlatformCutaway(p.pos);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
@@ -585,7 +596,7 @@ export class Raid {
       e.clip.setFootHeight(footY, !e.dead && !!deck);
       if (e.dead) {
         // 屍體：玩家看到（哪怕只露出一部分）之後就一直完整顯示；還沒發現、在陰影裡的不顯示
-        if (!e.corpseFound && (!p.alive || this.partlySeen(e, footY))) {
+        if (!e.corpseFound && (!p.alive || this.partlySeen(e, footY, sight, boundsFor))) {
           e.corpseFound = true;
           e.clip.set(false);
         }
@@ -593,14 +604,14 @@ export class Raid {
         continue;
       }
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-      const seen = this.partlySeen(e, footY);
+      const seen = this.partlySeen(e, footY, sight, boundsFor);
       if (seen) e.seenAt = this.elapsed;
       // 感知到但看不到的敵人（探測箭的探測區內、殘影時間內）：整隻顯示並描紅光
       const sensed = p.alive && (this.scout.covers(e.pos) ||
         (afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
       // 玩家死亡後、探知範圍內、感知到：整隻顯示，不裁切
       const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR) || sensed) &&
-        !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY));
+        !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
       e.clip.set(!revealed);
       e.clip.xray(revealed && sensed && !seen);
       e.mesh.visible = revealed || seen;
@@ -608,11 +619,11 @@ export class Raid {
   }
 
   /** 只有整個模型的水平範圍都被遮住才隱藏角色，其餘交給著色器沿橋面視野邊界裁切。 */
-  deckHidesEnemy(from, enemy, deckY) {
+  deckHidesEnemy(from, enemy, deckY, boundsFor = measureSeenBounds) {
     const w = this.world;
     const y = deckY + surfaceSightLift(from.y, deckY) - 1;
     if (!w.floorBlocks(from, { x: enemy.pos.x, y, z: enemy.pos.z })) return false;
-    const { min, max } = enemy.clip.modelBounds(_seenBounds);
+    const { min, max } = boundsFor(enemy);
     for (const x of [min.x, max.x]) {
       for (const z of [min.z, max.z]) {
         if (!w.floorBlocks(from, { x, y, z })) return false;
@@ -622,8 +633,8 @@ export class Raid {
   }
 
   /** 只檢查腳下平面的能見度，整個模型由相同的地面視野邊界裁切。 */
-  partlySeen(e, footY) {
-    const p = this.player, s = p.sight, w = this.world;
+  partlySeen(e, footY, s = this.player.sight, boundsFor = measureSeenBounds) {
+    const p = this.player, w = this.world;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const d = Math.hypot(dx, dz);
     const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
@@ -640,7 +651,7 @@ export class Raid {
       if (seen(e.pos.x + nx * o, e.pos.z + nz * o)) return true;
     }
     // 模型前後伸出的武器或肢體也可能先越過陰影邊界。
-    const { min, max } = e.clip.modelBounds(_seenBounds);
+    const { min, max } = boundsFor(e);
     for (const x of [min.x, e.pos.x, max.x]) {
       for (const z of [min.z, e.pos.z, max.z]) {
         if (seen(x, z)) return true;
@@ -749,10 +760,17 @@ export class Raid {
   warnNearbyOfShot(shooter, from, origin, dx, dz, slope, distance, hit = null) {
     if (distance <= 0) return;
     const lenSq = 1 + slope * slope;
+    const endX = dx * distance, endY = slope * distance, endZ = dz * distance;
+    const minX = Math.min(0, endX) - NEAR_SHOT_RANGE, maxX = Math.max(0, endX) + NEAR_SHOT_RANGE;
+    const minY = Math.min(0, endY) - NEAR_SHOT_RANGE, maxY = Math.max(0, endY) + NEAR_SHOT_RANGE;
+    const minZ = Math.min(0, endZ) - NEAR_SHOT_RANGE, maxZ = Math.max(0, endZ) + NEAR_SHOT_RANGE;
     for (const e of this.enemies) {
-      if (e === hit || e === shooter || !e.canReactToShot || sameCombatSide(shooter, e) || shooter.canHit?.(e) === false) continue;
+      if (e === hit || e === shooter) continue;
       const { x, y, z } = e.pos;
       const ox = x - origin.x, oy = y + 1 - origin.y, oz = z - origin.z;
+      // 先以來彈線段外擴的盒子排除遠處角色，再算精確距離與遮擋。
+      if (ox < minX || ox > maxX || oy < minY || oy > maxY || oz < minZ || oz > maxZ) continue;
+      if (!e.canReactToShot || sameCombatSide(shooter, e) || shooter.canHit?.(e) === false) continue;
       const along = Math.max(0, Math.min(distance, (ox * dx + oy * slope + oz * dz) / lenSq));
       if ((ox - dx * along) ** 2 + (oy - slope * along) ** 2 + (oz - dz * along) ** 2 > NEAR_SHOT_RANGE ** 2) continue;
       const atX = origin.x + dx * along, atY = origin.y + slope * along, atZ = origin.z + dz * along;
