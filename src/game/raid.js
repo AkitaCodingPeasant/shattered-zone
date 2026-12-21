@@ -15,6 +15,7 @@ import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/uti
 import { World } from './world.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { setIronHelmetVisible } from './bossModels.js';
@@ -284,6 +285,7 @@ export class Raid {
     }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
+    this.summons = new BossSummons(this, BOSS_TYPES);
 
     this.effects = new Effects(scene);
     this.soundCues = new SoundCues(scene);
@@ -416,6 +418,7 @@ export class Raid {
     if (this.ended) return;
     const input = this.input;
     this.elapsed += dt;
+    this.summons.update();
 
     if (this.deathT != null) {
       this.deathT -= dt;
@@ -471,7 +474,7 @@ export class Raid {
     const ray = this.raycaster.ray;
     let best = null, bestDistance = CRIT_RADIUS ** 2;
     for (const e of this.enemies) {
-      if (e.dead || !e.mesh.visible) continue;
+      if (e.dead || !e.mesh.visible || sameCombatSide(p, e)) continue;
       const { x, y, z } = e.mesh.position;
       _aimLow.set(x, y + 0.5, z);
       _aimHigh.set(x, y + 1.55 * e.mesh.scale.y, z);
@@ -1122,9 +1125,16 @@ export class Raid {
     this.brandMat = shared(new THREE.MeshBasicMaterial({ color: BRAND_COLOR, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
   }
 
-  /** 自身型符文：探知、癒合 */
+  /** 自身型符文。失敗時回傳原因，呼叫端不扣魔力。 */
   castSelfRune(owner, def) {
-    if (def === RUNES.reveal) {
+    if (def.bossSummon) {
+      const why = this.summons.cast(owner, def);
+      if (why) return why;
+      this.effects.impact(owner.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0x8bd7ff);
+      playTone(520, 0.25, 0.08, 'sine');
+      playTone(780, 0.35, 0.05, 'sine');
+      this.ui.message(`${def.name}成功`, '#9fd9ff');
+    } else if (def === RUNES.reveal) {
       this.revealT = def.dur;
       this.revealR = def.radius;
       this.effects.shockwave(owner.pos, def.radius * 0.35);
@@ -1136,13 +1146,14 @@ export class Raid {
       playTone(1050, 0.3, 0.05, 'sine');
     }
     this.ui.invDirty = true;
+    return null;
   }
 
   /** 鎖定型符文：滑鼠附近、看得到、在施放距離內最近的敵人 */
   runeTargetAt(x, z, from, def) {
     let best = null, bd = def.pick;
     for (const e of this.enemies) {
-      if (e.dead || !e.mesh.visible) continue;
+      if (e.dead || !e.mesh.visible || sameCombatSide(this.player, e)) continue;
       if (Math.hypot(e.pos.x - from.x, e.pos.z - from.z) > def.range) continue;
       const d = Math.hypot(e.pos.x - x, e.pos.z - z);
       if (d < bd) { bd = d; best = e; }
@@ -1509,6 +1520,7 @@ export class Raid {
   onEnemyKilled(e, killer = null, attackFrom = killer?.pos) {
     if (e.dead) return;
     e.die();
+    if (e.summoner) return;
     if (attackFrom && killer && !sameCombatSide(e, killer)) {
       for (const ally of this.enemies) {
         if (!ally.alive || !sameCombatSide(e, ally) || ally.pos.distanceTo(e.pos) >= ALLY_RANGE) continue;
@@ -1521,7 +1533,7 @@ export class Raid {
       this.kills++;
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
     }
-    if (e === this.boss) this.bossDefeatedByPlayer = byPlayer;
+    if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
     const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
@@ -2166,8 +2178,12 @@ export class Raid {
     this.sun.shadow.dispose();
     for (const wv of this.waves) wv.mesh.material.dispose();
     for (const k of ['waveGeo', 'wallGeo', 'wallMat', 'wallCapGeo', 'wallCapMat', 'brandGeo', 'brandMat']) this[k].dispose();
+    this.disposeModel(this.scene);
+  }
+
+  disposeModel(root) {
     // 標記為 shared 的幾何、材質、貼圖會跨戰局共用，不釋放
-    this.scene.traverse((o) => {
+    root.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
       if (o.material) {

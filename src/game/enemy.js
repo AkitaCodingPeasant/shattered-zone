@@ -260,6 +260,7 @@ export class Enemy {
   /** 會不會攻擊 o：記仇的對象，或陣營表（加上兵種的 attacks）上會主動攻擊的對象 */
   hostileTo(o) {
     if (!o || o === this || !o.alive) return false;
+    if (this.summoner) return this.canHit(o);
     if (this.grudge.has(o)) return true;
     const of = this.relationKey(o);
     return !sameCombatSide(this, o) && !!(this.f.attacks[of] || this.t.attacks?.[of]);
@@ -272,7 +273,7 @@ export class Enemy {
   }
 
   /** 查陣營表用的鍵：玩家本身算傭兵陣營，但在 attacks／wary 裡另外用 'player' 查 */
-  relationKey(o) { return o === this.raid.player ? 'player' : factionOf(o); }
+  relationKey(o) { return o === this.raid.player || o.summoner === this.raid.player ? 'player' : factionOf(o); }
 
   /** 拾荒者會躲 o：o 會攻擊或戒備自己（玩家一律算） */
   fears(o) {
@@ -405,7 +406,8 @@ export class Enemy {
     }
     switch (this.state) {
       case 'patrol':
-        this.doPatrol(dt);
+        if (this.summoner && !this.leader && !this.sees) this.followSummoner(dt);
+        else this.doPatrol(dt);
         if (this.sees) {
           const d = this.pos.distanceTo(tg.pos);
           this.state = 'alert';
@@ -456,7 +458,10 @@ export class Enemy {
         this.doCombat(dt);
         break;
       case 'search':
-        this.doSearch(dt);
+        if (this.summoner && !this.leader && !this.sees) {
+          this.state = 'patrol';
+          this.followSummoner(dt);
+        } else this.doSearch(dt);
         if (this.sees) {
           this.state = 'alert';
           this.alertT = 0.25 * (this.t.reactionMul ?? 1);
@@ -613,6 +618,12 @@ export class Enemy {
     } else {
       this.yaw += Math.sin(this.raid.elapsed * 0.8 + this.home.x) * dt * 0.6;
     }
+  }
+
+  followSummoner(dt) {
+    const from = this.summoner.pos;
+    if (this.pos.distanceTo(from) > this.radius + this.summoner.radius + 1) this.chase(dt, from, this.t.run);
+    else this.path = [];
   }
 
   doCombat(dt) {
@@ -853,7 +864,7 @@ export class Enemy {
     }
     const ind = this.state === 'combat' ? 'combat'
       : this.state === 'alert' || this.state === 'cover' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
-    this.indicator.userData.set(ind);
+    this.indicator.userData.set(this.summoner ? null : ind);
     updateStatusMark(this.statusMark, this.status);
 
     this.poseBody(dt, pose, attackMotion, !!(stepX || stepZ));

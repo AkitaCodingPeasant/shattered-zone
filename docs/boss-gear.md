@@ -61,6 +61,14 @@
 - 效果：`game/scout.js` 的 `ScoutField` 管理飛行中的箭和探測區，`covers(pos)` 只看水平距離。顯示規則見 [vision.md](vision.md)。
 - 說明文字：`describeItem`（物品格詳情）、`modPanel.js`（改裝面板）會自動讀 `fixedEngraveOf` 顯示。
 
+## Demo 召喚護符
+
+倉庫的「Demo：補齊軍械庫」會發放賈許、鐵拳、杭特和焚風小隊的召喚護符。把護符裝進符文手環後，按對應的 Z／X／C 施放，消耗 50 魔力。焚風護符會召出里昂、兩名刀手和兩名斧手。
+
+召喚盟友會主動攻擊敵人，最多在場 30 秒，遭擊殺會消失且沒有掉落。不同款的召喚可以並存，同款召喚仍在場時無法再次施放。護符能重複使用，商人和掉落表都不提供。
+
+召喚護符的數值在 `data/runes.js` 的 `SUMMON_RUNES`，發放清單由 `data/items.js` 的 `DEMO_SUMMON_IDS` 提供。`game/bossSummons.js` 沿用各 Boss 的戰鬥行為，管理召喚位置、隊伍與在場時間。
+
 ## 新增一件 Boss 遺物的清單
 
 1. 數值：武器加在 `items.js`（`boss`、`rarity: 5`，必要時加 `base`），盔甲加在 `armor.js`（`boss`、`rarity`、`look`）。

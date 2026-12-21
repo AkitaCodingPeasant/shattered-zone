@@ -126,8 +126,9 @@ export class RuneBracelet {
   castSelf(i) {
     const why = this.blocker(i);
     if (why) return why;
-    const def = this.pay(i);
-    this.raid.castSelfRune(this.owner, def);
+    const fail = this.raid.castSelfRune(this.owner, this.defOf(i));
+    if (fail) return fail;
+    this.pay(i);
     return null;
   }
 

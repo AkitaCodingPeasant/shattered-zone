@@ -170,8 +170,8 @@ export class RaidUI {
     const rb = p.runes;
     el.manaBar.style.width = `${(rb.mana / rb.maxMana) * 100}%`;
     el.manaText.textContent = Math.floor(rb.mana);
-    // 持續中的效果剩餘秒數（探知、癒合、連舞）顯示在對應的格子上
-    const buffLeft = (def) => (def === RUNES.reveal ? r.revealT
+    // 持續中的效果剩餘秒數顯示在對應的格子上
+    const buffLeft = (def) => (def.bossSummon ? r.summons.remaining(def.bossSummon) : def === RUNES.reveal ? r.revealT
       : def === RUNES.mend && p.mend ? p.mend.left / p.mend.rate : 0);
     const slots = rb.slots.map((it, i) => {
       const def = rb.defOf(i);

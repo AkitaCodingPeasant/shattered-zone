@@ -1,5 +1,5 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
-import { ITEMS, makeItem, itemValue, packOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ITEMS, makeItem, itemValue, packOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, SELL_OFF } from '../data/traders.js';
 import { QUEST, objNeed } from '../data/quests.js';
@@ -142,7 +142,7 @@ export class StashScreen {
       if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
       else if (!$('stash').classList.contains('hidden')) $('skill-pop').classList.add('hidden');
     });
-    // Demo：補齊所有武器、符文、刻印、配件、盔甲、背包與彈藥（免費），再給 RESTOCK_MONEY 元
+    // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c;
       const all = this.allItems(c);
@@ -151,6 +151,7 @@ export class StashScreen {
       const put = (it) => stash.addGrow(it, 9999) === 0;
       for (const id of WEAPON_IDS) if (!owned.has(id) && put(makeItem(id))) added++;
       for (const id of [...RUNE_ITEM_IDS, ...ENGRAVE_ITEM_IDS, ...MOD_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
+      for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
       for (const id of AMMO_IDS) {
         const need = RESTOCK_AMMO - stash.count(id);
         if (need > 0) put(makeItem(id, need));
@@ -359,7 +360,7 @@ export class StashScreen {
     }
     const from = this.list(c, src);
     const a = from && from.get(idx);
-    if (dst === 'shop') return a && this.trader && canSell(a) ? 'slot' : false; // 賣給商人（任務物品不收）
+    if (dst === 'shop') return a && this.trader && canSell(a) ? 'slot' : false;
     const t = this.dropTarget(c, src, idx, dst, didx, opts);
     return canMoveItem(t.from, idx, t.to, t.ti, t.o);
   }
@@ -382,7 +383,7 @@ export class StashScreen {
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
-    if (!canSell(it)) { this.flash('任務物品不能賣'); return; }
+    if (!canSell(it)) { this.flash('這件物品無法出售'); return; }
     const v = sellValue(this.tab, it);
     c.save.money += v;
     if (l.grid) l.grid.remove(it); else l.set(idx, null);

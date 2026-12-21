@@ -51,8 +51,8 @@ export function homeTrader(id) {
   return 'grocer'; // 盔甲、背包、醫療、雜物
 }
 
-/** 能不能賣給商人（任務物品不行；背包裡有任務物品也不行） */
-export const canSell = (it) => !ITEMS[it.id].quest && !(it.contents || []).some((c) => !canSell(c));
+/** 任務物品與 Demo 護符不能賣，裝有這些物品的背包亦同。 */
+export const canSell = (it) => !ITEMS[it.id].quest && !ITEMS[it.id].demoOnly && !(it.contents || []).some((c) => !canSell(c));
 
 /** 商人 traderId 收購 id 的倍率 */
 export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF);

@@ -1,6 +1,6 @@
 import { randInt } from '../core/util.js';
 
-import { RUNES, ENGRAVES } from './runes.js';
+import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
@@ -212,6 +212,12 @@ for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, c
 // ---------- 盔甲（依 armor.js）----------
 for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss, rarity: a.rarity, noShop: a.noShop };
 
+// ---------- Demo 召喚護符 ----------
+export const DEMO_SUMMON_IDS = Object.keys(SUMMON_RUNES);
+for (const id of DEMO_SUMMON_IDS) {
+  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rune: id, demoOnly: true, noShop: true };
+}
+
 // ---------- 尺寸 ----------
 for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
 /** 物品實例目前佔的格數 [寬, 高]（r = 轉 90°） */
@@ -262,7 +268,7 @@ export function shotDef(def, ammoId) {
   return d;
 }
 
-export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune);
+export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && !ITEMS[id].demoOnly);
 export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engrave);
 /** 物品對應的符文定義（不是符文銀片回傳 null） */
 export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);

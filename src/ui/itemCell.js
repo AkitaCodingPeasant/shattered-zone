@@ -60,6 +60,7 @@ export function describeItem(item) {
     meta = `魔力 ${rune.mana}`;
     lines.push(rune.desc, `魔力 ${rune.mana}${rune.cd ? `｜冷卻 ${rune.cd}s` : ''}`);
     if (d.engrave) lines.push(`刻印槽，可刻在：${modFitsText(item.id)}（Q 施放）`);
+    if (rune.bossSummon) lines.push('裝在符文手環上，以 Z／X／C 施放。由 Demo 軍械庫發放，可重複使用。');
   } else if (slot) {
     meta = MOD_SLOTS[slot];
     lines.push(...modEffects(item.id).map((e) => `${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}`), `${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`);
@@ -95,7 +96,8 @@ export function describeItem(item) {
   if (d.quest) lines.push('任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const [sw, sh] = itemSize(item, false);
   lines.push(`佔 ${sw}×${sh} 格`);
-  const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot] : CAT_NAME[d.cat];
+  const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot]
+    : rune?.bossSummon ? '召喚護符' : CAT_NAME[d.cat];
   const relic = d.boss ? `Boss 遺物：${BOSS_NAMES[d.boss]}` : '';
   return { d, w, meta, lines, kind: rarityPrefix(d) + kind, relic };
 }

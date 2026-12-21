@@ -7,7 +7,7 @@
  *   blink  瞬移落點（閃現）：同上
  *   point  地面落點（回聲、石壁）：按鍵瞄準、左鍵確認，立即生效
  *   target 鎖定敵人（烙印）：按鍵瞄準，滑鼠移到看得到的敵人上，左鍵確認
- *   self   自身（探知、癒合）：按下直接施放
+ *   self   自身（探知、癒合、召喚護符）：按下直接施放
  *   charge 直線衝撞（蠻牛衝撞）：按鍵瞄準方向、左鍵確認，蓄力後衝出，途中朝滑鼠微調方向
  *
  * quake 震地擊：往滑鼠方向起跳，在 range 內落在滑鼠位置，超過就落在 range 處。
@@ -15,7 +15,17 @@
  *   落地對 radius 內、同一高度（差不到兩層）的目標造成傷害（中心 dmgCenter → 邊緣 dmgEdge）與擊退、硬直。
  *   掩體不擋震波、沒有爆擊。滯空時近戰打不到，子彈、箭仍打得到。
  */
+const SUMMON_MANA = 50;
+const SUMMON_DURATION = 30;
+export const SUMMON_RUNES = Object.fromEntries(Object.entries({
+  josh: '賈許', ironFist: '鐵拳', hunter: '杭特', leon: '焚風小隊',
+}).map(([bossSummon, name]) => [`summon_${bossSummon}`, {
+  name: `召喚${name}`, type: 'self', bossSummon, mana: SUMMON_MANA, dur: SUMMON_DURATION,
+  desc: `召喚${bossSummon === 'leon' ? '里昂與四名焚風隊員' : name}加入玩家隊伍 ${SUMMON_DURATION} 秒。召喚盟友會主動攻擊敵人。`,
+}]));
+
 export const RUNES = {
+  ...SUMMON_RUNES,
   quake: {
     name: '震地擊', type: 'leap',
     desc: '往滑鼠方向躍起砸地，落點周圍的敵人受到傷害並被震退。可越過矮掩體、跳上跳下高低差，牆與窗戶擋得住。',
