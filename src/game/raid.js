@@ -5,6 +5,7 @@ import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
+import { BLADE_PARRY } from '../data/bladeParry.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
@@ -106,6 +107,7 @@ const _seenBounds = new THREE.Box3();
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
 const RANGED_HIT_RADIUS = 0.5;
+const PARRY_SIDE = Math.tan(BLADE_PARRY.halfAngle);
 
 function rayCircle(ox, oz, dx, dz, cx, cz, r) {
   const lx = cx - ox, lz = cz - oz;
@@ -489,6 +491,8 @@ export class Raid {
     if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
   }
 
+  get parryAim() { return this.aimTarget ? _aimBest : this.aimPoint; }
+
   /** 沿角色到準星的方向，把準星往外推。 */
   kickAim({ recoilV = 0 }) {
     if (recoilV <= 0) return;
@@ -670,15 +674,18 @@ export class Raid {
   }
 
   /** 有樓板時也比對彈道高度，避免同一個平面位置上不同樓層的人互相擋彈。 */
-  rangedHitDist(origin, dx, dz, slope, target) {
+  rangedHitDist(origin, dx, dz, slope, target, radius = RANGED_HIT_RADIUS, minDist = 0) {
     const t = target.pos;
-    const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, RANGED_HIT_RADIUS);
+    const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, radius);
     if (near == null) return null;
     const bottom = target.mesh.position.y + 0.08, top = target.mesh.position.y + 1.65 * target.mesh.scale.y;
-    if (Math.abs(slope) < 1e-5) return origin.y >= bottom && origin.y <= top ? Math.max(0, near) : null;
-    const yEnter = (bottom - origin.y) / slope, yExit = (top - origin.y) / slope;
     const center = (t.x - origin.x) * dx + (t.z - origin.z) * dz;
-    const entry = Math.max(0, near, Math.min(yEnter, yExit));
+    const start = Math.max(minDist, near);
+    if (Math.abs(slope) < 1e-5) {
+      return origin.y >= bottom && origin.y <= top && start <= 2 * center - near ? start : null;
+    }
+    const yEnter = (bottom - origin.y) / slope, yExit = (top - origin.y) / slope;
+    const entry = Math.max(start, Math.min(yEnter, yExit));
     const exit = Math.min(2 * center - near, Math.max(yEnter, yExit));
     return entry <= exit ? entry : null;
   }
@@ -687,6 +694,51 @@ export class Raid {
   canReachImpact(from, shot, dx, dz, slope, distance) {
     return this.world.hasLOS(from.x, from.z, shot.x + dx * distance, shot.z + dz * distance,
       from.y, shot.y + slope * distance - 1);
+  }
+
+  bladeParryImpact(shooter, from, origin, dx, dz, slope, limit, speed = Infinity) {
+    const p = this.player;
+    if (!p.parry || !p.alive || p.invuln || this.invOpen || !p.weapon?.def.bladeParry ||
+        shooter === p || sameCombatSide(shooter, p) || shooter.canHit?.(p) === false) return null;
+    const time = this.elapsed - p.parry.start;
+    if (time >= BLADE_PARRY.window) return null;
+    const rx = origin.x - p.pos.x, rz = origin.z - p.pos.z;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    const forward = (rx * fx + rz * fz) * PARRY_SIDE;
+    const lateral = rx * fz - rz * fx;
+    const forwardSpeed = (dx * fx + dz * fz) * PARRY_SIDE;
+    const lateralSpeed = dx * fz - dz * fx;
+    // 裁切扇形兩側；飛行物通過最靠近玩家的位置後，已經是在遠離玩家。
+    let start = 0;
+    let stop = Math.min(limit, -(rx * dx + rz * dz), (BLADE_PARRY.window - time) * speed);
+    for (const side of [-1, 1]) {
+      const edge = forward + side * lateral, speedAcross = forwardSpeed + side * lateralSpeed;
+      if (speedAcross > 1e-8) start = Math.max(start, -edge / speedAcross);
+      else if (speedAcross < -1e-8) stop = Math.min(stop, -edge / speedAcross);
+      else if (edge < -1e-8) return null;
+    }
+    if (start >= stop - 1e-7) return null;
+    const d = this.rangedHitDist(origin, dx, dz, slope, p, RANGED_HIT_RADIUS + p.radius, start);
+    if (d == null || d >= stop || !this.canReachImpact(from, origin, dx, dz, slope, d)) return null;
+    return new THREE.Vector3(origin.x + dx * d, origin.y + slope * d, origin.z + dz * d);
+  }
+
+  bladeParryContact(pos) {
+    const p = this.player;
+    if (p.parry.contact == null) {
+      p.parry.contact = this.elapsed;
+      playTone(1860, 0.12, 0.13, 'triangle');
+      playTone(2890, 0.07, 0.065, 'sine');
+    }
+    p.parryReadyAt = this.elapsed;
+    this.effects.parrySparks(pos);
+  }
+
+  bladeParryDirection(pos) {
+    const aim = this.parryAim;
+    const yaw = Math.hypot(aim.x - pos.x, aim.z - pos.z) > 1.5
+      ? Math.atan2(aim.x - pos.x, aim.z - pos.z) : this.player.yaw;
+    return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: this.slopeTo(pos, aim.x, aim.y, aim.z) };
   }
 
   warnMercenariesOfGun(shooter, origin, yaw, slope, limit) {
@@ -725,7 +777,6 @@ export class Raid {
    * 玩家爆擊可以射穿矮掩體。實心牆、樓板與地形始終擋住彈道。
    */
   fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null, lockedSlope = null) {
-    const pierceT = isPlayer ? critTarget : null;
     const checked = shooter.shotEvasionChecks ?? new Set();
     shooter.shotEvasionChecks = null;
     let slope = lockedSlope;
@@ -733,56 +784,18 @@ export class Raid {
       const aim = this.aimHeightFor(shooter);
       slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
     }
-    let anyCover = false;
     this.onAttack(shooter, origin, yaw);
     const targets = this.targetsFor(shooter, null);
-    let anyHit = false, anyCrit = false, anyArmor = false;
+    const hitInfo = { hit: false, crit: false, armor: false, cover: false };
     for (let i = 0; i < (def.pellets || 1); i++) {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
-      const dx = Math.sin(a), dz = Math.cos(a);
-      let best = this.world.shotDist(origin.x, origin.y, origin.z, dx, slope, dz, def.range);
-      // 掩體：離射手超過一格的掩體擋子彈；爆擊可以射穿，但穿過去只打得到爆擊的目標
-      const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, shooter.pos.x, shooter.pos.z);
-      if (this.mercenaries.length) {
-        this.checkMercenaryEvasion({ shooter, origin, from: shooter.pos, dx, dz, slope, isPlayer, crit: critTarget },
-          best, coverD, checked, 0);
-      }
-      let hit = null, behind = null, behindD = Infinity;
-      for (const t of targets) {
-        if (t.invuln) continue; // 翻滾無敵：子彈穿過
-        const d = this.rangedHitDist(origin, dx, dz, slope, t);
-        if (d == null || d >= best || !this.canReachImpact(shooter.pos, origin, dx, dz, slope, d)) continue;
-        // 爆擊目標、烙印目標可以隔著掩體打到
-        if (d > coverD && t !== pierceT && !(isPlayer && t.brandT > 0)) {
-          if (d < behindD) { behind = t; behindD = d; }
-          continue;
-        }
-        best = d; hit = t;
-      }
-      // 打在掩體上：躲在後面的人還是知道被攻擊了（記仇、反擊）
-      if (!hit && behind && behind.onAttacked) behind.onAttacked(shooter, true);
-      if (!hit && coverD < best && !pierceT) {
-        best = coverD; // 打在掩體上
-        if (behind && isPlayer) anyCover = true;
-      }
-      const hitWall = !hit && best < def.range;
-      const endY = origin.y + slope * best;
-      const end = new THREE.Vector3(origin.x + dx * best, endY, origin.z + dz * best);
-      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
-      if (hit) {
-        const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, def.damage * dmgMul * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen: def.pen ?? 0 });
-        this.effects.impact(end, this.hitColor(crit));
-        anyHit = true;
-        anyCrit ||= crit && isPlayer;
-        anyArmor ||= !this.lastHit.pen;
-      } else if (hitWall) {
-        this.effects.impact(end, 0xc8b89a);
-      }
+      this.traceBullet({ shooter, origin, from: shooter.pos, isPlayer,
+        dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
+        damage: def.damage * dmgMul, pen: def.pen ?? 0, critTarget, checked, targets, parried: false }, hitInfo);
     }
-    if (anyCrit) this.onCrit();
-    else if (anyHit && isPlayer) this.hitSound(anyArmor);
-    else if (anyCover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
+    if (hitInfo.crit) this.onCrit();
+    else if (hitInfo.hit) this.hitSound(hitInfo.armor);
+    else if (hitInfo.cover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw);
     const tone = def.pellets > 1 ? 0.65 : 0.8;
@@ -792,6 +805,54 @@ export class Raid {
       this.ui.flashGun();
       this.makeNoise(origin, def.noise);
     } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone));
+  }
+
+  /** 解析一顆彈丸的路徑，刀返後從接觸點重新解析。 */
+  traceBullet(shot, info) {
+    const { shooter, origin, from, isPlayer, dx, dz, slope, range, damage, pen, critTarget, checked, parried } = shot;
+    const pierceT = isPlayer ? critTarget : null;
+    let best = this.world.shotDist(origin.x, origin.y, origin.z, dx, slope, dz, range);
+    const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, from.x, from.z);
+    if (this.mercenaries.length) {
+      this.checkMercenaryEvasion({ shooter, origin, from, dx, dz, slope, isPlayer, crit: critTarget }, best, coverD, checked, 0);
+    }
+    let hit = null, behind = null, behindD = Infinity;
+    for (const t of shot.targets ?? this.targetsFor(shooter, null)) {
+      if (t.invuln) continue;
+      const d = this.rangedHitDist(origin, dx, dz, slope, t);
+      if (d == null || d >= best || !this.canReachImpact(from, origin, dx, dz, slope, d)) continue;
+      if (d > coverD && t !== pierceT && !(isPlayer && t.brandT > 0)) {
+        if (d < behindD) { behind = t; behindD = d; }
+        continue;
+      }
+      best = d; hit = t;
+    }
+    const contact = this.bladeParryImpact(shooter, from, origin, dx, dz, slope, Math.min(best, coverD));
+    if (contact) {
+      this.effects.tracer(origin, contact, 0xff7a5a);
+      this.bladeParryContact(contact);
+      if (!parried) {
+        this.traceBullet({ ...shot, ...this.bladeParryDirection(contact), shooter: this.player,
+          from: { x: contact.x, y: contact.y - 1, z: contact.z }, origin: contact, isPlayer: true,
+          critTarget: this.aimTarget, checked: new Set(), targets: this.targetsFor(this.player, null), parried: true }, info);
+      }
+      return;
+    }
+    if (!hit && behind) behind.onAttacked?.(shooter, true);
+    if (!hit && coverD < best && !pierceT) {
+      best = coverD;
+      info.cover ||= !!behind && isPlayer;
+    }
+    const end = new THREE.Vector3(origin.x + dx * best, origin.y + slope * best, origin.z + dz * best);
+    this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+    if (hit) {
+      const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
+      this.applyDamage(hit, damage * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen });
+      this.effects.impact(end, this.hitColor(crit));
+      info.hit ||= isPlayer;
+      info.crit ||= crit && isPlayer;
+      info.armor ||= isPlayer && !this.lastHit.pen;
+    } else if (best < range) this.effects.impact(end, 0xc8b89a);
   }
 
   /** 弓弩：實體箭矢，有飛行時間 */
@@ -838,6 +899,23 @@ export class Raid {
         if (d == null || d >= best || !this.canReachImpact(p.from, p, p.dx, p.dz, p.slope, d)) continue;
         if ((p.pastCover || d > coverD) && !(p.isPlayer && (t === p.crit || t.brandT > 0))) continue;
         best = d; hit = t;
+      }
+      const contact = this.bladeParryImpact(p.shooter, p.from, p, p.dx, p.dz, p.slope, Math.min(best, coverD), p.speed);
+      if (contact) {
+        this.bladeParryContact(contact);
+        if (p.parried) {
+          this.scene.remove(p.mesh);
+          this.projectiles.splice(i, 1);
+        } else {
+          const { dx, dz, slope } = this.bladeParryDirection(contact);
+          Object.assign(p, { x: contact.x, y: contact.y, z: contact.z, dx, dz, slope, dist: 0,
+            shooter: this.player, isPlayer: true, crit: this.aimTarget, parried: true, pastCover: false,
+            from: { x: contact.x, y: contact.y - 1, z: contact.z } });
+          p.evasionChecks.clear();
+          p.mesh.position.copy(contact);
+          p.mesh.rotation.set(-Math.atan(slope), Math.atan2(dx, dz), 0, 'YXZ');
+        }
+        continue;
       }
       if (pierce && coverD < best) p.pastCover = true;
       p.x += p.dx * best; p.z += p.dz * best; p.dist += best;

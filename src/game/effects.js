@@ -101,6 +101,16 @@ export class Effects {
     e.mat.color.setHex(color);
   }
 
+  parrySparks(pos) {
+    const end = new THREE.Vector3();
+    for (let i = 0; i < 5; i++) {
+      const yaw = Math.random() * Math.PI * 2;
+      const reach = 0.14 + Math.random() * 0.24;
+      end.set(pos.x + Math.sin(yaw) * reach, pos.y + 0.06 + Math.random() * 0.22, pos.z + Math.cos(yaw) * reach);
+      this.tracer(pos, end, i % 2 ? 0xffbe62 : 0xffefc4);
+    }
+  }
+
   muzzle(pos, player) {
     if (!player && this.playerFlash && this.flashT > 0) return;
     this.playerFlash = player;

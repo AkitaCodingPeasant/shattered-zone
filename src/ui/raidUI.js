@@ -193,6 +193,12 @@ export class RaidUI {
           + `<span class="mp">${eng.mana}</span>${flow > 0 ? `<span class="cd">${flow.toFixed(1)}</span>` : ''}</div>`);
       }
     }
+    if (cw?.def.bladeParry) {
+      const cd = p.parryCooldown;
+      const cls = p.parry ? 'active buff' : cd > 0 ? 'cooling' : 'ready';
+      slots.push(`<div class="rune ${cls}"><span class="key">右鍵</span><span class="nm">刀返</span>`
+        + `${cd > 0 ? `<span class="cd">${cd.toFixed(1)}</span>` : ''}</div>`);
+    }
     setMarkup(el.runes, slots.join(''));
     // BUFF／DEBUFF
     setMarkup(el.buffs, p.status.summary().map((e) => `<div class="buff ${e.def.type}" style="--c:${e.def.color}" title="${e.def.name}：${e.def.desc}">`
@@ -291,7 +297,7 @@ export class RaidUI {
     el.crosshair.style.setProperty('--g', `${gap.toFixed(1)}px`);
     this.critFlash = Math.max(0, this.critFlash - dt);
     el.crosshair.classList.toggle('crit', this.critFlash > 0);
-    el.crosshair.classList.toggle('target', ranged && !!r.aimTarget && this.critFlash <= 0);
+    el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0);
     el.crosshair.classList.toggle('hidden', r.invOpen || !p.alive);
     // 換彈中：準心換成環形進度條
     const reloading = !!w && w.reloading;

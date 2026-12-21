@@ -13,6 +13,7 @@ import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
+import { BLADE_PARRY } from '../data/bladeParry.js';
 import { stepKnock, drawHeight } from '../core/util.js';
 
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
@@ -50,6 +51,8 @@ export class Player {
     this.skillBuffer = 0;    // 技能進行中按下的空白鍵，結束後補發
     this.aiming = false;     // 右鍵瞄準中
     this.aimK = 0;           // 瞄準程度 0～1（平滑過渡，影響散佈與準星）
+    this.parry = null;       // 起手與首次彈開飛行物的時間（戰局秒數）
+    this.parryReadyAt = 0;
 
     this.weapons = new Array(SLOT_COUNT).fill(null);
     this.states = new Array(SLOT_COUNT).fill(null);
@@ -85,6 +88,7 @@ export class Player {
   }
 
   get weapon() { return this.states[this.cur]; }
+  get parryCooldown() { return Math.max(0, this.parryReadyAt - this.raid.elapsed); }
   get invuln() { return this.skill.invuln; }
   get airborne() { return this.runes.airborne; }
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
@@ -155,6 +159,9 @@ export class Player {
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.status.update(dt);
     if (!this.alive) return;
+    if (this.parry && (raid.elapsed - this.parry.start >= BLADE_PARRY.duration || !w?.def.bladeParry)) {
+      this.parry = null;
+    }
     this.slowT = Math.max(0, (this.slowT || 0) - dt);
     // ---- 符文：震地擊跳躍中不能做別的事 ----
     const preX = this.pos.x, preZ = this.pos.z;
@@ -190,8 +197,15 @@ export class Player {
     if (len) { mx /= len; mz /= len; }
     this.moveX = mx; this.moveZ = mz;
 
+    if (input.wasPressed('Mouse2') && w?.def.bladeParry && this.parryCooldown === 0 &&
+        !raid.invOpen && !this.heal && !this.skill.active && !this.spell && !this.runes.aiming && !w.melee) {
+      this.parry = { start: raid.elapsed, contact: null };
+      this.parryReadyAt = raid.elapsed + BLADE_PARRY.cooldown;
+      this.skillBuffer = 0;
+    }
+
     // ---- 位移技能（空白鍵）----
-    if (input.wasPressed('Space') && !raid.invOpen && !this.skill.hold) {
+    if (input.wasPressed('Space') && !raid.invOpen && !this.skill.hold && !this.parry) {
       if (this.skill.ready) this.useSkill();
       else if (this.skill.active && this.skill.charges > 0) this.skillBuffer = 0.15;
     }
@@ -217,7 +231,7 @@ export class Player {
     this.moving = len > 0 && !this.skill.moving;
     // 高速衝刺（按住型技能）：按著空白鍵移動，消耗耐力
     const dashing = this.skill.hold && this.skill.setHold(
-      this.moving && input.isDown('Space') && !raid.invOpen && !this.heal && !(w && w.melee));
+      this.moving && input.isDown('Space') && !raid.invOpen && !this.heal && !this.parry && !(w && w.melee));
     if (dashing) { this.aiming = false; if (Math.random() < dt * 8) raid.effects.dust(this.pos); }
     this.sprinting = dashing || (this.moving && input.isDown('ShiftLeft') && !this.heal && !this.aiming);
     if (this.moving) {
@@ -228,6 +242,7 @@ export class Player {
       else if (w && w.melee) speed *= w.meleeMoveMul;
       if (this.slowT > 0) speed *= 0.4; // 被近戰打中短暫踉蹌
       if (w && !dashing) speed *= w.def.move ?? 1; // 配件：持握時移速
+      if (this.parry) speed *= BLADE_PARRY.move;
       speed *= this.status.mul('move');
       raid.world.move(this.pos, mx * speed * dt, mz * speed * dt, this.radius);
     }
@@ -235,8 +250,13 @@ export class Player {
 
     // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣）----
     {
-      const aim = raid.aimPoint;
+      const aim = this.parry ? raid.parryAim : raid.aimPoint;
       this.yaw = Math.atan2(aim.x - this.pos.x, aim.z - this.pos.z);
+    }
+
+    if (this.parry) {
+      this.syncMesh(dt, stepX, stepZ);
+      return;
     }
 
     // ---- 切換武器 ----
@@ -698,12 +718,14 @@ export class Player {
         : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
       : w?.meleePose();
     const attackMotion = meleeMotion(melee);
+    const parry = this.parry;
+    const parryTime = parry && this.raid.elapsed - parry.start;
     this.recoilAnim *= Math.exp(-14 * dt);
     if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }
     const st = {
       time: this.raid.elapsed,
       moving: moving ? 1 : 0,
-      running: moving && this.sprinting && !melee,
+      running: moving && this.sprinting && !melee && !parry,
       aimK: w && w.kind !== 'melee' ? this.aimK : 0,
       recoil: this.recoilAnim,
       reload: w && w.reloading ? w.reloadProgress : null,
@@ -711,6 +733,10 @@ export class Player {
       draw: w && w.kind === 'bow' ? w.drawK : 0,
       melee,
       attackMotion,
+      parry: parry && (parry.contact == null
+        ? { guard: Math.min(parryTime / (BLADE_PARRY.window / 4), 1,
+          (BLADE_PARRY.duration - parryTime) / (BLADE_PARRY.duration - BLADE_PARRY.window)) }
+        : { sweep: (this.raid.elapsed - parry.contact) / (parry.start + BLADE_PARRY.duration - parry.contact) }),
       heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,

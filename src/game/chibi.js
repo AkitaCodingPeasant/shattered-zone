@@ -672,6 +672,7 @@ const _qId = new THREE.Quaternion();
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
  *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、cast 施放 0～1
+ *  parry 刀返的架刀程度 guard 或甩刀進度 sweep（0～1）
  */
 export function poseChibi(char, st = {}) {
   const u = char.userData;
@@ -698,7 +699,17 @@ export function poseChibi(char, st = {}) {
   const hands = { r: null, l: null }; // 覆寫：{ p: inner 座標, w 權重, onWeapon 轉向跟武器 }
   let lateHands = null;               // 需要 pivot 擺好之後才算得出來的手
 
-  if (attack) {
+  if (st.parry) {
+    const { guard, sweep } = st.parry;
+    const out = sweep == null ? 0 : easeOut(seg(sweep, 0, 0.55));
+    const weight = guard == null ? 1 - smooth(seg(sweep, 0.55, 1)) : smooth(guard);
+    // 刀刃橫在胸前，彈開飛行物時向外甩刀，雙手隨各自的握點移動。
+    pos.lerp(_v.set(0.23 + 0.1 * out, Y(0.96) - 0.12 * out, 0.43 + 0.13 * out), weight);
+    rx += (-0.38 + 0.68 * out - rx) * weight;
+    ry += (-1.22 + 2.48 * out) * weight;
+    rz += (0.08 - 0.32 * out) * weight;
+    twist = 0.26 * out * weight;
+  } else if (attack) {
     pos.add(_v.fromArray(attack.grip));
     const [pitch, yaw, roll] = attack.blade;
     rx += pitch;

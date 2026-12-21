@@ -12,12 +12,12 @@ export const WEAPON_VARIANTS = {
   // 大劍：長劍放大，傷害 ×1.4、距離 +0.5、前搖收招 ×1.4，拿著走得慢
   greatsword: {
     name: '大劍', base: 'longsword', cat: 'weapon', value: 2200, stack: 1, rarity: 3,
-    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 4, move: 0.9, combo: MELEE_ATTACKS.greatsword },
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 4, move: 0.9, combo: MELEE_ATTACKS.greatsword, bladeParry: true },
   },
   // 軍刀：長劍縮小，快、橫斬更寬、命中流血
   saber: {
     name: '軍刀', base: 'longsword', cat: 'weapon', value: 1500, stack: 1, rarity: 2,
-    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 2, combo: MELEE_ATTACKS.saber },
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 2, combo: MELEE_ATTACKS.saber, bladeParry: true },
   },
   // 長柄斧：長槍的刺，加上一記慢而重的劈砍
   poleaxe: {

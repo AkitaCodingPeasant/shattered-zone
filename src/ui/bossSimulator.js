@@ -21,6 +21,11 @@ const SETS = {
     weapons: ['spear', null, 'dagger'],
     armor: ['armor_plate', 'helm_great'], runes: ['rune_quake'], skill: 'dash',
   },
+  blade: {
+    name: '刀返 · 軍刀、板甲、震地擊',
+    weapons: ['saber', null, 'dagger'],
+    armor: ['armor_plate', 'helm_great'], runes: ['rune_quake'], skill: 'dash',
+  },
 };
 
 export function bindBossSimulator(onStart, onBack) {

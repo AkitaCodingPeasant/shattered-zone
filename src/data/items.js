@@ -34,7 +34,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
  *  melee（近戰）：combo 連段，每段 { damage, range, arc 扇形角度 或 width 直線寬度, pierce, windup 前搖, recover 收招, lunge 突進,
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
- *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）
+ *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）、bladeParry 是否能用右鍵刀返
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
  *         recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～5（見 RARITY）
@@ -100,7 +100,7 @@ export const ITEMS = {
     name: '長劍', cat: 'weapon', value: 1600, stack: 1, rarity: 2,
     weapon: {
       kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3,
-      combo: MELEE_ATTACKS.longsword,
+      combo: MELEE_ATTACKS.longsword, bladeParry: true,
     },
   },
   spear: {
