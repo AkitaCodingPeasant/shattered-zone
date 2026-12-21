@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, POCKETS } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -499,8 +499,8 @@ export class Raid {
     _s1.copy(a).lerp(_v.set(p.x, p.y + 1, p.z), travel / distance).project(this.camera);
     _s2.copy(a).project(this.camera);
     this.aimKicks.push({
-      x: (_s2.x - _s1.x) * innerWidth / 2,
-      y: (_s1.y - _s2.y) * innerHeight / 2,
+      x: (_s2.x - _s1.x) * innerWidth / 2 * PLAYER.aimRecoilMul,
+      y: (_s1.y - _s2.y) * innerHeight / 2 * PLAYER.aimRecoilMul,
       remaining: AIM_KICK_TIME,
     });
   }

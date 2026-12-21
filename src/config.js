@@ -15,6 +15,7 @@ export const PLAYER = {
   speed: 5,
   sprint: 7.6,
   radius: 0.45,
+  aimRecoilMul: 2, // 遠程武器後座力造成的準星位移倍率
 };
 
 export const CAMERA = {
