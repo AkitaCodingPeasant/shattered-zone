@@ -6,3 +6,6 @@ export const LOOT_SCAN_INTERVAL = 0.75;
 
 /** 翻找容器時的視野與聽覺距離倍率 */
 export const LOOT_AWARENESS = 0.4;
+
+/** 實際飛過的彈道離敵人多近會觸發警戒（公尺）。 */
+export const NEAR_SHOT_RANGE = 2;

@@ -5,6 +5,7 @@ import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
+import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
@@ -741,6 +742,21 @@ export class Raid {
     return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: this.slopeTo(pos, aim.x, aim.y, aim.z) };
   }
 
+  /** 只檢查飛行物實際飛過的線段，子彈停在牆上後不會讓牆另一側的人警戒。 */
+  warnNearbyOfShot(shooter, from, origin, dx, dz, slope, distance, hit = null) {
+    if (distance <= 0) return;
+    const lenSq = 1 + slope * slope;
+    for (const e of this.enemies) {
+      if (e === hit || e === shooter || !e.canReactToShot || sameCombatSide(shooter, e) || shooter.canHit?.(e) === false) continue;
+      const { x, y, z } = e.pos;
+      const ox = x - origin.x, oy = y + 1 - origin.y, oz = z - origin.z;
+      const along = Math.max(0, Math.min(distance, (ox * dx + oy * slope + oz * dz) / lenSq));
+      if ((ox - dx * along) ** 2 + (oy - slope * along) ** 2 + (oz - dz * along) ** 2 > NEAR_SHOT_RANGE ** 2) continue;
+      const atX = origin.x + dx * along, atY = origin.y + slope * along, atZ = origin.z + dz * along;
+      if (this.world.hasLOS(x, z, atX, atZ, y, atY - 1)) e.reactToShot(from);
+    }
+  }
+
   warnMercenariesOfGun(shooter, origin, yaw, slope, limit) {
     if (!this.mercenaries.length) return;
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -829,6 +845,7 @@ export class Raid {
     }
     const contact = this.bladeParryImpact(shooter, from, origin, dx, dz, slope, Math.min(best, coverD));
     if (contact) {
+      this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, (contact.x - origin.x) * dx + (contact.z - origin.z) * dz);
       this.effects.tracer(origin, contact, 0xff7a5a);
       this.bladeParryContact(contact);
       if (!parried) {
@@ -838,7 +855,6 @@ export class Raid {
       }
       return;
     }
-    if (!hit && behind) behind.onAttacked?.(shooter, true);
     if (!hit && coverD < best && !pierceT) {
       best = coverD;
       info.cover ||= !!behind && isPlayer;
@@ -847,12 +863,14 @@ export class Raid {
     this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
-      this.applyDamage(hit, damage * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen });
+      this.applyDamage(hit, damage * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from });
       this.effects.impact(end, this.hitColor(crit));
       info.hit ||= isPlayer;
       info.crit ||= crit && isPlayer;
       info.armor ||= isPlayer && !this.lastHit.pen;
     } else if (best < range) this.effects.impact(end, 0xc8b89a);
+    this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
+    if (!hit && behind) behind.onAttacked?.(shooter, true);
   }
 
   /** 弓弩：實體箭矢，有飛行時間 */
@@ -902,6 +920,7 @@ export class Raid {
       }
       const contact = this.bladeParryImpact(p.shooter, p.from, p, p.dx, p.dz, p.slope, Math.min(best, coverD), p.speed);
       if (contact) {
+        this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, (contact.x - p.x) * p.dx + (contact.z - p.z) * p.dz);
         this.bladeParryContact(contact);
         if (p.parried) {
           this.scene.remove(p.mesh);
@@ -918,12 +937,13 @@ export class Raid {
         continue;
       }
       if (pierce && coverD < best) p.pastCover = true;
+      this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
       p.x += p.dx * best; p.z += p.dz * best; p.dist += best;
       p.y += p.slope * best;
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: 'ranged', pen: p.pen });
+        this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: 'ranged', pen: p.pen, attackFrom: p.from });
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
@@ -1376,7 +1396,7 @@ export class Raid {
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
-    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen });
+    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom });
     if (r.broke) this.onArmorBroke(t, r.piece);
     return r;
   }
@@ -1486,9 +1506,16 @@ export class Raid {
     if (this.player.heal) { this.player.heal = null; this.ui.message('治療被打斷！', '#ff8a6a'); }
   }
 
-  onEnemyKilled(e, killer = null) {
+  onEnemyKilled(e, killer = null, attackFrom = killer?.pos) {
     if (e.dead) return;
     e.die();
+    if (attackFrom && killer && !sameCombatSide(e, killer)) {
+      for (const ally of this.enemies) {
+        if (!ally.alive || !sameCombatSide(e, ally) || ally.pos.distanceTo(e.pos) >= ALLY_RANGE) continue;
+        if (!ally.hostileTo(killer)) ally.provokedBy(killer);
+        ally.reactToShot(attackFrom);
+      }
+    }
     const byPlayer = killer === this.player;
     if (byPlayer) {
       this.kills++;

@@ -173,6 +173,7 @@ class Mercenary extends Enemy {
     this.field?.stop();
     this.weapon?.cancel();
     this.state = 'patrol';
+    this.shotThreat = null;
     this.sees = false;
     this.target = null;
     this.aimT = null;
@@ -305,7 +306,7 @@ class MercenarySquad {
     }
     if (sniper) {
       const [actor, threat] = sniper;
-      if (this.retreatSniper === actor && this.retreat && this.shelteredFrom(threat.pos, this.retreat)) return;
+      if (this.retreatSniper === actor && this.retreat && raid.world.shelteredFrom(threat.pos, this.retreat)) return;
       const cover = this.coverRetreatPoint(threat.pos);
       const point = cover ?? this.retreatPoint(threat.pos);
       if (point) {
@@ -361,32 +362,10 @@ class MercenarySquad {
       this.waypoints.find((p) => p.distanceTo(threat) > distance);
   }
 
-  shelteredFrom(threat, pos) {
-    const world = this.raid.world;
-    return !world.hasLOS(threat.x, threat.z, pos.x, pos.z, threat.y, pos.y) ||
-      world.coverBetween(threat.x, threat.z, pos.x, pos.z);
-  }
-
   coverRetreatPoint(threat) {
     const { pos, radius } = this.leader;
-    if (this.shelteredFrom(threat, pos)) return pos.clone();
-    const world = this.raid.world, points = [];
-    for (const reach of [TEAM_SPACING / 2, TEAM_SPACING, TEAM_SPACING * 2]) {
-      for (let i = 0; i < 12; i++) {
-        const a = i * Math.PI / 6;
-        const [x, z] = world.toCell(pos.x + Math.sin(a) * reach, pos.z + Math.cos(a) * reach);
-        if (world.isSolid(x, z)) continue;
-        const point = world.cellCenter(x, z);
-        if (!this.shelteredFrom(threat, point)) continue;
-        if (world.clearPath(pos, point, radius)) return point;
-        points.push(point);
-      }
-    }
-    for (const point of points.slice(0, 6)) {
-      const path = world.findPath(pos, point, radius);
-      if (path?.length && path.at(-1).distanceTo(point) < CELL * 0.35) return point;
-    }
-    return null;
+    const path = this.raid.world.findCoverPath(pos, threat, radius, TEAM_SPACING * 2);
+    return path ? path.at(-1) ?? pos.clone() : null;
   }
 
   planDestination() {

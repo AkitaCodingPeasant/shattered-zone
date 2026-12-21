@@ -474,6 +474,34 @@ export class World {
     return this.coverDist(ax, az, dx / d, dz / d, d) < d;
   }
 
+  shelteredFrom(threat, pos) {
+    return !this.hasLOS(threat.x, threat.z, pos.x, pos.z, threat.y, pos.y) ||
+      this.coverBetween(threat.x, threat.z, pos.x, pos.z);
+  }
+
+  /** 找能躲開來彈方向的可走路徑。空陣列表示目前已在掩體後。 */
+  findCoverPath(from, threat, radius, range = 5) {
+    if (this.shelteredFrom(threat, from)) return [];
+    const points = [];
+    for (let reach = 1.25; reach <= range; reach *= 2) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        const [x, z] = this.toCell(from.x + Math.sin(a) * reach, from.z + Math.cos(a) * reach);
+        if (this.isSolid(x, z)) continue;
+        const point = this.cellCenter(x, z);
+        if (!this.shelteredFrom(threat, point)) continue;
+        if (this.clearPath(from, point, radius)) return [point];
+        points.push(point);
+      }
+    }
+    for (const point of points.slice(0, 6)) {
+      const path = this.findPath(from, point, radius);
+      const end = path?.at(-1);
+      if (end && end.distanceTo(point) < CELL * 0.35 && this.shelteredFrom(threat, end)) return path;
+    }
+    return null;
+  }
+
   /** 實際的直線（彈道、攻擊範圍）有沒有被擋住 */
   hasLOS(ax, az, bx, bz, ha = 0, hb = ha) {
     return this._clearLine(ax, az, bx, bz, ha, hb);

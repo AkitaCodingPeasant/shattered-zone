@@ -37,6 +37,7 @@ const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const FLEE_DIST = 14;       // 逃跑時一次往外跑多遠
 const FLEE_CALM = 3;        // 看不到威脅多久後停止逃跑
 const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
+const SEARCH_TIME = [5, 8]; // 搜索與躲掩體時的警戒時間（秒）
 
 // 一般敵人與傭兵使用玩家的基礎速度。Boss 與特殊遭遇的自訂配置仍可指定速度。
 export const STANDARD_ENEMY_MOVEMENT = { speed: PLAYER.speed, run: PLAYER.sprint };
@@ -75,6 +76,7 @@ export const ENEMY_TYPES = {
 /**
  * 敵人 AI 有限狀態機：
  *  patrol（巡邏）→ alert（發現，反應延遲）→ combat（交戰）→ search（搜索最後位置）→ patrol
+ *  來彈警戒時先朝射擊方向查看，沒找到敵人就切到 cover（躲掩體）。
  *  flee（逃跑，只有拾荒者）→ patrol
  * 交戰行為依武器分成近戰與遠程兩套。
  * 目標（target）可以是玩家或其他陣營的敵人，見 hostileTo。
@@ -148,6 +150,7 @@ export class Enemy {
     this.idleT = rand(0.5, 3);
     this.lastKnown = new THREE.Vector3();
     this.alertT = 0;
+    this.shotThreat = null;   // 觸發來彈警戒時的射擊位置
     this.lostT = 0;
     this.searchT = 0;
     this.searchPhase = 'go';
@@ -388,8 +391,9 @@ export class Enemy {
     }
 
     const walkX = this.pos.x, walkZ = this.pos.z;
+    if (this.state !== 'alert' && this.state !== 'cover') this.shotThreat = null;
     // 拾荒者：沒有要反擊的對象時，看到威脅就逃
-    if (this.threat && !this.sees && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
+    if (this.threat && !this.sees && !this.shotThreat && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
     // 戒備：巡邏或搜索中看到戒備對象
     if (this.watch && !this.sees && (this.state === 'patrol' || this.state === 'search') && this.doWatch(dt)) {
       this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
@@ -410,14 +414,43 @@ export class Enemy {
           this.path = [];
         }
         break;
-      case 'alert':
-        this.face(this.yawTo(this.lastKnown), dt, 5);
+      case 'alert': {
+        const lookYaw = this.yawTo(this.shotThreat && this.sees ? tg.pos : this.shotThreat ?? this.lastKnown);
+        this.face(lookYaw, dt, 5);
         if (this.sees) this.lastKnown.copy(tg.pos);
         this.alertT -= dt;
-        if (this.alertT <= 0) {
-          if (this.sees) this.enterCombat();
-          else this.enterSearch(this.lastKnown);
+        if (this.alertT > 0) break;
+        if (this.shotThreat && !this.sees) {
+          if (Math.abs(angleDiff(this.yaw, lookYaw)) > 1e-5) break;
+          this.scan();
+          if (this.state !== 'alert') break;
+          if (!this.sees) {
+            this.state = 'cover';
+            this.path = this.raid.world.findCoverPath(this.pos, this.shotThreat, this.radius, this.view) ?? [];
+            this.searchT = rand(...SEARCH_TIME);
+            break;
+          }
         }
+        if (this.sees) {
+          this.lastKnown.copy(this.target.pos);
+          this.shotThreat = null;
+          this.enterCombat();
+        } else this.enterSearch(this.lastKnown);
+        break;
+      }
+      case 'cover':
+        if (this.sees) {
+          this.shotThreat = null;
+          this.path = [];
+          this.lastKnown.copy(tg.pos);
+          this.enterCombat();
+        } else if ((this.searchT -= dt) <= 0) {
+          this.shotThreat = null;
+          this.path = [];
+          this.state = 'patrol';
+        } else if (this.path.length) {
+          this.followPath(dt, this.t.run, this.path.length === 1 ? 0.05 : undefined);
+        } else this.face(this.yawTo(this.shotThreat), dt, 5);
         break;
       case 'combat':
         this.doCombat(dt);
@@ -462,9 +495,10 @@ export class Enemy {
   enterSearch(pos, reached = false) {
     this.field?.stop();
     this.state = 'search';
+    this.shotThreat = null;
     this.lastKnown.copy(pos);
     this.searchPhase = reached ? 'look' : 'go';
-    this.searchT = rand(5, 8);
+    this.searchT = rand(...SEARCH_TIME);
     this.path = [];
     this.repathT = 0;
     this.idleT = 0;
@@ -473,8 +507,22 @@ export class Enemy {
 
   /** 聽到聲音就去查看；拾荒者不會靠近聲音 */
   hear(pos) {
-    if (this.dead || this.f.flees || this.state === 'combat' || this.state === 'alert' || this.state === 'flee') return;
+    if (this.dead || this.f.flees || this.state === 'combat' || this.state === 'alert' || this.state === 'cover' || this.state === 'flee') return;
     this.enterSearch(pos);
+  }
+
+  get canReactToShot() {
+    return this.alive && !this.squad?.withdrawing && (this.state === 'patrol' || this.state === 'search');
+  }
+
+  reactToShot(from) {
+    if (!this.canReactToShot) return;
+    this.field?.stop();
+    this.shotThreat = new THREE.Vector3().copy(from);
+    this.path = [];
+    this.aimT = null;
+    this.alertT = this.t.reaction;
+    this.state = 'alert';
   }
 
   enterFlee() {
@@ -524,7 +572,7 @@ export class Enemy {
     if (this.dead || (this.invuln && !opts.dot)) return;
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
-    if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker); return; }
+    if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom); return; }
     if (!opts.dot) this.field?.stop();
     this.onAttacked(attacker);
   }
@@ -544,6 +592,7 @@ export class Enemy {
       if (!stray || Math.random() < STRAY_PROVOKE) this.raid.provoke(this, attacker);
       else this.provokedBy(attacker);
     }
+    if (blocked && this.shotThreat && (this.state === 'alert' || this.state === 'cover')) return;
     this.field?.stop();
     // 正在打別人且還看得到，就不轉移目標
     if (!this.sees || !this.target || this.target === attacker) {
@@ -756,12 +805,12 @@ export class Enemy {
     return this.followPath(dt, speed);
   }
 
-  followPath(dt, speed) {
+  followPath(dt, speed, arrival = 0.35) {
     if (!this.path.length) return true;
     const t = this.path[0];
     const dx = t.x - this.pos.x, dz = t.z - this.pos.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.35) {
+    if (d < arrival) {
       this.path.shift();
       return this.path.length === 0;
     }
@@ -802,7 +851,8 @@ export class Enemy {
       const w = this.attackWarn(pose);
       tintChibi(this.mesh, w, w, w);
     }
-    const ind = this.state === 'combat' ? 'combat' : this.state === 'alert' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
+    const ind = this.state === 'combat' ? 'combat'
+      : this.state === 'alert' || this.state === 'cover' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
     this.indicator.userData.set(ind);
     updateStatusMark(this.statusMark, this.status);
 
