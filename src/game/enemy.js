@@ -769,6 +769,8 @@ export class Enemy {
   }
 
   syncMesh(dt, stepX, stepZ) {
+    // 刀返可能在敵人開火的同一幀擊殺射手，保留 die() 設好的屍體外觀。
+    if (this.dead) return;
     const u = this.mesh.userData;
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
