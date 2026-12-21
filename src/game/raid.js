@@ -116,10 +116,11 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
+    this.input = input;
     this.ui = ui;
     this.onEnd = onEnd;
     this.bossTest = bossTest;
@@ -294,9 +295,8 @@ export class Raid {
 
     // ---- 瞄準 ----
     this.raycaster = new THREE.Raycaster();
-    this.aimPoint = this.player.pos.clone().add(new THREE.Vector3(0, 1, -5)); // 實際瞄準點（含後座力）
-    this.rawAim = this.aimPoint.clone();          // 滑鼠指的點
-    this.crossOffset = new THREE.Vector2();       // 準星相對滑鼠的螢幕偏移（後座力造成）
+    this.aimPoint = this.player.pos.clone().add(new THREE.Vector3(0, 1, -5)); // 實際瞄準點（含敵人吸附）
+    this.rawAim = this.aimPoint.clone(); // 準星指向的地形位置
     this.camFocus = this.player.pos.clone();
     this.updateCamera(1);
     this.updateVisibility();
@@ -407,8 +407,9 @@ export class Raid {
   // =========================================================
   //  主更新
   // =========================================================
-  update(dt, input) {
+  update(dt) {
     if (this.ended) return;
+    const input = this.input;
     this.elapsed += dt;
 
     if (this.deathT != null) {
@@ -427,7 +428,7 @@ export class Raid {
 
     if (input.wasPressed('Tab') || input.wasPressed('KeyI')) this.toggleInv();
 
-    this.computeAim(input);
+    this.computeAim();
     this.player.update(dt, input);
     for (const squad of this.mercenarySquads) squad.update(dt);
     for (const e of this.enemies) e.update(dt);
@@ -453,29 +454,13 @@ export class Raid {
     this.ui.update(dt);
   }
 
-  computeAim(input) {
-    const ndc = _v2.set((input.mouse.x / innerWidth) * 2 - 1, -(input.mouse.y / innerHeight) * 2 + 1);
+  computeAim() {
+    const { x, y } = this.input.mouse;
+    const ndc = _v2.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
     this.raycaster.setFromCamera(ndc, this.camera);
     this.world.aimRay(this.raycaster.ray, this.rawAim, 1, this.player.pos.y + 1);
-    // 後座力：滑鼠指的點（rawAim）往角色方向拉回 recoilV、繞角色偏轉 recoilH，得到實際瞄準點
     const a = this.aimPoint.copy(this.rawAim);
     const p = this.player;
-    this.crossOffset.set(0, 0);
-    if (p.recoilV > 1e-3 || Math.abs(p.recoilH) > 1e-4) {
-      const dx = a.x - p.pos.x, dz = a.z - p.pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 1e-3) {
-        const nd = Math.max(Math.min(d, 1.5), d - p.recoilV); // 最多拉到離角色 1.5 公尺
-        const ang = Math.atan2(dx, dz) + p.recoilH;
-        a.x = p.pos.x + Math.sin(ang) * nd;
-        a.z = p.pos.z + Math.cos(ang) * nd;
-        a.y = this.world.walkHeightAt(a.x, a.z, this.player.pos.y) + 1;
-        // 準星畫在實際瞄準點：算出相對滑鼠的螢幕偏移
-        _s1.copy(a).project(this.camera);
-        this.crossOffset.set(((_s1.x + 1) / 2) * innerWidth - input.mouse.x, ((1 - _s1.y) / 2) * innerHeight - input.mouse.y);
-        this.raycaster.setFromCamera(ndc.set(_s1.x, _s1.y), this.camera);
-      }
-    }
     // 用畫面上的準星射線找敵人，把高度也帶入開火方向。
     const ray = this.raycaster.ray;
     let best = null, bestDistance = CRIT_RADIUS ** 2;
@@ -501,6 +486,21 @@ export class Raid {
     if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
   }
 
+  /** 射擊結束後，將後座位移直接加到瞄準游標，留給玩家用滑鼠修正。 */
+  kickAim({ recoilV = 0, recoilH = 0 }) {
+    const p = this.player.pos, a = this.rawAim;
+    const dx = a.x - p.x, dz = a.z - p.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= 1e-3 || (!recoilV && !recoilH)) return;
+    const reach = Math.max(Math.min(distance, 1.5), distance - recoilV);
+    const angle = Math.atan2(dx, dz) + rand(-recoilH, recoilH);
+    const x = p.x + Math.sin(angle) * reach, z = p.z + Math.cos(angle) * reach;
+    const lift = this.world.walkHeightAt(x, z, p.y) + 1;
+    _s1.set(x, lift, z).project(this.camera);
+    _s2.copy(a).project(this.camera);
+    this.input.moveAim((_s1.x - _s2.x) * innerWidth / 2, (_s2.y - _s1.y) * innerHeight / 2);
+  }
+
   /** 散佈角換算成準星位置的螢幕像素：子彈在準星距離上可能偏離的最大半徑 */
   spreadPixels(spread) {
     const p = this.player.pos, a = this.aimPoint;
@@ -515,7 +515,7 @@ export class Raid {
 
   updateCamera(dt) {
     const p = this.player.pos;
-    // 用滑鼠指的點（不含後座力），開火時鏡頭才不會跟著晃
+    // 鏡頭跟隨準星指向的地形，開火震動在下方另行疊加。
     const off = _v.copy(this.rawAim).sub(p);
     off.y = 0;  // 加回 p 之後，鏡頭高度跟著角色所在的地面
     // 瞄準時鏡頭往準星方向推遠（距離依武器與瞄具），看得到更遠的地方
@@ -764,12 +764,13 @@ export class Raid {
     if (anyCrit) this.onCrit();
     else if (anyHit && isPlayer) this.hitSound(anyArmor);
     else if (anyCover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
-    this.effects.muzzle(origin);
+    this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw);
     const tone = def.pellets > 1 ? 0.65 : 0.8;
     if (isPlayer) {
       playShot(0.75, tone);
-      this.shake = Math.min(this.shake + 0.25, 0.7);
+      this.shake = Math.min(this.shake + 0.55, 1);
+      this.ui.flashGun();
       this.makeNoise(origin, def.noise);
     } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone));
   }

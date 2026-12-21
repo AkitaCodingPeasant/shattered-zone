@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const _white = new THREE.Color(0xffffff);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+const GUN_FLASH_TIME = 0.13;
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
@@ -49,7 +50,7 @@ export class RaidUI {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
       prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
-      vignette: $('vignette'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
+      vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'),
@@ -102,20 +103,12 @@ export class RaidUI {
     });
     $('btn-take-all').addEventListener('click', () => this.raid && this.raid.takeAll());
     $('btn-close-inv').addEventListener('click', () => this.raid && this.raid.closeInv());
-    // 準星 = 滑鼠位置 + 後座力偏移
-    addEventListener('mousemove', (e) => this.placeCrosshair(e.clientX, e.clientY));
-  }
-
-  placeCrosshair(x, y) {
-    this.mouseX = x;
-    this.mouseY = y;
-    const o = this.raid ? this.raid.crossOffset : null;
-    if (o) { x += o.x; y += o.y; }
-    this.el.crosshair.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   bind(raid) {
     this.raid = raid;
+    this.gunFlashT = 0;
+    this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
     this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
     if (raid.bossTest) this.el.bossStatus.textContent = `${raid.boss.name} ${raid.boss.hp} / ${raid.boss.maxHp}`;
@@ -147,6 +140,10 @@ export class RaidUI {
 
   flashDamage(amount) {
     this.dmgFlash = Math.min(1, this.dmgFlash + amount / 30);
+  }
+
+  flashGun() {
+    this.gunFlashT = GUN_FLASH_TIME;
   }
 
   update(dt) {
@@ -282,9 +279,12 @@ export class RaidUI {
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);
     const low = p.hp < 30 ? 0.35 + Math.sin(r.elapsed * 5) * 0.1 : 0;
     el.vignette.style.opacity = Math.min(1, this.dmgFlash + low);
+    el.gunFlash.style.opacity = (this.gunFlashT / GUN_FLASH_TIME) ** 2;
+    this.gunFlashT = Math.max(0, this.gunFlashT - dt);
 
     this.updateSniperWarning();
-    if (this.mouseX != null) this.placeCrosshair(this.mouseX, this.mouseY);
+    const { x, y } = r.input.mouse;
+    el.crosshair.style.transform = `translate(${x}px, ${y}px)`;
     // 準星：四條線的間距 = 子彈在準星距離上可能偏離的範圍（近戰、空手固定）
     const ranged = !!w && w.kind !== 'melee';
     const gap = ranged ? Math.min(140, 3 + r.spreadPixels(p.spreadOf(w))) : 5;

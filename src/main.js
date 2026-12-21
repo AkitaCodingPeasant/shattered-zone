@@ -92,7 +92,7 @@ async function deploy(bossTest = null) {
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
-      renderer, loadout, ui: raidUI, onEnd: onRaidEnd, bossTest,
+      renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest,
       mapId: bossTest?.site.map ?? (TEST ? TEST.map : save.map), spawnAt: TEST?.spawn,
       quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
       questStash: bossTest || TEST ? null : stashGrid(save),
@@ -103,6 +103,7 @@ async function deploy(bossTest = null) {
     raid = nextRaid;
     paused = false;
     state = 'raid';
+    input.setAimActive(true);
     showScreen(null);
     return true;
   } catch (error) {
@@ -142,6 +143,7 @@ function onRaidEnd(res) {
   // 延後一幀釋放場景，避免在更新途中銷毀
   const old = raid;
   raid = null;
+  input.setAimActive(false);
   requestAnimationFrame(() => old.dispose());
   state = 'result';
   renderResult(res, resultFromBossTest);
@@ -150,6 +152,7 @@ function onRaidEnd(res) {
 
 function setPaused(v) {
   paused = v;
+  input.setAimActive(!v && !!raid?.player.alive && !raid.invOpen);
   if (v) document.getElementById('btn-abandon').textContent = raid?.bossTest ? '結束模擬' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
@@ -217,8 +220,9 @@ function frame(now) {
     }
     // 開發模式可設 window.__freeze = true 凍結遊戲（除錯、截圖用）
     const frozen = import.meta.env.DEV && window.__freeze;
-    if (!paused && !frozen) raid.update(dt, input);
+    if (!paused && !frozen) raid.update(dt);
     if (raid) {
+      input.setAimActive(!paused && raid.player.alive && !raid.invOpen);
       if (!frozen) adjustRenderScale(now, frameMs);
       raid.render();
     }

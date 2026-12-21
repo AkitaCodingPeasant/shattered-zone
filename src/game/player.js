@@ -25,7 +25,6 @@ const HIP_MUL = 1.8, AIM_MUL = 0.6;
 const PELLET_HIP_MUL = 1.3, PELLET_AIM_MUL = 0.8;
 // 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
-const RECOIL_RECOVER = 6;   // 後座力回正速度（每秒衰減率，越大回得越快）
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
@@ -51,8 +50,6 @@ export class Player {
     this.skillBuffer = 0;    // 技能進行中按下的空白鍵，結束後補發
     this.aiming = false;     // 右鍵瞄準中
     this.aimK = 0;           // 瞄準程度 0～1（平滑過渡，影響散佈與準星）
-    this.recoilV = 0;        // 目前垂直後座力：準星往角色方向拉回的距離（公尺）
-    this.recoilH = 0;        // 目前水平後座力：準星繞角色偏轉的角度（弧度）
 
     this.weapons = new Array(SLOT_COUNT).fill(null);
     this.states = new Array(SLOT_COUNT).fill(null);
@@ -158,10 +155,6 @@ export class Player {
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.status.update(dt);
     if (!this.alive) return;
-    // 後座力自動回正
-    const recover = Math.exp(-RECOIL_RECOVER * dt);
-    this.recoilV *= recover;
-    this.recoilH *= recover;
     this.slowT = Math.max(0, (this.slowT || 0) - dt);
     // ---- 符文：震地擊跳躍中不能做別的事 ----
     const preX = this.pos.x, preZ = this.pos.z;
@@ -559,12 +552,6 @@ export class Player {
     return (w.spread + move) * (hip + (aim - hip) * this.aimK);
   }
 
-  /** 開火後座力：垂直把準星往角色拉回，水平隨機往左或右偏（下一發才受影響） */
-  kick(def) {
-    this.recoilV += def.recoilV || 0;
-    this.recoilH += (Math.random() * 2 - 1) * (def.recoilH || 0);
-  }
-
   // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發命中時套用爆擊倍率
   shootRanged(w) {
     const spread = this.spreadOf(w);
@@ -577,7 +564,7 @@ export class Player {
     const s = lastPen ? { ...w.shot, pen: w.shot.pen + lastPen } : w.shot;
     if (w.kind === 'gun') this.raid.fireHitscan(this, true, muzzle, yaw, spread, s, 1, crit);
     else this.raid.fireProjectile(this, true, muzzle, yaw, spread, { damage: s.damage, pen: s.pen, speed: s.speed, range: s.range, type: 'bolt', noise: s.noise, crit });
-    this.kick(w.def);
+    this.raid.kickAim(w.def);
     this.recoilAnim = 1;
     // 拉栓步槍：打空自動換彈
     if (w.def.autoReload && w.mag <= 0) this.reload();
@@ -594,7 +581,7 @@ export class Player {
       speed: d.speedMin + (d.speedMax - d.speedMin) * k,
       range: d.range, type: 'arrow', noise: d.noise, crit: this.raid.aimTarget, pen: d.pen,
     });
-    this.kick(d);
+    this.raid.kickAim(d);
     this.recoilAnim = 0.5;
     w.cool = 0.25;
     this.raid.ui.invDirty = true;

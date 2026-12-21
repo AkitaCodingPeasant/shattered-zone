@@ -58,6 +58,7 @@ export class Effects {
     this.flash = new THREE.PointLight(0xffc070, 0, 9, 1.5);
     scene.add(this.flash);
     this.flashT = 0;
+    this.playerFlash = false;
   }
 
   /** 從物件池取出一個特效（池裡沒有就用 create 建立）並加進場景 */
@@ -100,10 +101,12 @@ export class Effects {
     e.mat.color.setHex(color);
   }
 
-  muzzle(pos) {
+  muzzle(pos, player) {
+    if (!player && this.playerFlash && this.flashT > 0) return;
+    this.playerFlash = player;
     this.flash.position.copy(pos);
-    this.flash.intensity = 25;
-    this.flashT = 0.05;
+    this.flash.intensity = player ? 65 : 25;
+    this.flashT = player ? 0.08 : 0.05;
   }
 
   /** 煙、塵共用的半透明圓球 */
