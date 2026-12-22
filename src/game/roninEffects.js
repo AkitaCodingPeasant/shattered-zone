@@ -152,6 +152,9 @@ export class RoninEffects {
     });
   }
 
+  /** 直接放在場景上的物件，角色離場時要一起移除。 */
+  get roots() { return [this.trail.mesh, ...this.ghosts.map(({ group }) => group)]; }
+
   get shown() { return this.model.visible; }
 
   spawn(shape, life, opacity, tick, material = lightMaterial) {

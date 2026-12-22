@@ -99,8 +99,8 @@ export class BossSummons {
     raid.actors = raid.actors.filter((unit) => !removed.has(unit));
     for (const unit of removed) {
       unit.clip.dispose();
-      // 杭特的瞄準線與鐵拳的預警設在場景上，必須和模型一起清理。
-      const roots = [unit.mesh, ...(unit.warnings ?? [])];
+      // 瞄準線、鐵拳與浪人的預警、浪人的刀光殘影設在場景上，必須和模型一起清理。
+      const roots = [unit.mesh, ...Object.values(unit.warnings ?? {}), ...(unit.fx?.roots ?? [])];
       if (unit.aimLine?.parent === raid.scene) roots.push(unit.aimLine);
       for (const root of roots) {
         root.removeFromParent();
