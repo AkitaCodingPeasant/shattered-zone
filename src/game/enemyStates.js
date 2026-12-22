@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHASE, HOLD, SEARCH, SPACING } from '../data/enemyAI.js';
+import { CHASE, HOLD, OUTNUMBERED, SEARCH, SPACING } from '../data/enemyAI.js';
 import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
 import { doIdle } from './enemyGroup.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
@@ -28,8 +28,9 @@ const SPOT_LOOK = 1.2;        // 搜索時每個躲藏點停留多久（秒）
 const GUARD_LINGER = 3;       // 看不到隊友搜索後再盯多久（秒）
 const COVER_LIMIT = 600;      // 找掩體時單次尋路的格數上限
 const HIDE_AFTER_HIT = 3;     // 不追擊時被打中，刀躲多久（秒）
-const FLEE_STEPS = [14, 8];   // 逃跑落腳點的距離（公尺）
-const FLEE_TRIES = 6;         // 一次最多替幾個落腳點算路
+const FLEE_STEPS = [14, 8, 5];  // 逃跑落腳點的距離（公尺）
+const FLEE_TRIES = 24;        // 一次最多替幾個落腳點算路
+const FLEE_GAP = 3.5;         // 沒有更好的路時，最近可以離威脅多近地跑過去（公尺）
 const FLEE_RETRY = 0.5;       // 找不到路時隔多久再找（秒）
 const TRAPPED = 6;            // 無路可逃、威脅又在這個距離內就反擊（公尺）
 const CORNERED = 2.5;         // 威脅追到這麼近就反擊（公尺）
@@ -45,12 +46,26 @@ function watchPoint(e, dt, pos) {
   e.face(e.yawTo(pos), dt, 5);
 }
 
-/** 躲到從 from 打不到的地方（牆後或矮掩體後），到了之後看向 from。每 retryDelay 秒重找一次 */
+/** 隊友要去或站著的位置就算有人占了 */
+const spotTaken = (e, p) => [...e.neighbors, ...e.allies].some((a) => a.alive && flat(a.holdSpot ?? a.path.at(-1) ?? a.pos, p) < SPACING.spot);
+
+/** 退守時刀要靠過去的槍：最近的一個，而且不必往敵人的方向跑 */
+function gunToJoin(e, from) {
+  if (!e.outnumbered || !e.rushes) return null;
+  const own = flat(e.pos, from);
+  const guns = e.allies.filter((a) => a.alive && a.memory && !a.rushes && !a.f.flees && flat(a.pos, from) >= own * 0.8);
+  return guns.length ? guns.reduce((a, b) => (flat(a.pos, e.pos) <= flat(b.pos, e.pos) ? a : b)) : null;
+}
+
+/** 躲到從 from 打不到、沒有隊友的地方（牆後或矮掩體後），到了之後看向 from。每 retryDelay 秒重找一次 */
 function takeCover(e, dt, from) {
   if (e.raid.elapsed >= e.coverAt) {
     e.coverAt = e.raid.elapsed + CHASE.retryDelay;
     e.stopMoving();
-    e.path = e.raid.world.findCoverPath(e.pos, from, e.radius, e.view, { limit: COVER_LIMIT }) ?? [];
+    const find = (range, center) => e.raid.world.findCoverPath(e.pos, from, e.radius, range,
+      { limit: COVER_LIMIT, taken: (p) => spotTaken(e, p), center });
+    const gun = gunToJoin(e, from);
+    e.path = (gun && find(OUTNUMBERED.rally, gun.pos)) ?? find(e.view) ?? [];
   }
   if (e.path.length) e.followPath(dt, e.t.run, e.path.length === 1 ? 0.05 : undefined);
   else watchPoint(e, dt, from);
@@ -116,7 +131,7 @@ const suspect = {
       e.coverAt = 0;
     }
     // 槍和拾荒者躲著看，刀過去查
-    if (!e.isMelee || e.f.flees) {
+    if (!e.rushes || e.f.flees) {
       takeCover(e, dt, s.pos);
       if (s.t >= s.wait) done();
       return;
@@ -156,9 +171,10 @@ const combat = {
     const p = e.target;
     if (e.alertT > 0) { e.alertT -= dt; watchPoint(e, dt, p.pos); return; }
     const d = e.pos.distanceTo(p.pos), close = d <= CHASE.closeRange;
-    if (e.isMelee) {
-      if (!close && (e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
-      e.meleeCombat(dt, d, e.yawTo(p.pos));
+    if (e.rushes) {
+      if (!close && e.aimT == null && (e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
+      if (e.isMelee) e.meleeCombat(dt, d, e.yawTo(p.pos));
+      else e.rangedCombat(dt, d, e.yawTo(p.pos));
       // 走不到：先躲起來，過一陣子再試
       if (e.blocked && !close) { e.unreachableUntil = e.raid.elapsed + CHASE.retryDelay; e.coverAt = 0; }
       return;
@@ -185,9 +201,6 @@ function approach(e, dt, f, speed) {
   if (!e.isMelee) e.watching = true;
   return pointTaken(e, f.pos) || e.chase(dt, f.pos, speed);
 }
-
-/** 隊友站著或正要去的位置 */
-const spotTaken = (e, p) => e.neighbors.some((a) => flat(a.holdSpot ?? a.pos, p) < SPACING.spot);
 
 /** 找一個離消失點 near～far 公尺、看得到它、沒有隊友的位置，走最少路 */
 function angleSpot(e, center, [near, far]) {
@@ -245,7 +258,7 @@ const track = {
     const lose = () => { f.lost = true; e.thinkSoon(); };
     if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
-      if (approach(e, dt, f, e.isMelee ? e.t.run : e.t.speed)) lose();
+      if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();
       return;
     }
     // 不知道是誰打的：先躲好
@@ -266,7 +279,7 @@ const search = {
     if (!e.isMelee) e.watching = true;
     if ((e.searchT -= dt) <= 0) { done(); return; }
     if (e.searchPhase === 'go') {
-      if (!approach(e, dt, f, e.isMelee ? e.t.run : e.t.speed)) return;
+      if (!approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) return;
       e.searchPhase = 'look';
       e.searchT = CHASE.searchTime;
       // 一起搜的人分著查
@@ -319,7 +332,7 @@ const goHome = {
   enter(e) { e.coverAt = 0; },
   update(e, dt) {
     // 追過頭後又被打：刀先躲開視線，不再追出去
-    if (e.leashed && e.isMelee && e.lastHit && e.raid.elapsed - e.lastHit.at < HIDE_AFTER_HIT) {
+    if (e.leashed && e.rushes && e.lastHit && e.raid.elapsed - e.lastHit.at < HIDE_AFTER_HIT) {
       takeCover(e, dt, e.lastHit.pos);
       return;
     }
@@ -350,20 +363,19 @@ function fleeSpots(e, threats) {
   return list.sort((a, b) => b.score - a.score).slice(0, FLEE_TRIES).map((s) => s.pos);
 }
 
-/** 路線會不會先跑向威脅 */
-function runsInto(e, path, threat) {
-  const safe = Math.min(threat.distanceTo(e.pos) * 0.7, 6);
-  let from = e.pos;
+/** 路線途中離威脅最近多少公尺 */
+function closestTo(e, path, threat) {
+  let from = e.pos, gap = Infinity;
   for (const to of path) {
     const n = Math.max(1, Math.ceil(from.distanceTo(to)));
-    for (let k = 1; k <= n; k++) if (_spot.lerpVectors(from, to, k / n).distanceTo(threat) < safe) return true;
+    for (let k = 1; k <= n; k++) gap = Math.min(gap, _spot.lerpVectors(from, to, k / n).distanceTo(threat));
     from = to;
   }
-  return false;
+  return gap;
 }
 
 const flee = {
-  enter(e) { e.spots = null; e.coverAt = 0; },
+  enter(e) { e.spots = null; e.coverAt = 0; e.detour = null; },
   update(e, dt) {
     const { threat, foes } = e.memory;
     if (!threat) return;
@@ -377,15 +389,22 @@ const flee = {
     const spot = e.spots.shift();
     if (!spot) {
       e.spots = null;
+      // 沒有夠安全的路：走離威脅最遠的那條，總比站著好
+      if (e.detour) { e.path = e.detour.path; e.detour = null; return; }
       e.coverAt = e.raid.elapsed + FLEE_RETRY;
       // 無路可逃而且對方已經很近：反擊
       if (threat.visible && e.pos.distanceTo(threat.pos) < TRAPPED) e.cornered(threat.actor);
       return;
     }
     e.raid.paths.request(e, e.pos, spot, e.radius, (path, reached) => {
-      if (!reached || !path?.length || runsInto(e, path, threat.pos)) return;
+      if (!reached || !path?.length) return;
+      const gap = closestTo(e, path, threat.pos);
+      if (gap < Math.min(threat.pos.distanceTo(e.pos) * 0.7, 6)) {
+        if (gap >= FLEE_GAP && gap > (e.detour?.gap ?? 0)) e.detour = { path, gap };
+        return;
+      }
       e.path = path;
-      e.spots = null;
+      e.spots = e.detour = null;
     });
   },
   // 安全了：把集合點改到這裡，全隊過來會合，不走回危險的地方

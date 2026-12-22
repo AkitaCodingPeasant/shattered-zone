@@ -716,8 +716,7 @@ export class Enemy {
   // ---------- 遠程 ----------
   rangedCombat(dt, d, desired) {
     const w = this.weapon;
-    const far = Math.min(this.t.band[1], w.def.range);
-    const near = Math.min(this.t.band[0], far * 0.8);
+    const { near, far, reach, speed } = this.fireBand();
     if (this.aimT != null) {
       // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
       this.face(desired, dt, 2.2);
@@ -730,7 +729,7 @@ export class Enemy {
     const tp = this.target.pos;
     const covered = this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z);
     const range = this.rangeMove(d, near, far);
-    if (range > 0 || covered) this.chase(dt, tp, this.t.speed);
+    if (range > 0 || covered) this.chase(dt, tp, speed);
     else if (range < 0) {
       // 太近就後退拉開距離
       const sp = this.t.speed * this.moveMul * 0.8 * dt;
@@ -747,10 +746,16 @@ export class Enemy {
       this.path = [];
     }
     this.attackGap -= dt;
-    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3 && this.clearShot()) {
+    if (this.attackGap <= 0 && !covered && w.ready() && d <= reach && Math.abs(angleDiff(this.yaw, desired)) < 0.3 && this.clearShot()) {
       this.aimT = 0;
       this.shotEvasionChecks = null;
     }
+  }
+
+  /** 遠程的交戰距離：near～far 之間停下，reach 內才開火，speed 是逼近的速度 */
+  fireBand() {
+    const { range } = this.weapon.def, far = Math.min(this.t.band[1], range);
+    return { near: Math.min(this.t.band[0], far * 0.8), far, reach: range, speed: this.t.speed };
   }
 
   /** 刀要不要再靠近 */

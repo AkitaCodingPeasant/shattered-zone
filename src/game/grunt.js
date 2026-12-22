@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHASE, HOLD, OUTNUMBERED, SPACING } from '../data/enemyAI.js';
+import { CHASE, HOLD, OUTNUMBERED, SHOTGUN, SPACING } from '../data/enemyAI.js';
 import { rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
@@ -51,6 +51,8 @@ export class Grunt extends Enemy {
     this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
 
+  /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
+  get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }
   get wideView() { return this.state === 'combat' || this.state === 'track' || this.state === 'flee'; }
   get canReactToShot() { return this.alive; }
@@ -231,6 +233,7 @@ export class Grunt extends Enemy {
     const from = this.state;
     STATES[from].exit?.(this);
     this.state = next;
+    this.holdSpot = null;
     this.stopMoving();
     STATES[next].enter?.(this, from);
   }
@@ -328,6 +331,12 @@ export class Grunt extends Enemy {
   }
 
   get dormant() { return this.group.dormant; }
+
+  fireBand() {
+    if (!this.rushes) return super.fireBand();
+    const far = this.weapon.def.range * SHOTGUN.far;
+    return { near: SHOTGUN.near, far, reach: far, speed: this.t.run };
+  }
 
   /** 離玩家很遠而且沒事，可以暫停更新；歸位途中也算 */
   get quiet() {

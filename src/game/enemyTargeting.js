@@ -16,8 +16,8 @@ function engagement(e, f) {
 /** 刀槍各自的偏好，越小越優先 */
 function preference(e, f) {
   const d = f.pos.distanceTo(e.pos);
-  let score = d * (e.isMelee ? 1 : 0.25);
-  if (!e.isMelee && f.visible) {
+  let score = d * (e.rushes ? 1 : 0.25);
+  if (!e.rushes && f.visible) {
     if (d > e.weapon.def.range) score += 15;
     if (e.raid.world.coverBetween(e.pos.x, e.pos.z, f.pos.x, f.pos.z)) score += 12;
   }
@@ -31,7 +31,7 @@ function allowed(e, f) {
   if (!e.leashed) return true;
   // 追過頭了：不再追出去，只還擊眼前的敵人
   const d = f.pos.distanceTo(e.pos);
-  return f.visible && d <= (e.isMelee ? CHASE.closeRange : e.weapon.def.range);
+  return f.visible && d <= (e.rushes ? CHASE.closeRange : e.weapon.def.range);
 }
 
 /**

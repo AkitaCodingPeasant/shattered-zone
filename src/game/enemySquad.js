@@ -48,7 +48,7 @@ export class SearchTask {
   /** 任務已經開始才加入：刀跟著走正面，槍盯守 */
   join(e) {
     this.add(e);
-    if (e.isMelee) this.members.get(e).role = 'front';
+    if (e.rushes) this.members.get(e).role = 'front';
   }
 
   leave(e) {
@@ -61,7 +61,7 @@ export class SearchTask {
     const all = [...this.members.keys()].filter((e) => e.alive).sort((a, b) => flat(a.pos, this.pos) - flat(b.pos, this.pos));
     for (const e of all) Object.assign(this.members.get(e), { role: 'guard', route: null });
     if (all.length < 2) return;
-    const knives = all.filter((e) => e.isMelee);
+    const knives = all.filter((e) => e.rushes);
     const front = knives[0] ?? all[0];
     for (const e of knives) this.members.get(e).role = 'front';
     if (!knives.length) this.members.get(front).role = 'probe';
@@ -186,7 +186,7 @@ function convene(e, team) {
   const count = Math.max(1, Math.min(points.length, Math.floor(team.length / 2)));
   const tasks = points.slice(0, count).map((f) => ({ f, task: new SearchTask(e.raid, f.actor, f.pos), size: 0 }));
   // 刀先平均分到各組，槍再補滿，都以距離近的優先
-  for (const group of [team.filter((a) => a.isMelee), team.filter((a) => !a.isMelee)]) {
+  for (const group of [team.filter((a) => a.rushes), team.filter((a) => !a.rushes)]) {
     const left = [...group];
     while (left.length) {
       const t = tasks.reduce((a, b) => (b.size < a.size ? b : a));
@@ -210,7 +210,7 @@ export function pointTaken(e, pos) {
 }
 
 /** 要不要親自去查消失點 */
-export function searches(e) { return e.task ? e.task.role(e) !== 'guard' : e.isMelee; }
+export function searches(e) { return e.task ? e.task.role(e) !== 'guard' : e.rushes; }
 
 /** 自己看得到有隊友正在 P 點附近搜，而且比自己更近 */
 export function searcherNear(e, pos) {
@@ -223,7 +223,7 @@ export function someoneElseChecks(e, s) {
   const own = flat(e.pos, s.pos);
   return e.allies.some((a) => {
     const o = a.memory?.suspicion;
-    return a.alive && a.isMelee && !a.f.flees && a.state === 'suspect' && o && flat(o.pos, s.pos) < SEARCH.sameSource &&
+    return a.alive && a.rushes && !a.f.flees && a.state === 'suspect' && o && flat(o.pos, s.pos) < SEARCH.sameSource &&
       (o.phase === 'look' || flat(a.pos, s.pos) < own);
   });
 }

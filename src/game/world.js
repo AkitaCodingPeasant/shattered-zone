@@ -479,17 +479,20 @@ export class World {
       this.coverBetween(threat.x, threat.z, pos.x, pos.z);
   }
 
-  /** 找能躲開來彈方向的可走路徑。空陣列表示目前已在掩體後。 */
-  findCoverPath(from, threat, radius, range = 5, options = undefined) {
-    if (this.shelteredFrom(threat, from)) return [];
+  /**
+   * 找能躲開來彈方向的可走路徑。空陣列表示目前已在掩體後。
+   * options 除了 findPath 的選項，還有 center（在這附近找，預設是自己）與 taken(point)（已被占用的位置）。
+   */
+  findCoverPath(from, threat, radius, range = 5, { center = from, taken = null, ...options } = {}) {
+    if (this.shelteredFrom(threat, from) && (center === from || from.distanceTo(center) <= range)) return [];
     const points = [];
     for (let reach = 1.25; reach <= range; reach *= 2) {
       for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6;
-        const [x, z] = this.toCell(from.x + Math.sin(a) * reach, from.z + Math.cos(a) * reach);
+        const [x, z] = this.toCell(center.x + Math.sin(a) * reach, center.z + Math.cos(a) * reach);
         if (this.isSolid(x, z)) continue;
         const point = this.cellCenter(x, z);
-        if (!this.shelteredFrom(threat, point)) continue;
+        if (taken?.(point) || !this.shelteredFrom(threat, point)) continue;
         if (this.clearPath(from, point, radius)) return [point];
         points.push(point);
       }

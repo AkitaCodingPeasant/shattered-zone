@@ -65,6 +65,10 @@
  *  reach            刀停下後，對方再拉開多遠才追（公尺）
  *  stare            戒備後退到警告距離外多遠才停（公尺）
  *
+ * SHOTGUN（霰彈槍當成刀使用，主動逼近）：
+ *  near             比這更近就後退（公尺）
+ *  far              逼近到射程的幾成才開火
+ *
  * GROUP（小隊與待機活動）：
  *  spread           平時離集合點多遠以內（公尺）；looseSpread 是拾荒者的
  *  slack            超出範圍多少才動身跟上（公尺）
@@ -79,7 +83,8 @@
  *  rest             整隊到齊後待多久才換地方 [最短, 最長]（秒），依隊伍類型
  *  postRest、loiterRest  駐守、閒晃時每人隔多久換位置 [最短, 最長]（秒）
  *
- * OUTNUMBERED（劣勢退守）：敵我人數比達到 enter 開始、低於 leave 結束；types 是會退守的兵種
+ * OUTNUMBERED（劣勢退守）：敵我人數比達到 enter 開始、低於 leave 結束；types 是會退守的兵種；
+ *  rally 是刀退守時，在槍旁邊多近找掩體（公尺）
  */
 export const PATHING = {
   frameBudget: 1,
@@ -142,6 +147,8 @@ export const SPACING = { spot: 1.5, walk: 1.5, stand: 1.1, steer: 1.2, followRat
 
 export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
 
+export const SHOTGUN = { near: 2, far: 0.6 };
+
 export const GROUP = {
   spread: 6, looseSpread: 10, slack: 2, settle: 0.6, pace: 0.55,
   roam: 25, lootReach: 12, crateGap: 3,
@@ -150,4 +157,4 @@ export const GROUP = {
   postRest: [8, 16], loiterRest: [1.5, 4.5],
 };
 
-export const OUTNUMBERED = { enter: 2, leave: 1.5, types: ['bandit', 'musketeer', 'crossbowman'] };
+export const OUTNUMBERED = { enter: 2, leave: 1.5, rally: 5, types: ['bandit', 'musketeer', 'crossbowman'] };

@@ -1558,11 +1558,13 @@ export class Raid {
 
   onEnemyKilled(e, killer = null, attackFrom = killer?.pos) {
     if (e.dead) return;
+    // 一般敵人要聯絡得到死者才會知道，其餘只看距離
+    const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
+      (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
     e.die();
     if (e.summoner) return;
     if (attackFrom && killer && !sameCombatSide(e, killer)) {
-      for (const ally of this.enemies) {
-        if (!ally.alive || !sameCombatSide(e, ally) || ally.pos.distanceTo(e.pos) >= ALLY_RANGE) continue;
+      for (const ally of witnesses) {
         if (!ally.hostileTo(killer)) ally.provokedBy(killer);
         ally.reactToShot(attackFrom);
       }
