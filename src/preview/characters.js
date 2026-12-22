@@ -152,9 +152,9 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  // 符文銃僅有模型，預覽動作借用火槍。
-  if (weaponId === 'rune_gun') weaponId = 'musket';
-  const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
+  // 符文銃借用火槍的裝填資料，保留外觀識別以播放專屬連射。
+  const itemId = weaponId === 'rune_gun' ? 'musket' : weaponId;
+  const w = itemId ? new Weapon(makeItem(itemId)) : null;
   const moves = old ? [] : w?.def.combo ?? [];
   const attackShapes = moves.map((attack) => {
     const shape = makeMeleeShape(attack, 0xffca60, 0);
@@ -203,6 +203,7 @@ function place(a, x, z) {
 }
 
 const DX = 1.8, DZ = 2.2;
+const BOSS_SPACING = 2.55; // 轉到側面時，長槍和武士刀也要避開相鄰角色。
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_WEAPONS = [...WEAPON_IDS, 'rune_gun'];
 const weaponName = (id) => id === 'rune_gun' ? '符文銃' : id ? ITEMS[id].name : '空手';
@@ -258,16 +259,7 @@ function buildLayout() {
       place(makeActor({ boss: id }), x, z);
       layoutGroup.add(label(boss.name, x, z + labelOffset, 0.27, boss.color));
     };
-    if (ui.bossLineup === 'hunter') {
-      cols = 1;
-      addBoss('hunter', 0, 0, 1.94);
-    } else if (ui.bossLineup === 'warden') {
-      cols = 1;
-      addBoss('warden', 0, 0, 2.04);
-    } else if (ui.bossLineup === 'ronin') {
-      cols = 1;
-      addBoss('ronin', 0, 0, 1.28);
-    } else if (ui.bossLineup === 'leon') {
+    if (ui.bossLineup === 'leon') {
       cols = 5;
       addBoss('leon', 2 * DX, -0.85, 1.65);
       const squad = [
@@ -280,11 +272,9 @@ function buildLayout() {
         layoutGroup.add(label(name, x, z + (weaponId === 'poleaxe' ? 1.87 : 1.33), 0.24, '#ebbcad'));
       }
     } else {
-      cols = 3;
-      addBoss('josh', 0);
-      place(makeActor({ faction: 'player', armor: SETS[1].ids, weaponId: null }), DX, 0);
-      layoutGroup.add(label('一般角色', DX, 1.27, 0.25));
-      addBoss('ironFist', 2 * DX);
+      const lineup = Object.keys(BOSSES).filter((id) => id !== 'leon');
+      cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
+      lineup.forEach((id, index) => addBoss(id, index * BOSS_SPACING, 0, 2.05));
     }
   } else if (ui.mode === 'hair') {
     const styles = Object.entries(HAIR_STYLES);
@@ -368,6 +358,13 @@ function stateFor(a, t, dt) {
     st.aimK = p < 0.15 ? smooth(p / 0.15) : p < 0.75 ? 1 : 1 - smooth((p - 0.75) / 0.15);
   }
   if (act === 'attack' && kind) {
+    if (a.weaponId === 'rune_gun') {
+      // 預覽每輪快速後退，再平順推回原位。槍口和肩膀維持水平。
+      const phase = (ui.fixedTime ?? actionTime) * 8 % 1;
+      st.aimK = 1;
+      st.kickback = 0.12 * (phase < 0.25 ? smooth(phase / 0.25) : smooth((1 - phase) / 0.75));
+      return st;
+    }
     if (kind === 'melee') {
       // 連段打完停一下再重來（定格時從頭模擬到指定時間）
       if (ui.fixedTime != null) return meleeAt(a, st, t);
@@ -482,16 +479,12 @@ function syncMeleeControls() {
 }
 function showLayout() {
   buildLayout();
-  if (ui.mode !== 'boss' || ui.bossLineup === 'comparison') camGame();
-  else if (ui.bossLineup === 'hunter') {
-    camNear(center.clone().add(new THREE.Vector3(0, 0, 0.36)), 5.15);
-    camera.position.x += 1.35;
-  } else if (ui.bossLineup === 'warden') {
-    controls.target.copy(center).add(new THREE.Vector3(0.13, 0.94, 0.36));
-    camera.position.copy(controls.target).add(new THREE.Vector3(2.85, 1.66, 4.08));
-  } else if (ui.bossLineup === 'ronin') {
-    controls.target.copy(center).add(new THREE.Vector3(0.12, 0.78, 0.12));
-    camera.position.copy(controls.target).add(new THREE.Vector3(-1.38, 1.28, 3.95));
+  if (ui.mode !== 'boss') camGame();
+  else if (ui.bossLineup === 'comparison') {
+    const halfWidth = (actors.length - 1) * BOSS_SPACING / 2 + 1.3;
+    const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
   } else camNear(center, 9.5);
 }
 
@@ -576,6 +569,7 @@ function frame(now) {
     if (a.old) {
       u.inner.rotation.set(roll, 0, 0);
       poseWeapon(a.mesh, st.melee || null);
+      if (st.kickback) u.pivot.position.z -= st.kickback;
       if (roll) u.inner.rotation.x = roll;
       poseFeet(a.mesh, dt, stepX, stepZ, roll);
     } else {

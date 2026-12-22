@@ -678,7 +678,7 @@ export function bladeParryPose(time, contact = null) {
 /**
  * 擺姿勢。state：
  *  time 秒（呼吸、走路擺手用）、moving 0～1、running 跑步姿勢、aimK 瞄準程度、recoil 0～1 開火後座
- *  bodyRecoil 身體後座強度（1 = 燧發長槍開火瞬間）
+ *  bodyRecoil 身體後座強度（1 = 燧發長槍開火瞬間）、kickback 水平後座距離
  *  attackMotion 每個部位相對於待機姿勢的局部位移與轉角
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
@@ -702,6 +702,7 @@ export function poseChibi(char, st = {}) {
   let rx = H.ready[3] + (H.aim[3] - H.ready[3]) * aimK, ry = 0, rz = 0;
   let twist = 0;
   if (st.recoil) { pos.z -= 0.1 * st.recoil; rx -= 0.3 * st.recoil; }
+  pos.z -= st.kickback ?? 0;
   // 跑步時把武器抬近胸前，隨腳步晃動。
   pos.y += Math.sin(t * 9) * 0.012 * (mv - run) + (0.16 + 0.035 * bounce) * run;
   pos.z -= 0.06 * run;

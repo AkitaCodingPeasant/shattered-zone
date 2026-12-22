@@ -47,7 +47,7 @@ function cuirass() {
   }
   armor.add(slab(0.35, 0.086, 0.066, 0.012, iron, 0, y(0.791), 0.277),
     rune(0.078, 0, y(0.72), 0.334));
-  // 持銃側削低肩甲，另一側用包銅盾板護住肩頭。
+  // 持銃側削低肩甲，留出架銃空間。
   for (const side of [-1, 1]) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.343, y(side > 0 ? 0.79 : 0.843), -0.025);
@@ -57,14 +57,7 @@ function cuirass() {
       slab(0.035, 0.192, 0.371, 0.016, brass, side * 0.082, 0.016, 0));
     armor.add(shoulder);
   }
-  const shield = [[-0.162, 0.17], [0, 0.216], [0.162, 0.17], [0.13, -0.126], [0, -0.224], [-0.13, -0.126]];
-  const guard = new THREE.Group();
-  guard.position.set(-0.39, y(0.772), 0.152);
-  guard.rotation.y = -0.48;
-  guard.add(plate(shield, 0.095, 0.012, brass, 0, 0, 0),
-    plate(shield.map(([x, h]) => [x * 0.88, h * 0.9]), 0.026, 0.009, iron, 0, 0, 0.063),
-    rune(0.107, 0, 0, 0.091));
-  armor.add(guard, slab(0.372, 0.47, 0.155, 0.032, iron, 0, y(0.712), -0.28));
+  armor.add(slab(0.372, 0.47, 0.155, 0.032, iron, 0, y(0.712), -0.28));
   for (const x of [-0.12, 0, 0.12]) {
     armor.add(slab(0.084, 0.386, 0.09, 0.012, darkSilver, x, y(0.779), -0.362),
       slab(0.036, 0.292, 0.015, 0.004, crystal, x, y(0.779), -0.421),
