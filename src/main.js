@@ -248,4 +248,5 @@ if (import.meta.env.DEV) {
     get raid() { return raid; }, get save() { return save; }, get state() { return state; }, get renderScale() { return renderScale; },
   };
   window.__mods = { ITEMS, Enemy };
+  import('./ui/aiDebug.js').then((m) => m.initAiDebug(() => raid));
 }

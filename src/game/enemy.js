@@ -29,7 +29,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
  */
-const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
+export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
 const GAP_SPREAD_ADD = 0.05;
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
@@ -356,11 +356,7 @@ export class Enemy {
     if (!this.alwaysActive && !this.squad && this.state === 'patrol' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > Math.max(DORMANT_RANGE, this.view * 1.15) &&
       !this.raid.nearbyMercenary(this.pos, this.view * 1.15)) return;
     if (this.target && !this.target.alive) { this.target = null; this.sees = false; }
-    const w = this.weapon;
-    if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
-    if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
-    this.flashT = Math.max(0, this.flashT - dt);
-    stepKnock(this, this.raid.world, dt);
+    this.tickBody(dt);
 
     this.perceiveT -= dt;
     if (this.perceiveT <= 0) {
@@ -373,28 +369,7 @@ export class Enemy {
       this.path = [];
     }
 
-    // 位移技能進行中：只移動，不做其他事
-    if (this.skill) {
-      const was = this.skill.moving;
-      const burstRun = this.skill.id === 'sprint' && !this.skill.hold;
-      const x = this.pos.x, z = this.pos.z;
-      this.skill.update(dt, this.pos, this.raid.world, this.radius);
-      if (was && Math.random() < 0.4) this.raid.effects.dust(this.pos);
-      if (this.skill.active) {
-        if (burstRun) {
-          this.running = was;
-          this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
-        } else this.syncMesh(dt);
-        return;
-      }
-    }
-
-    // 硬直：什麼都不能做
-    if (this.staggerT > 0) {
-      this.staggerT -= dt;
-      this.syncMesh(dt);
-      return;
-    }
+    if (this.tickBusy(dt)) return;
 
     const walkX = this.pos.x, walkZ = this.pos.z;
     if (this.state !== 'alert' && this.state !== 'cover') this.shotThreat = null;
@@ -480,13 +455,59 @@ export class Enemy {
     this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
   }
 
+  /** 武器、受擊閃光與擊退 */
+  tickBody(dt) {
+    const w = this.weapon;
+    if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
+    if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
+    this.flashT = Math.max(0, this.flashT - dt);
+    stepKnock(this, this.raid.world, dt);
+  }
+
+  /** 位移技能或硬直占用這一格時回傳 true */
+  tickBusy(dt) {
+    // 位移技能進行中：只移動，不做其他事
+    if (this.skill) {
+      const was = this.skill.moving;
+      const burstRun = this.skill.id === 'sprint' && !this.skill.hold;
+      const x = this.pos.x, z = this.pos.z;
+      this.skill.update(dt, this.pos, this.raid.world, this.radius);
+      if (was && Math.random() < 0.4) this.raid.effects.dust(this.pos);
+      if (this.skill.active) {
+        if (burstRun) {
+          this.running = was;
+          this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
+        } else this.syncMesh(dt);
+        return true;
+      }
+    }
+
+    // 硬直：什麼都不能做
+    if (this.staggerT > 0) {
+      this.staggerT -= dt;
+      this.syncMesh(dt);
+      return true;
+    }
+    return false;
+  }
+
+  /** 平時（沒有警戒任何人）：可以搜刮、支援同伴，也會被背刺 */
+  get resting() { return this.state === 'patrol'; }
+  /** 正在應戰時不受視野角度限制 */
+  get wideView() { return this.state === 'combat' || this.state === 'flee'; }
+  /** 頭上的提示圖示 */
+  get mood() {
+    return this.state === 'combat' ? 'combat'
+      : this.state === 'alert' || this.state === 'cover' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
+  }
+
   canSee(o) {
     if (!o.alive) return false;
     const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z;
     const d = Math.hypot(dx, dz);
     const view = this.view * this.awarenessScale * (o.sprinting ? 1.15 : 1);
     if (d > view) return false;
-    if (this.state !== 'combat' && this.state !== 'flee' && d > 3) {
+    if (!this.wideView && d > 3) {
       if (Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) > this.t.fov / 2) return false;
     }
     return this.raid.world.visibleBodyHeight(this.pos, o.mesh.position, o.mesh.scale.y, true) != null;
@@ -584,7 +605,7 @@ export class Enemy {
     this.flashT = opts.dot ? 0.06 : 0.12;
     if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom); return; }
     if (!opts.dot) this.field?.stop();
-    this.onAttacked(attacker);
+    this.onAttacked(attacker, false, !!opts.dot);
   }
 
   /**
@@ -724,11 +745,14 @@ export class Enemy {
       this.path = [];
     }
     this.attackGap -= dt;
-    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3) {
+    if (this.attackGap <= 0 && !covered && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, desired)) < 0.3 && this.clearShot()) {
       this.aimT = 0;
       this.shotEvasionChecks = null;
     }
   }
+
+  /** 開火前的額外檢查，子類別可改成避免誤傷 */
+  clearShot() { return true; }
 
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
@@ -870,9 +894,7 @@ export class Enemy {
       const w = this.attackWarn(pose);
       tintChibi(this.mesh, w, w, w);
     }
-    const ind = this.state === 'combat' ? 'combat'
-      : this.state === 'alert' || this.state === 'cover' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
-    this.indicator.userData.set(this.summoner ? null : ind);
+    this.indicator.userData.set(this.summoner ? null : this.mood);
     updateStatusMark(this.statusMark, this.status);
 
     this.poseBody(dt, pose, attackMotion, !!(stepX || stepZ));

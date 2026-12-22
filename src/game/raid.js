@@ -15,7 +15,8 @@ import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/uti
 import { World } from './world.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
-import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { ENEMY_TYPES } from './enemy.js';
+import { Grunt } from './grunt.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
@@ -212,7 +213,7 @@ export class Raid {
       for (let i = 0; i < size; i++) {
         const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(ENEMY_WEIGHTS);
         const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
-        const e = new Enemy(this, type, pos, faction);
+        const e = new Grunt(this, type, pos, faction);
         e.home.copy(center);
         this.enemies.push(e);
         scene.add(e.mesh);
@@ -221,7 +222,7 @@ export class Raid {
     for (const { cell, level, name, yaw } of map.testSentries) {
       const pos = this.world.cellCenter(...cell, level * LEVEL_H);
       const profile = { ...ENEMY_TYPES.musketeer, name, speed: 0, run: 0, mods: [0, 0], weapon: 'musket' };
-      const enemy = new Enemy(this, 'musketeer', pos, 'witch', profile);
+      const enemy = new Grunt(this, 'musketeer', pos, 'witch', profile);
       enemy.yaw = yaw;
       this.enemies.push(enemy);
       scene.add(enemy.mesh);
@@ -1071,7 +1072,7 @@ export class Raid {
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
       if (isPlayer && backstabMul > 1) {
         const behind = Math.abs(angleDiff(t.yaw, Math.atan2(ax - t.pos.x, az - t.pos.z))) > 1.9;
-        if (behind || t.state === 'patrol') {
+        if (behind || t.resting) {
           dmg *= backstabMul;
           o.ignoreArmor = !!wdef?.backstabPierce;
           this.ui.message(o.ignoreArmor ? '背刺！（無視盔甲）' : '背刺！', '#ffb347');
@@ -1526,7 +1527,7 @@ export class Raid {
   /** 進入交戰時，附近巡邏中的同陣營過來支援 */
   alertNearby(src) {
     for (const e of this.enemies) {
-      if (e === src || e.dead || e.isBoss || !sameCombatSide(src, e) || e.state !== 'patrol') continue;
+      if (e === src || e.dead || e.isBoss || !sameCombatSide(src, e) || !e.resting) continue;
       if (e.pos.distanceTo(src.pos) < ALLY_RANGE * e.awarenessScale) e.enterSearch(src.lastKnown);
     }
   }
@@ -1536,6 +1537,8 @@ export class Raid {
     for (const e of this.enemies) {
       if (e.dead || !sameCombatSide(src, e)) continue;
       if (!src.squad && e !== src && e.pos.distanceTo(src.pos) >= ALLY_RANGE) continue;
+      // 一般敵人要看得到彼此才會一起記仇
+      if (e !== src && e.linkedTo && !e.linkedTo(src)) continue;
       e.provokedBy(attacker);
       if (e !== src && !e.isBoss && (e.state === 'patrol' || e.state === 'search' || e.state === 'flee')) e.enterSearch(attacker.pos);
     }
@@ -1569,6 +1572,7 @@ export class Raid {
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
+    killer?.reportKill?.(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
     const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);

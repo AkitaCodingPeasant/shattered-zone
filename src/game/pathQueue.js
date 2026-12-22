@@ -13,7 +13,8 @@ export class PathQueue {
   }
 
   /**
-   * 排入一條路線。done(path, reached)：path 走不動時為 null，reached 表示能走到目標。
+   * 排入一條路線。done(path, reached, limited)：path 走不動時為 null，reached 表示能走到目標，
+   * limited 表示目標太遠、這次只算出前半段。
    * 回傳 false = 這個目標剛確認走不到，先不排。weights 見 World.findPath。
    */
   request(owner, from, to, r, done, weights = null) {
@@ -40,9 +41,10 @@ export class PathQueue {
       this.jobs.delete(owner);
       const result = { reached: false };
       const path = this.world.findPath(job.from, job.to, job.r, { limit: PATHING.nodeLimit, weights: job.weights, result });
-      if (result.reached) this.failed.delete(owner);
+      const limited = result.limited && !!path?.length;
+      if (result.reached || limited) this.failed.delete(owner);
       else this.failed.set(owner, { goal: job.to, until: this.now + PATHING.retryDelay });
-      job.done(path, result.reached);
+      job.done(path, result.reached, limited);
       if (performance.now() >= end) break;
     }
   }

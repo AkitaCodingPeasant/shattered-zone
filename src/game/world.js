@@ -480,7 +480,7 @@ export class World {
   }
 
   /** 找能躲開來彈方向的可走路徑。空陣列表示目前已在掩體後。 */
-  findCoverPath(from, threat, radius, range = 5) {
+  findCoverPath(from, threat, radius, range = 5, options = undefined) {
     if (this.shelteredFrom(threat, from)) return [];
     const points = [];
     for (let reach = 1.25; reach <= range; reach *= 2) {
@@ -495,7 +495,7 @@ export class World {
       }
     }
     for (const point of points.slice(0, 6)) {
-      const path = this.findPath(from, point, radius);
+      const path = this.findPath(from, point, radius, options);
       const end = path?.at(-1);
       if (end && end.distanceTo(point) < CELL * 0.35 && this.shelteredFrom(threat, end)) return path;
     }
@@ -643,10 +643,11 @@ export class World {
   /**
    * A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點）。
    * limit：最多展開幾格。weights：Map<格子, 成本倍率 ≥ 1>，走進這些格子比較貴。
-   * result：傳入物件時寫回 reached（能不能走到目標；目標在牆裡時，走到旁邊的空格也算）。
+   * result：傳入物件時寫回 reached（能不能走到目標；目標在牆裡時，走到旁邊的空格也算）
+   * 與 limited（因為搜尋上限而沒找完，不代表走不到）。
    */
   findPath(from, to, r = 0.45, { limit = PATH_NODE_LIMIT, weights = null, result = null } = {}) {
-    if (result) result.reached = false;
+    if (result) result.reached = result.limited = false;
     const W = this.W;
     let [sx, sz] = this.toCell(from.x, from.z);
     let [gx, gz] = this.toCell(to.x, to.z);
@@ -685,7 +686,7 @@ export class World {
       closed[cur] = G;
       const hc = h(cur);
       if (hc < bestH) { bestH = hc; best = cur; }
-      if (++expanded > limit) break;
+      if (++expanded > limit) { if (result) result.limited = true; break; }
       // 直接查預先算好的四方向通行表（出界的邊一定是 0），斜走要兩個轉角都能通行（不切角）
       for (const [ox, oz, cost] of DIRS) {
         const ni = pathNeighbor(po, W, cur, ox, oz);
