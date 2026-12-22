@@ -1106,6 +1106,7 @@ export class Raid {
       // 近戰構不到高低差太大的對手（也沒有爆擊）
       if (!this.meleeReach(attacker, t, step, yaw) || this.world.bigGap(attacker.pos.y, t.pos.y) ||
           !this.world.hasLOS(ax, az, t.pos.x, t.pos.z, attacker.pos.y)) continue;
+      if (t.evadeMelee?.(attacker)) continue;
       let dmg = step.damage * dmgMul;
       const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
@@ -1128,7 +1129,7 @@ export class Raid {
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
-        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); t.onMeleeHit?.(attacker); }
+        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
       const pen = this.lastHit.pen;

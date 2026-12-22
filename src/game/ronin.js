@@ -32,7 +32,7 @@ function makeWarning({ inner = 0, range, arc, width }) {
 /**
  * 浪人利西昂。act 是目前的動作，沒有動作時走向玩家：
  *  走近時 flank（無敵墊步繞側）→ attack
- *  被近戰打中時可能 retreat（連續兩次墊步後撤）
+ *  近戰打到他時可能 retreat（無敵墊步後撤）→ run
  *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
  */
 export class Ronin extends Enemy {
@@ -56,8 +56,8 @@ export class Ronin extends Enemy {
     return model;
   }
 
-  /** 繞側途中刀槍與法術都打不到。 */
-  get invuln() { return this.act?.kind === 'flank'; }
+  /** 繞側與後撤途中刀槍與法術都打不到。 */
+  get invuln() { return this.act?.kind === 'flank' || this.act?.kind === 'retreat'; }
 
   /** 刀槍都打不斷他的動作。 */
   stagger() {}
@@ -271,10 +271,13 @@ export class Ronin extends Enemy {
     } else this.setAct(null);
   }
 
-  /** 近戰命中時由 Raid 通知。彈反後必定開槍，所以彈反與槍擊途中不後撤。 */
-  onMeleeHit(attacker) {
+  /** 近戰碰到身體時由 Raid 詢問，回傳 true 表示後撤躲開這一擊。彈反後必定開槍，所以彈反與槍擊途中不後撤。 */
+  evadeMelee(attacker) {
     const kind = this.act?.kind;
-    if (kind === 'parry' || kind === 'gun' || kind === 'retreat' || Math.random() >= RONIN_RETREAT.chance) return;
+    if (kind === 'parry' || kind === 'gun' || Math.random() >= RONIN_RETREAT.chance) return false;
+    this.onAttacked(attacker);
+    this.target = attacker;
+    this.lastKnown.copy(attacker.pos);
     const { patterns, dist } = RONIN_RETREAT, { world } = this.raid;
     const away = this.yawTo(attacker.pos) + Math.PI;
     const open = patterns.filter((angles) => {
@@ -289,6 +292,7 @@ export class Ronin extends Enemy {
     });
     this.setAct({ kind: 'retreat', from: attacker, away, angles: pick(open.length ? open : patterns), step: 0, t: 0 });
     this.showDodge();
+    return true;
   }
 
   advanceRetreat(dt, a) {
@@ -302,7 +306,7 @@ export class Ronin extends Enemy {
     if (share > 0) this.raid.world.move(this.pos, Math.sin(yaw) * dist * share, Math.cos(yaw) * dist * share, this.radius);
     const last = a.step === a.angles.length - 1;
     if (a.t < (last ? dur : dur + pause)) return;
-    if (last) { this.setAct(null); return; }
+    if (last) { this.setAct({ kind: 'run', t: 0 }); return; }
     a.step++;
     a.t = 0;
     this.showDodge();

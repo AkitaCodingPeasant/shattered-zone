@@ -46,11 +46,12 @@ export const RONIN_FLANK = {
 };
 
 /**
- * 被近戰打中時的後撤：chance 機率，連續墊步，dist 每步距離、dur 每步時間、pause 兩步之間的停頓。
+ * 近戰打到他時的後撤：chance 機率讓這一擊落空，連續墊步且全程無敵，結束後跑步追擊。
+ * dist 每步距離、dur 每步時間、pause 兩步之間的停頓。
  * patterns 三選一，數值是每一步相對於正後方的角度：後後、左後右後、右後左後。
  */
 export const RONIN_RETREAT = {
-  chance: 0.3, dist: 2.2, dur: 0.13, pause: 0.05, patterns: [[0, 0], [0.8, -0.8], [-0.8, 0.8]],
+  chance: 0.3, dist: 3.8, dur: 0.16, pause: 0.05, patterns: [[0, 0], [0.8, -0.8], [-0.8, 0.8]],
 };
 
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
