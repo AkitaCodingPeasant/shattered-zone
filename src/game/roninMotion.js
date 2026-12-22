@@ -105,14 +105,24 @@ function sample(frames, elapsed) {
 }
 
 // 實戰招式各自從待機起手，蓄力後停住，讓玩家看清楚再出刀。
-const swingTime = 0.11;
-function strikeFrames(index, { hit, active, end }, from = ready) {
+export const RONIN_SWING = 0.1;
+function strikeFrames(index, { ready: loaded, hit, active, end }, from = ready) {
   const [, [, windup], [, impact]] = RONIN_ATTACKS[index].frames;
-  return [[0, from], [hit * 0.45, windup], [hit - swingTime, windup], [hit, impact], [hit + active, impact], [end, ready]];
+  return [[0, from], [loaded, windup], [hit - RONIN_SWING, windup], [hit, impact], [hit + active, impact], [end, ready]];
+}
+
+// 後跳時收刀縮腿，落地壓低身體，再整個人往前送出。
+const thrustWindup = RONIN_ATTACKS[1].frames[1][1];
+const hopping = { ...thrustWindup, torso: [-0.2, 0.24, 0], frontFoot: [0, 0.09, 0.15], backFoot: [0, 0.05, 0.06] };
+const crouched = { ...thrustWindup, torso: [0.3, 0.3, 0], body: [0, -0.13, -0.06], frontFoot: [0, 0, 0.24], backFoot: [0, 0, -0.2] };
+const lunging = { ...extended, torso: [0.36, -0.35, 0], body: [0.02, -0.1, 0.24], frontFoot: [0, 0, 0.36], backFoot: [0, 0.05, -0.26] };
+function thrustFrames({ hop, hit, active, end }) {
+  return [[0, ready], [hop.time * 0.4, hopping], [hop.time * 0.8, hopping], [hop.time + 0.03, crouched], [hit - 0.02, crouched],
+    [hit + 0.03, lunging], [hit + active + 0.12, lunging], [end, ready]];
 }
 const strikes = {
   slash: strikeFrames(0, RONIN_MOVES.slash),
-  thrust: strikeFrames(1, RONIN_MOVES.thrust),
+  thrust: thrustFrames(RONIN_MOVES.thrust),
   sweep: strikeFrames(2, RONIN_MOVES.sweep),
   counter: strikeFrames(0, RONIN_MOVES.counter, swept),
 };

@@ -9,7 +9,9 @@
  * CHASE：reach 出招距離、maxTime 跑步追擊上限、gap 收招後再出招的間隔。
  *
  * MOVES：四種刀招，inner～range 內、正面 arc 扇形，或寬 width 長 range 的直線。
- *   hit 起手到命中、active 判定持續、end 整招結束、lock 停止追蹤玩家的時間、turn 追蹤轉速、lunge 命中時前踏距離
+ *   ready 蓄力姿勢擺好的時間、hit 起手到命中、active 判定持續、end 整招結束、lock 停止追蹤玩家的時間、turn 追蹤轉速
+ *   hop 出招前往後跳（time 時間、dist 距離、height 高度），落地才顯示預警
+ *   rush 前衝（dist 距離、time 時間），判定跟著身體前進：刀尖在身前 blade 公尺，身後 rear 公尺內也算
  *   counter 是橫掃被近身躲開後的追加下劈，backTo 是轉身時拉開到的距離。
  */
 export const RONIN_PROFILE = {
@@ -31,11 +33,12 @@ export const RONIN_STEP = { dist: 2.2, dur: 0.11, veer: 0.35, near: 3.4, nearVee
 
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
-const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 7, lunge: 0 };
+const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.4 };
 export const RONIN_MOVES = {
-  slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, hit: 0.7, lock: 0.3, end: 1.55 },
-  thrust: { ...blade, width: 1, range: 5.5, hit: 0.6, lock: 0.22, end: 1.45, lunge: 1.4 },
-  sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3, hit: 0.7, lock: 0.3, end: 1.55 },
-  counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.45, lock: 0.22, end: 1.3, turn: 18, backTo: 2 },
+  slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9 },
+  thrust: { ...blade, width: 1, range: 6.5, hit: 0.35, active: 0.15, lock: 0.2, ready: 0.2,
+    hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 } },
+  sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3 },
+  counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, turn: 24, backTo: 2 },
 };
 export const RONIN_OPENERS = ['slash', 'thrust', 'sweep'];

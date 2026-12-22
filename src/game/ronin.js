@@ -8,13 +8,13 @@ import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { Enemy } from './enemy.js';
 import {
-  attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, roninStrikeAt, roninVolleyAt,
+  attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, RONIN_SWING, roninStrikeAt, roninVolleyAt,
 } from './roninMotion.js';
+import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
-const LUNGE_TIME = 0.1;
 const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
-const FADE = { parry: 0.05, gun: 0.06 };
+const FADE = { parry: 0.05, gun: 0.06, attack: 0.05 };
 
 /** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
 function makeWarning({ inner = 0, range, arc, width }) {
@@ -44,6 +44,7 @@ export class Ronin extends Enemy {
     this.fade = null;
     this.warnings = Object.fromEntries(Object.entries(RONIN_MOVES).map(([id, move]) => [id, makeWarning(move)]));
     raid.scene.add(...Object.values(this.warnings));
+    this.fx = new RoninEffects(raid, this.mesh);
   }
 
   makeModel() {
@@ -63,6 +64,7 @@ export class Ronin extends Enemy {
     if (this.pose) this.fade = { from: this.pose, t: 0, dur: FADE[act?.kind] ?? 0.12 };
     this.pose = null;
     this.act = act;
+    this.jumpY = null; // 後跳中途被打斷就落回地面
     this.path = [];
     this.repathT = 0;
   }
@@ -205,19 +207,19 @@ export class Ronin extends Enemy {
         this.face(this.yawTo(target.pos), dt, move.turn);
         if (move.backTo) this.backAway(target, dt, move);
       }
+      if (move.hop) this.hop(before, a, move);
+      if (before < move.ready && a.t >= move.ready) this.fx.glint(a.id === 'counter');
       raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
       return;
     }
     if (!a.anchor) {
       a.anchor = this.pos.clone();
-      raid.effects.slash(this.pos, this.yaw, move, 0xff6060, a.id === 'sweep' ? 1 : -1);
+      this.jumpY = null;
+      this.showStrike(a, move);
       raid.enemySound(this, 'swing');
     }
-    if (move.lunge) {
-      const time = Math.min(a.t, move.hit + LUNGE_TIME) - Math.max(before, move.hit);
-      if (time > 0) raid.meleeLunge(this, false, this.yaw, move.lunge * time / LUNGE_TIME);
-    }
-    if (before < move.hit + move.active) this.strike(a, move);
+    if (move.rush) this.advanceRush(before, a, move);
+    else if (before < move.hit + move.active) this.strike(a, move, a.anchor);
     else if (!a.checked) {
       a.checked = true;
       if (a.id === 'sweep' && this.slippedInside(a, move)) { this.startAttack('counter'); return; }
@@ -225,6 +227,41 @@ export class Ronin extends Enemy {
     if (a.t >= move.end) {
       this.cooldown = RONIN_CHASE.gap;
       this.setAct(null);
+    }
+  }
+
+  showStrike(a, move) {
+    const { fx, pos, yaw } = this;
+    if (a.id === 'thrust') { fx.kick(pos); return; }
+    this.raid.effects.slash(pos, yaw, move, a.id === 'counter' ? 0xff8d7d : 0xcfe5ff, a.id === 'sweep' ? 1 : -1);
+    if (a.id === 'sweep') fx.sweep(pos, yaw);
+    else fx.chop(pos, yaw, a.id === 'counter');
+  }
+
+  /** 突刺前往後跳開，背後有牆就跳得比較短。 */
+  hop(before, a, { hop: { time, dist, height } }) {
+    if (before === 0) this.fx.kick(this.pos);
+    const share = (Math.min(a.t, time) - Math.min(before, time)) / time;
+    if (share > 0) this.raid.world.move(this.pos, -Math.sin(this.yaw) * dist * share, -Math.cos(this.yaw) * dist * share, this.radius);
+    const k = a.t / time;
+    this.jumpY = k < 1 ? this.pos.y + 4 * height * k * (1 - k) : null;
+  }
+
+  /** 前衝會穿過玩家，撞到牆就停下。判定只在身體附近，衝過之後不會再打中後方。 */
+  advanceRush(before, a, move) {
+    const { dist, time, blade, rear } = move.rush;
+    const share = (Math.min(a.t, move.hit + time) - Math.min(Math.max(before, move.hit), move.hit + time)) / time;
+    if (share <= 0) return;
+    const from = this.pos.clone(), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const ghost = Math.floor((a.t - move.hit) / time * 3);
+    if (ghost !== a.ghost && ghost < 3) { a.ghost = ghost; this.fx.afterimage(); }
+    if (!a.blocked) a.blocked = this.raid.world.move(this.pos, s * dist * share, c * dist * share, this.radius, true);
+    const moved = Math.hypot(this.pos.x - from.x, this.pos.z - from.z);
+    const tail = new THREE.Vector3(from.x - s * rear, from.y, from.z - c * rear);
+    this.strike(a, { ...move, range: rear + moved + blade }, tail, from);
+    if ((a.t >= move.hit + time || a.blocked) && !a.lanced) {
+      a.lanced = true;
+      this.fx.lance(a.anchor, this.yaw, Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade);
     }
   }
 
@@ -249,11 +286,11 @@ export class Ronin extends Enemy {
     return d >= inner && d < range + TARGET_MARGIN && Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) < arc / 2;
   }
 
-  /** 判定持續期間每幀檢查，每名目標只會中一次。 */
-  strike(a, move) {
-    const { raid } = this, { world } = raid, from = a.anchor;
+  /** 判定持續期間每幀檢查，每名目標只會中一次。area 是範圍原點，from 用來檢查牆與高低差。 */
+  strike(a, move, area, from = area) {
+    const { raid } = this, { world } = raid;
     for (const t of raid.targetsFor(this, from)) {
-      if (a.hits.has(t) || t.invuln || t.airborne || !this.inMove(t.pos, from, move) || world.bigGap(from.y, t.pos.y) ||
+      if (a.hits.has(t) || t.invuln || t.airborne || !this.inMove(t.pos, area, move) || world.bigGap(from.y, t.pos.y) ||
         !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
       a.hits.add(t);
       const hit = raid.hitTarget(t, move.damage, this, from, { kind: 'melee', pen: move.pen });
@@ -298,13 +335,16 @@ export class Ronin extends Enemy {
   update(dt) {
     super.update(dt);
     this.updateWarnings();
+    const a = this.act?.kind === 'attack' ? this.act : null, move = a && RONIN_MOVES[a.id];
+    const cutting = !this.dead && !!a && a.t > move.hit - RONIN_SWING && a.t < move.hit + (move.rush ? move.active : 0.04);
+    this.fx.update(dt, cutting, a?.id === 'counter');
   }
 
   updateWarnings() {
     const a = this.act?.kind === 'attack' ? this.act : null;
     for (const [id, warning] of Object.entries(this.warnings)) {
       const move = RONIN_MOVES[id];
-      warning.visible = !this.dead && a?.id === id && a.t < move.hit + move.active;
+      warning.visible = !this.dead && a?.id === id && a.t >= (move.hop?.time ?? 0) && a.t < move.hit + move.active;
       if (!warning.visible) continue;
       const { x, y, z } = a.anchor ?? this.pos;
       warning.position.set(x, y + 0.07, z);
@@ -315,6 +355,7 @@ export class Ronin extends Enemy {
 
   die() {
     this.act = null;
+    this.jumpY = null;
     poseRonin(this.mesh, false, null);
     super.die();
     this.updateWarnings();

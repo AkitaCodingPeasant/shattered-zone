@@ -101,14 +101,27 @@ export class Effects {
     e.mat.color.setHex(color);
   }
 
-  parrySparks(pos) {
+  /** size 放大火花範圍與數量。 */
+  parrySparks(pos, size = 1) {
     const end = new THREE.Vector3();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5 * size; i++) {
       const yaw = Math.random() * Math.PI * 2;
-      const reach = 0.14 + Math.random() * 0.24;
-      end.set(pos.x + Math.sin(yaw) * reach, pos.y + 0.06 + Math.random() * 0.22, pos.z + Math.cos(yaw) * reach);
+      const reach = (0.14 + Math.random() * 0.24) * size;
+      end.set(pos.x + Math.sin(yaw) * reach, pos.y + (0.06 + Math.random() * 0.22) * size, pos.z + Math.cos(yaw) * reach);
       this.tracer(pos, end, i % 2 ? 0xffbe62 : 0xffefc4);
     }
+  }
+
+  /** 浪人彈反：正對鏡頭、快速擴開的白圈。 */
+  parryRing(pos) {
+    const e = this.spawn('parryRing', () => {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      return { obj: new THREE.Mesh(ringGeo, mat), mat };
+    }, 0.18, 0.9, growRing);
+    e.radius = 0.95;
+    e.obj.position.copy(pos);
+    e.obj.rotation.x = Math.atan2(15, 26); // 圓圈平放，轉到遊戲鏡頭的俯角
+    growRing(e, 1);
   }
 
   muzzle(pos, player) {

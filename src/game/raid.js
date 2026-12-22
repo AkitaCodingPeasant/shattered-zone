@@ -781,7 +781,8 @@ export class Raid {
   /** 浪人彈開的飛行物往隨機方向偏飛，之後不會傷人。 */
   strayDirection(pos, dx, dz) {
     const yaw = Math.atan2(-dx, -dz) + rand(...RONIN_PARRY.strayTurn) * (Math.random() < 0.5 ? -1 : 1);
-    this.effects.parrySparks(pos);
+    this.effects.parrySparks(pos, 2);
+    this.effects.parryRing(pos);
     return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: rand(0, 0.35) };
   }
 
