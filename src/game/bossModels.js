@@ -3,6 +3,7 @@ import { BOSS_NAMES } from '../data/items.js';
 import { makeChibi, setChibiWeapon } from './chibi.js';
 import { outfitWindpassBoss } from './windpassBossModels.js';
 import { outfitRonin } from './roninModel.js';
+import { outfitWarden } from './wardenModel.js';
 import {
   brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, y,
 } from './bossGear.js';
@@ -13,6 +14,7 @@ export const BOSSES = {
   hunter: { name: BOSS_NAMES.hunter, weaponId: 'musket', weaponLook: 'hunter_musket', color: '#d9d0c0' },
   leon: { name: BOSS_NAMES.leon, weaponId: 'heavyxbow', weaponLook: 'leon_crossbow', color: '#f7a68d' },
   ronin: { name: BOSS_NAMES.ronin, weaponLook: 'ronin_katana', color: '#d6d9e3' },
+  warden: { name: BOSS_NAMES.warden, weaponId: 'rune_gun', weaponLook: 'rune_gun', color: '#91e4fe' },
 };
 
 const WINDPASS_APPEARANCES = {
@@ -107,6 +109,12 @@ function ironGauntlet() {
 // 重建預覽時複製造型，讓幾何和材質在同一頁共用。
 let joshParts, ironParts;
 export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
+  if (id === 'warden') {
+    const char = makeChibi({ tunic: 0x232631, skin: 1, hair: 2 });
+    setChibiWeapon(char, weaponId);
+    outfitWarden(char);
+    return char;
+  }
   if (id === 'ronin') {
     const char = makeChibi({ tunic: 0x38393e, skin: 1, hair: 5, hairStyle: 'ronin' });
     char.scale.set(1.06, 1.14, 1.05);

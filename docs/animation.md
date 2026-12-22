@@ -13,6 +13,8 @@
 
 ## 角色預覽與資源
 
+- 「鎮城者・沃爾」的獨眼重盔、盾形肩甲、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。在 Boss 陣容選擇沃爾，可用瞄準和攻擊檢查符文銃的握法。
+
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。預覽借用火槍動作，連發設定以槍管上的符文呈現。
 
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
