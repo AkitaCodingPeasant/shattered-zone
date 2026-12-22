@@ -60,7 +60,11 @@ export class EnemyFieldActions {
       this.stop();
       return false;
     }
-    if (this.updateHeal(dt)) return true;
+    return this.updateHeal(dt) || this.updateLoot(dt);
+  }
+
+  updateLoot(dt) {
+    const e = this.enemy;
     if (!e.f.loots) return false;
 
     if (!this.target && e.raid.elapsed >= this.nextScan) {
@@ -162,7 +166,7 @@ export class EnemyFieldActions {
     for (const c of e.raid.containers) {
       if (c.kind === 'pile' || this.checked.has(c)) continue;
       const distance = c.pos.distanceTo(e.pos);
-      if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c))) continue;
+      if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c)) || (e.group && !e.group.allowsLoot(e, c))) continue;
       const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
       const upgrade = body && (bestWeaponSlot(e, body) >= 0 ||
         body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i])));

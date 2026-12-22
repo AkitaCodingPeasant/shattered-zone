@@ -19,6 +19,7 @@ import { ENEMY_TYPES } from './enemy.js';
 import { Grunt } from './grunt.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
+import { EnemyGroup, groupStyle } from './enemyGroup.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
@@ -210,14 +211,16 @@ export class Raid {
       const faction = pickWeighted(FACTION_WEIGHTS);
       const center = this.world.cellCenter(x, y);
       const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
+      const members = [];
       for (let i = 0; i < size; i++) {
         const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(ENEMY_WEIGHTS);
         const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
         const e = new Grunt(this, type, pos, faction);
-        e.home.copy(center);
+        members.push(e);
         this.enemies.push(e);
         scene.add(e.mesh);
       }
+      new EnemyGroup(this, center, members, groupStyle(members));
     }
     for (const { cell, level, name, yaw } of map.testSentries) {
       const pos = this.world.cellCenter(...cell, level * LEVEL_H);

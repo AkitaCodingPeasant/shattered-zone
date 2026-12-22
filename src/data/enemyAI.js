@@ -65,6 +65,20 @@
  *  reach            刀停下後，對方再拉開多遠才追（公尺）
  *  stare            戒備後退到警告距離外多遠才停（公尺）
  *
+ * GROUP（小隊與待機活動）：
+ *  spread           平時離集合點多遠以內（公尺）；looseSpread 是拾荒者的
+ *  slack            超出範圍多少才動身跟上（公尺）
+ *  settle           跟到範圍的幾成才停
+ *  pace             待機時的走路速度倍率
+ *  roam             集合點離出生點最遠多少（公尺）
+ *  lootReach        箱子離集合點多近才派人去翻，更遠就整隊先過去（公尺）
+ *  crateGap         集合點選在箱子周圍多近（公尺）
+ *  stops            巡邏路線有幾個點（含出生點）
+ *  minLeg           巡邏點彼此至少隔多遠（公尺）
+ *  detour           實際路程超過直線幾倍就不去
+ *  rest             整隊到齊後待多久才換地方 [最短, 最長]（秒），依隊伍類型
+ *  postRest、loiterRest  駐守、閒晃時每人隔多久換位置 [最短, 最長]（秒）
+ *
  * OUTNUMBERED（劣勢退守）：敵我人數比達到 enter 開始、低於 leave 結束；types 是會退守的兵種
  */
 export const PATHING = {
@@ -127,5 +141,13 @@ export const SEARCH = {
 export const SPACING = { spot: 1.5, walk: 1.5, stand: 1.1, steer: 1.2, followRate: 0.8 };
 
 export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
+
+export const GROUP = {
+  spread: 6, looseSpread: 10, slack: 2, settle: 0.6, pace: 0.55,
+  roam: 25, lootReach: 12, crateGap: 3,
+  stops: 4, minLeg: 8, detour: 2,
+  rest: { route: [6, 12], crates: [10, 18] },
+  postRest: [8, 16], loiterRest: [1.5, 4.5],
+};
 
 export const OUTNUMBERED = { enter: 2, leave: 1.5, types: ['bandit', 'musketeer', 'crossbowman'] };

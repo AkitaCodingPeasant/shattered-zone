@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHASE, HOLD, SEARCH, SPACING } from '../data/enemyAI.js';
 import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
+import { doIdle } from './enemyGroup.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
 
@@ -96,8 +97,8 @@ function stepBack(e, dt, from, rate) {
 
 const idle = {
   enter(e) { e.origin.copy(e.pos); e.leashed = false; e.idleT = rand(1, 3); },
-  update(e, dt) { if (!e.field?.update(dt)) e.doPatrol(dt); },
-  exit(e) { e.field?.stop(); e.origin.copy(e.pos); },
+  update: doIdle,
+  exit(e) { e.field?.stop(); e.regrouping = false; e.activity = null; e.origin.copy(e.pos); },
 };
 
 const suspect = {
@@ -322,8 +323,8 @@ const goHome = {
       takeCover(e, dt, e.lastHit.pos);
       return;
     }
-    // 走不回去就把這裡當成新的崗位
-    if (e.chase(dt, e.home, e.t.speed)) e.home.copy(e.pos);
+    // 走不回集合點就留在這裡單獨行動
+    if (e.chase(dt, e.home, e.t.speed) && e.blocked) e.group.split(e);
   },
 };
 
@@ -387,7 +388,7 @@ const flee = {
       e.spots = null;
     });
   },
-  // 安全了：就地重新開始巡邏，不走回危險的地方
+  // 安全了：把集合點改到這裡，全隊過來會合，不走回危險的地方
   exit(e) { e.home.copy(e.pos); },
 };
 

@@ -3,6 +3,7 @@ import { CHASE, HOLD, OUTNUMBERED, SPACING } from '../data/enemyAI.js';
 import { rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
+import { EnemyGroup } from './enemyGroup.js';
 import { nextState, STATES } from './enemyStates.js';
 import { chooseFoe } from './enemyTargeting.js';
 import { organize } from './enemySquad.js';
@@ -31,6 +32,8 @@ export class Grunt extends Enemy {
     this.unreachableUntil = 0;
     this.coverAt = 0;
     this.shareT = rand(0, CHASE.shareInterval);
+    this.regrouping = false;      // 正在走回集合點
+    this.activity = null;         // 待機中正在做的事（除錯顯示用）
     this.neighbors = [];          // 身邊的同陣營，走位時避開
     this.ranging = 0;             // 正在前進（1）或後退（-1）調整距離
     this.closing = false;         // 刀正在逼近
@@ -44,6 +47,8 @@ export class Grunt extends Enemy {
     this.spot = null;
     this.spots = null;
     this.searchFoe = null;
+    // 沒有編隊的人自成一隊，守在出生的位置
+    this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
 
   get resting() { return this.state === 'idle' || this.state === 'return'; }
@@ -281,12 +286,15 @@ export class Grunt extends Enemy {
     super.stepAlong(dx, dz, step);
   }
 
-  /** 隊友佔著路點附近：走到旁邊就算到，不必硬擠回路點上 */
+  /** 隊友佔著 p 附近：走到旁邊就算到，不必硬擠上去。要翻東西的人例外，得走到箱子旁 */
+  besideCrowded(p) {
+    return Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < SPACING.stand && !this.field?.target
+      && this.neighbors.some((o) => o.alive && Math.hypot(p.x - o.pos.x, p.z - o.pos.z) < SPACING.walk);
+  }
+
   followPath(dt, speed, arrival) {
     const [to, next] = this.path;
-    if (to && Math.hypot(to.x - this.pos.x, to.z - this.pos.z) < SPACING.stand
-      && this.neighbors.some((o) => o.alive && Math.hypot(to.x - o.pos.x, to.z - o.pos.z) < SPACING.walk)
-      && (!next || this.raid.world.clearPath(this.pos, next, this.radius))) arrival = SPACING.stand;
+    if (to && this.besideCrowded(to) && (!next || this.raid.world.clearPath(this.pos, next, this.radius))) arrival = SPACING.stand;
     return super.followPath(dt, speed, arrival);
   }
 
@@ -319,8 +327,10 @@ export class Grunt extends Enemy {
     return this.ranging;
   }
 
-  /** 離玩家很遠、沒事的敵人暫停更新；歸位途中也算 */
-  get dormant() {
+  get dormant() { return this.group.dormant; }
+
+  /** 離玩家很遠而且沒事，可以暫停更新；歸位途中也算 */
+  get quiet() {
     if (!this.resting || this.foe || this.memory.suspicion || this.perceiveT <= 0) return false;
     const p = this.raid.player.pos, near = this.view * 1.15;
     return Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > Math.max(DORMANT_RANGE, near) && !this.raid.nearbyMercenary(this.pos, near);
@@ -336,7 +346,7 @@ export class Grunt extends Enemy {
   /** 走向 goal，路線由尋路排隊計算。回傳 true = 到了，或走到底仍到不了（blocked） */
   chase(dt, goal, speed) {
     if (this.holding) { this.path = []; return false; }
-    if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.5) { this.path = []; return true; }
+    if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.5 || this.besideCrowded(goal)) { this.path = []; this.blocked = false; return true; }
     const { paths } = this.raid;
     this.repathT -= dt;
     if ((this.repathT <= 0 || !this.path.length) && !paths.pending(this)) {
