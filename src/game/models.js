@@ -171,6 +171,62 @@ export function makeRepeaterLever() {
   return g;
 }
 
+function makeRuneGun() {
+  const gun = new THREE.Group();
+  const silver = new THREE.MeshStandardMaterial({ color: 0xdce2ec, roughness: 0.36, metalness: 0.38 });
+  const rune = new THREE.MeshStandardMaterial({ color: 0xe3faff, emissive: 0x69c9ff, emissiveIntensity: 0.86 });
+  silver.userData.shared = rune.userData.shared = true;
+
+  // 下彎的黑木槍托一路延伸到托槍手，銀色底板包住抵肩處。
+  gun.add(
+    sideProfile([[0.02, -0.36], [0.053, -0.28], [0.033, -0.09], [0.065, 0.09],
+      [0.008, 0.63], [-0.042, 0.57], [-0.07, 0.14], [-0.064, -0.035],
+      [-0.137, -0.19], [-0.178, -0.36]], 0.113, 0.013, M.blackStock),
+    box(0.146, 0.222, 0.032, silver, 0, -0.079, -0.367),
+    sideProfile([[0.043, -0.084], [0.157, 0.012], [0.157, 0.2], [0.117, 0.266],
+      [-0.02, 0.256], [-0.046, 0.05]], 0.146, 0.008, silver),
+    sideProfile([[-0.052, 0.008], [-0.115, 0.046], [-0.115, 0.151], [-0.047, 0.186],
+      [-0.047, 0.162], [-0.097, 0.14], [-0.097, 0.054], [-0.052, 0.029]], 0.026, 0.003, M.gunmetal),
+  );
+
+  // 槍管沿 +Z，銀框內的長方形膛口向內凹入黑色槍管。
+  gun.add(box(0.116, 0.206, 1.01, silver, 0, 0.088, 0.683));
+  const rim = new THREE.Shape();
+  rim.moveTo(-0.071, -0.118).lineTo(0.071, -0.118).lineTo(0.071, 0.118).lineTo(-0.071, 0.118);
+  const bore = new THREE.Path();
+  bore.moveTo(-0.042, -0.085).lineTo(-0.042, 0.085).lineTo(0.042, 0.085).lineTo(0.042, -0.085);
+  rim.holes.push(bore);
+  const muzzle = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, {
+    depth: 0.096, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1,
+  }), silver);
+  muzzle.position.set(0, 0.088, 1.166);
+  gun.add(muzzle, box(0.092, 0.18, 0.012, M.recess, 0, 0.088, 1.193),
+    box(0.075, 0.009, 0.924, M.blackSteel, 0, 0.193, 0.702),
+    box(0.016, 0.005, 0.9, rune, 0, 0.199, 0.702));
+  for (const z of [0.26, 0.601, 1.142]) {
+    gun.add(box(0.139, 0.228, 0.055, M.blackSteel, 0, 0.088, z));
+  }
+
+  // 兩側嵌板上的符文依序連向槍口。
+  for (const side of [-1, 1]) {
+    gun.add(box(0.009, 0.138, 0.484, M.recess, side * 0.06, 0.088, 0.872));
+    const seal = box(0.012, 0.104, 0.104, M.blackSteel, side * 0.083, 0.061, 0.108);
+    seal.rotation.x = Math.PI / 4;
+    const core = box(0.014, 0.052, 0.052, rune, side * 0.09, 0.061, 0.108);
+    core.rotation.x = Math.PI / 4;
+    gun.add(seal, core);
+    for (const z of [0.694, 0.812, 0.93, 1.048]) {
+      gun.add(box(0.006, 0.096, 0.013, rune, side * 0.066, 0.088, z));
+      for (const sign of [-1, 1]) {
+        const stroke = box(0.006, 0.062, 0.014, rune, side * 0.066, 0.088 + sign * 0.021, z + 0.022);
+        stroke.rotation.x = -sign * Math.PI / 4;
+        gun.add(stroke);
+      }
+    }
+  }
+  return gun;
+}
+
 /** 各武器的模型，+z 為武器朝向，原點在握把 */
 function buildWeaponMesh(id) {
   const g = new THREE.Group();
@@ -222,6 +278,8 @@ function buildWeaponMesh(id) {
       g.add(tip);
       break;
     }
+    case 'rune_gun':
+      return makeRuneGun();
     case 'musket':
       g.add(sideProfile([
         [0.012, -0.34], [0.043, -0.27], [0.034, -0.08], [0.063, 0.13], [0.032, 0.38], [0.006, 0.84],

@@ -152,6 +152,8 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  // 符文銃僅有模型，預覽動作借用火槍。
+  if (weaponId === 'rune_gun') weaponId = 'musket';
   const w = weaponId ? new Weapon(makeItem(weaponId)) : null;
   const moves = old ? [] : w?.def.combo ?? [];
   const attackShapes = moves.map((attack) => {
@@ -202,6 +204,8 @@ function place(a, x, z) {
 
 const DX = 1.8, DZ = 2.2;
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
+const PREVIEW_WEAPONS = [...WEAPON_IDS, 'rune_gun'];
+const weaponName = (id) => id === 'rune_gun' ? '符文銃' : id ? ITEMS[id].name : '空手';
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
@@ -239,12 +243,12 @@ function buildLayout() {
     SETS.forEach((s, c) => layoutGroup.add(label(s.name, c * DX - 0.7, -1.1, 0.26)));
     FACTION_LIST.forEach((f, r) => layoutGroup.add(label(f.name, -2.1, r * DZ)));
   } else if (ui.mode === 'weapons') {
-    const ids = [...WEAPON_IDS, null];
+    const ids = [...PREVIEW_WEAPONS, null];
     cols = 6; rows = Math.ceil(ids.length / cols);
     ids.forEach((id, i) => {
       const c = i % cols, r = Math.floor(i / cols);
       place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * DX * 1.3, r * DZ * 1.4);
-      layoutGroup.add(label(id ? ITEMS[id].name : '空手', c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
+      layoutGroup.add(label(weaponName(id), c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
     });
     cols *= 1.3; rows *= 1.4;
   } else if (ui.mode === 'boss') {
@@ -495,7 +499,7 @@ $('melee-step').onchange = () => { actionTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
-$('weapon').innerHTML = ['', ...WEAPON_IDS].map((id) => `<option value="${id}" ${id === ui.weapon ? 'selected' : ''}>${id ? ITEMS[id].name : '空手'}</option>`).join('');
+$('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
 $('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
 $('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
