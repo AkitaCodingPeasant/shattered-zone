@@ -32,22 +32,42 @@ function surface(positions, index) {
 }
 
 // 以頭部為基準，+z 是額頭。邊緣內縮進頭皮，讓髮際線貼合球形頭部。
-function scalp(rim, height = 1) {
+function scalp(rim, height = 1, relief = null) {
   const positions = [], index = [];
-  const sides = 40, rows = 14;
+  const sides = relief ? 80 : 40;
+  const rows = relief ? 28 : 14;
   for (let row = 0; row <= rows; row++) {
-    for (let side = 0; side <= sides; side++) {
+    for (let side = 0; side < sides; side++) {
       const a = side * Math.PI * 2 / sides;
       const polar = Math.max(0.001, rim(a) * row / rows);
-      const r = row === rows ? 0.294 : 0.314;
-      positions.push(r * Math.sin(polar) * Math.sin(a), r * Math.cos(polar) * height, r * Math.sin(polar) * Math.cos(a));
-      if (row && side) {
-        const i = row * (sides + 1) + side, prev = i - sides - 1;
-        index.push(prev - 1, i - 1, prev, prev, i - 1, i);
+      const dx = Math.sin(polar) * Math.sin(a);
+      const dy = Math.cos(polar) * height;
+      const dz = Math.sin(polar) * Math.cos(a);
+      let r = row === rows ? 0.294 : 0.314;
+      if (relief && row < rows) r += relief(dx * r, dy * r, dz * r);
+      positions.push(r * dx, r * dy, r * dz);
+      if (row) {
+        const current = row * sides + side;
+        const neighbor = row * sides + (side + sides - 1) % sides;
+        index.push(neighbor - sides, neighbor, current - sides, current - sides, neighbor, current);
       }
     }
   }
   return surface(positions, index);
+}
+
+// 三道髮流從髮際往後收攏，在馬尾綁點前併回髮面。
+function roninHairFlow(x, y, z) {
+  const progress = THREE.MathUtils.clamp((0.269 - z) / 0.579, 0, 1);
+  const spacing = THREE.MathUtils.lerp(0.12, 0.043, progress);
+  const width = THREE.MathUtils.lerp(0.049, 0.026, progress);
+  const fade = Math.sin(Math.PI * progress) ** 0.8 * THREE.MathUtils.smoothstep(y, 0.067, 0.19);
+  let relief = 0;
+  for (const line of [-1, 0, 1]) {
+    const across = (x - line * spacing) / width;
+    relief += Math.max(0, 1 - across ** 2) ** 2;
+  }
+  return 0.02 * fade * relief;
 }
 
 // 橢圓截面的髮束沿曲線收尖，順著梳髮方向做出表面起伏。
@@ -96,7 +116,7 @@ const BUILD = {
   ],
   ronin: () => [
     // 額前留出完整髮際線，只在太陽穴兩側各留一束長髮。
-    scalp((a) => 1.035 + 0.81 * (1 - Math.cos(a)) / 2 + 0.07 * Math.sin(a) ** 2, 1.065),
+    scalp((a) => 1.035 + 0.81 * (1 - Math.cos(a)) / 2 + 0.07 * Math.sin(a) ** 2, 1.065, roninHairFlow),
     ...[-1, 1].map((side) => strand([
       [side * 0.177, 0.211, 0.158], [side * 0.228, 0.091, 0.204],
       [side * 0.241, -0.075, 0.214], [side * 0.244, -0.273, 0.226], [side * 0.23, -0.411, 0.226],
