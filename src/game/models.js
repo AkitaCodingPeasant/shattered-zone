@@ -203,12 +203,15 @@ function makeRuneGun() {
   }), silver);
   muzzle.position.set(0, 0.088, 1.166);
   const boreY = muzzle.position.y + boreOffset;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(boreRadius + 0.006, 0.006, 8, 32), M.blackSteel);
+  collar.scale.z = 0.65;
+  collar.position.set(0, boreY, 1.265);
   const liningMaterial = M.recess.clone();
   liningMaterial.side = THREE.BackSide;
   const lining = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.065, 24, 1, true), liningMaterial);
   lining.rotation.x = Math.PI / 2;
   lining.position.set(0, boreY, 1.228);
-  gun.add(muzzle, lining, box(0.08, 0.08, 0.012, M.recess, 0, boreY, 1.193),
+  gun.add(muzzle, collar, lining, box(0.08, 0.08, 0.012, M.recess, 0, boreY, 1.193),
     box(0.075, 0.009, 0.924, M.blackSteel, 0, 0.193, 0.702),
     box(0.016, 0.005, 0.9, rune, 0, 0.199, 0.702));
   for (const z of [0.26, 0.601, 1.142]) {
