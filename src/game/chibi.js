@@ -589,7 +589,7 @@ const HOLDS = {
 const MUSKET_HOLD = { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.42] }, muzzle: [0, 0.055, 1.25] };
 const WEAPON_HOLD = {
   musket: MUSKET_HOLD,
-  rune_gun: { ...MUSKET_HOLD, muzzle: [0, 0.088, 1.265] },
+  rune_gun: { ...MUSKET_HOLD, muzzle: [0, 0.143, 1.265] },
   rifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.4] }, reload: 'clip', cycle: 'bolt' },
   blunderbuss: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.3] }, muzzle: [0, 0, 0.88] },
   doublebarrel: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, muzzle: [0, 0.056, 0.96] },

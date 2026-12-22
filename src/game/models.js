@@ -189,18 +189,26 @@ function makeRuneGun() {
       [-0.047, 0.162], [-0.097, 0.14], [-0.097, 0.054], [-0.052, 0.029]], 0.026, 0.003, M.gunmetal),
   );
 
-  // 槍管沿 +Z，銀框內的長方形膛口向內凹入黑色槍管。
+  // 槍管沿 +Z，圓孔位在矩形端面上半部。
   gun.add(box(0.116, 0.206, 1.01, silver, 0, 0.088, 0.683));
   const rim = new THREE.Shape();
   rim.moveTo(-0.071, -0.118).lineTo(0.071, -0.118).lineTo(0.071, 0.118).lineTo(-0.071, 0.118);
   const bore = new THREE.Path();
-  bore.moveTo(-0.042, -0.085).lineTo(-0.042, 0.085).lineTo(0.042, 0.085).lineTo(0.042, -0.085);
+  const boreOffset = 0.055;
+  const boreRadius = 0.036;
+  bore.absarc(0, boreOffset, boreRadius, 0, Math.PI * 2, true);
   rim.holes.push(bore);
   const muzzle = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, {
     depth: 0.096, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1,
   }), silver);
   muzzle.position.set(0, 0.088, 1.166);
-  gun.add(muzzle, box(0.092, 0.18, 0.012, M.recess, 0, 0.088, 1.193),
+  const boreY = muzzle.position.y + boreOffset;
+  const liningMaterial = M.recess.clone();
+  liningMaterial.side = THREE.BackSide;
+  const lining = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.065, 24, 1, true), liningMaterial);
+  lining.rotation.x = Math.PI / 2;
+  lining.position.set(0, boreY, 1.228);
+  gun.add(muzzle, lining, box(0.08, 0.08, 0.012, M.recess, 0, boreY, 1.193),
     box(0.075, 0.009, 0.924, M.blackSteel, 0, 0.193, 0.702),
     box(0.016, 0.005, 0.9, rune, 0, 0.199, 0.702));
   for (const z of [0.26, 0.601, 1.142]) {
