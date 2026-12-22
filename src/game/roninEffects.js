@@ -78,7 +78,7 @@ const reveal = (e, k) => {
   e.obj.geometry.setDrawRange(0, Math.max(6, Math.ceil(total / 6 * shown) * 6));
 };
 const twinkle = (e, k) => {
-  e.obj.scale.setScalar(0.5 + Math.sin(Math.PI * k) * 0.8);
+  e.obj.scale.setScalar((0.5 + Math.sin(Math.PI * k) * 0.8) * e.size);
   e.obj.rotation.z += 0.05;
 };
 
@@ -176,8 +176,19 @@ export class RoninEffects {
     if (!this.shown) return;
     this.model.updateWorldMatrix(true, true);
     const e = this.spawn('glint', 0.16, 1, twinkle);
+    e.size = 1;
     e.mat.color.setHex(penalty ? PENALTY : 0xdcecff);
     e.obj.position.copy(BLADE_TIP).multiplyScalar(0.8).applyAxisAngle(UP, KATANA_YAW).applyMatrix4(this.model.userData.pivot.matrixWorld);
+    e.obj.rotation.set(CAMERA_TILT, 0, 0);
+  }
+
+  /** 掏槍前胸口的大閃光，往鏡頭方向移一點以免被身體擋住。 */
+  flare(pos, life) {
+    if (!this.shown) return;
+    const e = this.spawn('glint', life, 1, twinkle);
+    e.size = 2.2;
+    e.mat.color.setHex(0xffffff);
+    e.obj.position.set(pos.x, pos.y + 1.7, pos.z + 0.5);
     e.obj.rotation.set(CAMERA_TILT, 0, 0);
   }
 

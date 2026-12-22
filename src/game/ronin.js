@@ -2,19 +2,20 @@ import * as THREE from 'three';
 import { playTone } from '../core/audio.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
-  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
+  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_SNIPE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
 } from '../data/ronin.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { Enemy } from './enemy.js';
+import { makeAimLine } from './models.js';
 import {
-  attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, RONIN_SWING, roninStrikeAt, roninVolleyAt,
+  attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, RONIN_SWING, roninSnipeAt, roninStrikeAt, roninVolleyAt,
 } from './roninMotion.js';
 import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
 const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
-const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04, retreat: 0.04 };
+const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04, retreat: 0.04, snipe: 0.06 };
 
 /** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
 function makeWarning({ inner = 0, range, arc, width }) {
@@ -32,7 +33,7 @@ function makeWarning({ inner = 0, range, arc, width }) {
 /**
  * 浪人利西昂。act 是目前的動作，沒有動作時走向玩家：
  *  走近時 flank（無敵墊步繞側）→ attack
- *  近戰打到他時可能 retreat（無敵墊步後撤）→ run
+ *  近戰打到他時可能 retreat（無敵墊步後撤）→ snipe（紅線單發）→ run
  *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
  */
 export class Ronin extends Enemy {
@@ -46,7 +47,8 @@ export class Ronin extends Enemy {
     this.flankAt = 0; // 可以再次繞側的時間
     this.fade = null;
     this.warnings = Object.fromEntries(Object.entries(RONIN_MOVES).map(([id, move]) => [id, makeWarning(move)]));
-    raid.scene.add(...Object.values(this.warnings));
+    this.aimLine = makeAimLine();
+    raid.scene.add(...Object.values(this.warnings), this.aimLine);
     this.fx = new RoninEffects(raid, this.mesh);
   }
 
@@ -58,6 +60,8 @@ export class Ronin extends Enemy {
 
   /** 繞側與後撤途中刀槍與法術都打不到。 */
   get invuln() { return this.act?.kind === 'flank' || this.act?.kind === 'retreat'; }
+
+  get aimDuration() { return RONIN_SNIPE.fire; }
 
   /** 刀槍都打不斷他的動作。 */
   stagger() {}
@@ -82,6 +86,7 @@ export class Ronin extends Enemy {
   interceptRanged(shooter, from) {
     const kind = this.act?.kind;
     if (kind === 'gun' && this.act.t < RONIN_VOLLEY.open) return null;
+    if (kind === 'snipe' && this.act.fired) return null;
     this.onAttacked(shooter);
     this.target = shooter;
     this.lastKnown.copy(shooter.pos);
@@ -153,8 +158,14 @@ export class Ronin extends Enemy {
       case 'step': this.advanceStep(dt, a); break;
       case 'flank': this.advanceFlank(dt, a); break;
       case 'retreat': this.advanceRetreat(dt, a); break;
+      case 'snipe': this.advanceSnipe(dt, a); break;
       case 'attack': this.advanceAttack(dt, a); break;
     }
+  }
+
+  gunMuzzle() {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    return new THREE.Vector3(this.pos.x + s * 0.9 - c * 0.18, this.pos.y + 1.05, this.pos.z + c * 0.9 + s * 0.18);
   }
 
   advanceVolley(dt, a) {
@@ -163,9 +174,7 @@ export class Ronin extends Enemy {
     if (a.fired < shots) this.face(this.yawTo(this.target?.pos ?? this.lastKnown), dt, turn);
     while (a.fired < shots && a.t >= a.fired * interval) {
       a.fired++;
-      const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-      const muzzle = new THREE.Vector3(this.pos.x + s * 0.9 - c * 0.18, this.pos.y + 1.05, this.pos.z + c * 0.9 + s * 0.18);
-      this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, 1);
+      this.raid.fireHitscan(this, false, this.gunMuzzle(), this.yaw, spread, shot, 1);
       if (this.dead) return; // 玩家可能把子彈彈回來
     }
     if (a.t >= duration) this.setAct(this.target?.alive ? { kind: 'run', t: 0 } : null);
@@ -274,7 +283,7 @@ export class Ronin extends Enemy {
   /** 近戰碰到身體時由 Raid 詢問，回傳 true 表示後撤躲開這一擊。彈反後必定開槍，所以彈反與槍擊途中不後撤。 */
   evadeMelee(attacker) {
     const kind = this.act?.kind;
-    if (kind === 'parry' || kind === 'gun' || Math.random() >= RONIN_RETREAT.chance) return false;
+    if (kind === 'parry' || kind === 'gun' || kind === 'snipe' || Math.random() >= RONIN_RETREAT.chance) return false;
     this.onAttacked(attacker);
     this.target = attacker;
     this.lastKnown.copy(attacker.pos);
@@ -306,10 +315,54 @@ export class Ronin extends Enemy {
     if (share > 0) this.raid.world.move(this.pos, Math.sin(yaw) * dist * share, Math.cos(yaw) * dist * share, this.radius);
     const last = a.step === a.angles.length - 1;
     if (a.t < (last ? dur : dur + pause)) return;
-    if (last) { this.setAct({ kind: 'run', t: 0 }); return; }
+    if (last) {
+      this.setAct({ kind: 'snipe', t: 0, slope: 0, fired: false });
+      this.fx.flare(this.pos, RONIN_SNIPE.flash);
+      this.raid.enemySound(this, 'reload');
+      return;
+    }
     a.step++;
     a.t = 0;
     this.showDodge();
+  }
+
+  advanceSnipe(dt, a) {
+    const { lock, fire, end, turn, shot } = RONIN_SNIPE, { raid } = this;
+    a.t += dt;
+    if (a.t < lock) {
+      if (this.sees && this.target) this.lastKnown.copy(this.target.pos);
+      this.face(this.yawTo(this.lastKnown), dt, turn);
+      const muzzle = this.gunMuzzle(), aim = raid.aimHeightFor(this);
+      a.slope = raid.slopeTo(muzzle, aim.x, aim.y, aim.z);
+    }
+    if (!a.fired && a.t >= fire) {
+      a.fired = true;
+      raid.fireHitscan(this, false, this.gunMuzzle(), this.yaw, 0, shot, 1, null, a.slope);
+      if (this.dead) return; // 玩家可能把子彈彈回來
+    }
+    if (a.t >= end) this.setAct(this.target?.alive ? { kind: 'run', t: 0 } : null);
+  }
+
+  /** 瞄準紅線：舉好槍才出現，到牆為止，鎖定方向後變粗變亮。 */
+  updateAimLine() {
+    const a = this.act?.kind === 'snipe' ? this.act : null, line = this.aimLine;
+    line.visible = !this.dead && !!a && !a.fired && a.t >= RONIN_SNIPE.raised;
+    this.aimT = line.visible ? a.t : null; // 傭兵依剩餘時間決定何時閃避
+    if (!line.visible) return;
+    const muzzle = this.gunMuzzle(), { slope } = a, locked = a.t >= RONIN_SNIPE.lock;
+    const dx = Math.sin(this.yaw), dz = Math.cos(this.yaw);
+    const length = Math.max(0.01, this.raid.world.shotDist(muzzle.x, muzzle.y, muzzle.z, dx, slope, dz, RONIN_SNIPE.shot.range));
+    line.scale.set(locked ? 1.8 : 1, locked ? 1.8 : 1, Math.hypot(length, slope * length));
+    line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');
+    line.position.set(muzzle.x + dx * length / 2, muzzle.y + slope * length / 2, muzzle.z + dz * length / 2);
+    line.material.opacity = locked ? 0.9 : 0.5;
+    this.raid.warnMercenariesOfGun(this, muzzle, this.yaw, slope, length);
+  }
+
+  /** 後撤落地時全身閃白光，提示接下來要開槍。 */
+  attackWarn() {
+    const a = this.act;
+    return a?.kind === 'snipe' ? Math.max(0, 1 - a.t / RONIN_SNIPE.flash) : 0;
   }
 
   startAttack(id) { this.setAct({ kind: 'attack', id, t: 0, anchor: null, hits: new Set() }); }
@@ -492,6 +545,7 @@ export class Ronin extends Enemy {
   attackMotion() {
     const a = this.act;
     if (a?.kind === 'gun') return roninVolleyAt(a.t);
+    if (a?.kind === 'snipe') return roninSnipeAt(a.t, RONIN_SNIPE);
     return a?.kind === 'attack' ? roninStrikeAt(a.id, a.t) : null;
   }
 
