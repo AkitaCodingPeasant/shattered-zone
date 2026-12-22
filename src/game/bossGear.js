@@ -195,6 +195,45 @@ function leonCrank() {
   return crank;
 }
 
+function roninBladeSurfaces(steel, silverEdge) {
+  const sections = [
+    // 刀尖方向、刀背、刃面交界、刃口、半厚度。
+    [0.203, -0.059, 0.016, 0.048, 0.016],
+    [0.428, -0.064, 0.005, 0.037, 0.016],
+    [0.706, -0.083, -0.017, 0.015, 0.015],
+    [0.99, -0.12, -0.056, -0.024, 0.013],
+    [1.255, -0.168, -0.102, -0.069, 0.01],
+  ].map(([z, spine, bevel, edge, thickness]) => [
+    [spine, -thickness, z], [bevel, -thickness * 0.38, z], [edge, 0, z],
+    [bevel, thickness * 0.38, z], [spine, thickness, z],
+  ]);
+  const blackFaces = [], silverFaces = [];
+  const tip = [-0.151, 0, 1.405];
+  const base = sections[0];
+
+  // 銀刃、刀身與刀背共用截面邊界，各面只畫一次。
+  for (let side = 0; side < base.length; side++) {
+    const next = (side + 1) % base.length;
+    const faces = side === 1 || side === 2 ? silverFaces : blackFaces;
+    for (let row = 1; row < sections.length; row++) {
+      const [prev, curr] = [sections[row - 1], sections[row]];
+      faces.push(prev[side], prev[next], curr[side], prev[next], curr[next], curr[side]);
+    }
+    const last = sections.at(-1);
+    faces.push(last[side], last[next], tip);
+  }
+  blackFaces.push(base[0], base[3], base[1], base[0], base[4], base[3]);
+  silverFaces.push(base[1], base[3], base[2]);
+
+  return [[blackFaces, steel], [silverFaces, silverEdge]].map(([faces, mat]) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(), 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(faces.flatMap(([x, , z]) => [x, z]), 2));
+    geometry.computeVertexNormals();
+    return mesh(geometry, mat, 0, 0, 0);
+  });
+}
+
 function roninKatana() {
   const blade = material(0x1c2027, 0.44, 0.43);
   const wrap = material(0x171719, 0.96);
@@ -202,21 +241,10 @@ function roninKatana() {
   const edge = new THREE.MeshStandardMaterial({
     color: 0xf6f9ff, roughness: 0.29, metalness: 0.24, emissive: 0x747d8c, emissiveIntensity: 0.25,
   });
-  // 銀色切刃沿刀身外弧收尖，凸起的黑色刀身在正反兩面保留同一側的銀邊。
   const sword = new THREE.Group();
-  const face = new THREE.Group();
-  face.rotation.x = Math.PI / 2;
-  face.add(
-    plate([[-0.058, 0.144], [-0.064, 0.42], [-0.083, 0.695], [-0.119, 0.982], [-0.168, 1.25],
-      [-0.151, 1.405], [-0.068, 1.274], [-0.024, 0.995], [0.015, 0.708], [0.037, 0.43], [0.05, 0.144]],
-    0.013, 0.001, edge, 0, 0, 0),
-    plate([[-0.058, 0.144], [-0.064, 0.42], [-0.083, 0.695], [-0.119, 0.982], [-0.168, 1.25],
-      [-0.151, 1.405], [-0.098, 1.268], [-0.056, 0.991], [-0.017, 0.705], [0.005, 0.427], [0.018, 0.144]],
-    0.029, 0.001, blade, 0, 0, 0),
-  );
   const guard = mesh(new THREE.CylinderGeometry(0.097, 0.094, 0.035, 12).rotateX(Math.PI / 2), blade, 0, 0, 0.131);
   guard.scale.y = 0.78;
-  sword.add(face, guard, slab(0.09, 0.047, 0.065, 0.005, darkSilver, 0, 0, 0.175),
+  sword.add(...roninBladeSurfaces(blade, edge), guard, slab(0.119, 0.047, 0.065, 0.005, darkSilver, -0.0055, 0, 0.175),
     slab(0.075, 0.067, 0.34, 0.009, wrap, 0, 0, -0.054),
     slab(0.079, 0.072, 0.038, 0.008, blade, 0, 0, -0.224));
   for (const z of [-0.185, -0.128, -0.071, -0.014, 0.043, 0.1]) {
