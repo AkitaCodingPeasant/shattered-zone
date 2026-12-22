@@ -12,6 +12,7 @@ import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
+import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
 
 /**
  * 角色預覽（/characters.html，只在開發時用）：
@@ -152,8 +153,8 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  // 符文銃借用火槍的裝填資料，保留外觀識別以播放專屬連射。
-  const itemId = weaponId === 'rune_gun' ? 'musket' : weaponId;
+  // 僅有模型的武器借用既有裝填資料。
+  const itemId = PREVIEW_MODELS[weaponId]?.base ?? weaponId;
   const w = itemId ? new Weapon(makeItem(itemId)) : null;
   const moves = old ? [] : w?.def.combo ?? [];
   const attackShapes = moves.map((attack) => {
@@ -205,8 +206,12 @@ function place(a, x, z) {
 const DX = 1.8, DZ = 2.2;
 const BOSS_SPACING = 2.55; // 轉到側面時，長槍和武士刀也要避開相鄰角色。
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
-const PREVIEW_WEAPONS = [...WEAPON_IDS, 'rune_gun'];
-const weaponName = (id) => id === 'rune_gun' ? '符文銃' : id ? ITEMS[id].name : '空手';
+const PREVIEW_MODELS = {
+  rune_gun: { name: '符文銃', base: 'musket' },
+  triple_gun: { name: '三管火槍', base: 'musket' },
+};
+const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
+const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手';
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
@@ -337,7 +342,7 @@ function showsIronFist() {
   return ui.mode === 'boss' && ui.bossLineup === 'comparison';
 }
 
-const canPreviewParry = (a) => !a.old && !a.boss && a.weapon?.def.bladeParry;
+const canPreviewParry = (a) => !a.old && (a.boss === 'ronin' || (!a.boss && a.weapon?.def.bladeParry));
 
 /** 依動作與武器算出這一幀的姿勢狀態 */
 function stateFor(a, t, dt) {
@@ -347,8 +352,10 @@ function stateFor(a, t, dt) {
   const act = ui.action;
   if (act === 'parry' && canPreviewParry(a)) {
     // 在有效時間內模擬一次成功彈開，讓架刀和甩刀都能定格檢查。
-    const phase = (ui.fixedTime ?? actionTime) % BLADE_PARRY.cooldown;
+    const cycle = a.boss === 'ronin' ? BLADE_PARRY.duration + RONIN_FOLLOW_DURATION + 0.36 : BLADE_PARRY.cooldown;
+    const phase = (ui.fixedTime ?? actionTime) % cycle;
     st.parry = bladeParryPose(phase, BLADE_PARRY.window * 0.75);
+    if (a.boss === 'ronin') st.followUp = roninFollowUpAt(phase - BLADE_PARRY.duration);
   }
   if (act === 'searchCrate' || act === 'searchBody') st.search = act === 'searchBody' ? 'body' : 'crate';
   if (act === 'walk' || act === 'run') st.moving = 1;
@@ -470,7 +477,9 @@ function syncMeleeControls() {
     return new Option(name, `${id}:${index}`);
   }));
   if (ui.action === 'attack' && showsIronFist()) {
-    individual.push(...IRON_FIST_ATTACKS.map(({ name }, index) => new Option(name, `ironFist:${index}`)));
+    for (const [id, moves] of [['ironFist', IRON_FIST_ATTACKS], ['ronin', RONIN_ATTACKS]]) {
+      individual.push(...moves.map(({ name }, index) => new Option(`${BOSSES[id].name}・${name}`, `${id}:${index}`)));
+    }
   }
   $('melee-actions').hidden = !individual.length;
   select.replaceChildren(new Option('完整播放', ''), ...individual);
@@ -547,6 +556,10 @@ function frame(now) {
   const ironMotion = ui.action === 'attack' && showsIronFist() && (!selectedWeapon || selectedWeapon === 'ironFist')
     ? ironFistMotionAt(ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1)
     : null;
+  const roninMotion = ui.action === 'attack' && ui.mode === 'boss' && ui.bossLineup === 'comparison'
+    && (!selectedWeapon || selectedWeapon === 'ronin')
+    ? roninMotionAt(ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1)
+    : null;
   for (const a of actors) {
     const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
@@ -573,8 +586,10 @@ function frame(now) {
       if (roll) u.inner.rotation.x = roll;
       poseFeet(a.mesh, dt, stepX, stepZ, roll);
     } else {
-      poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, st.attackMotion);
+      const footMotion = a.boss === 'ronin' ? st.followUp ?? roninMotion : st.attackMotion;
+      poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, footMotion);
       poseChibi(a.mesh, st);
+      if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
@@ -587,7 +602,7 @@ function frame(now) {
   controls.update();
   renderer.render(scene, camera);
   const actionLabel = showsIronFist() && ui.action === 'heal' ? '治療／鐵拳暈眩' : ACTIONS[ui.action];
-  const parryHint = ui.action === 'parry' && !actors.some(canPreviewParry) ? ' · 請切到武器排列，或選用長劍、大劍、軍刀' : '';
+  const parryHint = ui.action === 'parry' && !actors.some(canPreviewParry) ? ' · 請切到 Boss 合覽查看浪人利西昂，或選用長劍、大劍、軍刀' : '';
   $('hint').textContent = `${MODES[ui.mode]} · ${actionLabel} · 角色 ${actors.length}${parryHint}`;
   requestAnimationFrame(frame);
 }

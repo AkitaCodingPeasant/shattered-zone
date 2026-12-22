@@ -13,12 +13,14 @@
 
 ## 角色預覽與資源
 
-- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人與沃爾。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
+- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人利西昂與沃爾。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
 - 「鎮城者・沃爾」的獨眼重盔、重甲、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。
 
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。「攻擊」會播放快速連射，槍身水平後退再回位，雙手跟隨握點移動。
 
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
 - 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
-- 浪人的灰色大衣、外翻領與背掛刀鞘在 `src/game/roninModel.js`，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
+- 浪人利西昂的灰色大衣、外翻領與背掛刀鞘在 `src/game/roninModel.js`，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
+- 浪人的反握跑姿與四段連擊在 `src/game/roninMotion.js`。在「Boss 合覽」選「攻擊」可連續播放直劈、突刺、橫砍與副手三管連射，也可單選招式。三管火槍在 `src/game/models.js` 的 `makeTripleGun()`，槍管與火光共用 `TRIPLE_MUZZLES`。
+- 選「刀返」時，浪人甩刀後會把刀移向身側，副手抬起長槍型三管火槍連射三發。這段與攻擊連段共用架槍、連射及收槍動作。
 - 共用幾何、材質與貼圖標記 `userData.shared = true`，戰局結束時才會略過這些資源。角色受擊發光時會複製材質給該角色使用。涉及視野裁切的模型變更另見 [視野與顯示系統](vision.md)。

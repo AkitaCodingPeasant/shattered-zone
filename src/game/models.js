@@ -238,6 +238,41 @@ function makeRuneGun() {
   return gun;
 }
 
+// 三管共用同一個正三角形截面，副手連射也依這個順序定位火光。
+const barrelSpacing = 0.094;
+const tripleBarrelEnd = 1.19;
+export const TRIPLE_MUZZLES = [
+  [0, 0.04 + barrelSpacing * Math.sqrt(3) / 2, tripleBarrelEnd],
+  [-barrelSpacing / 2, 0.04, tripleBarrelEnd],
+  [barrelSpacing / 2, 0.04, tripleBarrelEnd],
+];
+
+function makeTripleGun() {
+  const gun = new THREE.Group();
+  gun.add(
+    // 胡桃木抵肩托往前收窄成握柄，再沿下排雙管延伸成護木。
+    sideProfile([[0.008, -0.38], [0.04, -0.29], [0.025, -0.12], [0.061, 0.018],
+      [0.026, 0.21], [0.014, 0.77], [-0.031, 0.805], [-0.058, 0.38],
+      [-0.069, 0.048], [-0.052, -0.062], [-0.114, -0.19], [-0.178, -0.38]],
+    0.127, 0.014, M.walnut),
+    box(0.157, 0.213, 0.034, M.brass, 0, -0.085, -0.389),
+    box(0.186, 0.171, 0.174, M.blackSteel, 0, 0.066, 0.042),
+    box(0.168, 0.057, 0.038, M.brass, 0, -0.016, 0.766),
+    sideProfile([[-0.027, 0.028], [-0.111, 0.062], [-0.109, 0.152], [-0.023, 0.179],
+      [-0.023, 0.161], [-0.093, 0.141], [-0.094, 0.074], [-0.028, 0.046]], 0.02, 0.003, M.brass),
+  );
+  for (const [x, height, end] of TRIPLE_MUZZLES) {
+    const barrel = new THREE.Group();
+    barrel.position.set(x, height, 0);
+    barrel.add(rod(0.043, end - 0.08, M.gunmetal, (end + 0.04) / 2),
+      rod(0.047, 0.044, M.brass, 0.149), rod(0.047, 0.038, M.brass, 0.766),
+      rod(0.047, 0.026, M.brass, end - 0.094),
+      rod(0.046, 0.032, M.steel, end - 0.016), rod(0.032, 0.004, M.recess, end));
+    gun.add(barrel);
+  }
+  return gun;
+}
+
 /** 各武器的模型，+z 為武器朝向，原點在握把 */
 function buildWeaponMesh(id) {
   const g = new THREE.Group();
@@ -291,6 +326,8 @@ function buildWeaponMesh(id) {
     }
     case 'rune_gun':
       return makeRuneGun();
+    case 'triple_gun':
+      return makeTripleGun();
     case 'musket':
       g.add(sideProfile([
         [0.012, -0.34], [0.043, -0.27], [0.034, -0.08], [0.063, 0.13], [0.032, 0.38], [0.006, 0.84],

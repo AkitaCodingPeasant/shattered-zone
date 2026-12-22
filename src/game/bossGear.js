@@ -234,6 +234,8 @@ function roninBladeSurfaces(steel, silverEdge) {
   });
 }
 
+export const KATANA_YAW = 0.43;
+
 function roninKatana() {
   const blade = material(0x1c2027, 0.44, 0.43);
   const wrap = material(0x171719, 0.96);
@@ -254,7 +256,7 @@ function roninKatana() {
       sword.add(diamond);
     }
   }
-  sword.rotation.y = 0.43;
+  sword.rotation.y = KATANA_YAW;
   return sword;
 }
 

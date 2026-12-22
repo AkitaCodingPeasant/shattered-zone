@@ -1,0 +1,190 @@
+import * as THREE from 'three';
+import { KATANA_YAW, y } from './bossGear.js';
+import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
+
+// 握點以腰部為原點。刀向依序為俯仰、左右、翻刃，身體與跨步使用共用姿勢欄位。
+const ready = {
+  grip: [0.31, y(0.686), 0.24], blade: [-0.62, 0, 0], align: 0,
+  left: [-0.33, y(0.6), 0.05], body: [0, 0, 0], torso: [0, 0, 0],
+  frontFoot: [0, 0, 0], backFoot: [0, 0, 0],
+};
+const low = {
+  grip: [0.11, -0.13, 0.55], blade: [0.32, 0, -Math.PI / 2],
+  torso: [0.14, -0.12, 0], body: [0, -0.06, 0.09], frontFoot: [0, 0, 0.18],
+};
+const extended = {
+  grip: [0.22, 0.065, 0.69], blade: [-0.15, 0.24, -1.36],
+  left: [-0.39, -0.12, -0.21], torso: [0.15, -0.35, 0],
+  body: [0.02, -0.06, 0.18], frontFoot: [0, 0, 0.34], backFoot: [0, 0.025, -0.04],
+};
+const swept = {
+  grip: [-0.22, -0.02, 0.49], blade: [0.08, -1.16, -Math.PI],
+  left: [-0.38, -0.22, -0.11], torso: [0.06, -0.48, 0],
+  body: [-0.05, -0.05, 0.05], frontFoot: [0, 0, 0.12],
+};
+const firing = {
+  grip: [0.434, -0.16, 0.075], blade: [0.24, 1.64, 0.25],
+  left: [-0.335, 0.14, 0.425], torso: [0, 0.16, 0], backFoot: [0, 0, 0.11],
+};
+const shotTimes = [0.34, 0.49, 0.64];
+const drawHand = [-0.448, -0.19, 0.105];
+const volleyFrames = [
+  [0.32, firing],
+  [0.8, firing],
+  [0.99, { ...firing, left: drawHand }],
+  [1.24, ready],
+];
+
+// 刀返收刀後直接向持刀側讓開，略過橫砍的收勢。
+const parryFollowUp = [
+  [0, ready],
+  [0.16, { ...firing, left: drawHand }],
+  ...volleyFrames,
+];
+export const RONIN_FOLLOW_DURATION = parryFollowUp.at(-1)[0];
+
+export function roninFollowUpAt(elapsed) {
+  if (elapsed < 0 || elapsed >= RONIN_FOLLOW_DURATION) return null;
+  return { ...sample(parryFollowUp, elapsed), drawTime: elapsed };
+}
+
+export const RONIN_ATTACKS = [
+  {
+    name: '直劈',
+    frames: [
+      [0, ready],
+      [0.31, { grip: [0.19, 0.49, 0.42], blade: [-1.83, 0, -1.57],
+        torso: [-0.12, 0.04, 0], frontFoot: [0, 0.084, 0.052] }],
+      [0.49, low],
+      [0.59, low],
+    ],
+  },
+  {
+    name: '突刺',
+    frames: [
+      [0, low],
+      [0.26, { grip: [0.39, 0.07, -0.085], blade: [0, -0.36, -1.36],
+        torso: [-0.045, 0.24, 0], left: [-0.22, 0.04, 0.37], body: [0, -0.045, -0.084] }],
+      [0.405, extended],
+      [0.5, extended],
+    ],
+  },
+  {
+    name: '橫砍',
+    frames: [
+      [0, extended],
+      [0.31, { grip: [0.45, 0.04, 0.18], blade: [-0.06, 1.36, -3.14],
+        torso: [0, 0.4, 0], body: [0.05, -0.04, 0], frontFoot: [0, 0, 0.14] }],
+      [0.51, swept],
+      [0.59, swept],
+    ],
+  },
+  {
+    name: '三管連射',
+    frames: [
+      [0, swept],
+      [0.16, { grip: [0.24, -0.19, 0.52], blade: [0.29, 0.23, -1.4],
+        left: drawHand }],
+      ...volleyFrames,
+    ],
+  },
+];
+
+function sample(frames, elapsed) {
+  const index = frames.findIndex(([time]) => time > elapsed);
+  const [start, from] = frames[index - 1];
+  const [end, to] = frames[index];
+  const blend = THREE.MathUtils.smoothstep(elapsed, start, end);
+  const motion = { front: 1, align: THREE.MathUtils.lerp(from.align ?? 1, to.align ?? 1, blend) };
+  for (const key of ['grip', 'blade', 'left', 'body', 'torso', 'frontFoot', 'backFoot']) {
+    const a = from[key] ?? ready[key], b = to[key] ?? ready[key];
+    motion[key] = a.map((value, axis) => THREE.MathUtils.lerp(value, b[axis], blend));
+  }
+  return motion;
+}
+
+const comboDuration = RONIN_ATTACKS.reduce((sum, clip) => sum + clip.frames.at(-1)[0], 0);
+
+export function roninMotionAt(time, selected = -1) {
+  const single = RONIN_ATTACKS[selected];
+  const duration = single ? single.frames.at(-1)[0] : comboDuration;
+  let elapsed = time % (duration + 0.36);
+  if (single && elapsed >= duration) {
+    // 單招循環從收勢銜接回該招起點，避免中段招式跳回待機。
+    return sample([single.frames.at(-1), [duration + 0.36, single.frames[0][1]]], elapsed);
+  }
+  for (const clip of RONIN_ATTACKS) {
+    if (single && clip !== single) continue;
+    const length = clip.frames.at(-1)[0];
+    if (elapsed < length) {
+      const motion = sample(clip.frames, elapsed);
+      if (clip === RONIN_ATTACKS[3]) motion.drawTime = elapsed;
+      return motion;
+    }
+    elapsed -= length;
+  }
+  return null;
+}
+
+const flashGeometry = new THREE.OctahedronGeometry(1);
+const flashMaterial = new THREE.MeshBasicMaterial({ color: 0xffd181 });
+flashGeometry.userData.shared = flashMaterial.userData.shared = true;
+
+function drawGun(u, time) {
+  if (!u.tripleGun) {
+    const gun = makeWeaponMesh('triple_gun');
+    gun.position.set(0, 0.02, 0.02);
+    const flash = new THREE.Mesh(flashGeometry, flashMaterial);
+    gun.add(flash);
+    u.hands.l.add(gun);
+    u.tripleGun = { gun, flash };
+  }
+  const { gun, flash } = u.tripleGun;
+  const draw = THREE.MathUtils.smoothstep(time, 0.16, 0.32) * (1 - THREE.MathUtils.smoothstep(time, 0.8, 0.99));
+  const index = shotTimes.findLastIndex((shot) => shot <= time);
+  const since = index < 0 ? Infinity : time - shotTimes[index];
+  const kick = Math.exp(-since * 30);
+  gun.visible = true;
+  // 長槍從身側低位抬至肩前，限制下壓角度，避免拔槍時槍口穿地。
+  u.hands.l.rotation.set(0.39 * (1 - draw) - kick * 0.085, -u.inner.rotation.y, 0, 'YXZ');
+  u.hands.l.position.z -= kick * 0.068;
+  flash.visible = since < 0.075;
+  if (flash.visible) {
+    flash.position.fromArray(TRIPLE_MUZZLES[index]);
+    const size = 1 - since / 0.075;
+    flash.scale.set(0.082 * size, 0.082 * size, 0.17 * size);
+    flash.position.z += flash.scale.z;
+  }
+}
+
+// 在共用步態之後覆蓋握法，避免跑步抬刀或讓頭跟著上身低垂。
+export function poseRonin(char, running, motion) {
+  const u = char.userData;
+  const { inner, head, hands, pivot } = u;
+  if (u.tripleGun) u.tripleGun.gun.visible = false;
+  head.rotation.set(0, 0, 0);
+  if (running) {
+    const swing = Math.cos(u.gait.phase);
+    inner.rotation.set(0.37, 0, 0.035 * swing);
+    head.quaternion.copy(inner.quaternion).invert();
+    pivot.position.set(0.416, -0.125 + 0.03 * swing, -0.13 - 0.09 * swing);
+    pivot.rotation.set(0.49, Math.PI - 0.14, 0);
+    pivot.rotateY(-KATANA_YAW);
+    hands.r.position.copy(pivot.position);
+    hands.r.rotation.set(0.12, 0, -0.24);
+    hands.l.position.set(-0.367, -0.065, 0.16 + swing * 0.23);
+  } else if (motion) {
+    inner.position.x += motion.body[0];
+    inner.position.y += motion.body[1];
+    inner.position.z += motion.body[2];
+    inner.rotation.set(...motion.torso);
+    head.quaternion.copy(inner.quaternion).invert();
+    pivot.position.fromArray(motion.grip);
+    pivot.rotation.set(...motion.blade);
+    pivot.rotateY(-KATANA_YAW * motion.align);
+    hands.r.position.copy(pivot.position);
+    hands.r.quaternion.copy(pivot.quaternion);
+    hands.l.position.fromArray(motion.left);
+    if (motion.drawTime >= 0.16 && motion.drawTime < 0.99) drawGun(u, motion.drawTime);
+  }
+}

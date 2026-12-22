@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './models.js';
+import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE, TRIPLE_MUZZLES } from './models.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { ARMOR } from '../data/armor.js';
@@ -596,6 +596,7 @@ const WEAPON_HOLD = {
   crossbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.36] }, reload: 'crank', cycle: 'string' },
   repeater: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.02, 0.3] }, reload: 'lever', cycle: 'lever' },
   flintpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.43] },
+  triple_gun: { ...MUSKET_HOLD, muzzle: TRIPLE_MUZZLES[0] },
   handxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
   longbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
   longsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },

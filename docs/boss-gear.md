@@ -93,6 +93,6 @@
 
 ## 新增 Boss 的入口
 
-僅展示外觀時，可參考浪人。模型在 `bossModels.js`，展示位置在 `bossSpawns.js`，同時標記 `simulationOnly` 與 `appearanceOnly`，由模擬器載入。
+僅展示外觀時，可參考浪人利西昂。模型在 `bossModels.js`，展示位置在 `bossSpawns.js`，同時標記 `simulationOnly` 與 `appearanceOnly`，由模擬器載入。
 
 在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，並更新 `src/data/bossSpawns.js` 的出現點與模擬配置、`bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。
