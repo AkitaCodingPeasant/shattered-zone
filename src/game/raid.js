@@ -13,6 +13,7 @@ import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { BossSummons } from './bossSummons.js';
@@ -163,6 +164,7 @@ export class Raid {
     // ---- 地圖 ----
     const map = buildMap(info.id);
     this.world = new World(map);
+    this.paths = new PathQueue(this.world);
     this.riverTime = this.world.buildMeshes(scene);
     this.vision = new Vision(renderer, this.world);
 
@@ -456,6 +458,7 @@ export class Raid {
     this.player.update(dt, input);
     for (const squad of this.mercenarySquads) squad.update(dt);
     for (const e of this.enemies) e.update(dt);
+    this.paths.update(dt);
     this.updateSpells(dt);
     this.updateInteraction(dt, input);
     this.quests?.update(dt, input);

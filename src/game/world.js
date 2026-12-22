@@ -640,12 +640,18 @@ export class World {
     }
   }
 
-  /** A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點） */
-  findPath(from, to, r = 0.45) {
+  /**
+   * A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點）。
+   * limit：最多展開幾格。weights：Map<格子, 成本倍率 ≥ 1>，走進這些格子比較貴。
+   * result：傳入物件時寫回 reached（能不能走到目標；目標在牆裡時，走到旁邊的空格也算）。
+   */
+  findPath(from, to, r = 0.45, { limit = PATH_NODE_LIMIT, weights = null, result = null } = {}) {
+    if (result) result.reached = false;
     const W = this.W;
     let [sx, sz] = this.toCell(from.x, from.z);
     let [gx, gz] = this.toCell(to.x, to.z);
-    if (!this.isSolid(sx, sz) && !this.isSolid(gx, gz) && this.clearPath(from, to, r)) {
+    if (!weights?.size && !this.isSolid(sx, sz) && !this.isSolid(gx, gz) && this.clearPath(from, to, r)) {
+      if (result) result.reached = true;
       return [new THREE.Vector3(to.x, this.heightAt(to.x, to.z), to.z)];
     }
     let exactGoal = true;
@@ -679,15 +685,16 @@ export class World {
       closed[cur] = G;
       const hc = h(cur);
       if (hc < bestH) { bestH = hc; best = cur; }
-      if (++expanded > PATH_NODE_LIMIT) break;
+      if (++expanded > limit) break;
       // 直接查預先算好的四方向通行表（出界的邊一定是 0），斜走要兩個轉角都能通行（不切角）
       for (const [ox, oz, cost] of DIRS) {
         const ni = pathNeighbor(po, W, cur, ox, oz);
         if (ni < 0 || closed[ni] === G) continue;
-        const ng = g[cur] + cost;
+        const ng = g[cur] + (weights ? cost * (weights.get(ni) ?? 1) : cost);
         if (seen[ni] !== G || ng < g[ni]) { seen[ni] = G; g[ni] = ng; parent[ni] = cur; open.push(ni, ng + h(ni)); }
       }
     }
+    if (result) result.reached = found;
     if (!found) {
       // 走不到（或搜尋太大）：先走到目前最接近目標的地方
       if (best === start) return null;
@@ -708,11 +715,47 @@ export class World {
     let i = 0;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
-      while (j > i + 1 && !this.clearPath(pts[i], pts[j], r)) j--;
+      while (j > i + 1 && !(this.clearPath(pts[i], pts[j], r) &&
+        (!weights || this._lineCost(pts[i], pts[j], weights) <= g[cells[j - 1]] - (i ? g[cells[i - 1]] : 0) + 0.5))) j--;
       out.push(pts[j]);
       i = j;
     }
     return out;
+  }
+
+  /** 直線走過去的加權成本（格）；拉直路線時用，避免抄近路穿過昂貴的格子 */
+  _lineCost(a, b, weights) {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const length = Math.hypot(dx, dz) / CELL;
+    const n = Math.max(1, Math.ceil(length * 2));
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      sum += weights.get(this.cellIndex(a.x + dx * t, a.z + dz * t)) ?? 1;
+    }
+    return sum * length / n;
+  }
+
+  /** 把路線兩側 radius 公尺內的格子標成 cost 倍，給 findPath 的 weights 用；可傳入既有的 Map 疊加 */
+  pathWeights(from, path, radius, cost, weights = new Map()) {
+    const reach = Math.ceil(radius / CELL);
+    let a = from;
+    for (const b of path) {
+      const n = Math.max(1, Math.ceil(a.distanceTo(b) / CELL));
+      for (let k = 0; k <= n; k++) {
+        const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n;
+        const [cx, cz] = this.toCell(x, z);
+        for (let oz = -reach; oz <= reach; oz++) {
+          for (let ox = -reach; ox <= reach; ox++) {
+            if (Math.hypot(ox, oz) * CELL > radius || !this.inBounds(cx + ox, cz + oz)) continue;
+            const cell = (cz + oz) * this.W + cx + ox;
+            weights.set(cell, Math.max(cost, weights.get(cell) ?? 1));
+          }
+        }
+      }
+      a = b;
+    }
+    return weights;
   }
 
   buildMeshes(scene) {
