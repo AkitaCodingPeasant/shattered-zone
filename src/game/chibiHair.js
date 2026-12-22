@@ -7,6 +7,7 @@ export const HAIR_STYLES = {
   tousled: '亂短髮',
   tied: '後梳束髮',
   shoulder: '肩長髮',
+  ronin: '雙鬢馬尾',
 };
 
 export const HAIR_COLORS = [
@@ -15,10 +16,12 @@ export const HAIR_COLORS = [
   { name: '黑色', hex: 0x242026 },
   { name: '暖金色', hex: 0xb1834a },
   { name: '銀灰色', hex: 0x96959e },
+  { name: '深灰色', hex: 0x484950 },
 ];
 
 const geometryByStyle = new Map();
 const materialByColor = new Map();
+let roninTie;
 
 function surface(positions, index) {
   const geo = new THREE.BufferGeometry();
@@ -91,6 +94,18 @@ const BUILD = {
     strand([[0, 0.12, -0.276], [-0.017, 0.041, -0.347], [-0.054, -0.082, -0.398], [-0.094, -0.201, -0.422]], 0.09, 0.07),
     strand([[-0.16, 0.211, 0.196], [-0.235, 0.135, 0.214], [-0.263, 0.025, 0.156]], 0.05, 0.035),
   ],
+  ronin: () => [
+    scalp((a) => 0.97 + 0.88 * (1 - Math.cos(a)) / 2 + 0.2 * Math.abs(Math.sin(a)), 1.065),
+    ...[-1, 1].flatMap((side) => [
+      strand([[side * 0.046, 0.219, 0.229], [side * 0.093, 0.295, 0.034],
+        [side * 0.102, 0.261, -0.181], [side * 0.024, 0.089, -0.329]], 0.071, 0.031),
+      strand([[side * 0.13, 0.241, 0.184], [side * 0.215, 0.105, 0.22],
+        [side * 0.235, -0.061, 0.218], [side * 0.238, -0.27, 0.23], [side * 0.23, -0.411, 0.226]],
+      0.057, 0.042),
+    ]),
+    strand([[0, 0.109, -0.289], [0, 0.079, -0.361], [0.009, -0.041, -0.426],
+      [-0.014, -0.219, -0.419], [-0.055, -0.449, -0.369]], 0.091, 0.064),
+  ],
   shoulder: () => [
     scalp((a) => 1.17 + 1.42 * (1 - Math.cos(a)) / 2, 1.05),
     ...[-1, 1].flatMap((s) => [
@@ -119,5 +134,17 @@ export function makeChibiHair(style, color) {
   }
   const hair = new THREE.Mesh(geometryByStyle.get(style), materialByColor.get(color));
   hair.castShadow = true;
+  if (style === 'ronin') {
+    if (!roninTie) {
+      const geometry = new THREE.SphereGeometry(0.05, 12, 8);
+      const material = new THREE.MeshStandardMaterial({ color: 0x141519, roughness: 0.88 });
+      geometry.userData.shared = material.userData.shared = true;
+      roninTie = new THREE.Mesh(geometry, material);
+      roninTie.position.set(0, 0.083, -0.332);
+      roninTie.scale.set(1.03, 0.74, 0.83);
+      roninTie.castShadow = true;
+    }
+    hair.add(roninTie.clone());
+  }
   return hair;
 }

@@ -257,6 +257,9 @@ function buildLayout() {
     if (ui.bossLineup === 'hunter') {
       cols = 1;
       addBoss('hunter', 0, 0, 1.94);
+    } else if (ui.bossLineup === 'ronin') {
+      cols = 1;
+      addBoss('ronin', 0, 0, 1.28);
     } else if (ui.bossLineup === 'leon') {
       cols = 5;
       addBoss('leon', 2 * DX, -0.85, 1.65);
@@ -476,6 +479,9 @@ function showLayout() {
   else if (ui.bossLineup === 'hunter') {
     camNear(center.clone().add(new THREE.Vector3(0, 0, 0.36)), 5.15);
     camera.position.x += 1.35;
+  } else if (ui.bossLineup === 'ronin') {
+    controls.target.copy(center).add(new THREE.Vector3(0.12, 0.78, 0.12));
+    camera.position.copy(controls.target).add(new THREE.Vector3(-1.38, 1.28, 3.95));
   } else camNear(center, 9.5);
 }
 

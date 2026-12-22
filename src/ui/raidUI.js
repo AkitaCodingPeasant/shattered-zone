@@ -111,7 +111,8 @@ export class RaidUI {
     this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
     this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
-    if (raid.bossTest) this.el.bossStatus.textContent = `${raid.boss.name} ${raid.boss.hp} / ${raid.boss.maxHp}`;
+    if (raid.bossDisplay) this.el.bossStatus.textContent = `${raid.bossDisplay.name} · 外觀展示`;
+    else if (raid.bossTest) this.el.bossStatus.textContent = `${raid.boss.name} ${raid.boss.hp} / ${raid.boss.maxHp}`;
     this.msgList = [];
     this.el.msgs.innerHTML = '';
     this.el.hud.classList.remove('hidden');
@@ -247,7 +248,7 @@ export class RaidUI {
     const t = Math.max(0, Math.ceil(r.time));
     el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     el.timer.classList.toggle('danger', t <= 60);
-    if (r.bossTest) {
+    if (r.bossTest && r.boss) {
       const b = r.boss;
       const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.weapon?.reloading ? '裝填' : b.retreating ? '後撤射擊' :
         b.route?.kind === 'cover' ? '退入掩體' : b.route?.kind === 'angle' ? '換射角' :

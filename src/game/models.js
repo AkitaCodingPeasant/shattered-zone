@@ -605,7 +605,7 @@ export function makeWeaponMesh(id) {
   const look = BOSS_WEAPON_LOOKS[id];
   if (look?.deco) return makeWeaponMesh(look.base).add(look.deco());
   if (!weaponModels.has(id)) {
-    const parts = buildWeaponMesh(id);
+    const parts = look?.build ? look.build() : buildWeaponMesh(id);
     parts.updateMatrixWorld(true);
     const groups = new Map();
     parts.traverse((part) => {

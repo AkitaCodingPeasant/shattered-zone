@@ -32,12 +32,14 @@ export function bindBossSimulator(onStart, onBack) {
   const boss = document.getElementById('boss-sim-boss');
   const site = document.getElementById('boss-sim-site');
   const loadout = document.getElementById('boss-sim-loadout');
+  const start = document.getElementById('boss-sim-start');
   const allied = document.getElementById('boss-sim-allied');
   const hostile = document.getElementById('boss-sim-hostile');
   boss.replaceChildren(...Object.keys(BOSS_SPAWNS).map((id) => new Option(BOSSES[id].name, id)));
   const selectedSite = () => BOSS_SPAWNS[boss.value].find((s) => s.id === site.value);
   const refreshEnemies = () => {
     const setup = selectedSite();
+    start.textContent = setup.appearanceOnly ? '查看外觀' : '開始模擬';
     const hasExtras = setup.enemies.length > 0;
     for (const [toggle, available] of [[allied, hasExtras], [hostile, hasExtras || !!setup.mercenaries?.length]]) {
       toggle.closest('label').classList.toggle('hidden', !available);
@@ -54,7 +56,7 @@ export function bindBossSimulator(onStart, onBack) {
   loadout.replaceChildren(...Object.entries(SETS).map(([id, set]) => new Option(set.name, id)));
   loadout.value = 'crossbow';
   document.getElementById('boss-sim-back').onclick = onBack;
-  document.getElementById('boss-sim-start').onclick = () => onStart({
+  start.onclick = () => onStart({
     bossId: boss.value,
     site: selectedSite(),
     loadoutId: loadout.value,

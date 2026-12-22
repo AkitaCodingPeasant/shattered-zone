@@ -195,9 +195,44 @@ function leonCrank() {
   return crank;
 }
 
+function roninKatana() {
+  const blade = material(0x1c2027, 0.44, 0.43);
+  const wrap = material(0x171719, 0.96);
+  const raySkin = material(0x595956, 0.91);
+  const edge = new THREE.MeshStandardMaterial({
+    color: 0xf6f9ff, roughness: 0.29, metalness: 0.24, emissive: 0x747d8c, emissiveIntensity: 0.25,
+  });
+  // 銀色切刃沿彎弧收尖，黑色刀身在兩面都露出刃口。
+  const sword = new THREE.Group();
+  const face = new THREE.Group();
+  face.rotation.x = Math.PI / 2;
+  face.add(
+    plate([[-0.058, 0.144], [-0.064, 0.42], [-0.083, 0.695], [-0.119, 0.982], [-0.168, 1.25],
+      [-0.151, 1.405], [-0.068, 1.274], [-0.024, 0.995], [0.015, 0.708], [0.037, 0.43], [0.05, 0.144]],
+    0.013, 0.001, edge, 0, 0, 0),
+    plate([[-0.025, 0.144], [-0.032, 0.42], [-0.051, 0.695], [-0.086, 0.982], [-0.136, 1.251],
+      [-0.151, 1.405], [-0.068, 1.274], [-0.024, 0.995], [0.015, 0.708], [0.037, 0.43], [0.05, 0.144]],
+    0.029, 0.001, blade, 0, 0, 0),
+  );
+  const guard = mesh(new THREE.CylinderGeometry(0.097, 0.094, 0.035, 12).rotateX(Math.PI / 2), blade, 0, 0, 0.131);
+  guard.scale.y = 0.78;
+  sword.add(face, guard, slab(0.09, 0.047, 0.065, 0.005, darkSilver, 0, 0, 0.175),
+    slab(0.075, 0.067, 0.34, 0.009, wrap, 0, 0, -0.054),
+    slab(0.079, 0.072, 0.038, 0.008, blade, 0, 0, -0.224));
+  for (const z of [-0.185, -0.128, -0.071, -0.014, 0.043, 0.1]) {
+    for (const side of [-1, 1]) {
+      const diamond = slab(0.023, 0.023, 0.005, 0.001, raySkin, 0, side * 0.035, z);
+      diamond.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+      sword.add(diamond);
+    }
+  }
+  sword.rotation.y = 0.43;
+  return sword;
+}
+
 let sight, crank;
 /**
- * Boss 武器外觀：base 提供握法與基本動作。deco 疊加外裝，mechanism 是自製模型的活動零件。
+ * Boss 武器外觀：base 提供握法與基本動作。build 自製整把模型，deco 疊加外裝，mechanism 是活動零件。
  */
 export const BOSS_WEAPON_LOOKS = {
   josh_repeater: { base: 'repeater', deco: () => gearParts().joshRepeater.clone() },
@@ -210,5 +245,9 @@ export const BOSS_WEAPON_LOOKS = {
     base: 'heavyxbow', mechanism: () => (crank ??= leonCrank()).clone(),
     hold: { cycle: 'winch' },
     pose: (part, st, angle) => { part.rotation.x = angle; },
+  },
+  ronin_katana: {
+    base: 'saber', build: roninKatana,
+    hold: { ready: [0.31, y(0.686), 0.24, -0.62], aim: [0.31, y(0.686), 0.24, -0.62] },
   },
 };

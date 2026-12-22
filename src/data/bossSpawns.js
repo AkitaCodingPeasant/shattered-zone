@@ -1,4 +1,4 @@
-// simulationOnly 只在模擬生成。patrol 是杭特循環巡路的射位，members 是必定出戰的小隊成員。
+// simulationOnly 只在模擬生成，appearanceOnly 只展示模型。patrol 是杭特循環巡路的射位，members 是必定出戰的小隊成員。
 export const IRON_FIST_SPAWNS = [
   {
     id: 'east-homes', name: '東區住宅', map: 'harbor', boss: [326, 165], player: [315, 166],
@@ -57,4 +57,11 @@ const LEON_SPAWNS = [{
   ],
 }];
 
-export const BOSS_SPAWNS = { ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS, hunter: HUNTER_SPAWNS, leon: LEON_SPAWNS };
+const RONIN_SPAWNS = [{
+  id: 'west-green', name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true, appearanceOnly: true,
+  boss: [176, 182], player: [176, 186], enemies: [],
+}];
+
+export const BOSS_SPAWNS = {
+  ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS, hunter: HUNTER_SPAWNS, leon: LEON_SPAWNS, ronin: RONIN_SPAWNS,
+};

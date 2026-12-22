@@ -18,7 +18,7 @@ import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
-import { setIronHelmetVisible } from './bossModels.js';
+import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
@@ -226,6 +226,15 @@ export class Raid {
     }
     this.bosses = [];
     for (const [id, site] of bossSites) {
+      if (site.appearanceOnly) {
+        const model = makeBossModel(id);
+        model.position.copy(this.world.cellCenter(...site.boss));
+        model.rotation.y = Math.atan2(this.player.pos.x - model.position.x, this.player.pos.z - model.position.z);
+        poseChibi(model);
+        scene.add(model);
+        this.bossDisplay = { name: BOSSES[id].name, model };
+        continue;
+      }
       const Boss = BOSS_TYPES[id];
       const boss = new Boss(this, this.world.cellCenter(...site.boss), site);
       scene.add(boss.mesh);
@@ -314,7 +323,10 @@ export class Raid {
     this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash) : null;
 
     ui.bind(this);
-    ui.message(bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}` : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`, '#9fe0a8');
+    const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
+      : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
+      : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`;
+    ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
   }
 
@@ -421,6 +433,7 @@ export class Raid {
     const input = this.input;
     this.elapsed += dt;
     this.summons.update();
+    if (this.bossDisplay) poseChibi(this.bossDisplay.model, { time: this.elapsed });
 
     if (this.deathT != null) {
       this.deathT -= dt;
@@ -448,7 +461,7 @@ export class Raid {
     this.quests?.update(dt, input);
     this.updateExtraction(dt);
     this.updateCommon(dt);
-    if (this.bossTest && this.boss.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
+    if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
       this.finish('bossDown');
     }
   }
