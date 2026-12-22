@@ -279,7 +279,7 @@ export class Ronin extends Enemy {
       if (!target?.alive) return;
       if (a.t < move.lock) {
         this.face(this.yawTo(target.pos), dt, move.turn);
-        if (move.backTo) this.backAway(target, dt, move);
+        if (move.backTo) this.adjustDistance(target, dt, move);
       }
       if (move.hop) this.hop(before, a, move);
       if (before < move.ready && a.t >= move.ready) this.fx.glint(a.id === 'counter');
@@ -292,7 +292,16 @@ export class Ronin extends Enemy {
       this.showStrike(a, move);
       raid.enemySound(this, 'swing');
       if (a.id === 'slash') this.releaseWaves(a);
+      a.chains = !!move.chain && this.sees && Math.random() < move.chain.chance;
     }
+    if (a.chains && target?.alive && a.t >= move.hit + move.chain.delay) {
+      this.strike(a, move, a.anchor);
+      this.startAttack(move.chain.id);
+      this.fx.kick(this.pos);
+      this.fx.afterimage();
+      return;
+    }
+    if (move.slide) this.slide(before, a, move);
     if (move.rush) this.advanceRush(before, a, move);
     else if (before < move.hit + move.active) this.strike(a, move, a.anchor);
     else if (!a.checked) {
@@ -353,12 +362,18 @@ export class Ronin extends Enemy {
     }
   }
 
-  /** 追加下劈會先退開，讓貼身的玩家也必須往回穿過浪人。 */
-  backAway(target, dt, { backTo, lock }) {
+  /** 落刀後順勢往前滑，貼到對手就停。 */
+  slide(before, a, { hit, slide: { dist, time } }) {
+    const share = (Math.min(a.t, hit + time) - Math.min(Math.max(before, hit), hit + time)) / time;
+    if (share > 0) this.raid.meleeLunge(this, false, this.yaw, dist * share);
+  }
+
+  /** 接續的下劈先退開或逼近到固定距離，讓貼身的玩家也必須穿過浪人。 */
+  adjustDistance(target, dt, { backTo, approach = 0, lock }) {
     const dx = this.pos.x - target.pos.x, dz = this.pos.z - target.pos.z;
     const d = Math.hypot(dx, dz);
-    if (d >= backTo) return;
-    const step = Math.min(backTo - d, backTo / lock * dt);
+    const step = d < backTo ? Math.min(backTo - d, backTo / lock * dt) : -Math.min(d - backTo, approach / lock * dt);
+    if (!step) return;
     const [x, z] = d > 0.05 ? [dx / d, dz / d] : [-Math.sin(this.yaw), -Math.cos(this.yaw)];
     this.raid.world.move(this.pos, x * step, z * step, this.radius);
   }

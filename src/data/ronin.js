@@ -12,7 +12,9 @@
  *   ready 蓄力姿勢擺好的時間、hit 起手到命中、active 判定持續、end 整招結束、lock 停止追蹤玩家的時間、turn 追蹤轉速
  *   hop 出招前往後跳（time 時間、dist 距離、height 高度），落地才顯示預警
  *   rush 前衝（dist 距離、time 時間），判定跟著身體前進：刀尖在身前 blade 公尺，身後 rear 公尺內也算
- *   counter 是橫掃被近身躲開後的追加下劈，backTo 是轉身時拉開到的距離。
+ *   counter 是橫掃被近身躲開後的追加下劈，double 是下劈後的第二劈
+ *   backTo 鎖定前調整到離玩家多遠，approach 太遠時最多逼近幾公尺，slide 落刀後再往前滑（dist 距離、time 時間）
+ *   chain 命中後接下一招（id 招式、chance 機率、delay 命中後多久開始）
  */
 export const RONIN_PROFILE = {
   hp: 300, speed: 3.2, run: 8.5, view: 32, fov: Math.PI * 0.85, reaction: 0.25, poise: 0.3,
@@ -42,9 +44,11 @@ export const RONIN_FLANK = {
 
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
-const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.4 };
+const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.1 };
 export const RONIN_MOVES = {
-  slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9 },
+  slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, chain: { id: 'double', chance: 0.5, delay: 0.06 } },
+  double: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0.14, end: 1.05, turn: 24,
+    backTo: 2, approach: 2.5, slide: { dist: 1.5, time: 0.12 } },
   thrust: { ...blade, width: 1, range: 6.5, hit: 0.35, active: 0.15, lock: 0.2, ready: 0.2,
     hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 } },
   sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3 },

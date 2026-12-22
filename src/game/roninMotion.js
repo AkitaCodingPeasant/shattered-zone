@@ -124,6 +124,7 @@ const strikes = {
   slash: strikeFrames(0, RONIN_MOVES.slash),
   thrust: thrustFrames(RONIN_MOVES.thrust),
   sweep: strikeFrames(2, RONIN_MOVES.sweep),
+  double: strikeFrames(0, RONIN_MOVES.double, low),
   counter: strikeFrames(0, RONIN_MOVES.counter, swept),
 };
 
