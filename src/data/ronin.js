@@ -8,11 +8,13 @@
  * STEP：跑步時閃避來彈的墊步，dist 距離、dur 時間、veer 偏離目標方向的角度、near 近於此距離改成 nearVeer 側移。
  * CHASE：reach 出招距離、maxTime 跑步追擊上限、gap 收招後再出招的間隔。
  *
- * MOVES：四種刀招，inner～range 內、正面 arc 扇形，或寬 width 長 range 的直線。
+ * MOVES：各種刀招，inner～range 內、正面 arc 扇形，或寬 width 長 range 的直線。
  *   ready 蓄力姿勢擺好的時間、hit 起手到命中、active 判定持續、end 整招結束、lock 停止追蹤玩家的時間、turn 追蹤轉速
  *   hop 出招前往後跳（time 時間、dist 距離、height 高度），落地才顯示預警
  *   rush 前衝（dist 距離、time 時間），判定跟著身體前進：刀尖在身前 blade 公尺，身後 rear 公尺內也算
- *   counter 是橫掃被近身躲開後的追加下劈，double 是下劈後的第二劈
+ *   counter 是橫掃被近身躲開後的追加下劈，double 是下劈後的第二劈，riposte 是突刺被往後躲開後的追加橫掃
+ *   penalty 懲罰招，刀光偏紅
+ *   punish 前衝結束後的追加條件（id 招式）：玩家在正面左右各 spread 角度、front 公尺內，或不分方向 close 公尺內
  *   backTo 鎖定前調整到離玩家多遠，approach 太遠時最多逼近幾公尺，slide 落刀後再往前滑（dist 距離、time 時間）
  *   chain 命中後接下一招（id 招式、chance 機率、delay 命中後多久開始）
  */
@@ -50,9 +52,13 @@ export const RONIN_MOVES = {
   double: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0.14, end: 1.05, turn: 24,
     backTo: 2, approach: 2.5, slide: { dist: 1.5, time: 0.12 } },
   thrust: { ...blade, width: 1, range: 6.5, hit: 0.35, active: 0.15, lock: 0.2, ready: 0.2,
-    hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 } },
+    hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 },
+    punish: { id: 'riposte', front: 5, spread: Math.PI / 3, close: 1.5 } },
   sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3 },
-  counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, turn: 24, backTo: 2 },
+  counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, turn: 24, backTo: 2, penalty: true },
+  // 逼近到出刀前一刻，翻滾還在冷卻的玩家跑不出刀圈
+  riposte: { ...blade, inner: 0, range: 3.6, arc: Math.PI * 4 / 3, ready: 0.07, lock: 0.2, hit: 0.22, end: 0.95, turn: 24,
+    backTo: 1.5, approach: 4, penalty: true },
 };
 
 /**

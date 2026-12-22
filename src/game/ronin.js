@@ -282,7 +282,7 @@ export class Ronin extends Enemy {
         if (move.backTo) this.adjustDistance(target, dt, move);
       }
       if (move.hop) this.hop(before, a, move);
-      if (before < move.ready && a.t >= move.ready) this.fx.glint(a.id === 'counter');
+      if (before < move.ready && a.t >= move.ready) this.fx.glint(move.penalty);
       raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
       return;
     }
@@ -302,7 +302,18 @@ export class Ronin extends Enemy {
       return;
     }
     if (move.slide) this.slide(before, a, move);
-    if (move.rush) this.advanceRush(before, a, move);
+    if (move.rush) {
+      this.advanceRush(before, a, move);
+      if (!a.checked && a.t >= move.hit + move.rush.time) {
+        a.checked = true;
+        if (this.caughtAhead(a, move.punish)) {
+          this.startAttack(move.punish.id);
+          this.fx.kick(this.pos);
+          this.fx.afterimage();
+          return;
+        }
+      }
+    }
     else if (before < move.hit + move.active) this.strike(a, move, a.anchor);
     else if (!a.checked) {
       a.checked = true;
@@ -317,9 +328,10 @@ export class Ronin extends Enemy {
   showStrike(a, move) {
     const { fx, pos, yaw } = this;
     if (a.id === 'thrust') { fx.kick(pos); return; }
-    this.raid.effects.slash(pos, yaw, move, a.id === 'counter' ? 0xff8d7d : 0xcfe5ff, a.id === 'sweep' ? 1 : -1);
-    if (a.id === 'sweep') fx.sweep(pos, yaw);
-    else fx.chop(pos, yaw, a.id === 'counter');
+    const around = a.id === 'sweep' || a.id === 'riposte';
+    this.raid.effects.slash(pos, yaw, move, move.penalty ? 0xff8d7d : 0xcfe5ff, around ? 1 : -1);
+    if (around) fx.sweep(pos, yaw, move.penalty);
+    else fx.chop(pos, yaw, move.penalty);
   }
 
   /** 三道衝擊波與刀共用命中名單，同一次下劈只會傷到每個目標一次。 */
@@ -368,7 +380,7 @@ export class Ronin extends Enemy {
     if (share > 0) this.raid.meleeLunge(this, false, this.yaw, dist * share);
   }
 
-  /** 接續的下劈先退開或逼近到固定距離，讓貼身的玩家也必須穿過浪人。 */
+  /** 接續的刀招先退開或逼近到固定距離，讓貼身的玩家也必須穿過浪人。 */
   adjustDistance(target, dt, { backTo, approach = 0, lock }) {
     const dx = this.pos.x - target.pos.x, dz = this.pos.z - target.pos.z;
     const d = Math.hypot(dx, dz);
@@ -413,6 +425,15 @@ export class Ronin extends Enemy {
     return d < range || (behind && d < range + 1.2);
   }
 
+  /** 突刺沒刺中，玩家卻還在刀尖前方或貼身處，代表是往後閃。側閃的玩家在身旁，不會觸發。 */
+  caughtAhead(a, { front, spread, close }) {
+    const t = this.target, { pos, raid: { world } } = this;
+    if (!t?.alive || t.airborne || a.hits.has(t)) return false;
+    const d = Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z);
+    const ahead = d <= front && Math.abs(angleDiff(this.yaw, this.yawTo(t.pos))) <= spread;
+    return (ahead || d <= close) && !world.bigGap(pos.y, t.pos.y) && world.clearPath(pos, t.pos, 0.1);
+  }
+
   attackMotion() {
     const a = this.act;
     if (a?.kind === 'gun') return roninVolleyAt(a.t);
@@ -440,7 +461,7 @@ export class Ronin extends Enemy {
     this.updateWarnings();
     const a = this.act?.kind === 'attack' ? this.act : null, move = a && RONIN_MOVES[a.id];
     const cutting = !this.dead && !!a && a.t > move.hit - RONIN_SWING && a.t < move.hit + (move.rush ? move.active : 0.04);
-    this.fx.update(dt, cutting, a?.id === 'counter');
+    this.fx.update(dt, cutting, move?.penalty);
   }
 
   updateWarnings() {

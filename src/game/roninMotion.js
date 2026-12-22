@@ -126,6 +126,7 @@ const strikes = {
   sweep: strikeFrames(2, RONIN_MOVES.sweep),
   double: strikeFrames(0, RONIN_MOVES.double, low),
   counter: strikeFrames(0, RONIN_MOVES.counter, swept),
+  riposte: strikeFrames(2, RONIN_MOVES.riposte, lunging),
 };
 
 export function roninStrikeAt(id, elapsed) {

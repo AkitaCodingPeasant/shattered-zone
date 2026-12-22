@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { KATANA_YAW } from './bossGear.js';
 
 const SILVER = 0xffffff;
-const PENALTY = 0xff6d5c;            // 快速下劈的刀光偏紅
+const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
 const GHOSTS = 3, GHOST_LIFE = 0.24;
@@ -219,9 +219,9 @@ export class RoninEffects {
     };
   }
 
-  sweep(pos, yaw) {
+  sweep(pos, yaw, penalty) {
     if (!this.shown) return;
-    this.arc('around', pos, yaw, SILVER, 0.08);
+    this.arc('around', pos, yaw, penalty ? PENALTY : SILVER, 0.08);
     for (let i = -4; i <= 4; i++) {
       const a = yaw + i * 0.5;
       this.raid.effects.dust({ x: pos.x + Math.sin(a) * 2.5, y: pos.y, z: pos.z + Math.cos(a) * 2.5 });
