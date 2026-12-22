@@ -1128,7 +1128,7 @@ export class Raid {
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
-        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
+        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); t.onMeleeHit?.(attacker); }
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
       const pen = this.lastHit.pen;

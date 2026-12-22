@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playTone } from '../core/audio.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
-  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
+  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
 } from '../data/ronin.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
@@ -14,7 +14,7 @@ import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
 const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
-const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04 };
+const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04, retreat: 0.04 };
 
 /** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
 function makeWarning({ inner = 0, range, arc, width }) {
@@ -32,6 +32,7 @@ function makeWarning({ inner = 0, range, arc, width }) {
 /**
  * 浪人利西昂。act 是目前的動作，沒有動作時走向玩家：
  *  走近時 flank（無敵墊步繞側）→ attack
+ *  被近戰打中時可能 retreat（連續兩次墊步後撤）
  *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
  */
 export class Ronin extends Enemy {
@@ -151,6 +152,7 @@ export class Ronin extends Enemy {
       case 'run': this.advanceRun(dt, a); break;
       case 'step': this.advanceStep(dt, a); break;
       case 'flank': this.advanceFlank(dt, a); break;
+      case 'retreat': this.advanceRetreat(dt, a); break;
       case 'attack': this.advanceAttack(dt, a); break;
     }
   }
@@ -227,14 +229,14 @@ export class Ronin extends Enemy {
       mid.y = raid.world.heightAt(mid.x, mid.z);
       if (!raid.world.clearPath(pos, mid, this.radius) || !raid.world.clearPath(mid, spot, this.radius)) continue;
       this.setAct({ kind: 'flank', side, facing: target.yaw, step: 0, t: 0, to: mid });
-      this.showFlankStep();
+      this.showDodge();
       return true;
     }
     this.flankAt = raid.elapsed + retry;
     return false;
   }
 
-  showFlankStep() {
+  showDodge() {
     this.fx.kick(this.pos);
     this.fx.afterimage();
     this.raid.enemySound(this, 'rush');
@@ -258,7 +260,7 @@ export class Ronin extends Enemy {
     if (!last) {
       if (a.t < dur + pause) return;
       Object.assign(a, { step: a.step + 1, t: 0, to: this.pos.clone() });
-      this.showFlankStep();
+      this.showDodge();
       return;
     }
     if (a.t < dur) return;
@@ -267,6 +269,43 @@ export class Ronin extends Enemy {
       this.yaw = this.yawTo(target.pos);
       this.startAttack(pick(RONIN_OPENERS));
     } else this.setAct(null);
+  }
+
+  /** 近戰命中時由 Raid 通知。彈反後必定開槍，所以彈反與槍擊途中不後撤。 */
+  onMeleeHit(attacker) {
+    const kind = this.act?.kind;
+    if (kind === 'parry' || kind === 'gun' || kind === 'retreat' || Math.random() >= RONIN_RETREAT.chance) return;
+    const { patterns, dist } = RONIN_RETREAT, { world } = this.raid;
+    const away = this.yawTo(attacker.pos) + Math.PI;
+    const open = patterns.filter((angles) => {
+      let from = this.pos;
+      return angles.every((angle) => {
+        const to = new THREE.Vector3(from.x + Math.sin(away + angle) * dist, from.y, from.z + Math.cos(away + angle) * dist);
+        to.y = world.heightAt(to.x, to.z);
+        const clear = world.clearPath(from, to, this.radius);
+        from = to;
+        return clear;
+      });
+    });
+    this.setAct({ kind: 'retreat', from: attacker, away, angles: pick(open.length ? open : patterns), step: 0, t: 0 });
+    this.showDodge();
+  }
+
+  advanceRetreat(dt, a) {
+    const { dist, dur, pause } = RONIN_RETREAT;
+    const before = a.t;
+    a.t += dt;
+    this.running = true;
+    this.face(this.yawTo(a.from.pos), dt, 20);
+    const share = (Math.min(a.t, dur) - Math.min(before, dur)) / dur;
+    const yaw = a.away + a.angles[a.step];
+    if (share > 0) this.raid.world.move(this.pos, Math.sin(yaw) * dist * share, Math.cos(yaw) * dist * share, this.radius);
+    const last = a.step === a.angles.length - 1;
+    if (a.t < (last ? dur : dur + pause)) return;
+    if (last) { this.setAct(null); return; }
+    a.step++;
+    a.t = 0;
+    this.showDodge();
   }
 
   startAttack(id) { this.setAct({ kind: 'attack', id, t: 0, anchor: null, hits: new Set() }); }
@@ -281,6 +320,7 @@ export class Ronin extends Enemy {
         this.face(this.yawTo(target.pos), dt, move.turn);
         if (move.backTo) this.adjustDistance(target, dt, move);
       }
+      if (move.charge) this.charge(before, a, target, move.charge);
       if (move.hop) this.hop(before, a, move);
       if (before < move.ready && a.t >= move.ready) this.fx.glint(move.penalty);
       raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
@@ -372,6 +412,17 @@ export class Ronin extends Enemy {
       a.lanced = true;
       this.fx.lance(a.anchor, this.yaw, Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade);
     }
+  }
+
+  /** 第二劈起手時沿第一劈的方向直衝，不轉向。 */
+  charge(before, a, target, { dist, time, gap }) {
+    const share = (Math.min(a.t, time) - Math.min(before, time)) / time;
+    if (share <= 0) return;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const dx = target.pos.x - this.pos.x, dz = target.pos.z - this.pos.z;
+    const along = dx * s + dz * c, blocked = along > 0 && Math.abs(dx * c - dz * s) < this.radius + target.radius;
+    const step = blocked ? Math.min(dist * share, Math.max(0, along - gap)) : dist * share;
+    if (step > 0) this.raid.world.move(this.pos, s * step, c * step, this.radius);
   }
 
   /** 落刀後順勢往前滑，貼到對手就停。 */

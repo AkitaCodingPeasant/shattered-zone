@@ -16,6 +16,7 @@
  *   penalty 懲罰招，刀光偏紅
  *   punish 前衝結束後的追加條件（id 招式）：玩家在正面左右各 spread 角度、front 公尺內，或不分方向 close 公尺內
  *   backTo 鎖定前調整到離玩家多遠，approach 太遠時最多逼近幾公尺，slide 落刀後再往前滑（dist 距離、time 時間）
+ *   charge 起手時沿原本的朝向直衝（dist 距離、time 時間），不追蹤玩家，玩家擋在正前方時停在 gap 公尺外
  *   chain 命中後接下一招（id 招式、chance 機率、delay 命中後多久開始）
  */
 export const RONIN_PROFILE = {
@@ -44,13 +45,21 @@ export const RONIN_FLANK = {
   near: 2.5, far: 6.5, side: 1.9, steps: 2, dur: 0.13, pause: 0.05, cooldown: 3, bend: 1.2, maxStep: 5.5, retry: 0.4,
 };
 
+/**
+ * 被近戰打中時的後撤：chance 機率，連續墊步，dist 每步距離、dur 每步時間、pause 兩步之間的停頓。
+ * patterns 三選一，數值是每一步相對於正後方的角度：後後、左後右後、右後左後。
+ */
+export const RONIN_RETREAT = {
+  chance: 0.3, dist: 2.2, dur: 0.13, pause: 0.05, patterns: [[0, 0], [0.8, -0.8], [-0.8, 0.8]],
+};
+
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
 const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.1 };
 export const RONIN_MOVES = {
   slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, chain: { id: 'double', chance: 0.5, delay: 0.06 } },
-  double: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0.14, end: 1.05, turn: 24,
-    backTo: 2, approach: 2.5, slide: { dist: 1.5, time: 0.12 } },
+  double: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0, end: 1.05,
+    charge: { dist: 2.5, time: 0.14, gap: 1.5 }, slide: { dist: 1.5, time: 0.12 } },
   thrust: { ...blade, width: 1, range: 6.5, hit: 0.35, active: 0.15, lock: 0.2, ready: 0.2,
     hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 },
     punish: { id: 'riposte', front: 5, spread: Math.PI / 3, close: 1.5 } },
