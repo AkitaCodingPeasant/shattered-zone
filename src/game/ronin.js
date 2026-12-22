@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playTone } from '../core/audio.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
-  RONIN_CHASE, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
+  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
 } from '../data/ronin.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
@@ -14,7 +14,7 @@ import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
 const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
-const FADE = { parry: 0.05, gun: 0.06, attack: 0.05 };
+const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04 };
 
 /** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
 function makeWarning({ inner = 0, range, arc, width }) {
@@ -31,6 +31,7 @@ function makeWarning({ inner = 0, range, arc, width }) {
 
 /**
  * 浪人利西昂。act 是目前的動作，沒有動作時走向玩家：
+ *  走近時 flank（無敵墊步繞側）→ attack
  *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
  */
 export class Ronin extends Enemy {
@@ -41,6 +42,7 @@ export class Ronin extends Enemy {
     this.act = null;
     this.cooldown = 0;
     this.stepSide = 1;
+    this.flankAt = 0; // 可以再次繞側的時間
     this.fade = null;
     this.warnings = Object.fromEntries(Object.entries(RONIN_MOVES).map(([id, move]) => [id, makeWarning(move)]));
     raid.scene.add(...Object.values(this.warnings));
@@ -52,6 +54,9 @@ export class Ronin extends Enemy {
     attachRoninGun(model); // 開場就掛上，讓視野裁切與著色器預熱都涵蓋火槍
     return model;
   }
+
+  /** 繞側途中刀槍與法術都打不到。 */
+  get invuln() { return this.act?.kind === 'flank'; }
 
   /** 刀槍都打不斷他的動作。 */
   stagger() {}
@@ -118,6 +123,7 @@ export class Ronin extends Enemy {
     this.lostT = 0;
     this.lastKnown.copy(target.pos);
     this.face(this.yawTo(target.pos), dt, 7);
+    if (this.startFlank()) return;
     if (!this.canStrike()) this.chase(dt, target.pos, this.t.speed);
     else if (this.cooldown <= 0) this.startAttack(pick(RONIN_OPENERS));
   }
@@ -144,6 +150,7 @@ export class Ronin extends Enemy {
       case 'gun': this.advanceVolley(dt, a); break;
       case 'run': this.advanceRun(dt, a); break;
       case 'step': this.advanceStep(dt, a); break;
+      case 'flank': this.advanceFlank(dt, a); break;
       case 'attack': this.advanceAttack(dt, a); break;
     }
   }
@@ -193,6 +200,73 @@ export class Ronin extends Enemy {
     if (a.t < dur) return;
     if (a.again) this.startStep();
     else this.setAct({ kind: 'run', t: a.runTime });
+  }
+
+  /** 玩家面向 yaw 時，身旁 side 側（1 右、-1 左）的落點，走不到或站不了回傳 null。 */
+  flankSpot(side, yaw) {
+    const { pos } = this.target, { world } = this.raid;
+    // 面向 +z 時右手邊是 -x
+    const spot = new THREE.Vector3(pos.x - Math.cos(yaw) * side * RONIN_FLANK.side, pos.y, pos.z + Math.sin(yaw) * side * RONIN_FLANK.side);
+    if (world.isSolid(...world.toCell(spot.x, spot.z))) return null;
+    spot.y = world.heightAt(spot.x, spot.z);
+    return !world.bigGap(spot.y, pos.y) && world.clearPath(spot, pos, 0.1) ? spot : null;
+  }
+
+  startFlank() {
+    const { pos, target, raid } = this, { near, far, bend, retry } = RONIN_FLANK;
+    const d = Math.hypot(target.pos.x - pos.x, target.pos.z - pos.z);
+    if (raid.elapsed < this.flankAt || d < near || d > far) return false;
+    const first = Math.random() < 0.5 ? 1 : -1;
+    for (const side of [first, -first]) {
+      const spot = this.flankSpot(side, target.yaw);
+      if (!spot) continue;
+      // 第一步到半路並往外繞，第二步才切到身旁。
+      const mid = pos.clone().lerp(spot, 0.5);
+      const out = new THREE.Vector3(spot.x - target.pos.x, 0, spot.z - target.pos.z).normalize();
+      mid.addScaledVector(out, bend);
+      mid.y = raid.world.heightAt(mid.x, mid.z);
+      if (!raid.world.clearPath(pos, mid, this.radius) || !raid.world.clearPath(mid, spot, this.radius)) continue;
+      this.setAct({ kind: 'flank', side, facing: target.yaw, step: 0, t: 0, to: mid });
+      this.showFlankStep();
+      return true;
+    }
+    this.flankAt = raid.elapsed + retry;
+    return false;
+  }
+
+  showFlankStep() {
+    this.fx.kick(this.pos);
+    this.fx.afterimage();
+    this.raid.enemySound(this, 'rush');
+  }
+
+  advanceFlank(dt, a) {
+    const { steps, dur, pause, maxStep, cooldown } = RONIN_FLANK, { raid, target } = this;
+    const before = a.t;
+    a.t += dt;
+    this.running = true;
+    if (target?.alive) this.face(this.yawTo(target.pos), dt, 20);
+    const last = a.step === steps - 1;
+    // 最後一步跟著玩家目前的位置修正落點；左右以觸發時的面向為準，玩家跟著轉身也不會繞到正面。
+    if (last && target?.alive) a.to = this.flankSpot(a.side, a.facing) ?? a.to;
+    const left = dur - before;
+    if (left > 0) {
+      const move = a.to.clone().sub(this.pos).setY(0).multiplyScalar(Math.min(1, dt / left)).clampLength(0, maxStep * dt / dur);
+      raid.world.move(this.pos, move.x, move.z, this.radius);
+    }
+    if (before < dur / 2 && a.t >= dur / 2) this.fx.afterimage();
+    if (!last) {
+      if (a.t < dur + pause) return;
+      Object.assign(a, { step: a.step + 1, t: 0, to: this.pos.clone() });
+      this.showFlankStep();
+      return;
+    }
+    if (a.t < dur) return;
+    this.flankAt = raid.elapsed + cooldown;
+    if (this.canStrike()) {
+      this.yaw = this.yawTo(target.pos);
+      this.startAttack(pick(RONIN_OPENERS));
+    } else this.setAct(null);
   }
 
   startAttack(id) { this.setAct({ kind: 'attack', id, t: 0, anchor: null, hits: new Set() }); }

@@ -31,6 +31,15 @@ export const RONIN_VOLLEY = {
 
 export const RONIN_STEP = { dist: 2.2, dur: 0.11, veer: 0.35, near: 3.4, nearVeer: 1.3 };
 
+/**
+ * 走路接近時的繞側：連續墊步 steps 次，全程無敵，停在玩家左側或右側後立刻出招。
+ * near～far 觸發距離，side 停在玩家身旁多遠，dur 每步時間，pause 兩步之間的停頓，cooldown 落地後多久才能再用，
+ * bend 第一步往外繞開多少，maxStep 一步最多移動多遠，retry 兩側都站不了時多久再試。
+ */
+export const RONIN_FLANK = {
+  near: 2.5, far: 6.5, side: 1.9, steps: 2, dur: 0.13, pause: 0.05, cooldown: 3, bend: 1.2, maxStep: 5.5, retry: 0.4,
+};
+
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
 const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.4 };
