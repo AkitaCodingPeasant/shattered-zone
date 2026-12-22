@@ -1,7 +1,7 @@
 /**
  * 浪人利西昂的戰鬥數值。距離為公尺，時間為秒，角度為弧度。
  *
- * PROFILE：Enemy 的兵種設定。speed 平時走路，run 只在槍擊後追擊時使用。
+ * PROFILE：Enemy 的兵種設定。speed 平時走路，run 在槍擊後，或看到對手治療時追擊使用。
  * PARRY：settle 最後一次彈反後多久開槍，maxWait 等待同一串來彈的上限，lead 還有多久會到的飛行物算同一串。
  *        strayTurn 彈開方向偏離來向的範圍，strayRange 彈開後飛多遠（不傷人）。
  * VOLLEY：shots 發數、interval 間隔、open 從第一發起能被遠程打中的時間、duration 到收槍起跑、turn 連射中轉向速度。
@@ -59,7 +59,7 @@ export const RONIN_RETREAT = {
  * lock 停止追蹤玩家、fire 開火、end 收槍。turn 瞄準時的轉向速度。
  */
 export const RONIN_SNIPE = {
-  flash: 0.22, raised: 0.3, lock: 0.6, fire: 0.75, end: 1.15, turn: 20,
+  flash: 0.22, raised: 0.3, lock: 0.45, fire: 0.6, end: 0.8, turn: 20,
   shot: { damage: 35, pen: 3, range: 50 },
 };
 

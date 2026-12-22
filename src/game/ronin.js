@@ -35,6 +35,7 @@ function makeWarning({ inner = 0, range, arc, width }) {
  *  走近時 flank（無敵墊步繞側）→ attack
  *  近戰打到他時可能 retreat（無敵墊步後撤）→ snipe（紅線單發）→ run
  *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
+ *  走路時看到對手治療會直接 run
  */
 export class Ronin extends Enemy {
   constructor(raid, pos) {
@@ -129,6 +130,8 @@ export class Ronin extends Enemy {
     this.lostT = 0;
     this.lastKnown.copy(target.pos);
     this.face(this.yawTo(target.pos), dt, 7);
+    // 玩家與傭兵的治療狀態分別記在本人與 field；看到就衝上去打斷。
+    if (target.heal || target.field?.heal) { this.setAct({ kind: 'run', t: 0 }); return; }
     if (this.startFlank()) return;
     if (!this.canStrike()) this.chase(dt, target.pos, this.t.speed);
     else if (this.cooldown <= 0) this.startAttack(pick(RONIN_OPENERS));

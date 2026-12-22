@@ -140,10 +140,10 @@ export function roninVolleyAt(elapsed) {
   return { ...sample(volleyFrames, drawTime), drawTime };
 }
 
-/** 後撤後的單發：舉槍停住瞄準，開火後沿用連射最後一發的收槍。 */
-export function roninSnipeAt(elapsed, { raised, fire }) {
-  const aimed = volleyFrames[0][0];
-  const time = elapsed < fire ? aimed * Math.min(1, elapsed / raised) : shotTimes.at(-1) + elapsed - fire;
+/** 後撤後的單發：舉槍停住瞄準，開火後把連射最後一發的收槍動作壓進 fire～end。 */
+export function roninSnipeAt(elapsed, { raised, fire, end }) {
+  const aimed = volleyFrames[0][0], shot = shotTimes.at(-1);
+  const time = elapsed < fire ? aimed * Math.min(1, elapsed / raised) : shot + (RONIN_FOLLOW_DURATION - shot) * (elapsed - fire) / (end - fire);
   return roninFollowUpAt(Math.min(time, RONIN_FOLLOW_DURATION - 1e-4));
 }
 
