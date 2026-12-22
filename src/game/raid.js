@@ -258,7 +258,7 @@ export class Raid {
         }
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
-          const enemy = new Enemy(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
+          const enemy = new Grunt(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
           this.enemies.push(enemy);
           scene.add(enemy.mesh);
         }
