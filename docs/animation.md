@@ -23,4 +23,5 @@
 - 浪人利西昂的灰色大衣、外翻領與背掛刀鞘在 `src/game/roninModel.js`，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
 - 浪人的反握跑姿與四段連擊在 `src/game/roninMotion.js`。在「Boss 合覽」選「攻擊」可連續播放直劈、突刺、橫砍與副手三管連射，也可單選招式。三管火槍在 `src/game/models.js` 的 `makeTripleGun()`，槍管與火光共用 `TRIPLE_MUZZLES`。
 - 選「刀返」時，浪人甩刀後會把刀移向身側，副手抬起長槍型三管火槍連射三發。這段與攻擊連段共用架槍、連射及收槍動作。
+- 戰局中的刀招由 `roninStrikeAt()` 依 `src/data/ronin.js` 的時間重排，從待機起手並在蓄力時停住。換動作時用 `blendRoninPose()` 銜接。
 - 共用幾何、材質與貼圖標記 `userData.shared = true`，戰局結束時才會略過這些資源。角色受擊發光時會複製材質給該角色使用。涉及視野裁切的模型變更另見 [視野與顯示系統](vision.md)。

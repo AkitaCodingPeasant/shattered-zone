@@ -1,0 +1,41 @@
+/**
+ * 浪人利西昂的戰鬥數值。距離為公尺，時間為秒，角度為弧度。
+ *
+ * PROFILE：Enemy 的兵種設定。speed 平時走路，run 只在槍擊後追擊時使用。
+ * PARRY：settle 最後一次彈反後多久開槍，maxWait 等待同一串來彈的上限，lead 還有多久會到的飛行物算同一串。
+ *        strayTurn 彈開方向偏離來向的範圍，strayRange 彈開後飛多遠（不傷人）。
+ * VOLLEY：shots 發數、interval 間隔、open 從第一發起能被遠程打中的時間、duration 到收槍起跑、turn 連射中轉向速度。
+ * STEP：跑步時閃避來彈的墊步，dist 距離、dur 時間、veer 偏離目標方向的角度、near 近於此距離改成 nearVeer 側移。
+ * CHASE：reach 出招距離、maxTime 跑步追擊上限、gap 收招後再出招的間隔。
+ *
+ * MOVES：四種刀招，inner～range 內、正面 arc 扇形，或寬 width 長 range 的直線。
+ *   hit 起手到命中、active 判定持續、end 整招結束、lock 停止追蹤玩家的時間、turn 追蹤轉速、lunge 命中時前踏距離
+ *   counter 是橫掃被近身躲開後的追加下劈，backTo 是轉身時拉開到的距離。
+ */
+export const RONIN_PROFILE = {
+  hp: 300, speed: 3.2, run: 8.5, view: 32, fov: Math.PI * 0.85, reaction: 0.25, poise: 0.3,
+  armor: [null, null], loot: 'captain', attacks: { mercenary: true },
+};
+
+export const RONIN_PARRY = {
+  settle: 0.12, maxWait: 0.45, lead: 0.15, turn: 25,
+  strayTurn: [0.6, 1.9], strayRange: 14,
+};
+
+export const RONIN_VOLLEY = {
+  shots: 3, interval: 0.15, open: 0.4, duration: 0.65, turn: 2.5,
+  shot: { damage: 20, pen: 3, range: 50 }, spread: 0.01,
+};
+
+export const RONIN_STEP = { dist: 2.2, dur: 0.11, veer: 0.35, near: 3.4, nearVeer: 1.3 };
+
+export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
+
+const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 7, lunge: 0 };
+export const RONIN_MOVES = {
+  slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, hit: 0.7, lock: 0.3, end: 1.55 },
+  thrust: { ...blade, width: 1, range: 5.5, hit: 0.6, lock: 0.22, end: 1.45, lunge: 1.4 },
+  sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3, hit: 0.7, lock: 0.3, end: 1.55 },
+  counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.45, lock: 0.22, end: 1.3, turn: 18, backTo: 2 },
+};
+export const RONIN_OPENERS = ['slash', 'thrust', 'sweep'];

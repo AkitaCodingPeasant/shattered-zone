@@ -1,6 +1,7 @@
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
-import { makeItem } from '../data/items.js';
+import { ITEMS, makeItem } from '../data/items.js';
 import { packGrid, packItems } from '../core/grid.js';
+import { pocketGrid } from '../core/save.js';
 import { deepClone } from '../core/util.js';
 import { BOSSES } from '../game/bossModels.js';
 
@@ -27,6 +28,20 @@ const SETS = {
     armor: ['armor_plate', 'helm_great'], runes: ['rune_quake'], skill: 'dash',
   },
 };
+
+const EXTRA_AMMO = 'bolt';
+
+/** 遠程套裝補一把大劍，近戰套裝補一把十字弩，放進空著的主武器欄。回傳要另外帶的彈藥。 */
+function addSecondWeapon(weapons) {
+  const main = weapons.find(Boolean);
+  const free = [0, 1].find((slot) => !weapons[slot]);
+  if (!main || free == null) return null;
+  const melee = ITEMS[main.id].weapon.kind === 'melee';
+  weapons[free] = makeItem(melee ? 'crossbow' : 'greatsword');
+  if (!melee) return null;
+  weapons[free].ammo = EXTRA_AMMO;
+  return makeItem(EXTRA_AMMO, 40);
+}
 
 export function bindBossSimulator(onStart, onBack) {
   const boss = document.getElementById('boss-sim-boss');
@@ -67,7 +82,15 @@ export function bindBossSimulator(onStart, onBack) {
 
 export function simulatorLoadout(id, save) {
   const set = SETS[id];
-  if (!set.weapons) return { ...deepClone(save.loadout), skill: save.skill };
+  if (!set.weapons) {
+    const loadout = { ...deepClone(save.loadout), skill: save.skill };
+    const ammo = addSecondWeapon(loadout.weapons);
+    if (ammo) {
+      const rest = loadout.backpack ? packItems(packGrid(loadout.backpack), [ammo]) : [ammo];
+      packItems(pocketGrid(loadout.pockets ||= []), rest);
+    }
+    return loadout;
+  }
   const items = (ids, n) => Array.from({ length: n }, (_, i) => ids[i] ? makeItem(ids[i]) : null);
   const weapons = items(set.weapons, 3);
   const bag = [makeItem('medkit', 3)];
@@ -75,6 +98,8 @@ export function simulatorLoadout(id, save) {
     weapons[0].ammo = set.ammo;
     bag.push(makeItem(set.ammo, 40), makeItem(set.ammo, 30));
   }
+  const extraAmmo = addSecondWeapon(weapons);
+  if (extraAmmo) bag.push(extraAmmo);
   const backpack = makeItem('bag_mid');
   packItems(packGrid(backpack), bag);
   return { weapons, pockets: [], backpack, armor: items(set.armor, 2), runes: items(set.runes, 3), skill: set.skill };

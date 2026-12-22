@@ -57,6 +57,11 @@ const LEON_SPAWNS = [{
   ],
 }];
 
+const RONIN_SPAWNS = [{
+  id: 'west-green', name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true,
+  boss: [176, 173], player: [176, 185], enemies: [],
+}];
+
 const DISPLAY_SPAWNS = [{
   id: 'west-green', name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true, appearanceOnly: true,
   boss: [176, 182], player: [176, 186], enemies: [],
@@ -64,5 +69,5 @@ const DISPLAY_SPAWNS = [{
 
 export const BOSS_SPAWNS = {
   ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS, hunter: HUNTER_SPAWNS, leon: LEON_SPAWNS,
-  ronin: DISPLAY_SPAWNS, warden: DISPLAY_SPAWNS,
+  ronin: RONIN_SPAWNS, warden: DISPLAY_SPAWNS,
 };

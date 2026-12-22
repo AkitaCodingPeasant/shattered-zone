@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KATANA_YAW, y } from './bossGear.js';
 import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
+import { RONIN_MOVES } from '../data/ronin.js';
 
 // 握點以腰部為原點。刀向依序為俯仰、左右、翻刃，身體與跨步使用共用姿勢欄位。
 const ready = {
@@ -103,6 +104,30 @@ function sample(frames, elapsed) {
   return motion;
 }
 
+// 實戰招式各自從待機起手，蓄力後停住，讓玩家看清楚再出刀。
+const swingTime = 0.11;
+function strikeFrames(index, { hit, active, end }, from = ready) {
+  const [, [, windup], [, impact]] = RONIN_ATTACKS[index].frames;
+  return [[0, from], [hit * 0.45, windup], [hit - swingTime, windup], [hit, impact], [hit + active, impact], [end, ready]];
+}
+const strikes = {
+  slash: strikeFrames(0, RONIN_MOVES.slash),
+  thrust: strikeFrames(1, RONIN_MOVES.thrust),
+  sweep: strikeFrames(2, RONIN_MOVES.sweep),
+  counter: strikeFrames(0, RONIN_MOVES.counter, swept),
+};
+
+export function roninStrikeAt(id, elapsed) {
+  const frames = strikes[id];
+  return sample(frames, Math.min(elapsed, frames.at(-1)[0] - 1e-4));
+}
+
+/** 實戰連射，以第一發開火為零點。 */
+export function roninVolleyAt(elapsed) {
+  const drawTime = Math.min(shotTimes[0] + elapsed, volleyFrames.at(-1)[0] - 1e-4);
+  return { ...sample(volleyFrames, drawTime), drawTime };
+}
+
 const comboDuration = RONIN_ATTACKS.reduce((sum, clip) => sum + clip.frames.at(-1)[0], 0);
 
 export function roninMotionAt(time, selected = -1) {
@@ -130,15 +155,21 @@ const flashGeometry = new THREE.OctahedronGeometry(1);
 const flashMaterial = new THREE.MeshBasicMaterial({ color: 0xffd181 });
 flashGeometry.userData.shared = flashMaterial.userData.shared = true;
 
-function drawGun(u, time) {
-  if (!u.tripleGun) {
-    const gun = makeWeaponMesh('triple_gun');
-    gun.position.set(0, 0.02, 0.02);
-    const flash = new THREE.Mesh(flashGeometry, flashMaterial);
-    gun.add(flash);
-    u.hands.l.add(gun);
-    u.tripleGun = { gun, flash };
-  }
+export function attachRoninGun(char) {
+  const u = char.userData;
+  if (u.tripleGun) return;
+  const gun = makeWeaponMesh('triple_gun');
+  gun.position.set(0, 0.02, 0.02);
+  gun.visible = false;
+  const flash = new THREE.Mesh(flashGeometry, flashMaterial);
+  gun.add(flash);
+  u.hands.l.add(gun);
+  u.tripleGun = { gun, flash };
+}
+
+function drawGun(char, time) {
+  attachRoninGun(char);
+  const u = char.userData;
   const { gun, flash } = u.tripleGun;
   const draw = THREE.MathUtils.smoothstep(time, 0.16, 0.32) * (1 - THREE.MathUtils.smoothstep(time, 0.8, 0.99));
   const index = shotTimes.findLastIndex((shot) => shot <= time);
@@ -185,6 +216,33 @@ export function poseRonin(char, running, motion) {
     hands.r.position.copy(pivot.position);
     hands.r.quaternion.copy(pivot.quaternion);
     hands.l.position.fromArray(motion.left);
-    if (motion.drawTime >= 0.16 && motion.drawTime < 0.99) drawGun(u, motion.drawTime);
+    if (motion.drawTime >= 0.16 && motion.drawTime < 0.99) drawGun(char, motion.drawTime);
   }
+}
+
+/** 彈反甩刀時同步抬槍，progress 到 1 即可開火。 */
+export function poseRoninDraw(char, progress) {
+  char.userData.hands.l.position.lerp(new THREE.Vector3(...firing.left), THREE.MathUtils.smoothstep(progress, 0, 1));
+  drawGun(char, 0.16 + 0.16 * progress);
+}
+
+const posedParts = ({ inner, head, pivot, hands, boots }) => [inner, head, pivot, hands.r, hands.l, ...boots];
+
+/** 記下目前姿勢，out 可重複使用上一幀的紀錄。 */
+export function captureRoninPose(char, out = null) {
+  const parts = posedParts(char.userData);
+  out ??= parts.map(() => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }));
+  parts.forEach((part, i) => {
+    out[i].position.copy(part.position);
+    out[i].quaternion.copy(part.quaternion);
+  });
+  return out;
+}
+
+/** 換動作時從上一個姿勢銜接，progress 從 0 到 1。 */
+export function blendRoninPose(char, from, progress) {
+  posedParts(char.userData).forEach((part, i) => {
+    part.position.lerp(from[i].position, 1 - progress);
+    part.quaternion.slerp(from[i].quaternion, 1 - progress);
+  });
 }

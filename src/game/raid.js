@@ -7,6 +7,7 @@ import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
+import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
@@ -23,6 +24,7 @@ import { EnemyGroup, groupStyle } from './enemyGroup.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { IronFist } from './ironFist.js';
+import { Ronin } from './ronin.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
@@ -70,7 +72,7 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin };
 
 // 箭矢與弩矢（共用幾何與材質）
 const PROJ = {
@@ -776,6 +778,13 @@ export class Raid {
     return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: this.slopeTo(pos, aim.x, aim.y, aim.z) };
   }
 
+  /** 浪人彈開的飛行物往隨機方向偏飛，之後不會傷人。 */
+  strayDirection(pos, dx, dz) {
+    const yaw = Math.atan2(-dx, -dz) + rand(...RONIN_PARRY.strayTurn) * (Math.random() < 0.5 ? -1 : 1);
+    this.effects.parrySparks(pos);
+    return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: rand(0, 0.35) };
+  }
+
   /** 只檢查飛行物實際飛過的線段，子彈停在牆上後不會讓牆另一側的人警戒。 */
   warnNearbyOfShot(shooter, from, origin, dx, dz, slope, distance, hit = null) {
     if (distance <= 0) return;
@@ -901,6 +910,19 @@ export class Raid {
       info.cover ||= !!behind && isPlayer;
     }
     const end = new THREE.Vector3(origin.x + dx * best, origin.y + slope * best, origin.z + dz * best);
+    const guard = hit?.interceptRanged?.(shooter, from);
+    if (guard === 'evade') {
+      this.traceBullet({ ...shot, targets: (shot.targets ?? this.targetsFor(shooter, null)).filter((t) => t !== hit) }, info);
+      return;
+    }
+    if (guard) {
+      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+      const stray = this.strayDirection(end, dx, dz);
+      const d = this.world.shotDist(end.x, end.y, end.z, stray.dx, stray.slope, stray.dz, RONIN_PARRY.strayRange);
+      this.effects.tracer(end, new THREE.Vector3(end.x + stray.dx * d, end.y + stray.slope * d, end.z + stray.dz * d), 0xffbe62);
+      this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
+      return;
+    }
     this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
@@ -941,7 +963,7 @@ export class Raid {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const step = Math.min(p.speed * dt, p.range - p.dist);
-      if (this.mercenaries.length) {
+      if (this.mercenaries.length && !p.stray) {
         const lead = Math.min(p.speed * (SKILLS.roll.dur + MERCENARY_EVASION_REACTION_WINDOW), p.range - p.dist);
         this.checkMercenaryEvasion(p, lead, null, p.evasionChecks);
       }
@@ -951,15 +973,16 @@ export class Raid {
       // 玩家的箭有爆擊目標，或場上有烙印目標時，可以穿過掩體（穿過後只打得到爆擊、烙印目標）；敵人的爆擊不能
       const pierce = p.isPlayer && (!!p.crit || this.anyBranded());
       const stopD = pierce ? wallD : Math.min(wallD, coverD);
+      const targets = p.stray ? [] : this.targetsFor(p.shooter, null);
       let best = stopD, hit = null;
-      for (const t of this.targetsFor(p.shooter, null)) {
-        if (t.invuln) continue;
+      for (const t of targets) {
+        if (t.invuln || t === p.evadedBy) continue;
         const d = this.rangedHitDist(p, p.dx, p.dz, p.slope, t);
         if (d == null || d >= best || !this.canReachImpact(p.from, p, p.dx, p.dz, p.slope, d)) continue;
         if ((p.pastCover || d > coverD) && !(p.isPlayer && (t === p.crit || t.brandT > 0))) continue;
         best = d; hit = t;
       }
-      const contact = this.bladeParryImpact(p.shooter, p.from, p, p.dx, p.dz, p.slope, Math.min(best, coverD), p.speed);
+      const contact = !p.stray && this.bladeParryImpact(p.shooter, p.from, p, p.dx, p.dz, p.slope, Math.min(best, coverD), p.speed);
       if (contact) {
         this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, (contact.x - p.x) * p.dx + (contact.z - p.z) * p.dz);
         this.bladeParryContact(contact);
@@ -977,8 +1000,20 @@ export class Raid {
         }
         continue;
       }
+      const guard = hit?.interceptRanged?.(p.shooter, p.from);
+      if (guard === 'evade') { p.evadedBy = hit; continue; }
+      if (guard) {
+        this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
+        const x = p.x + p.dx * best, y = p.y + p.slope * best, z = p.z + p.dz * best;
+        p.mesh.position.set(x, y, z);
+        const { dx, dz, slope } = this.strayDirection(p.mesh.position, p.dx, p.dz);
+        Object.assign(p, { x, y, z, dx, dz, slope, dist: 0, range: RONIN_PARRY.strayRange, speed: p.speed * 0.6,
+          stray: true, isPlayer: false, crit: null, from: { x, y: y - 1, z } });
+        p.mesh.rotation.set(-Math.atan(slope), Math.atan2(dx, dz), 0, 'YXZ');
+        continue;
+      }
       if (pierce && coverD < best) p.pastCover = true;
-      this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
+      if (!p.stray) this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
       p.x += p.dx * best; p.z += p.dz * best; p.dist += best;
       p.y += p.slope * best;
       p.mesh.position.set(p.x, p.y, p.z);
@@ -998,7 +1033,7 @@ export class Raid {
         // 箭被掩體擋下，後面其實有人：那個人知道被攻擊了；玩家射的就提示怎麼射穿
         if (coverD < wallD) {
           let behind = null, bd = p.range - p.dist;
-          for (const t of this.targetsFor(p.shooter, null)) {
+          for (const t of targets) {
             const d = this.rangedHitDist(p, p.dx, p.dz, p.slope, t);
             if (d != null && d < bd) { behind = t; bd = d; }
           }
@@ -1291,6 +1326,16 @@ export class Raid {
     this.sun.shadow.needsUpdate = true;
     playTone(90, 0.25, 0.25, 'sine');
     playNoise({ vol: 0.25, from: 600, to: 120, dur: 0.3, type: 'lowpass' });
+  }
+
+  /** 把 t 往 (dx, dz) 推開；玩家另外短暫踉蹌，其他角色依韌性硬直。 */
+  knockFrom(t, dx, dz, knock, stagger = 0.22) {
+    if (t === this.player) {
+      if (t.alive) this.knockPlayer(dx, dz, knock, 0.15);
+    } else if (!t.dead) {
+      addKnock(t, dx, dz, knock * (t.t.poise ?? 1));
+      t.stagger(stagger);
+    }
   }
 
   /** 玩家被打：只會被推開、短暫踉蹌（特西桑特的板甲減半） */

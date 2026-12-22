@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import { playTone } from '../core/audio.js';
+import { angleDiff, pick } from '../core/util.js';
+import {
+  RONIN_CHASE, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY,
+} from '../data/ronin.js';
+import { BOSSES, makeBossModel } from './bossModels.js';
+import { poseChibi } from './chibi.js';
+import { Enemy } from './enemy.js';
+import {
+  attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, roninStrikeAt, roninVolleyAt,
+} from './roninMotion.js';
+
+const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
+const LUNGE_TIME = 0.1;
+const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
+const FADE = { parry: 0.05, gun: 0.06 };
+
+/** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
+function makeWarning({ inner = 0, range, arc, width }) {
+  const geometry = width
+    ? new THREE.PlaneGeometry(width, range).rotateX(-Math.PI / 2).translate(0, 0, range / 2)
+    : new THREE.RingGeometry(Math.max(inner, 0.3), range, 40, 1, -Math.PI / 2 - arc / 2, arc).rotateX(-Math.PI / 2);
+  const warning = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: 0xff3a28, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  warning.renderOrder = 5;
+  warning.visible = false;
+  return warning;
+}
+
+/**
+ * 浪人利西昂。act 是目前的動作，沒有動作時走向玩家：
+ *  parry（彈反）→ gun（三連射）→ run（追擊）⇄ step（墊步）→ attack（刀招）→ 走路
+ */
+export class Ronin extends Enemy {
+  constructor(raid, pos) {
+    super(raid, 'ronin', pos, 'raider', RONIN_PROFILE);
+    this.name = BOSSES.ronin.name;
+    this.isBoss = true;
+    this.act = null;
+    this.cooldown = 0;
+    this.stepSide = 1;
+    this.fade = null;
+    this.warnings = Object.fromEntries(Object.entries(RONIN_MOVES).map(([id, move]) => [id, makeWarning(move)]));
+    raid.scene.add(...Object.values(this.warnings));
+  }
+
+  makeModel() {
+    const model = makeBossModel('ronin');
+    attachRoninGun(model); // 開場就掛上，讓視野裁切與著色器預熱都涵蓋火槍
+    return model;
+  }
+
+  /** 刀槍都打不斷他的動作。 */
+  stagger() {}
+
+  reactToShot(from) {
+    if (this.canReactToShot) this.enterSearch(from);
+  }
+
+  setAct(act) {
+    if (this.pose) this.fade = { from: this.pose, t: 0, dur: FADE[act?.kind] ?? 0.12 };
+    this.pose = null;
+    this.act = act;
+    this.path = [];
+    this.repathT = 0;
+  }
+
+  /**
+   * 遠程攻擊碰到身體時由 Raid 詢問。
+   * 回傳 'deflect' 彈開、'evade' 穿過去，null 表示槍擊的破綻中，照常受傷。
+   */
+  interceptRanged(shooter, from) {
+    const kind = this.act?.kind;
+    if (kind === 'gun' && this.act.t < RONIN_VOLLEY.open) return null;
+    this.onAttacked(shooter);
+    this.target = shooter;
+    this.lastKnown.copy(shooter.pos);
+    if (kind === 'run') { this.startStep(); return 'evade'; }
+    if (kind === 'step') {
+      // 同一發散彈的其他彈丸不另外排下一次墊步。
+      if (this.act.t > 0) this.act.again = true;
+      return 'evade';
+    }
+    if (kind !== 'parry') this.setAct({ kind: 'parry', since: 0 });
+    this.act.since = 0;
+    this.act.yaw = this.yawTo(from);
+    this.raid.enemySound(this, 'parry', this.pos, (vol) => {
+      playTone(1860, 0.12, vol, 'triangle');
+      playTone(2890, 0.07, vol / 2, 'sine');
+    });
+    return 'deflect';
+  }
+
+  /** 同一串點射還沒打完，或下一支箭快到了。 */
+  moreIncoming() {
+    if (this.target?.weapon?.burstLeft > 0) return true;
+    return this.raid.projectiles.some((p) => {
+      if (p.stray || p.shooter !== this.target) return false;
+      const d = this.raid.rangedHitDist(p, p.dx, p.dz, p.slope, this);
+      return d != null && d <= p.speed * RONIN_PARRY.lead;
+    });
+  }
+
+  doCombat(dt) {
+    if (this.act) { this.advance(dt, this.act); return; }
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    const target = this.target;
+    if (!target || !this.sees) {
+      this.lostT += dt;
+      const arrived = this.chase(dt, this.lastKnown, this.t.speed);
+      if (arrived || this.lostT > 8) this.enterSearch(this.lastKnown, true);
+      return;
+    }
+    this.lostT = 0;
+    this.lastKnown.copy(target.pos);
+    this.face(this.yawTo(target.pos), dt, 7);
+    if (!this.canStrike()) this.chase(dt, target.pos, this.t.speed);
+    else if (this.cooldown <= 0) this.startAttack(pick(RONIN_OPENERS));
+  }
+
+  canStrike() {
+    const { pos, target, raid: { world } } = this;
+    return !!target?.alive && Math.hypot(target.pos.x - pos.x, target.pos.z - pos.z) <= RONIN_CHASE.reach &&
+      !world.bigGap(pos.y, target.pos.y) && world.clearPath(pos, target.pos, 0.1);
+  }
+
+  advance(dt, a) {
+    switch (a.kind) {
+      case 'parry': {
+        a.since += dt;
+        this.face(a.yaw, dt, RONIN_PARRY.turn);
+        const waiting = a.since < RONIN_PARRY.maxWait && this.moreIncoming();
+        if (a.since >= RONIN_PARRY.settle && !waiting) {
+          this.yaw = this.yawTo(this.target?.pos ?? this.lastKnown);
+          this.setAct({ kind: 'gun', t: 0, fired: 0 });
+          this.advanceVolley(0, this.act);
+        }
+        break;
+      }
+      case 'gun': this.advanceVolley(dt, a); break;
+      case 'run': this.advanceRun(dt, a); break;
+      case 'step': this.advanceStep(dt, a); break;
+      case 'attack': this.advanceAttack(dt, a); break;
+    }
+  }
+
+  advanceVolley(dt, a) {
+    const { shots, interval, duration, turn, shot, spread } = RONIN_VOLLEY;
+    a.t += dt;
+    if (a.fired < shots) this.face(this.yawTo(this.target?.pos ?? this.lastKnown), dt, turn);
+    while (a.fired < shots && a.t >= a.fired * interval) {
+      a.fired++;
+      const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+      const muzzle = new THREE.Vector3(this.pos.x + s * 0.9 - c * 0.18, this.pos.y + 1.05, this.pos.z + c * 0.9 + s * 0.18);
+      this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, 1);
+      if (this.dead) return; // 玩家可能把子彈彈回來
+    }
+    if (a.t >= duration) this.setAct(this.target?.alive ? { kind: 'run', t: 0 } : null);
+  }
+
+  advanceRun(dt, a) {
+    a.t += dt;
+    if (this.canStrike()) { this.startAttack(pick(RONIN_OPENERS)); return; }
+    if (this.sees && this.target) {
+      this.lastKnown.copy(this.target.pos);
+      this.face(this.yawTo(this.lastKnown), dt, 12);
+    }
+    const arrived = this.chase(dt, this.lastKnown, this.t.run);
+    if (a.t >= RONIN_CHASE.maxTime || !this.target?.alive || (arrived && !this.sees)) this.setAct(null);
+  }
+
+  startStep() {
+    const time = this.act.t; // 墊步不重設追擊時間
+    const near = this.pos.distanceTo(this.lastKnown) < RONIN_STEP.near;
+    this.stepSide *= -1;
+    const yaw = this.yawTo(this.lastKnown) + this.stepSide * (near ? RONIN_STEP.nearVeer : RONIN_STEP.veer);
+    this.setAct({ kind: 'step', t: 0, runTime: this.act.runTime ?? time, dx: Math.sin(yaw), dz: Math.cos(yaw), again: false });
+    this.raid.effects.dust(this.pos);
+    this.raid.enemySound(this, 'rush');
+  }
+
+  advanceStep(dt, a) {
+    const { dist, dur } = RONIN_STEP;
+    const step = dist * Math.min(dt, dur - a.t) / dur;
+    a.t += dt;
+    this.running = true;
+    this.face(this.yawTo(this.lastKnown), dt, 12);
+    this.raid.world.move(this.pos, a.dx * step, a.dz * step, this.radius);
+    if (a.t < dur) return;
+    if (a.again) this.startStep();
+    else this.setAct({ kind: 'run', t: a.runTime });
+  }
+
+  startAttack(id) { this.setAct({ kind: 'attack', id, t: 0, anchor: null, hits: new Set() }); }
+
+  advanceAttack(dt, a) {
+    const move = RONIN_MOVES[a.id], { raid, target } = this;
+    const before = a.t;
+    a.t += dt;
+    if (a.t < move.hit) {
+      if (!target?.alive) return;
+      if (a.t < move.lock) {
+        this.face(this.yawTo(target.pos), dt, move.turn);
+        if (move.backTo) this.backAway(target, dt, move);
+      }
+      raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
+      return;
+    }
+    if (!a.anchor) {
+      a.anchor = this.pos.clone();
+      raid.effects.slash(this.pos, this.yaw, move, 0xff6060, a.id === 'sweep' ? 1 : -1);
+      raid.enemySound(this, 'swing');
+    }
+    if (move.lunge) {
+      const time = Math.min(a.t, move.hit + LUNGE_TIME) - Math.max(before, move.hit);
+      if (time > 0) raid.meleeLunge(this, false, this.yaw, move.lunge * time / LUNGE_TIME);
+    }
+    if (before < move.hit + move.active) this.strike(a, move);
+    else if (!a.checked) {
+      a.checked = true;
+      if (a.id === 'sweep' && this.slippedInside(a, move)) { this.startAttack('counter'); return; }
+    }
+    if (a.t >= move.end) {
+      this.cooldown = RONIN_CHASE.gap;
+      this.setAct(null);
+    }
+  }
+
+  /** 追加下劈會先退開，讓貼身的玩家也必須往回穿過浪人。 */
+  backAway(target, dt, { backTo, lock }) {
+    const dx = this.pos.x - target.pos.x, dz = this.pos.z - target.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= backTo) return;
+    const step = Math.min(backTo - d, backTo / lock * dt);
+    const [x, z] = d > 0.05 ? [dx / d, dz / d] : [-Math.sin(this.yaw), -Math.cos(this.yaw)];
+    this.raid.world.move(this.pos, x * step, z * step, this.radius);
+  }
+
+  inMove(pos, from, { inner = 0, range, arc, width }) {
+    const dx = pos.x - from.x, dz = pos.z - from.z;
+    if (width) {
+      const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+      const along = dx * s + dz * c;
+      return along > -0.3 && along < range + TARGET_MARGIN && Math.abs(dx * c - dz * s) < width / 2 + TARGET_MARGIN + 0.1;
+    }
+    const d = Math.hypot(dx, dz);
+    return d >= inner && d < range + TARGET_MARGIN && Math.abs(angleDiff(this.yaw, Math.atan2(dx, dz))) < arc / 2;
+  }
+
+  /** 判定持續期間每幀檢查，每名目標只會中一次。 */
+  strike(a, move) {
+    const { raid } = this, { world } = raid, from = a.anchor;
+    for (const t of raid.targetsFor(this, from)) {
+      if (a.hits.has(t) || t.invuln || t.airborne || !this.inMove(t.pos, from, move) || world.bigGap(from.y, t.pos.y) ||
+        !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
+      a.hits.add(t);
+      const hit = raid.hitTarget(t, move.damage, this, from, { kind: 'melee', pen: move.pen });
+      raid.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
+      if (!hit) continue;
+      raid.enemySound(this, 'impact', t.pos);
+      raid.knockFrom(t, t.pos.x - from.x, t.pos.z - from.z, move.knock);
+    }
+  }
+
+  /** 橫掃沒砍中，玩家卻留在刀圈內或繞到背後，代表是往浪人身上閃。 */
+  slippedInside(a, { range, arc }) {
+    const t = this.target;
+    if (!t?.alive || t.airborne || a.hits.has(t) || !this.sees) return false;
+    const d = Math.hypot(t.pos.x - a.anchor.x, t.pos.z - a.anchor.z);
+    const behind = Math.abs(angleDiff(this.yaw, Math.atan2(t.pos.x - a.anchor.x, t.pos.z - a.anchor.z))) >= arc / 2;
+    return d < range || (behind && d < range + 1.2);
+  }
+
+  attackMotion() {
+    const a = this.act;
+    if (a?.kind === 'gun') return roninVolleyAt(a.t);
+    return a?.kind === 'attack' ? roninStrikeAt(a.id, a.t) : null;
+  }
+
+  poseBody(dt, pose, attackMotion, moving) {
+    const parry = this.act?.kind === 'parry' ? this.act : null;
+    poseChibi(this.mesh, {
+      time: this.raid.elapsed, moving: moving && !attackMotion ? 1 : 0, running: this.running,
+      parry: parry && { sweep: Math.min(1, parry.since / SWEEP_TIME) },
+    });
+    poseRonin(this.mesh, moving && this.running, attackMotion);
+    if (parry) poseRoninDraw(this.mesh, Math.min(1, parry.since / RONIN_PARRY.settle));
+    if (this.fade) {
+      this.fade.t += dt;
+      if (this.fade.t < this.fade.dur) blendRoninPose(this.mesh, this.fade.from, this.fade.t / this.fade.dur);
+      else this.fade = null;
+    }
+    this.pose = captureRoninPose(this.mesh, this.pose);
+  }
+
+  update(dt) {
+    super.update(dt);
+    this.updateWarnings();
+  }
+
+  updateWarnings() {
+    const a = this.act?.kind === 'attack' ? this.act : null;
+    for (const [id, warning] of Object.entries(this.warnings)) {
+      const move = RONIN_MOVES[id];
+      warning.visible = !this.dead && a?.id === id && a.t < move.hit + move.active;
+      if (!warning.visible) continue;
+      const { x, y, z } = a.anchor ?? this.pos;
+      warning.position.set(x, y + 0.07, z);
+      warning.rotation.y = this.yaw;
+      warning.material.opacity = a.anchor ? 0.6 : 0.15 + 0.3 * a.t / move.hit;
+    }
+  }
+
+  die() {
+    this.act = null;
+    poseRonin(this.mesh, false, null);
+    super.die();
+    this.updateWarnings();
+  }
+}
