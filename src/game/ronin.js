@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playTone } from '../core/audio.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
-  RONIN_CHASE, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY,
+  RONIN_CHASE, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
 } from '../data/ronin.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
@@ -217,6 +217,7 @@ export class Ronin extends Enemy {
       this.jumpY = null;
       this.showStrike(a, move);
       raid.enemySound(this, 'swing');
+      if (a.id === 'slash') this.releaseWaves(a);
     }
     if (move.rush) this.advanceRush(before, a, move);
     else if (before < move.hit + move.active) this.strike(a, move, a.anchor);
@@ -236,6 +237,19 @@ export class Ronin extends Enemy {
     this.raid.effects.slash(pos, yaw, move, a.id === 'counter' ? 0xff8d7d : 0xcfe5ff, a.id === 'sweep' ? 1 : -1);
     if (a.id === 'sweep') fx.sweep(pos, yaw);
     else fx.chop(pos, yaw, a.id === 'counter');
+  }
+
+  /** 三道衝擊波與刀共用命中名單，同一次下劈只會傷到每個目標一次。 */
+  releaseWaves(a) {
+    const { raid, pos, yaw } = this, { angles, start } = RONIN_WAVE;
+    for (const angle of angles) {
+      const heading = yaw + angle;
+      // 貼著牆時波會從牆後冒出來，直接不放這一道。
+      if (raid.world.rayDist(pos.x, pos.z, Math.sin(heading), Math.cos(heading), start, pos.y) < start) continue;
+      const { mesh, onMove } = this.fx.groundWave();
+      raid.launchWave(this, RONIN_WAVE, heading, mesh, { start, hit: a.hits, lift: 0.12, onMove });
+    }
+    raid.enemySound(this, 'rush');
   }
 
   /** 突刺前往後跳開，背後有牆就跳得比較短。 */

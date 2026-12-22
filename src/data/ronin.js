@@ -41,4 +41,15 @@ export const RONIN_MOVES = {
   sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3 },
   counter: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, turn: 24, backTo: 2 },
 };
+
+/**
+ * 下劈命中時往前方與兩側斜前方放出的衝擊波，牆與高地擋得住。
+ * angles 各道相對正面的角度，start 離浪人多遠開始，range 從起點飛多遠，width 寬度，knock 擊退強度。
+ * speed 要慢到翻滾的無敵先結束，也要快到追得上接著往後跑的玩家。
+ */
+export const RONIN_WAVE = {
+  angles: [0, -0.6, 0.6], start: 1.2, range: 11.8, speed: 18, width: 1.8,
+  damage: 20, knock: 3.5, stagger: 0.35,
+};
+
 export const RONIN_OPENERS = ['slash', 'thrust', 'sweep'];

@@ -1382,20 +1382,28 @@ export class Raid {
   fireWave(owner, def, yaw) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     const mat = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    const mesh = new THREE.Mesh(this.waveGeo, mat);
-    mesh.scale.setScalar(def.width / 1.4);
-    mesh.rotation.y = yaw;
-    mesh.renderOrder = 7;
-    const x = owner.pos.x + dx * 0.6, z = owner.pos.z + dz * 0.6;
-    mesh.position.set(x, owner.pos.y + 0.9, z);
-    this.scene.add(mesh);
-    this.waves.push({ owner, def, x, z, y: owner.pos.y, dx, dz, dist: 0, hit: new Set(), mesh });
+    this.launchWave(owner, def, yaw, new THREE.Mesh(this.waveGeo, mat), { start: 0.6 });
     this.effects.slash(owner.pos, yaw, owner.weapon.def.combo[owner.weapon.def.combo.length - 1], 0xcfe8ff, -1);
     if (owner === this.player) {
       playSwing(0.5);
       playWhoosh(0.35);
       this.makeNoise(owner.pos, def.noise);
     } else this.enemySound(owner, 'melee', owner.pos, (vol) => { playSwing(vol); playWhoosh(vol); });
+  }
+
+  /**
+   * 放出一道沿 yaw 前進的斬波。start 離 owner 多遠出現，hit 可讓多道波共用命中名單，
+   * lift 是網格離地高度，onMove(wv) 每次前進後呼叫。
+   */
+  launchWave(owner, def, yaw, mesh, { start, hit = new Set(), lift = 0.9, onMove = null }) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const x = owner.pos.x + dx * start, z = owner.pos.z + dz * start, y = owner.pos.y;
+    mesh.scale.setScalar(def.width / 1.4);
+    mesh.rotation.y = yaw;
+    mesh.renderOrder = 7;
+    mesh.position.set(x, y + lift, z);
+    this.scene.add(mesh);
+    this.waves.push({ owner, def, x, z, y, dx, dz, dist: 0, hit, mesh, lift, onMove });
   }
 
   updateWaves(dt) {
@@ -1421,7 +1429,8 @@ export class Raid {
         else this.enemySound(wv.owner, 'impact', t.pos, (vol) => playTone(200, 0.1, vol, 'square'));
       }
       wv.x += wv.dx * move; wv.z += wv.dz * move; wv.dist += move;
-      wv.mesh.position.set(wv.x, wv.y + 0.9, wv.z);
+      wv.mesh.position.set(wv.x, wv.y + wv.lift, wv.z);
+      wv.onMove?.(wv);
       wv.mesh.material.opacity = 0.85 * Math.min(1, (def.range - wv.dist) / 3 + 0.2);
       if (wall < step || wv.dist >= def.range - 1e-3) {
         if (wall < step) this.effects.impact(wv.mesh.position, 0xcfe8ff);

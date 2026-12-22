@@ -67,6 +67,11 @@ const SHAPES = {
   },
 };
 
+// 衝擊波：貼地的弧形波前，加上中央豎起的刀氣。各道波共用幾何，材質各自淡出。
+const waveFront = crescent(-1.15, 1.15, 1, 0.5, (a, r) => [Math.sin(a) * r * 0.85, 0, (Math.cos(a) * r - 1) * 1.1]);
+const waveFin = crescent(-0.1, 1.9, 1.15, 0.6, (a, r) => [0, Math.max(0, Math.sin(a) * r), Math.cos(a) * r - 1.15]);
+waveFront.userData.shared = waveFin.userData.shared = true;
+
 const reveal = (e, k) => {
   const total = e.obj.geometry.index.count;
   const shown = Math.min(1, (1 - k) * e.max / e.swing);
@@ -195,6 +200,23 @@ export class RoninEffects {
     }
     const near = 1 - Math.hypot(raid.player.pos.x - pos.x, raid.player.pos.z - pos.z) / 9;
     if (near > 0) raid.shake = Math.min(raid.shake + 0.45 * near, 1);
+  }
+
+  /** 一道衝擊波的網格，以及前進時沿路揚塵的回呼。 */
+  groundWave() {
+    const mesh = new THREE.Mesh(waveFront, lightMaterial({ vertexColors: true }));
+    const fin = new THREE.Mesh(waveFin, mesh.material);
+    fin.renderOrder = 8;
+    mesh.add(fin);
+    let next = 0.4;
+    return {
+      mesh,
+      onMove: (wave) => {
+        if (wave.dist < next) return;
+        next = wave.dist + 0.8;
+        this.raid.effects.dust({ x: wave.x + (Math.random() - 0.5) * 0.9, y: wave.y, z: wave.z + (Math.random() - 0.5) * 0.9 });
+      },
+    };
   }
 
   sweep(pos, yaw) {
