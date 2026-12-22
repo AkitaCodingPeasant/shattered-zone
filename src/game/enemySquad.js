@@ -218,11 +218,6 @@ export function searcherNear(e, pos) {
   return !!e.task?.searchers.some((s) => s !== e && flat(s.pos, pos) < Math.min(own, SEARCH.escortDist) && e.linkedTo(s));
 }
 
-/** 隊友幾秒內會到 P 點 */
-export function searcherSoon(e, pos, time) {
-  return !!e.task?.searchers.some((s) => s !== e && flat(s.pos, pos) / s.t.run < time && e.linkedTo(s));
-}
-
 /** 同一個可疑來源只派最近的一把刀 */
 export function someoneElseChecks(e, s) {
   const own = flat(e.pos, s.pos);

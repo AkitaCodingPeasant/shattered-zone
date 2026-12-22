@@ -1536,9 +1536,8 @@ export class Raid {
   provoke(src, attacker) {
     for (const e of this.enemies) {
       if (e.dead || !sameCombatSide(src, e)) continue;
-      if (!src.squad && e !== src && e.pos.distanceTo(src.pos) >= ALLY_RANGE) continue;
-      // 一般敵人要看得到彼此才會一起記仇
-      if (e !== src && e.linkedTo && !e.linkedTo(src)) continue;
+      // 一般敵人要聯絡得到彼此才會一起記仇，其餘只看距離
+      if (e !== src && !src.squad && (e.linkedTo ? !e.linkedTo(src) : e.pos.distanceTo(src.pos) >= ALLY_RANGE)) continue;
       e.provokedBy(attacker);
       if (e !== src && !e.isBoss && (e.state === 'patrol' || e.state === 'search' || e.state === 'flee')) e.enterSearch(attacker.pos);
     }

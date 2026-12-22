@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHASE, OUTNUMBERED } from '../data/enemyAI.js';
+import { CHASE, HOLD, OUTNUMBERED, SPACING } from '../data/enemyAI.js';
 import { rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
@@ -8,6 +8,7 @@ import { chooseFoe } from './enemyTargeting.js';
 import { organize } from './enemySquad.js';
 import { sameCombatSide, STRAY_PROVOKE, WARY_WATCH } from './factions.js';
 
+const _side = new THREE.Vector3();
 const MOODS = { combat: 'combat', track: 'search', search: 'search', guard: 'search', flee: 'alert' };
 
 /**
@@ -30,6 +31,13 @@ export class Grunt extends Enemy {
     this.unreachableUntil = 0;
     this.coverAt = 0;
     this.shareT = rand(0, CHASE.shareInterval);
+    this.neighbors = [];          // 身邊的同陣營，走位時避開
+    this.ranging = 0;             // 正在前進（1）或後退（-1）調整距離
+    this.closing = false;         // 刀正在逼近
+    this.backing = false;         // 戒備後退中
+    this.holdSpot = null;         // 盯守的位置
+    this.holdFar = false;         // 已經退到盯守距離
+    this.escorting = false;       // 正跟著搜索的隊友靠近
     this.allies = [];             // 現在聯絡得到的同伴
     this.task = null;             // 參與中的搜索任務
     this.lastHit = null;
@@ -116,7 +124,7 @@ export class Grunt extends Enemy {
   // ---------- 溝通：看得到彼此才傳，且只傳親眼看見的 ----------
   linkedTo(o) {
     return o !== this && o.alive && sameCombatSide(this, o) && o.pos.distanceTo(this.pos) <= CHASE.linkRange &&
-      this.raid.world.hasLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y, o.pos.y);
+      this.raid.world.hasSightLOS(this.pos.x, this.pos.z, o.pos.x, o.pos.z, this.pos.y, o.pos.y);
   }
 
   get linked() { return this.raid.enemies.filter((o) => this.linkedTo(o)); }
@@ -134,6 +142,28 @@ export class Grunt extends Enemy {
       }
     }
     this.countSides(allies.length + 1);
+  }
+
+  /** 打出攻擊：聯絡得到的同伴立刻一起對付這個目標，原本只是戒備的也會加入 */
+  onStruck() {
+    const { foe } = this;
+    if (!foe?.actor.alive) return;
+    for (const ally of this.linked) {
+      if (!ally.memory || ally.memory.foes.get(foe.actor)?.visible) continue;
+      const joined = !ally.hostileTo(foe.actor);
+      if (joined) ally.provokedBy(foe.actor);
+      const known = ally.memory.foes.has(foe.actor);
+      ally.memory.told(foe);
+      // 因戒備而起的，同伴也一樣容易解除
+      if (!known && (joined || foe.wary)) ally.memory.foes.get(foe.actor).wary = foe.wary;
+      ally.memory.suspicion = null;
+      ally.thinkSoon();
+    }
+  }
+
+  fire(...args) {
+    super.fire(...args);
+    this.onStruck();
   }
 
   /** 擊殺後告訴同伴不用再找 */
@@ -163,6 +193,7 @@ export class Grunt extends Enemy {
   think() {
     this.perceiveT = this.t.perceiveInterval ?? 0.12;
     this.scan();
+    this.neighbors = this.raid.enemies.filter((o) => o !== this && o.alive && sameCombatSide(this, o) && o.pos.distanceTo(this.pos) < 6);
     this.memory.update(!!this.foe);
     this.updateLeash();
     const foe = chooseFoe(this);
@@ -179,6 +210,7 @@ export class Grunt extends Enemy {
     else this.outnumbered = false;
     organize(this);
     this.setState(nextState(this));
+    if (this.state !== 'combat') { this.ranging = 0; this.closing = false; }
   }
 
   updateLeash() {
@@ -215,8 +247,76 @@ export class Grunt extends Enemy {
 
     const x = this.pos.x, z = this.pos.z;
     if (swinging) this.meleeAttacking(dt);
-    else STATES[this.state].update(this, dt);
+    else {
+      STATES[this.state].update(this, dt);
+      if (this.pos.x === x && this.pos.z === z && this.aimT == null) this.makeRoom(dt);
+    }
     this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
+  }
+
+  // ---------- 走位 ----------
+  /** 走路時往旁邊讓開隊友；旁邊沒空間就照原路走，可以短暫穿過 */
+  stepAlong(dx, dz, step) {
+    let sx = 0, sz = 0, behind = false;
+    for (const o of this.neighbors) {
+      const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, d = Math.hypot(ox, oz);
+      if (!o.alive || d >= SPACING.walk) continue;
+      const push = 1 - d / SPACING.walk;
+      // 只取橫向；完全重疊或前後對齊時，由編號決定各讓哪一邊
+      let side = ox * -dz + oz * dx;
+      if (Math.abs(side) < 0.15) side = this.raid.enemies.indexOf(this) < this.raid.enemies.indexOf(o) ? 1 : -1;
+      sx += -dz * Math.sign(side) * push;
+      sz += dx * Math.sign(side) * push;
+      const ahead = -(ox * dx + oz * dz);
+      if (ahead > 0.2 || (d < 0.2 && side < 0)) behind = true;
+    }
+    if (sx || sz) {
+      const nx = dx + sx * SPACING.steer, nz = dz + sz * SPACING.steer, n = Math.hypot(nx, nz);
+      const to = _side.copy(this.pos);
+      to.x += nx / n;
+      to.z += nz / n;
+      if (this.raid.world.clearPath(this.pos, to, this.radius)) { dx = nx / n; dz = nz / n; }
+      if (behind) step *= SPACING.followRate;
+    }
+    super.stepAlong(dx, dz, step);
+  }
+
+  /** 隊友佔著路點附近：走到旁邊就算到，不必硬擠回路點上 */
+  followPath(dt, speed, arrival) {
+    const [to, next] = this.path;
+    if (to && Math.hypot(to.x - this.pos.x, to.z - this.pos.z) < SPACING.stand
+      && this.neighbors.some((o) => o.alive && Math.hypot(to.x - o.pos.x, to.z - o.pos.z) < SPACING.walk)
+      && (!next || this.raid.world.clearPath(this.pos, next, this.radius))) arrival = SPACING.stand;
+    return super.followPath(dt, speed, arrival);
+  }
+
+  /**
+   * 站著時跟隊友太近：慢慢往外挪開，不影響面向。
+   * 把每個隊友的方向加總，夾在中間時會互相抵消，不會左右來回。
+   */
+  makeRoom(dt) {
+    let sx = 0, sz = 0;
+    for (const o of this.neighbors) {
+      const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, d = Math.hypot(ox, oz);
+      if (!o.alive || d >= SPACING.stand) continue;
+      const push = SPACING.stand - d;
+      // 完全重疊時，由編號決定各往哪一邊
+      if (d < 0.05) sx += this.raid.enemies.indexOf(this) < this.raid.enemies.indexOf(o) ? push : -push;
+      else { sx += (ox / d) * push; sz += (oz / d) * push; }
+    }
+    const n = Math.hypot(sx, sz);
+    if (n < 0.05) return;
+    const step = this.t.speed * 0.5 * this.moveMul * dt * Math.min(1, n / 0.3) / n;
+    this.raid.world.move(this.pos, sx * step, sz * step, this.radius);
+  }
+
+  outOfReach(d, reach) { return (this.closing = d > reach + (this.closing ? 0 : HOLD.reach)); }
+
+  rangeMove(d, near, far) {
+    if (d > far || (this.ranging > 0 && d > far * HOLD.far)) this.ranging = 1;
+    else if (d < near || (this.ranging < 0 && d < near * HOLD.near)) this.ranging = -1;
+    else this.ranging = 0;
+    return this.ranging;
   }
 
   /** 離玩家很遠、沒事的敵人暫停更新；歸位途中也算 */

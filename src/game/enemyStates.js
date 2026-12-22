@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CHASE, SEARCH } from '../data/enemyAI.js';
-import { flat, pointTaken, searcherNear, searcherSoon, searches, someoneElseChecks } from './enemySquad.js';
+import { CHASE, HOLD, SEARCH, SPACING } from '../data/enemyAI.js';
+import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
 
@@ -85,7 +85,8 @@ function stare(e, dt) {
   e.warnT = d < WARY_RANGE ? e.warnT + dt : 0;
   if (e.warnT >= WARY_WARN) { e.warnT = 0; e.confront(o); return; }
   watchPoint(e, dt, o.pos);
-  if (d < WARY_RANGE + 1.5) stepBack(e, dt, o.pos, 0.5);
+  e.backing = d < WARY_RANGE + (e.backing ? HOLD.stare : 1.5);
+  if (e.backing) stepBack(e, dt, o.pos, 0.5);
 }
 
 function stepBack(e, dt, from, rate) {
@@ -137,7 +138,7 @@ const suspect = {
     lookAround(e, dt, s.center);
     if (s.t >= s.wait) done();
   },
-  exit(e) { e.warnT = 0; },
+  exit(e) { e.warnT = 0; e.backing = false; },
 };
 
 const combat = {
@@ -184,18 +185,21 @@ function approach(e, dt, f, speed) {
   return pointTaken(e, f.pos) || e.chase(dt, f.pos, speed);
 }
 
-/** 找一個離消失點 near～far 公尺、看得到它的位置，走最少路 */
+/** 隊友站著或正要去的位置 */
+const spotTaken = (e, p) => e.neighbors.some((a) => flat(a.holdSpot ?? a.pos, p) < SPACING.spot);
+
+/** 找一個離消失點 near～far 公尺、看得到它、沒有隊友的位置，走最少路 */
 function angleSpot(e, center, [near, far]) {
   const { world } = e.raid;
   let best = null, bestScore = Infinity;
-  for (const r of [far - 0.5, (near + far) / 2, near, near * 0.7]) {
+  for (const r of [far - 0.5, (near + far) / 2, near + 0.7, near * 0.7]) {
     for (let i = 0; i < 24; i++) {
       const a = i * Math.PI / 12;
       const [cx, cz] = world.toCell(center.x + Math.sin(a) * r, center.z + Math.cos(a) * r);
       if (world.isSolid(cx, cz)) continue;
       const p = world.cellCenter(cx, cz);
       if (!world.hasSightLOS(p.x, p.z, center.x, center.z, p.y, center.y)) continue;
-      const score = flat(p, e.pos) + (world.clearPath(e.pos, p, e.radius) ? 0 : 8) + (r < near ? 20 : 0);
+      const score = flat(p, e.pos) + (world.clearPath(e.pos, p, e.radius) ? 0 : 8) + (flat(p, center) < near ? 20 : 0) + (spotTaken(e, p) ? 12 : 0);
       if (score < bestScore) { best = p; bestScore = score; }
     }
   }
@@ -204,16 +208,18 @@ function angleSpot(e, center, [near, far]) {
 
 /**
  * 盯著消失點：平時保持 guardBand，有隊友在搜時靠近到 escortBand，移動中也看著它。
+ * 一開始就太近的，要先退到 guardBand 才會再跟著隊友靠近。
  * 回傳 true = 找不到任何看得到它的位置。
  */
 function holdAngle(e, dt, f) {
-  const near = searcherNear(e, f.pos);
-  const band = near ? CHASE.escortBand : CHASE.guardBand;
   const d = flat(e.pos, f.pos), visible = sees(e, f.pos);
+  if (d >= CHASE.guardBand[0]) e.holdFar = true;
+  // 開始跟進後就跟到沒人在搜為止，不因隊友走遠走近而來回切換
+  e.escorting = e.holdFar && (searcherNear(e, f.pos) || (e.escorting && !!e.task?.searchers.some((s) => s !== e)));
+  const band = e.escorting ? CHASE.escortBand : CHASE.guardBand;
   if (e.holdSpot && (e.holdBand !== band || flat(e.holdGoal, f.pos) > 1)) { e.holdSpot = null; e.stopMoving(); }
   if (!e.holdSpot) {
-    const wait = d < band[0] && !near && searcherSoon(e, f.pos, SEARCH.soon);
-    if (visible && d <= band[1] && (d >= band[0] || wait)) { watchPoint(e, dt, f.pos); return false; }
+    if (visible && d <= band[1] && d >= band[0]) { watchPoint(e, dt, f.pos); return false; }
     e.holdSpot = angleSpot(e, f.pos, band);
     e.holdBand = band;
     e.holdGoal = f.pos.clone();
@@ -223,13 +229,16 @@ function holdAngle(e, dt, f) {
   const arrived = e.chase(dt, e.holdSpot, e.t.speed);
   if (visible) { e.yaw = yaw; e.face(e.yawTo(f.pos), dt, 5); }
   e.watching = true;
-  if (arrived && visible && d <= band[1] + 1) { e.path = []; e.holdBand = band; }
-  else if (arrived) e.holdSpot = null;
+  if (arrived) {
+    // 退到最遠也只能到這裡的，就算退好了
+    e.holdFar = true;
+    if (!visible || d > band[1] + 1) e.holdSpot = null;
+  }
   return false;
 }
 
 const track = {
-  enter(e) { e.coverAt = 0; e.holdSpot = null; },
+  enter(e) { e.coverAt = 0; e.holdSpot = null; e.holdFar = false; e.escorting = false; },
   update(e, dt) {
     const f = e.foe;
     const lose = () => { f.lost = true; e.thinkSoon(); };

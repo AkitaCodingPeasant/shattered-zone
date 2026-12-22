@@ -35,7 +35,7 @@
  *  switchLock       換目標後至少維持多久（秒）
  *  recentHit        多久內被打中算「正在攻擊我」（秒）
  *  homeRadius       離崗位多近算歸位（公尺）
- *  linkRange        同伴互相傳訊的距離，中間不能有牆（公尺）
+ *  linkRange        同伴互相傳訊的距離，中間不能有牆，矮掩體不算（公尺）
  *  shareInterval    回報看見敵人的間隔（秒）
  *
  * SEARCH（分工搜索）：
@@ -43,7 +43,6 @@
  *  moved            消失點移動超過這個距離就重新分工（公尺）
  *  mergeRadius      多近的消失點合併成一個（公尺）
  *  escortDist       搜索的人離消失點多近，盯守的槍才靠近（公尺）
- *  soon             隊友幾秒內會到，太近的槍就不必後退（秒）
  *  extraGuard       盯守時限：搜索者預計抵達時間再加幾秒
  *  approach         離消失點多遠開始看進入方向（公尺）
  *  flankAngle       與正面路線的進入方向至少差多少才算包抄（弧度）
@@ -52,6 +51,19 @@
  *  spreadAngles／spreadDist 沒有另一條路時，往側面散開的角度與距離，依序嘗試
  *  standOff         已有隊友站在消失點上時，離多近就停下（公尺）
  *  sameSource       多近的可疑來源算同一個（公尺）
+ *
+ * SPACING（同陣營錯開走位；只調整自己要走的方向，不互相推擠，小路放不下時可以穿過）：
+ *  spot             選站位時與隊友至少隔多遠（公尺）
+ *  walk             走路時離隊友多近開始往旁邊讓（公尺）
+ *  stand            站著時離隊友多近就挪開（公尺）
+ *  steer            往旁邊讓的力道，相對於前進方向
+ *  followRate       正後方貼著隊友時的速度倍率
+ *
+ * HOLD（開始移動與停下來用不同距離，避免在邊緣抖動）：
+ *  far              槍追到最遠射程的幾成才停
+ *  near             槍退到最近距離的幾倍才停
+ *  reach            刀停下後，對方再拉開多遠才追（公尺）
+ *  stare            戒備後退到警告距離外多遠才停（公尺）
  *
  * OUTNUMBERED（劣勢退守）：敵我人數比達到 enter 開始、低於 leave 結束；types 是會退守的兵種
  */
@@ -91,7 +103,7 @@ export const CHASE = {
   switchLock: 2,
   recentHit: 5,
   homeRadius: 6,
-  linkRange: 16,
+  linkRange: 25,
   shareInterval: 0.25,
 };
 
@@ -100,7 +112,6 @@ export const SEARCH = {
   moved: 5,
   mergeRadius: 8,
   escortDist: 10,
-  soon: 2,
   extraGuard: 6,
   approach: 8,
   flankAngle: Math.PI / 3,
@@ -112,5 +123,9 @@ export const SEARCH = {
   standOff: 2,
   sameSource: 6,
 };
+
+export const SPACING = { spot: 1.5, walk: 1.5, stand: 1.1, steer: 1.2, followRate: 0.8 };
+
+export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
 
 export const OUTNUMBERED = { enter: 2, leave: 1.5, types: ['bandit', 'musketeer', 'crossbowman'] };

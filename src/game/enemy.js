@@ -685,7 +685,7 @@ export class Enemy {
       this.skill.start(Math.sin(desired), Math.cos(desired));
       return;
     }
-    if (d > reach * 0.85) {
+    if (this.outOfReach(d, reach * 0.85)) {
       this.chase(dt, this.target.pos, this.t.run);
     } else {
       this.path = [];
@@ -706,6 +706,7 @@ export class Enemy {
     if (ev && ev.lunge) this.raid.meleeLunge(this, false, this.yaw, ev.lunge);
     if (ev && ev.strike) {
       this.raid.meleeStrike(this, false, ev.strike, this.yaw, this.t.dmgMul, 1, w.def.noise, ev.step);
+      this.onStruck();
       // 有機率接下一段連擊
       if (w.melee && ev.step < w.def.combo.length - 1 && Math.random() < 0.4) w.melee.queued = true;
     }
@@ -728,8 +729,9 @@ export class Enemy {
     // 目標躲在掩體後（中間的掩體離自己超過一格）：射不穿，改成逼近或繞過去找射擊位置
     const tp = this.target.pos;
     const covered = this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z);
-    if (d > far || covered) this.chase(dt, tp, this.t.speed);
-    else if (d < near) {
+    const range = this.rangeMove(d, near, far);
+    if (range > 0 || covered) this.chase(dt, tp, this.t.speed);
+    else if (range < 0) {
       // 太近就後退拉開距離
       const sp = this.t.speed * this.moveMul * 0.8 * dt;
       this.raid.world.move(this.pos, -Math.sin(desired) * sp, -Math.cos(desired) * sp, this.radius);
@@ -750,6 +752,13 @@ export class Enemy {
       this.shotEvasionChecks = null;
     }
   }
+
+  /** 刀要不要再靠近 */
+  outOfReach(d, reach) { return d > reach; }
+  /** 槍要前進（1）、後退（-1）還是留在原地（0） */
+  rangeMove(d, near, far) { return d > far ? 1 : d < near ? -1 : 0; }
+  /** 剛打出一次攻擊 */
+  onStruck() {}
 
   /** 開火前的額外檢查，子類別可改成避免誤傷 */
   clearShot() { return true; }
@@ -857,12 +866,13 @@ export class Enemy {
       this.path.shift();
       return this.path.length === 0;
     }
-    const step = Math.min(d, speed * this.moveMul * dt);
-    this.raid.world.move(this.pos, (dx / d) * step, (dz / d) * step, this.radius);
+    this.stepAlong(dx / d, dz / d, Math.min(d, speed * this.moveMul * dt));
     this.running = speed === this.t.run;
     if (!(this.state === 'combat' && this.sees)) this.face(Math.atan2(dx, dz), dt, 7);
     return false;
   }
+
+  stepAlong(dx, dz, step) { this.raid.world.move(this.pos, dx * step, dz * step, this.radius); }
 
   syncMesh(dt, stepX, stepZ) {
     // 刀返可能在敵人開火的同一幀擊殺射手，保留 die() 設好的屍體外觀。
