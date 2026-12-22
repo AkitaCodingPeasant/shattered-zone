@@ -26,6 +26,7 @@
  *  gunWatch         槍盯著消失點多久沒人出現算跟丟（秒）
  *  guardTime        單人槍盯守多久後放棄（秒）
  *  guardBand        盯守時與消失點保持的距離 [近, 遠]（公尺）
+ *  escortBand       有隊友正在搜時，改用的較近距離 [近, 遠]（公尺）
  *  searchTime       到達消失點後最多搜索多久（秒）
  *  searchTravel     前往消失點最多花多久（秒）
  *  searchSpots      消失點附近再查幾處 [最少, 最多]
@@ -36,6 +37,21 @@
  *  homeRadius       離崗位多近算歸位（公尺）
  *  linkRange        同伴互相傳訊的距離，中間不能有牆（公尺）
  *  shareInterval    回報看見敵人的間隔（秒）
+ *
+ * SEARCH（分工搜索）：
+ *  assignDelay      全隊看不到目標多久後開始分工（秒）
+ *  moved            消失點移動超過這個距離就重新分工（公尺）
+ *  mergeRadius      多近的消失點合併成一個（公尺）
+ *  escortDist       搜索的人離消失點多近，盯守的槍才靠近（公尺）
+ *  soon             隊友幾秒內會到，太近的槍就不必後退（秒）
+ *  extraGuard       盯守時限：搜索者預計抵達時間再加幾秒
+ *  approach         離消失點多遠開始看進入方向（公尺）
+ *  flankAngle       與正面路線的進入方向至少差多少才算包抄（弧度）
+ *  detourRate／detourMax   包抄路程上限：自己最短路的倍率與多走的距離（公尺）
+ *  flankTries       最多替幾個人找包抄路線
+ *  spreadAngles／spreadDist 沒有另一條路時，往側面散開的角度與距離，依序嘗試
+ *  standOff         已有隊友站在消失點上時，離多近就停下（公尺）
+ *  sameSource       多近的可疑來源算同一個（公尺）
  *
  * OUTNUMBERED（劣勢退守）：敵我人數比達到 enter 開始、低於 leave 結束；types 是會退守的兵種
  */
@@ -66,6 +82,7 @@ export const CHASE = {
   gunWatch: 4,
   guardTime: 8,
   guardBand: [12, 15],
+  escortBand: [7, 10],
   searchTime: 20,
   searchTravel: 20,
   searchSpots: [2, 3],
@@ -76,6 +93,24 @@ export const CHASE = {
   homeRadius: 6,
   linkRange: 16,
   shareInterval: 0.25,
+};
+
+export const SEARCH = {
+  assignDelay: 0.6,
+  moved: 5,
+  mergeRadius: 8,
+  escortDist: 10,
+  soon: 2,
+  extraGuard: 6,
+  approach: 8,
+  flankAngle: Math.PI / 3,
+  detourRate: 1.8,
+  detourMax: 20,
+  flankTries: 3,
+  spreadAngles: [75, 90, 60, 110].map((deg) => deg * Math.PI / 180),
+  spreadDist: [6, 4],
+  standOff: 2,
+  sameSource: 6,
 };
 
 export const OUTNUMBERED = { enter: 2, leave: 1.5, types: ['bandit', 'musketeer', 'crossbowman'] };

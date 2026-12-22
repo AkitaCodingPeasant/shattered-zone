@@ -11,7 +11,7 @@ const NEVER = -Infinity;
  *
  * foes 的欄位：
  *  pos／infoAt   最後得知的位置與時間（自己看見或隊友回報）
- *  visible       自己現在看得到
+ *  visible       自己現在看得到；own 位置是自己親眼看見的（才能轉告別人）
  *  hitMeAt       最後打中我的時間；hitUsAt 含隊友
  *  blind         位置是被打中時猜的
  *  wary          因戒備而起，對方沒出手，容易解除
@@ -32,7 +32,7 @@ export class EnemyMemory {
   entry(actor) {
     let f = this.foes.get(actor);
     if (!f) {
-      f = { actor, pos: actor.pos.clone(), infoAt: this.now, visible: false, hitMeAt: NEVER, hitUsAt: NEVER,
+      f = { actor, pos: actor.pos.clone(), infoAt: this.now, visible: false, own: false, hitMeAt: NEVER, hitUsAt: NEVER,
         blind: false, wary: false, lost: false, cleared: false, watchT: 0 };
       this.foes.set(actor, f);
       if (this.foes.size > MEMORY.limit) this.dropLeast(f);
@@ -54,7 +54,7 @@ export class EnemyMemory {
   see(actor) {
     const f = this.entry(actor);
     this.locate(f, actor.pos);
-    f.visible = true;
+    f.visible = f.own = true;
     return f;
   }
 
@@ -70,13 +70,14 @@ export class EnemyMemory {
     const { pos, raid } = this.owner;
     this.locate(f, raid.world.randomFloorNear(actor.pos, actor.pos.distanceTo(pos) * MEMORY.blindError) ?? actor.pos);
     f.blind = true;
+    f.own = false;
   }
 
   /** 隊友親眼看見的消息 */
   told(from) {
     const f = this.entry(from.actor);
     f.hitUsAt = Math.max(f.hitUsAt, from.hitUsAt);
-    if (!f.visible) this.locate(f, from.pos);
+    if (!f.visible) { this.locate(f, from.pos); f.own = false; }
   }
 
   suspect(kind, pos) {

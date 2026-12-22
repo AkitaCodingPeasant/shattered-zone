@@ -13,7 +13,8 @@ function describe(e) {
     const name = f.actor === e.raid.player ? '玩家' : f.actor.name;
     lines.push(`→ ${name}（${e.memory.tier(f)} 級・${f.visible ? '看得到' : f.lost ? '跟丟' : f.blind ? '猜的位置' : '遮蔽'}）`);
   } else if (e.memory?.suspicion) lines.push(`可疑：${{ shot: '流彈', noise: '聲音', ally: '同伴' }[e.memory.suspicion.kind]}`);
-  const flags = [e.outnumbered && '退守', e.leashed && '不追擊', e.blocked && '走不到', e.memory?.foes.size && `記得 ${e.memory.foes.size} 人`];
+  const role = e.task && { front: '正面', flank: '包抄', probe: '探點', guard: '盯守' }[e.task.role(e)];
+  const flags = [role && `分工：${role}`, e.outnumbered && '退守', e.leashed && '不追擊', e.blocked && '走不到', e.memory?.foes.size && `記得 ${e.memory.foes.size} 人`];
   if (flags.some(Boolean)) lines.push(flags.filter(Boolean).join('・'));
   return lines.join('\n');
 }

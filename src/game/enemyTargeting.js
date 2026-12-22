@@ -1,4 +1,5 @@
 import { CHASE } from '../data/enemyAI.js';
+import { handlers } from './enemySquad.js';
 import { sameCombatSide } from './factions.js';
 
 const recent = (e, at) => e.raid.elapsed - at < CHASE.recentHit;
@@ -21,7 +22,7 @@ function preference(e, f) {
     if (e.raid.world.coverBetween(e.pos.x, e.pos.z, f.pos.x, f.pos.z)) score += 12;
   }
   if (recent(e, f.hitMeAt)) score -= 6;
-  if (f === e.foe) score -= 4;
+  if (f === e.foe) score -= 8;
   return score;
 }
 
@@ -33,8 +34,20 @@ function allowed(e, f) {
   return f.visible && d <= (e.isMelee ? CHASE.closeRange : e.weapon.def.range);
 }
 
-/** 由前往後比，第一個不同的決定先後 */
-const rank = (e, f) => [f.visible && recent(e, f.hitMeAt) ? 0 : 1, engagement(e, f), preference(e, f)];
+/**
+ * 還缺不缺人處理。隊友跟我打同一個敵人時，沒被那個敵人打、又離空缺較近的人去補。
+ */
+function needsMe(e, f, others) {
+  if (others.length) return false;
+  if (f === e.foe || !e.foe) return true;
+  return !handlers(e, e.foe).some((a) => !recent(a, a.foe.hitMeAt) && a.pos.distanceTo(f.pos) < e.pos.distanceTo(f.pos));
+}
+
+/** 由前往後比，第一個不同的決定先後：正在打我、還沒人處理、對方在忙什麼、處理的人少、刀槍偏好 */
+function rank(e, f) {
+  const others = handlers(e, f);
+  return [f.visible && recent(e, f.hitMeAt) ? 0 : 1, needsMe(e, f, others) ? 0 : 1, engagement(e, f), others.length, preference(e, f)];
+}
 
 function before(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
@@ -46,6 +59,13 @@ export function chooseFoe(e) {
   const now = e.raid.elapsed;
   const current = e.foe && e.memory.foes.get(e.foe.actor) === e.foe && allowed(e, e.foe) ? e.foe : null;
   let options = [...e.memory.foes.values()].filter((f) => allowed(e, f));
+  if (options.some((f) => f.visible)) {
+    // 還有人看得見時，每個消失點最多一人處理
+    options = options.filter((f) => f === current || !f.lost || !handlers(e, f).length);
+  } else if (e.task) {
+    const f = options.find((o) => o.actor === e.task.actor);
+    if (f) return f;
+  }
   // 目標只是被遮住、或剛換目標：只有正在打我而且看得到的人能搶走
   if (current && !current.lost && (!current.visible || now - e.foeSince < CHASE.switchLock)) {
     options = options.filter((f) => f === current || (f.visible && recent(e, f.hitMeAt)));

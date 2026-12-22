@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CHASE } from '../data/enemyAI.js';
+import { CHASE, SEARCH } from '../data/enemyAI.js';
+import { flat, pointTaken, searcherNear, searcherSoon, searches, someoneElseChecks } from './enemySquad.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
 
@@ -12,7 +13,7 @@ const RULES = [
   ['flee', (e) => e.f.flees && e.memory.threat && !e.foe?.visible],
   ['combat', (e) => e.foe?.visible],
   ['track', (e) => e.foe && !e.foe.lost],
-  ['search', (e) => e.foe && e.isMelee],
+  ['search', (e) => e.foe && searches(e)],
   ['guard', (e) => e.foe],
   ['suspect', (e) => e.memory.suspicion || e.memory.watch],
   ['return', (e) => e.state !== 'idle' && !e.atHome],
@@ -23,6 +24,7 @@ export const nextState = (e) => RULES.find(([, when]) => when(e))[0];
 
 const LOOK_TIME = [5, 8];     // 查看可疑來源、躲掩體的時間（秒）
 const SPOT_LOOK = 1.2;        // 搜索時每個躲藏點停留多久（秒）
+const GUARD_LINGER = 3;       // 看不到隊友搜索後再盯多久（秒）
 const COVER_LIMIT = 600;      // 找掩體時單次尋路的格數上限
 const HIDE_AFTER_HIT = 3;     // 不追擊時被打中，刀躲多久（秒）
 const FLEE_STEPS = [14, 8];   // 逃跑落腳點的距離（公尺）
@@ -86,12 +88,9 @@ function stare(e, dt) {
   if (d < WARY_RANGE + 1.5) stepBack(e, dt, o.pos, 0.5);
 }
 
-function stepBack(e, dt, from, rate, keep = null) {
+function stepBack(e, dt, from, rate) {
   const yaw = e.yawTo(from), step = e.t.speed * rate * e.moveMul * dt;
-  const dx = -Math.sin(yaw), dz = -Math.cos(yaw);
-  // 往後看一步，會失去視線就停在這裡
-  if (keep && !e.raid.world.hasSightLOS(e.pos.x + dx * 0.6, e.pos.z + dz * 0.6, keep.x, keep.z, e.pos.y, keep.y)) return;
-  e.raid.world.move(e.pos, dx * step, dz * step, e.radius);
+  e.raid.world.move(e.pos, -Math.sin(yaw) * step, -Math.cos(yaw) * step, e.radius);
 }
 
 const idle = {
@@ -117,6 +116,11 @@ const suspect = {
     // 槍和拾荒者躲著看，刀過去查
     if (!e.isMelee || e.f.flees) {
       takeCover(e, dt, s.pos);
+      if (s.t >= s.wait) done();
+      return;
+    }
+    if (s.phase === 'go' && someoneElseChecks(e, s)) {
+      watchPoint(e, dt, s.pos);
       if (s.t >= s.wait) done();
       return;
     }
@@ -168,61 +172,136 @@ const combat = {
   exit(e) { e.aimT = null; e.holding = false; },
 };
 
+/** 前往消失點；包抄的人先走完指定的路線 */
+function approach(e, dt, f, speed) {
+  const duty = e.task?.members.get(e);
+  if (duty?.route) {
+    e.path = duty.route;
+    if (e.followPath(dt, speed)) { duty.route = null; e.stopMoving(); }
+    return false;
+  }
+  if (!e.isMelee) e.watching = true;
+  return pointTaken(e, f.pos) || e.chase(dt, f.pos, speed);
+}
+
+/** 找一個離消失點 near～far 公尺、看得到它的位置，走最少路 */
+function angleSpot(e, center, [near, far]) {
+  const { world } = e.raid;
+  let best = null, bestScore = Infinity;
+  for (const r of [far - 0.5, (near + far) / 2, near, near * 0.7]) {
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      const [cx, cz] = world.toCell(center.x + Math.sin(a) * r, center.z + Math.cos(a) * r);
+      if (world.isSolid(cx, cz)) continue;
+      const p = world.cellCenter(cx, cz);
+      if (!world.hasSightLOS(p.x, p.z, center.x, center.z, p.y, center.y)) continue;
+      const score = flat(p, e.pos) + (world.clearPath(e.pos, p, e.radius) ? 0 : 8) + (r < near ? 20 : 0);
+      if (score < bestScore) { best = p; bestScore = score; }
+    }
+  }
+  return best;
+}
+
+/**
+ * 盯著消失點：平時保持 guardBand，有隊友在搜時靠近到 escortBand，移動中也看著它。
+ * 回傳 true = 找不到任何看得到它的位置。
+ */
+function holdAngle(e, dt, f) {
+  const near = searcherNear(e, f.pos);
+  const band = near ? CHASE.escortBand : CHASE.guardBand;
+  const d = flat(e.pos, f.pos), visible = sees(e, f.pos);
+  if (e.holdSpot && (e.holdBand !== band || flat(e.holdGoal, f.pos) > 1)) { e.holdSpot = null; e.stopMoving(); }
+  if (!e.holdSpot) {
+    const wait = d < band[0] && !near && searcherSoon(e, f.pos, SEARCH.soon);
+    if (visible && d <= band[1] && (d >= band[0] || wait)) { watchPoint(e, dt, f.pos); return false; }
+    e.holdSpot = angleSpot(e, f.pos, band);
+    e.holdBand = band;
+    e.holdGoal = f.pos.clone();
+    if (!e.holdSpot) { watchPoint(e, dt, f.pos); return true; }
+  }
+  const yaw = e.yaw;
+  const arrived = e.chase(dt, e.holdSpot, e.t.speed);
+  if (visible) { e.yaw = yaw; e.face(e.yawTo(f.pos), dt, 5); }
+  e.watching = true;
+  if (arrived && visible && d <= band[1] + 1) { e.path = []; e.holdBand = band; }
+  else if (arrived) e.holdSpot = null;
+  return false;
+}
+
 const track = {
-  enter(e) { e.coverAt = 0; },
+  enter(e) { e.coverAt = 0; e.holdSpot = null; },
   update(e, dt) {
     const f = e.foe;
     const lose = () => { f.lost = true; e.thinkSoon(); };
     if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
-    if (e.isMelee) {
-      if (e.chase(dt, f.pos, e.t.run)) lose();
+    if (searches(e)) {
+      if (approach(e, dt, f, e.isMelee ? e.t.run : e.t.speed)) lose();
       return;
     }
     // 不知道是誰打的：先躲好
     if (f.blind) { takeCover(e, dt, f.pos); return; }
-    if (e.pos.distanceTo(f.pos) > e.weapon.def.range || !sees(e, f.pos)) {
-      if (e.chase(dt, f.pos, e.t.speed)) lose();
-      return;
-    }
-    watchPoint(e, dt, f.pos);
-    if ((f.watchT += dt) >= CHASE.gunWatch) lose();
+    if (holdAngle(e, dt, f)) lose();
+    else if (sees(e, f.pos) && (f.watchT += dt) >= CHASE.gunWatch) lose();
   },
 };
 
 const search = {
-  enter(e) { e.searchPhase = 'go'; e.searchT = CHASE.searchTravel; e.searchFoe = e.foe; },
+  enter(e) { e.searchPhase = 'go'; e.searchT = CHASE.searchTravel; e.searchFoe = e.foe; e.spot = null; },
   update(e, dt) {
     const f = e.foe;
     // 換了消失點就重新開始
     if (e.searchFoe !== f) search.enter(e);
-    const done = () => { f.cleared = true; e.thinkSoon(); };
+    const { task } = e;
+    const done = () => { f.cleared = true; task?.report(e); e.thinkSoon(); };
+    if (!e.isMelee) e.watching = true;
     if ((e.searchT -= dt) <= 0) { done(); return; }
     if (e.searchPhase === 'go') {
-      if (!e.chase(dt, f.pos, e.t.speed * 1.1)) return;
+      if (!approach(e, dt, f, e.isMelee ? e.t.run : e.t.speed)) return;
       e.searchPhase = 'look';
       e.searchT = CHASE.searchTime;
-      e.spots = hidingSpots(e, f.pos);
+      // 一起搜的人分著查
+      e.spots = task ? (task.spots ??= hidingSpots(e, f.pos)) : hidingSpots(e, f.pos);
       e.idleT = SPOT_LOOK;
       return;
     }
     if (e.idleT > 0) { e.idleT -= dt; e.yaw += dt * 2.5; return; }
-    if (!e.spots.length) { done(); return; }
-    if (e.chase(dt, e.spots[0], e.t.speed)) { e.spots.shift(); e.stopMoving(); e.idleT = SPOT_LOOK; }
+    if (!e.spot) {
+      if (!e.spots.length) {
+        // 隊友還在查最後一處就等他
+        if (task?.checking) watchPoint(e, dt, f.pos);
+        else done();
+        return;
+      }
+      e.spot = e.spots.shift();
+      if (task) task.checking++;
+    }
+    if (e.chase(dt, e.spot, e.t.speed)) {
+      e.spot = null;
+      if (task) task.checking--;
+      e.stopMoving();
+      e.idleT = SPOT_LOOK;
+    }
+  },
+  exit(e) {
+    if (e.spot && e.task) e.task.checking--;
+    e.spot = null;
   },
 };
 
 const guard = {
-  enter(e) { e.searchT = CHASE.guardTime; e.searchFoe = e.foe; },
+  enter(e) {
+    e.searchFoe = e.foe;
+    e.searchT = e.task ? e.task.eta + SEARCH.extraGuard : CHASE.guardTime;
+    e.holdSpot = null;
+  },
   update(e, dt) {
     const f = e.foe;
     if (e.searchFoe !== f) guard.enter(e);
     if ((e.searchT -= dt) <= 0) { f.cleared = true; e.thinkSoon(); return; }
     if (f.blind || e.outnumbered) { watchPoint(e, dt, f.pos); return; }
-    const [near, far] = CHASE.guardBand;
-    const d = e.pos.distanceTo(f.pos);
-    if (!sees(e, f.pos) || d > far) { e.chase(dt, f.pos, e.t.speed); return; }
-    watchPoint(e, dt, f.pos);
-    if (d < near) stepBack(e, dt, f.pos, 0.8, f.pos);
+    // 看得到隊友在搜就繼續掩護
+    if (searcherNear(e, f.pos)) e.searchT = Math.max(e.searchT, GUARD_LINGER);
+    if (holdAngle(e, dt, f)) { f.cleared = true; e.thinkSoon(); }
   },
 };
 

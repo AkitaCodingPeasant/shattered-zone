@@ -5,6 +5,7 @@ import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
 import { nextState, STATES } from './enemyStates.js';
 import { chooseFoe } from './enemyTargeting.js';
+import { organize } from './enemySquad.js';
 import { sameCombatSide, STRAY_PROVOKE, WARY_WATCH } from './factions.js';
 
 const MOODS = { combat: 'combat', track: 'search', search: 'search', guard: 'search', flee: 'alert' };
@@ -29,7 +30,10 @@ export class Grunt extends Enemy {
     this.unreachableUntil = 0;
     this.coverAt = 0;
     this.shareT = rand(0, CHASE.shareInterval);
+    this.allies = [];             // 現在聯絡得到的同伴
+    this.task = null;             // 參與中的搜索任務
     this.lastHit = null;
+    this.spot = null;
     this.spots = null;
     this.searchFoe = null;
   }
@@ -118,9 +122,9 @@ export class Grunt extends Enemy {
   get linked() { return this.raid.enemies.filter((o) => this.linkedTo(o)); }
 
   share() {
+    if (this.resting) { this.allies = []; return; }
+    const allies = this.allies = this.linked;
     const seen = [...this.memory.foes.values()].filter((f) => f.visible && !f.wary);
-    if (!seen.length && !this.outnumbered) return;
-    const allies = this.linked;
     for (const ally of allies) {
       if (!ally.memory) continue;
       for (const f of seen) {
@@ -134,8 +138,10 @@ export class Grunt extends Enemy {
 
   /** 擊殺後告訴同伴不用再找 */
   reportKill(actor) {
-    for (const o of [this, ...this.linked]) o.memory?.forget(actor);
-    this.thinkSoon();
+    for (const o of [this, ...this.linked]) {
+      o.memory?.forget(actor);
+      if (o.memory) o.thinkSoon();
+    }
   }
 
   /** 正在互相打的第三方不算在敵方人數內 */
@@ -171,6 +177,7 @@ export class Grunt extends Enemy {
     this.sees = !!foe?.visible;
     if (foe) this.lastKnown.copy(foe.pos);
     else this.outnumbered = false;
+    organize(this);
     this.setState(nextState(this));
   }
 
@@ -258,6 +265,7 @@ export class Grunt extends Enemy {
 
   die() {
     this.raid.paths.cancel(this);
+    this.task?.lost(this);
     super.die();
   }
 }
