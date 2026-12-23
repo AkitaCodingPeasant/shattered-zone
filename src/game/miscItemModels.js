@@ -1,0 +1,540 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { seeded, fabricTexture } from './itemModels.js';
+
+/**
+ * 物品格圖示用的模型（戰局裡不會出現）：醫療、物資、任務物品、武器配件。
+ * BUILDERS 的 key 是物品 id（配件是 mod_xxx）。模型面向 +z，大小隨意，圖示會依外框自動縮放。
+ * 都是 1×1 的格子，所以長條形的東西斜放（tilt），成對的配件靠輪廓和顏色區分。
+ * 材質共用、不釋放；幾何每次新建，由 itemIcons.js 畫完後釋放。
+ */
+
+/** 細長條紋貼圖：木紋、金屬刷紋（strength 越大越明顯） */
+function streakTexture(seed, strength) {
+  const N = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const rnd = seeded(seed);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(0,0,0,${rnd() * strength})`;
+    g.fillRect(rnd() * N, rnd() * N - N / 2, 1 + rnd() * 2, N * (0.4 + rnd()));
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** 懷錶錶面：刻度與指針 */
+function dialTexture() {
+  const N = 256, c = N / 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f3ead2';
+  g.fillRect(0, 0, N, N);
+  g.strokeStyle = '#2a221a';
+  g.lineCap = 'round';
+  const ray = (a, r0, r1, w) => {
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(c + Math.sin(a) * r0, c - Math.cos(a) * r0);
+    g.lineTo(c + Math.sin(a) * r1, c - Math.cos(a) * r1);
+    g.stroke();
+  };
+  for (let i = 0; i < 12; i++) ray((i / 12) * Math.PI * 2, i % 3 ? 98 : 84, 110, i % 3 ? 7 : 12);
+  ray(-1.05, 0, 58, 13);
+  ray(0.95, 0, 84, 9);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+let MATS = null;
+function mats() {
+  if (MATS) return MATS;
+  const wood = streakTexture('wood', 0.3), brushed = streakTexture('metal', 0.05);
+  const leather = fabricTexture('leather'), cloth = fabricTexture('canvas');
+  const m = (color, roughness, metalness = 0, map = null, extra = {}) => {
+    const mt = new THREE.MeshStandardMaterial({ color, roughness, metalness, map, ...extra });
+    mt.userData.shared = true;
+    return mt;
+  };
+  const glow = (color, k) => ({ emissive: color, emissiveIntensity: k });
+  MATS = {
+    steel: m(0xc8cdd4, 0.3, 0.75, brushed),
+    iron: m(0x6a7079, 0.45, 0.65, brushed),
+    dark: m(0x3c4148, 0.5, 0.55, brushed),
+    edge: m(0xf4f7fa, 0.2, 0.6),
+    brass: m(0xd0a043, 0.32, 0.75, brushed),
+    gold: m(0xffc338, 0.25, 0.8, null, glow(0x7a4a00, 0.35)),
+    hole: m(0x101216, 1),
+    walnut: m(0x6d3f24, 0.7, 0, wood),
+    oak: m(0xa06c3c, 0.75, 0, wood),
+    pale: m(0xd9b27c, 0.75, 0, wood),
+    leather: m(0x9a6236, 0.8, 0, leather, { side: THREE.DoubleSide }),
+    darkLeather: m(0x54341f, 0.85, 0, leather),
+    linen: m(0xeee5cf, 0.95, 0, cloth),
+    linenShade: m(0xb5a78a, 1),
+    twine: m(0xc9a468, 0.95),
+    red: m(0xb23229, 0.65),
+    blue: m(0x4a7fa8, 0.7),
+    paper: m(0xe3cf9f, 0.95, 0, leather),
+    paperEdge: m(0xa88a55, 0.95),
+    leaf: m(0x9a6a2c, 0.9, 0, leather, { side: THREE.DoubleSide }),
+    leafDark: m(0x6f4a20, 0.9, 0, leather, { side: THREE.DoubleSide }),
+    wax: m(0xf1e6c6, 0.6),
+    stone: m(0x8b9296, 0.95, 0, leather),
+    potion: m(0xb8101f, 0.35, 0, null, glow(0x700810, 0.4)),
+    glass: m(0xcfe6ea, 0.08, 0, null, { transparent: true, opacity: 0.3, depthWrite: false }),
+    lens: m(0x6fb8dc, 0.1, 0.2, null, glow(0x1c5878, 0.6)),
+    ruby: m(0xb80a28, 0.25, 0.35, null, { flatShading: true, ...glow(0x60000f, 0.35) }),
+    rubyEdge: m(0xff8a98, 0.4, 0, null, glow(0xff5068, 0.5)),
+    flame: m(0xffc04a, 0.6, 0, null, glow(0xff9a20, 1.1)),
+    flameCore: m(0xfff2b0, 0.6, 0, null, glow(0xffe890, 1)),
+    lit: m(0xffcf6a, 0.6, 0, null, glow(0xff9c28, 0.75)),
+    dial: m(0xffffff, 0.7, 0, dialTexture()),
+  };
+  return MATS;
+}
+
+// ---------- 建模小工具：都把零件加進 g 並回傳 ----------
+function add(g, geo, mt, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = []) {
+  const o = new THREE.Mesh(geo, mt);
+  o.position.set(x, y, z);
+  o.rotation.set(rx, ry, rz);
+  g.add(o);
+  return o;
+}
+const HALF = Math.PI / 2;
+const V = (x, y) => new THREE.Vector2(x, y);
+/** 圓柱（沿 +y），r1 是上端半徑 */
+const cyl = (r, h, r1 = r, seg = 20) => new THREE.CylinderGeometry(r1, r, h, seg);
+const ball = (r) => new THREE.SphereGeometry(r, 20, 14);
+const ring = (r, t) => new THREE.TorusGeometry(r, t, 10, 32);
+const rbox = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 2, r);
+/** 迴轉體：[[半徑, 高], …] 由下往上 */
+const lathe = (pts, seg = 24) => new THREE.LatheGeometry(pts.map((p) => V(...p)), seg);
+/** 輪廓擠出成片（厚度以 z = 0 為中心），holes 是圓孔 [x, y, 半徑] */
+function slab(pts, depth, { bevel = 0.012, holes = [], smooth = false } = {}) {
+  const s = new THREE.Shape();
+  if (smooth) s.setFromPoints(new THREE.SplineCurve([...pts, pts[0]].map((p) => V(...p))).getPoints(60).slice(0, -1));
+  else s.setFromPoints(pts.map((p) => V(...p)));
+  for (const [x, y, r] of holes) s.holes.push(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true));
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 24 });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+/** 沿著 3D 點的繩子 */
+const rope = (pts, r, closed = false) => new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), 90, r, 8, closed);
+/** 擺姿勢：先繞自己轉 z，再往前／往旁傾 */
+function tilt(g, rz = -Math.PI / 4, rx = 0, ry = 0) {
+  g.rotation.z = rz;
+  const out = new THREE.Group();
+  out.rotation.set(rx, ry, 0);
+  out.add(g);
+  return out;
+}
+
+// ---------- 成對配件共用的底座 ----------
+/** 燧發槍機：側板、擊錘（夾燧石）、火鐮 */
+function lockBase(g, M, plate, hammer) {
+  add(g, slab([[-0.5, -0.12], [-0.42, -0.2], [0.3, -0.2], [0.5, -0.08], [0.5, 0.06], [-0.32, 0.06], [-0.5, 0]], 0.08), plate);
+  add(g, slab([[-0.2, -0.1], [-0.02, -0.1], [0, 0.12], [-0.1, 0.26], [0.02, 0.34], [0.02, 0.44], [-0.16, 0.46], [-0.26, 0.32], [-0.24, 0.12]], 0.07), hammer, [0, 0, 0.09]);
+  add(g, cyl(0.06, 0.05), M.brass, [-0.11, -0.03, 0.16], [HALF]);
+  add(g, rbox(0.12, 0.06, 0.09, 0.01), M.stone, [0.07, 0.39, 0.09]);
+  add(g, slab([[0.2, 0.06], [0.34, 0.06], [0.34, 0.16], [0.28, 0.42], [0.2, 0.4], [0.24, 0.18]], 0.12), M.steel, [0, 0, 0.05]);
+}
+/** 弩匣：木盒＋鐵箍，上緣露出弩矢 */
+function magazine(g, M, w, h, wood, bolts) {
+  add(g, rbox(w, h, 0.3, 0.025), wood);
+  for (let i = 0; i < bolts; i++) {
+    const x = (i - (bolts - 1) / 2) * (w / bolts) * 0.9;
+    add(g, cyl(0.032, 0.14), M.oak, [x, h / 2 + 0.05, 0.02]);
+    add(g, cyl(0.055, 0.14, 0, 4), M.steel, [x, h / 2 + 0.18, 0.02]);
+  }
+}
+/** 連發機構：鐵匣、前面的棘輪，上緣 n 支待發弩矢 */
+function burstBox(g, M, n, gear) {
+  add(g, rbox(0.8, 0.52, 0.24, 0.03), M.dark, [0, -0.12]);
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * 0.2;
+    add(g, cyl(0.045, 0.24), M.oak, [x, 0.24, 0]);
+    add(g, cyl(0.075, 0.2, 0, 4), M.steel, [x, 0.45, 0]);
+  }
+  const teeth = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    for (const [da, r] of [[0, 0.17], [0.12, 0.24], [0.36, 0.24], [0.48, 0.17]]) teeth.push([Math.cos(a + da) * r, Math.sin(a + da) * r]);
+  }
+  add(g, slab(teeth, 0.06, { holes: [[0, 0, 0.06]] }), gear, [0, -0.12, 0.18]);
+  for (const x of [-0.33, 0.33]) for (const y of [-0.3, 0.06]) add(g, ball(0.035), M.steel, [x, y, 0.12]);
+}
+/** 槍頭套筒（往下接槍桿） */
+function socket(g, M) {
+  add(g, cyl(0.075, 0.3, 0.05), M.iron, [0, -0.15]);
+  add(g, ring(0.075, 0.018), M.brass, [0, -0.28], [HALF]);
+  add(g, cyl(0.055, 0.16), M.oak, [0, -0.36]);
+}
+/** 箭台底座：固定在弓身上的側板 */
+function restPlate(g, M, mt) {
+  add(g, rbox(0.2, 0.8, 0.08, 0.03), mt, [0, 0, -0.12]);
+  for (const y of [-0.3, 0.3]) add(g, cyl(0.045, 0.04), M.brass, [0, y, -0.07], [HALF]);
+}
+/** 躺在箭台上的一段箭桿 */
+function arrowPiece(g, M, y, z) {
+  add(g, cyl(0.03, 0.8), M.pale, [0, y, z], [0, 0, -HALF]);
+  add(g, cyl(0.065, 0.16, 0, 4), M.steel, [0.48, y, z], [0, 0, -HALF]);
+}
+
+const BUILDERS = {
+  // ---------- 醫療 ----------
+  // 繃帶：一捲亞麻布，尾端拉出一段，邊緣有紅線
+  bandage: (g, M) => {
+    add(g, cyl(0.3, 0.36, 0.3, 32), M.linen, [], [HALF]);
+    for (const r of [0.07, 0.14, 0.21, 0.27]) add(g, ring(r, 0.011), M.linenShade, [0, 0, 0.18]);
+    add(g, cyl(0.04, 0.02), M.hole, [0, 0, 0.18], [HALF]);
+    add(g, rbox(0.5, 0.04, 0.36, 0.015), M.linen, [0.26, -0.285, 0], [0, 0, -0.03]);
+    for (const z of [-0.13, 0.13]) add(g, new THREE.BoxGeometry(0.5, 0.01, 0.025), M.red, [0.26, -0.262, z], [0, 0, -0.03]);
+  },
+  // 治療藥劑：圓肚玻璃瓶、紅色藥水、軟木塞
+  medkit: (g, M) => {
+    add(g, lathe([[0, -0.33], [0.2, -0.33], [0.29, -0.24], [0.32, -0.1], [0.28, 0.04], [0, 0.04]]), M.potion);
+    add(g, lathe([[0, -0.36], [0.22, -0.36], [0.32, -0.25], [0.35, -0.1], [0.3, 0.07], [0.12, 0.2], [0.1, 0.38], [0.14, 0.4]]), M.glass);
+    add(g, ring(0.125, 0.025), M.glass, [0, 0.39], [HALF]);
+    add(g, cyl(0.09, 0.2, 0.11), M.oak, [0, 0.44]);
+    add(g, ring(0.115, 0.02), M.twine, [0, 0.25], [HALF]);
+    add(g, ball(0.03), M.edge, [-0.17, 0.0, 0.25]);
+  },
+
+  // ---------- 物資 ----------
+  nails: (g, M) => {
+    for (const [x, y, z, a, s] of [[-0.12, 0, 0, 0.55, 1], [0.12, 0.02, 0.1, -0.5, 1], [0, -0.04, 0.2, 0.05, 0.9]]) {
+      const n = new THREE.Group();
+      add(n, cyl(0.032, 0.6, 0.04, 8), M.iron);
+      add(n, cyl(0.032, 0.16, 0, 8), M.iron, [0, -0.38], [Math.PI]);
+      add(n, cyl(0.1, 0.05, 0.085, 8), M.steel, [0, 0.32]);
+      n.position.set(x, y, z);
+      n.rotation.z = a;
+      n.scale.setScalar(s);
+      g.add(n);
+    }
+  },
+  // 皮革：攤開的整張獸皮
+  leather: (g, M) => {
+    const half = [[0, 0.46], [0.12, 0.4], [0.2, 0.3], [0.42, 0.42], [0.47, 0.3], [0.3, 0.12], [0.27, -0.08], [0.33, -0.22], [0.48, -0.36], [0.4, -0.46], [0.18, -0.34], [0.05, -0.38]];
+    const pts = [...half, [0, -0.5], ...half.slice(1).reverse().map(([x, y]) => [-x, y])];
+    add(g, slab(pts, 0.03, { smooth: true }), M.leather);
+    add(g, rbox(0.025, 0.62, 0.02, 0.008), M.darkLeather, [0, -0.02, 0.03]);
+  },
+  // 菸草：一把乾菸葉，葉柄用麻繩綁起
+  tobacco: (g, M) => {
+    const leaf = [[0, -0.3], [0.05, -0.16], [0.15, 0.05], [0.14, 0.26], [0, 0.5], [-0.14, 0.26], [-0.15, 0.05], [-0.05, -0.16]];
+    [[-0.75, 0], [0.75, 0.02], [-0.38, 0.05], [0.38, 0.07], [0, 0.1]].forEach(([a, z], i) => {
+      const l = new THREE.Group();
+      add(l, slab(leaf, 0.015, { bevel: 0.008, smooth: true }), i % 2 ? M.leafDark : M.leaf, [0, 0.3]);
+      add(l, cyl(0.012, 0.66, 0.006, 6), M.twine, [0, 0.34, 0.02]);
+      l.position.set(0, -0.3, z);
+      l.rotation.z = a;
+      g.add(l);
+    });
+    add(g, cyl(0.07, 0.3, 0.09), M.leafDark, [0, -0.38, 0.06]);
+    for (const y of [-0.3, -0.34, -0.38]) add(g, ring(0.09, 0.022), M.twine, [0, y, 0.06], [HALF]);
+  },
+  candles: (g, M) => {
+    for (const [x, z, h] of [[-0.21, 0, 0.62], [0.21, 0, 0.5], [0, 0.14, 0.8]]) {
+      add(g, cyl(0.105, h), M.wax, [x, h / 2 - 0.4, z]);
+      add(g, ball(0.03), M.wax, [x + 0.08, h - 0.47, z + 0.08]).scale.y = 2.4;
+      add(g, cyl(0.013, 0.1, 0.013, 6), M.hole, [x, h - 0.36, z]);
+    }
+    add(g, rope([[-0.33, -0.15, 0], [-0.2, -0.15, 0.13], [0, -0.16, 0.26], [0.2, -0.15, 0.13], [0.33, -0.15, 0], [0, -0.15, -0.12]], 0.022, true), M.red);
+  },
+  // 黃銅油燈：矮胖油壺、玻璃燈罩、側邊提把
+  lamp: (g, M) => {
+    add(g, lathe([[0, -0.48], [0.27, -0.48], [0.27, -0.43], [0.12, -0.38], [0.12, -0.33], [0.28, -0.24], [0.28, -0.12], [0.14, -0.03], [0.14, 0.03], [0, 0.03]]), M.brass);
+    add(g, ball(0.075), M.flame, [0, 0.14]).scale.y = 1.7;
+    add(g, ball(0.035), M.flameCore, [0, 0.12, 0.06]).scale.y = 1.6;
+    add(g, lathe([[0.12, 0.02], [0.19, 0.14], [0.17, 0.27], [0.1, 0.4], [0.1, 0.52]]), M.glass);
+    add(g, ring(0.1, 0.014), M.brass, [0, 0.52], [HALF]);
+    add(g, ring(0.12, 0.026), M.brass, [0.35, -0.18]);
+  },
+  pocketwatch: (g, M) => {
+    add(g, cyl(0.36, 0.1, 0.36, 40), M.gold, [], [HALF]);
+    add(g, ring(0.34, 0.04), M.gold, [0, 0, 0.05]);
+    add(g, new THREE.CircleGeometry(0.31, 40), M.dial, [0, 0, 0.065]);
+    add(g, cyl(0.045, 0.1), M.gold, [0, 0.42]);
+    add(g, ring(0.085, 0.022), M.gold, [0, 0.53]);
+    for (let i = 0; i < 6; i++) add(g, ring(0.045, 0.014), M.brass, [0.11 + i * 0.066, 0.56 - i * i * 0.012, 0], [0, i % 2 ? 1.1 : 0.2, -0.3]);
+  },
+  // 密函：羊皮紙信封＋紅色封蠟
+  letter: (g, M) => {
+    add(g, rbox(0.95, 0.64, 0.04, 0.015), M.paper);
+    add(g, slab([[-0.46, 0.3], [0, -0.05], [0.46, 0.3]], 0.012, { bevel: 0.006 }), M.paper, [0, 0, 0.032]);
+    for (const s of [-1, 1]) {
+      add(g, cyl(0.009, 0.58), M.paperEdge, [s * 0.23, 0.125, 0.045], [0, 0, s * -0.92]);
+      add(g, cyl(0.006, 0.52), M.paperEdge, [s * 0.25, -0.17, 0.024], [0, 0, s * 0.95]);
+    }
+    add(g, cyl(0.13, 0.04, 0.115, 14), M.red, [0, -0.04, 0.06], [HALF]);
+    add(g, ring(0.07, 0.014), M.red, [0, -0.04, 0.085]);
+    return tilt(g, 0.12);
+  },
+  // 紅寶石：八角切面，桌面朝向鏡頭
+  ruby: (g, M) => {
+    add(g, cyl(0.42, 0.18, 0.26, 8), M.ruby, [0, 0.09]);
+    add(g, cyl(0.02, 0.42, 0.42, 8), M.ruby, [0, -0.21]);
+    // 切面的稜線：桌面、腰圍各一圈，中間以斜線相連
+    const at = (r, y, i) => new THREE.Vector3(Math.sin(i * Math.PI / 4) * r, y, Math.cos(i * Math.PI / 4) * r);
+    for (let i = 0; i < 8; i++) {
+      for (const [a, b] of [[at(0.26, 0.18, i), at(0.26, 0.18, i + 1)], [at(0.42, 0, i), at(0.42, 0, i + 1)], [at(0.26, 0.18, i), at(0.42, 0, i)], [at(0.42, 0, i), at(0.02, -0.42, i)]]) {
+        add(g, new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.006, 5), M.rubyEdge);
+      }
+    }
+    return tilt(g, -0.12, 0.45);
+  },
+  gold: (g, M) => {
+    const bar = slab([[-0.24, -0.13], [0.24, -0.13], [0.16, 0.13], [-0.16, 0.13]], 0.86, { bevel: 0.02 });
+    add(g, bar, M.gold);
+    add(g, rbox(0.17, 0.02, 0.44, 0.008), M.brass, [0, 0.152, 0]);
+    g.rotation.y = 0.95;
+    const out = new THREE.Group();
+    out.rotation.x = 0.25;
+    out.add(g);
+    return out;
+  },
+
+  // ---------- 任務物品 ----------
+  // 信號燈籠：鐵框方燈，四面透出暖光，頂上有大提環
+  beacon: (g, M) => {
+    add(g, rbox(0.56, 0.09, 0.56, 0.02), M.dark, [0, -0.42]);
+    add(g, rbox(0.38, 0.54, 0.38, 0.02), M.lit, [0, -0.1]);
+    add(g, ball(0.09), M.flameCore, [0, -0.12, 0.17]).scale.y = 1.7;
+    for (const x of [-0.22, 0.22]) for (const z of [-0.22, 0.22]) add(g, rbox(0.055, 0.58, 0.055, 0.01), M.dark, [x, -0.1, z]);
+    for (const s of [-1, 1]) {
+      add(g, rbox(0.44, 0.03, 0.03, 0.008), M.dark, [0, -0.1, s * 0.22]);
+      add(g, rbox(0.03, 0.03, 0.44, 0.008), M.dark, [s * 0.22, -0.1, 0]);
+    }
+    add(g, cyl(0.42, 0.2, 0.14, 4), M.dark, [0, 0.29], [0, Math.PI / 4]);
+    add(g, cyl(0.1, 0.1), M.brass, [0, 0.43]);
+    add(g, ring(0.14, 0.026), M.brass, [0, 0.6]);
+  },
+
+  // ---------- 配件：火器 ----------
+  mod_longbarrel: (g, M) => {
+    add(g, cyl(0.075, 1.5, 0.055), M.iron);
+    add(g, cyl(0.036, 0.02), M.hole, [0, 0.755]);
+    for (const y of [-0.62, -0.1, 0.42]) add(g, cyl(0.09, 0.07), M.brass, [0, y]);
+    add(g, rbox(0.025, 0.07, 0.06), M.brass, [0, 0.66, 0.07]);
+    return tilt(g, -Math.PI / 4, 0.2);
+  },
+  // 截短槍管：粗短、斷口是新鋸開的亮面
+  mod_shortbarrel: (g, M) => {
+    add(g, cyl(0.17, 0.66, 0.155), M.iron);
+    add(g, cyl(0.155, 0.03), M.edge, [0, 0.34]);
+    add(g, cyl(0.09, 0.02), M.hole, [0, 0.352]);
+    add(g, cyl(0.195, 0.12), M.brass, [0, -0.27]);
+    return tilt(g, -Math.PI / 4, 0.6);
+  },
+  // 快裝機構：黃銅側板＋撥桿拉環
+  mod_quickload: (g, M) => {
+    lockBase(g, M, M.brass, M.steel);
+    add(g, cyl(0.03, 0.26), M.steel, [0.26, -0.24, 0.08], [0, 0, 0.5]);
+    add(g, ring(0.09, 0.028), M.steel, [0.36, -0.42, 0.08]);
+  },
+  // 重裝藥機構：黑鐵厚側板＋下方一管紅封條的加量火藥
+  mod_heavycharge: (g, M) => {
+    lockBase(g, M, M.dark, M.iron);
+    add(g, cyl(0.13, 0.72), M.paper, [0, -0.33, 0.1], [0, 0, HALF]);
+    for (const x of [-0.24, 0.24]) add(g, cyl(0.138, 0.09), M.red, [x, -0.33, 0.1], [0, 0, HALF]);
+  },
+  // 加重槍托：深色胡桃木、整片鐵托底與配重塊
+  mod_heavystock: (g, M) => {
+    add(g, slab([[-0.5, -0.4], [-0.5, 0.1], [-0.05, 0.12], [0.1, 0.05], [0.22, 0.12], [0.5, 0.14], [0.5, -0.06], [0.26, -0.08], [0.08, -0.2], [-0.02, -0.18], [-0.1, -0.14]], 0.18, { bevel: 0.03 }), M.walnut);
+    add(g, rbox(0.1, 0.56, 0.27, 0.02), M.iron, [-0.55, -0.15]);
+    add(g, cyl(0.1, 0.06), M.iron, [-0.28, -0.08, 0.12], [HALF]);
+    add(g, ball(0.035), M.brass, [-0.28, -0.08, 0.15]);
+    add(g, rbox(0.08, 0.27, 0.26, 0.02), M.iron, [0.47, 0.04]);
+    return tilt(g, 0.35);
+  },
+  // 輕木槍托：淺色木料、中間挖空
+  mod_lightstock: (g, M) => {
+    add(g, slab([[-0.5, -0.36], [-0.5, 0.08], [-0.05, 0.1], [0.1, 0.04], [0.22, 0.1], [0.5, 0.12], [0.5, 0], [0.26, -0.03], [0.08, -0.17], [-0.02, -0.15], [-0.1, -0.12]], 0.1, { bevel: 0.02, holes: [[-0.37, -0.1, 0.095], [-0.17, -0.01, 0.06]] }), M.pale);
+    add(g, rbox(0.035, 0.44, 0.15, 0.01), M.leather, [-0.53, -0.14]);
+    return tilt(g, 0.35);
+  },
+  mod_flaremuzzle: (g, M) => {
+    add(g, lathe([[0.13, -0.45], [0.13, -0.1], [0.17, 0.08], [0.29, 0.24], [0.46, 0.33], [0.46, 0.37], [0.4, 0.36], [0.24, 0.24], [0.1, 0.05]], 32), M.brass);
+    add(g, cyl(0.1, 0.02), M.hole, [0, 0.06]);
+    add(g, cyl(0.16, 0.1), M.iron, [0, -0.4]);
+    return tilt(g, -0.65, 0.75);
+  },
+  mod_chokemuzzle: (g, M) => {
+    add(g, lathe([[0.27, -0.45], [0.27, -0.12], [0.24, 0.04], [0.15, 0.2], [0.13, 0.42], [0.085, 0.42], [0.085, 0.3]], 32), M.iron);
+    add(g, cyl(0.086, 0.02), M.hole, [0, 0.39]);
+    for (const y of [-0.38, -0.16]) add(g, cyl(0.29, 0.07), M.brass, [0, y]);
+    return tilt(g, -0.65, 0.65);
+  },
+
+  // ---------- 配件：弓 ----------
+  // 硬弦：深色粗弦緊緊盤成圈，銅扣束住
+  mod_hardstring: (g, M) => {
+    for (let i = 0; i < 4; i++) add(g, ring(0.26 + i * 0.052, 0.027), i % 2 ? M.darkLeather : M.dark, [0, 0, (i % 2) * 0.03]);
+    for (const a of [0.8, 0.8 + Math.PI]) add(g, rbox(0.3, 0.11, 0.14), M.brass, [Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0.01], [0, 0, a]);
+  },
+  // 軟弦：淺色細弦繞成 8 字，中間用藍線綁起
+  mod_softstring: (g, M) => {
+    for (let k = 0; k < 4; k++) {
+      const s = 1 - k * 0.14, pts = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        pts.push([Math.sin(a) * 0.5 * s, Math.sin(a * 2) * 0.25 * s, Math.cos(a) * 0.05 + k * 0.012]);
+      }
+      add(g, rope(pts, 0.019, true), k % 2 ? M.twine : M.linen);
+    }
+    add(g, cyl(0.075, 0.12), M.blue, [0, 0, 0.03]);
+    return tilt(g, 0.6);
+  },
+  // 穩定箭台：U 形叉架托住箭桿
+  mod_steadyrest: (g, M) => {
+    restPlate(g, M, M.walnut);
+    add(g, rbox(0.1, 0.1, 0.24), M.iron, [0, -0.12, 0.02]);
+    add(g, new THREE.TorusGeometry(0.17, 0.045, 10, 24, Math.PI), M.steel, [0, 0.06, 0.14], [0, 0.5, Math.PI]);
+    for (const s of [-1, 1]) add(g, cyl(0.045, 0.16), M.leather, [s * 0.15, 0.13, 0.14 - s * 0.08]);
+    arrowPiece(g, M, -0.03, 0.17);
+  },
+  // 扣弦箭台：扣環鎖住箭桿，上方有黃銅扳扣
+  mod_holdrest: (g, M) => {
+    restPlate(g, M, M.dark);
+    add(g, ring(0.15, 0.045), M.steel, [0, 0, 0.12], [0, 0.6, 0]);
+    arrowPiece(g, M, 0, 0.12);
+    add(g, slab([[-0.05, 0.12], [0.06, 0.12], [0.1, 0.3], [0.3, 0.42], [0.26, 0.5], [0, 0.4]], 0.07), M.brass, [0, 0, 0.14]);
+    add(g, ball(0.055), M.red, [0.29, 0.46, 0.14]);
+  },
+
+  // ---------- 配件：弩 ----------
+  mod_steellimb: (g, M) => {
+    add(g, slab([[-0.62, -0.24], [-0.36, 0.04], [0, 0.16], [0.36, 0.04], [0.62, -0.24], [0.56, -0.3], [0.32, -0.12], [0, -0.05], [-0.32, -0.12], [-0.56, -0.3]], 0.1, { smooth: true }), M.steel);
+    add(g, rbox(0.2, 0.3, 0.2), M.dark, [0, 0.05]);
+    for (const y of [-0.03, 0.13]) add(g, ball(0.035), M.brass, [0, y, 0.1]);
+    for (const s of [-1, 1]) add(g, cyl(0.055, 0.16), M.brass, [s * 0.58, -0.27, 0], [HALF]);
+    add(g, cyl(0.013, 1.16), M.linen, [0, -0.28], [0, 0, HALF]);
+    return tilt(g, -0.5);
+  },
+  // 輕弩臂：細長的木弩臂，末端反曲、纏皮
+  mod_lightlimb: (g, M) => {
+    const line = [[-0.64, -0.1, 0], [-0.54, -0.2, 0], [-0.3, 0.0, 0], [0, 0.1, 0], [0.3, 0.0, 0], [0.54, -0.2, 0], [0.64, -0.1, 0]];
+    add(g, rope(line, 0.042), M.pale);
+    add(g, cyl(0.062, 0.2), M.leather, [0, 0.1], [0, 0, HALF]);
+    for (const s of [-1, 1]) add(g, cyl(0.054, 0.09), M.blue, [s * 0.3, 0, 0], [0, 0, s * 0.95]);
+    add(g, cyl(0.011, 1.12), M.linen, [0, -0.2], [0, 0, HALF]);
+    return tilt(g, -0.5);
+  },
+  // 擴充弩匣：高大的胡桃木匣、兩道鐵箍
+  mod_bigmag: (g, M) => {
+    magazine(g, M, 0.52, 0.82, M.walnut, 4);
+    for (const y of [-0.3, 0.02, 0.32]) add(g, rbox(0.56, 0.08, 0.34, 0.01), M.iron, [0, y]);
+  },
+  // 快拆弩匣：短匣、黃銅卡榫與皮拉帶
+  mod_quickmag: (g, M) => {
+    magazine(g, M, 0.5, 0.42, M.pale, 3);
+    add(g, rbox(0.54, 0.07, 0.34, 0.01), M.brass, [0, 0.15]);
+    add(g, rbox(0.1, 0.2, 0.05), M.brass, [0.12, 0.02, 0.17]);
+    add(g, ring(0.13, 0.035), M.leather, [0, -0.3]);
+  },
+  mod_quadburst: (g, M) => burstBox(g, M, 4, M.brass),
+  mod_twinburst: (g, M) => burstBox(g, M, 2, M.steel),
+
+  // ---------- 配件：瞄具 ----------
+  // 照門：直立鐵片，中央一個小孔
+  mod_peepsight: (g, M) => {
+    add(g, rbox(0.62, 0.12, 0.34, 0.02), M.dark, [0, -0.4]);
+    add(g, slab([[-0.2, -0.36], [0.2, -0.36], [0.2, -0.16], [0.3, 0], [0.3, 0.24], [0.17, 0.4], [-0.17, 0.4], [-0.3, 0.24], [-0.3, 0], [-0.2, -0.16]], 0.08, { holes: [[0, 0.12, 0.1]] }), M.iron);
+    add(g, ring(0.12, 0.024), M.brass, [0, 0.12, 0.06]);
+    for (const x of [-0.24, 0.24]) add(g, ball(0.04), M.brass, [x, -0.34, 0.12]);
+  },
+  // 準星環：細圓環＋中央準珠
+  mod_ringsight: (g, M) => {
+    add(g, rbox(0.46, 0.1, 0.28, 0.02), M.dark, [0, -0.48]);
+    add(g, cyl(0.045, 0.2), M.iron, [0, -0.36]);
+    add(g, ring(0.35, 0.036), M.steel, [0, 0.1]);
+    add(g, cyl(0.014, 0.35), M.steel, [0, -0.08]);
+    for (const s of [-1, 1]) add(g, cyl(0.014, 0.16), M.steel, [s * 0.26, 0.1], [0, 0, HALF]);
+    add(g, ball(0.055), M.red, [0, 0.1]);
+  },
+  mod_brassscope: (g, M) => {
+    add(g, cyl(0.12, 0.8), M.brass);
+    add(g, cyl(0.12, 0.14, 0.18), M.brass, [0, 0.44]);
+    add(g, cyl(0.18, 0.14), M.brass, [0, 0.57]);
+    add(g, cyl(0.15, 0.02), M.lens, [0, 0.645]);
+    add(g, ring(0.165, 0.022), M.brass, [0, 0.64], [HALF]);
+    add(g, cyl(0.15, 0.18), M.darkLeather, [0, -0.44]);
+    for (const y of [-0.2, 0.2]) {
+      add(g, cyl(0.14, 0.07), M.dark, [0, y]);
+      add(g, rbox(0.1, 0.07, 0.1, 0.01), M.dark, [0.16, y]);
+    }
+    add(g, rbox(0.06, 0.62, 0.14, 0.01), M.dark, [0.23, 0]);
+    return tilt(g, -Math.PI / 4, 0.45);
+  },
+
+  // ---------- 配件：近戰 ----------
+  // 重劍首：大顆鐵配重球、銅箍
+  mod_heavypommel: (g, M) => {
+    add(g, ball(0.34), M.iron, [0, -0.14]);
+    add(g, ring(0.335, 0.035), M.brass, [0, -0.14], [HALF]);
+    add(g, cyl(0.1, 0.08), M.brass, [0, -0.48]);
+    add(g, cyl(0.15, 0.12, 0.11), M.brass, [0, 0.23]);
+    add(g, cyl(0.085, 0.3), M.darkLeather, [0, 0.42]);
+    return tilt(g, -0.5);
+  },
+  // 輕柄：細長纏皮握柄、小劍首
+  mod_lightgrip: (g, M) => {
+    add(g, lathe([[0, -0.4], [0.065, -0.4], [0.09, -0.1], [0.075, 0.2], [0.06, 0.4], [0, 0.4]]), M.leather);
+    for (let i = 0; i < 7; i++) add(g, ring(0.083, 0.014), M.twine, [0, -0.32 + i * 0.1], [HALF + 0.3]);
+    add(g, ball(0.09), M.steel, [0, -0.47]);
+    add(g, cyl(0.1, 0.05), M.steel, [0, 0.42]);
+    add(g, rbox(0.06, 0.16, 0.03, 0.01), M.iron, [0, 0.52]);
+    return tilt(g);
+  },
+  // 開鋒：磨亮的刃口＋磨刀石
+  mod_honed: (g, M) => {
+    const blade = new THREE.Group();
+    add(blade, slab([[-0.1, -0.55], [0.08, -0.55], [0.08, 0.3], [-0.1, 0.6]], 0.035), M.iron);
+    add(blade, slab([[0.05, -0.55], [0.16, -0.55], [0.16, 0.28], [-0.1, 0.7], [-0.1, 0.52], [0.05, 0.26]], 0.03, { bevel: 0.006 }), M.edge, [0, 0, 0.025]);
+    blade.rotation.z = -Math.PI / 4;
+    g.add(blade);
+    add(g, rbox(0.52, 0.2, 0.18, 0.025), M.stone, [0.2, -0.3, 0.14], [0, 0, 0.35]);
+  },
+  // 鋸齒刃：一側是大鋸齒
+  mod_serrated: (g, M) => {
+    const pts = [[-0.13, -0.55], [0.08, -0.55]];
+    for (let i = 0; i < 6; i++) pts.push([0.2, -0.46 + i * 0.14], [0.08, -0.41 + i * 0.14]);
+    pts.push([-0.13, 0.66]);
+    add(g, slab(pts, 0.035), M.steel);
+    add(g, rbox(0.045, 0.8, 0.07, 0.01), M.dark, [-0.06, -0.08]);
+    add(g, rbox(0.3, 0.09, 0.09, 0.02), M.red, [-0.02, -0.58]);
+    return tilt(g);
+  },
+  mod_broadhead: (g, M) => {
+    add(g, slab([[-0.05, -0.04], [-0.17, 0.04], [-0.25, 0.18], [-0.23, 0.36], [-0.13, 0.62], [0, 0.88], [0.13, 0.62], [0.23, 0.36], [0.25, 0.18], [0.17, 0.04], [0.05, -0.04]], 0.03, { bevel: 0.02 }), M.steel);
+    add(g, cyl(0.045, 0.66, 0.008, 8), M.iron, [0, 0.3, 0.02]);
+    socket(g, M);
+    return tilt(g);
+  },
+  mod_needlehead: (g, M) => {
+    add(g, cyl(0.075, 0.95, 0, 4), M.steel, [0, 0.45]);
+    add(g, cyl(0.1, 0.06), M.brass, [0, -0.01]);
+    socket(g, M);
+    return tilt(g);
+  },
+};
+
+export const hasMiscModel = (id) => Object.hasOwn(BUILDERS, id);
+
+/** 醫療、物資、任務物品、配件的圖示模型 */
+export function makeMiscModel(id) {
+  const g = new THREE.Group();
+  return BUILDERS[id](g, mats()) || g;
+}

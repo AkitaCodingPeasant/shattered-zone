@@ -4,10 +4,12 @@ import { ITEMS } from '../data/items.js';
 import { makeWeaponMesh } from '../game/models.js';
 import { makeArmorModel } from '../game/chibi.js';
 import { makeRunePlate, makeAmmoModel, makePackModel } from '../game/itemModels.js';
+import { hasMiscModel, makeMiscModel } from '../game/miscItemModels.js';
 
 /**
  * 物品格的 3D 圖示：用一個離屏的渲染器把模型畫成圖片（每種物品畫一次，之後用快取）。
- * 有圖示的種類：武器、盔甲、背包、符文／刻印銀片、彈藥（同一類彈藥共用造型）。
+ * 有圖示的種類：武器、盔甲、背包、符文／刻印銀片、彈藥（同一類彈藥共用造型）、
+ * 醫療、物資、任務物品、配件。
  * VIEW：鏡頭從哪個方向看（武器從左側看，槍口朝右；其他從正前方稍微偏上）
  */
 const PX = 96;       // 每一格的圖片像素
@@ -18,6 +20,7 @@ const VIEW = {
   plate: [0, 0, 1],
   ammo: [0, 0, 1],
   pack: [0.55, 0.35, 1],
+  misc: [0.3, 0.3, 1],
 };
 
 // 個別物品的擺法（模型原本的方向不適合放進格子時）
@@ -55,6 +58,7 @@ function modelOf(id) {
   if (d.cat === 'rune' || d.cat === 'engrave') return { key: id, kind: 'plate', make: () => makeRunePlate(id) };
   if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
   if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
+  if (hasMiscModel(id)) return { key: id, kind: 'misc', make: () => makeMiscModel(id) };
   return null;
 }
 
@@ -104,11 +108,12 @@ export function iconURL(id) {
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   scene.remove(obj);
-  // 武器、盔甲的幾何與材質和戰局共用，不能釋放；符文牌、彈藥是這裡自己建的
-  if (m.kind === 'plate' || m.kind === 'ammo') {
+  // 武器、盔甲的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
+  if (m.kind === 'plate' || m.kind === 'ammo' || m.kind === 'misc') {
     obj.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
+      if (o.material.userData.shared) return;
       o.material.map?.dispose();
       o.material.dispose();
     });

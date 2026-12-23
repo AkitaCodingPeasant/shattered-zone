@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 /**
  * 物品格圖示用的模型（戰局裡不會出現）：符文／刻印銀片、三大類彈藥。
+ * 醫療、物資、任務物品、配件在 miscItemModels.js。
  * 模型面向 +z（鏡頭從前方看），大小隨意，圖示會依外框自動縮放。
  */
 
@@ -24,7 +25,7 @@ function plateShape(w, h, c) {
 }
 
 /** 以字串為種子的亂數（同一張符文每次畫出一樣的圖樣） */
-function seeded(str) {
+export function seeded(str) {
   let h = 2166136261;
   for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return () => {
@@ -190,7 +191,7 @@ export function makeAmmoModel(group) {
 // 同一種背包的幾何與材質共用（userData.shared），每次回傳複製品。
 
 /** 程序產生的材質貼圖：帆布（經緯線）、皮革（斑駁） */
-function fabricTexture(kind) {
+export function fabricTexture(kind) {
   const N = 128;
   const cv = document.createElement('canvas');
   cv.width = cv.height = N;
