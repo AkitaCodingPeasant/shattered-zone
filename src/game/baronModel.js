@@ -135,8 +135,7 @@ function headgear() {
     const start = Math.acos(top / r), end = Math.acos(bottom / r);
     return mesh(new THREE.SphereGeometry(r, 20, 6, Math.PI / 2 - half, half * 2, start, end - start), mat, 0, 0, 0);
   };
-  // 鬍子接在鬢角下面，沿下顎到耳朵前方為止
-  g.add(band(0.305, 1.3, -0.05, -0.285, greyHair));
+  g.add(band(0.311, 2.05, -0.055, -0.29, greyHair));
   const muzzle = band(0.333, 0.83, -0.07, -0.262, iron);
   muzzle.material.side = THREE.DoubleSide;
   g.add(muzzle);
@@ -151,9 +150,8 @@ function headgear() {
     rim.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.83);
     g.add(rim);
   }
-  const belt = mesh(new THREE.CylinderGeometry(0.304, 0.291, 0.046, 24, 1, true, 0.78, Math.PI * 2 - 1.56), strap, 0, -0.105, 0);
+  const belt = mesh(new THREE.CylinderGeometry(0.325, 0.316, 0.046, 24, 1, true, 0.78, Math.PI * 2 - 1.56), strap, 0, -0.105, 0);
   belt.material.side = THREE.DoubleSide;
-  belt.scale.z = 1.13; // 兩側貼著臉，後腦繞在頭髮外面
   g.add(belt);
   for (const s of sides) {
     g.add(stud(0.026, brass, s * 0.236, -0.105, 0.228));

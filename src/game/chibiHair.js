@@ -38,7 +38,7 @@ function surface(positions, index) {
 // even：從頭頂到這個角度，各方位的網格間距相同，髮際線有轉角時才不會拉出摺痕。
 function scalp(rim, height = 1, relief = null, even = 0) {
   const positions = [], index = [];
-  const sides = even ? 160 : relief ? 80 : 40;
+  const sides = relief ? 80 : 40;
   const rows = relief ? 28 : 14;
   for (let row = 0; row <= rows; row++) {
     for (let side = 0; side < sides; side++) {
@@ -76,28 +76,24 @@ function roninHairFlow(x, y, z) {
   return 0.02 * fade * relief;
 }
 
-// 油頭的髮際線：橫過額頭（中央淺美人尖、兩側額角後退），到太陽穴轉角，鬢角垂直往下，
-// 後方繞過耳朵的位置（只留空，沒有做耳朵），再從耳後往下接到後頸。數字是從正面算起的方位角。
+// 油頭的髮際線：橫過額頭（中央淺美人尖、兩側額角後退），到太陽穴轉角，沿鬢角垂直往下接鬍子，再繞到後頸。
+const SIDEBURN = 1; // 鬢角前緣的方位角
+const sideAngle = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+const foreheadLine = (side) => 0.98 + 0.08 * Math.exp(-((side / 0.22) ** 2)) - 0.05 * Math.exp(-(((side - 0.68) / 0.2) ** 2));
+const napeLine = (side) => 1.93 + 0.3 * THREE.MathUtils.smoothstep(side, 1.5, 2.8);
 function slickbackRim(a) {
-  const side = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-  const step = (at) => THREE.MathUtils.smoothstep(side, at - 0.05, at + 0.05);
-  const forehead = 0.98 + 0.08 * Math.exp(-((side / 0.22) ** 2)) - 0.05 * Math.exp(-(((side - 0.68) / 0.2) ** 2))
-    + 0.025 * Math.cos(a * 16);
-  const sideburn = 1.76;
-  const ear = 1.3 + 0.9 * Math.max(0, Math.abs(side - 1.62) - 0.12) ** 1.5;
-  const nape = 1.98 + 0.25 * THREE.MathUtils.smoothstep(side, 1.95, 2.8);
-  const { lerp } = THREE.MathUtils;
-  return lerp(lerp(lerp(forehead, sideburn, step(1)), ear, step(1.31)), nape, step(1.95));
+  const side = sideAngle(a);
+  const down = THREE.MathUtils.smoothstep(side, SIDEBURN - 0.07, SIDEBURN + 0.07);
+  return THREE.MathUtils.lerp(foreheadLine(side), napeLine(side), down) + 0.025 * Math.cos(a * 16);
 }
 
 // 梳痕從額頭順著頭頂往後，兩側的梳痕斜向耳後。
 // 厚度看離髮際線多遠：邊緣貼著頭皮，避免像盔緣一樣厚，越往後越蓬。
 function slickbackFlow(x, y, z, polar, a) {
-  let edge = Infinity;
-  for (let i = -12; i <= 12; i++) {
-    const turn = i * 0.035;
-    edge = Math.min(edge, Math.hypot(turn * Math.sin(polar), Math.max(0, slickbackRim(a + turn) - polar)));
-  }
+  const side = sideAngle(a);
+  const above = Math.max(0, foreheadLine(Math.min(side, SIDEBURN)) - polar);
+  const behind = Math.max(0, side - SIDEBURN) * Math.sin(polar);
+  const edge = side < SIDEBURN ? above : Math.min(napeLine(side) - polar, Math.hypot(above, behind));
   const body = THREE.MathUtils.smoothstep(edge, 0, 0.42);
   const top = THREE.MathUtils.smoothstep(y, 0.02, 0.2);
   const line = x * 62 + (1 - top) * (y * 46 - z * 16) * Math.sign(x || 1);
@@ -185,10 +181,10 @@ const BUILD = {
     strand([[0.094, 0.244, 0.148], [0.112, 0.29, 0.06], [0.12, 0.3, -0.06], [0.106, 0.23, -0.2], [0.08, 0.08, -0.3]], 0.05, 0.032),
     strand([[-0.152, 0.215, 0.13], [-0.182, 0.243, 0.04], [-0.19, 0.232, -0.08], [-0.165, 0.145, -0.215], [-0.12, 0, -0.293]], 0.046, 0.03),
     strand([[0.168, 0.205, 0.122], [0.196, 0.232, 0.03], [0.2, 0.217, -0.09], [0.172, 0.128, -0.218], [0.125, -0.02, -0.29]], 0.045, 0.03),
-    // 一束掠過耳朵上方，一束從耳後往下收
+    // 鬢角往後掠過耳上
     ...[-1, 1].flatMap((s) => [
-      strand([[s * 0.236, 0.172, 0.085], [s * 0.266, 0.165, 0], [s * 0.262, 0.12, -0.115], [s * 0.216, 0.02, -0.225]], 0.036, 0.024),
-      strand([[s * 0.25, 0.07, -0.145], [s * 0.24, 0, -0.176], [s * 0.196, -0.08, -0.208], [s * 0.14, -0.15, -0.225]], 0.034, 0.02),
+      strand([[s * 0.24, 0.148, 0.08], [s * 0.278, 0.132, 0], [s * 0.274, 0.07, -0.11], [s * 0.226, -0.02, -0.222]], 0.04, 0.026),
+      strand([[s * 0.278, 0.05, 0.055], [s * 0.298, 0.03, -0.02], [s * 0.274, -0.035, -0.13], [s * 0.21, -0.12, -0.245]], 0.037, 0.024),
     ]),
   ],
   parted: () => [
