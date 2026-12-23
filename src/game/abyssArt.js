@@ -9,12 +9,12 @@ import { patternTexture } from './waterArt.js';
  * 深淵的畫面：越往下越黑的階梯狀岩壁、浮在深處的兩層霧、漫到低處岸上的貼地薄霧。
  * 岩壁的明暗直接寫在頂點顏色，霧是半透明薄片，都不影響視線判定。
  */
-const DARK_FROM = 7, DARK_TO = 27;  // 崖頂往下幾公尺開始變暗、幾公尺全黑（先進霧，再變黑）
-const HAZE_FROM = 2, HAZE_TO = 11, HAZE = 0.6; // 岩壁幾公尺開始染上霧色、幾公尺最濃、最濃時的比例
+const DARK_FROM = 9, DARK_TO = 29;  // 崖頂往下幾公尺開始變暗、幾公尺全黑（先進霧，再變黑）
+const HAZE_FROM = 2, HAZE_TO = 13, HAZE = 0.6; // 岩壁幾公尺開始染上霧色、幾公尺最濃、最濃時的比例
 /** 深處的霧：depth 崖頂往下幾公尺、alpha 最濃時的不透明度、scale 霧團大小、speed 流動速度 */
 const FOG_LAYERS = [
-  { depth: 12, alpha: 0.6, scale: 34, speed: 0.6 },
-  { depth: 7.5, alpha: 0.42, scale: 22, speed: 1 },
+  { depth: 14, alpha: 0.6, scale: 34, speed: 0.6 },
+  { depth: 9.5, alpha: 0.42, scale: 22, speed: 1 },
 ];
 const MIST = { alpha: 0.3, scale: 24, speed: 0.7, lift: 0.32, rise: 3 }; // rise：高出最低崖頂幾層就沒有薄霧
 const COLORS = { rock: 0x8f8a86, ledge: 0x77736f, haze: 0x4a525d, fog: 0x6a727e, mist: 0x959ca5 };
