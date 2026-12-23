@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/terrain.js';
-import { mountainDepths, mountainHeight, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
+import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { addCover, COVER_H } from './coverArt.js';
 
 const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
@@ -77,6 +77,8 @@ export function cellHeight(map, x, y) {
   return wallBaseHeight(map, y * map.W + x);
 }
 
+/** 高山格整格由 addMountains 畫，地面與崖壁都跳過 */
+function isMountain(map, i) { return map.wallType[i] > 0 && map.wallStyle[i] === WALL_STYLE.mountain; }
 function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
 
 const PX_PER_M = 10; // 地面貼圖每公尺幾個像素
@@ -197,7 +199,7 @@ function buildGround(scene, map) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (isWater(map, i)) continue;
+      if (isWater(map, i) || isMountain(map, i)) continue;
       const P = (u, v, h) => [(x + u) * CELL, h, (y + v) * CELL];
       if (map.slope[i]) {
         // 斜坡：切成 2×2 小塊，貼近四角內插的曲面
@@ -253,7 +255,7 @@ function buildCliffs(scene, map) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (isWater(map, i)) continue;
+      if (isWater(map, i) || isMountain(map, i)) continue;
       const tile = map.floor[i];
       const hex = tile === TERRAIN.dock || tile === TERRAIN.timber ? 0x7b5d45
         : tile === TERRAIN.rock || tile === TERRAIN.earth ? 0x8a7a66
@@ -391,7 +393,7 @@ function isWallAt(map, x, y) {
   return x >= 0 && y >= 0 && x < map.W && y < map.H && map.wallType[y * map.W + x] > 0 && map.wallType[y * map.W + x] !== WALL_TYPE.cover;
 }
 
-const OUTSIDE_PAD = 26; // 高山、密林往地圖外延伸幾格（地圖邊緣才不會切一刀）
+const OUTSIDE_PAD = MOUNTAIN_PAD; // 高山、密林往地圖外延伸幾格（地圖邊緣才不會切一刀）
 
 /** 地圖內外每一格（含外圍 OUTSIDE_PAD 格）：地圖外的格子沿用最近的邊緣格 */
 function forPadded(map, fn) {
@@ -404,44 +406,68 @@ function forPadded(map, fn) {
   }
 }
 
+/** 高山頂面：細碎的石斑，沒有明顯方向，重複時看不出接縫 */
 function rockTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
+  const size = 256, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
   const c = canvas.getContext('2d');
-  c.fillStyle = '#c4c0ba';
-  c.fillRect(0, 0, 64, 64);
-  for (let k = 0; k < 140; k++) {
-    c.fillStyle = noise(k, 3) < 0.5 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.12)';
-    c.fillRect(Math.floor(noise(k, 5) * 64), Math.floor(noise(k, 9) * 64), 3 + Math.floor(noise(k, 11) * 6), 2 + Math.floor(noise(k, 13) * 3));
+  c.fillStyle = '#d8d4cd';
+  c.fillRect(0, 0, size, size);
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 420; k++) {
+    const x = random() * size, y = random() * size, w = 3 + random() * 7, h = 2 + random() * 3;
+    c.fillStyle = random() < 0.55 ? `rgba(60,50,40,${0.1 + random() * 0.14})` : `rgba(255,255,255,${0.1 + random() * 0.16})`;
+    for (const ox of [0, -size]) for (const oy of [0, -size]) c.fillRect(Math.round(x + ox), Math.round(y + oy), Math.round(w), Math.round(h));
   }
-  for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, Math.floor(noise(k, 17) * 64), 64, 1); }
   return canvasTexture(canvas);
 }
-/** 高山：每格一根岩柱，離可走的地方越遠越高；地圖外也延伸出去 */
+/** 高山：階梯狀岩層，岩壁和一般斷崖同一種材質，高處積雪；地圖外也延伸出去 */
 function addMountains(scene, map) {
-  const { wallStyle, wallType } = map;
-  const isMt = (i) => wallType[i] && wallStyle[i] === WALL_STYLE.mountain;
-  const dist = mountainDepths(map);
-  const cells = [];
-  forPadded(map, (x, y, i, out) => {
-    if (!isMt(i)) return;
-    cells.push([x, y, mountainHeight(x, y, dist[i], out), wallBaseHeight(map, i)]);
+  const { W, H } = map, surface = mountainSurface(map);
+  const side = { positions: [], normals: [], uvs: [], colors: [], indices: [] }, top = { positions: [], normals: [], uvs: [], colors: [], indices: [] };
+  const quad = (g, points, normal, uvOf, colorOf) => {
+    const n = g.positions.length / 3;
+    points.forEach((p, k) => { g.positions.push(...p); g.normals.push(...normal); g.uvs.push(...uvOf(p)); const c = colorOf(k); g.colors.push(c.r, c.g, c.b); });
+    g.indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+  };
+  const wall = new THREE.Color(0x8a7a66), wallHigh = new THREE.Color(0xa39c92), rock = new THREE.Color(0x857b6e), high = new THREE.Color(0xa8a298), snow = new THREE.Color(0xf2f1ec);
+  const tone = new THREE.Color(), shade = new THREE.Color();
+  // [鄰格偏移, 邊的兩端, 法線]
+  const EDGES = [[0, -1, 1, 0, 0, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0]];
+  forPadded(map, (x, y, i) => {
+    if (!isMountain(map, i)) return;
+    const h = surface.at(x, y), rise = surface.rise(x, y);
+    if (Number.isNaN(h)) return;
+    const up = Math.min(1, rise / 16), grain = (noise(x + 40, y + 40) - 0.5) * 0.05;
+    tone.copy(rock).lerp(high, up).lerp(snow, Math.min(1, Math.max(0, (rise - 11 + (noise(x + 60, y + 60) - 0.5) * 1.5) / 4))).offsetHSL(0, 0, grain);
+    // 靠著更高一階的角落壓暗，層次才分得開
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]];
+    const dark = corners.map(([u, v]) => [[u - 1, v - 1], [u, v - 1], [u - 1, v], [u, v]].some(([a, b]) => surface.at(x + a, y + b) > h + 0.1));
+    quad(top, corners.map(([u, v]) => [(x + u) * CELL, h, (y + v) * CELL]), [0, 1, 0], (p) => [p[0] / 12, p[2] / 12], (k) => shade.copy(tone).multiplyScalar(dark[k] ? 0.68 : 1));
+    tone.copy(wall).lerp(wallHigh, up).offsetHSL(0, 0, grain);
+    for (const [dx, dy, ua, va, ub, vb] of EDGES) {
+      const nx = x + dx, ny = y + dy;
+      let low = surface.at(nx, ny);
+      // 旁邊不是高山：往下畫到地面以下，河岸和梯子旁也不會露縫
+      if (Number.isNaN(low)) low = (nx >= 0 && ny >= 0 && nx < W && ny < H ? map.level[ny * W + nx] * LEVEL_H : 0) - RIVER_DEPTH;
+      if (h - low < 0.02) continue;
+      quad(side, [[ua, va, h], [ub, vb, h], [ua, va, low], [ub, vb, low]].map(([u, v, e]) => [(x + u) * CELL, e, (y + v) * CELL]),
+        [dx, 0, dy], (p) => [(p[0] + p[2]) / 3, p[1] / 1.5], () => tone);
+    }
   });
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, 1, CELL),
-    new THREE.MeshStandardMaterial({ map: rockTexture(), roughness: 0.97 }), cells.length);
-  const m = new THREE.Matrix4(), c = new THREE.Color();
-  const rock = new THREE.Color(0x6e655a), high = new THREE.Color(0x9a948a), snow = new THREE.Color(0xdcdad4);
-  cells.forEach(([x, y, h, g], n) => {
-    m.makeScale(1, h, 1).setPosition((x + 0.5) * CELL, g + h / 2, (y + 0.5) * CELL);
-    mesh.setMatrixAt(n, m);
-    c.copy(rock).lerp(high, Math.min(1, h / 14));
-    if (h > 15) c.lerp(snow, Math.min(1, (h - 15) / 4));
-    c.offsetHSL(0, 0, (noise(x + 11, y) - 0.5) * 0.06);
-    mesh.setColorAt(n, c);
-  });
-  mesh.name = 'mountains';
-  mesh.castShadow = mesh.receiveShadow = true;
-  scene.add(mesh);
+  if (!top.indices.length) return;
+  const masonry = masonryTexture(), stone = rockTexture();
+  for (const [name, g, tex] of [['mountains', side, masonry], ['mountainTops', top, stone]]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const geometry = new THREE.BufferGeometry();
+    for (const [key, list, size] of [['position', g.positions, 3], ['normal', g.normals, 3], ['uv', g.uvs, 2], ['color', g.colors, 3]]) geometry.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
+    geometry.setIndex(g.indices);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.96 }));
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
 }
 
 /** 密林：每格一團樹冠，地圖外也延伸出去 */
@@ -726,7 +752,7 @@ export function buildMapArt(scene, map) {
   addScenery(all, map);
   for (const obj of [...all.children]) {
     if (obj.isInstancedMesh && obj.count > 64) scene.add(chunkInstanced(obj));
-    else if (obj.isMesh && (obj.name === 'ground' || obj.name === 'cliffs')) scene.add(chunkMesh(obj));
+    else if (obj.isMesh && ['ground', 'cliffs', 'mountains', 'mountainTops'].includes(obj.name)) scene.add(chunkMesh(obj));
     else scene.add(obj);
   }
   return riverTime;

@@ -3,7 +3,7 @@ import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
 import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
 import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
-import { mountainDepths, mountainHeight, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
+import { mountainSurface, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 
 const DIRS = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -82,15 +82,13 @@ export class World {
     this.pathRevision = 0;
     const N = this.W * this.H;
     this.wallTop = new Float32Array(N).fill(NaN);
-    let mountains;
     for (let i = 0; i < N; i++) {
       const type = map.wallType[i], style = map.wallStyle[i];
       if ((type !== WALL_TYPE.outer && type !== WALL_TYPE.building) || style === WALL_STYLE.forest) continue;
       const x = i % this.W, z = (i / this.W) | 0;
-      const height = style === WALL_STYLE.mountain
-        ? mountainHeight(x, z, (mountains ??= mountainDepths(map))[i])
-        : wallBodyHeight(style, x, z) + WALL_CAP_OFFSET + WALL_CAP_HEIGHT / 2;
-      this.wallTop[i] = wallBaseHeight(map, i) + height;
+      this.wallTop[i] = style === WALL_STYLE.mountain
+        ? mountainSurface(map).at(x, z)
+        : wallBaseHeight(map, i) + wallBodyHeight(style, x, z) + WALL_CAP_OFFSET + WALL_CAP_HEIGHT / 2;
       this.opaque[i] = 0;
     }
     // A* 暫存：用版本號標記「這次搜尋寫過的格子」，不必每次清空整張表
