@@ -35,19 +35,22 @@ function surface(positions, index) {
 }
 
 // 以頭部為基準，+z 是額頭。邊緣內縮進頭皮，讓髮際線貼合球形頭部。
-function scalp(rim, height = 1, relief = null) {
+// even：從頭頂到這個角度，各方位的網格間距相同，髮際線有轉角時才不會拉出摺痕。
+function scalp(rim, height = 1, relief = null, even = 0) {
   const positions = [], index = [];
   const sides = relief ? 80 : 40;
   const rows = relief ? 28 : 14;
   for (let row = 0; row <= rows; row++) {
     for (let side = 0; side < sides; side++) {
       const a = side * Math.PI * 2 / sides;
-      const polar = Math.max(0.001, rim(a) * row / rows);
+      const k = row / rows;
+      const polar = Math.max(0.001, !even ? rim(a) * k
+        : k < 0.5 ? even * k * 2 : THREE.MathUtils.lerp(even, rim(a), k * 2 - 1));
       const dx = Math.sin(polar) * Math.sin(a);
       const dy = Math.cos(polar) * height;
       const dz = Math.sin(polar) * Math.cos(a);
       let r = row === rows ? 0.294 : 0.314;
-      if (relief && row < rows) r += relief(dx * r, dy * r, dz * r, row / rows);
+      if (relief && row < rows) r += relief(dx * r, dy * r, dz * r, polar, a);
       positions.push(r * dx, r * dy, r * dz);
       if (row) {
         const current = row * sides + side;
@@ -73,15 +76,30 @@ function roninHairFlow(x, y, z) {
   return 0.02 * fade * relief;
 }
 
-// 油頭的梳痕：從額頭順著頭頂往後，兩側的梳痕斜向耳後。
-// t 是頭頂到髮際線的進度，靠近髮際線時貼回頭皮，避免邊緣像盔緣一樣厚。
-function slickbackFlow(x, y, z, t) {
+// 油頭的髮際線：橫過額頭（中央淺美人尖、兩側額角後退），到太陽穴轉角，沿鬢角垂直往下接鬍子，再繞到後頸。
+const SIDEBURN = 1; // 鬢角前緣的方位角
+const sideAngle = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+const foreheadLine = (side) => 0.98 + 0.08 * Math.exp(-((side / 0.22) ** 2)) - 0.05 * Math.exp(-(((side - 0.68) / 0.2) ** 2));
+const napeLine = (side) => 1.93 + 0.3 * THREE.MathUtils.smoothstep(side, 1.5, 2.8);
+function slickbackRim(a) {
+  const side = sideAngle(a);
+  const down = THREE.MathUtils.smoothstep(side, SIDEBURN - 0.07, SIDEBURN + 0.07);
+  return THREE.MathUtils.lerp(foreheadLine(side), napeLine(side), down) + 0.025 * Math.cos(a * 16);
+}
+
+// 梳痕從額頭順著頭頂往後，兩側的梳痕斜向耳後。
+// 厚度看離髮際線多遠：邊緣貼著頭皮，避免像盔緣一樣厚，越往後越蓬。
+function slickbackFlow(x, y, z, polar, a) {
+  const side = sideAngle(a);
+  const above = Math.max(0, foreheadLine(Math.min(side, SIDEBURN)) - polar);
+  const behind = Math.max(0, side - SIDEBURN) * Math.sin(polar);
+  const edge = side < SIDEBURN ? above : Math.min(napeLine(side) - polar, Math.hypot(above, behind));
+  const body = THREE.MathUtils.smoothstep(edge, 0, 0.42);
   const top = THREE.MathUtils.smoothstep(y, 0.02, 0.2);
   const line = x * 62 + (1 - top) * (y * 46 - z * 16) * Math.sign(x || 1);
   const comb = (0.5 + 0.5 * Math.cos(line)) ** 0.6;
   // 前額後方蓬起，往後腦收平
   const lift = 0.026 * top * THREE.MathUtils.smoothstep(z, -0.12, 0.12);
-  const body = 1 - THREE.MathUtils.smoothstep(t, 0.55, 1);
   return lift * body + THREE.MathUtils.lerp(0.009, 0.02, body) * comb - 0.017 * (1 - body) - 0.006 * body;
 }
 
@@ -156,9 +174,7 @@ const BUILD = {
       [-0.014, -0.219, -0.419], [-0.055, -0.449, -0.369]], 0.091, 0.064),
   ],
   slickback: () => [
-    // 髮際線中央有淺淺的美人尖、兩側額角後退，後腦蓋到領口。
-    scalp((a) => 0.95 + 0.645 * (1 - Math.cos(a)) + 0.09 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.22) ** 2))
-      + 0.36 * Math.sin(a) ** 6 + 0.035 * Math.cos(a * 16), 1.03, slickbackFlow),
+    scalp(slickbackRim, 1.03, slickbackFlow, 0.86),
     // 髮束從髮際線後方的髮面下長出來，越往後越厚，粗細和落點左右錯開
     strand([[0.012, 0.257, 0.165], [0.016, 0.312, 0.085], [0.003, 0.333, -0.04], [-0.01, 0.27, -0.185], [-0.005, 0.15, -0.286]], 0.052, 0.034),
     strand([[-0.072, 0.25, 0.155], [-0.088, 0.3, 0.07], [-0.1, 0.31, -0.05], [-0.092, 0.24, -0.195], [-0.07, 0.1, -0.298]], 0.049, 0.032),
