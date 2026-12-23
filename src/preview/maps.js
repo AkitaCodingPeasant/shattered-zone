@@ -33,6 +33,7 @@ const PROP_NAMES = {
   tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁', awning: '遮陽棚', lanterns: '燈串',
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
   bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
+  stake: '刑柱', blanks: '空白武器架', furnace: '大熔爐', mold: '鑄模台', engraver: '腥紅刻印台',
 };
 // 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
 const CRATE_LOOK = {
@@ -423,6 +424,11 @@ function partsBoard() {
     const x = 3 + k * 5.5 | 0;
     props.push([kind, x, 60, 0]);
     labels.push([PROP_NAMES[kind], x + 1.5, 64]);
+  });
+  [['stake', 22], ['blanks', 25], ['mold', 29], ['engraver', 34], ['furnace', 38]].forEach(([kind, x]) => {
+    const y = 54;
+    props.push([kind, x, y, 0]);
+    labels.push([PROP_NAMES[kind], x + 1.5, kind === 'furnace' ? 58.8 : 56.6]);
   });
   ['crate', 'medical', 'weapon', 'safe'].forEach((kind, k) => {
     const x = 3 + k * 5, y = 54;

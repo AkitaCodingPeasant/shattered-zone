@@ -21,6 +21,10 @@ const AREA = {
   goods: [192, 128, 64, 64], // 貨架正面：兩層書冊與瓶罐
   ember: [0, 192, 32, 32], // 爐火
   linen: [32, 192, 32, 32], // 床單
+  crimson: [64, 192, 32, 32], // 腥紅符文（自發光）
+  steel: [96, 192, 32, 32], // 還沒刻印的空白刀身
+  molten: [128, 192, 32, 32], // 鐵水（自發光）
+  stain: [160, 192, 32, 32], // 地上的舊血跡
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
@@ -28,7 +32,25 @@ const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 let shared = null;
 /** 這些道具共用的貼圖材質 */
 function propMaterial() {
-  return (shared ||= new THREE.MeshStandardMaterial({ map: propTexture(), roughness: 0.92, flatShading: true }));
+  return (shared ||= new THREE.MeshStandardMaterial({
+    map: propTexture(), roughness: 0.92, flatShading: true, emissive: 0xffffff, emissiveMap: glowTexture(), emissiveIntensity: 0.85,
+  }));
+}
+
+/** 自發光貼圖：只有腥紅符文與鐵水兩區會亮，其餘全黑 */
+function glowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, SIZE, SIZE);
+  for (const [name, color] of [['crimson', '#e0162c'], ['molten', '#e8702a']]) {
+    c.fillStyle = color;
+    c.fillRect(...AREA[name]);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function propTexture() {
@@ -78,6 +100,10 @@ function propTexture() {
   fill('#e2742a', 4, 200, 24, 24);
   fill('#f6bd55', 9, 208, 14, 16);
   fill('#a39a86', 32, 192, 32, 32);
+  fill('#c21a2e', 64, 192, 32, 32);
+  fill('#a9b0b4', 96, 192, 32, 32);
+  fill('#ef8a35', 128, 192, 32, 32);
+  fill('#43302b', 160, 192, 32, 32);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -281,6 +307,69 @@ function stoveGeometry() {
   ]);
 }
 
+/** 刑柱：石座上的粗木柱，掛著鐵鐐；四周地面留著舊血跡 */
+function stakeGeometry() {
+  return merge([
+    ...[[1.5, 0.9, 0.1, 0.2], [0.8, 1.6, -0.2, 0.1]].map(([w, d, x, z], k) => box('stain', [w, 0.012, d], [x, 0.012 + k * 0.004, z])),
+    ashlar([0.84, 0.22, 0.84], [0, 0, 0]),
+    box('beam', [0.26, 2.1, 0.26], [0, 1.2, 0]),
+    box('beam', [0.9, 0.16, 0.18], [0, 1.95, 0]),
+    ...[0.55, 1.35].map((y) => box('iron', [0.34, 0.1, 0.34], [0, y, 0])),
+    ...[-0.36, 0.36].flatMap((x) => [box('iron', [0.05, 0.42, 0.05], [x, 1.68, 0.04]), box('iron', [0.17, 0.13, 0.1], [x, 1.42, 0.04])]),
+  ]);
+}
+
+/** 空白武器架：直立插著四把還沒刻印的素面刀身 */
+function blanksGeometry() {
+  const parts = [ashlar([1.8, 0.4, 0.66], [0, 0, 0]), box('iron', [1.84, 0.07, 0.1], [0, 1.02, -0.12])];
+  for (const x of [-0.88, 0.88]) parts.push(box('beam', [0.1, 1.05, 0.1], [x, 0.53, -0.12]));
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) {
+    parts.push(box('steel', [0.13, 1.1, 0.04], [x, 0.92, 0]), box('iron', [0.32, 0.06, 0.08], [x, 1.45, 0]), box('beam', [0.06, 0.26, 0.06], [x, 1.6, 0]));
+  }
+  return merge(parts);
+}
+
+/** 大熔爐：四公尺見方的石砌爐身、收窄的爐頂，南北兩面都有爐口 */
+function furnaceGeometry() {
+  const parts = [
+    ashlar([3.9, 0.5, 3.9], [0, 0, 0]),
+    ashlar([3.3, 1.5, 3.3], [0, 0.5, 0]),
+    ashlar([2.3, 0.9, 2.3], [0, 2, 0]),
+    box('iron', [3.42, 0.16, 3.42], [0, 1.62, 0]),
+    box('iron', [2.42, 0.14, 2.42], [0, 2.8, 0]),
+    box('molten', [1.6, 0.05, 1.6], [0, 2.89, 0]),
+  ];
+  for (const s of [-1, 1]) {
+    parts.push(box('molten', [1.3, 0.8, 0.05], [0, 1.02, s * 1.66]), box('iron', [1.56, 0.12, 0.16], [0, 1.48, s * 1.68]));
+    for (const x of [-0.4, 0, 0.4]) parts.push(box('iron', [0.07, 0.84, 0.07], [x, 1.02, s * 1.71]));
+    parts.push(box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, 0.9]), box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, -0.9]));
+  }
+  return merge(parts);
+}
+
+/** 鑄模台：石檯上三道劍形模槽，其中一道還是熱的 */
+function moldGeometry() {
+  const parts = [ashlar([2.8, 0.72, 0.9], [0, 0, 0])];
+  [-0.9, 0, 0.9].forEach((x, k) => parts.push(
+    box('iron', [0.78, 0.08, 0.72], [x, 0.76, 0]),
+    box(k === 1 ? 'molten' : 'hole', [0.6, 0.02, 0.12], [x, 0.81, 0]),
+    box(k === 1 ? 'molten' : 'hole', [0.07, 0.02, 0.34], [x + 0.18, 0.812, 0]),
+  ));
+  return merge(parts);
+}
+
+/** 腥紅刻印台：石檯刻著發紅光的符文環，中央架著成品 */
+function engraverGeometry() {
+  const parts = [ashlar([1.86, 0.7, 1.86], [0, 0, 0]), box('iron', [1.6, 0.08, 1.6], [0, 0.74, 0])];
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    parts.push(mapTo(new THREE.BoxGeometry(0.4, 0.03, 0.09).translate(0, 0.795, 0.6).rotateY(a), 'crimson'));
+  }
+  for (const x of [-0.36, 0.36]) parts.push(box('iron', [0.08, 0.3, 0.3], [x, 0.92, 0]));
+  parts.push(box('steel', [1.2, 0.05, 0.16], [0.06, 1.09, 0]), box('crimson', [0.9, 0.02, 0.05], [0.14, 1.125, 0]), box('beam', [0.3, 0.07, 0.07], [-0.66, 1.09, 0]), box('iron', [0.07, 0.08, 0.36], [-0.5, 1.09, 0]));
+  return merge(parts);
+}
+
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
 function tentGeometry() {
   const W = 1.35, H = 1.95, D = 1.35;
@@ -309,6 +398,7 @@ const MODELS = {
   wagon: wagonGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
+  stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
 };
 
 /** 由這個檔案負責畫的道具種類 */
