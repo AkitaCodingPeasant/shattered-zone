@@ -29,6 +29,8 @@ export const FOOTPRINTS = {
   banner: ['..', '..'],
   lamp: ['..', '..'],
   bollard: ['..', '..'],
+  awning: ['....'],
+  lanterns: Array(7).fill('.'),
   // 箱子
   crate: ['xx'],
   medical: ['x'],

@@ -30,7 +30,7 @@ const WALL_STYLE_NAMES = ['外牆', '城牆', '石造建築', '木造建築', '�
 const STAIR_GLYPH = ['↑', '↓', '←', '→'];
 const PROP_NAMES = {
   fountain: '噴泉', stall: '攤位', wagon: '馬車', monument: '紀念碑', stack: '貨堆',
-  tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁',
+  tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁', awning: '遮陽棚', lanterns: '燈串',
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
   bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
 };
@@ -413,6 +413,9 @@ function partsBoard() {
     props.push([kind, x, y, 0]);
     labels.push([PROP_NAMES[kind], x + 1, 50]);
   });
+  rect(L, 48, 11, 12, 1, 'B');
+  props.push(['awning', 49, 12, 0], ['awning', 54, 12, 0], ['lanterns', 64, 5, 0]);
+  labels.push(['遮陽棚', 54, 13.6], ['燈串', 66.5, 11]);
   props.push(['stall', 57, 46, 2]);
   labels.push(['攤位（轉向）', 58, 50]);
   props.push(['wagon', 64, 46, 1]);

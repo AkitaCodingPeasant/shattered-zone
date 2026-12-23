@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { LEVEL_H, WALL_STYLE, WALL_TYPE } from '../data/terrain.js';
+import { LEVEL_H, TERRAIN, WALL_STYLE, WALL_TYPE } from '../data/terrain.js';
 import { MOUNTAIN_PAD, terrainNoise as noise } from '../data/wallGeometry.js';
 import { abyssSurface, MIST_REACH } from '../data/abyssGeometry.js';
 import { patternTexture } from './waterArt.js';
@@ -9,14 +9,15 @@ import { patternTexture } from './waterArt.js';
  * 深淵的畫面：越往下越黑的階梯狀岩壁、浮在深處的兩層霧、漫到低處岸上的貼地薄霧。
  * 岩壁的明暗直接寫在頂點顏色，霧是半透明薄片，都不影響視線判定。
  */
-const DARK_FROM = 1.5, DARK_TO = 12;  // 崖頂往下幾公尺開始變暗、幾公尺全黑
+const DARK_FROM = 7, DARK_TO = 27;  // 崖頂往下幾公尺開始變暗、幾公尺全黑（先進霧，再變黑）
+const HAZE_FROM = 2, HAZE_TO = 11, HAZE = 0.6; // 岩壁幾公尺開始染上霧色、幾公尺最濃、最濃時的比例
 /** 深處的霧：depth 崖頂往下幾公尺、alpha 最濃時的不透明度、scale 霧團大小、speed 流動速度 */
 const FOG_LAYERS = [
   { depth: 12, alpha: 0.6, scale: 34, speed: 0.6 },
   { depth: 7.5, alpha: 0.42, scale: 22, speed: 1 },
 ];
 const MIST = { alpha: 0.3, scale: 24, speed: 0.7, lift: 0.32, rise: 3 }; // rise：高出最低崖頂幾層就沒有薄霧
-const COLORS = { rock: 0x8f8a86, ledge: 0x77736f, fog: 0x6a727e, mist: 0x959ca5 };
+const COLORS = { rock: 0x8f8a86, ledge: 0x77736f, haze: 0x4a525d, fog: 0x6a727e, mist: 0x959ca5 };
 
 const EDGES = [[0, -1, 1, 0, 0, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0]];
 
@@ -51,6 +52,54 @@ function fogMaterial({ alpha, scale, speed }, color, time) {
   return material;
 }
 
+/** 跨距達到幾格的木棧橋改用吊橋外觀 */
+const SUSPENSION_MIN = 14;
+const ROPE = 0x372d24, POST = 0x6c4831;
+
+/**
+ * 深淵上的長木棧橋：兩側改成垂下的主索、吊索和橋頭立柱，取代一般欄杆。
+ * add(顏色, x, y, z, 寬, 高, 深, yaw, pitch)：放一個方塊。回傳用吊橋外觀的格子，欄杆要跳過。
+ */
+export function addSuspensionBridges(map, add) {
+  const S = abyssSurface(map), done = new Set();
+  if (!S) return done;
+  const { W, H } = map, seen = new Uint8Array(W * H);
+  const isSpan = (i) => map.floor[i] === TERRAIN.dock && S.span(i);
+  for (let start = 0; start < W * H; start++) {
+    if (seen[start] || !isSpan(start)) continue;
+    const cells = [start];
+    seen[start] = 1;
+    for (let q = 0; q < cells.length; q++) for (const d of [1, -1, W, -W]) {
+      const j = cells[q] + d;
+      if (j >= 0 && j < W * H && !seen[j] && isSpan(j)) { seen[j] = 1; cells.push(j); }
+    }
+    const xs = cells.map((i) => i % W), ys = cells.map((i) => (i / W) | 0);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
+    const alongX = x1 - x0 > y1 - y0, from = alongX ? x0 : y0, to = alongX ? x1 : y1, length = to - from;
+    // 有轉彎或貼著岩壁的棧道不是吊橋
+    if (length < SUSPENSION_MIN || cells.length < (x1 - x0) * (y1 - y0) * 0.85) continue;
+    for (const i of cells) done.add(i);
+    for (const side of alongX ? [y0 + 0.12, y1 - 0.12] : [x0 + 0.12, x1 - 0.12]) {
+      const deck = (at) => {
+        const a = Math.min(to - 1, Math.max(from, Math.floor(at))), b = Math.floor(side);
+        const i = alongX ? b * W + a : a * W + b;
+        return (map.floor[i] === TERRAIN.abyss ? map.level[cells[0]] : map.level[i]) * LEVEL_H;
+      };
+      const put = (color, at, y, w, h, l, pitch = 0) => add(color, (alongX ? at : side) * CELL, y, (alongX ? side : at) * CELL, w, h, l, alongX ? Math.PI / 2 : 0, pitch);
+      const a = deck(from), b = deck(to - 1), rise = Math.min(3.2, 1.6 + length * 0.05);
+      const cable = (t) => a + (b - a) * t + 0.85 + (rise - 0.85) * (2 * t - 1) ** 2;
+      const pieces = Math.ceil(length / 1.5);
+      for (let k = 0; k < pieces; k++) {
+        const t0 = k / pieces, t1 = (k + 1) / pieces, h0 = cable(t0), h1 = cable(t1), run = length / pieces;
+        put(ROPE, from + (t0 + t1) / 2 * length, (h0 + h1) / 2, 0.11, 0.11, Math.hypot(run, h1 - h0) + 0.03, -Math.atan2(h1 - h0, run));
+        if (k) put(ROPE, from + t0 * length, (h0 + deck(from + t0 * length)) / 2, 0.05, h0 - deck(from + t0 * length), 0.05);
+      }
+      for (const [at, base] of [[from + 0.1, a], [to - 0.1, b]]) put(POST, at, base + rise / 2 + 0.1, 0.36, rise + 0.2, 0.36);
+    }
+  }
+  return done;
+}
+
 /** 深淵與霧。cliff、stone：岩壁與岩面貼圖（和高山共用）；rockUV：岩壁貼圖座標；time：流動時間 */
 export function addAbyss(scene, map, { cliff, stone, rockUV, time }) {
   const S = abyssSurface(map);
@@ -58,17 +107,18 @@ export function addAbyss(scene, map, { cliff, stone, rockUV, time }) {
   const { W, H } = map, P = MOUNTAIN_PAD;
   const buffers = () => ({ positions: [], normals: [], uvs: [], colors: [], density: [], indices: [] });
   const side = buffers(), top = buffers(), fogs = FOG_LAYERS.map(buffers), mist = buffers();
-  const tone = new THREE.Color(), rock = new THREE.Color(COLORS.rock), ledge = new THREE.Color(COLORS.ledge);
+  const tone = new THREE.Color(), rock = new THREE.Color(COLORS.rock), ledge = new THREE.Color(COLORS.ledge), haze = new THREE.Color(COLORS.haze);
   const index = (g) => { const n = g.positions.length / 3 - 4; g.indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); };
-  const quad = (g, points, normal, uvOf, base, grain, bright) => {
+  const quad = (g, points, normal, uvOf, base, grain, rim, shade = () => 1) => {
     points.forEach((p, k) => {
+      const below = rim - p[1];
       g.positions.push(...p); g.normals.push(...normal); g.uvs.push(...uvOf(p));
-      tone.copy(base).offsetHSL(0, 0, grain).multiplyScalar(bright(k));
+      tone.copy(base).offsetHSL(0, 0, grain).lerp(haze, THREE.MathUtils.smoothstep(below, HAZE_FROM, HAZE_TO) * HAZE)
+        .multiplyScalar(shade(k) * (1 - THREE.MathUtils.smoothstep(below, DARK_FROM, DARK_TO)));
       g.colors.push(tone.r, tone.g, tone.b);
     });
     index(g);
   };
-  const light = (rim, h) => (1 - THREE.MathUtils.smoothstep(rim - h, DARK_FROM, DARK_TO)) ** 1.4;
   const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 1]];
   // 格角四周的平均，相鄰格子算出來一樣，霧面才會連續
   const around = (fn, x, y) => {
@@ -81,13 +131,13 @@ export function addAbyss(scene, map, { cliff, stone, rockUV, time }) {
     if (Number.isNaN(h)) continue;
     const rim = S.rim(x, y), grain = (noise(x + 40, y + 40) - 0.5) * 0.07;
     const dark = CORNERS.map(([u, v]) => [[u - 1, v - 1], [u, v - 1], [u - 1, v], [u, v]].some(([a, b]) => !(S.at(x + a, y + b) <= h + 0.1)));
-    quad(top, CORNERS.map(([u, v]) => [(x + u) * CELL, h, (y + v) * CELL]), [0, 1, 0], (p) => [p[0] / 12, p[2] / 12], ledge, grain,
-      (k) => light(rim, h) * (dark[k] ? 0.6 : 1));
+    quad(top, CORNERS.map(([u, v]) => [(x + u) * CELL, h, (y + v) * CELL]), [0, 1, 0], (p) => [p[0] / 12, p[2] / 12], ledge, grain, rim,
+      (k) => (dark[k] ? 0.6 : 1));
     for (const [dx, dy, ua, va, ub, vb] of EDGES) {
       const low = S.at(x + dx, y + dy);
       if (!(h - low > 0.02)) continue;
       quad(side, [[ua, va, h], [ub, vb, h], [ua, va, low], [ub, vb, low]].map(([u, v, e]) => [(x + u) * CELL, e, (y + v) * CELL]),
-        [dx, 0, dy], (p) => rockUV(p[0] + p[2], p[1]), rock, grain, (k) => light(rim, k < 2 ? h : low));
+        [dx, 0, dy], (p) => rockUV(p[0] + p[2], p[1]), rock, grain, rim);
     }
     FOG_LAYERS.forEach((layer, n) => {
       for (const [u, v] of CORNERS) {

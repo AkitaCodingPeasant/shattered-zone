@@ -3,7 +3,7 @@ import { CELL } from '../config.js';
 import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel, isVoidFloor } from '../data/terrain.js';
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { abyssSurface } from '../data/abyssGeometry.js';
-import { addAbyss } from './abyssArt.js';
+import { addAbyss, addSuspensionBridges } from './abyssArt.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 import { makeWater } from './waterArt.js';
@@ -189,10 +189,11 @@ function buildGround(scene, map) {
     }
   }
   // 燈下的暖光烘在共用地面貼圖，光源數量不隨區域增加。
-  for (const p of map.props) {
-    if (p.kind !== 'lamp') continue;
-    const u = p.cx * step, v = p.cz * step;
-    const R = 3.8 * PX_PER_M;
+  const lights = map.props.flatMap((p) => (p.kind === 'lamp' ? [[p.cx, p.cz, 3.8]]
+    : p.kind === 'lanterns' ? [-1.6, 1.6].map((o) => (p.turn % 2 ? [p.cx + o, p.cz, 2.8] : [p.cx, p.cz + o, 2.8])) : []));
+  for (const [lx, lz, radius] of lights) {
+    const u = lx * step, v = lz * step;
+    const R = radius * PX_PER_M;
     const glow = ctx.createRadialGradient(u, v, 2, u, v, R);
     glow.addColorStop(0, 'rgba(255,166,74,0.45)');
     glow.addColorStop(0.45, 'rgba(238,132,56,0.22)');
@@ -648,11 +649,27 @@ const MODELS = {
     [GLOW, 'flame', [0.23, 0.32, 0.23], [-0.69, 2.37, -0.7]],
     [BOX, 'iron', [0.31, 0.11, 0.31], [-0.69, 2.59, -0.7]],
   ],
+  // 遮陽棚：貼在店面外牆，北邊是牆。棚布下垂，前緣有一塊招牌
+  awning: [
+    [BOX, 'teal', [3.7, 0.07, 1.0], [0, 2.34, -0.05], 0.42],
+    [BOX, 'ochre', [0.16, 0.08, 1.02], [-0.9, 2.35, -0.05], 0.42],
+    [BOX, 'ochre', [0.16, 0.08, 1.02], [0.9, 2.35, -0.05], 0.42],
+    [BOX, 'wood', [3.7, 0.08, 0.08], [0, 2.56, -0.48]],
+    [BOX, 'plank', [1.1, 0.42, 0.07], [0, 2.86, -0.4]],
+  ],
+  // 燈串：南北向橫跨 7 公尺寬的街道
+  lanterns: [
+    [BOX, 'dark', [0.2, 3.6, 0.2], [0, 1.8, -3.4]], [BOX, 'dark', [0.2, 3.6, 0.2], [0, 1.8, 3.4]],
+    [BOX, 'dark', [0.05, 0.05, 3.5], [0, 3.35, -1.7], 0.12], [BOX, 'dark', [0.05, 0.05, 3.5], [0, 3.35, 1.7], -0.12],
+    ...[-2.4, -1.2, 0, 1.2, 2.4].flatMap((z) => [[BOX, 'brass', [0.26, 0.06, 0.26], [0, 3.12, z]], [GLOW, 'flame', [0.22, 0.28, 0.22], [0, 2.94, z]]]),
+  ],
   bollard: [
     [POST, 'wood', [0.31, 0.91, 0.31], [0.76, 0.455, 0.56]],
     [POST, 'iron', [0.35, 0.14, 0.35], [0.76, 0.72, 0.56]],
   ],
 };
+
+const AWNING_COLORS = [PALETTE.teal, PALETTE.red, PALETTE.ochre, PALETTE.leaf];
 
 function addScenery(scene, map) {
   const parts = new Map();
@@ -675,6 +692,7 @@ function addScenery(scene, map) {
     for (const [shape, color, [w, h, d], [dx, height, dz], pitch = 0, roll = 0] of MODELS[kind]) {
       let ink = PALETTE[color];
       if (kind === 'stall' && color === 'teal' && turn !== 0) ink = PALETTE.red;
+      if (kind === 'awning' && color === 'teal') ink = AWNING_COLORS[Math.floor(noise(Math.floor(cx) * 3, Math.floor(cz) + 11) * 0.999 * AWNING_COLORS.length)];
       add(shape, ink, cx * CELL + dx * cos + dz * sin, ground + height,
         cz * CELL + dz * cos - dx * sin, w, h, d, yaw, pitch, roll);
     }
@@ -682,11 +700,12 @@ function addScenery(scene, map) {
 
   for (const [kind, items] of textured) addTexturedProps(scene, kind, items);
 
+  const suspended = addSuspensionBridges(map, (color, x, y, z, w, h, d, yaw, pitch) => add(BOX, color, x, y, z, w, h, d, yaw, pitch));
   // 橋：臨水的邊加欄杆，每格一根柱子
   for (let y = 0; y < map.H; y++) {
     for (let x = 0; x < map.W; x++) {
       const i = y * map.W + x;
-      if (!map.bridge[i]) continue;
+      if (!map.bridge[i] || suspended.has(i)) continue;
       const timber = map.floor[i] === TERRAIN.dock;
       const color = timber ? PALETTE.dark : PALETTE.stoneLight;
       const g = cellHeight(map, x, y);
