@@ -13,9 +13,10 @@ const VELOCITY_LAG = 0.1; // 估計目標速度的平滑時間
 const _aim = new THREE.Vector3();
 
 function playEnergyShot(vol) {
-  playTone(620, 0.12, vol * 0.5, 'sawtooth');
-  playTone(180, 0.16, vol * 0.7, 'triangle');
-  playNoise({ vol: vol * 0.5, from: 2600, to: 500, dur: 0.12 });
+  // 每秒 12 發，尾音要短，連射才不會糊成一片
+  playTone(130, 0.07, vol * 0.4, 'sawtooth');
+  playTone(72, 0.1, vol * 0.9, 'triangle');
+  playNoise({ vol: vol * 0.5, from: 700, to: 120, dur: 0.08, type: 'lowpass' });
 }
 
 /**
@@ -91,7 +92,7 @@ export class Warden extends Enemy {
     if ((a.humT -= dt) <= 0) {
       a.humT += HUM_GAP;
       const k = a.t / WARDEN_CHARGE.time;
-      this.raid.enemySound(this, 'charge', this.pos, (vol) => playTone(160 + 620 * k * k, HUM_GAP * 1.6, vol * (0.5 + 0.5 * k), 'sawtooth'));
+      this.raid.enemySound(this, 'charge', this.pos, (vol) => playTone(70 + 200 * k * k, HUM_GAP * 1.6, vol * (0.5 + 0.5 * k), 'sawtooth'));
     }
     a.t += dt;
     if (a.t >= WARDEN_CHARGE.time) {

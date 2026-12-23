@@ -18,8 +18,8 @@ export const WARDEN_PROFILE = {
 export const WARDEN_CHARGE = { time: 0.9, range: 25, turn: 6 };
 
 export const WARDEN_FIRE = {
-  rate: 4, turn: [Math.PI / 4, Math.PI * 2 / 3], ramp: 3,
+  rate: 12, turn: [Math.PI / 4, Math.PI * 2 / 3], ramp: 3,
   suppress: [0.5, 2], advance: 1.5, keep: 6, spread: 0.01,
 };
 
-export const WARDEN_SHOT = { damage: 30, speed: 60, range: 45, maxLead: 9 };
+export const WARDEN_SHOT = { damage: 10, speed: 60, range: 45, maxLead: 9 };

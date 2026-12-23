@@ -82,7 +82,7 @@ const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon,
 const PROJ = {
   arrow: { geo: new THREE.BoxGeometry(0.035, 0.035, 0.8), mat: new THREE.MeshBasicMaterial({ color: 0xd8b878 }) },
   bolt:  { geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), mat: new THREE.MeshBasicMaterial({ color: 0xb0b0b0 }) },
-  energy: { geo: new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1, 3.2), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
+  energy: { geo: new THREE.BoxGeometry(0.1, 0.1, 1.1), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
