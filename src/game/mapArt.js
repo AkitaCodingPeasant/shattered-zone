@@ -4,6 +4,7 @@ import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/t
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
+import { makeWater } from './waterArt.js';
 
 const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
@@ -391,25 +392,11 @@ function addRiver(scene, map) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const time = { value: 0 };
-  const material = new THREE.MeshStandardMaterial({ color: 0x456d85, roughness: 0.78 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.riverTime = time;
-    shader.vertexShader = 'varying vec2 riverPosition;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      riverPosition = position.xz;
-    `);
-    shader.fragmentShader = 'varying vec2 riverPosition; uniform float riverTime;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
-      #include <color_fragment>
-      vec2 flow = riverPosition - vec2(0.0, riverTime * 0.70);
-      float bend = sin(flow.x * 0.64 + flow.y * 0.53);
-      float bands = sin(flow.y * 2.9 + bend * 1.35);
-      float breakUp = sin(flow.x * 1.60 - flow.y * 0.88);
-      float glint = smoothstep(0.71, 0.98, bands) * smoothstep(-0.25, 0.72, breakUp);
-      diffuseColor.rgb *= 0.92 + 0.11 * bend;
-      diffuseColor.rgb += vec3(0.041, 0.072, 0.090) * glint;
-    `);
-  };
+  // 地圖外：海圖是海；其他地圖沿用邊緣那一格，河流流出地圖的地方才不會有岸
+  const { material, time } = makeWater(map, (x, y) => {
+    const cx = Math.min(map.W - 1, Math.max(0, x)), cy = Math.min(map.H - 1, Math.max(0, y));
+    return (sea && (cx !== x || cy !== y)) || isWater(map, cy * map.W + cx);
+  });
   const water = new THREE.Mesh(geometry, material);
   water.name = 'river';
   water.receiveShadow = true;
