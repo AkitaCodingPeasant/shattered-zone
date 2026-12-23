@@ -48,7 +48,7 @@ function shoreTexture(map, isWater) {
 
 let pattern = null;
 /** 可以無縫重複的水光圖樣：R = 格胞邊界的亮線，G = 平滑的起伏 */
-function patternTexture() {
+export function patternTexture() {
   if (pattern) return pattern;
   const N = PATTERN_PX, C = PATTERN_CELLS;
   const hash = (x, y, k) => {

@@ -4,7 +4,7 @@
  */
 import { mapSite } from '../data/bossSites.js';
 import { S, inb, gridOf, setCell, original, touchObjects, cloneObjs, OBJ, OBJECT_KEYS, footprintSize } from './state.js';
-import { WALL_CHARS, FLOOR_CHARS, MAX_HEIGHT_LEVEL, heightLevel, heightChar, readHeightSetting } from '../data/terrain.js';
+import { WALL_CHARS, FLOOR_CHARS, VOID_CHARS, MAX_HEIGHT_LEVEL, heightLevel, heightChar, readHeightSetting } from '../data/terrain.js';
 
 // ---------- 高度操作筆刷（高度圖調色盤裡 @ 開頭的） ----------
 export const HEIGHT_OPS = {
@@ -87,7 +87,7 @@ export function applyBrush(cells, stroke) {
   for (const [x, y] of cells) setCell(x, y, layer, b);
 }
 
-const solidFloor = (x, y) => !!WALL_CHARS[S.L[y][x]] || S.L[y][x] === '~';
+const solidFloor = (x, y) => !!WALL_CHARS[S.L[y][x]] || VOID_CHARS.includes(S.L[y][x]);
 function applyHeightOp(op, cells, stroke) {
   const fresh = [];
   for (const [x, y] of cells) {

@@ -1,7 +1,8 @@
 import { TERRAIN } from '../data/map.js';
+import { isVoidFloor } from '../data/terrain.js';
 
 /** 地面顏色（依 floor 種類） */
-export const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495a68', '#685240', '#2f5465', '#4c4846', '#424538', '#4a453f', '#6e6350'];
+export const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495a68', '#685240', '#2f5465', '#4c4846', '#424538', '#4a453f', '#6e6350', '#0b0e13'];
 
 /**
  * 畫整張地圖的俯視圖（小地圖底圖、出發前的地圖預覽共用）：地形、牆、高度明暗、崖邊、地區名稱。
@@ -24,7 +25,7 @@ export function drawMapBase(map, s = 2, { fontSize = 12 } = {}) {
     if (wall === 1 && map.wallStyle[i] === 8) c.fillStyle = '#26331f'; // 密林
     c.fillRect(x * s, z * s, s, s);
     // 高度：越高越亮；斜坡畫成淺色，崖邊畫深色線
-    if (!wall && floor !== TERRAIN.water) {
+    if (!wall && !isVoidFloor(floor)) {
       c.fillStyle = `rgba(255,236,200,${Math.min(0.28, map.top[i] * 0.07)})`;
       c.fillRect(x * s, z * s, s, s);
       if (map.ramp[i] || map.slope[i]) { c.fillStyle = 'rgba(255,240,200,0.45)'; c.fillRect(x * s, z * s, s, s); }

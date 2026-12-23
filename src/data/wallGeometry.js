@@ -1,5 +1,6 @@
 import { WALL_H } from '../config.js';
-import { LEVEL_H, WALL_STYLE } from './terrain.js';
+import { LEVEL_H, TERRAIN, WALL_STYLE } from './terrain.js';
+import { abyssSurface } from './abyssGeometry.js';
 
 // 牆身和壓頂的尺寸由場景與遮擋共用，單位為公尺。
 export const WALL_CAP_HEIGHT = 0.14;
@@ -16,7 +17,7 @@ export function wallBodyHeight(style, x, z) {
   return style === WALL_STYLE.ruin ? 1.37 + terrainNoise(x + 27, z) * 0.96 : WALL_HEIGHTS[style];
 }
 
-function smoothNoise(x, z, size) {
+export function smoothNoise(x, z, size) {
   const fx = x / size, fz = z / size, x0 = Math.floor(fx), z0 = Math.floor(fz);
   const u = fx - x0, v = fz - z0;
   const sx = u * u * (3 - 2 * u), sz = v * v * (3 - 2 * v);
@@ -58,7 +59,10 @@ export function mountainSurface(map) {
       queue.push(j);
     }
   }
-  const footLevel = (k) => map.top[(((foot[k] / GW) | 0) - P) * W + foot[k] % GW - P];
+  // 山腳旁是深淵時，底座取深淵的崖頂
+  const abyss = abyssSurface(map);
+  const groundLevel = (x, y) => (map.floor[y * W + x] === TERRAIN.abyss ? abyss.bank(x, y) / LEVEL_H : map.top[y * W + x]);
+  const footLevel = (k) => groundLevel(foot[k] % GW - P, ((foot[k] / GW) | 0) - P);
   // 底座在不同高度的山腳之間漸變，不會在山裡裂出一道崖
   let base = new Float32Array(N);
   for (let k = 0; k < N; k++) if (inside[k] && foot[k] >= 0) base[k] = footLevel(k);
@@ -83,7 +87,7 @@ export function mountainSurface(map) {
     let level = footLevel(k);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = k % GW - P + dx, y = ((k / GW) | 0) - P + dy;
-      if (x >= 0 && y >= 0 && x < W && y < H && !inside[k + dy * GW + dx]) level = Math.max(level, map.top[y * W + x]);
+      if (x >= 0 && y >= 0 && x < W && y < H && !inside[k + dy * GW + dx]) level = Math.max(level, groundLevel(x, y));
     }
     return Math.ceil((level + FOOT_LEVELS) / TIER_LEVELS) * TIER_LEVELS;
   };

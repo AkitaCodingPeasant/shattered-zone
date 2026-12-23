@@ -1,15 +1,18 @@
 ﻿import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/terrain.js';
+import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel, isVoidFloor } from '../data/terrain.js';
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
+import { abyssSurface } from '../data/abyssGeometry.js';
+import { addAbyss } from './abyssArt.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 import { makeWater } from './waterArt.js';
 
-const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
+const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c', '#3a3835'];
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
 const WATER_DROP = 0.6;    // 水面比岸低多少
+const DECK_DEPTH = 0.45;   // 深淵上的橋面厚度
 const PALETTE = {
   wood: 0x694d39, dark: 0x453833, plank: 0x957255, stone: 0x8c8580,
   stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367,
@@ -82,6 +85,8 @@ export function cellHeight(map, x, y) {
 /** 高山格整格由 addMountains 畫，地面與崖壁都跳過 */
 function isMountain(map, i) { return map.wallType[i] > 0 && map.wallStyle[i] === WALL_STYLE.mountain; }
 function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
+/** 深淵格整格由 addAbyss 畫 */
+function isAbyss(map, i) { return map.floor[i] === TERRAIN.abyss; }
 
 const PX_PER_M = 10; // 地面貼圖每公尺幾個像素
 const SUN_DIR = [0.83, -0.55]; // 太陽在水平面上的方向（跟遊戲的平行光一致：東北方）
@@ -100,7 +105,7 @@ function buildGround(scene, map) {
       const u = x * step, v = y * step;
       ctx.fillStyle = GROUND[tile];
       ctx.fillRect(u, v, step, step);
-      if (tile === TERRAIN.water) continue;
+      if (isVoidFloor(tile)) continue;
       const wood = tile === TERRAIN.timber || tile === TERRAIN.dock;
       const paved = tile === TERRAIN.street || tile === TERRAIN.plaza || tile === TERRAIN.armory
         || tile === TERRAIN.brick || tile === TERRAIN.ruin;
@@ -168,6 +173,7 @@ function buildGround(scene, map) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const j = ny * W + nx;
+        if (isAbyss(map, i) || isAbyss(map, j)) continue;
         if (map.wallType[j] || r || map.ramp[j] || map.slope[i] || map.slope[j]) continue;
         const diff = map.top[i] - (isWater(map, j) ? map.level[j] - 1 : map.top[j]);
         if (Math.abs(diff) < 0.5) continue;
@@ -201,7 +207,7 @@ function buildGround(scene, map) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (isWater(map, i) || isMountain(map, i)) continue;
+      if (isWater(map, i) || isAbyss(map, i) || isMountain(map, i)) continue;
       const P = (u, v, h) => [(x + u) * CELL, h, (y + v) * CELL];
       if (map.slope[i]) {
         // 斜坡：切成 2×2 小塊，貼近四角內插的曲面
@@ -305,6 +311,7 @@ function buildCliffs(scene, map) {
   // 天然地面的崖面用岩石紋理，街道、磚地等人工地面用磚牆
   const buffers = () => ({ positions: [], normals: [], uvs: [], colors: [], indices: [] });
   const built = buffers(), natural = buffers();
+  const abyss = abyssSurface(map);
   const tint = new THREE.Color();
   // 邊：[鄰格偏移, 本格邊上位置 s → (u, v), 鄰格對應位置, 法線]
   const EDGES = [
@@ -316,7 +323,7 @@ function buildCliffs(scene, map) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (isWater(map, i) || isMountain(map, i)) continue;
+      if (isWater(map, i) || isAbyss(map, i) || isMountain(map, i)) continue;
       const tile = map.floor[i], rocky = NATURAL_FLOORS.has(tile);
       const { positions, normals, uvs, colors, indices } = rocky ? natural : built;
       const hex = tile === TERRAIN.dock || tile === TERRAIN.timber ? 0x7b5d45
@@ -343,6 +350,8 @@ function buildCliffs(scene, map) {
             ta = surfaceH(map, i, ...mineAt(s0)); tb = surfaceH(map, i, ...mineAt(s1));
             ba = Math.min(ta, surfaceH(map, j, ...otherAt(s0))); bb = Math.min(tb, surfaceH(map, j, ...otherAt(s1)));
           }
+          if (abyss?.span(i)) { ba = Math.max(ba, ta - DECK_DEPTH); bb = Math.max(bb, tb - DECK_DEPTH); }
+          else if (abyss && !Number.isNaN(abyss.at(nx, ny))) ba = bb = Math.min(ta, tb, abyss.at(nx, ny));
           if (ta - ba < 0.02 && tb - bb < 0.02) continue;
           const [ua, va] = mineAt(s0), [ub, vb] = mineAt(s1);
           const n = positions.length / 3;
@@ -470,8 +479,8 @@ function rockTexture() {
   return canvasTexture(canvas);
 }
 /** 高山：階梯狀岩層，岩壁和天然斷崖同一種材質，高處積雪；地圖外也延伸出去 */
-function addMountains(scene, map) {
-  const { W, H } = map, surface = mountainSurface(map);
+function addMountains(scene, map, cliff, stone) {
+  const { W, H } = map, surface = mountainSurface(map), abyss = abyssSurface(map);
   const side = { positions: [], normals: [], uvs: [], colors: [], indices: [] }, top = { positions: [], normals: [], uvs: [], colors: [], indices: [] };
   const quad = (g, points, normal, uvOf, colorOf) => {
     const n = g.positions.length / 3;
@@ -497,6 +506,7 @@ function addMountains(scene, map) {
       const nx = x + dx, ny = y + dy;
       let low = surface.at(nx, ny);
       // 旁邊不是高山：往下畫到地面以下，河岸和梯子旁也不會露縫
+      if (Number.isNaN(low) && abyss) low = abyss.at(nx, ny);
       if (Number.isNaN(low)) low = (nx >= 0 && ny >= 0 && nx < W && ny < H ? map.level[ny * W + nx] * LEVEL_H : 0) - RIVER_DEPTH;
       if (h - low < 0.02) continue;
       quad(side, [[ua, va, h], [ub, vb, h], [ua, va, low], [ub, vb, low]].map(([u, v, e]) => [(x + u) * CELL, e, (y + v) * CELL]),
@@ -504,7 +514,6 @@ function addMountains(scene, map) {
     }
   });
   if (!top.indices.length) return;
-  const cliff = cliffTexture(), stone = rockTexture();
   for (const [name, g, tex] of [['mountains', side, cliff], ['mountainTops', top, stone]]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const geometry = new THREE.BufferGeometry();
@@ -683,7 +692,7 @@ function addScenery(scene, map) {
       const g = cellHeight(map, x, y);
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
         const j = (y + dy) * map.W + x + dx;
-        if (map.floor[j] !== TERRAIN.water) continue;
+        if (!isVoidFloor(map.floor[j])) continue;
         const ex = (x + 0.5 + dx * 0.45) * CELL, ez = (y + 0.5 + dy * 0.45) * CELL;
         const along = dy ? [CELL, 0.18] : [0.18, CELL];
         add(BOX, color, ex, g + (timber ? 0.82 : 0.55), ez, along[0], 0.18, along[1]);
@@ -786,13 +795,15 @@ export function buildMapArt(scene, map) {
   buildCliffs(all, map);
   const riverTime = addRiver(all, map);
   addWalls(all, map);
-  addMountains(all, map);
+  const cliff = cliffTexture(), stone = rockTexture();
+  addMountains(all, map, cliff, stone);
+  addAbyss(all, map, { cliff, stone, rockUV, time: riverTime });
   addForest(all, map);
   addCover(all, map, (x, y) => cellHeight(map, x, y));
   addScenery(all, map);
   for (const obj of [...all.children]) {
     if (obj.isInstancedMesh && obj.count > 64) scene.add(chunkInstanced(obj));
-    else if (obj.isMesh && ['ground', 'cliffs', 'rockCliffs', 'mountains', 'mountainTops'].includes(obj.name)) scene.add(chunkMesh(obj));
+    else if (obj.isMesh && ['ground', 'cliffs', 'rockCliffs', 'mountains', 'mountainTops', 'abyss'].includes(obj.name)) scene.add(chunkMesh(obj));
     else scene.add(obj);
   }
   return riverTime;

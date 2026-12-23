@@ -5,6 +5,7 @@
  * 配置圖（layout）字元
  *   地面：.  泥土   :  街道   ;  廣場   ,  草地   _  木地板   a  軍械庫地板
  *         d  碼頭   b  磚地   r  廢墟   %  岩地   s  沙灘   ~  河水／海（不可走）
+ *         V  深淵（不可走，子彈飛得過去；崖頂與深度自動計算，不必管高度圖）
  *         =  石橋（街道）   h  木棧橋（碼頭）
  *   牆：  #  地圖外牆   W  城牆   B  石造建築   T  木造建築   A  軍械庫   R  廢墟牆
  *   邊界：M  高山（翻不過去，越往裡面越高）   *  密林
@@ -56,13 +57,16 @@ export function surfaceSightLift(footY, surfaceY) {
 }
 
 export const TERRAIN = Object.freeze({
-  earth: 0, street: 1, plaza: 2, garden: 3, timber: 4, armory: 5, dock: 6, water: 7, brick: 8, ruin: 9, rock: 10, sand: 11,
+  earth: 0, street: 1, plaza: 2, garden: 3, timber: 4, armory: 5, dock: 6, water: 7, brick: 8, ruin: 9, rock: 10, sand: 11, abyss: 12,
 });
 
 export const FLOOR_CHARS = {
   '.': 'earth', ':': 'street', ';': 'plaza', ',': 'garden', _: 'timber', a: 'armory',
-  d: 'dock', '~': 'water', b: 'brick', r: 'ruin', '%': 'rock', '=': 'street', h: 'dock', s: 'sand',
+  d: 'dock', '~': 'water', b: 'brick', r: 'ruin', '%': 'rock', '=': 'street', h: 'dock', s: 'sand', V: 'abyss',
 };
+/** 不能站的地面（字元與種類） */
+export const VOID_CHARS = '~V';
+export const isVoidFloor = (floor) => floor === TERRAIN.water || floor === TERRAIN.abyss;
 // type：1 外牆／城牆、2 建築、3 矮掩體、4 窗戶（3、4 是掩體）
 export const WALL_TYPE = { outer: 1, building: 2, cover: 3, window: 4 };
 export const WALL_CHARS = {
@@ -127,7 +131,7 @@ export function parseTerrain(layoutText, heightText) {
         const f = FLOOR_CHARS[ch];
         if (!f) errors.push(`未知的配置字元 '${ch}' (${x}, ${y})`);
         floor[i] = TERRAIN[f ?? 'earth'];
-        if (floor[i] === TERRAIN.water) solid[i] = 1;
+        if (isVoidFloor(floor[i])) solid[i] = 1;
         if (ch === '=' || ch === 'h') bridge[i] = 1;
       }
       const hc = Hm[y][x] ?? '0';
@@ -136,6 +140,8 @@ export function parseTerrain(layoutText, heightText) {
       else if (hc in STAIR_DIRS) { ramp[i] = 1; rampDir[i] = STAIR_DIRS[hc]; }
       else if (hc === '/') slope[i] = 1;
       else errors.push(`未知的高度字元 '${hc}' (${x}, ${y})`);
+      // 深淵一律當成最低處，才不會擋住視線和子彈
+      if (floor[i] === TERRAIN.abyss) level[i] = ramp[i] = slope[i] = 0;
     }
   }
 
@@ -144,7 +150,7 @@ export function parseTerrain(layoutText, heightText) {
     if (wallType[i] !== WALL_TYPE.cover) continue;
     for (const [dx, dy] of EDGE_VEC) {
       const j = i + dy * W + dx;
-      if (j >= 0 && j < N && !wallType[j] && floor[j] !== TERRAIN.water) { floor[i] = floor[j]; break; }
+      if (j >= 0 && j < N && !wallType[j] && !isVoidFloor(floor[j])) { floor[i] = floor[j]; break; }
     }
   }
   // 窗戶：外觀跟著相鄰的建築牆

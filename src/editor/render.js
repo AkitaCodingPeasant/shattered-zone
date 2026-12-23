@@ -2,7 +2,7 @@
  * 地圖編輯器的繪製。整張地圖先畫成「每格 1 像素」的底圖（內容改變才重畫），
  * 畫面上放大貼上，再疊格線、高度交界、物件、選取框等。小地圖也用同一張底圖。
  */
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, GAP_LEVELS, SIGHT_LEVELS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, VOID_CHARS, GAP_LEVELS, SIGHT_LEVELS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
 import { footprintCells } from '../data/footprints.js';
 import { siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
@@ -10,10 +10,10 @@ import { S, OBJ } from './state.js';
 import { floatOrigin, normRect } from './tools.js';
 
 // ---------- 顏色與名稱 ----------
-const FLOOR_COLORS = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
+const FLOOR_COLORS = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c', '#12161d'];
 export const FLOOR_NAMES = {
   '.': '泥土', ':': '街道', ';': '廣場', ',': '草地', _: '木地板', a: '軍械庫地板', d: '碼頭', b: '磚地',
-  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘',
+  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘', V: '深淵',
 };
 export const WALL_NAMES = { '#': '外牆', W: '城牆', B: '石造建築', T: '木造建築', A: '軍械庫', R: '廢墟牆', c: '矮掩體', w: '窗戶', M: '高山', '*': '密林' };
 const WALL_COLORS = ['#666d76', '#8d8a84', '#aaa39b', '#af9a80', '#8c9bab', '#928e7f', '#b6aa97', '#5e564c', '#2f4a2c'];
@@ -71,7 +71,7 @@ export function rebuildBase() {
       if (WALL_CHARS[l]) { r *= 0.55; g *= 0.55; b *= 0.55; }
     } else {
       [r, g, b] = rgb(layoutColor(l));
-      if (view.shade && !WALL_CHARS[l]) {
+      if (view.shade && !WALL_CHARS[l] && l !== 'V') {
         const level = heightLevel(h);
         const a = Math.min(0.3, (level < 0 ? 3 : level) * 0.035);
         r += (255 - r) * a; g += (236 - g) * a; b += (200 - b) * a;
@@ -172,7 +172,7 @@ export function rebuildEdges() {
   const { W, H, L, Hm } = S;
   const runs = [[], [], []];
   const lv = (x, y) => heightLevel(Hm[y][x]);
-  const solid = (x, y) => !!WALL_CHARS[L[y][x]] || L[y][x] === '~';
+  const solid = (x, y) => !!WALL_CHARS[L[y][x]] || VOID_CHARS.includes(L[y][x]);
   const kind = (ax, ay, bx, by) => {
     const a = lv(ax, ay), b = lv(bx, by);
     if (a < 0 || b < 0 || a === b) return -1;

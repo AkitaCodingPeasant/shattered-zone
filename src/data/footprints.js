@@ -1,5 +1,5 @@
 // 物件佔地範圍（道具、箱子）。遊戲與地圖編輯器共用，不依賴 Three.js。
-import { TERRAIN } from './terrain.js';
+import { isVoidFloor } from './terrain.js';
 
 /**
  * 物件佔地（轉向 0 時，北方在上）。每個字串是一列（由北往南），每個字元一格：
@@ -72,7 +72,7 @@ export function placeObjects(t, PROPS, CRATES) {
       if (cx < 0 || cy < 0 || cx >= W || cy >= H) { t.errors.push(`${label} 超出地圖 (${x}, ${y})`); continue; }
       if (ch === '.') continue;
       const i = cy * W + cx;
-      if (t.wallType[i] || t.floor[i] === TERRAIN.water) t.errors.push(`${label} 壓到牆或水 (${cx}, ${cy})`);
+      if (t.wallType[i] || isVoidFloor(t.floor[i])) t.errors.push(`${label} 壓到牆、水或深淵 (${cx}, ${cy})`);
       else if (t.ramp[i]) t.errors.push(`${label} 壓到階梯 (${cx}, ${cy})`);
       else if (t.slope && t.slope[i]) t.errors.push(`${label} 壓到斜坡 (${cx}, ${cy})`);
       else if (taken[i]) t.errors.push(`${label} 和其他物件重疊 (${cx}, ${cy})`);

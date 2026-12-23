@@ -87,7 +87,7 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
-    const useTestKit = ['bridge-test', 'windpass'].includes(TEST?.map);
+    const useTestKit = ['bridge-test', 'abyss-test', 'windpass'].includes(TEST?.map);
     const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
       : useTestKit ? mapTestLoadout() : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
 import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
-import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
+import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, isVoidFloor, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
+import { abyssSurface } from '../data/abyssGeometry.js';
 import { mountainSurface, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 
 const DIRS = [
@@ -386,7 +387,7 @@ export class World {
     for (let s = reach; s > 0; s -= STEP) {
       const x = ox + dx * s, z = oz + dz * s;
       const c = this.cellIndex(x, z);
-      if (c >= 0 && this.map.floor[c] !== TERRAIN.water
+      if (c >= 0 && !isVoidFloor(this.map.floor[c])
         && !this._circleHits(x, z, r, (i) => this.solid[i] === 1)) return { x, z };
     }
     return { x: ox, z: oz };
@@ -438,7 +439,7 @@ export class World {
   canRaiseCover(cx, cz) {
     if (!this.inBounds(cx, cz)) return false;
     const i = cz * this.W + cx, m = this.map;
-    return !m.solid[i] && !m.ramp[i] && !m.slope[i] && m.floor[i] !== TERRAIN.water;
+    return !m.solid[i] && !m.ramp[i] && !m.slope[i] && !isVoidFloor(m.floor[i]);
   }
 
   /** 跳躍途中擋得住的格子：實心而且不是矮的（矮掩體、矮物件可以越過；窗戶不行） */
@@ -632,7 +633,14 @@ export class World {
    */
   aimRay(ray, out, lift = 1, fallbackY = 1) {
     const o = ray.origin, d = ray.direction;
-    const below = (t) => o.y + d.y * t - (this.walkHeightAt(o.x + d.x * t, o.z + d.z * t, fallbackY - lift) + lift);
+    const feet = fallbackY - lift, abyss = abyssSurface(this.map);
+    // 游標指著深淵時落在崖頂的高度（不超過腳下），不會沿視線一路落到深處而偏掉
+    const floorAt = (x, z) => {
+      const c = abyss ? this.cellIndex(x, z) : -1;
+      if (c >= 0 && this.map.floor[c] === TERRAIN.abyss && !this.deckAt(x, z, feet)) return Math.min(feet, abyss.bank(c % this.W, (c / this.W) | 0));
+      return this.walkHeightAt(x, z, feet);
+    };
+    const below = (t) => o.y + d.y * t - (floorAt(o.x + d.x * t, o.z + d.z * t) + lift);
     const STEP = 0.4;
     let prev = 0;
     for (let t = STEP; t < 120; t += STEP) {

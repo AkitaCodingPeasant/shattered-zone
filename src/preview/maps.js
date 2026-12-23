@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
-import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, TERRAIN, WALL_TYPE } from '../data/terrain.js';
+import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, footprintCells } from '../data/footprints.js';
 import * as initialMapData from '../data/map.js';
 import { QUESTS, objNeed } from '../data/quests.js';
@@ -23,9 +23,9 @@ const $ = (id) => document.getElementById(id);
 
 const FLOOR_NAMES = {
   '.': '泥土', ':': '街道', ';': '廣場', ',': '草地', _: '木地板', a: '軍械庫地板', d: '碼頭', b: '磚地',
-  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘',
+  r: '廢墟', '%': '岩地', '~': '河水／海', '=': '石橋', h: '木棧橋', s: '沙灘', V: '深淵',
 };
-const TERRAIN_NAMES = ['泥土', '街道', '廣場', '草地', '木地板', '軍械庫地板', '碼頭', '河水', '磚地', '廢墟', '岩地', '沙灘'];
+const TERRAIN_NAMES = ['泥土', '街道', '廣場', '草地', '木地板', '軍械庫地板', '碼頭', '河水', '磚地', '廢墟', '岩地', '沙灘', '深淵'];
 const WALL_STYLE_NAMES = ['外牆', '城牆', '石造建築', '木造建築', '軍械庫', '廢墟牆', '矮掩體', '高山', '密林'];
 const STAIR_GLYPH = ['↑', '↓', '←', '→'];
 const PROP_NAMES = {
@@ -335,7 +335,7 @@ $('errors').addEventListener('click', (e) => {
 
 // ---------- 零件展示板 ----------
 function partsBoard() {
-  const W = 72, H = 66;
+  const W = 72, H = 88;
   const L = Array.from({ length: H }, () => Array(W).fill(':'));
   const Hm = Array.from({ length: H }, () => Array(W).fill('0'));
   const rect = (g, x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
@@ -430,6 +430,15 @@ function partsBoard() {
   rect(Hm, 44, 52, 16, 6, '/');
   rect(Hm, 48, 54, 8, 2, '2');
   labels.push(['斜坡 /（小丘）', 52, 58.4]);
+  // 深淵：北岸高、南岸低，兩種橋和一座岩台
+  rect(L, 1, 67, 70, 20, '%');
+  rect(Hm, 1, 67, 70, 5, '6');
+  rect(Hm, 1, 72, 70, 15, '2');
+  for (let x = 1; x < 71; x++) for (let y = 72 + Math.round(Math.sin(x / 5)); y < 82 + Math.round(Math.sin(x / 4) + Math.sin(x / 9)); y++) L[y][x] = 'V';
+  rect(L, 24, 71, 4, 12, 'h'); rect(Hm, 24, 71, 4, 12, '6');
+  rect(L, 48, 75, 7, 4, '%');
+  rect(L, 50, 78, 3, 6, '='); rect(Hm, 50, 78, 3, 6, '2');
+  labels.push(['深淵 V', 12, 85.5], ['木棧橋 h', 26, 85.5], ['石橋 = 與岩台', 51.5, 85.5]);
   const extracts = [{ x: 30, y: 54 }];
   labels.push(['撤離點', 30.5, 57.6]);
   figs.push([36.5, 54.5]);
@@ -546,7 +555,7 @@ function describeCell(p) {
   if (map.ramp[i]) parts.push(`階梯 ${STAIR_GLYPH[map.rampDir[i]]} ${+map.level[i].toFixed(2)}→${+map.top[i].toFixed(2)} 層`);
   else if (map.slope[i]) parts.push(`斜坡 ${+map.level[i].toFixed(1)}～${+map.top[i].toFixed(1)} 層`);
   else parts.push(`第 ${map.level[i]} 層`);
-  if (map.solid[i] && !map.wallType[i] && map.floor[i] !== TERRAIN.water) parts.push(map.opaque[i] ? '物件（擋視線）' : map.shotBlock?.[i] ? '物件（擋子彈、不擋視線）' : '物件（掩體）');
+  if (map.solid[i] && !map.wallType[i] && !isVoidFloor(map.floor[i])) parts.push(map.opaque[i] ? '物件（擋視線）' : map.shotBlock?.[i] ? '物件（擋子彈、不擋視線）' : '物件（掩體）');
   if (ui.mode === 'full' && map.districts.length) {
     let best = null, bd = Infinity;
     for (const d of map.districts) { const dd = (d.x - x) ** 2 + (d.y - y) ** 2; if (dd < bd) { bd = dd; best = d; } }
