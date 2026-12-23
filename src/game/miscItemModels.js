@@ -196,8 +196,10 @@ const BUILDERS = {
   // 繃帶：一捲亞麻布，尾端拉出一段，邊緣有紅線
   bandage: (g, M) => {
     add(g, cyl(0.3, 0.36, 0.3, 32), M.linen, [], [HALF]);
-    for (const r of [0.07, 0.14, 0.21, 0.27]) add(g, ring(r, 0.011), M.linenShade, [0, 0, 0.18]);
-    add(g, cyl(0.04, 0.02), M.hole, [0, 0, 0.18], [HALF]);
+    for (const z of [-0.18, 0.18]) {
+      for (const r of [0.07, 0.14, 0.21, 0.27]) add(g, ring(r, 0.011), M.linenShade, [0, 0, z]);
+      add(g, cyl(0.04, 0.02), M.hole, [0, 0, z], [HALF]);
+    }
     add(g, rbox(0.5, 0.04, 0.36, 0.015), M.linen, [0.26, -0.285, 0], [0, 0, -0.03]);
     for (const z of [-0.13, 0.13]) add(g, new THREE.BoxGeometry(0.5, 0.01, 0.025), M.red, [0.26, -0.262, z], [0, 0, -0.03]);
   },

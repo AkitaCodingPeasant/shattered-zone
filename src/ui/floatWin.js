@@ -1,8 +1,10 @@
+import { ItemViewer } from './itemViewer.js';
+
 /**
  * 浮動視窗（物品詳情）：最多同時開 max 個，可以拖標題列移動，最後互動的在最上層；
  * 開到上限再開新的，會關掉最久沒互動的那個。
  *
- * 視窗內容由呼叫端畫（win.el.innerHTML）；這裡只管開關、位置、前後順序。
+ * 視窗內容由呼叫端產生 HTML，用 setContent() 放進去；這裡只管開關、位置、前後順序。
  * 標題列是內容裡的 .mp-head：拖曳移動，右鍵或連點兩下關閉。
  * win：{ id, item, el, t 最後互動時間, ...呼叫端自己的欄位 }
  */
@@ -70,8 +72,23 @@ export class FloatWins {
     return win;
   }
 
+  /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個 */
+  setContent(win, html) {
+    win.el.innerHTML = html;
+    const img = win.el.querySelector('img.dt-icon');
+    if (!img) return;
+    if (win.viewer?.id !== win.item.id) {
+      win.viewer?.dispose();
+      win.viewer = new ItemViewer(win.item.id);
+    }
+    if (!win.viewer.el) return;
+    img.replaceWith(win.viewer.el);
+    win.viewer.refresh();
+  }
+
   close(win) {
     if (!win) return;
+    win.viewer?.dispose();
     win.el.remove();
     this.wins = this.wins.filter((w) => w !== win);
   }

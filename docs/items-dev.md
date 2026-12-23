@@ -20,7 +20,7 @@
 - `makeItem()` 建立物品實例。武器持久化欄位包括 `id`、`qty`、`mag`、`mods`、`ammo`。戰鬥數值用 `effectiveDef(item)` 合併配件，再用 `shotDef()` 套上彈藥。兩者都有快取。
 - 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
 - 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
-- `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
+- `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
 
 ## 存檔、死亡掉落與任務
 

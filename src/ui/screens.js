@@ -700,11 +700,11 @@ export class StashScreen {
             for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
           }
         }
-        win.el.innerHTML = modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` });
+        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
       } else {
         const inner = packOf(it) && it === c.save.loadout.backpack ? '<p class="dim small">內容物在「背包」欄</p>'
           : packOf(it) && loc.src === 'stash' ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
-        win.el.innerHTML = detailHTML(it, { where, buttons, inner });
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner }));
       }
       win.previewKey = '';
     }

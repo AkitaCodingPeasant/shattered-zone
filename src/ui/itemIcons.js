@@ -95,24 +95,15 @@ function frame(obj, dir, aspect) {
   camera.updateProjectionMatrix();
 }
 
-/** 物品圖示的網址（data URL）；沒有圖示回傳 null。w、h 是物品不旋轉時的格數 */
-export function iconURL(id) {
+/** 這件物品的模型：{ key, obj 擺好姿勢的模型, dir 鏡頭方向, dispose() }；沒有模型回傳 null */
+export function openModel(id) {
   const m = modelOf(id);
   if (!m) return null;
-  if (cache.has(m.key)) return cache.get(m.key);
-  if (!renderer) setup();
-  const [w, h] = ITEMS[id].size;
   const obj = new THREE.Group().add(m.make());
   POSE[id]?.(obj.children[0]);
-  scene.add(obj);
-  obj.updateMatrixWorld(true);
-  renderer.setSize(w * PX, h * PX, false);
-  frame(obj, VIEW[m.kind], w / h);
-  renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL('image/png');
-  scene.remove(obj);
-  // 武器、盔甲的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
-  if (m.kind === 'plate' || m.kind === 'ammo' || m.kind === 'misc') {
+  // 武器、盔甲、背包的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
+  const dispose = () => {
+    if (m.kind !== 'plate' && m.kind !== 'ammo' && m.kind !== 'misc') return;
     obj.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
@@ -120,7 +111,39 @@ export function iconURL(id) {
       o.material.map?.dispose();
       o.material.dispose();
     });
-  }
-  cache.set(m.key, url);
+  };
+  return { key: m.key, obj, dir: VIEW[m.kind], dispose };
+}
+
+/** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視用） */
+export function renderModel(obj, cam, canvas, w, h) {
+  if (!renderer) setup();
+  if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
+  scene.add(obj);
+  renderer.render(scene, cam);
+  scene.remove(obj);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  g.drawImage(renderer.domElement, 0, 0);
+}
+
+/** 物品圖示的網址（data URL）；沒有圖示回傳 null。w、h 是物品不旋轉時的格數 */
+export function iconURL(id) {
+  const key = modelOf(id)?.key;
+  if (!key) return null;
+  if (cache.has(key)) return cache.get(key);
+  if (!renderer) setup();
+  const [w, h] = ITEMS[id].size;
+  const { obj, dir, dispose } = openModel(id);
+  scene.add(obj);
+  obj.updateMatrixWorld(true);
+  renderer.setSize(w * PX, h * PX, false);
+  frame(obj, dir, w / h);
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  scene.remove(obj);
+  dispose();
+  cache.set(key, url);
   return url;
 }
