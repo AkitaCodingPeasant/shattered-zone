@@ -7,6 +7,8 @@
  *   開始後就不會取消，目標躲起來也會蓄滿，再朝最後看到的位置壓制。
  * WARDEN_FIRE：rate 每秒發數。turn [剛開火, 最快] 轉速，目標持續暴露 ramp 秒後達到最快，躲起來就重新計算。
  *   suppress 目標躲起來後繼續射擊多久（隨機範圍），advance 邊射邊走的速度，keep 靠到這麼近就不再前進，spread 散佈。
+ * WARDEN_SUPPRESS：壓制時從目標消失的位置往兩側找射得過去的開口。angle 最多偏多少，beyond 希望射過消失位置多遠，
+ *   clearance 彈道兩側要留的空隙，shift 每橫移 1 公尺扣的分數（越大越貼近消失的位置）。
  * WARDEN_SHOT：能量砲。damage 是魔法傷害（只看抗魔），speed 彈速，range 射程，maxLead 預判時採用的目標速度上限。
  */
 export const WARDEN_PROFILE = {
@@ -22,4 +24,6 @@ export const WARDEN_FIRE = {
   suppress: [0.5, 2], advance: 1.5, keep: 6, spread: 0.01,
 };
 
-export const WARDEN_SHOT = { damage: 10, speed: 60, range: 45, maxLead: 9 };
+export const WARDEN_SUPPRESS = { angle: 0.35, beyond: 2, clearance: 0.25, shift: 2 };
+
+export const WARDEN_SHOT = { damage: 15, speed: 60, range: 45, maxLead: 9 };

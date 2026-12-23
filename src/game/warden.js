@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { playNoise, playTone } from '../core/audio.js';
 import { clamp, rand } from '../core/util.js';
-import { WARDEN_CHARGE, WARDEN_FIRE, WARDEN_PROFILE, WARDEN_SHOT } from '../data/warden.js';
+import { WARDEN_CHARGE, WARDEN_FIRE, WARDEN_PROFILE, WARDEN_SHOT, WARDEN_SUPPRESS } from '../data/warden.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { Enemy } from './enemy.js';
@@ -9,8 +9,10 @@ import { muzzleOf } from './models.js';
 
 const HUM_GAP = 0.1;      // 蓄力音效每隔多久升高一次
 const VELOCITY_LAG = 0.1; // 估計目標速度的平滑時間
+const CORNER_STEP = 0.01; // 找轉角時每次偏多少弧度
 
 const _aim = new THREE.Vector3();
+const _muzzle = new THREE.Vector3();
 
 function playEnergyShot(vol) {
   // 每秒 12 發，尾音要短，連射才不會糊成一片
@@ -32,6 +34,7 @@ export class Warden extends Enemy {
     this.tracked = null;                   // 上一格看到的目標與位置，用來估計速度
     this.trackedPos = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
+    this.corner = null;                    // 目標躲起來時的壓制位置，重新看到就清掉
   }
 
   makeModel() { return makeBossModel('warden'); }
@@ -57,9 +60,40 @@ export class Warden extends Enemy {
     if (t) this.trackedPos.copy(t.pos);
   }
 
-  /** 能量砲要打的位置：看得到就預判移動，看不到就打最後看到的位置。 */
+  /** 朝 yaw 發射時，彈道（含兩側空隙）能飛多遠才碰到牆或掩體。 */
+  clearShot(yaw, slope, limit) {
+    const { world } = this.raid;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    muzzleOf(this.pos, yaw, _muzzle);
+    let clear = limit;
+    for (const side of [0, -WARDEN_SUPPRESS.clearance, WARDEN_SUPPRESS.clearance]) {
+      const x = _muzzle.x + dz * side, z = _muzzle.z - dx * side;
+      clear = Math.min(clear, world.shotDist(x, _muzzle.y, z, dx, slope, dz, clear));
+      clear = Math.min(clear, world.coverDist(x, z, dx, dz, clear, this.pos.x, this.pos.z));
+    }
+    return clear;
+  }
+
+  /** 目標消失處旁邊、射得進去的開口（例如門內），而不是擋住他的門框或牆角。 */
+  findCorner() {
+    const S = WARDEN_SUPPRESS, last = this.lastKnown;
+    const base = this.yawTo(last), dist = Math.hypot(last.x - this.pos.x, last.z - this.pos.z);
+    muzzleOf(this.pos, base, _muzzle);
+    const slope = this.raid.slopeTo(_muzzle, last.x, last.y + 1, last.z);
+    let best = -Infinity, bestYaw = base;
+    for (let off = 0; off <= S.angle; off += CORNER_STEP) {
+      for (const turn of off ? [off, -off] : [0]) {
+        const score = this.clearShot(base + turn, slope, dist + S.beyond) - off * dist * S.shift;
+        if (score > best) { best = score; bestYaw = base + turn; }
+      }
+    }
+    return new THREE.Vector3(this.pos.x + Math.sin(bestYaw) * dist, last.y, this.pos.z + Math.cos(bestYaw) * dist);
+  }
+
+  /** 能量砲要打的位置：看得到就預判移動，看不到就打他消失的轉角外側。 */
   aimPoint(exposed) {
-    if (!exposed) return _aim.copy(this.lastKnown);
+    if (!exposed) return _aim.copy(this.corner ??= this.findCorner());
+    this.corner = null;
     const t = this.target;
     return _aim.copy(t.pos).addScaledVector(this.velocity, this.pos.distanceTo(t.pos) / WARDEN_SHOT.speed);
   }
