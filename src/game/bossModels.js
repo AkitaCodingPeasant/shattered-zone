@@ -5,7 +5,7 @@ import { outfitWindpassBoss } from './windpassBossModels.js';
 import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import {
-  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, stud, y,
+  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, y,
 } from './bossGear.js';
 
 export const BOSSES = {
@@ -80,51 +80,24 @@ function ironHelmet() {
   rimGeometry.computeVertexNormals();
   group.add(mesh(rimGeometry, innerRim, 0, 0, 0));
 
-  // 盔脊沿弧形盔頂延伸至眉心，前端留出十字槽的上緣。
-  const ridge = new THREE.Group();
-  ridge.add(
-    plate([
-      [-0.309, 0.184], [-0.265, 0.286], [-0.15, 0.376], [0, 0.406],
-      [0.144, 0.372], [0.259, 0.304], [0.339, 0.192], [0.3, 0.184],
-      [0.184, 0.289], [0, 0.336], [-0.19, 0.275],
-    ], 0.083, 0.007, blued, 0, 0, 0),
-    plate([
-      [-0.277, 0.251], [-0.155, 0.387], [0, 0.424], [0.153, 0.385],
-      [0.266, 0.312], [0.325, 0.212], [0.242, 0.288], [0.12, 0.358],
-      [0, 0.39], [-0.145, 0.361],
-    ], 0.033, 0.004, brightSilver, 0, 0, 0),
-  );
+  // 單片低盔脊延續盔頂弧線，正面以十字凹槽為主。
+  const ridge = plate([
+    [-0.298, 0.201], [-0.209, 0.317], [-0.103, 0.368], [0, 0.39],
+    [0.103, 0.368], [0.209, 0.317], [0.298, 0.201], [0, 0.32],
+  ], 0.076, 0.005, darkSilver, 0, 0, 0);
   ridge.rotation.y = -Math.PI / 2;
   group.add(ridge);
-  const crest = new THREE.Group();
-  crest.position.set(0, 0.257, 0.303);
-  crest.rotation.x = -0.61;
-  crest.add(plate([[0, 0.092], [0.072, 0.012], [0.048, -0.048], [0, -0.079],
-    [-0.048, -0.048], [-0.072, 0.012]], 0.04, 0.006, darkSilver, 0, 0, 0),
-    rune(0.056, 0, 0, 0.029));
-  group.add(crest);
   for (const side of [-1, 1]) {
-    // 護頰沿十字下臂兩旁的斜面貼合，每側開三道短透氣縫。
-    const cheek = new THREE.Group();
-    cheek.position.set(side * 0.164, -0.13, 0.284);
-    cheek.rotation.order = 'YXZ';
-    cheek.rotation.set(-0.135, side * angle, 0);
-    cheek.add(plate([[-0.071, 0.075], [0.071, 0.075], [0.068, -0.025],
-      [0.039, -0.063], [-0.039, -0.063], [-0.068, -0.025]], 0.055, 0.005, satin, 0, 0, -0.013));
-    for (const column of [-1, 0, 1]) {
-      const vent = slab(0.012, 0.076 - column * side * 0.016, 0.005, 0.003, blued, column * 0.034, 0.009, 0.02);
-      vent.rotation.z = -side * 0.19;
-      cheek.add(vent);
-    }
-    const hinge = new THREE.Group();
-    hinge.position.set(side * 0.334, 0.035, 0.008);
-    hinge.rotation.y = side * Math.PI / 2;
-    hinge.add(plate([[-0.107, 0.063], [0, 0.127], [0.107, 0.063], [0.092, -0.079],
-      [0, -0.189], [-0.092, -0.079]], 0.048, 0.009, blued, 0, 0, 0),
+    const guard = new THREE.Group();
+    guard.position.set(side * 0.334, 0.035, 0.008);
+    guard.rotation.y = side * Math.PI / 2;
+    guard.add(
+      plate([[-0.107, 0.063], [0, 0.127], [0.107, 0.063], [0.092, -0.079],
+        [0, -0.189], [-0.092, -0.079]], 0.048, 0.009, blued, 0, 0, 0),
       mesh(new THREE.CylinderGeometry(0.082, 0.094, 0.035, 8).rotateX(Math.PI / 2), satin, 0, 0, 0.046),
-      mesh(new THREE.CylinderGeometry(0.053, 0.057, 0.016, 8).rotateX(Math.PI / 2), innerRim, 0, 0, 0.069),
-      stud(0.028, brightSilver, 0, 0, 0.075));
-    group.add(cheek, hinge);
+      mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.016, 8).rotateX(Math.PI / 2), innerRim, 0, 0, 0.069),
+    );
+    group.add(guard);
   }
   return group;
 }

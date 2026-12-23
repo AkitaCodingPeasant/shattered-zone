@@ -50,7 +50,8 @@ export function bindBossSimulator(onStart, onBack) {
   const start = document.getElementById('boss-sim-start');
   const allied = document.getElementById('boss-sim-allied');
   const hostile = document.getElementById('boss-sim-hostile');
-  boss.replaceChildren(...Object.keys(BOSS_SPAWNS).map((id) => new Option(BOSSES[id].name, id)));
+  boss.replaceChildren(...Object.entries(BOSS_SPAWNS).map(([id, sites]) =>
+    new Option(sites[0].displayName ?? BOSSES[id].name, id)));
   const selectedSite = () => BOSS_SPAWNS[boss.value].find((s) => s.id === site.value);
   const refreshEnemies = () => {
     const setup = selectedSite();

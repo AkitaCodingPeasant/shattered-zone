@@ -95,4 +95,8 @@
 
 僅展示外觀時，可參考 `bossSpawns.js` 的 `warden`。模型在 `bossModels.js`，展示位置在 `bossSpawns.js`，同時標記 `simulationOnly` 與 `appearanceOnly`，由模擬器載入。
 
+焰舞 雷恩、天雷 萊特、冰霜 羅蘭在 Boss 模擬器中共用一個「查看外觀」選項，也會一起出現在角色預覽的 Boss 合覽。`bossSpawns.js` 的 `elementTrio` 以 `displayMembers` 指定三人的名稱與站位，`game/elementTrio.js` 負責造型、專屬武器和握姿。三人只供展示，不參與正式對局。
+
+在角色預覽的 Boss 合覽選擇「奔跑」時，`poseTrioRun()` 讓雷恩雙手持劍在身側交替擺動，羅蘭則單手向後拖劍，劍尖沿地面移動。
+
 在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。要彈開或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，並更新 `src/data/bossSpawns.js` 的出現點與模擬配置、`bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。

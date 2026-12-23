@@ -62,6 +62,13 @@ const RONIN_SPAWNS = [{
   boss: [176, 173], player: [176, 185], enemies: [],
 }];
 
+// displayMembers 列出同場展示的角色，cell 是各自的展示格座標。
+export const ELEMENT_TRIO = {
+  rain: { name: '焰舞 雷恩', color: '#ffad80', cell: [174, 182] },
+  light: { name: '天雷 萊特', color: '#ffe593', cell: [176, 182] },
+  roland: { name: '冰霜 羅蘭', color: '#93deff', cell: [178, 182] },
+};
+
 const DISPLAY_SPAWNS = [{
   id: 'west-green', name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true, appearanceOnly: true,
   boss: [176, 182], player: [176, 186], enemies: [],
@@ -70,4 +77,9 @@ const DISPLAY_SPAWNS = [{
 export const BOSS_SPAWNS = {
   ironFist: IRON_FIST_SPAWNS, josh: JOSH_SPAWNS, hunter: HUNTER_SPAWNS, leon: LEON_SPAWNS,
   ronin: RONIN_SPAWNS, warden: DISPLAY_SPAWNS,
+  elementTrio: [{
+    ...DISPLAY_SPAWNS[0],
+    displayName: Object.values(ELEMENT_TRIO).map(({ name }) => name).join('、'),
+    displayMembers: ELEMENT_TRIO,
+  }],
 };

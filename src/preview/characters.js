@@ -11,6 +11,8 @@ import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, p
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
+import { ELEMENT_TRIO } from '../data/bossSpawns.js';
+import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
 
@@ -135,7 +137,9 @@ const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
-  if (boss) {
+  if (ELEMENT_TRIO[boss]) {
+    mesh = makeTrioModel(boss);
+  } else if (boss) {
     mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
     weaponId = BOSSES[boss]?.weaponId ?? weaponId;
   } else if (old) {
@@ -173,6 +177,7 @@ function updateHairPreview() {
     if (old) continue;
     const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
+    if (ELEMENT_TRIO[boss]) styleTrioHair(mesh, boss, hairPreview.color === '');
     if (boss === 'ironFist') setIronHelmetVisible(mesh, hairPreview.ironHelmet);
   }
 }
@@ -260,7 +265,7 @@ function buildLayout() {
   } else if (ui.mode === 'boss') {
     rows = 1;
     const addBoss = (id, x, z = 0, labelOffset = 1.27) => {
-      const boss = BOSSES[id];
+      const boss = BOSSES[id] ?? ELEMENT_TRIO[id];
       place(makeActor({ boss: id }), x, z);
       layoutGroup.add(label(boss.name, x, z + labelOffset, 0.27, boss.color));
     };
@@ -277,7 +282,7 @@ function buildLayout() {
         layoutGroup.add(label(name, x, z + (weaponId === 'poleaxe' ? 1.87 : 1.33), 0.24, '#ebbcad'));
       }
     } else {
-      const lineup = Object.keys(BOSSES).filter((id) => id !== 'leon');
+      const lineup = [...Object.keys(BOSSES).filter((id) => id !== 'leon'), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
       lineup.forEach((id, index) => addBoss(id, index * BOSS_SPACING, 0, 2.05));
     }
@@ -589,6 +594,7 @@ function frame(now) {
       const footMotion = a.boss === 'ronin' ? st.followUp ?? roninMotion : st.attackMotion;
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, footMotion);
       poseChibi(a.mesh, st);
+      if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);

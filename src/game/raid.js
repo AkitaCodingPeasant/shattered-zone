@@ -23,6 +23,7 @@ import { EnemyFieldActions } from './enemyField.js';
 import { EnemyGroup, groupStyle } from './enemyGroup.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
+import { makeTrioModel } from './elementTrio.js';
 import { IronFist } from './ironFist.js';
 import { Ronin } from './ronin.js';
 import { Josh } from './josh.js';
@@ -235,12 +236,16 @@ export class Raid {
     this.bosses = [];
     for (const [id, site] of bossSites) {
       if (site.appearanceOnly) {
-        const model = makeBossModel(id);
-        model.position.copy(this.world.cellCenter(...site.boss));
-        model.rotation.y = Math.atan2(this.player.pos.x - model.position.x, this.player.pos.z - model.position.z);
-        poseChibi(model);
-        scene.add(model);
-        this.bossDisplay = { name: BOSSES[id].name, model };
+        const members = site.displayMembers ?? { [id]: { cell: site.boss } };
+        const models = Object.entries(members).map(([member, { cell }]) => {
+          const model = site.displayMembers ? makeTrioModel(member) : makeBossModel(member);
+          model.position.copy(this.world.cellCenter(...cell));
+          model.rotation.y = Math.atan2(this.player.pos.x - model.position.x, this.player.pos.z - model.position.z);
+          poseChibi(model);
+          scene.add(model);
+          return model;
+        });
+        this.bossDisplay = { name: site.displayName ?? BOSSES[id].name, models };
         continue;
       }
       const Boss = BOSS_TYPES[id];
@@ -441,7 +446,9 @@ export class Raid {
     const input = this.input;
     this.elapsed += dt;
     this.summons.update();
-    if (this.bossDisplay) poseChibi(this.bossDisplay.model, { time: this.elapsed });
+    if (this.bossDisplay) {
+      for (const model of this.bossDisplay.models) poseChibi(model, { time: this.elapsed });
+    }
 
     if (this.deathT != null) {
       this.deathT -= dt;
