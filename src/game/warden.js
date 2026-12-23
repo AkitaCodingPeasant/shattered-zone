@@ -9,6 +9,7 @@ import { muzzleOf } from './models.js';
 
 const HUM_GAP = 0.1;      // 蓄力音效每隔多久升高一次
 const VELOCITY_LAG = 0.1; // 估計目標速度的平滑時間
+const CORNER_GAP = 0.1;   // 壓制走位時多久重新找一次轉角
 const STRAFE_LOOK = 0.6;  // 走位前先看前方這麼遠能不能走
 const CORNER_STEP = 0.01; // 找轉角時每次偏多少弧度
 
@@ -36,6 +37,7 @@ export class Warden extends Enemy {
     this.tracked = null;                   // 上一格看到的目標與位置，用來估計速度
     this.trackedPos = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
+    this.cornerT = 0;
     this.corner = null;                    // 目標躲起來時的壓制位置，重新看到就清掉
   }
 
@@ -136,20 +138,23 @@ export class Warden extends Enemy {
     }
   }
 
-  /** 邊射邊走位：左右橫移，離得遠就斜著靠近。會撞牆或讓目標躲進掩體後時換邊。壓制時不走位。 */
-  strafe(dt) {
-    const F = WARDEN_FIRE, { world } = this.raid, t = this.target.pos;
+  /** 邊射邊走位：左右橫移，離得遠就斜著靠近。會撞牆或射不到目標時換邊。
+   *  壓制時只橫移，並維持射得到目標消失的位置。 */
+  strafe(dt, exposed) {
+    const F = WARDEN_FIRE, { world } = this.raid, t = exposed ? this.target.pos : this.lastKnown;
     if ((this.strafeT -= dt) <= 0) {
       this.strafeT = rand(...F.strafe);
       this.strafeDir = this.strafeDir ? -this.strafeDir : Math.random() < 0.5 ? -1 : 1;
     }
-    const toTarget = this.yawTo(t), far = this.pos.distanceTo(t) > F.keep;
+    const toTarget = this.yawTo(t), far = exposed && this.pos.distanceTo(t) > F.keep;
     for (let tries = 0; tries < 2; tries++) {
       const a = toTarget + this.strafeDir * (far ? Math.PI / 4 : Math.PI / 2);
       const dx = Math.sin(a), dz = Math.cos(a);
       const x = this.pos.x + dx * STRAFE_LOOK, z = this.pos.z + dz * STRAFE_LOOK;
       if (world.clearPath(this.pos, _step.set(x, this.pos.y, z), this.radius) && !world.coverBetween(x, z, t.x, t.z)) {
         world.move(this.pos, dx * F.move * dt, dz * F.move * dt, this.radius);
+        // 站的位置變了，射得進去的角度也跟著變
+        if ((this.cornerT -= dt) <= 0) { this.cornerT = CORNER_GAP; this.corner = null; }
         return;
       }
       this.strafeDir *= -1;
@@ -170,7 +175,7 @@ export class Warden extends Enemy {
     const aim = this.aimPoint(exposed);
     const k = clamp(a.seenT / F.ramp, 0, 1);
     this.face(this.yawTo(aim), dt, F.turn[0] + (F.turn[1] - F.turn[0]) * k);
-    if (exposed) this.strafe(dt);
+    this.strafe(dt, exposed);
     a.shotT -= dt;
     if (a.shotT > 0) return;
     a.shotT += 1 / F.rate;
