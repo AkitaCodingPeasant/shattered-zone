@@ -1,6 +1,7 @@
-// 有貼圖的道具：篷布馬車、貨堆。造型刻意簡單，跟其他道具一致。
+// 有貼圖的道具：篷布馬車、貨堆、原木堆、倒木、樹樁、帳篷。造型刻意簡單，跟其他道具一致。
 // 每種道具合併成一個幾何、共用一張貼圖，全地圖同一種只用一個 InstancedMesh。
-// 佔地在 data/footprints.js（都是 2×2 格），模型以範圍中心為原點，馬車的 +z 是車尾。
+// 佔地在 data/footprints.js，模型以範圍中心為原點。馬車的 +z 是車尾，帳篷的 +z 是門口。
+// 原木類高約 0.8 公尺，和矮掩體一樣高。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -13,11 +14,14 @@ const AREA = {
   cloth: [0, 64, 128, 64], // 車篷：左右＝車頭到車尾
   crate: [128, 0, 64, 64], // 木箱一面：外框加三片木板
   barrel: [192, 0, 64, 64], // 木桶側面：直木板加兩道鐵箍
+  canvas: [128, 64, 64, 64], // 帳篷布
+  bark: [0, 128, 64, 64],  // 樹皮：沿著樹幹的深色溝紋
+  rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
 let shared = null;
-/** 馬車與貨堆共用的貼圖材質 */
+/** 這些道具共用的貼圖材質 */
 function propMaterial() {
   return (shared ||= new THREE.MeshStandardMaterial({ map: propTexture(), roughness: 0.92, flatShading: true }));
 }
@@ -45,6 +49,16 @@ function propTexture() {
     fill('#4c3324', 192 + k * 8, 0, 1, 64);
   }
   for (const y of [10, 46]) fill('#4d4c4c', 192, y, 64, 8);
+  fill('#7c7657', 128, 64, 64, 64);
+  for (const y of [0, 58]) fill('#5f5a43', 128, 64 + y, 64, 6);
+  for (let k = 0; k < 8; k++) fill(['#5a4636', '#664f3c', '#523f31', '#604a39'][k % 4], 0, 128 + k * 8, 64, 8);
+  fill('#4c3a2d', 64, 128, 64, 64);
+  [['#c19a68', 27], ['#a57f53', 19], ['#c19a68', 16], ['#a57f53', 9], ['#c19a68', 6]].forEach(([color, r]) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(96, 160, r, 0, Math.PI * 2);
+    c.fill();
+  });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -120,7 +134,76 @@ function stackGeometry() {
   return merged;
 }
 
-const MODELS = { wagon: wagonGeometry, stack: stackGeometry };
+/** 一段圓木：直立做好再轉成沿 x 軸，兩端是鋸面 */
+function trunk(radius, length, sides = 9) {
+  const side = new THREE.CylinderGeometry(radius, radius, length, sides, 1, true);
+  const uv = side.attributes.uv;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k)); // 溝紋沿著樹幹
+  const end = (s) => new THREE.CircleGeometry(radius, sides).rotateX(-s * Math.PI / 2).rotateY(s * Math.PI / 2).translate(0, s * length / 2, 0);
+  return [mapTo(side, 'bark'), mapTo(end(1), 'rings'), mapTo(end(-1), 'rings')];
+}
+
+function merge(parts) {
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+const lie = (parts, x, y, z, yaw = 0) => parts.map((g) => g.rotateZ(Math.PI / 2).rotateY(yaw).translate(x, y, z));
+
+/** 原木堆：下層三根、上層兩根，兩側用木樁擋住 */
+function logsGeometry() {
+  const parts = [];
+  [-0.58, 0, 0.58].forEach((z, k) => parts.push(...lie(trunk(0.28, 3.7 - k * 0.12), k * 0.05, 0.28, z)));
+  [-0.29, 0.29].forEach((z, k) => parts.push(...lie(trunk(0.27, 3.6 + k * 0.1), -0.06 + k * 0.1, 0.76, z)));
+  for (const x of [-1.2, 1.2]) for (const z of [-0.92, 0.92]) parts.push(box('beam', [0.12, 0.8, 0.12], [x, 0.4, z]));
+  return merge(parts);
+}
+
+/** 倒木：一根粗樹幹，帶兩截斷枝 */
+function logGeometry() {
+  return merge([
+    ...lie(trunk(0.4, 3.8), 0, 0.38, 0, 0.03),
+    box('beam', [0.13, 0.42, 0.13], [0.7, 0.86, 0.1], 0.35),
+    box('beam', [0.12, 0.12, 0.4], [-0.9, 0.5, -0.45], 0.3),
+  ]);
+}
+
+/** 樹樁：下寬上窄，頂面是鋸面 */
+function stumpGeometry() {
+  const side = new THREE.CylinderGeometry(0.33, 0.44, 0.72, 8, 1, true).translate(0, 0.36, 0);
+  const uv = side.attributes.uv;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k));
+  return merge([mapTo(side, 'bark'), mapTo(new THREE.CircleGeometry(0.33, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8).translate(0, 0.72, 0), 'rings')]);
+}
+
+/** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
+function tentGeometry() {
+  const W = 1.35, H = 1.95, D = 1.35;
+  const sheet = (name, points) => {
+    const g = new THREE.BufferGeometry();
+    const order = points.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2];
+    const at = points.length === 4 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [1, 0], [0.5, 1]];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(at.flat(), 2));
+    g.setIndex(order);
+    g.computeVertexNormals();
+    return mapTo(g, name);
+  };
+  return merge([
+    sheet('canvas', [[-W, 0, -D], [-W, 0, D], [0, H, D], [0, H, -D]]),
+    sheet('canvas', [[W, 0, D], [W, 0, -D], [0, H, -D], [0, H, D]]),
+    sheet('canvas', [[-W, 0, D], [W, 0, D], [0, H, D]]),
+    sheet('canvas', [[W, 0, -D], [-W, 0, -D], [0, H, -D]]),
+    sheet('hole', [[-0.5, 0, D + 0.02], [0.5, 0, D + 0.02], [0, 1.45, D + 0.02]]),
+    box('beam', [0.09, 2.15, 0.09], [0, 1.07, D + 0.05]),
+    box('beam', [0.09, 2.15, 0.09], [0, 1.07, -D - 0.05]),
+  ]);
+}
+
+const MODELS = {
+  wagon: wagonGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
+};
 
 /** 由這個檔案負責畫的道具種類 */
 export const TEXTURED_PROPS = new Set(Object.keys(MODELS));

@@ -553,7 +553,7 @@ function addForest(scene, map) {
   crowns.forEach(([x, y, z, s, k], n) => {
     q.setFromEuler(e.set(0, k * 6.28, 0));
     crown.setMatrixAt(n, m.compose(p.set(x * CELL, y, z * CELL), q, sc.set(s, s * 0.9, s)));
-    crown.setColorAt(n, c.setHex(leaves[Math.floor(k * leaves.length)]));
+    crown.setColorAt(n, c.setHex(leaves[Math.min(leaves.length - 1, Math.floor(k * leaves.length))]));
   });
   trunks.forEach(([x, g, z], n) => trunk.setMatrixAt(n, m.makeTranslation(x * CELL, g + 0.9, z * CELL)));
   crown.name = 'forest';

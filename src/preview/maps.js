@@ -31,6 +31,7 @@ const STAIR_GLYPH = ['↑', '↓', '←', '→'];
 const PROP_NAMES = {
   fountain: '噴泉', stall: '攤位', wagon: '馬車', monument: '紀念碑', stack: '貨堆',
   tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁',
+  logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷',
 };
 // 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
 const CRATE_LOOK = {
@@ -332,7 +333,7 @@ $('errors').addEventListener('click', (e) => {
 
 // ---------- 零件展示板 ----------
 function partsBoard() {
-  const W = 72, H = 60;
+  const W = 72, H = 66;
   const L = Array.from({ length: H }, () => Array(W).fill(':'));
   const Hm = Array.from({ length: H }, () => Array(W).fill('0'));
   const rect = (g, x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
@@ -413,6 +414,11 @@ function partsBoard() {
   props.push(['stall', 57, 46, 2]);
   labels.push(['攤位（轉向）', 58, 50]);
   props.push(['wagon', 64, 46, 1]);
+  ['logs', 'log', 'stump', 'tent'].forEach((kind, k) => {
+    const x = 3 + k * 7;
+    props.push([kind, x, 60, 0]);
+    labels.push([PROP_NAMES[kind], x + 1.5, 64]);
+  });
   ['crate', 'medical', 'weapon', 'safe'].forEach((kind, k) => {
     const x = 3 + k * 5, y = 54;
     crates.push([x, y, kind]);
