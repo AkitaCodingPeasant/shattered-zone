@@ -212,7 +212,8 @@ export class Warden extends Enemy {
     this.aimAnim += ((aiming ? 1 : 0) - this.aimAnim) * (1 - Math.exp(-10 * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
     const running = moving && this.running && !this.act;
-    this.runAnim += ((running ? 1 : 0) - this.runAnim) * (1 - Math.exp(-12 * dt));
+    // 把槍收到胸前比放下來架槍快一倍
+    this.runAnim += ((running ? 1 : 0) - this.runAnim) * (1 - Math.exp((running ? -24 : -12) * dt));
     poseChibi(this.mesh, {
       time: this.raid.elapsed + this.animT0, moving: moving ? 1 : 0, running,
       aimK: this.aimAnim, recoil: this.recoilAnim * 0.6,
