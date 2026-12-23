@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -173,15 +173,17 @@ export class Raid {
     this.riverTime = this.world.buildMeshes(scene);
     this.vision = new Vision(renderer, this.world, scene);
 
-    // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
+    // ---- 出生點與撤離點（隨機開放全部撤離點的 EXTRACT_SHARE）----
     const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
       .map(([id, sites]) => [id, pick(sites.filter((s) => s.map === info.id && !s.simulationOnly))])
       .filter(([, site]) => site);
     const bossSite = bossTest?.site;
     const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
-    // 撤離點離出生點 120 公尺以上
-    const far = map.extracts.filter((e) => info.testOnly || Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL > EXTRACT_MIN_TRAVEL);
-    this.extracts = bossTest ? [] : shuffle(far).slice(0, 2).map((e) => this.makeExtract(e));
+    // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
+    const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
+    const far = shuffle(map.extracts.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
+    const close = map.extracts.filter((e) => !far.includes(e)).sort((a, b) => travel(b) - travel(a));
+    this.extracts = bossTest ? [] : [...far, ...close].slice(0, Math.ceil(map.extracts.length * EXTRACT_SHARE)).map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
     this.player = new Player(this, loadout, loadout.skill);
@@ -208,10 +210,13 @@ export class Raid {
     // 敵人離出生點 40 公尺以上
     const pts = bossTest ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
       bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
+    // Boss 駐地裡的敵人都是 Boss 的同伴，才不會在玩家抵達前自己打起來
+    const garrisons = bossSites.map(([, site]) => site.garrison).filter(Boolean);
+    const garrisonAt = (x, y) => garrisons.find(({ area: [gx, gy, w, h] }) => x >= gx && x < gx + w && y >= gy && y < gy + h);
     const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
     for (const [x, y, fixed] of anchors) {
       if (this.enemies.length >= ENEMY_COUNT) break;
-      const faction = pickWeighted(FACTION_WEIGHTS);
+      const faction = garrisonAt(x, y)?.faction ?? pickWeighted(FACTION_WEIGHTS);
       const center = this.world.cellCenter(x, y);
       const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
       const members = [];
@@ -254,18 +259,18 @@ export class Raid {
       this.enemies.push(boss);
       this.bosses.push(boss);
       this.boss ??= boss;
+      boss.simulationEncounter = !!site.simulationOnly;
+      if (bossTest) boss.yaw = boss.yawTo(this.player.pos);
+      for (const { role, cell } of site.members ?? []) {
+        const member = new FlameSquadMember(this, this.world.cellCenter(...cell), role, boss);
+        member.simulationEncounter = boss.simulationEncounter;
+        if (bossTest) member.yaw = member.yawTo(this.player.pos);
+        boss.members.push(member);
+        this.enemies.push(member);
+        scene.add(member.mesh);
+        member.syncMesh(0, 0, 0);
+      }
       if (bossTest) {
-        boss.yaw = boss.yawTo(this.player.pos);
-        boss.simulationEncounter = !!site.simulationOnly;
-        for (const { role, cell } of site.members ?? []) {
-          const member = new FlameSquadMember(this, this.world.cellCenter(...cell), role, boss);
-          member.simulationEncounter = true;
-          member.yaw = member.yawTo(this.player.pos);
-          boss.members.push(member);
-          this.enemies.push(member);
-          scene.add(member.mesh);
-          member.syncMesh(0, 0, 0);
-        }
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
           const enemy = new Grunt(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);

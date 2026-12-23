@@ -587,11 +587,41 @@ export class World {
     return null;
   }
 
+  /**
+   * 每格屬於哪一塊走得通的區域（-1 = 實心格）。敵人不會走吊橋，所以只算地面。
+   * 開場算一次，之後的石壁等暫時障礙不影響。
+   */
+  get regions() {
+    if (this._regions) return this._regions;
+    const { W, H } = this, po = this.map.passOrth;
+    const region = (this._regions = new Int32Array(W * H).fill(-1));
+    const queue = [];
+    for (let s = 0, id = 0; s < W * H; s++) {
+      if (region[s] >= 0 || this.map.solid[s]) continue;
+      region[s] = id;
+      queue.length = 0;
+      queue.push(s);
+      for (let k = 0; k < queue.length; k++) {
+        const i = queue[k];
+        for (let d = 0; d < 4; d++) {
+          if (!po[i * 4 + d]) continue;
+          const j = i + (d === 0 ? -W : d === 1 ? W : d === 2 ? -1 : 1);
+          if (region[j] < 0) { region[j] = id; queue.push(j); }
+        }
+      }
+      id++;
+    }
+    return region;
+  }
+
+  /** pos 附近隨機一格空地，只挑從 pos 走得到的，不會落到隔壁爬不下來的石壁上 */
   randomFloorNear(pos, radius) {
+    const from = this.cellIndex(pos.x, pos.z);
+    const region = from < 0 ? -1 : this.regions[from];
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * radius;
       const [cx, cz] = this.toCell(pos.x + Math.sin(a) * r, pos.z + Math.cos(a) * r);
-      if (!this.isSolid(cx, cz)) return this.cellCenter(cx, cz);
+      if (!this.isSolid(cx, cz) && (region < 0 || this.regions[cz * this.W + cx] === region)) return this.cellCenter(cx, cz);
     }
     return null;
   }

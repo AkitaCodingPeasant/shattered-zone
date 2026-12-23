@@ -1,4 +1,7 @@
 // simulationOnly 只在模擬生成，appearanceOnly 只展示模型。patrol 是杭特循環巡路的射位，members 是必定出戰的小隊成員。
+// garrison 是 Boss 駐地 { faction, area: [x, y, 寬, 深] }，範圍內的一般敵人都屬於這個陣營。同一位 Boss 有多個正式地點時，每局隨機選一個。
+const FORT_GARRISON = { faction: 'witch', area: [112, 90, 58, 116] };
+
 export const IRON_FIST_SPAWNS = [
   {
     id: 'east-homes', name: '東區住宅', map: 'harbor', boss: [326, 165], player: [315, 166],
@@ -42,6 +45,10 @@ const JOSH_SPAWNS = [
 ];
 
 const HUNTER_SPAWNS = [{
+  id: 'high-slope', name: '高坡獵場', map: 'windpass', boss: [327, 144], player: [284, 142], enemies: [],
+  patrol: [[327, 144], [306, 152], [291, 134], [318, 127], [330, 110], [363, 134], [357, 150]],
+  garrison: { faction: 'witch', area: [285, 100, 90, 90] },
+}, {
   id: 'west-fields', name: '城外田園', map: 'harbor', simulationOnly: true,
   boss: [92, 112], player: [24, 159], enemies: [],
   patrol: [[92, 112], [91, 117], [86, 112], [86, 104], [89, 100], [92, 104]],
@@ -49,6 +56,20 @@ const HUNTER_SPAWNS = [{
 }];
 
 const LEON_SPAWNS = [{
+  id: 'fort-hall', name: '焚風要塞・集結大廳', map: 'windpass', boss: [137, 150], player: [137, 142], enemies: [],
+  members: [
+    { role: 'blade', cell: [134, 151] }, { role: 'blade', cell: [140, 151] },
+    { role: 'axe', cell: [134, 153] }, { role: 'axe', cell: [140, 153] },
+  ],
+  garrison: FORT_GARRISON,
+}, {
+  id: 'fort-command', name: '焚風要塞・里昂指揮室', map: 'windpass', boss: [163, 162], player: [152, 154], enemies: [],
+  members: [
+    { role: 'blade', cell: [161, 163] }, { role: 'blade', cell: [164, 165] },
+    { role: 'axe', cell: [163, 164] }, { role: 'axe', cell: [165, 161] },
+  ],
+  garrison: FORT_GARRISON,
+}, {
   id: 'shipyard', name: '倉庫與造船廠', map: 'harbor', simulationOnly: true,
   boss: [329, 211], player: [329, 196], enemies: [],
   members: [

@@ -5,18 +5,21 @@ export class Input {
     this.mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, aim: false }; // aim：右鍵瞄準
     this.canvas = canvas;
     this.aimActive = false;
+    this.capturing = false; // 戰局載入中：先鎖住游標，進場就能直接操控
+    this.locked = false;
+    this.lockRetry = 0;
     let client = null;
-    let locked = false;
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab') e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
+      if (!e.repeat && e.code !== 'Escape') this.lock();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.aim = false; });
     addEventListener('mousemove', (e) => {
-      if (locked) {
+      if (this.locked) {
         this.moveAim(e.movementX, e.movementY);
         return;
       }
@@ -26,19 +29,17 @@ export class Input {
     });
     document.addEventListener('pointerlockchange', () => {
       const next = document.pointerLockElement === canvas;
-      if (locked && !next && this.aimActive) {
+      if (this.locked && !next && this.aimActive) {
         this.mouse.down = this.mouse.aim = false;
         this.pressed.add('Escape');
       }
-      locked = next;
+      this.locked = next;
       client = null;
-      if (locked && !this.aimActive) document.exitPointerLock();
+      if (next && !this.aimActive && !this.capturing) document.exitPointerLock();
     });
     // 只有點在畫布上才算開火／瞄準，避免點 UI 時誤射
     canvas.addEventListener('mousedown', (e) => {
-      if (this.aimActive && !locked && (e.button === 0 || e.button === 2)) {
-        canvas.requestPointerLock?.()?.catch(() => {});
-      }
+      this.lock();
       if (e.button === 0) { this.mouse.down = true; this.pressed.add('Mouse0'); }
       if (e.button === 2) { this.mouse.aim = true; this.pressed.add('Mouse2'); }
     });
@@ -49,10 +50,27 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('resize', () => this.moveAim(0, 0));
   }
+  /**
+   * 接管滑鼠。瀏覽器只在玩家剛按過滑鼠或鍵盤時允許，按 Esc 放開後約一秒內也會拒絕，
+   * 所以失敗時稍後再試幾次；再不行，玩家下一次按鍵或點擊時會重試。
+   */
+  lock(tries = 5) {
+    clearTimeout(this.lockRetry);
+    if (this.locked || !(this.aimActive || this.capturing) || !this.canvas.requestPointerLock) return;
+    const retry = () => { if (tries > 1) this.lockRetry = setTimeout(() => this.lock(tries - 1), 350); };
+    try { this.canvas.requestPointerLock()?.catch(retry); } catch { retry(); }
+  }
+  /** 按下出戰的當下就先鎖住游標（載入完才要求的話，瀏覽器可能已經不允許） */
+  setCapturing(on) {
+    this.capturing = on;
+    if (on) this.lock();
+    else if (!this.aimActive && document.pointerLockElement === this.canvas) document.exitPointerLock();
+  }
   setAimActive(active) {
     if (this.aimActive === active) return;
     this.aimActive = active;
-    if (!active) {
+    if (active) this.lock();
+    else {
       this.mouse.down = this.mouse.aim = false;
       if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     }

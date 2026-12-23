@@ -75,6 +75,7 @@ async function deploy(bossTest = null) {
   const button = document.getElementById(bossTest ? 'boss-sim-start' : 'btn-deploy');
   if (button.disabled) return;
   const label = button.textContent;
+  input.setCapturing(true);
   initAudio();
   button.disabled = true;
   if (bossTest) {
@@ -117,6 +118,7 @@ async function deploy(bossTest = null) {
     } else stash.flash('戰局載入失敗，請再試一次');
     return false;
   } finally {
+    input.setCapturing(false);
     button.disabled = false;
     button.textContent = label;
     if (bossTest) document.getElementById('boss-sim-back').disabled = false;
