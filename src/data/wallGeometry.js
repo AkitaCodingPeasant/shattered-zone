@@ -34,7 +34,7 @@ function smoothNoise(x, z, size) {
  * PEAK_LEVELS：最多比底座高幾層
  */
 export const MOUNTAIN_PAD = 26;
-const FOOT_LEVELS = 4, TIER_LEVELS = 2, SLOPE = 0.9, FRONT_SLOPE = 0.65, PEAK_LEVELS = 26;
+const FOOT_LEVELS = 2, TIER_LEVELS = 2, SLOPE = 0.9, FRONT_SLOPE = 0.65, PEAK_LEVELS = 26;
 
 /** 回傳 { at(x, y)：山頂高度（不是高山則為 NaN）, rise(x, y)：比山腳高幾公尺 }，座標可超出地圖 MOUNTAIN_PAD 格 */
 export function mountainSurface(map) {
