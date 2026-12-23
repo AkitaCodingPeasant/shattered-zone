@@ -1370,7 +1370,7 @@ export class Raid {
     }
   }
 
-  /** 玩家被打：只會被推開、短暫踉蹌（特西桑特的板甲減半） */
+  /** 玩家被打：只會被推開、短暫踉蹌（克西桑特的板甲減半） */
   knockPlayer(dx, dz, knock, slow) {
     const p = this.player, poise = p.poise;
     addKnock(p, dx, dz, knock * 0.6 * poise);

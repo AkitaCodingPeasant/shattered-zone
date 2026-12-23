@@ -36,7 +36,7 @@ export const ARMOR = {
   armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, rarity: 3, look: 'robe' },
   // ---------- Boss 遺物 ----------
   josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 5, look: 'joshCloak', boss: 'josh' },
-  ironfist_plate: { name: '特西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 5, look: 'ironPlate', boss: 'ironFist' },
+  ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 5, look: 'ironPlate', boss: 'ironFist' },
   leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 5, look: 'leonCloak', boss: 'leon' },
   hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 5, look: 'hunterCoat', boss: 'hunter' },
   // ---------- 頭盔 ----------
@@ -108,7 +108,7 @@ export const armorMove = (armor) => (armor || []).reduce((m, it) => m * (armorDe
 export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDef(it)?.view || 0), 0);
 /** 位移技能冷卻倍率（披風） */
 export const armorSkillCd = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.skillCd ?? 1), 1);
-/** 被擊退、踉蹌的倍率（特西桑特的板甲） */
+/** 被擊退、踉蹌的倍率（克西桑特的板甲） */
 export const armorPoise = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.poise ?? 1), 1);
 /** 換彈時間倍率（杭特的大衣） */
 export const armorReload = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reload ?? 1), 1);

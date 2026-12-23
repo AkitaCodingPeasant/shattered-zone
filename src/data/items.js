@@ -339,7 +339,7 @@ export function makeItem(id, qty = 1) {
  */
 export const BOSS_NAMES = {
   warden: '狂怒費里',
-  josh: '賞金獵人賈許', ironFist: '鐵拳特西桑特', hunter: '狙擊手杭特', leon: '焚風里昂', ronin: '浪人利西昂',
+  josh: '賞金獵人賈許', ironFist: '鐵拳克西桑特', hunter: '狙擊手杭特', leon: '焚風里昂', ronin: '浪人利西昂',
 };
 export const BOSS_DROPS = {
   josh: ['josh_repeater', 'josh_cloak'],

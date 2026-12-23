@@ -94,7 +94,7 @@ export class Player {
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
   get armorMove() { return armorMove(this.armor); }
-  /** 被擊退、踉蹌的倍率（特西桑特的板甲） */
+  /** 被擊退、踉蹌的倍率（克西桑特的板甲） */
   get poise() { return armorPoise(this.armor); }
 
   /** 穿上／脫下盔甲（slot 0 胸甲、1 頭盔） */

@@ -462,7 +462,7 @@ const BODY_LOOKS = {
       ];
     },
   },
-  ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、特西桑特的板甲
+  ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
   ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
 };
 // 頭盔：座標相對頭的中心

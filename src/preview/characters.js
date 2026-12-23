@@ -37,8 +37,8 @@ const SETS = [
 const BOSS_GEAR_SETS = [
   { name: '賈許的披風＋賈許的連弩', ids: ['josh_cloak', null], weaponId: 'josh_repeater' },
   { name: '賈許的披風＋皮帽', ids: ['josh_cloak', 'helm_leather'], weaponId: 'josh_repeater' },
-  { name: '特西桑特的板甲', ids: ['ironfist_plate', null] },
-  { name: '特西桑特的板甲＋鐵盔', ids: ['ironfist_plate', 'helm_iron'] },
+  { name: '克西桑特的板甲', ids: ['ironfist_plate', null] },
+  { name: '克西桑特的板甲＋鐵盔', ids: ['ironfist_plate', 'helm_iron'] },
   { name: '焚風的披風＋焚風的面具＋焚風的弩', ids: ['leon_cloak', 'leon_mask'], weaponId: 'leon_crossbow' },
   { name: '鉚釘皮甲＋焚風小隊面具', ids: ['armor_studded', 'flame_mask'] },
   { name: '杭特的大衣＋杭特的獵槍', ids: ['hunter_coat', null], weaponId: 'hunter_musket' },
