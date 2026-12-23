@@ -39,7 +39,6 @@ export class ItemViewer {
 
     this.el = document.createElement('div');
     this.el.className = 'dt-icon dt-view';
-    this.el.title = '拖曳旋轉，連點兩下復原';
     this.canvas = document.createElement('canvas');
     this.el.append(this.canvas);
     this.el.addEventListener('pointerdown', (e) => this.startTurn(e));
