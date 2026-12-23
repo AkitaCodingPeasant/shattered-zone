@@ -455,14 +455,14 @@ const BUILDERS = {
     add(g, ring(0.12, 0.024), M.brass, [0, 0.12, 0.06]);
     for (const x of [-0.24, 0.24]) add(g, ball(0.04), M.brass, [x, -0.34, 0.12]);
   },
-  // 準星環：細圓環＋中央準珠
+  // 準星環：細圓環＋中央黃銅準珠
   mod_ringsight: (g, M) => {
     add(g, rbox(0.46, 0.1, 0.28, 0.02), M.dark, [0, -0.48]);
     add(g, cyl(0.045, 0.2), M.iron, [0, -0.36]);
     add(g, ring(0.35, 0.036), M.steel, [0, 0.1]);
     add(g, cyl(0.014, 0.35), M.steel, [0, -0.08]);
     for (const s of [-1, 1]) add(g, cyl(0.014, 0.16), M.steel, [s * 0.26, 0.1], [0, 0, HALF]);
-    add(g, ball(0.055), M.red, [0, 0.1]);
+    add(g, ball(0.06), M.brass, [0, 0.1]);
   },
   mod_brassscope: (g, M) => {
     add(g, cyl(0.12, 0.8), M.brass);
@@ -498,14 +498,14 @@ const BUILDERS = {
     add(g, rbox(0.06, 0.16, 0.03, 0.01), M.iron, [0, 0.52]);
     return tilt(g);
   },
-  // 開鋒：磨亮的刃口＋磨刀石
+  // 磨刀石：粗細兩層的長石條，一端包皮當握把，石面有磨過的刀痕
   mod_honed: (g, M) => {
-    const blade = new THREE.Group();
-    add(blade, slab([[-0.1, -0.55], [0.08, -0.55], [0.08, 0.3], [-0.1, 0.6]], 0.035), M.iron);
-    add(blade, slab([[0.05, -0.55], [0.16, -0.55], [0.16, 0.28], [-0.1, 0.7], [-0.1, 0.52], [0.05, 0.26]], 0.03, { bevel: 0.006 }), M.edge, [0, 0, 0.025]);
-    blade.rotation.z = -Math.PI / 4;
-    g.add(blade);
-    add(g, rbox(0.52, 0.2, 0.18, 0.025), M.stone, [0.2, -0.3, 0.14], [0, 0, 0.35]);
+    add(g, rbox(0.36, 1.1, 0.12, 0.03), M.stone, [0, 0, 0.06]);
+    add(g, rbox(0.36, 1.1, 0.1, 0.03), M.dark, [0, 0, -0.05]);
+    add(g, rbox(0.41, 0.4, 0.28, 0.04), M.leather, [0, -0.38, 0]);
+    for (const y of [-0.26, -0.48]) add(g, rbox(0.43, 0.045, 0.3, 0.015), M.twine, [0, y, 0]);
+    for (const [y, w] of [[0.02, 0.2], [0.18, 0.26], [0.34, 0.18]]) add(g, rbox(w, 0.02, 0.01, 0.004), M.edge, [0, y, 0.121], [0, 0, 0.5]);
+    return tilt(g, -Math.PI / 4, -0.25, -0.35);
   },
   // 鋸齒刃：一側是大鋸齒
   mod_serrated: (g, M) => {

@@ -142,7 +142,7 @@ export const MODS = {
     mul: { windup: 0.75, recover: 0.85, damage: 0.88 },
   },
   honed: {
-    name: '開鋒', slot: 'blade', weapons: ['longsword', 'dagger'], value: 700,
+    name: '磨刀石', slot: 'blade', weapons: ['longsword', 'dagger'], value: 700,
     add: { backstab: 1 }, mul: { damage: 0.95 },
   },
   serrated: {
