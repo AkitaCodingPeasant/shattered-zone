@@ -6,6 +6,7 @@ import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { Enemy } from './enemy.js';
 import { muzzleOf } from './models.js';
+import { poseWardenRun } from './wardenModel.js';
 
 const HUM_GAP = 0.1;      // 蓄力音效每隔多久升高一次
 const VELOCITY_LAG = 0.1; // 估計目標速度的平滑時間
@@ -36,6 +37,7 @@ export class Warden extends Enemy {
     this.name = BOSSES.warden.name;
     this.isBoss = true;
     this.act = null;
+    this.runAnim = 0;
     this.tracked = null;                   // 上一格看到的目標與位置，用來估計速度
     this.trackedPos = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
@@ -209,10 +211,13 @@ export class Warden extends Enemy {
     const aiming = !!this.act || this.watching;
     this.aimAnim += ((aiming ? 1 : 0) - this.aimAnim) * (1 - Math.exp(-10 * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
+    const running = moving && this.running && !this.act;
+    this.runAnim += ((running ? 1 : 0) - this.runAnim) * (1 - Math.exp(-12 * dt));
     poseChibi(this.mesh, {
-      time: this.raid.elapsed + this.animT0, moving: moving ? 1 : 0, running: moving && this.running && !this.act,
+      time: this.raid.elapsed + this.animT0, moving: moving ? 1 : 0, running,
       aimK: this.aimAnim, recoil: this.recoilAnim * 0.6,
     });
+    poseWardenRun(this.mesh, this.runAnim);
     const a = this.act;
     this.mesh.userData.setRuneGlow(!a ? 0 : a.kind === 'charge' ? a.t / WARDEN_CHARGE.time : 0.7 + 0.3 * this.recoilAnim);
   }

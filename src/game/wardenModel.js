@@ -66,11 +66,10 @@ function cuirass() {
   return armor;
 }
 
-/** 符文發光的部分：槍口光球與背後的符文匣，平常隱藏，蓄力與開火時由 setRuneGlow(0～1) 控制。 */
-const orbGeometry = new THREE.SphereGeometry(0.12, 12, 10);
+/** 符文發光的部分：槍管上緣的符文與背後的符文匣，平常隱藏，蓄力與開火時由 setRuneGlow(0～1) 控制。 */
+const barrelGeometry = new THREE.BoxGeometry(0.045, 0.014, 0.92);
 const stripGeometry = new THREE.BoxGeometry(0.05, 0.31, 0.02);
-orbGeometry.userData.shared = stripGeometry.userData.shared = true;
-const MUZZLE = [0, 0.143, 1.3]; // 符文銃槍口（武器座標，同 chibi.js 的 rune_gun）
+barrelGeometry.userData.shared = stripGeometry.userData.shared = true;
 
 function addRuneGlow(u) {
   const glow = (geometry, x, h, z) => {
@@ -79,16 +78,16 @@ function addRuneGlow(u) {
     m.visible = false;
     return m;
   };
-  const orb = glow(orbGeometry, ...MUZZLE);
-  u.weaponMesh.add(orb);
+  const barrel = glow(barrelGeometry, 0, 0.203, 0.702);
+  u.weaponMesh.add(barrel);
   const strips = [-0.12, 0, 0.12].map((x) => glow(stripGeometry, x, y(0.779), -0.435));
   u.inner.add(...strips);
   u.setRuneGlow = (k) => {
-    for (const m of [orb, ...strips]) {
+    for (const m of [barrel, ...strips]) {
       m.visible = k > 0.01;
       m.material.opacity = 0.25 + 0.7 * k;
     }
-    orb.scale.setScalar(0.3 + 1.2 * k);
+    barrel.scale.x = 1 + 2 * k; // 越蓄越寬，蓄滿時蓋住整條槍管上緣
   };
 }
 
@@ -115,4 +114,36 @@ export function outfitWarden(char) {
   u.hold.ready = [0.337, y(0.69), 0.42, 0.095];
   u.hold.aim = [0.328, y(0.958), 0.4, 0];
   if (u.weaponMesh) addRuneGlow(u);
+}
+
+const RUN_GRIPS = { r: new THREE.Vector3(0, -0.02, 0), l: new THREE.Vector3(0, -0.02, 0.58) }; // 抱槍時的握點（武器座標）
+const X = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const _pos = new THREE.Vector3(), _grip = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _turn = new THREE.Quaternion(), _euler = new THREE.Euler();
+
+/** 奔跑：上身前傾，隨腳步左右晃動，雙手把符文銃橫抱在胸前。接在 poseChibi 之後呼叫，k 是套用程度（0～1）。 */
+export function poseWardenRun(char, k) {
+  const { inner, head, hands, pivot, gait, hold } = char.userData;
+  head.rotation.set(0, 0, 0);
+  if (k < 0.001) return;
+  const sway = Math.sin(gait.phase), swing = Math.cos(gait.phase), stomp = Math.abs(sway);
+  _euler.set(0.4 + 0.05 * stomp, 0.13 * swing, 0.13 * sway);
+  inner.quaternion.slerp(_q.setFromEuler(_euler), k);
+  inner.position.x += (0.075 * sway - inner.position.x) * k;
+  inner.position.z += 0.06 * k;
+  // 頭只抵消一部分前傾，維持壓低身子往前看的樣子
+  head.rotation.set(-0.27 * k, -0.1 * swing * k, -0.07 * sway * k);
+  // 槍口朝左、略微上揚，重量讓槍身慢半拍跟著身體晃
+  _pos.set(0.33 + 0.025 * swing, y(0.7) + 0.035 * stomp, 0.47);
+  _q.setFromAxisAngle(Z, -0.2 - 0.09 * swing)
+    .multiply(_turn.setFromAxisAngle(X, 0.12 * sway))
+    .multiply(_turn.setFromAxisAngle(Y_AXIS, -Math.PI / 2));
+  pivot.position.lerp(_pos, k);
+  pivot.quaternion.slerp(_q, k);
+  pivot.updateMatrix();
+  for (const side of ['r', 'l']) {
+    _grip.fromArray(hold.grip[side]).lerp(RUN_GRIPS[side], k);
+    hands[side].position.copy(_grip).applyMatrix4(pivot.matrix);
+    hands[side].quaternion.copy(pivot.quaternion);
+  }
 }

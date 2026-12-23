@@ -12,6 +12,7 @@ import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
+import { poseWardenRun } from '../game/wardenModel.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
@@ -595,6 +596,7 @@ function frame(now) {
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, footMotion);
       poseChibi(a.mesh, st);
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
+      if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
