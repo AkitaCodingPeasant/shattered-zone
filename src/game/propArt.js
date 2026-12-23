@@ -1,4 +1,4 @@
-// 有貼圖的道具：篷布馬車、貨堆、原木堆、倒木、樹樁、帳篷、石材。造型刻意簡單，跟其他道具一致。
+// 有貼圖的道具：篷布馬車、貨堆、原木堆、倒木、樹樁、帳篷、石材、室內家具。造型刻意簡單，跟其他道具一致。
 // 每種道具合併成一個幾何、共用一張貼圖，全地圖同一種只用一個 InstancedMesh。
 // 佔地在 data/footprints.js，模型以範圍中心為原點。馬車的 +z 是車尾，帳篷的 +z 是門口。
 // 原木類和單塊石材高約 0.8 公尺，和矮掩體一樣高；石材堆約 2.4 公尺，擋視線。
@@ -17,6 +17,10 @@ const AREA = {
   canvas: [128, 64, 64, 64], // 帳篷布
   bark: [0, 128, 64, 64],  // 樹皮：沿著樹幹的深色溝紋
   rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
+  iron: [128, 128, 64, 64], // 鐵件
+  goods: [192, 128, 64, 64], // 貨架正面：兩層書冊與瓶罐
+  ember: [0, 192, 32, 32], // 爐火
+  linen: [32, 192, 32, 32], // 床單
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
@@ -64,6 +68,16 @@ function propTexture() {
   fill('#7d776d', 195, 67, 58, 58);
   fill('#847e73', 195, 67, 58, 26);
   for (let k = 0; k < 3; k++) fill('#6a645b', 206 + k * 17, 67, 3, 9);
+  fill('#4a4d50', 128, 128, 64, 64);
+  fill('#3a2c21', 192, 128, 64, 64);
+  ['#7a4438', '#4f6352', '#8a7547', '#4c5a70', '#75604a', '#6b3f3a', '#5f6b4a', '#87795c'].forEach((color, k) => {
+    fill(color, 196 + k * 7, 134 + (k % 3) * 2, 5, 24 - (k % 3) * 2);
+    fill(color, 196 + ((k * 3) % 8) * 7, 166 + (k % 2) * 4, 5, 22 - (k % 2) * 4);
+  });
+  fill('#7c2f16', 0, 192, 32, 32);
+  fill('#e2742a', 4, 200, 24, 24);
+  fill('#f6bd55', 9, 208, 14, 16);
+  fill('#a39a86', 32, 192, 32, 32);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -206,6 +220,67 @@ function slabGeometry() {
   ]);
 }
 
+/** 床鋪：木框、床墊、枕頭與捲起的毯子（枕頭在北） */
+function bunkGeometry() {
+  return merge([
+    box('planks', [0.9, 0.22, 1.86], [0, 0.28, 0]),
+    box('beam', [0.94, 0.72, 0.08], [0, 0.36, -0.93]),
+    box('beam', [0.94, 0.46, 0.08], [0, 0.23, 0.93]),
+    box('linen', [0.8, 0.14, 1.72], [0, 0.46, 0]),
+    box('linen', [0.56, 0.1, 0.34], [0, 0.57, -0.66]),
+    box('canvas', [0.84, 0.08, 0.86], [0, 0.55, 0.42]),
+  ]);
+}
+
+/** 長桌：厚桌面、兩組桌腳與一根橫檔 */
+function tableGeometry() {
+  return merge([
+    box('planks', [2.8, 0.1, 0.86], [0, 0.76, 0]),
+    ...[-1.1, 1.1].flatMap((x) => [-0.3, 0.3].map((z) => box('beam', [0.12, 0.72, 0.12], [x, 0.36, z]))),
+    box('beam', [2.2, 0.1, 0.08], [0, 0.26, 0]),
+  ]);
+}
+
+/** 武器架：兩根立柱、兩道橫木，掛著長柄武器 */
+function rackGeometry() {
+  const parts = [];
+  for (const x of [-0.86, 0.86]) parts.push(box('beam', [0.12, 1.3, 0.12], [x, 0.65, -0.1]), box('beam', [0.14, 0.1, 0.7], [x, 0.05, 0]));
+  for (const h of [0.45, 1.15]) parts.push(box('beam', [1.8, 0.1, 0.1], [0, h, -0.1]));
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) {
+    parts.push(box('planks', [0.06, 1.6, 0.06], [x, 0.8, 0.06], -0.12), box('iron', [0.12, 0.34, 0.05], [x, 1.68, -0.05], -0.12));
+  }
+  return merge(parts);
+}
+
+/** 貨架：兩面都擺滿書冊與瓶罐 */
+function shelfGeometry() {
+  return merge([
+    box('goods', [1.8, 1.8, 0.56], [0, 1, 0]),
+    ...[0.06, 1.0, 1.94].map((h) => box('beam', [1.92, 0.1, 0.68], [0, h, 0])),
+    ...[-0.92, 0.92].map((x) => box('beam', [0.09, 2, 0.68], [x, 1, 0])),
+  ]);
+}
+
+/** 兩個並排的木桶 */
+function barrelsGeometry() {
+  const profile = [[0.34, 0], [0.43, 0.3], [0.43, 0.6], [0.34, 0.9]].map(([r, h]) => new THREE.Vector2(r, h));
+  return merge([-0.48, 0.48].flatMap((x) => [
+    mapTo(new THREE.LatheGeometry(profile, 10).translate(x, 0, 0), 'barrel'),
+    mapTo(new THREE.CircleGeometry(0.34, 10).rotateX(-Math.PI / 2).translate(x, 0.9, 0), 'planks'),
+  ]));
+}
+
+/** 爐灶：石砌爐身、朝南的爐口與煙囪（鍛造和烹煮共用） */
+function stoveGeometry() {
+  return merge([
+    ashlar([1.8, 0.95, 1.5], [0, 0, -0.1]),
+    ashlar([1.0, 1.3, 0.8], [0, 0.95, -0.42]),
+    box('ember', [0.9, 0.5, 0.04], [0, 0.42, 0.66]),
+    box('iron', [1.1, 0.1, 0.14], [0, 0.74, 0.68]),
+    box('iron', [1.3, 0.06, 0.5], [0, 0.98, 0.32]),
+  ]);
+}
+
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
 function tentGeometry() {
   const W = 1.35, H = 1.95, D = 1.35;
@@ -233,6 +308,7 @@ function tentGeometry() {
 const MODELS = {
   wagon: wagonGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
+  bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
 };
 
 /** 由這個檔案負責畫的道具種類 */

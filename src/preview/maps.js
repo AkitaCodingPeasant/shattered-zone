@@ -32,6 +32,7 @@ const PROP_NAMES = {
   fountain: '噴泉', stall: '攤位', wagon: '馬車', monument: '紀念碑', stack: '貨堆',
   tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁',
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
+  bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
 };
 // 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
 const CRATE_LOOK = {
@@ -414,8 +415,8 @@ function partsBoard() {
   props.push(['stall', 57, 46, 2]);
   labels.push(['攤位（轉向）', 58, 50]);
   props.push(['wagon', 64, 46, 1]);
-  ['logs', 'log', 'stump', 'tent', 'slabs', 'slab'].forEach((kind, k) => {
-    const x = 3 + k * 7;
+  ['logs', 'log', 'stump', 'tent', 'slabs', 'slab', 'bunk', 'table', 'rack', 'shelf', 'barrels', 'stove'].forEach((kind, k) => {
+    const x = 3 + k * 5.5 | 0;
     props.push([kind, x, 60, 0]);
     labels.push([PROP_NAMES[kind], x + 1.5, 64]);
   });
