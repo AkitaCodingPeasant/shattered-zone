@@ -128,13 +128,15 @@ function keyRing() {
   return g;
 }
 
-// 下半臉罩著鐵口枷：原本是給囚犯戴的刑具。
+// 落腮鬍外面罩著鐵口枷：原本是給囚犯戴的刑具。
 function headgear() {
   const g = new THREE.Group();
   const band = (r, half, top, bottom, mat) => {
     const start = Math.acos(top / r), end = Math.acos(bottom / r);
     return mesh(new THREE.SphereGeometry(r, 20, 6, Math.PI / 2 - half, half * 2, start, end - start), mat, 0, 0, 0);
   };
+  // 鬍子接在鬢角下面，沿下顎到耳朵前方為止
+  g.add(band(0.305, 1.3, -0.05, -0.285, greyHair));
   const muzzle = band(0.333, 0.83, -0.07, -0.262, iron);
   muzzle.material.side = THREE.DoubleSide;
   g.add(muzzle);
