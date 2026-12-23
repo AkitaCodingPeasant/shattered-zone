@@ -210,13 +210,14 @@ export class Raid {
     // 敵人離出生點 40 公尺以上
     const pts = bossTest ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
       bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
-    // Boss 駐地裡的敵人都是 Boss 的同伴，才不會在玩家抵達前自己打起來
-    const garrisons = bossSites.map(([, site]) => site.garrison).filter(Boolean);
+    // 地圖可以自訂陣營比例與駐守範圍（maps/index.js）。Boss 駐地裡的敵人都是 Boss 的同伴，才不會在玩家抵達前自己打起來
+    const garrisons = [...bossSites.map(([, site]) => site.garrison).filter(Boolean), ...(info.garrisons ?? [])];
     const garrisonAt = (x, y) => garrisons.find(({ area: [gx, gy, w, h] }) => x >= gx && x < gx + w && y >= gy && y < gy + h);
+    const factionWeights = info.factions ? Object.entries(info.factions) : FACTION_WEIGHTS;
     const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
     for (const [x, y, fixed] of anchors) {
       if (this.enemies.length >= ENEMY_COUNT) break;
-      const faction = garrisonAt(x, y)?.faction ?? pickWeighted(FACTION_WEIGHTS);
+      const faction = garrisonAt(x, y)?.faction ?? pickWeighted(factionWeights);
       const center = this.world.cellCenter(x, y);
       const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
       const members = [];

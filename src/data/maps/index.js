@@ -5,13 +5,18 @@
  *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、道具
  * outside：地圖長方形外面畫什麼（'none' 什麼都不畫、'sea' 一整片海）
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
+ * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
+ * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
  */
 export const MAPS = [
-  { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none' },
+  { id: 'ferry', name: '柳渡村', desc: '河邊的小村，適合初次出戰：北邊林徑隱蔽、中間村莊物資多、南邊河岸開闊，三條路都通往東邊渡口', raidTime: 720, enemyCount: 20, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }] },
+  { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea' },
   { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上西脊，從南北兩座吊橋或風切谷底通過山口', raidTime: 900, enemyCount: 24, outside: 'none' },
+  { id: 'prison', name: '黑礁監獄島', desc: '四面環海的廢棄監獄：寬敞的牢廳、放風場、圓形禁閉塔與典獄長館，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 50, witch: 20, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [186, 88, 42, 62] }] },
+  { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', raidTime: 900, enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
   { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
 ];
-export const DEFAULT_MAP = 'oldtown';
+export const DEFAULT_MAP = 'ferry';
 export const mapInfo = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
