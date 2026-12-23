@@ -18,11 +18,11 @@ const AMMO_QTY = 20, AMMO_QTY_AP = 10;
  */
 export const TRADERS = [
   {
-    id: 'grocer', name: '雜貨商人', person: '瑪塔嬸', desc: '盔甲、背包、醫療用品；雜物在這裡賣最好',
+    id: 'grocer', name: '雜貨商人', person: '瑪塔嬸', desc: '盔甲、背包、容器、醫療用品；雜物在這裡賣最好',
     greetings: ['「又是你啊。鞋底的泥先在門口蹭一蹭。」', '「吃過沒有？沒吃也別在我店裡吃，油會沾到貨上。」',
       '「今天的貨不多，那些劫掠民把北邊的路都堵了。」', '「活著回來就好。來，看看要什麼。」'],
     groups: [['盔甲', (d) => d.armor && d.armor.slot === 'body'], ['頭盔', (d) => d.armor && d.armor.slot !== 'body'],
-      ['背包', (d) => d.pack], ['醫療', (d) => d.cat === 'med']],
+      ['背包', (d) => d.pack], ['容器', (d) => d.box], ['醫療', (d) => d.cat === 'med']],
   },
   {
     id: 'guild', name: '獵巫公會', person: '審判官赫爾曼', desc: '火器、弓弩、彈藥與遠程配件',
@@ -48,10 +48,10 @@ export function homeTrader(id) {
   if (d.ammo) return 'guild';
   if (d.rune || d.engrave) return 'black';
   if (d.mod) return MODS[d.mod].weapons.some((w) => !isMelee(w)) ? 'guild' : 'black';
-  return 'grocer'; // 盔甲、背包、醫療、雜物
+  return 'grocer'; // 盔甲、背包、容器、醫療、雜物
 }
 
-/** 任務物品與 Demo 護符不能賣，裝有這些物品的背包亦同。 */
+/** 任務物品與 Demo 護符不能賣，裝有這些物品的背包、容器亦同。 */
 export const canSell = (it) => !ITEMS[it.id].quest && !ITEMS[it.id].demoOnly && !(it.contents || []).some((c) => !canSell(c));
 
 /** 商人 traderId 收購 id 的倍率 */

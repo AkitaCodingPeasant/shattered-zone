@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -47,7 +47,7 @@ export function describeItem(item) {
   const w = d.weapon && effectiveDef(item);
   const slot = modSlotOf(item.id);
   const rune = d.rune ? RUNES[d.rune] : engraveOf(item.id);
-  const pack = packOf(item);
+  const pack = packOf(item), box = boxOf(item);
   if (w) {
     const n = modCount(item);
     meta = `${KIND_NAME[w.kind]}${w.mag ? ` ${item.mag ?? w.mag}/${w.mag}` : ''}`;
@@ -90,6 +90,11 @@ export function describeItem(item) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     meta = `${pack[0]}×${pack[1]}<span class="dur">${used}/${pack[0] * pack[1]}</span>`;
     lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '空背包可以收進背包裡；裝了東西的不行');
+  } else if (box) {
+    const [bw, bh] = box.size;
+    const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
+    meta = `${bw}×${bh}`;
+    lines.push(`容量 ${bw}×${bh} 格，已用 ${used} 格`, `只能放：${box.cats.map((c) => CAT_NAME[c]).join('、')}`, '只能放在倉庫，不能放進背包');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
   if (d.desc) lines.push(d.desc);

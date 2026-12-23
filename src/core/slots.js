@@ -1,5 +1,5 @@
 import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, itemSize } from '../data/items.js';
-import { packGrid } from './grid.js';
+import { innerGrid } from './grid.js';
 
 /**
  * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
@@ -34,7 +34,7 @@ export function roomFor(store, it) {
 
 const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
 
-/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置） */
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
 
 /** 堆疊 a 到 b 上 */
@@ -92,12 +92,12 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
 
   if (to.grid) {
     const g = to.grid;
-    if (a.contents && g.items === a.contents) return null; // 背包不能放進自己裡面
+    if (a.contents && g.items === a.contents) return null; // 背包、容器不能放進自己裡面
     const b = over != null ? to.get(over) : null;
     if (stackable(a, b)) return mergePlan(from, fi, a, b);
-    // 指著背包：放進背包裡找得到的空位（收在背包裡的空背包不能再往裡面放東西）
-    if (b && b !== a && packOf(b) && !g.opts.emptyPacksOnly) {
-      const pg = packGrid(b);
+    // 指著背包或容器：放進裡面找得到的空位（收在背包裡的空背包不能再往裡面放東西）
+    const pg = b && b !== a && !g.opts.emptyPacksOnly ? innerGrid(b) : null;
+    if (pg) {
       const spot = pg.findSpot(a);
       if (spot) return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });
     }

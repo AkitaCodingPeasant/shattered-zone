@@ -1,6 +1,6 @@
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
 import { makeItem, itemSize, WEAPON_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
-import { Grid, packGrid, packItems } from './grid.js';
+import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -8,13 +8,24 @@ const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && 
 
 const KEY = 'grayzone_save_v2'; // v2：西方奇幻武器系統
 
+/** 倉庫：數量與扣除（交付任務用）也算容器裡的東西，先扣外面的再扣容器裡的 */
+class StashGrid extends Grid {
+  boxes() { return this.items.map(boxGrid).filter(Boolean); }
+  count(id) { return this.boxes().reduce((s, g) => s + g.count(id), super.count(id)); }
+  consume(id, n) {
+    let got = super.consume(id, n);
+    for (const g of this.boxes()) if (got < n) got += g.consume(id, n - got);
+    return got;
+  }
+}
+
 /**
  * 倉庫格子：直接包住 save.stash（物品帶 x、y、r）。高度至少 STASH_H，
  * 舊存檔轉換時放不下的物品會往下長，所以高度取兩者較大的。
  */
 export function stashGrid(save) {
   const bottom = save.stash.reduce((m, it) => Math.max(m, it.y + itemSize(it)[1]), 0);
-  return new Grid(STASH_W, Math.max(STASH_H, bottom), save.stash);
+  return new StashGrid(STASH_W, Math.max(STASH_H, bottom), save.stash);
 }
 
 /** 口袋格子（直接包住 loadout.pockets） */

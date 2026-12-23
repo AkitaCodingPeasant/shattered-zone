@@ -6,9 +6,9 @@ import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 
-export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
-export const CAT_NAME = { quest: '任務物品', pack: '背包', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
-export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mod: 5, ammo: 6, med: 7, loot: 8, quest: 9 };
+export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
+export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
+export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrave: 5, mod: 6, ammo: 7, med: 8, loot: 9, quest: 10 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
@@ -176,6 +176,10 @@ export const ITEMS = {
   bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [4, 4] },
   bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [5, 5] },
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
+
+  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類）----------
+  // 只能放在倉庫，不能放進背包、不能帶進戰局；目前只有商人販售，不列入掉落表與軍械庫補齊
+  box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
 };
 
 /**
@@ -191,6 +195,7 @@ const SIZES = {
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
+  box_junk: [4, 4],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------
@@ -228,6 +233,9 @@ export const itemSize = (it, r = it.r) => {
 };
 /** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
 export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
+
+/** 容器的定義 { size, cats }（不是容器回傳 null） */
+export const boxOf = (it) => (it && ITEMS[it.id].box) || null;
 
 /** 所有武器（變體、有底版的 Boss 武器排在各自的底版後面） */
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon && !ITEMS[id].base)
@@ -326,7 +334,7 @@ export function makeItem(id, qty = 1) {
   const it = { id, qty };
   if (d.weapon && d.weapon.mag) it.mag = d.weapon.mag;
   if (d.armor) it.dur = d.armor.dur;
-  if (d.pack) it.contents = [];
+  if (d.pack || d.box) it.contents = [];
   // 出廠就裝好的配件（賈許的連弩的窺孔瞄具）
   if (d.presetMods) it.mods = Object.fromEntries(Object.entries(d.presetMods).map(([slot, id]) => [slot, makeItem(id)]));
   return it;
@@ -404,7 +412,7 @@ export const itemValue = (it) => {
   // 盔甲：依耐久折價（最少兩成）
   if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
-  // 背包：連裡面的東西一起算
+  // 背包、容器：連裡面的東西一起算
   if (it.contents) for (const c of it.contents) v += itemValue(c);
   return v;
 };

@@ -109,6 +109,19 @@ export class FloatWins {
     win.el.style.top = `${Math.round(win.y)}px`;
   }
 
+  /** 靠到最後點擊位置的對側，不擋住剛才點的那一欄（容器：要從旁邊拖東西進來） */
+  moveAside(win) {
+    win.x = (this.lastPointer?.x ?? 0) < innerWidth / 2 ? innerWidth : 0;
+    this.fit(win);
+  }
+
+  /** 內容大小改變後，盡量讓整個視窗留在畫面內 */
+  fit(win) {
+    win.x = Math.max(4, Math.min(innerWidth - win.el.offsetWidth - 8, win.x));
+    win.y = Math.max(4, Math.min(innerHeight - win.el.offsetHeight - 8, win.y));
+    this.place(win);
+  }
+
   startMove(win, e) {
     e.preventDefault();
     const ox = e.clientX - win.x, oy = e.clientY - win.y;

@@ -1,4 +1,4 @@
-import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf } from '../data/items.js';
+import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, boxOf } from '../data/items.js';
 
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
@@ -7,7 +7,8 @@ import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf } from '../data/items.js'
  *
  * opts：
  *   only1x1  只放得下 1×1 的物品（口袋）
- *   emptyPacksOnly  只能放空的背包（背包內部：空背包可以收在背包裡，裝了東西的不行）
+ *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
+ *   cats     只放得下這些種類的物品（容器內部）
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -23,7 +24,8 @@ export class Grid {
     if (!it) return false;
     const [w, h] = itemSize(it, false);
     if (this.opts.only1x1 && (w > 1 || h > 1)) return false;
-    if (this.opts.emptyPacksOnly && packOf(it) && it.contents?.length) return false;
+    if (this.opts.emptyPacksOnly && (boxOf(it) || (packOf(it) && it.contents?.length))) return false;
+    if (this.opts.cats && !this.opts.cats.includes(ITEMS[it.id].cat)) return false;
     return true;
   }
 
@@ -163,7 +165,7 @@ export class Grid {
     });
     for (const it of list) {
       delete it.r;
-      if (this.add(it) > 0) { this.h++; this.add(it); }
+      this.addGrow(it, Infinity); // 長到放得下為止，高的物品一次可能要多好幾列
     }
   }
 }
@@ -175,6 +177,17 @@ export function packGrid(item) {
   item.contents ||= [];
   return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true });
 }
+
+/** 容器物品的內部格子（直接操作 item.contents）；不是容器回傳 null */
+export function boxGrid(item) {
+  const b = boxOf(item);
+  if (!b) return null;
+  item.contents ||= [];
+  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats });
+}
+
+/** 背包或容器的內部格子 */
+export const innerGrid = (item) => packGrid(item) || boxGrid(item);
 
 /** 把一堆沒有位置的物品依序擺進格子（舊存檔轉換、預設存檔用）；放不下的回傳 */
 export function packItems(grid, items) {
