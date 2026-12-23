@@ -7,7 +7,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * 模型面向 +z（鏡頭從前方看），大小隨意，圖示會依外框自動縮放。
  */
 
-// ---------- 符文牌：長方形鐵片、四角 45° 切角，正面是發藍光的符文 ----------
+// ---------- 符文牌：長方形鐵片、四角 45° 切角，正面是發光的符文 ----------
+/** 發光顏色：符文淺藍、召喚護符桃紅、武器刻印深藍 */
+export const PLATE_GLOW = { rune: '#5fc8ff', summon: '#ff2f8e', engrave: '#1f45ff' };
 const PLATE_W = 0.5, PLATE_H = 0.7, PLATE_CUT = 0.09, PLATE_T = 0.045;
 
 function plateShape(w, h, c) {
@@ -35,7 +37,7 @@ export function seeded(str) {
   };
 }
 
-/** 符文圖樣（透明底、藍色發光線條） */
+/** 符文圖樣（透明底、發光線條） */
 function runeTexture(id, color) {
   const W = 256, H = Math.round(W * PLATE_H / PLATE_W);
   const cv = document.createElement('canvas');
@@ -101,17 +103,19 @@ function runeTexture(id, color) {
   return tex;
 }
 
-/** 符文牌（符文、刻印銀片共用同一種材質，圖樣依 id 不同） */
-export function makeRunePlate(id) {
+/** 符文牌（符文、刻印銀片共用同一種材質，圖樣依 id 不同）；glow 是發光顏色 */
+export function makeRunePlate(id, glow = PLATE_GLOW.rune) {
+  // 深色的光用疊加會被灰鐵片洗白：召喚護符、刻印改用一般混色，鐵片也暗一點
+  const vivid = glow !== PLATE_GLOW.rune;
   const g = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.ExtrudeGeometry(plateShape(PLATE_W, PLATE_H, PLATE_CUT), { depth: PLATE_T, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x5d636b, metalness: 0.75, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: vivid ? 0x34383f : 0x5d636b, metalness: 0.75, roughness: 0.45 }),
   );
   body.position.z = -PLATE_T / 2;
   const glyph = new THREE.Mesh(
     new THREE.PlaneGeometry(PLATE_W, PLATE_H),
-    new THREE.MeshBasicMaterial({ map: runeTexture(id, '#5fc8ff'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: runeTexture(id, glow), transparent: true, blending: vivid ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false }),
   );
   glyph.position.z = PLATE_T / 2 + 0.01;
   g.add(body, glyph);

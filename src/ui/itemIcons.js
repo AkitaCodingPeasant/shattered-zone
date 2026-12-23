@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ITEMS } from '../data/items.js';
 import { MODS } from '../data/mods.js';
+import { RUNES } from '../data/runes.js';
 import { makeWeaponMesh } from '../game/models.js';
 import { makeArmorModel } from '../game/chibi.js';
-import { makeRunePlate, makeAmmoModel, makePackModel } from '../game/itemModels.js';
+import { PLATE_GLOW, makeRunePlate, makeAmmoModel, makePackModel } from '../game/itemModels.js';
 import { hasMiscModel, makeMiscModel } from '../game/miscItemModels.js';
 
 /**
@@ -56,7 +57,10 @@ function modelOf(id) {
   const d = ITEMS[id];
   if (d.weapon) return { key: id, kind: 'weapon', make: () => makeWeaponMesh(id) };
   if (d.armor) return { key: id, kind: 'armor', make: () => makeArmorModel(id) };
-  if (d.cat === 'rune' || d.cat === 'engrave') return { key: id, kind: 'plate', make: () => makeRunePlate(id) };
+  if (d.cat === 'rune' || d.cat === 'engrave') {
+    const glow = d.engrave ? PLATE_GLOW.engrave : RUNES[d.rune].bossSummon ? PLATE_GLOW.summon : PLATE_GLOW.rune;
+    return { key: id, kind: 'plate', make: () => makeRunePlate(id, glow) };
+  }
   if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
   if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
   // 配件：同一種的各個稀有度共用圖示
