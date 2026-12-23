@@ -6,7 +6,7 @@ import { CUTAWAY } from '../config.js';
  *
  * 作法：玩家身體被擋住時，附近的牆與山換成「挖洞」材質，主場景不畫洞裡的部分，
  * 所以後面的地板照常寫入顏色與深度，視野陰影也照地板計算。
- * 被挖掉的部分另外畫進一張圖（vision.js 的 ghostRT），合成時淡淡疊回去。
+ * 被挖掉的部分另外畫進一張圖（vision.js 的 ghostRT），合成時依挖開的程度（寫在 alpha）半透明疊回去，邊緣漸漸變回實心。
  */
 export const CUT_LAYER = 3;
 
@@ -17,7 +17,7 @@ const REFRESH = 1;     // 玩家移動超過這麼多公尺才重新挑選網格
 const PROBES = [[0, 0.3], [-0.4, 0.3], [0.4, 0.3], [0, 1.1]]; // 身體取樣點 [左右, 離地高度]，任一點被擋住就啟動
 
 /** 洞的濃度：0 = 不挖，1 = 完全挖開。洞是玩家腳下平面上的一個柔邊圓，只挖玩家南側（靠鏡頭）的東西 */
-export const CUT_FADE = /* glsl */ `
+const CUT_FADE = /* glsl */ `
 uniform vec3 cutEye, cutFoot;
 uniform float cutStrength;
 vec3 cutGround(vec3 p) {
@@ -37,10 +37,11 @@ uniform sampler2D tSurface;
 uniform vec2 mapSize;
 uniform float cutPass, cutLow;
 ${CUT_FADE}
-// 沿鏡頭方向穿過這個表面之後，會不會再進到空中。
+// 沿鏡頭方向穿過這個表面之後，會不會再進到空中（0～1，剛露出一點空間時漸漸變大，邊界才不會是一條硬線）。
 // 不會的話，後面是山體內部或牆腳，挖開只會看到一片空洞，所以保留原樣。
-bool cutOpens(vec3 p) {
+float cutOpens(vec3 p) {
   vec3 g = cutGround(p);
+  float air = 0.0;
   for (int i = 0; i < 14; i++) {
     vec3 q = mix(g, p, float(i) / 14.0);
     vec2 uv = q.xz / mapSize;
@@ -49,15 +50,17 @@ bool cutOpens(vec3 p) {
     vec2 cell = floor(uv * cells);
     vec4 h = texelFetch(tSurface, ivec2(cell), 0);
     vec2 f = uv * cells - cell;
-    if (q.y > mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y) + 0.04) return true;
+    air = max(air, q.y - mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y));
   }
-  return false;
+  return smoothstep(0.04, ${CUTAWAY.openFade.toFixed(2)}, air);
 }
 `;
 const CUT_TEST = /* glsl */ `
-  bool cutHere = cutStrength > 0.0 && vCutW.y > cutFoot.y + cutLow && cutFade(vCutW) > 0.004 && cutOpens(vCutW);
-  if (cutHere != (cutPass > 0.5)) discard;
+  float cutAmount = cutStrength > 0.0 && vCutW.y > cutFoot.y + cutLow ? cutFade(vCutW) : 0.0;
+  if (cutAmount > 0.004) cutAmount *= cutOpens(vCutW);
+  if ((cutAmount > 0.004) != (cutPass > 0.5)) discard;
 `;
+const CUT_TAIL = '  if (cutPass > 0.5) gl_FragColor.a = cutAmount;\n';
 
 export class Cutaway {
   constructor(scene, world, surfaceUniforms) {
@@ -99,7 +102,9 @@ export class Cutaway {
     cutW = instanceMatrix * cutW;
   #endif
   vCutW = (modelMatrix * cutW).xyz;`);
-      shader.fragmentShader = CUT_HEAD + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT_TEST}`);
+      const body = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT_TEST}`);
+      const end = body.lastIndexOf('}');
+      shader.fragmentShader = CUT_HEAD + body.slice(0, end) + CUT_TAIL + body.slice(end);
     };
     material.customProgramCacheKey = () => 'cutaway';
     return material;

@@ -54,7 +54,7 @@ export const RUNES = {
   },
   reveal: {
     name: '探知', type: 'self',
-    desc: '4 秒內看得見周圍 30 公尺內所有敵人，被牆擋住的會描紅色輪廓。',
+    desc: '4 秒內周圍 30 公尺的敵人都描上紅色輪廓，隔著牆也看得到。',
     mana: 30, cd: 0,
     radius: 30, dur: 4,
   },
@@ -120,7 +120,7 @@ export const ENGRAVES = {
   // 焚風的弩內建（fixed：沒有對應的銀片，拆不下來也拿不到）
   scout: {
     name: '探測箭', weapons: ['leon_crossbow'], fixed: true,
-    desc: '朝準星射出一支探測箭，落點周圍 20 公尺成為探測區 5 秒：區內的敵人顯形並描紅光，走出區域就不再顯示。',
+    desc: '朝準星射出一支探測箭，落點周圍 20 公尺成為探測區 5 秒：隔著牆也看得到區內敵人的紅色輪廓，走出區域就消失。',
     mana: 75,
     radius: 20, dur: 5,
     range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地

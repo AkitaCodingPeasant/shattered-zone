@@ -15,7 +15,7 @@ export function platformDecks(platforms = [], links = []) {
       x0: x * CELL, x1: (x + w) * CELL, z0: z * CELL, z1: (z + d) * CELL,
     }));
     return {
-      ...platform, height, rects,
+      ...platform, height, rects, cellRects: platform.rects,
       links: links.filter((link) => link.platform === platform.id),
       slabs: rects.map(({ x0, x1, z0, z1 }) => new THREE.Box3(
         new THREE.Vector3(x0, height - platform.thickness, z0), new THREE.Vector3(x1, height, z1),
@@ -40,11 +40,58 @@ function joinsGround(world, deck, x, z) {
   return inLink && !world.isSolid(...world.toCell(x, z)) && atDeckHeight(deck, world.heightAt(x, z));
 }
 
+const STEPS = [['north', 0, -1], ['south', 0, 1], ['west', -1, 0], ['east', 1, 0]]; // 與 passOrth 的方向順序相同
+
+/**
+ * 尋路用的橋面節點，編號接在地面格之後（見 World.navNode）。
+ *   cells、decks  每個橋面節點所在的地圖格、所屬樓板
+ *   nodes         Map<樓板, Map<地圖格, 節點>>
+ *   next          每個橋面節點往四方向走到的節點（-1 = 欄杆）
+ *   links         Map<地面格 × 4 + 方向, 節點>：從地面走上橋的接點；-1 = 同高但沒有接點，被欄杆擋住
+ */
+export function buildDeckNav(world) {
+  const { W, solid } = world, N = solid.length;
+  const cells = [], decks = [], nodes = new Map(), links = new Map();
+  for (const deck of world.decks) {
+    const own = new Map();
+    nodes.set(deck, own);
+    for (const [x, z, w, d] of deck.cellRects) {
+      for (let cz = z; cz < z + d; cz++) for (let cx = x; cx < x + w; cx++) {
+        const cell = cz * W + cx;
+        if (own.has(cell)) continue;
+        own.set(cell, N + cells.length);
+        cells.push(cell);
+        decks.push(deck);
+      }
+    }
+  }
+  const next = new Int32Array(cells.length * 4).fill(-1);
+  cells.forEach((cell, i) => {
+    const deck = decks[i], own = nodes.get(deck);
+    const cx = cell % W, cz = (cell / W) | 0;
+    STEPS.forEach(([, dx, dz], d) => {
+      if (!world.inBounds(cx + dx, cz + dz)) return;
+      const other = cell + dx + dz * W;
+      if (own.has(other)) { next[i * 4 + d] = own.get(other); return; }
+      if (!atDeckHeight(deck, world.cellHeight(cx + dx, cz + dz))) return;
+      const joined = joinsGround(world, deck, (cx + dx + 0.5) * CELL, (cz + dz + 0.5) * CELL);
+      if (joined) next[i * 4 + d] = other;
+      links.set(other * 4 + (d ^ 1), joined ? N + i : -1);
+    });
+  });
+  return { cells, decks, nodes, next, links };
+}
+
+/** 半徑 radius 的圓在 (x, z) 是否完全由橋面與接點支撐 */
+export function fitsOnDeck(world, deck, x, z, radius) {
+  const supported = (px, pz) => deckContains(deck, px, pz) || joinsGround(world, deck, px, pz);
+  return supported(x, z) && supported(x - radius, z) && supported(x + radius, z) &&
+    supported(x, z - radius) && supported(x, z + radius);
+}
+
 /** 橋面邊緣視為欄杆。角色可沿欄杆滑動，以腳下的接點切換行走面。 */
 export function stepOnDeck(world, deck, pos, dx, dz, radius) {
-  const supported = (x, z) => deckContains(deck, x, z) || joinsGround(world, deck, x, z);
-  const fits = (x, z) => supported(x, z) && supported(x - radius, z) && supported(x + radius, z) &&
-    supported(x, z - radius) && supported(x, z + radius);
+  const fits = (x, z) => fitsOnDeck(world, deck, x, z, radius);
   const x = pos.x + dx, z = pos.z + dz;
   let blocked = false;
   if (fits(x, z)) {

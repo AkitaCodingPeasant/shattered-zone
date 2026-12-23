@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CELL, CUTAWAY } from '../config.js';
 import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
-import { Cutaway, CUT_FADE, CUT_LAYER } from './cutaway.js';
+import { Cutaway, CUT_LAYER } from './cutaway.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -30,7 +30,7 @@ const FAN_STEP = 0.01;     // 玩家移動超過這麼多公尺就重算可視�
 const MASK_STEP = 0.05;    // 地形仰角表的重算距離
 const MASK_INTERVAL = 1 / 30; // 地形仰角表最快多久重算一次（比較貴）
 const OUTLINE_COLOR = 0xff2a2a;
-/** 放在這個圖層的物件（看得到的敵人身體）被擋住時，會描出紅色輪廓 */
+/** 放在這個圖層的敵人身體：被擋住的部分描紅色輪廓，被標記的敵人則整個剪影都描 */
 export const OUTLINE_LAYER = 2;
 
 // ---- 可視圖裁切：敵人只畫出在玩家視野內的部分 ----
@@ -138,32 +138,38 @@ vec3 raisedSightPoint(vec3 point, float surfaceY) {
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 visOrigin;
-uniform float clipOn, clipFootY, clipOnDeck;
+uniform float clipOn, clipFootY, clipOnDeck, clipHide, clipMark, outlinePass;
 varying vec3 vClipW;
 ${TERRAIN_HORIZON}
 ${PLATFORM_SIGHT}
 `;
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
+// 描邊那一輪（outlinePass）裡，被標記的敵人不裁切，輪廓才會沿整個剪影描出。
 const CLIP_TEST = /* glsl */ `
+  if (outlinePass < 0.5 || clipMark < 0.5) {
+  if (clipHide > 0.5) discard;
   vec3 footprint = raisedSightPoint(vClipW, clipFootY);
   vec2 clipUv = (vClipW.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
   float clipSeen = clipUv == clamp(clipUv, 0.0, 1.0) ? texture2D(tVisClip, clipUv).r : 0.0;
   if (clipOn > 0.5 && (clipSeen < 0.5 || blockedByTerrain(footprint))) discard;
   if ((clipOn > 0.5 || clipOnDeck > 0.5) && blockedBySlab(footprint)) discard;
+  }
 `;
+// 描邊那一輪的顏色不是拿來看的：紅色通道記錄這個像素是不是被標記的敵人
+const CLIP_TAIL = '  if (outlinePass > 0.5) gl_FragColor = vec4(clipMark, 0.0, 0.0, 1.0);\n';
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
 function injectClip(mat, clipShared, uniforms) {
   mat.defines = { ...mat.defines, SIGHT_SLABS: clipShared.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clipShared, uniforms);
-    // 描邊那一輪（outlinePass）把 xray 角色的深度推到最遠：整隻都算「被擋住」，輪廓沿整個剪影描出
-    shader.vertexShader = 'varying vec3 vClipW;\nuniform float outlinePass, clipXray;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-        + '\n  if (outlinePass > 0.5 && clipXray > 0.5) gl_Position.z = gl_Position.w * 0.9995;',
+      '#include <project_vertex>\n  vClipW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     );
-    shader.fragmentShader = CLIP_HEAD + shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
+    const body = shader.fragmentShader.replace('void main() {', 'void main() {\n' + CLIP_TEST);
+    const end = body.lastIndexOf('}');
+    shader.fragmentShader = CLIP_HEAD + body.slice(0, end) + CLIP_TAIL + body.slice(end);
   };
   mat.customProgramCacheKey = () => 'visclip';
   return mat;
@@ -177,8 +183,8 @@ function injectClip(mat, clipShared, uniforms) {
  */
 export function makeVisClip(root, vision) {
   const shared = vision.clipUniforms;
-  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 }, clipXray: { value: 0 } };
-  const { clipOn, clipFootY, clipOnDeck, clipXray } = uniforms;
+  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 }, clipHide: { value: 0 }, clipMark: { value: 0 } };
+  const { clipOn, clipFootY, clipOnDeck, clipHide, clipMark } = uniforms;
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
   const meshes = new Map();
@@ -228,8 +234,11 @@ export function makeVisClip(root, vision) {
     get on() { return clipOn.value === 1; },
     set(on) { clipOn.value = on ? 1 : 0; },
     outline(on) { outlined = !!on; setLayers(); },
-    /** 感知到但看不到（探測箭、殘影）：整個剪影描紅光 */
-    xray(on) { clipXray.value = on ? 1 : 0; },
+    /** 身體完全不畫（視野外但被標記，只剩紅色輪廓） */
+    hide(on) { clipHide.value = on ? 1 : 0; },
+    /** 被標記（探知、探測箭、殘影）：不管看不看得到，整個剪影都描紅光 */
+    mark(on) { clipMark.value = on ? 1 : 0; },
+    get marked() { return clipMark.value === 1; },
     dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); },
   };
 }
@@ -338,7 +347,7 @@ export class Vision {
       type: THREE.HalfFloatType,
       depthTexture: new THREE.DepthTexture(1, 1),
     });
-    // ---- 擋住玩家而被挖開的牆與山：只畫挖掉的部分，合成時淡淡疊回去 ----
+    // ---- 擋住玩家而被挖開的牆與山：只畫挖掉的部分，合成時依挖開的程度疊回去 ----
     this.cutaway = new Cutaway(scene, world, horizonUniforms);
     this.ghostRT = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
@@ -360,6 +369,7 @@ export class Vision {
         tVis: { value: this.visRT.texture },
         visOrigin: { value: this.visOrigin },
         tEnemyDepth: { value: this.outlineRT.depthTexture },
+        tEnemyMark: { value: this.outlineRT.texture },
         screenTexel: { value: new THREE.Vector2(1, 1) },
         camNear: { value: 0.5 },
         camFar: { value: 200 },
@@ -375,7 +385,7 @@ export class Vision {
       `,
       defines: { OUTLINE_PX: '2.0', SIGHT_SLABS: slabs.length },
       fragmentShader: /* glsl */ `
-        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth, tGhost, tGhostDepth;
+        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth, tEnemyMark, tGhost, tGhostDepth;
         uniform mat4 projInv, viewInv;
         uniform vec2 visOrigin, screenTexel;
         uniform float darkness, camNear, camFar, outlineOn, ghostOn;
@@ -383,7 +393,6 @@ export class Vision {
         varying vec2 vUv;
         ${TERRAIN_HORIZON}
         ${PLATFORM_SIGHT}
-        ${CUT_FADE}
         float columnTopAt(vec2 xz) {
           vec2 cell = xz / ${CELL.toFixed(4)};
           vec2 uv = (floor(cell) + 0.5) * ${CELL.toFixed(4)} / mapSize;
@@ -434,10 +443,11 @@ export class Vision {
           float z = d * 2.0 - 1.0;
           return 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
         }
-        // 這個像素是不是「敵人被別的東西擋住」：敵人深度比場景深度遠
+        // 這個像素要不要算進紅色輪廓：被標記的敵人，或敵人被別的東西擋住（敵人深度比場景深度遠）
         float hidden(vec2 uv) {
           float e = texture2D(tEnemyDepth, uv).x;
           if (e >= 1.0) return 0.0;
+          if (texture2D(tEnemyMark, uv).r > 0.5) return 1.0;
           return linearZ(e) > linearZ(texture2D(tDepth, uv).x) + 0.25 ? 1.0 : 0.0;
         }
         vec3 worldAt(vec2 uv, float depth) {
@@ -474,7 +484,12 @@ export class Vision {
           vec3 ghostNormal = cross(dFdx(ghostPoint), dFdy(ghostPoint));
           float vis = depth < 1.0 ? visibility(wp, normal, depth) : 1.0;
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
-          // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
+          if (ghostDepth < 1.0 && ghostDepth < depth) {
+            vec4 cut = texture2D(tGhost, vUv); // a = 挖開的程度（見 cutaway.js）
+            vec3 ghost = cut.rgb * mix(1.0 - darkness, 1.0, visibility(ghostPoint, ghostNormal, ghostDepth));
+            col.rgb = mix(col.rgb, ghost, mix(1.0, ${CUTAWAY.opacity.toFixed(3)}, cut.a));
+          }
+          // 紅色輪廓：本身要描、而且旁邊有不用描的像素。畫在半透明的牆之後，才不會被沖淡
           if (outlineOn > 0.5 && hidden(vUv) > 0.5) {
             vec2 o = screenTexel * OUTLINE_PX;
             float edge = 0.0;
@@ -487,10 +502,6 @@ export class Vision {
             edge += 1.0 - hidden(vUv + vec2(o.x, -o.y));
             edge += 1.0 - hidden(vUv + vec2(-o.x, o.y));
             if (edge > 0.0) col.rgb = mix(col.rgb, outlineColor, 0.95);
-          }
-          if (ghostDepth < 1.0 && ghostDepth < depth) {
-            vec3 ghost = texture2D(tGhost, vUv).rgb * mix(1.0 - darkness, 1.0, visibility(ghostPoint, ghostNormal, ghostDepth));
-            col.rgb = mix(col.rgb, ghost, mix(1.0, ${CUTAWAY.opacity.toFixed(3)}, cutFade(ghostPoint)));
           }
           gl_FragColor = col;
           #include <tonemapping_fragment>

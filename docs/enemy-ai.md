@@ -73,6 +73,11 @@
 
 普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`warden.js`、`windpassBosses.js`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。
 
+### 橋面與橋下的尋路
+
+- 尋路用「節點」：地面格之後接著橋面格，由 `platforms.js` 的 `buildDeckNav()` 建立。同一格可以上下各有一層，只在樓板接點相通。`World.navNode(x, z, y)` 依高度分辨哪一層。
+- `findPath()`、`clearPath()`、`randomFloorNear()` 都看傳入座標的 `y`。自己算落點時用 `walkHeightAt(x, z, 角色高度)` 填 `y`，不要用 `heightAt()`，否則會落到橋下。檢查站不站得住用 `standable()`。
+
 ### 跟隨與歸隊
 
 - 召喚 Boss 由 `Enemy.followSummoner()` 跟隨玩家，以直線距離判定起跑與停下。`SUMMON_FOLLOW_GAP` 與 `SUMMON_FOLLOW_BUFFER` 在 `src/data/enemyField.js`。

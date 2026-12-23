@@ -531,8 +531,8 @@ export class Raid {
       if (!w.hasLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, aimHeight)) continue;
       const footY = deck?.height ?? e.pos.y;
       const shadowY = footY + surfaceSightLift(p.pos.y, footY) - 1;
-      if (e.clip.on && !w.hasSightLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, shadowY)) continue;
-      if (!e.clip.on && deck && w.floorBlocks(p.pos, { x: _aimHit.x, y: shadowY, z: _aimHit.z })) continue;
+      if (!e.clip.marked && !w.hasSightLOS(p.pos.x, p.pos.z, _aimHit.x, _aimHit.z, p.pos.y, shadowY)) continue;
+      if (e.clip.marked && deck && w.floorBlocks(p.pos, { x: _aimHit.x, y: shadowY, z: _aimHit.z })) continue;
       bestDistance = distance;
       best = e;
       _aimBest.copy(_aimHit);
@@ -649,15 +649,15 @@ export class Raid {
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       const seen = this.partlySeen(e, footY, sight, boundsFor);
       if (seen) e.seenAt = this.elapsed;
-      // 感知到但看不到的敵人（探測箭的探測區內、殘影時間內）：整隻顯示並描紅光
-      const sensed = p.alive && (this.scout.covers(e.pos) ||
-        (afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
-      // 玩家死亡後、探知範圍內、感知到：整隻顯示，不裁切
-      const revealed = (!p.alive || (this.revealT > 0 && d < this.revealR) || sensed) &&
-        !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
-      e.clip.set(!revealed);
-      e.clip.xray(revealed && sensed && !seen);
-      e.mesh.visible = revealed || seen;
+      // 被標記（探知範圍內、探測箭的探測區內、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
+      // 身體不受標記影響，仍依視野顯示全部、一部分或完全不顯示。
+      const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) ||
+        (!seen && afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
+      e.clip.set(p.alive);
+      e.clip.hide(p.alive && !seen);
+      e.clip.mark(marked);
+      // 玩家死亡後整隻顯示，樓板擋住的除外
+      e.mesh.visible = p.alive ? marked || seen : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
     }
   }
 

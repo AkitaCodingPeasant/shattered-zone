@@ -14,7 +14,7 @@ const BAD_COLOR = 0xff5a4a;
 const WALL_PREVIEW = 5; // 石壁預覽最多幾格
 
 export function startQuakeLeap(world, from, to, def) {
-  return { def, t: 0, fx: from.x, fz: from.z, fy: from.y, tx: to.x, tz: to.z, ty: world.heightAt(to.x, to.z) };
+  return { def, t: 0, fx: from.x, fz: from.z, fy: from.y, tx: to.x, tz: to.z, ty: world.walkHeightAt(to.x, to.z, from.y) };
 }
 
 /** 推進跳躍，回傳顯示高度；落地時回傳 null。 */
@@ -24,6 +24,7 @@ export function advanceQuakeLeap(world, owner, leap, dt) {
   const p = owner.pos;
   p.set(THREE.MathUtils.lerp(leap.fx, leap.tx, k), THREE.MathUtils.lerp(leap.fy, leap.ty, k), THREE.MathUtils.lerp(leap.fz, leap.tz, k));
   if (k < 1) return p.y + leap.def.arc * 4 * k * (1 - k);
+  if (world.deckAt(p.x, p.z, leap.ty)) return null; // 從橋上跳到橋上：留在橋面
   p.y = world.heightAt(p.x, p.z);
   world.collide(p, owner.radius);
   world.collide(p, owner.radius);

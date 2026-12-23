@@ -201,7 +201,7 @@ export class RoninEffects {
     this.arc('vertical', pos, yaw, penalty ? PENALTY : SILVER, 0.06);
     const x = pos.x + s * 2.2, z = pos.z + c * 2.2;
     // 前方是高台或坡下時不畫裂痕，以免浮在半空。
-    const y = raid.world.heightAt(x, z);
+    const y = raid.world.walkHeightAt(x, z, pos.y);
     if (Math.abs(y - pos.y) < 0.3) {
       const crack = this.spawn('crack', 0.9, 0.85, null, () => new THREE.MeshBasicMaterial({
         color: 0x14110f, transparent: true, depthWrite: false, side: THREE.DoubleSide,

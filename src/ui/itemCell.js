@@ -75,7 +75,7 @@ export function describeItem(item) {
       a.skillCd ? `位移技能冷卻 ×${a.skillCd}（高速衝刺：耐力回復 ×${r1(1 / a.skillCd)}）` : null,
       a.poise ? `被擊退、踉蹌 ×${a.poise}` : null,
       a.reload ? `換彈時間 ×${a.reload}` : null,
-      a.afterimage ? `殘影 ${a.afterimage} 秒：敵人離開視線後繼續顯示（可與其他殘影裝備疊加）` : null].filter(Boolean).join('｜');
+      a.afterimage ? `殘影 ${a.afterimage} 秒：敵人離開視線後，紅色輪廓繼續顯示（可與其他殘影裝備疊加）` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);
     lines.push(res);
     if (extra) lines.push(extra);

@@ -221,8 +221,7 @@ export class Ronin extends Enemy {
     const { pos } = this.target, { world } = this.raid;
     // 面向 +z 時右手邊是 -x
     const spot = new THREE.Vector3(pos.x - Math.cos(yaw) * side * RONIN_FLANK.side, pos.y, pos.z + Math.sin(yaw) * side * RONIN_FLANK.side);
-    if (world.isSolid(...world.toCell(spot.x, spot.z))) return null;
-    spot.y = world.heightAt(spot.x, spot.z);
+    spot.y = world.walkHeightAt(spot.x, spot.z, pos.y);
     return !world.bigGap(spot.y, pos.y) && world.clearPath(spot, pos, 0.1) ? spot : null;
   }
 
@@ -238,7 +237,7 @@ export class Ronin extends Enemy {
       const mid = pos.clone().lerp(spot, 0.5);
       const out = new THREE.Vector3(spot.x - target.pos.x, 0, spot.z - target.pos.z).normalize();
       mid.addScaledVector(out, bend);
-      mid.y = raid.world.heightAt(mid.x, mid.z);
+      mid.y = raid.world.walkHeightAt(mid.x, mid.z, pos.y);
       if (!raid.world.clearPath(pos, mid, this.radius) || !raid.world.clearPath(mid, spot, this.radius)) continue;
       this.setAct({ kind: 'flank', side, facing: target.yaw, step: 0, t: 0, to: mid });
       this.showDodge();
@@ -296,7 +295,7 @@ export class Ronin extends Enemy {
       let from = this.pos;
       return angles.every((angle) => {
         const to = new THREE.Vector3(from.x + Math.sin(away + angle) * dist, from.y, from.z + Math.cos(away + angle) * dist);
-        to.y = world.heightAt(to.x, to.z);
+        to.y = world.walkHeightAt(to.x, to.z, from.y);
         const clear = world.clearPath(from, to, this.radius);
         from = to;
         return clear;

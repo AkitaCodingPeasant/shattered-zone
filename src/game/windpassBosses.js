@@ -546,7 +546,7 @@ export class FlameSquadMember extends Enemy {
     const point = origin.clone();
     point.x += Math.sin(angle) * distance;
     point.z += Math.cos(angle) * distance;
-    point.y = this.raid.world.heightAt(point.x, point.z);
+    point.y = this.raid.world.walkHeightAt(point.x, point.z, origin.y);
     return point;
   }
 
@@ -563,7 +563,7 @@ export class FlameSquadMember extends Enemy {
     const { leader, raid } = this;
     const angle = leader.yaw + (this.role === 'axe' ? 0 : Math.PI) + this.side * Math.PI / 4;
     const point = this.pointFrom(leader.pos, angle, CELL * 2);
-    return raid.world.clearPath(leader.pos, point, this.radius) && !raid.world.collide(point.clone(), this.radius)
+    return raid.world.clearPath(leader.pos, point, this.radius) && raid.world.standable(point, this.radius)
       ? point : leader.pos;
   }
 
@@ -574,7 +574,7 @@ export class FlameSquadMember extends Enemy {
     const reach = (this.weapon.def.combo[0].range + 0.3) * 0.85 - CELL * 0.4;
     for (const offset of [spread, spread / 2]) {
       const point = this.pointFrom(target, fromLeader + this.side * offset, reach);
-      if (!world.collide(point.clone(), this.radius) && world.clearPath(target, point, this.radius) &&
+      if (world.standable(point, this.radius) && world.clearPath(target, point, this.radius) &&
           this.inRange(point, this.pursuitDistance)) return point;
     }
     return null;
@@ -589,7 +589,7 @@ export class FlameSquadMember extends Enemy {
     for (const offset of [this.side * Math.PI / 3, -this.side * Math.PI / 3]) {
       const point = this.pointFrom(this.pos, forward + offset, distance);
       if (this.teammateGap(point) < Math.max(straightGap, gap + distance * 0.1) ||
-          !world.clearPath(this.pos, point, this.radius) || world.collide(point.clone(), this.radius)) continue;
+          !world.clearPath(this.pos, point, this.radius) || !world.standable(point, this.radius)) continue;
       world.move(this.pos, point.x - this.pos.x, point.z - this.pos.z, this.radius);
       this.running = speed === this.t.run;
       return true;
@@ -603,7 +603,7 @@ export class FlameSquadMember extends Enemy {
     for (const direction of [angle, angle + Math.PI]) {
       const point = this.pointFrom(this.pos, direction, this.skill.def.dist);
       const middle = this.pos.clone().lerp(point, 0.5);
-      if (this.teammateGap(point) < 0 || world.collide(point.clone(), this.radius) ||
+      if (this.teammateGap(point) < 0 || !world.standable(point, this.radius) ||
           !world.clearPath(this.pos, point, this.radius) ||
           !this.inRange(middle, this.pursuitDistance) || !this.inRange(point, this.pursuitDistance)) continue;
       return super.startDodge(direction);

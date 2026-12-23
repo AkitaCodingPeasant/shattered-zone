@@ -134,16 +134,6 @@ export function analyze() {
       }
     }
   }
-  // 敵人不會走吊橋：只靠地面走得到的範圍
-  const ground = new Uint8Array(W * H);
-  const walk = O.PLAYER_SPAWNS.filter(([x, y]) => !solidAt(x, y)).map(([x, y]) => y * W + x);
-  for (const i of walk) ground[i] = 1;
-  for (let k = 0; k < walk.length; k++) {
-    for (let d = 0; d < 4; d++) {
-      const i = walk[k], j = d === 0 ? i - W : d === 1 ? i + W : d === 2 ? i - 1 : i + 1;
-      if (t.passOrth[i * 4 + d] && !ground[j]) { ground[j] = 1; walk.push(j); }
-    }
-  }
   let open = 0;
   for (let i = 0; i < W * H; i++) if (!t.solid[i]) open++;
   const hasSpawn = queue.length > 0;
@@ -156,11 +146,9 @@ export function analyze() {
     const warn = (msg) => errors.push({ msg, kind: 'reach', level: 'warn' });
     for (const e of O.EXTRACTS) if (!solidAt(e.x, e.y) && !reached(e.x, e.y)) warn(`走不到撤離點「${e.name}」 (${e.x}, ${e.y})`);
     for (const [x, y, g] of O.ENEMY_SPAWNS) if (!solidAt(x, y) && !reached(x, y)) warn(`走不到${g ? '衛兵隊長點' : '敵人點'} (${x}, ${y})`);
-      else if (!solidAt(x, y) && !ground[y * W + x]) warn(`${g ? '衛兵隊長點' : '敵人點'}只有吊橋相通，敵人會困在上面 (${x}, ${y})`);
     for (const s of O.BOSS_SPAWNS) {
       if (solidAt(s.x, s.y)) continue;
       if (!reached(s.x, s.y)) warn(`走不到${siteName(s)} (${s.x}, ${s.y})`);
-      else if (!ground[s.y * W + s.x]) warn(`${siteName(s)}只有吊橋相通，Boss 會困在上面 (${s.x}, ${s.y})`);
     }
     for (const c of O.CRATES) {
       const [w, h] = OBJ.CRATES.size(c), cells = [];

@@ -124,7 +124,7 @@ class Mercenary extends Enemy {
       const goal = this.pos.clone();
       goal.x += dx * this.skill.def.dist;
       goal.z += dz * this.skill.def.dist;
-      if (!world.clearPath(this.pos, goal, this.radius) || world.collide(goal.clone(), this.radius)) continue;
+      if (!world.clearPath(this.pos, goal, this.radius) || !world.standable(goal, this.radius)) continue;
       if (!this.skill.start(dx, dz)) return false;
       this.field?.stop();
       this.weapon.cancel();

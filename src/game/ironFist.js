@@ -233,7 +233,7 @@ export class IronFist extends Enemy {
       const m = this.groundWarning;
       const p = a.to || this.pos;
       m.visible = true;
-      m.position.set(p.x, this.raid.world.heightAt(p.x, p.z) + 0.07, p.z);
+      m.position.set(p.x, this.raid.world.walkHeightAt(p.x, p.z, this.pos.y) + 0.07, p.z);
       m.scale.setScalar(GROUND_HIT.radius);
     }
   }

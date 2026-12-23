@@ -50,19 +50,19 @@ export class FlameSquadIntel {
     // 空地的最短可走路徑就是直線，無須換算成格子距離。
     if (world.clearPath(from, pos, this.leader.radius)) return true;
 
-    const origin = world.cellIndex(from.x, from.z);
-    const destination = world.cellIndex(pos.x, pos.z);
+    const origin = world.navNode(from.x, from.z, from.y);
+    const destination = world.navNode(pos.x, pos.z, pos.y);
     if (origin < 0 || destination < 0) return false;
     if (origin !== this.routeOrigin || world.pathRevision !== this.routeRevision) {
-      this.distances ??= new Float64Array(world.W * world.H);
+      this.distances ??= new Float64Array(world.navCount);
       // 多留兩端所處格子內的走動距離。
       world.fillPathDistances(origin, MAX_DISTANCE + 2 * CELL, this.distances);
       this.routeOrigin = origin;
       this.routeRevision = world.pathRevision;
       this.detours.clear();
     }
-    const fromCenter = world.cellCenter(origin % world.W, Math.floor(origin / world.W));
-    const toCenter = world.cellCenter(destination % world.W, Math.floor(destination / world.W));
+    const fromCenter = world.navPoint(origin);
+    const toCenter = world.navPoint(destination);
     const gridDistance = this.distances[destination] + horizontalDistance(from, fromCenter) +
       horizontalDistance(toCenter, pos);
     if (gridDistance <= limit) return true;
@@ -117,7 +117,7 @@ export class FlameSquadIntel {
     const points = {};
     if (available > 0) {
       const distance = Math.min(available, border);
-      const floorAt = (p) => { p.y = world.heightAt(p.x, p.z); return p; };
+      const floorAt = (p) => { p.y = world.walkHeightAt(p.x, p.z, p.y); return p; };
       const center = floorAt(pointAlongPath(from, accessible, distance));
       const inside = pointAlongPath(from, accessible, Math.max(0, distance - CELL * 0.55));
       const angle = Math.atan2(center.z - inside.z, center.x - inside.x);
@@ -127,7 +127,7 @@ export class FlameSquadIntel {
         offset.x -= Math.sin(angle) * lane * CELL * 1.15;
         offset.z += Math.cos(angle) * lane * CELL * 1.15;
         floorAt(offset);
-        if (!world.isSolid(...world.toCell(offset.x, offset.z)) && !world.collide(offset.clone(), this.leader.radius) &&
+        if (world.standable(offset, this.leader.radius) &&
             world.clearPath(inside, offset, this.leader.radius) && this.within(offset, border)) {
           points[lane] = offset;
         } else {

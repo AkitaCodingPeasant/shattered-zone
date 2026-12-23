@@ -52,7 +52,7 @@
 1. `raid.updateCommon` 每幀呼叫 `cutaway.update()`。`hides()` 從身體幾個點往鏡頭檢查地形與牆，任一點被擋就淡入，否則淡出。
 2. 啟動時，附近的網格換成挖洞材質。`cutOpens` 沿鏡頭方向找表面後方的空間：後面是山體內部或牆腳的部分保留原樣，不會露出空洞。
 3. 主場景跳過洞裡的部分，深度會落在後面的地板上，視野陰影因此照地板計算。
-4. 被挖掉的部分用 `CUT_LAYER` 另外畫進 `ghostRT`，合成時依 `CUTAWAY.opacity` 疊回去，並用同一套規則算陰影。
+4. 被挖掉的部分用 `CUT_LAYER` 另外畫進 `ghostRT`，alpha 記錄挖開的程度（離玩家越遠、後面空間越小就越低）。合成時從實心漸變到 `CUTAWAY.opacity`，形成羽化邊緣，並用同一套規則算陰影。
 
 範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），密林、道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
 
@@ -64,26 +64,28 @@
 |---|---|
 | `set(on)` | 開：只畫可視圖內的部分（依 `setFootHeight` 的腳下高度判定）；關：整隻都畫 |
 | `outline(on)` | 加入 `OUTLINE_LAYER`：被物體擋住的部分描紅色輪廓 |
-| `xray(on)` | 描邊那一輪把深度推到最遠，讓**整個剪影**都描紅光。用在「感知到但看不到」的敵人 |
+| `hide(on)` | 身體完全不畫，只留描邊。用在「被標記但看不到」的敵人 |
+| `mark(on)` | 描邊那一輪不裁切，**整個剪影**都描紅光，不管有沒有被擋住 |
 | `track`／`untrack` | 換裝時加入或移除網格 |
 
-描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 的深度到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），合成時比較敵人深度和場景深度。
+描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），顏色的紅色通道記錄是不是被標記。合成時，被標記的像素一律算進輪廓，其他像素比較敵人深度和場景深度。輪廓畫在半透明的牆之後。
 
 ## 敵人與屍體顯示（`raid.updateVisibility`，每幀）
 
 活著的敵人：
 
 ```
-seen     = partlySeen(e)                       // 視線規則＋視野距離／瞄準扇形
-sensed   = 探測區覆蓋（scout.covers）或 殘影時間內（elapsed - e.seenAt <= armorAfterimage）
-revealed = 玩家死亡 或 探知符文範圍內 或 sensed（再排除樓板擋住）
-clip.set(!revealed)；clip.xray(revealed && sensed && !seen)
-mesh.visible = revealed || seen
+seen   = partlySeen(e)       // 視線規則＋視野距離／瞄準扇形
+marked = 探知符文範圍內 或 探測區覆蓋（scout.covers）或 殘影時間內（看不到之後 elapsed - e.seenAt <= armorAfterimage）
+clip.hide(!seen)；clip.mark(marked)
+mesh.visible = seen || marked
 ```
+
+標記只影響紅色輪廓，隔著牆和樓板都看得到。身體一律依視野規則顯示全部、一部分或不顯示。玩家死亡後不裁切也不標記，樓板擋住的除外都整隻顯示。
 
 - **殘影**：`e.seenAt` 記錄最後一次看到的時間，秒數是玩家整套盔甲 `afterimage` 的總和。
 - **探測區**：`game/scout.js` 的 `ScoutField`（`raid.scout`）。作用在區域上，所以走進來就顯示、走出去就不顯示。
-- 新增顯形效果時：在 `sensed` 加條件，不要另開顯示路徑。
+- 新增顯形效果時：在 `marked` 加條件，不要另開顯示路徑。
 - 每幀的 CPU 可見度檢查、相機與 `Vision.update()` 共用一份玩家視野資料。同一輪中，角色輪廓取樣與樓板遮擋都需要包圍盒時，只量一次。下一輪會依最新模型姿勢重新量測。
 
 屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切、一直完整顯示。

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
-import { atDeckHeight, buildPlatformMeshes, deckContains, deckRayDistance, platformDecks, stepOnDeck } from './platforms.js';
+import { atDeckHeight, buildDeckNav, buildPlatformMeshes, deckContains, deckRayDistance, fitsOnDeck, platformDecks, stepOnDeck } from './platforms.js';
 import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, isVoidFloor, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
 import { abyssSurface } from '../data/abyssGeometry.js';
 import { mountainSurface, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
@@ -10,20 +10,6 @@ const DIRS = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
   [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
 ];
-
-// 同一套通行規則用於路線搜尋和以起點為中心的距離表。
-function pathNeighbor(passOrth, width, cell, dx, dz) {
-  const horizontal = dx < 0 ? 2 : 3;
-  const vertical = dz < 0 ? 0 : 1;
-  if (dx && dz) {
-    const across = cell + dx, along = cell + dz * width;
-    if (!passOrth[cell * 4 + horizontal] || !passOrth[cell * 4 + vertical] ||
-        !passOrth[across * 4 + vertical] || !passOrth[along * 4 + horizontal]) return -1;
-    return across + dz * width;
-  }
-  if (!passOrth[cell * 4 + (dx ? horizontal : vertical)]) return -1;
-  return cell + dx + dz * width;
-}
 
 class MinHeap {
   constructor() { this.idx = []; this.f = []; }
@@ -62,6 +48,7 @@ class MinHeap {
   }
 }
 
+const _probe = new THREE.Vector3();
 const SURFACE_EPS = 0.006;
 const BODY_SIGHT_HEIGHTS = [1, 1.45, 0.45, 1.6];
 const MAX_STEP = 0.5; // 單次移動切成小段，避免一幀跨過崖邊
@@ -92,11 +79,14 @@ export class World {
         : wallBaseHeight(map, i) + wallBodyHeight(style, x, z) + WALL_CAP_OFFSET + WALL_CAP_HEIGHT / 2;
       this.opaque[i] = 0;
     }
-    // A* 暫存：用版本號標記「這次搜尋寫過的格子」，不必每次清空整張表
-    this._g = new Float32Array(N);
-    this._parent = new Int32Array(N);
-    this._seen = new Uint32Array(N);    // == _gen：本次 g 有效
-    this._closed = new Uint32Array(N);  // == _gen：本次已關閉
+    // 尋路節點：0～N-1 是地面格，之後是橋面格（同一格可以上下各有一層，只在樓板接點相通）
+    this.nav = buildDeckNav(this);
+    this.navCount = N + this.nav.cells.length;
+    // A* 暫存：用版本號標記「這次搜尋寫過的節點」，不必每次清空整張表
+    this._g = new Float32Array(this.navCount);
+    this._parent = new Int32Array(this.navCount);
+    this._seen = new Uint32Array(this.navCount);    // == _gen：本次 g 有效
+    this._closed = new Uint32Array(this.navCount);  // == _gen：本次已關閉
     this._gen = 0;
   }
 
@@ -114,6 +104,48 @@ export class World {
   }
   /** 從 a 能不能直接走到 b（相鄰或斜角）。高低差一層以內可以直接翻越 */
   pass(a, b) { return a === b || (a >= 0 && b >= 0 && passable(this.map, a, b)); }
+
+  /** (x, z) 在高度 y 踩著的尋路節點：橋面上是橋面節點，否則是地面格；出界回傳 -1 */
+  navNode(x, z, y) {
+    const cell = this.cellIndex(x, z);
+    if (cell < 0 || !this.decks.length) return cell;
+    const deck = this.deckAt(x, z, y);
+    return deck ? this.nav.nodes.get(deck).get(cell) : cell;
+  }
+  /** 節點所在的地圖格 */
+  navCell(node) { return node < this.solid.length ? node : this.nav.cells[node - this.solid.length]; }
+  /** 節點中心，y 是那一層行走面的高度 */
+  navPoint(node) {
+    const cell = this.navCell(node);
+    return this.cellCenter(cell % this.W, (cell / this.W) | 0, node === cell ? undefined : this.nav.decks[node - this.solid.length].height);
+  }
+  /** 從節點往 d（0 北、1 南、2 西、3 東）走一格到哪個節點，走不過去回傳 -1 */
+  navStep(node, d) {
+    const N = this.solid.length;
+    if (node >= N) {
+      const next = this.nav.next[(node - N) * 4 + d];
+      return next >= 0 && next < N && this.solid[next] ? -1 : next;
+    }
+    const link = this.nav.links.get(node * 4 + d);
+    if (link !== undefined) return link;
+    if (!this.map.passOrth[node * 4 + d]) return -1;
+    return node + (d === 0 ? -this.W : d === 1 ? this.W : d === 2 ? -1 : 1);
+  }
+  /** 往八方向走一格；斜走時兩個轉角都要能通行（不切角） */
+  navNeighbor(node, dx, dz) {
+    const h = dx < 0 ? 2 : 3, v = dz < 0 ? 0 : 1;
+    if (!dx || !dz) return this.navStep(node, dx ? h : v);
+    const across = this.navStep(node, h), along = this.navStep(node, v);
+    if (across < 0 || along < 0) return -1;
+    const next = this.navStep(across, v);
+    return next >= 0 && next === this.navStep(along, h) ? next : -1;
+  }
+  /** 半徑 r 的角色站在 pos（依 pos.y 分辨橋面或地面）會不會碰到牆、崖邊或欄杆 */
+  standable(pos, r) {
+    const deck = this.deckAt(pos.x, pos.z, pos.y);
+    if (deck) return fitsOnDeck(this, deck, pos.x, pos.z, r);
+    return !this.isSolid(...this.toCell(pos.x, pos.z)) && !this.collide(pos.clone(), r);
+  }
 
   /** 地面高度（公尺） */
   heightAt(x, z) {
@@ -180,8 +212,11 @@ export class World {
         deckContains(d, pos.x, pos.z) || deckContains(d, pos.x + sx, pos.z + sz, r + 0.005)
       ));
       if (deck) {
+        const x = pos.x, z = pos.z;
         const stepBlocked = stepOnDeck(this, deck, pos, sx, sz, r);
         blocked ||= stepBlocked;
+        // 斜著走向橋頭、被橋柱卡住時，沿橋頭往橋面中間滑，不會停在原地
+        if (stepBlocked && pos.x === x && pos.z === z && !deckContains(deck, x, z)) this.slideToDeck(deck, pos, sx, sz, r);
       } else {
         const ref = this.cellIndex(pos.x, pos.z);
         pos.x += sx;
@@ -195,6 +230,21 @@ export class World {
     }
     if (!this.decks.length) pos.y = this.heightAt(pos.x, pos.z);
     return blocked;
+  }
+
+  /** 在橋外被橋頭擋住：沿其中一軸走，只在不會碰到橋面時才走 */
+  slideToDeck(deck, pos, dx, dz, r) {
+    const step = Math.hypot(dx, dz), margin = r + 0.005;
+    for (const [mx, mz] of [[0, Math.sign(dz) * step], [Math.sign(dx) * step, 0]]) {
+      if ((!mx && !mz) || deckContains(deck, pos.x + mx, pos.z + mz, margin)) continue;
+      const ref = this.cellIndex(pos.x, pos.z);
+      pos.x += mx;
+      pos.z += mz;
+      this.collide(pos, r, ref);
+      this.collide(pos, r, ref);
+      pos.y = this.heightAt(pos.x, pos.z);
+      return;
+    }
   }
 
   /**
@@ -544,40 +594,45 @@ export class World {
     return null;
   }
 
-  /** 沿直線走過去，每一步跨格都要能通行 */
-  _walkable(ox, oz, dx, dz, maxDist) {
+  /** 從高度 y 沿直線走過去，每一步跨格都要能通行。回傳走到的節點，走不過去是 -1；經過橋面時 _onDeck 設為 true */
+  _walkTo(ox, y, oz, dx, dz, maxDist) {
     let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
-    if (!this.inBounds(cx, cz)) return false;
-    let cell = cz * this.W + cx;
-    if (this.solid[cell]) return false;
+    let node = this.navNode(ox, oz, y);
+    const N = this.solid.length;
+    if (node < 0 || (node < N && this.solid[node])) return -1;
+    if (node >= N) this._onDeck = true;
     const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
     const tDX = dx !== 0 ? Math.abs(CELL / dx) : Infinity;
     const tDZ = dz !== 0 ? Math.abs(CELL / dz) : Infinity;
     let tMX = dx !== 0 ? (dx > 0 ? (cx + 1) * CELL - ox : ox - cx * CELL) / Math.abs(dx) : Infinity;
     let tMZ = dz !== 0 ? (dz > 0 ? (cz + 1) * CELL - oz : oz - cz * CELL) / Math.abs(dz) : Infinity;
     for (;;) {
-      let t;
-      if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; }
-      else { t = tMZ; tMZ += tDZ; cz += stepZ; }
-      if (t > maxDist) return true;
-      if (!this.inBounds(cx, cz)) return false;
-      const next = cz * this.W + cx;
-      if (!this.pass(cell, next)) return false;
-      cell = next;
+      let t, d;
+      if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; d = dx > 0 ? 3 : 2; }
+      else { t = tMZ; tMZ += tDZ; cz += stepZ; d = dz > 0 ? 1 : 0; }
+      if (t > maxDist) return node;
+      node = this.navStep(node, d);
+      if (node < 0) return -1;
+      if (node >= N) this._onDeck = true;
     }
   }
 
-  /** 線段（含半徑）是否可走 */
+  /** 線段（含半徑）是否可走。a.y、b.y 分辨橋面與橋下，兩端不在同一層相通的路上就不算 */
   clearPath(a, b, r) {
     const dx = b.x - a.x, dz = b.z - a.z;
     const d = Math.hypot(dx, dz);
-    if (d < 1e-4) return true;
+    if (d < 1e-4) return this.navNode(a.x, a.z, a.y) === this.navNode(b.x, b.z, b.y);
     const ux = dx / d, uz = dz / d;
     const nx = -uz * r, nz = ux * r;
+    this._onDeck = false;
     for (const s of [0, 1, -1]) {
-      if (!this._walkable(a.x + nx * s, a.z + nz * s, ux, uz, d)) return false;
+      const end = this._walkTo(a.x + nx * s, a.y, a.z + nz * s, ux, uz, d);
+      if (end < 0 || (s === 0 && this.decks.length && end !== this.navNode(b.x, b.z, b.y))) return false;
     }
-    return true;
+    // 橋頭和欄杆的碰撞比格子細：經過橋面的線直接用實際移動走一次
+    if (!this._onDeck) return true;
+    const probe = _probe.copy(a);
+    return !this.move(probe, dx, dz, r, true);
   }
 
   nearestFree(cx, cz) {
@@ -589,25 +644,22 @@ export class World {
   }
 
   /**
-   * 每格屬於哪一塊走得通的區域（-1 = 實心格）。敵人不會走吊橋，所以只算地面。
+   * 每個尋路節點（地面格與橋面格）屬於哪一塊走得通的區域（-1 = 實心格）。
    * 開場算一次，之後的石壁等暫時障礙不影響。
    */
   get regions() {
     if (this._regions) return this._regions;
-    const { W, H } = this, po = this.map.passOrth;
-    const region = (this._regions = new Int32Array(W * H).fill(-1));
+    const region = (this._regions = new Int32Array(this.navCount).fill(-1));
     const queue = [];
-    for (let s = 0, id = 0; s < W * H; s++) {
-      if (region[s] >= 0 || this.map.solid[s]) continue;
+    for (let s = 0, id = 0; s < this.navCount; s++) {
+      if (region[s] >= 0 || this.solid[s]) continue;
       region[s] = id;
       queue.length = 0;
       queue.push(s);
       for (let k = 0; k < queue.length; k++) {
-        const i = queue[k];
         for (let d = 0; d < 4; d++) {
-          if (!po[i * 4 + d]) continue;
-          const j = i + (d === 0 ? -W : d === 1 ? W : d === 2 ? -1 : 1);
-          if (region[j] < 0) { region[j] = id; queue.push(j); }
+          const j = this.navStep(queue[k], d);
+          if (j >= 0 && region[j] < 0) { region[j] = id; queue.push(j); }
         }
       }
       id++;
@@ -615,16 +667,28 @@ export class World {
     return region;
   }
 
-  /** pos 附近隨機一格空地，只挑從 pos 走得到的，不會落到隔壁爬不下來的石壁上 */
+  /** pos 附近隨機一格可站的位置，只挑從 pos 走得到的，不會落到隔壁爬不下來的石壁上。同一格有橋面和橋下時選離 pos.y 近的那層 */
   randomFloorNear(pos, radius) {
-    const from = this.cellIndex(pos.x, pos.z);
+    const from = this.navNode(pos.x, pos.z, pos.y);
     const region = from < 0 ? -1 : this.regions[from];
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * radius;
-      const [cx, cz] = this.toCell(pos.x + Math.sin(a) * r, pos.z + Math.cos(a) * r);
-      if (!this.isSolid(cx, cz) && (region < 0 || this.regions[cz * this.W + cx] === region)) return this.cellCenter(cx, cz);
+      const node = this.nearestLayer(pos.x + Math.sin(a) * r, pos.z + Math.cos(a) * r, pos.y);
+      if (node >= 0 && !this.solid[node] && (region < 0 || this.regions[node] === region)) return this.navPoint(node);
     }
     return null;
+  }
+
+  /** (x, z) 這一格裡高度最接近 y 的節點，不要求 y 剛好在行走面上；出界回傳 -1 */
+  nearestLayer(x, z, y) {
+    const cell = this.cellIndex(x, z);
+    if (cell < 0) return -1;
+    let best = cell, gap = this.solid[cell] ? Infinity : Math.abs(this.heightAt(x, z) - y);
+    for (const deck of this.decks) {
+      const off = Math.abs(deck.height - y);
+      if (off <= gap && deckContains(deck, x, z)) { gap = off; best = this.nav.nodes.get(deck).get(cell); }
+    }
+    return best;
   }
 
   /**
@@ -655,13 +719,12 @@ export class World {
     return out.copy(o).addScaledVector(d, t);
   }
 
-  /** 填入起點到各格中心的可走距離，只搜尋指定上限以內的格子。 */
+  /** 填入起點節點到各節點中心的可走距離，只搜尋指定上限以內。distances 長度是 navCount。 */
   fillPathDistances(start, limit, distances) {
     distances.fill(Infinity);
     if (start < 0 || this.solid[start]) return;
     const open = new MinHeap();
     const settled = new Uint8Array(distances.length);
-    const passOrth = this.map.passOrth;
     distances[start] = 0;
     open.push(start, 0);
     while (open.size) {
@@ -669,7 +732,7 @@ export class World {
       if (settled[cell]) continue;
       settled[cell] = 1;
       for (const [dx, dz, cost] of DIRS) {
-        const next = pathNeighbor(passOrth, this.W, cell, dx, dz);
+        const next = this.navNeighbor(cell, dx, dz);
         if (next < 0 || settled[next]) continue;
         const distance = distances[cell] + cost * CELL;
         if (distance > limit || distance >= distances[next]) continue;
@@ -681,40 +744,41 @@ export class World {
 
   /**
    * A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點）。
-   * limit：最多展開幾格。weights：Map<格子, 成本倍率 ≥ 1>，走進這些格子比較貴。
+   * from.y、to.y 分辨橋面與橋下，路線只在樓板接點上下橋。
+   * limit：最多展開幾格。weights：Map<節點, 成本倍率 ≥ 1>，走進這些節點比較貴。
    * result：傳入物件時寫回 reached（能不能走到目標；目標在牆裡時，走到旁邊的空格也算）
    * 與 limited（因為搜尋上限而沒找完，不代表走不到）。
    */
   findPath(from, to, r = 0.45, { limit = PATH_NODE_LIMIT, weights = null, result = null } = {}) {
     if (result) result.reached = result.limited = false;
     const W = this.W;
-    let [sx, sz] = this.toCell(from.x, from.z);
-    let [gx, gz] = this.toCell(to.x, to.z);
-    if (!weights?.size && !this.isSolid(sx, sz) && !this.isSolid(gx, gz) && this.clearPath(from, to, r)) {
+    let start = this.navNode(from.x, from.z, from.y);
+    let goal = this.navNode(to.x, to.z, to.y);
+    const free = (node) => node >= 0 && !this.solid[node]; // 橋面節點不在 solid 裡，一律可站
+    const goalPt = new THREE.Vector3(to.x, this.walkHeightAt(to.x, to.z, to.y), to.z);
+    if (!weights?.size && free(start) && free(goal) && this.clearPath(from, goalPt, r)) {
       if (result) result.reached = true;
-      return [new THREE.Vector3(to.x, this.heightAt(to.x, to.z), to.z)];
+      return [goalPt];
     }
     let exactGoal = true;
-    if (this.isSolid(gx, gz)) {
-      const n = this.nearestFree(gx, gz);
+    if (!free(goal)) {
+      const n = this.nearestFree(...this.toCell(to.x, to.z));
       if (!n) return null;
-      [gx, gz] = n;
+      goal = n[1] * W + n[0];
       exactGoal = false;
     }
-    if (this.isSolid(sx, sz)) {
-      const n = this.nearestFree(sx, sz);
+    if (!free(start)) {
+      const n = this.nearestFree(...this.toCell(from.x, from.z));
       if (!n) return null;
-      [sx, sz] = n;
+      start = n[1] * W + n[0];
     }
-    const start = sz * W + sx;
-    let goal = gz * W + gx;
+    const goalCell = this.navCell(goal), gx = goalCell % W, gz = (goalCell / W) | 0;
     const g = this._g, parent = this._parent, seen = this._seen, closed = this._closed;
-    const po = this.map.passOrth;
     const gen = ++this._gen;
     if (gen === 0xffffffff) { seen.fill(0); closed.fill(0); this._gen = 1; }
     const G = this._gen;
     seen[start] = G; g[start] = 0; parent[start] = -1;
-    const h = (i) => { const x = i % W, z = (i / W) | 0; const ax = Math.abs(x - gx), az = Math.abs(z - gz); return Math.max(ax, az) + 0.414 * Math.min(ax, az); };
+    const h = (node) => { const i = this.navCell(node), x = i % W, z = (i / W) | 0; const ax = Math.abs(x - gx), az = Math.abs(z - gz); return Math.max(ax, az) + 0.414 * Math.min(ax, az); };
     const open = new MinHeap();
     open.push(start, h(start));
     let found = false, expanded = 0, best = start, bestH = h(start);
@@ -726,9 +790,8 @@ export class World {
       const hc = h(cur);
       if (hc < bestH) { bestH = hc; best = cur; }
       if (++expanded > limit) { if (result) result.limited = true; break; }
-      // 直接查預先算好的四方向通行表（出界的邊一定是 0），斜走要兩個轉角都能通行（不切角）
       for (const [ox, oz, cost] of DIRS) {
-        const ni = pathNeighbor(po, W, cur, ox, oz);
+        const ni = this.navNeighbor(cur, ox, oz);
         if (ni < 0 || closed[ni] === G) continue;
         const ng = g[cur] + (weights ? cost * (weights.get(ni) ?? 1) : cost);
         if (seen[ni] !== G || ng < g[ni]) { seen[ni] = G; g[ni] = ng; parent[ni] = cur; open.push(ni, ng + h(ni)); }
@@ -745,8 +808,7 @@ export class World {
     for (let i = goal; i !== -1 && i !== start; i = parent[i]) cells.push(i);
     cells.reverse();
     const pts = [from.clone()];
-    for (const i of cells) pts.push(this.cellCenter(i % W, (i / W) | 0));
-    const goalPt = new THREE.Vector3(to.x, this.heightAt(to.x, to.z), to.z);
+    for (const i of cells) pts.push(this.navPoint(i));
     if (exactGoal && pts.length > 1) pts[pts.length - 1] = goalPt;
     else if (exactGoal) pts.push(goalPt);
 
@@ -771,12 +833,12 @@ export class World {
     let sum = 0;
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n;
-      sum += weights.get(this.cellIndex(a.x + dx * t, a.z + dz * t)) ?? 1;
+      sum += weights.get(this.navNode(a.x + dx * t, a.z + dz * t, a.y + (b.y - a.y) * t)) ?? 1;
     }
     return sum * length / n;
   }
 
-  /** 把路線兩側 radius 公尺內的格子標成 cost 倍，給 findPath 的 weights 用；可傳入既有的 Map 疊加 */
+  /** 把路線兩側 radius 公尺內、同一層的節點標成 cost 倍，給 findPath 的 weights 用；可傳入既有的 Map 疊加 */
   pathWeights(from, path, radius, cost, weights = new Map()) {
     const reach = Math.ceil(radius / CELL);
     let a = from;
@@ -788,7 +850,7 @@ export class World {
         for (let oz = -reach; oz <= reach; oz++) {
           for (let ox = -reach; ox <= reach; ox++) {
             if (Math.hypot(ox, oz) * CELL > radius || !this.inBounds(cx + ox, cz + oz)) continue;
-            const cell = (cz + oz) * this.W + cx + ox;
+            const cell = this.nearestLayer((cx + ox + 0.5) * CELL, (cz + oz + 0.5) * CELL, a.y + (b.y - a.y) * k / n);
             weights.set(cell, Math.max(cost, weights.get(cell) ?? 1));
           }
         }

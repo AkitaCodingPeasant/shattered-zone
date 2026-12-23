@@ -145,7 +145,7 @@ export class Josh extends Enemy {
       const angle = a + side * 1.87;
       const dx = Math.sin(angle), dz = Math.cos(angle);
       const end = this.pos.clone().add(new THREE.Vector3(dx, 0, dz).multiplyScalar(this.skill.def.dist));
-      end.y = w.heightAt(end.x, end.z);
+      end.y = w.walkHeightAt(end.x, end.z, this.pos.y);
       return { dx, dz, end, exposed: this.shotClear(threat, end) };
     }).sort((a, b) => Number(a.exposed) - Number(b.exposed));
     for (const { dx, dz, end } of options) {

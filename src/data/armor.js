@@ -17,7 +17,7 @@
  *  skillCd：位移技能冷卻倍率（高速衝刺改成耐力回復倍率的倒數）
  *  poise：被擊退距離與踉蹌時間的倍率
  *  reload：換彈時間倍率（杭特的大衣）
- *  afterimage：殘影秒數：敵人從看得到變成看不到後，繼續顯示這麼久（焚風的披風、面具；整套相加）
+ *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
  *  rarity：稀有度 1～5（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
  */
 export const ARMOR_SLOTS = ['body', 'head'];

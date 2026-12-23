@@ -124,8 +124,8 @@ export class SearchTask {
         const side = this.pos.clone();
         side.x += Math.sin(mainYaw + sign * angle) * dist;
         side.z += Math.cos(mainYaw + sign * angle) * dist;
-        const [cx, cz] = world.toCell(side.x, side.z);
-        if (!world.isSolid(cx, cz) && world.clearPath(side, this.pos, radius)) return side;
+        side.y = world.walkHeightAt(side.x, side.z, this.pos.y);
+        if (world.clearPath(side, this.pos, radius)) return side;
       }
     }
     return null;
