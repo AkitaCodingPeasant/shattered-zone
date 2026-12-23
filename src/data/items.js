@@ -1,4 +1,4 @@
-import { randInt } from '../core/util.js';
+import { randInt, pick } from '../core/util.js';
 
 import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
@@ -12,8 +12,9 @@ export const CAT_ORDER = { weapon: 0, armor: 1, pack: 2, rune: 3, engrave: 4, mo
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
- * 稀有度 1～5：之後所有物品都依這個分級（武器與部分盔甲有 rarity 欄位；彈藥依穿甲等級）。
- * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人不賣 5 級（見 traders.js）
+ * 稀有度 1～5：所有物品都依這個分級（rarity 欄位；彈藥依穿甲等級），任務物品除外（維持金色）。
+ * 只有配件的稀有度會影響數值（見 mods.js 的 MOD_GRADES）。
+ * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人不賣 5 級與紫色配件（見 traders.js）
  */
 export const RARITY = [
   null,
@@ -139,42 +140,42 @@ export const ITEMS = {
   bolt_ap:     { name: '鋼錐弩矢', cat: 'ammo', value: 14, stack: 40, ammo: { group: 'bolt', pen: 5, dmg: 0.9 } },
 
   // ---------- 符文銀片（rune 指向 runes.js）----------
-  rune_quake:  { name: '震地擊符文', cat: 'rune', value: 1600, stack: 1, rune: 'quake' },
-  rune_echo:   { name: '回聲符文',   cat: 'rune', value: 1000, stack: 1, rune: 'echo' },
-  rune_wall:   { name: '石壁符文',   cat: 'rune', value: 1500, stack: 1, rune: 'wall' },
-  rune_reveal: { name: '探知符文',   cat: 'rune', value: 1400, stack: 1, rune: 'reveal' },
-  rune_brand:  { name: '烙印符文',   cat: 'rune', value: 1700, stack: 1, rune: 'brand' },
-  rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rune: 'mend' },
-  rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rune: 'blink' },
-  rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rune: 'charge', boss: 'ironFist' },
+  rune_quake:  { name: '震地擊符文', cat: 'rune', value: 1600, stack: 1, rarity: 3, rune: 'quake' },
+  rune_echo:   { name: '回聲符文',   cat: 'rune', value: 1000, stack: 1, rarity: 2, rune: 'echo' },
+  rune_wall:   { name: '石壁符文',   cat: 'rune', value: 1500, stack: 1, rarity: 3, rune: 'wall' },
+  rune_reveal: { name: '探知符文',   cat: 'rune', value: 1400, stack: 1, rarity: 2, rune: 'reveal' },
+  rune_brand:  { name: '烙印符文',   cat: 'rune', value: 1700, stack: 1, rarity: 3, rune: 'brand' },
+  rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rarity: 2, rune: 'mend' },
+  rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rarity: 3, rune: 'blink' },
+  rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rarity: 5, rune: 'charge', boss: 'ironFist' },
 
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
-  eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, engrave: 'wave' },
-  eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, engrave: 'flow' },
+  eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, rarity: 3, engrave: 'wave' },
+  eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
 
   // ---------- 醫療 ----------
-  bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, heal: 25, useTime: 1.6, cures: ['bleed'] },
-  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, heal: 65, useTime: 3.2, cures: ['bleed'] },
+  bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, rarity: 1, heal: 25, useTime: 1.6, cures: ['bleed'] },
+  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed'] },
 
   // ---------- 物資 ----------
-  nails:       { name: '鐵釘',   cat: 'loot', value: 45,   stack: 10 },
-  leather:     { name: '皮革',   cat: 'loot', value: 80,   stack: 5 },
-  tobacco:     { name: '菸草',   cat: 'loot', value: 110,  stack: 5 },
-  candles:     { name: '蠟燭',   cat: 'loot', value: 150,  stack: 3 },
-  lamp:        { name: '黃銅油燈', cat: 'loot', value: 420, stack: 2 },
-  pocketwatch: { name: '懷錶',   cat: 'loot', value: 900,  stack: 1 },
-  letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1 },
-  ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1 },
-  gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1 },
+  nails:       { name: '鐵釘',   cat: 'loot', value: 45,   stack: 10, rarity: 1 },
+  leather:     { name: '皮革',   cat: 'loot', value: 80,   stack: 5, rarity: 1 },
+  tobacco:     { name: '菸草',   cat: 'loot', value: 110,  stack: 5, rarity: 1 },
+  candles:     { name: '蠟燭',   cat: 'loot', value: 150,  stack: 3, rarity: 1 },
+  lamp:        { name: '黃銅油燈', cat: 'loot', value: 420, stack: 2, rarity: 2 },
+  pocketwatch: { name: '懷錶',   cat: 'loot', value: 900,  stack: 1, rarity: 3 },
+  letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1, rarity: 3 },
+  ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1, rarity: 4 },
+  gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1, rarity: 4 },
 
   // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
   beacon: { name: '信號燈籠', cat: 'quest', value: 0, stack: 1, quest: true, desc: '瑪塔嬸丈夫留下的鯨油燈籠。要掛到海崖港城的燈塔上。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
-  bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, pack: [4, 2] },
-  bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, pack: [4, 4] },
-  bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, pack: [5, 5] },
-  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, pack: [5, 7] },
+  bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 2] },
+  bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [4, 4] },
+  bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [5, 5] },
+  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 };
 
 /**
@@ -208,7 +209,7 @@ for (const d of Object.values(ITEMS)) {
 }
 
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
-for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, mod: k };
+for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, rarity: m.rarity, mod: k };
 // ---------- 盔甲（依 armor.js）----------
 for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss, rarity: a.rarity, noShop: a.noShop };
 
@@ -232,6 +233,9 @@ export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon && !ITEMS[id].base)
   .flatMap((id) => [id, ...Object.keys(ITEMS).filter((v) => ITEMS[v].weapon && ITEMS[v].base === id)]);
 export const MOD_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].mod);
+/** 稀有度 → 這一級的所有配件 id */
+export const MODS_BY_RARITY = {};
+for (const id of MOD_ITEM_IDS) (MODS_BY_RARITY[ITEMS[id].rarity] ||= []).push(id);
 export const AMMO_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].ammo);
 export const ARMOR_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].armor);
 /** 彈藥種類 → 這一類的所有彈藥 id（第一個是預設） */
@@ -282,7 +286,7 @@ export const engraveFits = (engId, weaponId) => {
   return !!e && !!weaponId && (e.weapons.includes(weaponId) || e.weapons.includes(weaponBase(weaponId)));
 };
 
-/** 掉落表：[物品 id, 權重, 最小數量, 最大數量] */
+/** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件 */
 export const LOOT = {
   crate: { rolls: [2, 4], entries: [
     ['nails', 20, 1, 4], ['leather', 14, 1, 3], ['tobacco', 12, 1, 2], ['candles', 10, 1, 2],
@@ -304,11 +308,13 @@ export const LOOT = {
     ['greatsword', 3, 1, 1], ['poleaxe', 3, 1, 1], ['boatgun', 3, 1, 1], ['warbow', 3, 1, 1],
     ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
     ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
+    ['mod:2', 10, 1, 1], ['mod:3', 4, 1, 1],
   ] },
   safe: { rolls: [1, 3], entries: [
     ['pocketwatch', 35, 1, 1], ['letter', 20, 1, 1], ['lamp', 25, 1, 2], ['ruby', 10, 1, 1], ['gold', 5, 1, 1],
     ['armor_robe', 2, 1, 1], ['helm_circlet', 2, 1, 1], ['armor_plate', 1, 1, 1], ['helm_great', 1, 1, 1],
     ['rune_echo', 3, 1, 1], ['rune_wall', 2, 1, 1], ['rune_reveal', 2, 1, 1], ['rune_brand', 2, 1, 1], ['rune_mend', 2, 1, 1], ['rune_blink', 2, 1, 1],
+    ['mod:4', 1, 1, 1],
   ] },
   bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], ['ball', 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
   merc: { rolls: [2, 3], entries: [['ball', 20, 6, 14], ['bolt', 20, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
@@ -492,7 +498,7 @@ export function modEffects(id) {
   const out = [];
   for (const [k, v] of Object.entries(m.mul || {})) {
     const s = STAT_KEYS[k];
-    out.push({ text: `${s.name} ×${+v.toFixed(2)}`, sign: Math.sign(v - 1) * s.good });
+    out.push({ text: `${s.name} ×${+v.toFixed(3)}`, sign: Math.sign(v - 1) * s.good });
   }
   for (const [k, v] of Object.entries(m.add || {})) {
     const s = STAT_KEYS[k];
@@ -520,7 +526,7 @@ export function rollLoot(tableId) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(makeItem(id, randInt(min, max))); break; }
+      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : id, randInt(min, max))); break; }
     }
   }
   return out;

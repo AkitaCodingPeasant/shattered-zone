@@ -52,7 +52,7 @@ export function describeItem(item) {
     const n = modCount(item);
     meta = `${KIND_NAME[w.kind]}${w.mag ? ` ${item.mag ?? w.mag}/${w.mag}` : ''}`;
     lines.push(weaponStats(w, item));
-    if (n) lines.push('配件：' + Object.values(item.mods).filter(Boolean).map((m) => ITEMS[m.id].name).join('、'));
+    if (n) lines.push('配件：' + Object.values(item.mods).filter(Boolean).map((m) => rarityPrefix(ITEMS[m.id]) + ITEMS[m.id].name).join('、'));
     const fixed = fixedEngraveOf(item.id);
     if (fixed) lines.push(`內建「${fixed.name}」（Q 施放，魔力 ${fixed.mana}，不可拆）：${fixed.desc}`);
     if (n) meta += `<span class="modded">改${n}</span>`;
@@ -105,7 +105,7 @@ export function describeItem(item) {
 /** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的稀有度就是穿甲等級 */
 export const rarityColor = (d) => RARITY[rarityOf(d)]?.color ?? null;
 
-/** 物品的格子邊框顏色：有稀有度用稀有度，其他依種類 */
+/** 物品的格子邊框顏色：稀有度；沒有分級的（任務物品）依種類 */
 export const itemColor = (d) => rarityColor(d) ?? CAT_COLOR[d.cat];
 
 /** 名稱前的稀有度標示，例如「名匠・」 */

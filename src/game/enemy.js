@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
-import { ITEMS, makeItem, weaponSlots, modFits, MOD_ITEM_IDS, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
+import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
+import { ENEMY_MOD_GRADES } from '../data/mods.js';
 import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
@@ -27,6 +28,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
+ *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
  */
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
@@ -46,7 +48,7 @@ export const ENEMY_TYPES = {
   bandit: {
     name: '強盜', hp: 60, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]], skill: 'dash',
     dmgMul: 0.8, view: 20, fov: Math.PI * 0.65, reaction: 0.6, windupMul: 2.2, attackGap: [0.5, 1.0],
-    loot: 'bandit', mods: [0, 1],
+    loot: 'bandit', mods: [0, 1], modGrades: 'bandit',
   },
   swordsman: {
     name: '傭兵劍士', hp: 110, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]], skill: 'roll',
@@ -69,7 +71,7 @@ export const ENEMY_TYPES = {
     weapons: [['spear', 5], ['poleaxe', 3], ['boarspear', 2], ['deerrifle', 0.3], ['lightrifle', 0.3], ['heavyxbow', 0.3], ['duelpistol', 0.3]],
     dmgMul: 0.6, view: 24, fov: Math.PI * 0.7, reaction: 0.4, windupMul: 1.7, attackGap: [0.5, 1.0], dodge: 0.2, poise: 0.5,
     aimErr: 0.02, aimTime: 0.8, band: [10, 24], crit: 0.15,
-    loot: 'captain', mods: 'all',
+    loot: 'captain', mods: 'all', modGrades: 'elite',
   },
 };
 
@@ -83,15 +85,17 @@ export const ENEMY_TYPES = {
  */
 const _flee = new THREE.Vector3();
 
-/** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放） */
-function rollWeapon(id, range) {
+/** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放）；grades 是 ENEMY_MOD_GRADES 的 key */
+function rollWeapon(id, range, grades = 'soldier') {
   const item = makeItem(id);
   if (!range) return item;
   const slots = shuffle([...weaponSlots(id)]);
   let n = range === 'all' ? slots.length : randInt(range[0], range[1]);
   for (const slot of slots) {
     if (n <= 0) break;
-    const opts = [...MOD_ITEM_IDS, ...ENGRAVE_ITEM_IDS].filter((m) => modFits(m, id, slot));
+    const rarity = pickW(ENEMY_MOD_GRADES[grades]);
+    const fits = (ids) => ids.filter((m) => modFits(m, id, slot));
+    const opts = slot === 'engrave' ? fits(ENGRAVE_ITEM_IDS) : fits(MODS_BY_RARITY[rarity]);
     if (!opts.length) continue;
     (item.mods ||= {})[slot] = makeItem(pick(opts));
     n--;
@@ -167,7 +171,7 @@ export class Enemy {
 
     const weaponId = this.t.weapon ?? (this.t.weapons ? pickW(this.t.weapons) : null);
     const weakWeapon = faction === 'wanderer' && weaponId ? SCAVENGER_WEAPON[ITEMS[weaponId].weapon.kind] : null;
-    this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods)) : null;
+    this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods, this.t.modGrades)) : null;
     // 穿甲彈：這一類裡穿甲最高的
     if (!weakWeapon && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
       const group = AMMO_GROUPS[this.weapon.def.ammo];

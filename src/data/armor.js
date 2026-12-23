@@ -29,21 +29,21 @@ export const REPAIR_COST = 0.35;     // 修滿的費用 = 物品價值 × 損壞
 
 export const ARMOR = {
   // ---------- 胸甲 ----------
-  armor_leather: { name: '皮甲',     slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 450,  look: 'leather' },
-  armor_studded: { name: '鉚釘皮甲', slot: 'body', ranged: 3, melee: 2, magic: 0.05, dur: 60,  move: 0.95, value: 1800, look: 'studded' },
-  armor_chain:   { name: '鎖子甲',   slot: 'body', ranged: 2, melee: 4, magic: 0,    dur: 70,  move: 0.94, value: 1500, look: 'chain' },
-  armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, look: 'plate' },
-  armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, look: 'robe' },
+  armor_leather: { name: '皮甲',     slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 450, rarity: 1,  look: 'leather' },
+  armor_studded: { name: '鉚釘皮甲', slot: 'body', ranged: 3, melee: 2, magic: 0.05, dur: 60,  move: 0.95, value: 1800, rarity: 2, look: 'studded' },
+  armor_chain:   { name: '鎖子甲',   slot: 'body', ranged: 2, melee: 4, magic: 0,    dur: 70,  move: 0.94, value: 1500, rarity: 2, look: 'chain' },
+  armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, rarity: 4, look: 'plate' },
+  armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, rarity: 3, look: 'robe' },
   // ---------- Boss 遺物 ----------
-  josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, look: 'joshCloak', boss: 'josh' },
-  ironfist_plate: { name: '特西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, look: 'ironPlate', boss: 'ironFist' },
+  josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 5, look: 'joshCloak', boss: 'josh' },
+  ironfist_plate: { name: '特西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 5, look: 'ironPlate', boss: 'ironFist' },
   leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 5, look: 'leonCloak', boss: 'leon' },
   hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 5, look: 'hunterCoat', boss: 'hunter' },
   // ---------- 頭盔 ----------
-  helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300,  look: 'cap' },
-  helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, look: 'iron' },
-  helm_great:    { name: '巨盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 80, move: 0.96, value: 3200, look: 'great', view: -6 },
-  helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, look: 'circlet' },
+  helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300, rarity: 1,  look: 'cap' },
+  helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, rarity: 2, look: 'iron' },
+  helm_great:    { name: '巨盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 80, move: 0.96, value: 3200, rarity: 4, look: 'great', view: -6 },
+  helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, rarity: 3, look: 'circlet' },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 5, look: 'leonMask', boss: 'leon' },

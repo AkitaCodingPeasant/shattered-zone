@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ITEMS } from '../data/items.js';
+import { MODS } from '../data/mods.js';
 import { makeWeaponMesh } from '../game/models.js';
 import { makeArmorModel } from '../game/chibi.js';
 import { makeRunePlate, makeAmmoModel, makePackModel } from '../game/itemModels.js';
@@ -58,7 +59,9 @@ function modelOf(id) {
   if (d.cat === 'rune' || d.cat === 'engrave') return { key: id, kind: 'plate', make: () => makeRunePlate(id) };
   if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
   if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
-  if (hasMiscModel(id)) return { key: id, kind: 'misc', make: () => makeMiscModel(id) };
+  // 配件：同一種的各個稀有度共用圖示
+  const model = d.mod ? `mod_${MODS[d.mod].base}` : id;
+  if (hasMiscModel(model)) return { key: model, kind: 'misc', make: () => makeMiscModel(model) };
   return null;
 }
 

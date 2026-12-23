@@ -51,7 +51,7 @@ class Mercenary extends Enemy {
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
     super(raid, type, pos, 'mercenary', {
       ...base, ...STANDARD_ENEMY_MOVEMENT, hp: original.hp,
-      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, ap: 0, skill: null, defensiveSkill: true,
+      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;

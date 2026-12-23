@@ -9,8 +9,9 @@
 | 物品名稱、類型、格數與掉落 | `src/data/items.js` 的 `ITEMS`、`SIZES`、`LOOT` 和 `BOSS_DROPS`。醫療、物資與任務物品的圖示模型加在 `src/game/miscItemModels.js` 的 `BUILDERS` |
 | 新武器 | `items.js` 加上 `weapon` 定義。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型與握法見 [角色模型與動作](animation.md) |
 | 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
-| 新配件 | `src/data/mods.js` 會產生 `mod_xxx` 物品。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
+| 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
+| 稀有度 | 物品定義的 `rarity`（1～5，任務物品不填）。配件倍率與下限在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
 | 新任務 | `src/data/quests.js` 加上委託與報酬。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |
 | 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Demo 軍械庫的發放清單在 `src/ui/screens.js` |
 

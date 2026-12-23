@@ -2,7 +2,7 @@
  * 商人：每個商人賣自己類別的貨（無限量），收購什麼都收。
  *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
  *   買價 = 物品價值 × BUY_MUL。
- * 物品歸哪個商人由 homeTrader() 依類別決定；Boss 遺物、5 級（傳世）、任務物品不上架，任務物品也不能賣（canSell）。
+ * 物品歸哪個商人由 homeTrader() 依類別決定；Boss 遺物、5 級（傳世）、紫色配件、任務物品不上架，任務物品也不能賣（canSell）。
  * 貨架數量：彈藥一份 AMMO_QTY 發（穿甲 4 以上 AMMO_QTY_AP 發），其他一次一件。
  */
 import { ITEMS, makeItem, rarityOf } from './items.js';
@@ -74,7 +74,7 @@ const STOCK = new Map();
 export function traderStock(traderId) {
   if (STOCK.has(traderId)) return STOCK.get(traderId);
   const t = TRADER[traderId];
-  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && !ITEMS[id].noShop && !ITEMS[id].quest && rarityOf(ITEMS[id]) !== 5 && homeTrader(id) === traderId);
+  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && !ITEMS[id].noShop && !ITEMS[id].quest && rarityOf(ITEMS[id]) !== 5 && !(ITEMS[id].mod && ITEMS[id].rarity >= 4) && homeTrader(id) === traderId);
   const groups = t.groups.map(([title, test]) => ({
     title,
     items: ids.filter((id) => test(ITEMS[id])).sort((a, b) => ITEMS[a].value - ITEMS[b].value).map((id) => {

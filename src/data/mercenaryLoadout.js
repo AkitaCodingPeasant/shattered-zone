@@ -42,7 +42,7 @@ export function rollMercenaryLoadout() {
   return {
     tier, weapon, ammo, supplies, evasion: pick(EVASION_SKILLS),
     armor: light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])],
-    mods: light ? null : full ? 'all' : [0, 1],
+    mods: light ? null : full ? 'all' : [0, 1], modGrades: 'elite',
     pack: packId ? makeItem(packId) : null,
   };
 }

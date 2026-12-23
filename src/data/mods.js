@@ -7,7 +7,9 @@
  *   weapons  可以裝在哪些武器上（混合制：大部分按類別通用，少數專屬）
  *   mul      倍率，add 加減，flags 特殊效果（見 STAT_KEYS、FLAG_TEXT）
  *   reticle  瞄具：瞄準時的準心樣式（dot 中心點 / ring 圓環 / scope 望遠鏡框）
- *   value    價值
+ *   value    綠色的價值（藍、紫乘上 MOD_GRADES 的 value）
+ *   only     只出這一種稀有度（升級也不會變強的配件）；沒填的出綠、藍、紫三種
+ * 稀有度見 MOD_GRADES，MODS 由 BASE_MODS 展開。
  */
 
 /** 槽位名稱（顯示順序以 WEAPON_SLOTS 為準） */
@@ -43,7 +45,7 @@ const LONG_GUNS = ['musket', 'rifle', 'blunderbuss', 'doublebarrel'];
 const MAG_XBOWS = ['crossbow', 'repeater', 'josh_repeater'];
 const SIGHTED = ['musket', 'rifle', 'doublebarrel', 'longbow', 'crossbow', 'repeater', 'josh_repeater']; // 有瞄具槽的武器
 
-export const MODS = {
+const BASE_MODS = {
   // ---------- 火器 ----------
   longbarrel: {
     name: '長槍管', slot: 'barrel', weapons: ['musket', 'rifle', 'doublebarrel'], value: 900,
@@ -54,7 +56,7 @@ export const MODS = {
     mul: { reload: 0.8, spread: 1.4, range: 0.75 },
   },
   quickload: {
-    name: '快裝機構', slot: 'lock', weapons: LOCK_GUNS, value: 1100,
+    name: '快裝機構', slot: 'lock', weapons: LOCK_GUNS, value: 1100, only: 4,
     mul: { damage: 0.9 }, flags: { reloadMobile: true },
   },
   heavycharge: {
@@ -91,7 +93,7 @@ export const MODS = {
     mul: { spread: 0.7, draw: 1.1 },
   },
   holdrest: {
-    name: '扣弦箭台', slot: 'rest', weapons: ['longbow'], value: 1000,
+    name: '扣弦箭台', slot: 'rest', weapons: ['longbow'], value: 1000, only: 4,
     mul: { spread: 1.2 }, flags: { drawHold: true },
   },
   // ---------- 弩 ----------
@@ -125,7 +127,7 @@ export const MODS = {
     add: { aimView: 14, aimPush: 6 }, mul: { aimTime: 1.6, aimMove: 0.8, aimCone: 0.6 },
   },
   quadburst: {
-    name: '四連機構', slot: 'burst', weapons: ['repeater'], value: 1100,
+    name: '四連機構', slot: 'burst', weapons: ['repeater'], value: 1100, only: 3,
     add: { burst: 1 }, mul: { spread: 1.3 },
   },
   twinburst: {
@@ -146,7 +148,7 @@ export const MODS = {
     add: { backstab: 1 }, mul: { damage: 0.95 },
   },
   serrated: {
-    name: '鋸齒刃', slot: 'blade', weapons: ['longsword', 'dagger'], value: 1000,
+    name: '鋸齒刃', slot: 'blade', weapons: ['longsword', 'dagger'], value: 1000, only: 4,
     mul: { damage: 0.9 }, flags: { bleed: true },
   },
   broadhead: {
@@ -198,4 +200,59 @@ export const FLAG_TEXT = {
   reloadMobile: '換彈時翻滾、衝刺不會中斷',
   drawHold: '翻滾、衝刺時保持拉弓進度',
   bleed: '命中造成流血（可疊 3 層）',
+};
+
+// =========================================================
+//  稀有度：綠、藍、紫（items.js 的 RARITY 2～4）
+// =========================================================
+/**
+ * buff 增益幅度的倍率（×1.3 在藍色是 ×1.45，+4 是 +6）；減益三級相同，good 為 0 的中性修正也不變。
+ * value 價值倍率。
+ */
+export const MOD_GRADES = {
+  2: { buff: 1, value: 1 },
+  3: { buff: 1.5, value: 2 },
+  4: { buff: 2, value: 4 },
+};
+/** 「越小越好」的倍率最低到這裡 */
+export const MOD_MUL_MIN = 0.4;
+/** 有增益因為下限而藍、紫相同時，紫色的減益幅度乘上這個 */
+export const CAPPED_DEBUFF = 0.5;
+const INT_STATS = { mag: 1, pellets: 1, burst: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
+
+const tidy = (v) => +v.toFixed(4);
+const gradeMul = (v, k) => Math.max(v < 1 ? Math.min(v, MOD_MUL_MIN) : 0, 1 + (v - 1) * k);
+const gradeAdd = (key, v, k) => (INT_STATS[key] ? Math.sign(v) * Math.round(Math.abs(v * k)) : v * k);
+
+/** 配件 m 在某個稀有度的 { mul, add } */
+function gradeStats(m, rarity) {
+  const mulDir = ([k, v]) => Math.sign(v - 1) * STAT_KEYS[k].good;
+  const addDir = ([k, v]) => Math.sign(v) * STAT_KEYS[k].good;
+  const { buff } = MOD_GRADES[rarity];
+  const capped = rarity === 4 && Object.entries(m.mul || {}).some((e) => mulDir(e) > 0 && gradeMul(e[1], MOD_GRADES[3].buff) === gradeMul(e[1], buff));
+  const scale = (dir) => (dir > 0 ? buff : dir < 0 && capped ? CAPPED_DEBUFF : 1);
+  const out = {};
+  if (m.mul) out.mul = Object.fromEntries(Object.entries(m.mul).map((e) => [e[0], tidy(gradeMul(e[1], scale(mulDir(e))))]));
+  if (m.add) out.add = Object.fromEntries(Object.entries(m.add).map((e) => [e[0], tidy(gradeAdd(e[0], e[1], scale(addDir(e))))]));
+  return out;
+}
+
+/**
+ * 所有配件（依稀有度展開）。綠色沿用原本的 key，藍、紫是 key_3、key_4；
+ * 只出單一稀有度的也沿用原本的 key，數值照填的。base 是原本的 key，rarity 是稀有度。
+ */
+export const MODS = {};
+for (const [k, m] of Object.entries(BASE_MODS)) {
+  for (const r of m.only ? [m.only] : [2, 3, 4]) {
+    MODS[m.only || r === 2 ? k : `${k}_${r}`] = {
+      ...m, ...(m.only ? null : gradeStats(m, r)), base: k, rarity: r, value: m.value * MOD_GRADES[r].value,
+    };
+  }
+}
+
+/** 敵人武器上配件的稀有度機率 [稀有度, 權重]（刻印不受影響） */
+export const ENEMY_MOD_GRADES = {
+  bandit: [[2, 1]],
+  soldier: [[2, 80], [3, 20]],
+  elite: [[2, 50], [3, 35], [4, 15]],
 };
