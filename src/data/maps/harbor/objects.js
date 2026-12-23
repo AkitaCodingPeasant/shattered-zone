@@ -90,6 +90,17 @@ export const ENEMY_SPAWNS = [
   [250,240], [204,74], [250,84], [226,180],
 ];
 
+// Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
+export const BOSS_SPAWNS = [
+  {"boss":"ironFist","name":"東區住宅","x":326,"y":165,"chance":50,"player":[315,166],"enemies":[{"faction":"witch","type":"musketeer","cell":[340,166]},{"faction":"witch","type":"swordsman","cell":[334,174]},{"faction":"merchant","type":"crossbowman","cell":[316,164]},{"faction":"raider","type":"swordsman","cell":[327,170]}]},
+  {"boss":"ironFist","name":"上城","x":256,"y":79,"chance":50,"player":[244,79],"enemies":[{"faction":"witch","type":"musketeer","cell":[270,78]},{"faction":"witch","type":"swordsman","cell":[262,73]},{"faction":"merchant","type":"crossbowman","cell":[246,77]},{"faction":"raider","type":"swordsman","cell":[254,84]}]},
+  {"boss":"josh","name":"西區住宅東南綠地","x":176,"y":173,"chance":50,"player":[176,185],"enemies":[{"faction":"raider","type":"musketeer","cell":[166,165]},{"faction":"raider","type":"swordsman","cell":[190,172]},{"faction":"witch","type":"crossbowman","cell":[166,177]},{"faction":"merchant","type":"swordsman","cell":[187,182]}]},
+  {"boss":"josh","name":"教堂內部","x":170,"y":80,"chance":50,"player":[169,94],"enemies":[{"faction":"raider","type":"crossbowman","cell":[161,78]},{"faction":"raider","type":"swordsman","cell":[172,84]},{"faction":"witch","type":"musketeer","cell":[165,90]},{"faction":"merchant","type":"crossbowman","cell":[175,88]}]},
+  {"boss":"hunter","name":"城外田園","x":92,"y":112,"simulationOnly":true,"player":[24,159],"patrol":[[92,112],[91,117],[86,112],[86,104],[89,100],[92,104]],"mercenaries":[[24,162],[26,163],[27,164],[24,165]]},
+  {"boss":"leon","name":"倉庫與造船廠","x":329,"y":211,"simulationOnly":true,"player":[329,196],"members":[{"role":"blade","cell":[325,206]},{"role":"blade","cell":[334,206]},{"role":"axe","cell":[328,208]},{"role":"axe","cell":[332,208]}]},
+  {"boss":"ronin","name":"西區住宅東南綠地","x":176,"y":173,"simulationOnly":true,"player":[176,185]},
+];
+
 // [種類, x, y, 轉向（×90°）]
 export const PROPS = [
   ["fountain",259,161,0], ["stall",242,144,0], ["stall",248,144,0], ["stall",254,144,0], ["stall",266,144,0], ["stall",272,144,0],

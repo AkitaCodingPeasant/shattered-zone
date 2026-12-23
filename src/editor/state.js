@@ -4,8 +4,9 @@
  * 復原時整批還原。
  */
 import { FOOTPRINTS } from '../data/footprints.js';
+import { moveSite } from '../data/bossSites.js';
 
-export const OBJECT_KEYS = ['DISTRICTS', 'PLAYER_SPAWNS', 'EXTRACTS', 'CRATES', 'ENEMY_SPAWNS', 'PROPS'];
+export const OBJECT_KEYS = ['DISTRICTS', 'PLAYER_SPAWNS', 'EXTRACTS', 'CRATES', 'ENEMY_SPAWNS', 'BOSS_SPAWNS', 'PROPS'];
 export const CRATE_KINDS = ['crate', 'medical', 'weapon', 'safe'];
 export const PROP_KINDS = Object.keys(FOOTPRINTS).filter((k) => !CRATE_KINDS.includes(k));
 
@@ -13,7 +14,7 @@ export const S = {
   id: '', info: null, maps: [],
   W: 0, H: 0,
   L: null, Hm: null,            // 二維字元陣列（配置圖、高度圖）
-  O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, PROPS }
+  O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, BOSS_SPAWNS, PROPS }
   surfaces: { platforms: [], floorLinks: [] },
   surfaceSource: '',
   surfaceSel: null,             // { id, rectIndex }
@@ -178,6 +179,9 @@ export const CRATES = [${chunk(o.CRATES, 8)}];
 // [x, y, 'guard'?]：guard 一定會生成衛兵隊長
 export const ENEMY_SPAWNS = [${chunk(o.ENEMY_SPAWNS, 10)}];
 
+// Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
+export const BOSS_SPAWNS = [${lines(o.BOSS_SPAWNS)}];
+
 // [種類, x, y, 轉向（×90°）]
 export const PROPS = [${chunk(o.PROPS, 6)}];
 `;
@@ -194,6 +198,7 @@ export const OBJ = {
   PROPS: { get: (o) => [o[1], o[2]], set: (o, x, y) => { o[1] = x; o[2] = y; }, size: (o) => footprintSize(o[0], o[3] || 0) },
   CRATES: { get: (o) => [o[0], o[1]], set: (o, x, y) => { o[0] = x; o[1] = y; }, size: (o) => footprintSize(o[2]) },
   ENEMY_SPAWNS: { get: (o) => [o[0], o[1]], set: (o, x, y) => { o[0] = x; o[1] = y; }, size: () => [1, 1] },
+  BOSS_SPAWNS: { get: (o) => [o.x, o.y], set: moveSite, size: () => [1, 1] },
   PLAYER_SPAWNS: { get: (o) => [o[0], o[1]], set: (o, x, y) => { o[0] = x; o[1] = y; }, size: () => [1, 1] },
   EXTRACTS: { get: (o) => [o.x, o.y], set: (o, x, y) => { o.x = x; o.y = y; }, size: () => [1, 1] },
   DISTRICTS: { get: (o) => [o.x, o.y], set: (o, x, y) => { o.x = x; o.y = y; }, size: () => [1, 1] },

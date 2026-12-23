@@ -66,7 +66,7 @@
 | 傭兵小隊的裝備、隊伍行為和撤離 | `src/data/mercenaryLoadout.js`、`src/game/mercenaries.js` 和 `Raid.withdrawMercenary()` |
 | 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理 |
 
-普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`windpassBosses.js`。出生點、駐地（`garrison`）與模擬配置在 `src/data/bossSpawns.js`，特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。
+普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`windpassBosses.js`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。
 
 ### 跟隨與歸隊
 

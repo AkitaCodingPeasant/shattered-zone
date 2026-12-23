@@ -257,7 +257,7 @@ function renderErrors() {
   const head = document.createElement('p');
   head.className = 'help';
   head.style.margin = '0 0 4px';
-  head.textContent = `從出生點走得到 ${pct}% 的可走格子。物件：道具 ${A.counts.PROPS}、箱子 ${A.counts.CRATES}、敵人點 ${A.counts.ENEMY_SPAWNS}、出生點 ${A.counts.PLAYER_SPAWNS}、撤離點 ${A.counts.EXTRACTS}`;
+  head.textContent = `從出生點走得到 ${pct}% 的可走格子。物件：道具 ${A.counts.PROPS}、箱子 ${A.counts.CRATES}、敵人點 ${A.counts.ENEMY_SPAWNS}、Boss 點 ${A.counts.BOSS_SPAWNS}、出生點 ${A.counts.PLAYER_SPAWNS}、撤離點 ${A.counts.EXTRACTS}`;
   box.appendChild(head);
   if (!A.errors.length) { box.appendChild(Object.assign(document.createElement('span'), { className: 'ok', textContent: '沒有錯誤' })); return; }
   for (const e of [...errs, ...warns].slice(0, 300)) {
@@ -485,7 +485,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (S.mode === 'objects') {
       const hit = hitTest(fx, fy);
       if (hit) {
-        const id = hit.k === 'PROPS' ? hit.o[0] : hit.k === 'CRATES' ? hit.o[2] : hit.k === 'ENEMY_SPAWNS' ? (hit.o[2] ? 'guard' : 'enemy')
+        const id = hit.k === 'PROPS' ? hit.o[0] : hit.k === 'CRATES' ? hit.o[2] : hit.k === 'ENEMY_SPAWNS' ? (hit.o[2] ? 'guard' : 'enemy') : hit.k === 'BOSS_SPAWNS' ? `boss:${hit.o.boss}`
           : { PLAYER_SPAWNS: 'spawn', EXTRACTS: 'extract', DISTRICTS: 'district' }[hit.k];
         S.brush.objects = id; buildPalette();
       }

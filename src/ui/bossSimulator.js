@@ -1,4 +1,5 @@
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
+import { mapInfo } from '../data/map.js';
 import { ITEMS, makeItem } from '../data/items.js';
 import { packGrid, packItems } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
@@ -52,7 +53,7 @@ export function bindBossSimulator(onStart, onBack) {
   const hostile = document.getElementById('boss-sim-hostile');
   boss.replaceChildren(...Object.entries(BOSS_SPAWNS).map(([id, sites]) =>
     new Option(sites[0].displayName ?? BOSSES[id].name, id)));
-  const selectedSite = () => BOSS_SPAWNS[boss.value].find((s) => s.id === site.value);
+  const selectedSite = () => BOSS_SPAWNS[boss.value][site.value];
   const refreshEnemies = () => {
     const setup = selectedSite();
     start.textContent = setup.appearanceOnly ? '查看外觀' : '開始模擬';
@@ -63,7 +64,7 @@ export function bindBossSimulator(onStart, onBack) {
     }
   };
   const refreshSites = () => {
-    site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s) => new Option(s.name, s.id)));
+    site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s, n) => new Option(`${mapInfo(s.map).name}・${s.name}`, n)));
     refreshEnemies();
   };
   boss.onchange = refreshSites;

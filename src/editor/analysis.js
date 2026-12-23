@@ -1,12 +1,15 @@
 /**
  * 地圖編輯器的檢查與分析：用遊戲本身的解析器（terrain.js）與物件佔地規則（footprints.js），結果跟遊戲一致。
  *   錯誤：地形錯誤、物件壓到牆、點位在實心格上…
- *   警告：從出生點走不到的撤離點、箱子、敵人點
+ *   Boss：同一位 Boss 的生成機率加總超過 100%、站位或巡路點在實心格上、駐地超出地圖…
+ *   警告：從出生點走不到的撤離點、箱子、敵人點、Boss 點
  *   分區：每格屬於最近的分區中心（跟遊戲決定掩體材質的方式一樣），統計各區的箱子、敵人點
  */
 import { parseTerrain, surfaceLevel, updatePassability } from '../data/terrain.js';
 import { placeObjects } from '../data/footprints.js';
 import { PLATFORM_JOIN_LEVELS, validateSurfaces } from '../data/surfaces.js';
+import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
+import { BOSS_NAMES } from '../data/items.js';
 import { S, textOf, OBJ, OBJECT_KEYS } from './state.js';
 
 const EDGE_NAME = { north: '北', south: '南', west: '西', east: '東' };
@@ -83,6 +86,23 @@ export function analyze() {
   for (const [x, y] of O.PLAYER_SPAWNS) onSolid('出生點', x, y);
   for (const e of O.EXTRACTS) onSolid(`撤離點「${e.name}」`, e.x, e.y);
   for (const [x, y] of O.ENEMY_SPAWNS) onSolid('敵人點', x, y);
+  const siteName = (s) => `Boss 點「${BOSS_NAMES[s.boss] ?? s.boss}・${s.name}」`;
+  const siteError = (s, msg, level = 'error') => errors.push({ msg: `${siteName(s)}${msg} (${s.x}, ${s.y})`, kind: 'object', level });
+  for (const s of O.BOSS_SPAWNS) {
+    onSolid(siteName(s), s.x, s.y);
+    for (const { label, x, y } of siteCells(s)) onSolid(`${siteName(s)}的${label}`, x, y);
+    if (!PLACEABLE_BOSSES.includes(s.boss)) siteError(s, '的 Boss 代號不正確');
+    if (!s.simulationOnly) {
+      if (!(s.chance >= 0 && s.chance <= 100)) siteError(s, '的生成機率要在 0～100% 之間');
+      else if (!s.chance) siteError(s, '的生成機率是 0%，不會出現', 'warn');
+    }
+    const [x, y, w, h] = s.garrison?.area ?? [0, 0, 1, 1];
+    if (x < 0 || y < 0 || x + w > W || y + h > H) siteError(s, '的駐地範圍超出地圖');
+  }
+  for (const boss of new Set(O.BOSS_SPAWNS.map((s) => s.boss))) {
+    const total = chanceTotal(O.BOSS_SPAWNS, boss);
+    if (total > 100) siteError(O.BOSS_SPAWNS.find((s) => s.boss === boss && !s.simulationOnly), `：這位 Boss 的生成機率加總 ${total}%，超過 100%`);
+  }
 
   for (const d of O.DISTRICTS) for (const p of d.parts || []) {
     const [x, y, w, h] = p.rect || [];
@@ -136,6 +156,11 @@ export function analyze() {
     for (const e of O.EXTRACTS) if (!solidAt(e.x, e.y) && !reached(e.x, e.y)) warn(`走不到撤離點「${e.name}」 (${e.x}, ${e.y})`);
     for (const [x, y, g] of O.ENEMY_SPAWNS) if (!solidAt(x, y) && !reached(x, y)) warn(`走不到${g ? '衛兵隊長點' : '敵人點'} (${x}, ${y})`);
       else if (!solidAt(x, y) && !ground[y * W + x]) warn(`${g ? '衛兵隊長點' : '敵人點'}只有吊橋相通，敵人會困在上面 (${x}, ${y})`);
+    for (const s of O.BOSS_SPAWNS) {
+      if (solidAt(s.x, s.y)) continue;
+      if (!reached(s.x, s.y)) warn(`走不到${siteName(s)} (${s.x}, ${s.y})`);
+      else if (!ground[s.y * W + s.x]) warn(`${siteName(s)}只有吊橋相通，Boss 會困在上面 (${s.x}, ${s.y})`);
+    }
     for (const c of O.CRATES) {
       const [w, h] = OBJ.CRATES.size(c), cells = [];
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) cells.push([c[0] + i, c[1] + j]);

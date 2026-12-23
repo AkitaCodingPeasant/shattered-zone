@@ -107,7 +107,7 @@ node tools/map.mjs edit windpass ops.json --png patch.png
 - 出生點避開 Boss 的長距離視線。杭特的射程有 100 公尺，改他的巡路點、附近樹林或出生點後，要重查整條路線的視線。
 - 撤離點優先挑離出生點 120 公尺以上的，每局開放總數的一半（`config.js` 的 `EXTRACT_SHARE`）。
 - 箱子種類配合房間用途，例如軍火庫放武器箱、醫務室放醫療箱、寶庫放保險箱。大片空區至少放一個值得去的目標。
-- Boss 的位置、小隊、巡路與駐地在 `src/data/bossSpawns.js`。駐地內的一般敵人會和 Boss 同陣營。
+- Boss 的位置、生成機率、小隊、巡路與駐地在各地圖 `objects.js` 的 `BOSS_SPAWNS`，位置和機率用地圖編輯器改（見 [地圖與編輯工具](maps.md)）。駐地內的一般敵人會和 Boss 同陣營。
 
 ## 驗證戰局
 

@@ -2,6 +2,7 @@
  * 地圖編輯器的格子工具：筆刷形狀、直線、填滿、高度操作（加高、降低、整平、彎曲交界、墊平台），
  * 以及剪貼簿／印章（複製、旋轉、翻轉、貼上）。
  */
+import { mapSite } from '../data/bossSites.js';
 import { S, inb, gridOf, setCell, original, touchObjects, cloneObjs, OBJ, OBJECT_KEYS, footprintSize } from './state.js';
 import { WALL_CHARS, FLOOR_CHARS, MAX_HEIGHT_LEVEL, heightLevel, heightChar, readHeightSetting } from '../data/terrain.js';
 
@@ -148,7 +149,7 @@ function vnoise(x, y, s) {
 }
 
 // ---------- 剪貼簿 ----------
-/** 剪貼簿／印章會帶的物件（出生點、撤離點、分區名稱是整張地圖層級的，不跟著複製） */
+/** 剪貼簿／印章會帶的物件（出生點、撤離點、Boss 點、分區名稱是整張地圖層級的，不跟著複製） */
 export const CLIP_KEYS = ['PROPS', 'CRATES', 'ENEMY_SPAWNS'];
 /** 範圍裡的物件（道具與箱子看佔地中心，其他看座標） */
 export function objectsIn(r, keys = OBJECT_KEYS) {
@@ -201,7 +202,7 @@ export function transformClip(clip, kind) {
   // 舊的範圍 [x, x+fw)×[y, y+fh) 變換後的左上角
   const moveRect = (x, y, fw, fh) => (kind === 'rot' ? [h - (y + fh), x] : kind === 'fh' ? [w - (x + fw), y] : [x, h - (y + fh)]);
   const objs = cloneObjs(clip.objs);
-  for (const k of OBJECT_KEYS) for (const o of objs[k]) {
+  for (const k of OBJECT_KEYS) for (const o of objs[k] || []) {
     const [x, y] = OBJ[k].get(o), [fw, fh] = OBJ[k].size(o);
     if (k === 'PROPS') {
       const t = o[3] || 0;
@@ -213,6 +214,8 @@ export function transformClip(clip, kind) {
       const [nx, ny] = moveRect(x, y, fw, fh);
       const [rw, rh] = kind === 'rot' ? [fh, fw] : [fw, fh];
       OBJ[k].set(o, Math.round(nx + rw / 2 - fw / 2), Math.round(ny + rh / 2 - fh / 2));
+    } else if (k === 'BOSS_SPAWNS') {
+      mapSite(o, ([a, b]) => moveRect(a, b, 1, 1), ([a, b, rw, rh]) => [...moveRect(a, b, rw, rh), ...(kind === 'rot' ? [rh, rw] : [rw, rh])]);
     } else {
       OBJ[k].set(o, ...moveRect(x, y, 1, 1));
     }

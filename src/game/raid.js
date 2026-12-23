@@ -3,6 +3,8 @@ import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SH
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
+import { rollBossSite, simulationStart } from '../data/bossSites.js';
+import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
@@ -175,10 +177,10 @@ export class Raid {
 
     // ---- 出生點與撤離點（隨機開放全部撤離點的 EXTRACT_SHARE）----
     const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
-      .map(([id, sites]) => [id, pick(sites.filter((s) => s.map === info.id && !s.simulationOnly))])
+      .map(([id, sites]) => [id, rollBossSite(sites.filter((s) => s.map === info.id))])
       .filter(([, site]) => site);
     const bossSite = bossTest?.site;
-    const spawn = bossTest?.site.player || spawnAt || pick(map.playerSpawns);
+    const spawn = bossSite ? bossSite.player ?? simulationStart(map, bossSite.boss) : spawnAt || pick(map.playerSpawns);
     // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
     const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
     const far = shuffle(map.extracts.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
@@ -262,8 +264,10 @@ export class Raid {
       this.boss ??= boss;
       boss.simulationEncounter = !!site.simulationOnly;
       if (bossTest) boss.yaw = boss.yawTo(this.player.pos);
-      for (const { role, cell } of site.members ?? []) {
-        const member = new FlameSquadMember(this, this.world.cellCenter(...cell), role, boss);
+      const squad = site.members?.map(({ role, cell }) => [role, this.world.cellCenter(...cell)])
+        ?? (BOSS_SQUADS[id] ?? []).map((role) => [role, this.world.randomFloorNear(boss.pos, GROUP_SPREAD) || boss.pos]);
+      for (const [role, pos] of squad) {
+        const member = new FlameSquadMember(this, pos, role, boss);
         member.simulationEncounter = boss.simulationEncounter;
         if (bossTest) member.yaw = member.yawTo(this.player.pos);
         boss.members.push(member);

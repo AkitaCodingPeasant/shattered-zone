@@ -98,7 +98,7 @@ function assemble(layout, height, objs) {
   updatePassability(t);
   return {
     ...t, props, crates, districts: objs.districts || [],
-    playerSpawns: objs.playerSpawns || [], extracts: objs.extracts || [], enemySpawns: objs.enemySpawns || [],
+    playerSpawns: objs.playerSpawns || [], extracts: objs.extracts || [], enemySpawns: objs.enemySpawns || [], bossSites: objs.bossSites || [],
     platforms: objs.platforms, floorLinks: objs.floorLinks,
     labels: objs.labels || [], figures: objs.figures || [], outside: objs.outside || 'none',
   };
@@ -276,6 +276,7 @@ function show(m) {
   const spawns = EMBED ? { player: [], enemy: [] } : { player: map.playerSpawns, enemy: map.enemySpawns };
   for (const [x, y] of spawns.player) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));
   for (const [x, y, guard] of spawns.enemy) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, guard ? 0xffa040 : 0xff5a4a, guard ? 3.4 : 2.6));
+  if (!EMBED) for (const { x, y } of map.bossSites) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0xc77dff, 4));
   if (ui.mode === 'full') {
     const { quests } = loadSave();
     for (const q of QUESTS) {
@@ -631,7 +632,7 @@ function rebuild(recenter = false) {
       if (ui.mode === 'full') {
         m = assemble(fullText.layout, fullText.height, {
           props: OBJ.PROPS, crates: OBJ.CRATES, districts: OBJ.DISTRICTS,
-          playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS,
+          playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS, bossSites: OBJ.BOSS_SPAWNS,
           platforms: OBJ.PLATFORMS, floorLinks: OBJ.FLOOR_LINKS,
           outside: mapData.mapInfo(ui.map).outside,
         });

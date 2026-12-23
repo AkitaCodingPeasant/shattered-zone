@@ -63,6 +63,11 @@ export function mapEditorServer(projectRoot) {
       }
       if (objects != null) {
         if (!/export const PROPS/.test(objects)) throw new Error('物件檔內容不完整');
+        // 舊版編輯器分頁不認得 Boss 點，直接存檔會整批清掉
+        const file = resolve(dir, 'objects.js');
+        if (!/export const BOSS_SPAWNS/.test(objects) && existsSync(file) && /export const BOSS_SPAWNS/.test(readFileSync(file, 'utf8'))) {
+          throw new Error('編輯器版本太舊，存檔會清掉 Boss 點。請先按「下載」備份，再重新整理頁面');
+        }
         files.push(['objects.js', objects]);
       }
       if (surfaces != null) {
@@ -106,6 +111,7 @@ export function mapEditorServer(projectRoot) {
           `export const EXTRACTS = [];`, '',
           `// [x, y, 種類]`, `export const CRATES = [];`, '',
           `// [x, y, 'guard'?]：guard 一定會生成衛兵隊長`, `export const ENEMY_SPAWNS = [];`, '',
+          `export const BOSS_SPAWNS = [];`, '',
           `// [種類, x, y, 轉向（×90°）]`, `export const PROPS = [];`, '',
         ].join('\n'));
       }

@@ -1,5 +1,5 @@
 import { CELL } from '../config.js';
-import { BOSS_SPAWNS } from '../data/bossSpawns.js';
+import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { sameCombatSide } from './factions.js';
 import { FlameSquadMember } from './windpassBosses.js';
 
@@ -50,14 +50,14 @@ export class BossSummons {
   cast(owner, { bossSummon: id, dur }) {
     if (this.groups.has(id)) return '同一款召喚仍在場上';
     const raid = this.raid;
-    const members = BOSS_SPAWNS[id][0].members ?? [];
-    const points = spawnPositions(raid, owner, members.length + 1);
-    if (points.length < members.length + 1) return '附近沒有足夠空間召喚';
+    const squad = BOSS_SQUADS[id] ?? [];
+    const points = spawnPositions(raid, owner, squad.length + 1);
+    if (points.length < squad.length + 1) return '附近沒有足夠空間召喚';
 
     const Boss = this.types[id];
     const boss = new Boss(raid, points[0], { boss: raid.world.toCell(points[0].x, points[0].z) });
     const units = [boss];
-    members.forEach(({ role }, i) => {
+    squad.forEach((role, i) => {
       const member = new FlameSquadMember(raid, points[i + 1], role, boss);
       boss.members.push(member);
       units.push(member);

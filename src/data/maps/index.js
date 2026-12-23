@@ -2,7 +2,7 @@
  * 地圖清單。每張地圖一個資料夾 src/data/maps/<id>/：
  *   layout.txt  配置圖（字元說明在 terrain.js 檔頭）
  *   height.txt  高度圖
- *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、道具
+ *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、Boss 點、道具
  * outside：地圖長方形外面畫什麼（'none' 什麼都不畫、'sea' 一整片海）
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例

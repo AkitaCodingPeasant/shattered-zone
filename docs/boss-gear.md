@@ -99,4 +99,4 @@
 
 在角色預覽的 Boss 合覽選擇「奔跑」時，`poseTrioRun()` 讓雷恩雙手持劍在身側交替擺動，羅蘭則單手向後拖劍，劍尖沿地面移動。
 
-在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。要彈開或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，並更新 `src/data/bossSpawns.js` 的出現點與模擬配置、`bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。
+在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。要彈開或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，把代號加進 `src/data/bossSites.js` 的 `PLACEABLE_BOSSES`，再用地圖編輯器放 Boss 點（至少一個，可設為只在模擬出現），並更新 `bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。

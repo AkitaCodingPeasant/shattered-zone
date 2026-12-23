@@ -21,13 +21,13 @@ if (import.meta.hot) import.meta.hot.accept((data) => {
   if (!data || window.dispatchEvent(new CustomEvent('map-data-update', { detail: data, cancelable: true }))) location.reload();
 });
 
-/** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、PROPS） */
+/** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、BOSS_SPAWNS、PROPS） */
 export function mapObjects(id) {
   const o = OBJECTS[`./maps/${id}/objects.js`] || {};
   const s = SURFACES[`./maps/${id}/surfaces.js`] || {};
   return {
     DISTRICTS: o.DISTRICTS || [], PLAYER_SPAWNS: o.PLAYER_SPAWNS || [], EXTRACTS: o.EXTRACTS || [],
-    CRATES: o.CRATES || [], ENEMY_SPAWNS: o.ENEMY_SPAWNS || [], PROPS: o.PROPS || [],
+    CRATES: o.CRATES || [], ENEMY_SPAWNS: o.ENEMY_SPAWNS || [], BOSS_SPAWNS: o.BOSS_SPAWNS || [], PROPS: o.PROPS || [],
     PLATFORMS: s.PLATFORMS || [], FLOOR_LINKS: s.FLOOR_LINKS || [], TEST_SENTRIES: o.TEST_SENTRIES || [],
   };
 }

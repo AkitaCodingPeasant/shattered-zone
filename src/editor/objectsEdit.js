@@ -6,6 +6,16 @@
 import { S, OBJ, OBJECT_KEYS, PROP_KINDS, CRATE_KINDS, beginEdit, touchObjects, commitEdit, cancelEdit, cloneObjs, footprintSize } from './state.js';
 import { OBJECT_NAMES, objBounds, fpOf } from './render.js';
 import { footprintCells } from '../data/footprints.js';
+import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
+import { BOSS_NAMES } from '../data/items.js';
+
+/** 同一位 Boss 還沒分配的機率 */
+const chanceLeft = (boss) => Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, boss));
+/** 新 Boss 點的預設名稱：最近的分區 */
+function nearestDistrict(x, y) {
+  const far = (d) => Math.hypot(d.x - x, d.y - y);
+  return S.O.DISTRICTS.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null)?.name ?? '新地點';
+}
 
 /** 物件調色盤 */
 export const OBJECT_TYPES = [
@@ -13,6 +23,10 @@ export const OBJECT_TYPES = [
   ...CRATE_KINDS.map((kind) => ({ id: kind, k: 'CRATES', name: OBJECT_NAMES[kind] || kind, color: '#d8463c', make: (x, y) => [x, y, kind] })),
   { id: 'enemy', k: 'ENEMY_SPAWNS', name: '敵人點', color: '#ff7a6a', make: (x, y) => [x, y] },
   { id: 'guard', k: 'ENEMY_SPAWNS', name: '衛兵隊長點', color: '#ff2a2a', make: (x, y) => [x, y, 'guard'] },
+  ...PLACEABLE_BOSSES.map((boss) => ({
+    id: `boss:${boss}`, k: 'BOSS_SPAWNS', name: `Boss：${BOSS_NAMES[boss]}`, color: '#c77dff',
+    make: (x, y) => ({ boss, name: nearestDistrict(x, y), x, y, chance: chanceLeft(boss) }),
+  })),
   { id: 'spawn', k: 'PLAYER_SPAWNS', name: '玩家出生點', color: '#5fb0ff', make: (x, y) => [x, y] },
   { id: 'extract', k: 'EXTRACTS', name: '撤離點', color: '#5dff8a', make: (x, y) => ({ x, y, name: `撤離點 ${S.O.EXTRACTS.length + 1}` }) },
   { id: 'district', k: 'DISTRICTS', name: '分區名稱', color: '#ebdfca', make: (x, y) => ({ name: '新分區', x, y }) },
@@ -31,7 +45,7 @@ function anchorFor(type, cx, cy) {
 
 /** (fx, fy)（格子座標，可以有小數）點到哪個物件：點位 > 道具與箱子 > 分區名稱 */
 export function hitTest(fx, fy) {
-  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'ENEMY_SPAWNS', 'CRATES', 'PROPS', 'DISTRICTS'];
+  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'BOSS_SPAWNS', 'ENEMY_SPAWNS', 'CRATES', 'PROPS', 'DISTRICTS'];
   const pad = Math.max(0, 6 / S.zoom - 0.5);
   for (const k of order) {
     const list = S.O[k];
@@ -168,7 +182,7 @@ function duplicateSelected() {
 }
 
 // ---------- 屬性面板 ----------
-const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區' };
+const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區' };
 let onPropsChange = () => {};
 export function initProps(cb) { onPropsChange = cb; }
 
@@ -202,6 +216,17 @@ export function renderProps() {
       html += `<label>種類 <select data-f="kind">${CRATE_KINDS.map((p) => `<option value="${p}" ${p === o[2] ? 'selected' : ''}>${OBJECT_NAMES[p]}</option>`).join('')}</select></label>`;
     } else if (k === 'ENEMY_SPAWNS') {
       html += `<label><input type="checkbox" data-f="guard" ${o[2] ? 'checked' : ''}> 一定生成衛兵隊長</label>`;
+    } else if (k === 'BOSS_SPAWNS') {
+      const total = chanceTotal(S.O.BOSS_SPAWNS, o.boss), extras = {};
+      for (const { label } of siteCells(o)) extras[label] = (extras[label] || 0) + 1;
+      if (o.garrison) extras['駐地範圍'] = 1;
+      const extraText = Object.entries(extras).map(([label, n]) => `${label} ${n}`).join('、');
+      html += `<label>Boss <select data-f="boss">${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${b === o.boss ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
+        <label>地點名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
+        <label><input type="checkbox" data-f="simulationOnly" ${o.simulationOnly ? 'checked' : ''}> 只在 Boss 模擬出現</label>
+        ${o.simulationOnly ? '' : `<label>生成機率（%） <input type="number" data-f="chance" min="0" max="100" step="1" value="${o.chance}"></label>
+        <div class="help" ${total > 100 ? 'style="color:#ff7a6a"' : ''}>${BOSS_NAMES[o.boss]}在這張地圖合計 ${total}%，${total > 100 ? '超過 100%，請調低' : `不出現 ${100 - total}%`}</div>`}
+        ${extraText ? `<div class="help">會一起移動：${extraText}</div>` : ''}`;
     } else if (k === 'EXTRACTS') {
       html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>`;
     } else if (k === 'DISTRICTS') {
@@ -216,7 +241,15 @@ export function renderProps() {
         if (k === 'PROPS' && f === 'kind') o[0] = v;
         else if (k === 'PROPS' && f === 'turn') o[3] = +v;
         else if (k === 'CRATES') o[2] = v;
-        else if (f === 'guard') { if (v) o[2] = 'guard'; else o.length = 2; }
+        else if (f === 'boss') {
+          // 小隊、巡路與駐地是原本那位 Boss 專用的
+          for (const key of ['members', 'patrol', 'garrison']) delete o[key];
+          o.boss = v;
+        } else if (f === 'chance') o.chance = Math.max(0, Math.min(100, Math.round(+v) || 0));
+        else if (f === 'simulationOnly') {
+          if (v) { o.simulationOnly = true; delete o.chance; }
+          else { o.chance = chanceLeft(o.boss); delete o.simulationOnly; }
+        } else if (f === 'guard') { if (v) o[2] = 'guard'; else o.length = 2; }
         else if (f === 'name') o.name = v.trim() || o.name;
         else if (f === 'cover') { if (v) o.cover = v; else delete o.cover; }
       });

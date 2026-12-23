@@ -32,7 +32,7 @@ const { values: opt, positionals: [cmd, id, arg] } = parseArgs({
   },
 });
 
-const NAME = { DISTRICTS: '地名', PLAYER_SPAWNS: '出生點', EXTRACTS: '撤離點', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', PROPS: '道具' };
+const NAME = { DISTRICTS: '地名', PLAYER_SPAWNS: '出生點', EXTRACTS: '撤離點', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PROPS: '道具' };
 /** 讓長邊大約 1500 像素 */
 const autoScale = ([, , w, h], max = 1500) => Math.max(1, Math.min(16, Math.floor(max / Math.max(w, h))));
 const scaleOf = (a, max) => {
@@ -52,6 +52,7 @@ function info() {
     for (const p of d.parts || []) console.log(`    └ ${p.name} ${p.rect}`);
   }
   for (const e of S.O.EXTRACTS) console.log(`  撤離點 ${e.name} (${e.x}, ${e.y})`);
+  for (const s of S.O.BOSS_SPAWNS) console.log(`  Boss ${s.boss} ${s.name} (${s.x}, ${s.y}) ${s.simulationOnly ? '只在模擬' : `${s.chance}%`}`);
   for (const p of S.surfaces.platforms) console.log(`  樓板 ${p.id} ${p.rects.map((r) => `[${r}]`).join(' ')} 高度 ${p.level}，接地 ${S.surfaces.floorLinks.filter((l) => l.platform === p.id).map((l) => l.edge).join('、') || '無'}`);
 }
 
@@ -62,7 +63,7 @@ function render() {
   const out = resolve(opt.out || resolve(tmpdir(), `map-${S.id}.png`));
   writeFileSync(out, toPng(canvas));
   console.log(`${out}（範圍 ${area}，${canvas.w}×${canvas.h}）`);
-  console.log('圖例：黃＝階梯或斜坡（深色邊是高的一側）、紅線＝高差兩層以上、青斜線＝樓板、橘＝矮掩體、淺藍＝窗戶、紫＝道具、桃紅＝箱子、紅點＝敵人、橘點＝隊長、綠點＝撤離點、藍點＝出生點' + (opt.layer === 'reach' ? '、暗桃紅底＝走不到' : ''));
+  console.log('圖例：黃＝階梯或斜坡（深色邊是高的一側）、紅線＝高差兩層以上、青斜線＝樓板、橘＝矮掩體、淺藍＝窗戶、紫＝道具、桃紅＝箱子、紅點＝敵人、橘點＝隊長、紫點＝Boss、綠點＝撤離點、藍點＝出生點' + (opt.layer === 'reach' ? '、暗桃紅底＝走不到' : ''));
   if (legend.length) console.log(legend.join('\n'));
 }
 

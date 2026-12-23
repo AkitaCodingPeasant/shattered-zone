@@ -448,7 +448,7 @@ function assignMission(raid, waypoints) {
   if (waypoints.length) missions.push({ kind: 'visit', pos: pick(waypoints) });
   const bosses = Object.entries(BOSS_SPAWNS).map(([bossId, sites]) => ({
     kind: 'boss', bossId,
-    sites: shuffle(sites.filter((s) => s.map === raid.mapInfo.id && !s.simulationOnly)
+    sites: shuffle(sites.filter((s) => s.map === raid.mapInfo.id && !s.simulationOnly && s.chance > 0)
       .map((s) => walkablePoint(raid.world, ...s.boss)).filter(Boolean)),
   })).filter((m) => m.sites.length);
   if (bosses.length) missions.push(pick(bosses));

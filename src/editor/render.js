@@ -4,6 +4,8 @@
  */
 import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, GAP_LEVELS, SIGHT_LEVELS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
 import { footprintCells } from '../data/footprints.js';
+import { siteCells } from '../data/bossSites.js';
+import { BOSS_NAMES } from '../data/items.js';
 import { S, OBJ } from './state.js';
 import { floatOrigin, normRect } from './tools.js';
 
@@ -280,6 +282,29 @@ export function objBounds(k, o) {
 }
 const selected = (o) => S.objSel.some((s) => s.o === o);
 
+const SITE_COLORS = { 模擬起點: '#5fb0ff', 小隊站位: '#e0b8ff', 巡路點: '#ffd34d', 陪練敵人: '#ff7a6a', 模擬傭兵: '#ff7a6a' };
+/** Boss 點與名稱；選取時另外畫出小隊站位、巡路、駐地等附屬座標 */
+function drawBossSites(z, dot) {
+  for (const s of S.O.BOSS_SPAWNS) {
+    if (selected(s)) {
+      ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 2;
+      if (s.garrison) { const [x, y, w, h] = s.garrison.area; ctx.strokeRect(px(x), py(y), w * z, h * z); }
+      if (s.patrol) {
+        ctx.strokeStyle = SITE_COLORS['巡路點'];
+        ctx.beginPath();
+        for (const [x, y] of s.patrol) ctx.lineTo(px(x + 0.5), py(y + 0.5));
+        ctx.closePath(); ctx.stroke();
+      }
+      for (const { label, x, y } of siteCells(s)) dot(x, y, SITE_COLORS[label], 3);
+    }
+    dot(s.x, s.y, '#c77dff', 6);
+    ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.fillStyle = '#e0b8ff';
+    const text = `${BOSS_NAMES[s.boss] ?? s.boss}　${s.simulationOnly ? '模擬' : `${s.chance}%`}`;
+    ctx.strokeText(text, px(s.x + 0.5), py(s.y) - 6); ctx.fillText(text, px(s.x + 0.5), py(s.y) - 6);
+  }
+}
+
 function drawObjects(z) {
   const O = S.O;
   const drawFp = (k, o, label) => {
@@ -312,6 +337,7 @@ function drawObjects(z) {
   };
   for (const [x, y, g] of O.ENEMY_SPAWNS) dot(x, y, g ? '#ff2a2a' : '#ff7a6a', g ? 4 : 3);
   for (const [x, y] of O.PLAYER_SPAWNS) dot(x, y, '#5fb0ff', 4);
+  drawBossSites(z, dot);
   ctx.font = 'bold 12px system-ui';
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   for (const e of O.EXTRACTS) {
