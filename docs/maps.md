@@ -28,6 +28,38 @@
 - 「斷風山驛」（`windpass`，400×300）：從落石採場進入西崖哨站，在站內經門房、補給庫與兵舍的連通路線抵達中央梯間。上梯後可經斷風吊橋去舊山驛，或沿西脊過北脊吊橋前往北風哨堡。蜿蜒的谷底通道從兩座吊橋下穿過。開發模式可用 `/?test=windpass&x=110&y=180` 從西側山腳試玩。
 - WASD 平移、雙擊地面移過去；左下角顯示游標所在格的座標、地面、高度層。網址加 `?mode=parts` 或 `?mode=snippet` 可直接開該模式，`?map=harbor&at=x,y` 直接看某一格
 
+## 指令工具
+
+`tools/map.mjs` 讓開發者或 AI 不開瀏覽器就能看圖、查詢、修改和檢查地圖。解析、佔地與可走範圍和編輯器共用同一套程式。
+
+```
+node tools/map.mjs info    oldtown                       # 地名、細部、物件數量、樓板
+node tools/map.mjs render  oldtown 城堡山丘 --out a.png    # 畫成附座標的 PNG，--layer height 看高度、reach 看走不到的地方
+node tools/map.mjs inspect oldtown 60,55,40,34           # 附座標的配置圖與高度圖，只給 x,y 則列出單格資料
+node tools/map.mjs check                                 # 檢查全部地圖，也可指定一張
+node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後對照圖，加 --write 才寫檔
+```
+
+- 範圍寫成 `x,y,寬,深`，也可用地名或細部名稱。地名只有中心點，看圖時取周圍 30 格，修改時須給座標或細部名稱。
+- 修改流程是 `render` 看圖、`edit` 預覽、確認後加 `--write`、再 `check`。任何動作有錯會整批中止。修改造成新錯誤時拒絕寫檔，`--force` 可略過。
+- 寫檔前先在編輯器存檔，寫完後重新整理編輯器。編輯器裡的舊內容再存檔會蓋掉工具的修改。
+
+動作檔是 JSON 陣列，依序套用：
+
+| `op` | 欄位（`?` 為選填） |
+|---|---|
+| `rect` | `area`、`layout?`、`height?`、`hollow?`、`thickness?` |
+| `line` | `points: [[x,y],…]`、`width?`、`layout?`、`height?`。用於道路和長牆 |
+| `house` | `area`（含外牆）、`wall?`、`floor?`、`height?`、`doors?`、`windows?`。開口寫成 `{"side":"south","at":5,"width":2}`，`at` 從牆的西端或北端由 0 數起 |
+| `stairs` | `area`、`dir`（往上的方向 `north`／`south`／`west`／`east`）、`layout?` |
+| `raise`、`terrace` | `area`，`raise` 另給 `by`（可為負數） |
+| `replace` | `area`、`find`、`with`、`layer?`（`layout` 或 `height`） |
+| `paint` | `at`、`layout?`、`height?`，內容是字串陣列，空白代表不改 |
+| `copy`、`move` | `from`、`to: [x,y]`、`rotate?`（順時針 90 的倍數）、`flip?`（`h`／`v`）、`relative?`（高度跟著目標地面）。`copy` 帶道具、箱子和敵人點，`objects: false` 可不帶。`move` 另給原地補上的 `fill`、`fillHeight`，並帶走所有物件、樓板和細部範圍 |
+| `add`、`remove` | `add` 給 `type`、`at` 和 `kind`／`name`／`turn`／`guard`／`cover`。`remove` 給 `area`、`type?`。`type` 是 `prop`、`crate`、`enemy`、`spawn`、`extract`、`district` |
+| `platform`、`removePlatform` | `id`、`rects`、`level`、`thickness?`、`material?`、`style?`、`edges?` |
+| `part`、`removePart` | `district`、`name`，`part` 另給 `area` |
+
 ## 地圖與高低差
 
 - 地圖 240×184 格（每格 1 公尺，240 × 184 公尺），牆厚 1 公尺，十個區域：北門市集、舊兵營、城堡山丘、中城街區、西郊田園、修道院廢墟、下沉採石場、河岸貨場、東岸關卡、東岸碼頭
@@ -54,7 +86,7 @@
 ## 開發入口
 
 - 地圖清單在 `src/data/maps/index.js`，定義名稱、戰局時間、敵人與傭兵數量、地圖外側樣式與是否只供試玩。
-- `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 以 `0`～`9`、`A`～`K` 表示 0～20 層。`^`、`v`、`<`、`>` 是分別往北、南、西、東上升的直梯，`/` 是自動內插的斜坡。`objects.js` 記錄區域、出生點、撤離點、物件與箱子，樓板與樓層連接在 `surfaces.js`。
+- `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 以 `0`～`9`、`A`～`K` 表示 0～20 層。`^`、`v`、`<`、`>` 是分別往北、南、西、東上升的直梯，`/` 是自動內插的斜坡。`objects.js` 記錄區域、出生點、撤離點、物件與箱子。區域可用選填的 `parts: [{ name, rect: [x, y, 寬, 深] }]` 標出房間等細部範圍，只供編輯與查詢，遊戲不讀取。編輯器改地圖尺寸時範圍會跟著移動，拖曳地名不影響範圍。樓板與樓層連接在 `surfaces.js`。
 - `src/data/terrain.js` 解析地圖字元、高度和通行規則。`footprints.js` 管理道具或箱子佔地，`map.js` 組裝資料給遊戲與預覽使用。`src/editor/` 和 `tools/mapEditorServer.js` 負責編輯與存檔。
 - `src/game/world.js` 處理格子碰撞、高度、彈道、視線、遮擋和 A* 尋路。外觀在 `mapArt.js` 和 `coverArt.js`。要調整視線或陰影時查 [視野與顯示系統](vision.md)。
 - `CELL` 是 1 公尺，`LEVEL_H` 是 0.75 公尺。北方為 `-z`，朝向用 `yaw = atan2(dx, dz)`。兩層以上的高低差透過 `world.bigGap()` 處理。

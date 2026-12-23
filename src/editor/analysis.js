@@ -84,6 +84,11 @@ export function analyze() {
   for (const e of O.EXTRACTS) onSolid(`撤離點「${e.name}」`, e.x, e.y);
   for (const [x, y] of O.ENEMY_SPAWNS) onSolid('敵人點', x, y);
 
+  for (const d of O.DISTRICTS) for (const p of d.parts || []) {
+    const [x, y, w, h] = p.rect || [];
+    if (!(x >= 0 && y >= 0 && w >= 1 && h >= 1 && x + w <= W && y + h <= H)) errors.push({ msg: `細部「${d.name}/${p.name}」的範圍不正確或超出地圖 (${d.x}, ${d.y})`, kind: 'object', level: 'error' });
+  }
+
   // 從所有出生點出發走得到的格子（上下左右）
   const reach = new Uint8Array(W * H);
   const queue = [];
