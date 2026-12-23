@@ -260,6 +260,56 @@ function roninKatana() {
   return sword;
 }
 
+/** 男爵的腥紅斧槍：黑鐵長管火槍，槍管下裝細長斧刃，刃尖伸過槍口。+z 為槍口，斧刃朝 -y。 */
+function baronHalberdGun() {
+  const black = material(0x2b2a2e, 0.8);
+  const iron = material(0x555a65, 0.48, 0.4);
+  const gold = material(0xc79b4c, 0.45, 0.38);
+  const blade = material(0x6a717d, 0.42, 0.38);
+  const edge = material(0xe2e6ec, 0.28, 0.45);
+  const crimson = material(0xff5a50, 0.4);
+  crimson.emissive.setHex(0xe01822);
+  crimson.emissiveIntensity = 0.9;
+  const g = new THREE.Group();
+  // 側面輪廓，點為 [前後, 高低]
+  const side = (points, width, bevel, mat, x = 0) => {
+    const part = plate(points, width, bevel, mat, 0, 0, 0);
+    part.geometry.translate(0, 0, -width / 2);
+    part.position.set(x, 0, 0);
+    part.rotation.y = -Math.PI / 2;
+    return part;
+  };
+  const tube = (r, from, to, mat, h = 0.062, segments = 8) => mesh(
+    new THREE.CylinderGeometry(r, r, to - from, segments).rotateX(Math.PI / 2), mat, 0, h, (from + to) / 2);
+  g.add(
+    side([[-0.4, 0.02], [-0.28, 0.048], [-0.08, 0.036], [0.1, 0.07], [0.62, 0.03], [0.66, -0.035],
+      [0.2, -0.066], [0, -0.066], [-0.16, -0.1], [-0.4, -0.165]], 0.1, 0.014, black),
+    slab(0.13, 0.215, 0.032, 0.006, gold, 0, -0.073, -0.408),
+    slab(0.128, 0.128, 0.27, 0.01, iron, 0, 0.056, 0.14),
+    slab(0.07, 0.13, 0.115, 0.008, iron, 0, -0.105, 0.17), // 彈匣座
+    tube(0.044, 0.2, 1.42, iron), tube(0.053, 1.38, 1.46, gold), tube(0.03, 1.458, 1.466, black),
+  );
+  for (const z of [0.36, 0.64, 0.86, 1.2]) g.add(tube(0.054, z - 0.02, z + 0.02, gold));
+  // 斧刃：細長不對稱，後端收成短鉤，前端沿著槍管伸過槍口成尖
+  g.add(
+    side([[0.8, 0.05], [0.93, 0.05], [0.97, -0.055], [1.2, -0.055], [1.23, 0.05], [1.33, 0.05], [1.4, -0.045], [1.6, -0.062],
+      [1.76, -0.1], [1.6, -0.165], [1.4, -0.215], [1.16, -0.238], [0.94, -0.222], [0.74, -0.165], [0.7, -0.125], [0.79, -0.095]], 0.026, 0.008, blade),
+    side([[1.86, -0.095], [1.66, -0.19], [1.42, -0.256], [1.16, -0.284], [0.91, -0.268], [0.69, -0.205], [0.63, -0.115],
+      [0.74, -0.158], [0.94, -0.212], [1.16, -0.228], [1.4, -0.205], [1.6, -0.155]], 0.011, 0.006, edge),
+  );
+  for (const s of [-1, 1]) {
+    g.add(slab(0.012, 0.075, 0.17, 0.004, gold, s * 0.074, 0.058, 0.14));
+    // 斧面的腥紅符文：菱形後方拖一道短紋，前方兩道刻線順著刃尖收窄
+    g.add(side([[1.02, -0.14], [1.09, -0.095], [1.16, -0.14], [1.09, -0.188]], 0.004, 0.002, crimson, s * 0.024),
+      side([[0.86, -0.137], [0.985, -0.152], [0.985, -0.13]], 0.004, 0.002, crimson, s * 0.024),
+      side([[1.195, -0.152], [1.195, -0.128], [1.42, -0.125], [1.42, -0.14]], 0.004, 0.002, crimson, s * 0.024),
+      side([[1.455, -0.138], [1.455, -0.122], [1.62, -0.113]], 0.004, 0.002, crimson, s * 0.024));
+    for (const z of [0.45, 0.54, 0.73]) g.add(slab(0.008, 0.02, 0.055, 0.002, crimson, s * 0.043, 0.062, z));
+  }
+  g.add(slab(0.014, 0.008, 0.98, 0.002, crimson, 0, 0.107, 0.86));
+  return g;
+}
+
 let sight, crank;
 /**
  * Boss 武器外觀：base 提供握法與基本動作。build 自製整把模型，deco 疊加外裝，mechanism 是活動零件。
@@ -275,6 +325,10 @@ export const BOSS_WEAPON_LOOKS = {
     base: 'heavyxbow', mechanism: () => (crank ??= leonCrank()).clone(),
     hold: { cycle: 'winch' },
     pose: (part, st, angle) => { part.rotation.x = angle; },
+  },
+  baron_halberd: {
+    base: 'musket', build: baronHalberdGun,
+    hold: { muzzle: [0, 0.062, 1.47] },
   },
   ronin_katana: {
     base: 'saber', build: roninKatana,

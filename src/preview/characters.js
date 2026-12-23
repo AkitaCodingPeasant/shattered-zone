@@ -13,6 +13,7 @@ import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
 import { poseWardenRun } from '../game/wardenModel.js';
+import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
@@ -282,6 +283,9 @@ function buildLayout() {
         place(makeActor({ boss: 'flameteam', weaponId }), x, z);
         layoutGroup.add(label(name, x, z + (weaponId === 'poleaxe' ? 1.87 : 1.33), 0.24, '#ebbcad'));
       }
+    } else if (ui.bossLineup === 'baron') {
+      cols = 1;
+      addBoss('baron', 0, 0, 2.05);
     } else {
       const lineup = [...Object.keys(BOSSES).filter((id) => id !== 'leon'), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
@@ -347,6 +351,15 @@ const smooth = (x) => x * x * (3 - 2 * x);
 function showsIronFist() {
   return ui.mode === 'boss' && ui.bossLineup === 'comparison';
 }
+const showsBaron = () => ui.mode === 'boss' && ui.bossLineup !== 'leon';
+
+// 換彈與翻滾鈕直接播放對應招式，攻擊鈕依選單播放單招或全部。
+function baronMotionFor([selected, clip]) {
+  const time = ui.fixedTime ?? actionTime;
+  if (ui.action === 'attack') return !selected || selected === 'baron' ? baronPreviewAt(time, selected ? clip : null) : null;
+  return ui.action === 'roll' || ui.action === 'reload' ? baronPreviewAt(time, ui.action) : null;
+}
+const BARON_POSES = new Set(['idle', 'walk', 'run', 'aim', 'attack', 'reload', 'roll']);
 
 const canPreviewParry = (a) => !a.old && (a.boss === 'ronin' || (!a.boss && a.weapon?.def.bladeParry));
 
@@ -487,6 +500,9 @@ function syncMeleeControls() {
       individual.push(...moves.map(({ name }, index) => new Option(`${BOSSES[id].name}・${name}`, `${id}:${index}`)));
     }
   }
+  if (ui.action === 'attack' && showsBaron()) {
+    individual.push(...Object.entries(BARON_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.baron.name}・${name}`, `baron:${id}`)));
+  }
   $('melee-actions').hidden = !individual.length;
   select.replaceChildren(new Option('完整播放', ''), ...individual);
   if (individual.some((option) => option.value === previous)) select.value = previous;
@@ -500,7 +516,7 @@ function showLayout() {
     const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
-  } else camNear(center, 9.5);
+  } else camNear(center, ui.bossLineup === 'baron' ? 6 : 9.5);
 }
 
 buttons($('modes'), MODES, 'mode', showLayout);
@@ -543,6 +559,16 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+// 單獨檢視巴斯蒂安時，讓他實際移動，鏡頭跟著走。
+const travelled = new THREE.Vector3();
+function followTravel(a, [side, forward], yaw) {
+  travelled.set(side * Math.cos(yaw) + forward * Math.sin(yaw), 0, forward * Math.cos(yaw) - side * Math.sin(yaw))
+    .add(a.base).sub(a.mesh.position);
+  a.mesh.position.add(travelled);
+  camera.position.add(travelled);
+  controls.target.add(travelled);
+}
+
 let last = performance.now(), time = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000) * ui.speed;
@@ -583,7 +609,7 @@ function frame(now) {
     const moveSpeed = st.moving * (st.running ? 4.4 : 3);
     const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
     // 翻滾：0.45 秒往前翻一圈
-    const rp = ui.action === 'roll' ? (t % 1.4) / 0.45 : 2;
+    const rp = ui.action === 'roll' && a.boss !== 'baron' ? (t % 1.4) / 0.45 : 2;
     const roll = rp < 1 ? rp * Math.PI * 2 : 0;
     if (a.old) {
       u.inner.rotation.set(roll, 0, 0);
@@ -598,6 +624,11 @@ function frame(now) {
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
       if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
+      if (a.boss === 'baron' && BARON_POSES.has(ui.action)) {
+        st.motion = baronMotionFor([selectedWeapon, selectedStep]);
+        poseBaron(a.mesh, st);
+        if (ui.bossLineup === 'baron') followTravel(a, st.motion?.travel ?? [0, 0], yaw);
+      }
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }

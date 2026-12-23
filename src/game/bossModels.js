@@ -4,6 +4,7 @@ import { makeChibi, setChibiWeapon } from './chibi.js';
 import { outfitWindpassBoss } from './windpassBossModels.js';
 import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
+import { outfitBaron } from './baronModel.js';
 import {
   brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, y,
 } from './bossGear.js';
@@ -15,6 +16,7 @@ export const BOSSES = {
   leon: { name: BOSS_NAMES.leon, weaponId: 'heavyxbow', weaponLook: 'leon_crossbow', color: '#f7a68d' },
   ronin: { name: BOSS_NAMES.ronin, weaponLook: 'ronin_katana', color: '#d6d9e3' },
   warden: { name: BOSS_NAMES.warden, weaponId: 'rune_gun', weaponLook: 'rune_gun', color: '#91e4fe' },
+  baron: { name: BOSS_NAMES.baron, weaponId: 'musket', weaponLook: 'baron_halberd', color: '#f08a80' },
 };
 
 const WINDPASS_APPEARANCES = {
@@ -122,6 +124,12 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     const char = makeChibi({ tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);
     outfitWarden(char);
+    return char;
+  }
+  if (id === 'baron') {
+    const char = makeChibi({ tunic: 0x363741, skin: 0, hair: 4, hairStyle: 'slickback' });
+    setChibiWeapon(char, weaponId);
+    outfitBaron(char);
     return char;
   }
   if (id === 'ronin') {
