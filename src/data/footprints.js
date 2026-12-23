@@ -31,6 +31,11 @@ export const FOOTPRINTS = {
   furnace: ['####', '####', '####', '####'],
   mold: ['ooo'],
   engraver: ['oo', 'oo'],
+  // 典獄長塔
+  pillar: ['##', '##'],
+  desk: ['oooo', 'oooo'],
+  throne: ['oo', 'oo'],
+  carpet: ['....', '....', '....'],
   tent: ['###', '###', '###'],
   banner: ['..', '..'],
   lamp: ['..', '..'],

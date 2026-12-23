@@ -25,6 +25,8 @@ const AREA = {
   steel: [96, 192, 32, 32], // 還沒刻印的空白刀身
   molten: [128, 192, 32, 32], // 鐵水（自發光）
   stain: [160, 192, 32, 32], // 地上的舊血跡
+  rug: [192, 192, 32, 32], // 深藍織毯與椅面
+  gold: [224, 192, 32, 32], // 金色滾邊
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
@@ -104,6 +106,8 @@ function propTexture() {
   fill('#a9b0b4', 96, 192, 32, 32);
   fill('#ef8a35', 128, 192, 32, 32);
   fill('#43302b', 160, 192, 32, 32);
+  fill('#2f3f5c', 192, 192, 32, 32);
+  fill('#b08a45', 224, 192, 32, 32);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -370,6 +374,50 @@ function engraverGeometry() {
   return merge(parts);
 }
 
+/** 石柱：方形柱基、八角柱身與柱頭 */
+function pillarGeometry() {
+  return merge([
+    ashlar([1.9, 0.4, 1.9], [0, 0, 0]),
+    mapTo(new THREE.CylinderGeometry(0.66, 0.74, 2.1, 8).rotateY(Math.PI / 8).translate(0, 1.45, 0), 'stone'),
+    ashlar([1.7, 0.3, 1.7], [0, 2.5, 0]),
+    box('gold', [1.56, 0.07, 1.56], [0, 2.46, 0]),
+  ]);
+}
+
+/** 大辦公桌：兩側抽屜櫃、厚桌面，攤著文書；座位在北側 */
+function deskGeometry() {
+  return merge([
+    ...[-1.35, 1.35].map((x) => box('beam', [0.95, 0.74, 1.4], [x, 0.37, 0])),
+    box('beam', [1.8, 0.6, 0.1], [0, 0.42, 0.62]),
+    box('planks', [3.8, 0.12, 1.7], [0, 0.8, 0]),
+    box('gold', [3.84, 0.04, 1.74], [0, 0.74, 0]),
+    box('rug', [1.7, 0.02, 0.9], [0, 0.87, -0.1]),
+    ...[[-0.4, -0.15], [0.25, 0.05], [1.3, 0.3]].map(([x, z]) => box('linen', [0.42, 0.03, 0.56], [x, 0.89, z])),
+    box('goods', [0.5, 0.36, 0.4], [-1.4, 1.04, 0.2]),
+  ]);
+}
+
+/** 高背座椅：面朝南，深藍椅面、金色滾邊 */
+function throneGeometry() {
+  return merge([
+    ashlar([1.7, 0.16, 1.7], [0, 0, 0]),
+    box('beam', [1.15, 0.42, 1.05], [0, 0.37, 0]),
+    box('rug', [0.9, 0.12, 0.9], [0, 0.63, 0.06]),
+    box('beam', [1.15, 1.75, 0.16], [0, 1.2, -0.48]),
+    box('rug', [0.85, 1.15, 0.05], [0, 1.3, -0.38]),
+    box('gold', [1.24, 0.1, 0.2], [0, 2.1, -0.48]),
+    ...[-0.52, 0.52].flatMap((x) => [box('beam', [0.14, 0.4, 0.95], [x, 0.76, 0]), box('gold', [0.18, 0.06, 1], [x, 0.98, 0])]),
+  ]);
+}
+
+/** 長地毯：4×3 公尺一段，兩側金邊，沿東西向接起來 */
+function carpetGeometry() {
+  return merge([
+    box('rug', [4, 0.024, 2.6], [0, 0.012, 0]),
+    ...[-1.12, 1.12].map((z) => box('gold', [4, 0.028, 0.12], [0, 0.014, z])),
+  ]);
+}
+
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
 function tentGeometry() {
   const W = 1.35, H = 1.95, D = 1.35;
@@ -399,6 +447,7 @@ const MODELS = {
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
+  pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry,
 };
 
 /** 由這個檔案負責畫的道具種類 */
