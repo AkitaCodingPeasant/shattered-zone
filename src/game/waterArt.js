@@ -11,7 +11,7 @@ const EDGE = 8;        // 距離圖往地圖外多算幾格
 const PATTERN_PX = 256;
 const PATTERN_CELLS = 9; // 水光圖樣一張有幾 × 幾個格胞
 
-const COLORS = { shallow: 0x6f9a8c, mid: 0x3c6a70, deep: 0x23505a, foam: 0xd9e4dc, glint: 0x9cc4c0 };
+const COLORS = { shallow: 0x557a70, mid: 0x2d5259, deep: 0x1a3d47, foam: 0xb4c0b9, glint: 0x7ba09e };
 
 /** 每個像素離最近的岸多遠（公尺），存成單色貼圖。isWater(x, y)：格子是不是水，可以問地圖外的格子 */
 function shoreTexture(map, isWater) {
@@ -141,7 +141,7 @@ export function makeWater(map, isWater) {
       diffuseColor.rgb = water;
     `).replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.26, 0.18); // 墊一點亮度，陰影裡的水才不會變成死藍
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(0.24, 0.21, 0.15); // 墊一點亮度，陰影裡的水才不會變成死藍
     `).replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       normal = normalize(normal + (viewMatrix * vec4((swellA - 0.5) * 0.30, 0.0, (swellB - 0.5) * 0.30, 0.0)).xyz);
