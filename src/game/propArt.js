@@ -1,20 +1,28 @@
-// 篷布馬車的外觀：木板車斗、帆布車篷、四個輻條輪。造型刻意簡單，跟其他道具一致。
-// 整台合併成一個幾何、共用一張貼圖，全地圖的馬車只用一個 InstancedMesh。
-// 佔地在 data/footprints.js（2×2 格），模型以範圍中心為原點，+z 是車尾。
+// 有貼圖的道具：篷布馬車、貨堆。造型刻意簡單，跟其他道具一致。
+// 每種道具合併成一個幾何、共用一張貼圖，全地圖同一種只用一個 InstancedMesh。
+// 佔地在 data/footprints.js（都是 2×2 格），模型以範圍中心為原點，馬車的 +z 是車尾。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const SIZE = 128;
+const SIZE = 256;
 // 貼圖分區（像素：x, y, 寬, 高）
 const AREA = {
   planks: [0, 0, 64, 64],  // 車斗：三片橫向木板
   beam: [64, 0, 32, 32],   // 深色木料：車架、車輪
   hole: [96, 0, 32, 32],   // 車篷開口
   cloth: [0, 64, 128, 64], // 車篷：左右＝車頭到車尾
+  crate: [128, 0, 64, 64], // 木箱一面：外框加三片木板
+  barrel: [192, 0, 64, 64], // 木桶側面：直木板加兩道鐵箍
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
-function wagonTexture() {
+let shared = null;
+/** 馬車與貨堆共用的貼圖材質 */
+function propMaterial() {
+  return (shared ||= new THREE.MeshStandardMaterial({ map: propTexture(), roughness: 0.92, flatShading: true }));
+}
+
+function propTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const c = canvas.getContext('2d');
@@ -27,6 +35,16 @@ function wagonTexture() {
   fill('#33281f', 96, 0, 32, 32);
   fill('#cbb992', 0, 64, 128, 64);
   for (let k = 0; k <= BAYS; k++) fill('#ab9670', 2 + (k * 124) / BAYS - 3, 64, 6, 64); // 篷架
+  ['#94785a', '#86694d', '#9c8061'].forEach((color, r) => {
+    fill(color, 128, r * 21.4, 64, 21.4);
+    fill('#5a3d28', 128, (r + 1) * 21.4 - 2, 64, 2);
+  });
+  for (const [x, y, w, h] of [[0, 0, 64, 9], [0, 55, 64, 9], [0, 0, 9, 64], [55, 0, 9, 64]]) fill('#654a36', 128 + x, y, w, h);
+  for (let k = 0; k < 8; k++) {
+    fill(k % 2 ? '#7d5538' : '#8a6041', 192 + k * 8, 0, 8, 64);
+    fill('#4c3324', 192 + k * 8, 0, 1, 64);
+  }
+  for (const y of [10, 46]) fill('#4d4c4c', 192, y, 64, 8);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -83,14 +101,37 @@ function wagonGeometry() {
   return merged;
 }
 
+/** 貨堆：兩個木箱疊放，旁邊一個小箱、一個矮箱、一個木桶 */
+function stackGeometry() {
+  const crate = (size, height, [x, y, z], yaw) =>
+    mapTo(new THREE.BoxGeometry(size, height, size).rotateY(yaw).translate(x, y + height / 2, z), 'crate');
+  const parts = [
+    crate(0.98, 0.72, [-0.42, 0, -0.4], 0),
+    crate(0.64, 0.5, [-0.46, 0.72, -0.42], 0.3),
+    crate(0.7, 0.54, [0.5, 0, 0.5], -0.12),
+    crate(0.72, 0.34, [-0.44, 0, 0.54], 0.1),
+  ];
+  // 木桶：上下收、中間鼓
+  const profile = [[0.29, 0], [0.36, 0.26], [0.36, 0.6], [0.29, 0.86]].map(([r, y]) => new THREE.Vector2(r, y));
+  parts.push(mapTo(new THREE.LatheGeometry(profile, 10).translate(0.54, 0, -0.44), 'barrel'));
+  parts.push(mapTo(new THREE.CircleGeometry(0.29, 10).rotateX(-Math.PI / 2).rotateY(Math.PI / 10).translate(0.54, 0.86, -0.44), 'planks'));
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+const MODELS = { wagon: wagonGeometry, stack: stackGeometry };
+
+/** 由這個檔案負責畫的道具種類 */
+export const TEXTURED_PROPS = new Set(Object.keys(MODELS));
+
 /** items：[{ x, y, z, yaw }]（公尺，y＝地面高度） */
-export function addWagons(scene, items) {
+export function addTexturedProps(scene, kind, items) {
   if (!items.length) return;
-  const material = new THREE.MeshStandardMaterial({ map: wagonTexture(), roughness: 0.92, flatShading: true });
-  const mesh = new THREE.InstancedMesh(wagonGeometry(), material, items.length);
+  const mesh = new THREE.InstancedMesh(MODELS[kind](), propMaterial(), items.length);
   const matrix = new THREE.Matrix4();
   items.forEach(({ x, y, z, yaw }, k) => mesh.setMatrixAt(k, matrix.makeRotationY(yaw).setPosition(x, y, z)));
-  mesh.name = 'wagons';
+  mesh.name = `prop-${kind}`;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh);
 }

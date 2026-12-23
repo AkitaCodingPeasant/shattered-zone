@@ -88,5 +88,5 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 - 地圖清單在 `src/data/maps/index.js`，定義名稱、戰局時間、敵人與傭兵數量、地圖外側樣式與是否只供試玩。
 - `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 以 `0`～`9`、`A`～`K` 表示 0～20 層。`^`、`v`、`<`、`>` 是分別往北、南、西、東上升的直梯，`/` 是自動內插的斜坡。`objects.js` 記錄區域、出生點、撤離點、物件與箱子。區域可用選填的 `parts: [{ name, rect: [x, y, 寬, 深] }]` 標出房間等細部範圍，只供編輯與查詢，遊戲不讀取。編輯器改地圖尺寸時範圍會跟著移動，拖曳地名不影響範圍。樓板與樓層連接在 `surfaces.js`。
 - `src/data/terrain.js` 解析地圖字元、高度和通行規則。`footprints.js` 管理道具或箱子佔地，`map.js` 組裝資料給遊戲與預覽使用。`src/editor/` 和 `tools/mapEditorServer.js` 負責編輯與存檔。
-- `src/game/world.js` 處理格子碰撞、高度、彈道、視線、遮擋和 A* 尋路。外觀在 `mapArt.js` 和 `coverArt.js`，馬車的模型與貼圖在 `wagonArt.js`。高山的岩層高度由 `src/data/wallGeometry.js` 的 `mountainSurface()` 計算，畫面、彈道和遮擋共用。要調整視線或陰影時查 [視野與顯示系統](vision.md)。
+- `src/game/world.js` 處理格子碰撞、高度、彈道、視線、遮擋和 A* 尋路。外觀在 `mapArt.js` 和 `coverArt.js`，馬車與貨堆的模型、貼圖在 `propArt.js`。高山的岩層高度由 `src/data/wallGeometry.js` 的 `mountainSurface()` 計算，畫面、彈道和遮擋共用。要調整視線或陰影時查 [視野與顯示系統](vision.md)。
 - `CELL` 是 1 公尺，`LEVEL_H` 是 0.75 公尺。北方為 `-z`，朝向用 `yaw = atan2(dx, dz)`。兩層以上的高低差透過 `world.bigGap()` 處理。

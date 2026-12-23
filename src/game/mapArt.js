@@ -3,7 +3,7 @@ import { CELL } from '../config.js';
 import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/terrain.js';
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { addCover, COVER_H } from './coverArt.js';
-import { addWagons } from './wagonArt.js';
+import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 
 const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
@@ -609,7 +609,7 @@ const POST = 'post';
 const LEAVES = 'leaves';
 const GLOW = 'glow';
 
-// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。馬車有自己的貼圖，在 wagonArt.js。
+// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。馬車、貨堆有貼圖，在 propArt.js。
 const MODELS = {
   tree: [
     [POST, 'wood', [0.29, 1.54, 0.29], [0, 0.77, 0]],
@@ -637,11 +637,6 @@ const MODELS = {
     [BOX, 'stoneLight', [1.15, 0.23, 1.13], [0, 0.38, 0]],
     [POST, 'stone', [0.61, 1.08, 0.61], [0, 1.02, 0]],
     [BOX, 'stoneLight', [0.77, 0.18, 0.77], [0, 1.63, 0]],
-  ],
-  stack: [
-    [BOX, 'wood', [1.6, 0.62, 1.52], [0, 0.31, 0]],
-    [BOX, 'plank', [0.83, 0.54, 0.81], [-0.27, 0.87, 0.21]],
-    [POST, 'dark', [0.57, 0.92, 0.57], [0.43, 0.8, -0.39]],
   ],
   banner: [
     [POST, 'dark', [0.105, 2.8, 0.105], [-0.66, 1.4, 0.72]],
@@ -674,11 +669,11 @@ function addScenery(scene, map) {
     parts.get(kind).push({ color, x, y, z, w, h, d, yaw, pitch, roll });
   };
 
-  const wagons = [];
+  const textured = new Map([...TEXTURED_PROPS].map((kind) => [kind, []]));
   for (const { kind, turn, cx, cz } of map.props) {
     const yaw = turn * Math.PI / 2, cos = Math.cos(yaw), sin = Math.sin(yaw);
     const ground = cellHeight(map, Math.floor(cx), Math.floor(cz));
-    if (kind === 'wagon') { wagons.push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
+    if (textured.has(kind)) { textured.get(kind).push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
     for (const [shape, color, [w, h, d], [dx, height, dz], pitch = 0, roll = 0] of MODELS[kind]) {
       let ink = PALETTE[color];
       if (kind === 'stall' && color === 'teal' && turn !== 0) ink = PALETTE.red;
@@ -687,7 +682,7 @@ function addScenery(scene, map) {
     }
   }
 
-  addWagons(scene, wagons);
+  for (const [kind, items] of textured) addTexturedProps(scene, kind, items);
 
   // 橋：臨水的邊加欄杆，每格一根柱子
   for (let y = 0; y < map.H; y++) {
