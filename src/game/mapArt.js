@@ -600,6 +600,8 @@ function addWalls(scene, map) {
     caps.setMatrixAt(n, matrix);
     caps.setColorAt(n, tint.offsetHSL(0, -0.025, 0.018));
   }
+  body.name = 'walls';
+  caps.name = 'wallCaps';
   body.castShadow = body.receiveShadow = caps.receiveShadow = true;
   scene.add(body, caps);
 }

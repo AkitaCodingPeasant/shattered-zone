@@ -45,6 +45,17 @@
 
 調整可視範圍時注意：`VIS_SPAN` 要大於「最遠的瞄準視野 × 2」（目前杭特的獵槍 90m），`HORIZON_MARCH` 要大於最遠視野的格數。
 
+## 擋住玩家的牆與山變半透明（`game/cutaway.js`）
+
+玩家身體被南側的牆、崖壁或山擋住時，`Cutaway` 在腳下平面開一個柔邊圓洞，洞裡的牆與山淡成半透明。這是純畫面效果，CPU 視線、子彈與敵人顯示都不變，所以不會提早看到牆後的敵人。
+
+1. `raid.updateCommon` 每幀呼叫 `cutaway.update()`。`hides()` 從身體幾個點往鏡頭檢查地形與牆，任一點被擋就淡入，否則淡出。
+2. 啟動時，附近的網格換成挖洞材質。`cutOpens` 沿鏡頭方向找表面後方的空間：後面是山體內部或牆腳的部分保留原樣，不會露出空洞。
+3. 主場景跳過洞裡的部分，深度會落在後面的地板上，視野陰影因此照地板計算。
+4. 被挖掉的部分用 `CUT_LAYER` 另外畫進 `ghostRT`，合成時依 `CUTAWAY.opacity` 疊回去，並用同一套規則算陰影。
+
+範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），密林、道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
+
 ## 角色裁切與描邊（`makeVisClip`）
 
 每個敵人有 `e.clip = makeVisClip(mesh, vision)`，把材質換成裁切版本。陰影深度材質也一起換，所以看不到的部分不會投影。

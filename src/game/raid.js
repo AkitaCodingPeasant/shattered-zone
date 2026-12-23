@@ -171,7 +171,7 @@ export class Raid {
     this.world = new World(map);
     this.paths = new PathQueue(this.world);
     this.riverTime = this.world.buildMeshes(scene);
-    this.vision = new Vision(renderer, this.world);
+    this.vision = new Vision(renderer, this.world, scene);
 
     // ---- 出生點與撤離點（離出生點最遠的幾個中隨機 2 個）----
     const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
@@ -491,6 +491,7 @@ export class Raid {
     this.updateVisibility(sight);
     this.updateCamera(dt, sight.push);
     this.vision.update(this.player.pos, dt, sight);
+    this.vision.cutaway.update(this.player.pos, dt, this.camera);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
   }
@@ -2246,6 +2247,7 @@ export class Raid {
         this.sun.shadow.needsUpdate = shadow;
         this.vision.render(this.scene, this.camera, outline);
       }
+      this.vision.cutaway.prewarm(this.scene, () => this.vision.render(this.scene, this.camera, false));
     } finally {
       for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
       r.setRenderTarget(null);

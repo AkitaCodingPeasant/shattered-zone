@@ -25,3 +25,12 @@ export const CAMERA = {
   lookAhead: 0.3,   // 往滑鼠方向偏移比例
   maxLookAhead: 6,
 };
+
+/** 擋住玩家的牆與山變半透明（game/cutaway.js） */
+export const CUTAWAY = {
+  inner: 3.2,     // 玩家周圍多少公尺內完全挖開
+  outer: 5.8,     // 到多少公尺外恢復原樣，中間是柔邊
+  opacity: 0.22,  // 牆與山殘留的不透明度
+  fadeIn: 0.18,   // 淡出成半透明要幾秒
+  fadeOut: 0.35,  // 恢復原樣要幾秒
+};

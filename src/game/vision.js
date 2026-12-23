@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { CELL } from '../config.js';
+import { CELL, CUTAWAY } from '../config.js';
 import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
+import { Cutaway, CUT_FADE, CUT_LAYER } from './cutaway.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -240,7 +241,7 @@ export function makeVisClip(root, vision) {
  * 3. 合成時用深度還原每個像素的世界座標，查可視圖，看不到的地方疊一層暗色
  */
 export class Vision {
-  constructor(renderer, world) {
+  constructor(renderer, world, scene) {
     this.renderer = renderer;
     this.world = world;
     this.mapW = world.W * CELL;
@@ -337,6 +338,12 @@ export class Vision {
       type: THREE.HalfFloatType,
       depthTexture: new THREE.DepthTexture(1, 1),
     });
+    // ---- 擋住玩家而被挖開的牆與山：只畫挖掉的部分，合成時淡淡疊回去 ----
+    this.cutaway = new Cutaway(scene, world, horizonUniforms);
+    this.ghostRT = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      depthTexture: new THREE.DepthTexture(1, 1),
+    });
     this.resize();
 
     // ---- 合成 ----
@@ -344,6 +351,10 @@ export class Vision {
       uniforms: {
         ...slabUniforms,
         ...horizonUniforms,
+        ...this.cutaway.uniforms,
+        tGhost: { value: this.ghostRT.texture },
+        tGhostDepth: { value: this.ghostRT.depthTexture },
+        ghostOn: { value: 0 },
         tColor: { value: this.sceneRT.texture },
         tDepth: { value: this.sceneRT.depthTexture },
         tVis: { value: this.visRT.texture },
@@ -364,14 +375,15 @@ export class Vision {
       `,
       defines: { OUTLINE_PX: '2.0', SIGHT_SLABS: slabs.length },
       fragmentShader: /* glsl */ `
-        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth;
+        uniform sampler2D tColor, tDepth, tVis, tEnemyDepth, tGhost, tGhostDepth;
         uniform mat4 projInv, viewInv;
         uniform vec2 visOrigin, screenTexel;
-        uniform float darkness, camNear, camFar, outlineOn;
+        uniform float darkness, camNear, camFar, outlineOn, ghostOn;
         uniform vec3 outlineColor;
         varying vec2 vUv;
         ${TERRAIN_HORIZON}
         ${PLATFORM_SIGHT}
+        ${CUT_FADE}
         float columnTopAt(vec2 xz) {
           vec2 cell = xz / ${CELL.toFixed(4)};
           vec2 uv = (floor(cell) + 0.5) * ${CELL.toFixed(4)} / mapSize;
@@ -428,31 +440,39 @@ export class Vision {
           if (e >= 1.0) return 0.0;
           return linearZ(e) > linearZ(texture2D(tDepth, uv).x) + 0.25 ? 1.0 : 0.0;
         }
+        vec3 worldAt(vec2 uv, float depth) {
+          vec4 v = projInv * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+          return (viewInv * (v / v.w)).xyz;
+        }
+        // 這個表面點看不看得到（1 = 看得到，0 = 在視野陰影裡）
+        float visibility(vec3 wp, vec3 normal, float depth) {
+          float vis = 0.0;
+          vec2 uv = (wp.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
+          // 5 點取樣讓邊緣柔和
+          vec2 o = vec2(${(VIS_BLUR / VIS_SPAN).toFixed(6)});
+          if (uv == clamp(uv, 0.0, 1.0)) vis = texture2D(tVis, uv).r * 0.4
+              + texture2D(tVis, uv + vec2(o.x, 0.0)).r * 0.15
+              + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
+              + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
+              + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
+          // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
+          vec3 samplePoint = surfaceSightPoint(wp, normal);
+          if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) {
+            // 敵人的模型已用腳下高度裁切，場景遮罩不再沿角色高度重新分配陰影。
+            float enemy = outlineOn > 0.5 ? texture2D(tEnemyDepth, vUv).x : 1.0;
+            if (enemy >= 1.0 || abs(linearZ(enemy) - linearZ(depth)) > 0.02) vis = 0.0;
+          }
+          return vis;
+        }
         void main() {
           vec4 col = texture2D(tColor, vUv);
           float depth = texture2D(tDepth, vUv).x;
-          vec4 v = projInv * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-          vec3 wp = (viewInv * (v / v.w)).xyz;
+          vec3 wp = worldAt(vUv, depth);
           vec3 normal = cross(dFdx(wp), dFdy(wp));
-          float vis = 1.0;
-          if (depth < 1.0) {
-            vec2 uv = (wp.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
-            // 5 點取樣讓邊緣柔和
-            vec2 o = vec2(${(VIS_BLUR / VIS_SPAN).toFixed(6)});
-            if (uv != clamp(uv, 0.0, 1.0)) vis = 0.0;
-            else vis = texture2D(tVis, uv).r * 0.4
-                + texture2D(tVis, uv + vec2(o.x, 0.0)).r * 0.15
-                + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
-                + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
-                + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
-            // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
-            vec3 samplePoint = surfaceSightPoint(wp, normal);
-            if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) {
-              // 敵人的模型已用腳下高度裁切，場景遮罩不再沿角色高度重新分配陰影。
-              float enemy = outlineOn > 0.5 ? texture2D(tEnemyDepth, vUv).x : 1.0;
-              if (enemy >= 1.0 || abs(linearZ(enemy) - linearZ(depth)) > 0.02) vis = 0.0;
-            }
-          }
+          float ghostDepth = ghostOn > 0.5 ? texture2D(tGhostDepth, vUv).x : 1.0;
+          vec3 ghostPoint = worldAt(vUv, ghostDepth);
+          vec3 ghostNormal = cross(dFdx(ghostPoint), dFdy(ghostPoint));
+          float vis = depth < 1.0 ? visibility(wp, normal, depth) : 1.0;
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           // 被擋住部分的外輪廓：本身被擋住、而且旁邊有不是「被擋住」的像素
           if (outlineOn > 0.5 && hidden(vUv) > 0.5) {
@@ -467,6 +487,10 @@ export class Vision {
             edge += 1.0 - hidden(vUv + vec2(o.x, -o.y));
             edge += 1.0 - hidden(vUv + vec2(-o.x, o.y));
             if (edge > 0.0) col.rgb = mix(col.rgb, outlineColor, 0.95);
+          }
+          if (ghostDepth < 1.0 && ghostDepth < depth) {
+            vec3 ghost = texture2D(tGhost, vUv).rgb * mix(1.0 - darkness, 1.0, visibility(ghostPoint, ghostNormal, ghostDepth));
+            col.rgb = mix(col.rgb, ghost, mix(1.0, ${CUTAWAY.opacity.toFixed(3)}, cutFade(ghostPoint)));
           }
           gl_FragColor = col;
           #include <tonemapping_fragment>
@@ -517,6 +541,7 @@ ${PLATFORM_SIGHT}
     const w = Math.max(1, Math.floor(innerWidth * pr)), h = Math.max(1, Math.floor(innerHeight * pr));
     this.sceneRT.setSize(w, h);
     this.outlineRT.setSize(w, h);
+    this.ghostRT.setSize(w, h);
   }
 
   /**
@@ -733,9 +758,26 @@ ${PLATFORM_SIGHT}
       r.render(this.visScene, this.visCam);
       this.maskDirty = false;
     }
+    const cut = this.cutaway;
+    cut.uniforms.cutEye.value.copy(camera.position);
     r.setRenderTarget(this.sceneRT);
     r.render(scene, camera);
     const u = this.quadMat.uniforms;
+    u.ghostOn.value = cut.active ? 1 : 0;
+    if (cut.active) {
+      const bg = scene.background, mask = camera.layers.mask, auto = scene.matrixWorldAutoUpdate;
+      scene.background = null;
+      scene.matrixWorldAutoUpdate = false; // 主場景剛更新過
+      camera.layers.set(CUT_LAYER);
+      cut.pass.value = 1;
+      r.setRenderTarget(this.ghostRT);
+      r.clear();
+      r.render(scene, camera);
+      cut.pass.value = 0;
+      scene.background = bg;
+      scene.matrixWorldAutoUpdate = auto;
+      camera.layers.mask = mask;
+    }
     if (outline) {
       // 只畫敵人：關掉背景，將受視野裁切後的深度寫進 outlineRT。
       const bg = scene.background, mat = scene.overrideMaterial, mask = camera.layers.mask;
@@ -768,6 +810,9 @@ ${PLATFORM_SIGHT}
     this.sceneRT.depthTexture.dispose();
     this.outlineRT.dispose();
     this.outlineRT.depthTexture.dispose();
+    this.ghostRT.dispose();
+    this.ghostRT.depthTexture.dispose();
+    this.cutaway.dispose();
     this.quadMat.dispose();
     this.quad.geometry.dispose();
     this.fan.geometry.dispose();
