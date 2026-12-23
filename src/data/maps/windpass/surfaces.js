@@ -2,7 +2,6 @@
 export const PLATFORMS = [
   {"id":"wind-bridge","rects":[[174,152,30,5]],"level":8,"thickness":0.35,"material":"timber","style":"suspension"},
   {"id":"north-bridge","rects":[[180,119,20,5]],"level":8,"thickness":0.35,"material":"timber","style":"suspension"},
-  {"id":"outpost-roof","rects":[[135,140,14,24]],"level":4,"thickness":0.3,"style":"roof"},
   {"id":"bridge-1","rects":[[70,165,18,5]],"level":8,"thickness":0.35,"style":"suspension","material":"timber"},
   {"id":"bridge-2","rects":[[98,176,14,5]],"level":8,"thickness":0.35,"style":"suspension","material":"timber"},
   {"id":"platform-1","rects":[[88,170,10,6]],"level":11,"thickness":0.35,"style":"roof"},
