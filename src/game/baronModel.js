@@ -155,7 +155,7 @@ function headgear() {
   g.add(belt);
   for (const s of sides) {
     g.add(stud(0.026, brass, s * 0.236, -0.105, 0.228));
-    const brow = slab(0.115, 0.027, 0.035, 0.007, greyHair, s * 0.105, 0.086, 0.276);
+    const brow = slab(0.105, 0.022, 0.024, 0.007, greyHair, s * 0.105, 0.084, 0.267);
     brow.rotation.set(-0.2, s * 0.32, s * 0.2);
     g.add(brow);
   }
