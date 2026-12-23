@@ -240,10 +240,69 @@ function buildGround(scene, map) {
   scene.add(floor);
 }
 
+const NATURAL_FLOORS = new Set([TERRAIN.earth, TERRAIN.garden, TERRAIN.rock, TERRAIN.sand, TERRAIN.ruin, TERRAIN.water]);
+const ROCK_COLOR = 0xa1988c;
+const ROCK_TILE = [8, 4.5]; // 岩壁貼圖一張涵蓋幾公尺（寬、高）
+const rockUV = (along, h) => [along / ROCK_TILE[0], h / ROCK_TILE[1]];
+
+/** 背光的岩面補一點底光，岩層才不會糊成一片黑 */
+const rockGlow = (tex) => ({ emissive: 0x2b2926, emissiveMap: tex });
+
+/** 岩壁：高低起伏的岩層、斜裂縫和碎稜面，左右上下都能接續 */
+function cliffTexture() {
+  const W = 512, H = 288, canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  let seed = 23;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grey = (v, a = 1) => `rgba(${v},${Math.round(v * 0.975)},${Math.round(v * 0.94)},${a})`;
+  // 超出邊緣的部分在對側再畫一次
+  const wrapped = (draw) => { for (const x of [-W, 0, W]) for (const y of [-H, 0, H]) { c.save(); c.translate(x, y); draw(); c.restore(); } };
+  const shape = (points, fill) => { c.fillStyle = fill; c.beginPath(); points.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+  c.fillStyle = grey(190); c.fillRect(0, 0, W, H);
+  // 岩層：厚薄不一，邊界是不規則的折線
+  const bands = [0, 40, 66, 112, 142, 190, 218, 256];
+  const lines = bands.map((y) => {
+    const points = [];
+    for (let x = 0; x < W; x += 14 + random() * 34) points.push([x, y + (random() - 0.5) * 17]);
+    return [...points, [W, points[0][1]]];
+  });
+  const values = bands.map(() => 172 + random() * 48);
+  lines.forEach((line, k) => {
+    const next = k + 1 < lines.length ? lines[k + 1] : lines[0].map(([x, y]) => [x, y + H]);
+    wrapped(() => shape([...line, ...[...next].reverse()], grey(Math.round(values[k]))));
+  });
+  // 碎稜面：不規則四邊形，明暗交錯
+  for (let k = 0; k < 150; k++) {
+    const x = random() * W, y = random() * H, w = 12 + random() * 42, h = 8 + random() * 24, lean = (random() - 0.5) * 18;
+    const fill = random() < 0.5 ? grey(70, 0.07 + random() * 0.13) : grey(250, 0.07 + random() * 0.15);
+    const points = [[x + lean, y], [x + w * (0.7 + random() * 0.3) + lean, y + random() * h * 0.4], [x + w, y + h], [x + w * random() * 0.35, y + h * (0.65 + random() * 0.3)]];
+    wrapped(() => shape(points, fill));
+  }
+  // 層與層之間：下緣陰影、上緣受光
+  lines.forEach((line) => wrapped(() => {
+    for (const [dy, width, color] of [[2, 4, grey(50, 0.3)], [-2, 2, grey(255, 0.2)]]) {
+      c.strokeStyle = color; c.lineWidth = width; c.beginPath();
+      line.forEach(([x, y], k) => (k ? c.lineTo(x, y + dy) : c.moveTo(x, y + dy)));
+      c.stroke();
+    }
+  }));
+  // 斜裂縫
+  for (let k = 0; k < 20; k++) {
+    let x = random() * W, y = random() * H;
+    const points = [[x, y]], lean = (random() - 0.5) * 12;
+    for (let j = 0, n = 2 + Math.floor(random() * 3); j < n; j++) points.push([x += lean + (random() - 0.5) * 12, y += 9 + random() * 15]);
+    wrapped(() => { c.strokeStyle = grey(40, 0.42); c.lineWidth = 1.5; c.beginPath(); points.forEach(([a, b], j) => (j ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); });
+  }
+  return canvasTexture(canvas, 8);
+}
+
 /** 崖壁：每格的四個邊，沿邊取樣，比鄰格高的部分補上垂直面 */
 function buildCliffs(scene, map) {
   const { W, H } = map;
-  const positions = [], normals = [], uvs = [], colors = [], indices = [];
+  // 天然地面的崖面用岩石紋理，街道、磚地等人工地面用磚牆
+  const buffers = () => ({ positions: [], normals: [], uvs: [], colors: [], indices: [] });
+  const built = buffers(), natural = buffers();
   const tint = new THREE.Color();
   // 邊：[鄰格偏移, 本格邊上位置 s → (u, v), 鄰格對應位置, 法線]
   const EDGES = [
@@ -256,10 +315,11 @@ function buildCliffs(scene, map) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (isWater(map, i) || isMountain(map, i)) continue;
-      const tile = map.floor[i];
+      const tile = map.floor[i], rocky = NATURAL_FLOORS.has(tile);
+      const { positions, normals, uvs, colors, indices } = rocky ? natural : built;
       const hex = tile === TERRAIN.dock || tile === TERRAIN.timber ? 0x7b5d45
-        : tile === TERRAIN.rock || tile === TERRAIN.earth ? 0x8a7a66
-          : tile === TERRAIN.garden ? 0x7d7563 : 0x9a948c;
+        : tile === TERRAIN.rock || tile === TERRAIN.earth ? ROCK_COLOR
+          : tile === TERRAIN.garden ? 0x8e887c : 0x9a948c;
       for (const [dx, dy, mineAt, otherAt, nrm] of EDGES) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
@@ -288,7 +348,7 @@ function buildCliffs(scene, map) {
           for (const [u, v, h, w] of [[ua, va, ta, s0], [ub, vb, tb, s1], [ua, va, ba, s0], [ub, vb, bb, s1]]) {
             positions.push((x + u) * CELL, h, (y + v) * CELL);
             normals.push(...nrm);
-            uvs.push((w * CELL + along) / 3, h / 1.5);
+            uvs.push(...(rocky ? rockUV(w * CELL + along, h) : [(w * CELL + along) / 3, h / 1.5]));
             tint.setHex(hex).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.06);
             colors.push(tint.r, tint.g, tint.b);
           }
@@ -297,20 +357,19 @@ function buildCliffs(scene, map) {
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  const tex = masonryTexture();
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    map: tex, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide,
-  }));
-  mesh.name = 'cliffs';
-  mesh.castShadow = mesh.receiveShadow = true;
-  scene.add(mesh);
+  for (const [name, g, tex] of [['cliffs', built, masonryTexture()], ['rockCliffs', natural, cliffTexture()]]) {
+    if (!g.indices.length) continue;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const geometry = new THREE.BufferGeometry();
+    for (const [key, list, size] of [['position', g.positions, 3], ['normal', g.normals, 3], ['uv', g.uvs, 2], ['color', g.colors, 3]]) geometry.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
+    geometry.setIndex(g.indices);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      map: tex, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, ...(name === 'rockCliffs' && rockGlow(tex)),
+    }));
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
 }
 
 function addRiver(scene, map) {
@@ -422,7 +481,7 @@ function rockTexture() {
   }
   return canvasTexture(canvas);
 }
-/** 高山：階梯狀岩層，岩壁和一般斷崖同一種材質，高處積雪；地圖外也延伸出去 */
+/** 高山：階梯狀岩層，岩壁和天然斷崖同一種材質，高處積雪；地圖外也延伸出去 */
 function addMountains(scene, map) {
   const { W, H } = map, surface = mountainSurface(map);
   const side = { positions: [], normals: [], uvs: [], colors: [], indices: [] }, top = { positions: [], normals: [], uvs: [], colors: [], indices: [] };
@@ -431,7 +490,7 @@ function addMountains(scene, map) {
     points.forEach((p, k) => { g.positions.push(...p); g.normals.push(...normal); g.uvs.push(...uvOf(p)); const c = colorOf(k); g.colors.push(c.r, c.g, c.b); });
     g.indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
   };
-  const wall = new THREE.Color(0x8a7a66), wallHigh = new THREE.Color(0xa39c92), rock = new THREE.Color(0x857b6e), high = new THREE.Color(0xa8a298), snow = new THREE.Color(0xf2f1ec);
+  const wall = new THREE.Color(ROCK_COLOR), wallHigh = new THREE.Color(0xb3ada4), rock = new THREE.Color(0x857b6e), high = new THREE.Color(0xa8a298), snow = new THREE.Color(0xf2f1ec);
   const tone = new THREE.Color(), shade = new THREE.Color();
   // [鄰格偏移, 邊的兩端, 法線]
   const EDGES = [[0, -1, 1, 0, 0, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0]];
@@ -453,17 +512,17 @@ function addMountains(scene, map) {
       if (Number.isNaN(low)) low = (nx >= 0 && ny >= 0 && nx < W && ny < H ? map.level[ny * W + nx] * LEVEL_H : 0) - RIVER_DEPTH;
       if (h - low < 0.02) continue;
       quad(side, [[ua, va, h], [ub, vb, h], [ua, va, low], [ub, vb, low]].map(([u, v, e]) => [(x + u) * CELL, e, (y + v) * CELL]),
-        [dx, 0, dy], (p) => [(p[0] + p[2]) / 3, p[1] / 1.5], () => tone);
+        [dx, 0, dy], (p) => rockUV(p[0] + p[2], p[1]), () => tone);
     }
   });
   if (!top.indices.length) return;
-  const masonry = masonryTexture(), stone = rockTexture();
-  for (const [name, g, tex] of [['mountains', side, masonry], ['mountainTops', top, stone]]) {
+  const cliff = cliffTexture(), stone = rockTexture();
+  for (const [name, g, tex] of [['mountains', side, cliff], ['mountainTops', top, stone]]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const geometry = new THREE.BufferGeometry();
     for (const [key, list, size] of [['position', g.positions, 3], ['normal', g.normals, 3], ['uv', g.uvs, 2], ['color', g.colors, 3]]) geometry.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
     geometry.setIndex(g.indices);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.96 }));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.96, ...(name === 'mountains' && rockGlow(tex)) }));
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
@@ -752,7 +811,7 @@ export function buildMapArt(scene, map) {
   addScenery(all, map);
   for (const obj of [...all.children]) {
     if (obj.isInstancedMesh && obj.count > 64) scene.add(chunkInstanced(obj));
-    else if (obj.isMesh && ['ground', 'cliffs', 'mountains', 'mountainTops'].includes(obj.name)) scene.add(chunkMesh(obj));
+    else if (obj.isMesh && ['ground', 'cliffs', 'rockCliffs', 'mountains', 'mountainTops'].includes(obj.name)) scene.add(chunkMesh(obj));
     else scene.add(obj);
   }
   return riverTime;
