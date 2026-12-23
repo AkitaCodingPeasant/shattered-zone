@@ -10,6 +10,8 @@ import { muzzleOf } from './models.js';
 const HUM_GAP = 0.1;      // 蓄力音效每隔多久升高一次
 const VELOCITY_LAG = 0.1; // 估計目標速度的平滑時間
 const CORNER_GAP = 0.1;   // 壓制走位時多久重新找一次轉角
+const PRESS_STOP = 1.2;   // 壓制時離壓制點這麼近就不再前進
+const PRESS_TURNS = [0, 1, -1, 2, -2].map((n) => n * Math.PI / 4); // 壓制時依序嘗試的前進方向
 const STRAFE_LOOK = 0.6;  // 走位前先看前方這麼遠能不能走
 const CORNER_STEP = 0.01; // 找轉角時每次偏多少弧度
 
@@ -138,28 +140,39 @@ export class Warden extends Enemy {
     }
   }
 
-  /** 邊射邊走位：左右橫移，離得遠就斜著靠近。會撞牆或射不到目標時換邊。
-   *  壓制時只橫移，並維持射得到目標消失的位置。 */
-  strafe(dt, exposed) {
-    const F = WARDEN_FIRE, { world } = this.raid, t = exposed ? this.target.pos : this.lastKnown;
+  /** 往 yaw 方向走一步。會撞牆，或走過去就射不到 target 時不走，回傳 false。 */
+  stepWhileFiring(dt, yaw, target) {
+    const { world } = this.raid, step = WARDEN_FIRE.move * dt;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const x = this.pos.x + dx * STRAFE_LOOK, z = this.pos.z + dz * STRAFE_LOOK;
+    if (!world.clearPath(this.pos, _step.set(x, this.pos.y, z), this.radius) || world.coverBetween(x, z, target.x, target.z)) return false;
+    world.move(this.pos, dx * step, dz * step, this.radius);
+    return true;
+  }
+
+  /** 看得到目標時邊射邊走位：左右橫移，離得遠就斜著靠近，走不過去就換邊。 */
+  strafe(dt) {
+    const F = WARDEN_FIRE, t = this.target.pos;
     if ((this.strafeT -= dt) <= 0) {
       this.strafeT = rand(...F.strafe);
       this.strafeDir = this.strafeDir ? -this.strafeDir : Math.random() < 0.5 ? -1 : 1;
     }
-    const toTarget = this.yawTo(t), far = exposed && this.pos.distanceTo(t) > F.keep;
+    const toTarget = this.yawTo(t), turn = this.pos.distanceTo(t) > F.keep ? Math.PI / 4 : Math.PI / 2;
     for (let tries = 0; tries < 2; tries++) {
-      const a = toTarget + this.strafeDir * (far ? Math.PI / 4 : Math.PI / 2);
-      const dx = Math.sin(a), dz = Math.cos(a);
-      const x = this.pos.x + dx * STRAFE_LOOK, z = this.pos.z + dz * STRAFE_LOOK;
-      if (world.clearPath(this.pos, _step.set(x, this.pos.y, z), this.radius) && !world.coverBetween(x, z, t.x, t.z)) {
-        world.move(this.pos, dx * F.move * dt, dz * F.move * dt, this.radius);
-        // 站的位置變了，射得進去的角度也跟著變
-        if ((this.cornerT -= dt) <= 0) { this.cornerT = CORNER_GAP; this.corner = null; }
-        return;
-      }
+      if (this.stepWhileFiring(dt, toTarget + this.strafeDir * turn, t)) return;
       this.strafeDir *= -1;
       this.strafeT = rand(...F.strafe);
     }
+  }
+
+  /** 壓制時邊射邊往目標消失的地方追，每一步都要維持射得到壓制點，直走不行就斜走或橫移。 */
+  pressCorner(dt) {
+    const point = this.corner ??= this.findCorner();
+    if (this.pos.distanceTo(point) <= PRESS_STOP) return;
+    const ahead = this.yawTo(point);
+    if (!PRESS_TURNS.some((turn) => this.stepWhileFiring(dt, ahead + turn, point))) return;
+    // 站的位置變了，射得進去的角度也跟著變
+    if ((this.cornerT -= dt) <= 0) { this.cornerT = CORNER_GAP; this.corner = null; }
   }
 
   shoot(dt, exposed) {
@@ -175,7 +188,7 @@ export class Warden extends Enemy {
     const aim = this.aimPoint(exposed);
     const k = clamp(a.seenT / F.ramp, 0, 1);
     this.face(this.yawTo(aim), dt, F.turn[0] + (F.turn[1] - F.turn[0]) * k);
-    this.strafe(dt, exposed);
+    if (exposed) this.strafe(dt); else this.pressCorner(dt);
     a.shotT -= dt;
     if (a.shotT > 0) return;
     a.shotT += 1 / F.rate;
