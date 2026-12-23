@@ -300,7 +300,7 @@ function drawBossSites(z, dot) {
     dot(s.x, s.y, '#c77dff', 6);
     ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.fillStyle = '#e0b8ff';
-    const text = `${BOSS_NAMES[s.boss] ?? s.boss}　${s.simulationOnly ? '模擬' : `${s.chance}%`}`;
+    const text = s.boss ? `${BOSS_NAMES[s.boss] ?? s.boss}　${s.simulationOnly ? '模擬' : `${s.chance}%`}` : '未選 Boss';
     ctx.strokeText(text, px(s.x + 0.5), py(s.y) - 6); ctx.fillText(text, px(s.x + 0.5), py(s.y) - 6);
   }
 }

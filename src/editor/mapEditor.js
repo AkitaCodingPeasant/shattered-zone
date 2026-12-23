@@ -485,7 +485,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (S.mode === 'objects') {
       const hit = hitTest(fx, fy);
       if (hit) {
-        const id = hit.k === 'PROPS' ? hit.o[0] : hit.k === 'CRATES' ? hit.o[2] : hit.k === 'ENEMY_SPAWNS' ? (hit.o[2] ? 'guard' : 'enemy') : hit.k === 'BOSS_SPAWNS' ? `boss:${hit.o.boss}`
+        const id = hit.k === 'PROPS' ? hit.o[0] : hit.k === 'CRATES' ? hit.o[2] : hit.k === 'ENEMY_SPAWNS' ? (hit.o[2] ? 'guard' : 'enemy') : hit.k === 'BOSS_SPAWNS' ? 'boss'
           : { PLAYER_SPAWNS: 'spawn', EXTRACTS: 'extract', DISTRICTS: 'district' }[hit.k];
         S.brush.objects = id; buildPalette();
       }

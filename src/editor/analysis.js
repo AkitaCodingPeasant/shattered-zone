@@ -86,13 +86,14 @@ export function analyze() {
   for (const [x, y] of O.PLAYER_SPAWNS) onSolid('出生點', x, y);
   for (const e of O.EXTRACTS) onSolid(`撤離點「${e.name}」`, e.x, e.y);
   for (const [x, y] of O.ENEMY_SPAWNS) onSolid('敵人點', x, y);
-  const siteName = (s) => `Boss 點「${BOSS_NAMES[s.boss] ?? s.boss}・${s.name}」`;
+  const siteName = (s) => `Boss 點「${s.boss ? `${BOSS_NAMES[s.boss] ?? s.boss}・` : ''}${s.name}」`;
   const siteError = (s, msg, level = 'error') => errors.push({ msg: `${siteName(s)}${msg} (${s.x}, ${s.y})`, kind: 'object', level });
   for (const s of O.BOSS_SPAWNS) {
     onSolid(siteName(s), s.x, s.y);
     for (const { label, x, y } of siteCells(s)) onSolid(`${siteName(s)}的${label}`, x, y);
-    if (!PLACEABLE_BOSSES.includes(s.boss)) siteError(s, '的 Boss 代號不正確');
-    if (!s.simulationOnly) {
+    if (!s.boss) siteError(s, '還沒選擇是哪位 Boss，不會出現');
+    else if (!PLACEABLE_BOSSES.includes(s.boss)) siteError(s, '的 Boss 代號不正確');
+    if (s.boss && !s.simulationOnly) {
       if (!(s.chance >= 0 && s.chance <= 100)) siteError(s, '的生成機率要在 0～100% 之間');
       else if (!s.chance) siteError(s, '的生成機率是 0%，不會出現', 'warn');
     }

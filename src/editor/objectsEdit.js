@@ -23,10 +23,8 @@ export const OBJECT_TYPES = [
   ...CRATE_KINDS.map((kind) => ({ id: kind, k: 'CRATES', name: OBJECT_NAMES[kind] || kind, color: '#d8463c', make: (x, y) => [x, y, kind] })),
   { id: 'enemy', k: 'ENEMY_SPAWNS', name: '敵人點', color: '#ff7a6a', make: (x, y) => [x, y] },
   { id: 'guard', k: 'ENEMY_SPAWNS', name: '衛兵隊長點', color: '#ff2a2a', make: (x, y) => [x, y, 'guard'] },
-  ...PLACEABLE_BOSSES.map((boss) => ({
-    id: `boss:${boss}`, k: 'BOSS_SPAWNS', name: `Boss：${BOSS_NAMES[boss]}`, color: '#c77dff',
-    make: (x, y) => ({ boss, name: nearestDistrict(x, y), x, y, chance: chanceLeft(boss) }),
-  })),
+  // 放下後才在側欄選是哪位 Boss，選好時填入他剩餘的機率
+  { id: 'boss', k: 'BOSS_SPAWNS', name: 'Boss', color: '#c77dff', make: (x, y) => ({ boss: '', name: nearestDistrict(x, y), x, y, chance: 0 }) },
   { id: 'spawn', k: 'PLAYER_SPAWNS', name: '玩家出生點', color: '#5fb0ff', make: (x, y) => [x, y] },
   { id: 'extract', k: 'EXTRACTS', name: '撤離點', color: '#5dff8a', make: (x, y) => ({ x, y, name: `撤離點 ${S.O.EXTRACTS.length + 1}` }) },
   { id: 'district', k: 'DISTRICTS', name: '分區名稱', color: '#ebdfca', make: (x, y) => ({ name: '新分區', x, y }) },
@@ -221,10 +219,10 @@ export function renderProps() {
       for (const { label } of siteCells(o)) extras[label] = (extras[label] || 0) + 1;
       if (o.garrison) extras['駐地範圍'] = 1;
       const extraText = Object.entries(extras).map(([label, n]) => `${label} ${n}`).join('、');
-      html += `<label>Boss <select data-f="boss">${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${b === o.boss ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
+      html += `<label>Boss <select data-f="boss">${o.boss ? '' : '<option value="" selected>請選擇 Boss</option>'}${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${b === o.boss ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
         <label>地點名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
         <label><input type="checkbox" data-f="simulationOnly" ${o.simulationOnly ? 'checked' : ''}> 只在 Boss 模擬出現</label>
-        ${o.simulationOnly ? '' : `<label>生成機率（%） <input type="number" data-f="chance" min="0" max="100" step="1" value="${o.chance}"></label>
+        ${o.simulationOnly || !o.boss ? '' : `<label>生成機率（%） <input type="number" data-f="chance" min="0" max="100" step="1" value="${o.chance}"></label>
         <div class="help" ${total > 100 ? 'style="color:#ff7a6a"' : ''}>${BOSS_NAMES[o.boss]}在這張地圖合計 ${total}%，${total > 100 ? '超過 100%，請調低' : `不出現 ${100 - total}%`}</div>`}
         ${extraText ? `<div class="help">會一起移動：${extraText}</div>` : ''}`;
     } else if (k === 'EXTRACTS') {
@@ -244,6 +242,7 @@ export function renderProps() {
         else if (f === 'boss') {
           // 小隊、巡路與駐地是原本那位 Boss 專用的
           for (const key of ['members', 'patrol', 'garrison']) delete o[key];
+          if (!o.boss && !o.simulationOnly) o.chance = chanceLeft(v);
           o.boss = v;
         } else if (f === 'chance') o.chance = Math.max(0, Math.min(100, Math.round(+v) || 0));
         else if (f === 'simulationOnly') {
