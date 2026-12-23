@@ -1,7 +1,7 @@
-// 有貼圖的道具：篷布馬車、貨堆、原木堆、倒木、樹樁、帳篷。造型刻意簡單，跟其他道具一致。
+// 有貼圖的道具：篷布馬車、貨堆、原木堆、倒木、樹樁、帳篷、石材。造型刻意簡單，跟其他道具一致。
 // 每種道具合併成一個幾何、共用一張貼圖，全地圖同一種只用一個 InstancedMesh。
 // 佔地在 data/footprints.js，模型以範圍中心為原點。馬車的 +z 是車尾，帳篷的 +z 是門口。
-// 原木類高約 0.8 公尺，和矮掩體一樣高。
+// 原木類和單塊石材高約 0.8 公尺，和矮掩體一樣高；石材堆約 2.4 公尺，擋視線。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -17,6 +17,7 @@ const AREA = {
   canvas: [128, 64, 64, 64], // 帳篷布
   bark: [0, 128, 64, 64],  // 樹皮：沿著樹幹的深色溝紋
   rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
+  stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
@@ -59,6 +60,10 @@ function propTexture() {
     c.arc(96, 160, r, 0, Math.PI * 2);
     c.fill();
   });
+  fill('#625d55', 192, 64, 64, 64);
+  fill('#7d776d', 195, 67, 58, 58);
+  fill('#847e73', 195, 67, 58, 26);
+  for (let k = 0; k < 3; k++) fill('#6a645b', 206 + k * 17, 67, 3, 9);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -177,6 +182,30 @@ function stumpGeometry() {
   return merge([mapTo(side, 'bark'), mapTo(new THREE.CircleGeometry(0.33, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8).translate(0, 0.72, 0), 'rings')]);
 }
 
+/** 切好的石塊：底部中心在 (x, y, z) */
+const ashlar = ([w, h, d], [x, y, z], yaw = 0) =>
+  mapTo(new THREE.BoxGeometry(w, h, d).rotateY(yaw).translate(x, y + h / 2, z), 'stone');
+
+/** 石材堆：三層切好的石塊，層與層之間墊木條方便吊運 */
+function slabsGeometry() {
+  const parts = [];
+  for (const x of [-0.73, 0.73]) for (const z of [-0.48, 0.48]) parts.push(ashlar([1.4, 0.72, 0.9], [x, 0, z]));
+  parts.push(ashlar([1.3, 0.72, 0.86], [-0.66, 0.82, -0.44], 0.03), ashlar([1.3, 0.72, 0.86], [0.7, 0.82, -0.46], -0.02));
+  parts.push(ashlar([1.5, 0.72, 0.84], [-0.5, 0.82, 0.46], -0.03));
+  parts.push(ashlar([1.4, 0.72, 0.9], [-0.35, 1.64, -0.1], 0.12));
+  for (const x of [-1.1, -0.3, 0.45, 1.15]) parts.push(box('beam', [0.12, 0.1, 1.8], [x, 0.77, 0]));
+  for (const x of [-0.8, 0.1]) parts.push(box('beam', [0.12, 0.1, 1.6], [x, 1.59, 0]));
+  return merge(parts);
+}
+
+/** 單塊石材：平放在兩根墊木上 */
+function slabGeometry() {
+  return merge([
+    ashlar([1.8, 0.7, 0.84], [0, 0.1, 0]),
+    ...[-0.55, 0.55].map((x) => box('beam', [0.14, 0.1, 0.94], [x, 0.05, 0])),
+  ]);
+}
+
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
 function tentGeometry() {
   const W = 1.35, H = 1.95, D = 1.35;
@@ -203,6 +232,7 @@ function tentGeometry() {
 
 const MODELS = {
   wagon: wagonGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
+  slabs: slabsGeometry, slab: slabGeometry,
 };
 
 /** 由這個檔案負責畫的道具種類 */

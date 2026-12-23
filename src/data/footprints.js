@@ -17,6 +17,8 @@ export const FOOTPRINTS = {
   logs: ['oooo', 'oooo'],
   log: ['oooo'],
   stump: ['o'],
+  slabs: ['###', '###'],
+  slab: ['oo'],
   tent: ['###', '###', '###'],
   banner: ['..', '..'],
   lamp: ['..', '..'],

@@ -17,7 +17,7 @@ export const WALL_NAMES = { '#': '外牆', W: '城牆', B: '石造建築', T: '�
 const WALL_COLORS = ['#666d76', '#8d8a84', '#aaa39b', '#af9a80', '#8c9bab', '#928e7f', '#b6aa97', '#5e564c', '#2f4a2c'];
 export const STAIR_GLYPH = { '^': '↑', v: '↓', '<': '←', '>': '→' };
 export const OBJECT_NAMES = {
-  tree: '樹', stall: '攤位', wagon: '馬車', fountain: '噴泉', monument: '紀念碑', stack: '貨堆', logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', banner: '旗幟', lamp: '路燈', bollard: '繫船柱',
+  tree: '樹', stall: '攤位', wagon: '馬車', fountain: '噴泉', monument: '紀念碑', stack: '貨堆', logs: '原木堆', log: '倒木', stump: '樹樁', slabs: '石材堆', slab: '石材', tent: '帳篷', banner: '旗幟', lamp: '路燈', bollard: '繫船柱',
   crate: '木箱', medical: '醫療箱', weapon: '武器箱', safe: '保險箱',
 };
 
