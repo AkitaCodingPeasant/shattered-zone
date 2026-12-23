@@ -7,6 +7,7 @@ export const PLATFORMS = [
   {"id":"bridge-2","rects":[[98,176,14,5]],"level":8,"thickness":0.35,"style":"suspension","material":"timber"},
   {"id":"platform-1","rects":[[88,170,10,6]],"level":11,"thickness":0.35,"style":"roof"},
   {"id":"platform-2","rects":[[28,91,4,3]],"level":8,"thickness":0.35,"material":"timber"},
+  {"id":"fort-bridge","rects":[[226,100,5,13]],"level":8,"thickness":0.35,"material":"timber","style":"suspension"},
 ];
 
 export const FLOOR_LINKS = [
@@ -25,4 +26,6 @@ export const FLOOR_LINKS = [
   {"platform":"platform-2","edge":"north"},
   {"platform":"platform-2","edge":"west"},
   {"platform":"platform-2","edge":"east"},
+  {"platform":"fort-bridge","edge":"north"},
+  {"platform":"fort-bridge","edge":"south"},
 ];
