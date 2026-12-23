@@ -13,10 +13,10 @@ export const ELEMENT_TRIO = {
   roland: { name: '冰霜 羅蘭', color: '#93deff', cell: [178, 182] },
 };
 
-const DISPLAY_SPAWNS = [{
+const DISPLAY_SPAWN = {
   name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true, appearanceOnly: true,
   boss: [176, 182], player: [176, 186], enemies: [],
-}];
+};
 
 const MAP_SITES = MAPS.flatMap(({ id: map }) => mapObjects(map).BOSS_SPAWNS.map(({ boss: id, x, y, ...site }) =>
   ({ id, site: { enemies: [], ...site, map, boss: [x, y] } })));
@@ -27,9 +27,8 @@ const sitesOf = (boss) => MAP_SITES.filter(({ id }) => id === boss).map(({ site 
 
 export const BOSS_SPAWNS = {
   ...Object.fromEntries(PLACEABLE_BOSSES.map((id) => [id, sitesOf(id)]).filter(([, sites]) => sites.length)),
-  warden: DISPLAY_SPAWNS,
   elementTrio: [{
-    ...DISPLAY_SPAWNS[0],
+    ...DISPLAY_SPAWN,
     displayName: Object.values(ELEMENT_TRIO).map(({ name }) => name).join('、'),
     displayMembers: ELEMENT_TRIO,
   }],

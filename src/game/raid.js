@@ -28,6 +28,7 @@ import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { makeTrioModel } from './elementTrio.js';
 import { IronFist } from './ironFist.js';
 import { Ronin } from './ronin.js';
+import { Warden } from './warden.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
@@ -40,7 +41,7 @@ import { QuestTracker } from './quests.js';
 import { makeWeaponMesh } from './models.js';
 import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
-import { armorHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
+import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
 
 // reveal：搜索時揭示每件物品所需的秒數；grid：容器格子的寬、高（放不下時往下長）
 const CONTAINER_INFO = {
@@ -75,18 +76,20 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden };
 
-// 箭矢與弩矢（共用幾何與材質）
+// 箭矢、弩矢與費里的能量砲（共用幾何與材質）
 const PROJ = {
   arrow: { geo: new THREE.BoxGeometry(0.035, 0.035, 0.8), mat: new THREE.MeshBasicMaterial({ color: 0xd8b878 }) },
   bolt:  { geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), mat: new THREE.MeshBasicMaterial({ color: 0xb0b0b0 }) },
+  energy: { geo: new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1, 3.2), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
 const CRIT_MUL = 1.5;     // 遠程爆擊傷害倍率
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
 const CRIT_COLOR = 0xffd34d;
+const ENERGY_COLOR = 0x7fe9ff; // 能量砲打中牆面、被刀返抵銷
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
 // 敵人的近戰若已進入命中結算，高低差不會另外抵銷傷害。
@@ -955,11 +958,15 @@ export class Raid {
     if (!hit && behind) behind.onAttacked?.(shooter, true);
   }
 
-  /** 弓弩：實體箭矢，有飛行時間 */
+  /**
+   * 弓弩與能量砲：實體飛行物，有飛行時間。opt 除了射擊數值還有：
+   * kind 傷害種類（預設 'ranged'），aim 指定瞄準點（只用來算高低角度），sound [ENEMY_AUDIO 的種類, 播放函式]，
+   * fizzle 被刀返時直接消失、打到牆也不會插著。
+   */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
     this.onAttack(shooter, origin, yaw);
     const a = yaw + (Math.random() + Math.random() - 1) * spread;
-    const aim = this.aimHeightFor(shooter);
+    const aim = opt.aim ?? this.aimHeightFor(shooter);
     const slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
     const look = PROJ[opt.type] || PROJ.bolt;
     const mesh = new THREE.Mesh(look.geo, look.mat);
@@ -969,13 +976,16 @@ export class Raid {
     this.projectiles.push({
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
-      from: shooter.pos.clone(), slope,
+      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle,
       evasionChecks: new Set(),
     });
     if (isPlayer) {
       playTwang(0.5);
       this.makeNoise(origin, opt.noise);
-    } else this.enemySound(shooter, 'projectile', origin, playTwang);
+    } else {
+      const [sound, play] = opt.sound ?? ['projectile', playTwang];
+      this.enemySound(shooter, sound, origin, play);
+    }
   }
 
   updateProjectiles(dt) {
@@ -1005,7 +1015,8 @@ export class Raid {
       if (contact) {
         this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, (contact.x - p.x) * p.dx + (contact.z - p.z) * p.dz);
         this.bladeParryContact(contact);
-        if (p.parried) {
+        if (p.parried || p.fizzle) {
+          if (p.fizzle) this.effects.impact(contact, ENERGY_COLOR);
           this.scene.remove(p.mesh);
           this.projectiles.splice(i, 1);
         } else {
@@ -1038,16 +1049,17 @@ export class Raid {
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: 'ranged', pen: p.pen, attackFrom: p.from });
+        this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       } else if (stopD < step) {
-        // 插在牆或掩體上一段時間
-        this.effects.impact(p.mesh.position, 0xc8b89a);
-        this.stuck.push({ mesh: p.mesh, t: STUCK_TIME });
+        // 插在牆或掩體上一段時間；能量砲直接消失
+        this.effects.impact(p.mesh.position, p.fizzle ? ENERGY_COLOR : 0xc8b89a);
+        if (p.fizzle) this.scene.remove(p.mesh);
+        else this.stuck.push({ mesh: p.mesh, t: STUCK_TIME });
         this.projectiles.splice(i, 1);
         // 箭被掩體擋下，後面其實有人：那個人知道被攻擊了；玩家射的就提示怎麼射穿
         if (coverD < wallD) {
@@ -1128,7 +1140,7 @@ export class Raid {
       let dmg = step.damage * dmgMul;
       const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
-      if (isPlayer && backstabMul > 1) {
+      if (isPlayer && backstabMul > 1 && !t.noBackstab) {
         const behind = Math.abs(angleDiff(t.yaw, Math.atan2(ax - t.pos.x, az - t.pos.z))) > 1.9;
         if (behind || t.resting) {
           dmg *= backstabMul;
@@ -1515,7 +1527,9 @@ export class Raid {
    * crit 爆擊（遠程看頭盔）、ignoreArmor 無視盔甲（短刀背刺）。結果記在 this.lastHit = { dmg, pen, piece, broke }
    */
   applyDamage(t, dmg, attacker, o = {}) {
-    const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false } : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
+    const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
+      : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
+        : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);

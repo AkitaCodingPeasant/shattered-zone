@@ -96,6 +96,13 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
   return out;
 }
 
+/** 天生護甲 { ranged, melee, magic }（狂怒費里）：規則同盔甲，但不分部位、不扣耐久。回傳格式同 armorHit */
+export function guardHit(guard, dmg, kind, pen = 0) {
+  if (kind === 'magic') return { dmg: dmg * (1 - guard.magic), pen: true, piece: null, broke: false };
+  const mul = penMul(pen, guard[kind]);
+  return { dmg: dmg * mul, pen: mul >= 1, piece: null, broke: false };
+}
+
 /** 整套盔甲的移速倍率、視野加減 */
 export const armorMove = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.move ?? 1), 1);
 export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDef(it)?.view || 0), 0);

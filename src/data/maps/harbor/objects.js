@@ -99,6 +99,8 @@ export const BOSS_SPAWNS = [
   {"boss":"hunter","name":"城外田園","x":92,"y":112,"simulationOnly":true,"player":[24,159],"patrol":[[92,112],[91,117],[86,112],[86,104],[89,100],[92,104]],"mercenaries":[[24,162],[26,163],[27,164],[24,165]]},
   {"boss":"leon","name":"倉庫與造船廠","x":329,"y":211,"simulationOnly":true,"player":[329,196],"members":[{"role":"blade","cell":[325,206]},{"role":"blade","cell":[334,206]},{"role":"axe","cell":[328,208]},{"role":"axe","cell":[332,208]}]},
   {"boss":"ronin","name":"西區住宅東南綠地","x":176,"y":173,"simulationOnly":true,"player":[176,185]},
+  {"boss":"warden","name":"教堂內部","x":170,"y":80,"simulationOnly":true,"player":[169,94]},
+  {"boss":"warden","name":"西區住宅東南綠地","x":176,"y":170,"simulationOnly":true,"player":[176,185]},
 ];
 
 // [種類, x, y, 轉向（×90°）]

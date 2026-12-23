@@ -1,0 +1,25 @@
+/**
+ * 狂怒費里的戰鬥數值。距離為公尺，時間為秒，角度為弧度。
+ *
+ * WARDEN_PROFILE：Enemy 的兵種設定。run 比玩家的奔跑（config.js 的 PLAYER.sprint）快。
+ *   guard 天生護甲：ranged 抗射、melee 抗刃（等級）、magic 抗魔（比例）。規則和盔甲相同，但不分頭部、不會壞、不掉落。
+ * WARDEN_CHARGE：開火前的蓄力。time 時間、range 多近才停下來蓄力、turn 蓄力時的轉速。
+ *   開始後就不會取消，目標躲起來也會蓄滿，再朝最後看到的位置壓制。
+ * WARDEN_FIRE：rate 每秒發數。turn [剛開火, 最快] 轉速，目標持續暴露 ramp 秒後達到最快，躲起來就重新計算。
+ *   suppress 目標躲起來後繼續射擊多久（隨機範圍），advance 邊射邊走的速度，keep 靠到這麼近就不再前進，spread 散佈。
+ * WARDEN_SHOT：能量砲。damage 是魔法傷害（只看抗魔），speed 彈速，range 射程，maxLead 預判時採用的目標速度上限。
+ */
+export const WARDEN_PROFILE = {
+  hp: 300, speed: 3.6, run: 8.4, view: 32, fov: Math.PI * 0.85, reaction: 0.25, poise: 0.2,
+  guard: { ranged: 5, melee: 4, magic: 0 },
+  armor: [null, null], loot: 'captain', attacks: { mercenary: true },
+};
+
+export const WARDEN_CHARGE = { time: 0.9, range: 25, turn: 6 };
+
+export const WARDEN_FIRE = {
+  rate: 4, turn: [Math.PI / 4, Math.PI * 2 / 3], ramp: 3,
+  suppress: [0.5, 2], advance: 1.5, keep: 6, spread: 0.01,
+};
+
+export const WARDEN_SHOT = { damage: 30, speed: 60, range: 45, maxLead: 9 };

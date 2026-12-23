@@ -66,6 +66,32 @@ function cuirass() {
   return armor;
 }
 
+/** 符文發光的部分：槍口光球與背後的符文匣，平常隱藏，蓄力與開火時由 setRuneGlow(0～1) 控制。 */
+const orbGeometry = new THREE.SphereGeometry(0.12, 12, 10);
+const stripGeometry = new THREE.BoxGeometry(0.05, 0.31, 0.02);
+orbGeometry.userData.shared = stripGeometry.userData.shared = true;
+const MUZZLE = [0, 0.143, 1.3]; // 符文銃槍口（武器座標，同 chibi.js 的 rune_gun）
+
+function addRuneGlow(u) {
+  const glow = (geometry, x, h, z) => {
+    const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xa8f4ff, transparent: true, depthWrite: false }));
+    m.position.set(x, h, z);
+    m.visible = false;
+    return m;
+  };
+  const orb = glow(orbGeometry, ...MUZZLE);
+  u.weaponMesh.add(orb);
+  const strips = [-0.12, 0, 0.12].map((x) => glow(stripGeometry, x, y(0.779), -0.435));
+  u.inner.add(...strips);
+  u.setRuneGlow = (k) => {
+    for (const m of [orb, ...strips]) {
+      m.visible = k > 0.01;
+      m.material.opacity = 0.25 + 0.7 * k;
+    }
+    orb.scale.setScalar(0.3 + 1.2 * k);
+  };
+}
+
 let parts;
 export function outfitWarden(char) {
   parts ??= {
@@ -88,4 +114,5 @@ export function outfitWarden(char) {
   // 長槍托抵在右肩前，留出厚胸甲與面甲的位置。
   u.hold.ready = [0.337, y(0.69), 0.42, 0.095];
   u.hold.aim = [0.328, y(0.958), 0.4, 0];
+  if (u.weaponMesh) addRuneGlow(u);
 }
