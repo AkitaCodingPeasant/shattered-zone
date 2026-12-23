@@ -3,6 +3,7 @@ import { CELL } from '../config.js';
 import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel } from '../data/terrain.js';
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { addCover, COVER_H } from './coverArt.js';
+import { addWagons } from './wagonArt.js';
 
 const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c'];
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
@@ -608,7 +609,7 @@ const POST = 'post';
 const LEAVES = 'leaves';
 const GLOW = 'glow';
 
-// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。
+// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。馬車有自己的貼圖，在 wagonArt.js。
 const MODELS = {
   tree: [
     [POST, 'wood', [0.29, 1.54, 0.29], [0, 0.77, 0]],
@@ -624,14 +625,6 @@ const MODELS = {
     [BOX, 'ochre', [0.21, 0.02, 1.45], [-0.53, 1.73, 0], -0.23],
     [BOX, 'ochre', [0.21, 0.02, 1.45], [0.53, 1.73, 0], -0.23],
     [BOX, 'ochre', [1.77, 0.22, 0.10], [0, 1.41, 0.73]],
-  ],
-  wagon: [
-    [BOX, 'wood', [1.52, 0.45, 1.48], [0, 0.68, 0]],
-    [BOX, 'plank', [1.07, 0.24, 1.27], [0, 0.91, -0.04]],
-    [POST, 'dark', [0.64, 0.19, 0.64], [-0.74, 0.32, 0.44], 0, Math.PI / 2],
-    [POST, 'dark', [0.64, 0.19, 0.64], [0.74, 0.32, 0.44], 0, Math.PI / 2],
-    [POST, 'dark', [0.64, 0.19, 0.64], [-0.74, 0.32, -0.44], 0, Math.PI / 2],
-    [POST, 'dark', [0.64, 0.19, 0.64], [0.74, 0.32, -0.44], 0, Math.PI / 2],
   ],
   fountain: [
     [POST, 'stoneLight', [1.88, 0.26, 1.88], [0, 0.13, 0]],
@@ -681,9 +674,11 @@ function addScenery(scene, map) {
     parts.get(kind).push({ color, x, y, z, w, h, d, yaw, pitch, roll });
   };
 
+  const wagons = [];
   for (const { kind, turn, cx, cz } of map.props) {
     const yaw = turn * Math.PI / 2, cos = Math.cos(yaw), sin = Math.sin(yaw);
     const ground = cellHeight(map, Math.floor(cx), Math.floor(cz));
+    if (kind === 'wagon') { wagons.push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
     for (const [shape, color, [w, h, d], [dx, height, dz], pitch = 0, roll = 0] of MODELS[kind]) {
       let ink = PALETTE[color];
       if (kind === 'stall' && color === 'teal' && turn !== 0) ink = PALETTE.red;
@@ -691,6 +686,8 @@ function addScenery(scene, map) {
         cz * CELL + dz * cos - dx * sin, w, h, d, yaw, pitch, roll);
     }
   }
+
+  addWagons(scene, wagons);
 
   // 橋：臨水的邊加欄杆，每格一根柱子
   for (let y = 0; y < map.H; y++) {
