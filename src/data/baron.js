@@ -70,4 +70,4 @@ export const BARON_DODGE = {
   npc: 0.25, player: 0.1, running: 0.5, cooldown: 1, same: 0.3, veer: 0.6,
   roll: 5, rollAngles: [0.9, -0.9, 0, 1.6, -1.6],
 };
-export const BARON_RELOAD = { time: 1.5, grab: 0.4, insert: 0.85, move: 2.7 };
+export const BARON_RELOAD = { time: 1.2, grab: 0.32, insert: 0.68, move: 2.7 };
