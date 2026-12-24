@@ -15,17 +15,27 @@
 export const MAPS = [
   { id: 'ferry', name: '柳渡村', desc: '河邊的小村，適合初次出戰：北邊林徑隱蔽、中間村莊物資多、南邊河岸開闊，三條路都通往東邊渡口', raidTime: 720, enemyCount: 20, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }] },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
-  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea' },
+  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea',
+    crateFinds: [
+      { id: 'key_castle', chance: 0.02, areas: [[226, 46, 64, 56], [290, 30, 67, 71]] },                         // 上城、城堡
+      { id: 'key_smuggler', chance: 0.02, areas: [[134, 219, 70, 8], [254, 200, 108, 50]] },                     // 碼頭沿岸、倉庫與造船廠
+      { id: 'key_vestry', chance: 0.02, areas: [[113, 46, 92, 172]] },                                           // 西區住宅與教堂周圍
+      { id: 'key_merchant', chance: 0.02, areas: [[214, 118, 72, 78], [226, 200, 29, 26]] },                     // 市集廣場、商業街
+      { id: 'key_miner', chance: 0.03, areas: [[46, 8, 54, 38]] },                                               // 礦場
+      { id: 'key_villager', chance: 0.03, areas: [[20, 60, 80, 188]] },                                          // 城外田園、漁村
+      { id: 'key_resident', chance: 0.03, areas: [[113, 100, 80, 118], [288, 132, 80, 66]] },                    // 西區、東區住宅
+    ],
+    enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
   { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上西脊，從南北兩座吊橋或風切谷底通過山口', raidTime: 900, enemyCount: 24, outside: 'none',
     crateFinds: [
       { id: 'key_hunter', chance: 0.05, areas: [[320, 130, 12, 8]] },                         // 獵人小屋
-      { id: 'key_town', chance: 0.1, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
-      { id: 'key_station', chance: 0.1, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站
-      { id: 'key_mason', chance: 0.1, areas: [[38, 12, 134, 60]] },                           // 西脊石料場
-      { id: 'key_ranger', chance: 0.1, areas: [[205, 8, 62, 32], [270, 225, 100, 60]] },      // 烽火山、南側林地
-      { id: 'key_smuggler', chance: 0.1, areas: [[50, 240, 70, 30]] },                        // 走私者營地、林中藏貨點
+      { id: 'key_town', chance: 0.03, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
+      { id: 'key_station', chance: 0.02, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站
+      { id: 'key_mason', chance: 0.03, areas: [[38, 12, 134, 60]] },                           // 西脊石料場
+      { id: 'key_ranger', chance: 0.03, areas: [[205, 8, 62, 32], [270, 225, 100, 60]] },      // 烽火山、南側林地
+      { id: 'key_smuggler', chance: 0.02, areas: [[50, 240, 70, 30]] },                        // 走私者營地、林中藏貨點
     ],
-    enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.25 }] },
+    enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
   { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
   { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', raidTime: 900, enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
   { id: 'elosas', name: '埃落撒斯上層', desc: '魔力災害撕開的巨大裂谷：北岸高地由獵巫者封鎖，崖下是谷中商店街，靠吊橋與碎裂岩台越過深淵', raidTime: 1200, enemyCount: 60, mercenaries: [5, 8], outside: 'none', factions: { raider: 40, merchant: 35, wanderer: 25 }, garrisons: [{ faction: 'witch', area: [0, 0, 400, 84] }, { faction: 'witch', area: [134, 84, 144, 26] }, { faction: 'merchant', area: [212, 186, 86, 34] }] },
