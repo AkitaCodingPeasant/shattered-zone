@@ -132,6 +132,23 @@ export function placeDoors(t, DOORS, close = true) {
   });
 }
 
+/** 可以擺東西的家具：桌面離地高度（公尺） */
+const TABLE_TOP = { table: 0.81 };
+/**
+ * 物品擺放點（格式見 groundLoot.js）：檢查位置，算出離地高度 lift（桌上的擺在桌面）。
+ * props 是 placeObjects() 的結果；要在它之後呼叫。
+ */
+export function placeSpots(t, SPOTS, props) {
+  const tops = new Map();
+  for (const p of props) if (TABLE_TOP[p.kind]) for (const [x, y] of footprintCells(p.kind, p.x, p.y, p.turn).cells) tops.set(`${x},${y}`, TABLE_TOP[p.kind]);
+  return SPOTS.map((spot) => {
+    const { x, y } = spot, lift = tops.get(`${x},${y}`) ?? 0, i = y * t.W + x;
+    if (x < 0 || y < 0 || x >= t.W || y >= t.H) t.errors.push(`物品擺放點 超出地圖 (${x}, ${y})`);
+    else if ((t.solid[i] && !lift) || isVoidFloor(t.floor[i])) t.errors.push(`物品擺放點 壓到牆、物件、水或深淵 (${x}, ${y})`);
+    return { ...spot, lift };
+  });
+}
+
 /** 門搬到 (x, y)，Boss 出現的位置一起平移 */
 export function moveDoor(door, x, y) {
   if (door.boss) door.boss.cell = [door.boss.cell[0] + x - door.x, door.boss.cell[1] + y - door.y];

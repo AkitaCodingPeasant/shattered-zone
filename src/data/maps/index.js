@@ -28,7 +28,6 @@ export const MAPS = [
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
   { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上西脊，從南北兩座吊橋或風切谷底通過山口', raidTime: 900, enemyCount: 24, outside: 'none',
     crateFinds: [
-      { id: 'key_hunter', chance: 0.05, areas: [[320, 130, 12, 8]] },                         // 獵人小屋
       { id: 'key_town', chance: 0.03, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
       { id: 'key_station', chance: 0.02, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站
       { id: 'key_mason', chance: 0.03, areas: [[38, 12, 134, 60]] },                           // 西脊石料場
@@ -42,6 +41,7 @@ export const MAPS = [
   { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
   { id: 'abyss-test', name: '深淵地形樣本', desc: '兩岸高地夾著深淵，用來檢查岩壁、霧氣與橋', raidTime: 600, enemyCount: 3, outside: 'none', testOnly: true },
   { id: 'lock-test', name: '鑰匙與門試驗場', desc: '北側有寶庫和鬥場大門，東側木門是通往撤離點的捷徑，門後有哨兵', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
+  { id: 'ground-test', name: '擺放物品試驗場', desc: '小屋桌上有鑰匙，寶物房每次隨機四件，牆角露出半把長柄斧，南邊一排是各類物品', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
 ];
 export const DEFAULT_MAP = 'ferry';
 export const mapInfo = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

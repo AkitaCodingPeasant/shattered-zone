@@ -63,10 +63,10 @@ export function mapEditorServer(projectRoot) {
       }
       if (objects != null) {
         if (!/export const PROPS/.test(objects)) throw new Error('物件檔內容不完整');
-        // 舊版編輯器分頁不認得 Boss 點或門，直接存檔會整批清掉
+        // 舊版編輯器分頁不認得 Boss 點、門或擺放點，直接存檔會整批清掉
         const file = resolve(dir, 'objects.js');
         const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
-        for (const [key, label] of [['BOSS_SPAWNS', 'Boss 點'], ['DOORS', '門']]) {
+        for (const [key, label] of [['BOSS_SPAWNS', 'Boss 點'], ['DOORS', '門'], ['ITEM_SPOTS', '物品擺放點']]) {
           const has = new RegExp(`export const ${key}\\b`);
           if (!has.test(objects) && has.test(current)) throw new Error(`編輯器版本太舊，存檔會清掉${label}。請先按「下載」備份，再重新整理頁面`);
         }

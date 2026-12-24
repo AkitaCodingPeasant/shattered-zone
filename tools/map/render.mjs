@@ -9,7 +9,7 @@ const FLOOR = [[150, 120, 85], [165, 165, 170], [200, 195, 180], [95, 150, 75], 
 const WALL = [[25, 22, 30], [45, 40, 60], [25, 22, 30], [60, 32, 15], [30, 40, 65], [70, 65, 55], [240, 150, 40], [50, 45, 50], [20, 60, 30]];
 const C = {
   window: [120, 220, 255], stair: [250, 230, 60], cliff: [230, 30, 30], platform: [0, 235, 215], blocked: [150, 40, 90],
-  PROPS: [140, 85, 200], CRATES: [255, 60, 255], DOORS: [255, 200, 60], ENEMY_SPAWNS: [255, 40, 40], guard: [255, 140, 0], BOSS_SPAWNS: [190, 90, 255], PLAYER_SPAWNS: [40, 110, 255], EXTRACTS: [40, 255, 60],
+  PROPS: [140, 85, 200], CRATES: [255, 60, 255], DOORS: [255, 200, 60], ITEM_SPOTS: [255, 255, 90], ENEMY_SPAWNS: [255, 40, 40], guard: [255, 140, 0], BOSS_SPAWNS: [190, 90, 255], PLAYER_SPAWNS: [40, 110, 255], EXTRACTS: [40, 255, 60],
   part: [255, 255, 255], bg: [18, 18, 22], text: [255, 255, 255],
 };
 const DIGITS = [
@@ -98,6 +98,7 @@ export function renderMap(data, opt) {
       box(a - 1, b - 1, s + 2, s + 2, [0, 0, 0]); box(a, b, s, s, col);
     };
     for (const [x, y, g] of O.ENEMY_SPAWNS) dot(x, y, g ? C.guard : C.ENEMY_SPAWNS);
+    for (const p of O.ITEM_SPOTS) dot(p.x, p.y, C.ITEM_SPOTS);
     for (const b of O.BOSS_SPAWNS) dot(b.x, b.y, C.BOSS_SPAWNS);
     for (const e of O.EXTRACTS) dot(e.x, e.y, C.EXTRACTS);
     // 出生點常和撤離點同一格，畫小一點疊在上面

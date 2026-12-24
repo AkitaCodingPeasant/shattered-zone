@@ -92,6 +92,10 @@ mesh.visible = seen || marked || shared
 
 屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切、一直完整顯示。
 
+## 地上的物品（`game/groundItems.js`）
+
+玩家丟下的東西和地圖擺放點（`raid.containers` 裡 `kind: 'pile'`）用同一套 `makeVisClip` 與 `partlySeen`，但沒有描邊、標記或殘影，離開視野就不顯示。模型依格子內容自動重做；擺在桌上的仍以桌腳地面高度判斷視野。擺放點的光暈也在裁切範圍內，不會隔牆透光。
+
 ## 太陽陰影
 
 `raid.updateCamera` 讓太陽跟著玩家移動，但目標點對齊陰影貼圖的像素（`SUN_AXIS_X`／`SUN_AXIS_Y`、`SHADOW_TEXEL`），所以走路時影子邊緣不會閃。改陰影範圍（`SHADOW_HALF`）或解析度（`SHADOW_RES`）時，這個對齊會自動跟著。

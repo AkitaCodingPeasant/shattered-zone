@@ -100,7 +100,7 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 | `replace` | `area`、`find`、`with`、`layer?`（`layout` 或 `height`） |
 | `paint` | `at`、`layout?`、`height?`，內容是字串陣列，空白代表不改 |
 | `copy`、`move` | `from`、`to: [x,y]`、`rotate?`（順時針 90 的倍數）、`flip?`（`h`／`v`）、`relative?`（高度跟著目標地面）。`copy` 帶道具、箱子和敵人點，`objects: false` 可不帶。`move` 另給原地補上的 `fill`、`fillHeight`，並帶走所有物件、樓板和細部範圍 |
-| `add`、`remove` | `add` 給 `type`、`at` 和 `kind`／`name`／`turn`／`guard`／`cover`／`chance`／`simulationOnly`（`boss` 的 `kind` 是 Boss 代號）。`remove` 給 `area`、`type?`。`type` 是 `prop`、`crate`、`enemy`、`boss`、`spawn`、`extract`、`district`、`door`。`add` 箱子可給 `keys`（鑰匙 id 陣列）上鎖；`door` 給 `name`、`keys`、`size: [寬,深]`、`style?`、`boss?: { id, cell }` |
+| `add`、`remove` | `add` 給 `type`、`at` 和 `kind`／`name`／`turn`／`guard`／`cover`／`chance`／`simulationOnly`（`boss` 的 `kind` 是 Boss 代號）。`remove` 給 `area`、`type?`。`type` 是 `prop`、`crate`、`enemy`、`boss`、`spawn`、`extract`、`district`、`door`、`spot`。`add` 箱子可給 `keys`（鑰匙 id 陣列）上鎖；`door` 給 `name`、`keys`、`size: [寬,深]`、`style?`、`boss?: { id, cell }`；`spot`（物品擺放點）給 `loot`、`chance`、`qty?`，不會跟著 `copy` 複製 |
 | `platform`、`removePlatform` | `id`、`rects`、`level`、`thickness?`、`material?`、`style?`、`edges?` |
 | `part`、`removePart` | `district`、`name`，`part` 另給 `area` |
 
@@ -112,6 +112,7 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 - **雙層棧橋試驗場**（開發模式 `/?test=bridge-test`）：從南側出生點沿中央道路向北可走過橋下，往東或往西繞到樓梯可上橋。橋下會把橋面淡出，方便看清角色。實心樓板會雙向擋住視線和攻擊，爆擊也無法穿透。橋上敵人的腳下格子決定所在樓層，模型沿橋面的明暗交界垂直裁切。橋上的屍體會在橋面淡出時隱藏，橋面復原時再次顯示。試玩會提供武器和彈藥，結算不寫入存檔。
   - 從低處往上看，橋面和敵人都會依各處的遮擋裁切。槍彈與弩矢按彈道高度命中所在樓層，露出的部位可以直接射擊。
 - **深淵地形樣本**（開發模式 `/?test=abyss-test`，或 `/maps.html?map=abyss-test`）：兩岸高地夾著深淵，有木橋、石橋和岩台，用來檢查岩壁、霧和橋的效果。
+- **擺放物品試驗場**（開發模式 `/?test=ground-test`）：小屋桌上有杭特的鑰匙，可從門口或窗口看；寶物房四個位置每次進場重新隨機；牆角的長柄斧用來看只露出一部分的樣子；南邊一排是各類物品。機率全部是 100%，結算不寫入存檔。
 - **鑰匙與門試驗場**（開發模式 `/?test=lock-test`）：試玩裝備的鐵匣裡有鑰匙串（銅鑰匙、鐵鑰匙）和銀片包（鬥場憑證）。銅鑰匙同時打得開寶庫鐵門和東側的捷徑木門；鐵鑰匙可用兩次，剛好打開兩個上鎖的箱子；第三個上鎖的箱子沒有鑰匙，用來看缺鑰匙的提示；憑證打開鬥場大門，鐵拳克西桑特會立刻出現。捷徑門後站著一名哨兵。結算不寫入存檔。
 - **斜坡**：高度圖可以用 `/` 標記斜坡，高度從周圍平地自動內插（目前地圖沒用到，海崖港城改用一階一階、邊緣彎曲的單層平台）
 - **高地與牆面**：視線和遠程武器會被沿路的實心地形、牆和樓板擋住，爆擊也不能穿過。敵人露出頭、肩或其他部位時，命中露出的部位就有傷害。近戰仍受高低差限制。
@@ -133,6 +134,7 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 
 - 地圖清單在 `src/data/maps/index.js`，定義名稱、戰局時間、敵人與傭兵數量、地圖外側樣式與是否只供試玩。`factions` 可自訂這張地圖的陣營比例，`garrisons` 指定某個範圍只出現某個陣營。改地圖尺寸或搬動地點後，`garrisons` 的範圍要手動更新。
 - `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 以 `0`～`9`、`A`～`K` 表示 0～20 層。`^`、`v`、`<`、`>` 是分別往北、南、西、東上升的直梯，`/` 是自動內插的斜坡。`objects.js` 記錄區域、出生點、撤離點、物件與箱子。區域可用選填的 `parts: [{ name, rect: [x, y, 寬, 深] }]` 標出房間等細部範圍，只供編輯與查詢，遊戲不讀取。編輯器改地圖尺寸時範圍會跟著移動，拖曳地名不影響範圍。樓板與樓層連接在 `surfaces.js`。
+- 直接擺在地上或桌上的物品是 `ITEM_SPOTS`，欄位與隨機表在 `src/data/groundLoot.js`。放在長桌的格子上會自動擺在桌面，其他擋路的格子不能放。編輯器的物件模式選「物品擺放點」，可以改內容與機率。
 - 上鎖的箱子是 `CRATES` 第四項 `{ keys }`，門在 `DOORS`，欄位說明在 `src/data/keys.js` 檔頭。編輯器的物件模式可以放門、勾選鑰匙。`EXTRACTS` 也可以填 `keys`，代表撤離點在上鎖的門後面：固定開放、不佔抽選名額，傭兵不會選，門打開前畫面會標出需要的鑰匙。門要放在牆的缺口上，每個缺口都要有門。跳躍符文不受高低差限制，8 公尺內能越過岩石，所以上鎖的地方外圈要用牆、樹或 `M` 高山圍住，只靠高低差擋不住。檢查可達範圍時當成門開著。開門由 `world.openDoor()` 改格子，並用 `vision.invalidate()` 重算視野；模型在 `src/game/doors.js`。
 - `src/data/terrain.js` 解析地圖字元、高度和通行規則。`footprints.js` 管理道具或箱子佔地，`map.js` 組裝資料給遊戲與預覽使用。`src/editor/` 和 `tools/mapEditorServer.js` 負責編輯與存檔。水面材質在 `src/game/waterArt.js`，顏色集中在 `COLORS`。
 - `src/game/world.js` 處理格子碰撞、高度、彈道、視線、遮擋和 A* 尋路。外觀在 `mapArt.js` 和 `coverArt.js`，馬車、貨堆、原木與石材等道具的模型、貼圖在 `propArt.js`。高山的岩層高度由 `src/data/wallGeometry.js` 的 `mountainSurface()` 計算，畫面、彈道和遮擋共用。深淵的岩壁形狀在 `src/data/abyssGeometry.js`，明暗與霧的顏色、濃度、流速在 `src/game/abyssArt.js` 開頭，兩者只影響畫面；規則上深淵是高度 0 的不可走格。要調整視線或陰影時查 [視野與顯示系統](vision.md)。

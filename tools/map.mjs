@@ -32,7 +32,7 @@ const { values: opt, positionals: [cmd, id, arg] } = parseArgs({
   },
 });
 
-const NAME = { DISTRICTS: '地名', PLAYER_SPAWNS: '出生點', EXTRACTS: '撤離點', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PROPS: '道具', DOORS: '門' };
+const NAME = { DISTRICTS: '地名', PLAYER_SPAWNS: '出生點', EXTRACTS: '撤離點', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PROPS: '道具', DOORS: '門', ITEM_SPOTS: '物品擺放點' };
 /** 讓長邊大約 1500 像素 */
 const autoScale = ([, , w, h], max = 1500) => Math.max(1, Math.min(16, Math.floor(max / Math.max(w, h))));
 const scaleOf = (a, max) => {
@@ -63,7 +63,7 @@ function render() {
   const out = resolve(opt.out || resolve(tmpdir(), `map-${S.id}.png`));
   writeFileSync(out, toPng(canvas));
   console.log(`${out}（範圍 ${area}，${canvas.w}×${canvas.h}）`);
-  console.log('圖例：黃＝階梯或斜坡（深色邊是高的一側）、紅線＝高差兩層以上、青斜線＝樓板、橘＝矮掩體、淺藍＝窗戶、紫＝道具、桃紅＝箱子、金＝上鎖的門、紅點＝敵人、橘點＝隊長、紫點＝Boss、綠點＝撤離點、藍點＝出生點' + (opt.layer === 'reach' ? '、暗桃紅底＝走不到' : ''));
+  console.log('圖例：黃＝階梯或斜坡（深色邊是高的一側）、紅線＝高差兩層以上、青斜線＝樓板、橘＝矮掩體、淺藍＝窗戶、紫＝道具、桃紅＝箱子、金＝上鎖的門、黃點＝物品擺放點、紅點＝敵人、橘點＝隊長、紫點＝Boss、綠點＝撤離點、藍點＝出生點' + (opt.layer === 'reach' ? '、暗桃紅底＝走不到' : ''));
   if (legend.length) console.log(legend.join('\n'));
 }
 

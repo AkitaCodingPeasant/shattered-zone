@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { openModel, renderModel } from './itemIcons.js';
+import { renderModel } from './itemIcons.js';
+import { openModel } from '../game/itemModel.js';
 
 /**
  * 詳情視窗的 3D 檢視：左鍵拖曳旋轉，連點兩下轉回原本的角度。

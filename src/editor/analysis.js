@@ -7,8 +7,9 @@
  *   分區：每格屬於最近的分區中心（跟遊戲決定掩體材質的方式一樣），統計各區的箱子、敵人點
  */
 import { parseTerrain, surfaceLevel, updatePassability } from '../data/terrain.js';
-import { placeObjects, placeDoors } from '../data/footprints.js';
+import { placeObjects, placeDoors, placeSpots } from '../data/footprints.js';
 import { lockError } from '../data/keys.js';
+import { spotError, spotName } from '../data/groundLoot.js';
 import { PLATFORM_JOIN_LEVELS, validateSurfaces } from '../data/surfaces.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
@@ -81,6 +82,7 @@ export function analyze() {
   const placed = placeObjects(t, O.PROPS, O.CRATES);
   // 門當成開著，走不走得到以「有鑰匙」來看
   const doors = placeDoors(t, O.DOORS, false);
+  placeSpots(t, O.ITEM_SPOTS, placed.props);
   updatePassability(t);
   const { W, H } = t;
   const errors = t.errors.map((msg, n) => ({ msg, kind: n < objErrStart ? 'terrain' : 'object', level: 'error' }));
@@ -101,6 +103,10 @@ export function analyze() {
     if (!d.boss) continue;
     if (!BOSS_NAMES[d.boss.id]) errors.push({ msg: `門「${d.name}」沒有這位 Boss：${d.boss.id}`, kind: 'object', level: 'error' });
     onSolid(`門「${d.name}」的 Boss `, ...d.boss.cell);
+  }
+  for (const s of O.ITEM_SPOTS) {
+    const msg = spotError(s);
+    if (msg) errors.push({ msg: `物品擺放點「${spotName(s)}」${msg} (${s.x}, ${s.y})`, kind: 'object', level: 'error' });
   }
   const siteName = (s) => `Boss 點「${s.boss ? `${BOSS_NAMES[s.boss] ?? s.boss}・` : ''}${s.name}」`;
   const siteError = (s, msg, level = 'error') => errors.push({ msg: `${siteName(s)}${msg} (${s.x}, ${s.y})`, kind: 'object', level });

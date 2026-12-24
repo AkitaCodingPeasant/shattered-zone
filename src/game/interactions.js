@@ -4,7 +4,7 @@ import { playTone } from '../core/audio.js';
 import { findKey, keyNames } from './keyUse.js';
 
 /**
- * 玩家的互動：搜索箱子與屍體、開鎖、開門、安裝任務物品，全部用 E。
+ * 玩家的互動：搜索箱子與屍體、撿起擺在地上的物品、開鎖、開門、安裝任務物品，全部用 E。
  * 同時有好幾項可以做時列成清單，用滑鼠滾輪選。
  *
  * 每一項（action）：
@@ -75,7 +75,10 @@ export class Interactions {
       if (c.kind === 'pile' && c.grid.isEmpty()) continue;
       const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
       if (!raid.inLootReach(p.pos, c, d)) continue;
-      if (c.lock) out.push(this.unlockAction(c, c.label, c.lock.keys, d, (key) => raid.unlockContainer(c, key)));
+      if (c.pickup) {
+        const [it] = c.grid.items;
+        out.push({ ref: c, text: `撿起 ${ITEMS[it.id].name}${it.qty > 1 ? ` ×${it.qty}` : ''}`, note: usesText(it), d, ok: true, hold: 0, run: () => raid.pickUp(c) });
+      } else if (c.lock) out.push(this.unlockAction(c, c.label, c.lock.keys, d, (key) => raid.unlockContainer(c, key)));
       else out.push({ ref: c, text: `${c.searched ? '打開' : '搜索'} ${c.label}`, d, ok: true, hold: 0, run: () => raid.openLoot(c) });
     }
     for (const door of raid.doors) {

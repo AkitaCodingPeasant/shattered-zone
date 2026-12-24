@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import { ITEMS } from '../data/items.js';
+import { MODS } from '../data/mods.js';
+import { RUNES } from '../data/runes.js';
+import { makeWeaponMesh } from './models.js';
+import { makeArmorModel } from './chibi.js';
+import { PLATE_GLOW, makeRunePlate, makeAmmoModel, makePackModel } from './itemModels.js';
+import { hasMiscModel, makeMiscModel } from './miscItemModels.js';
+
+/**
+ * 物品的 3D 模型：物品格圖示（ui/itemIcons.js）、詳情視窗與地上的物品（groundItems.js）共用。
+ * VIEW：從哪個方向看（武器從左側看，槍口朝右；其他從正前方稍微偏上）
+ */
+const VIEW = {
+  weapon: [-1, 0.32, 0.12],
+  armor: [0.5, 0.45, 1],
+  plate: [0, 0, 1],
+  ammo: [0, 0, 1],
+  pack: [0.55, 0.35, 1],
+  misc: [0.3, 0.3, 1],
+};
+
+// 個別物品的擺法（模型原本的方向不適合放進格子時）
+const POSE = {
+  // 長弓平放在 x–z 平面（側面看只是一條線）：轉成弓身朝鏡頭、橫向展開
+  longbow: (o) => {
+    o.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+    o.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
+  },
+};
+
+/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示） */
+export function modelOf(id) {
+  const d = ITEMS[id];
+  if (d.weapon) return { key: id, kind: 'weapon', make: () => makeWeaponMesh(id) };
+  if (d.armor) return { key: id, kind: 'armor', make: () => makeArmorModel(id) };
+  if (d.cat === 'rune' || d.cat === 'engrave') {
+    const glow = d.engrave ? PLATE_GLOW.engrave : RUNES[d.rune].bossSummon ? PLATE_GLOW.summon : PLATE_GLOW.rune;
+    return { key: id, kind: 'plate', make: () => makeRunePlate(id, glow) };
+  }
+  if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
+  if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
+  // 配件：同一種的各個稀有度共用圖示
+  const model = d.mod ? `mod_${MODS[d.mod].base}` : id;
+  if (hasMiscModel(model)) return { key: model, kind: 'misc', make: () => makeMiscModel(model) };
+  return null;
+}
+
+/** 這件物品的模型：{ key, obj 擺好姿勢的模型, dir 鏡頭方向, dispose() }；沒有模型回傳 null */
+export function openModel(id) {
+  const m = modelOf(id);
+  if (!m) return null;
+  const obj = new THREE.Group().add(m.make());
+  POSE[id]?.(obj.children[0]);
+  // 武器、盔甲、背包的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
+  const dispose = () => {
+    if (m.kind !== 'plate' && m.kind !== 'ammo' && m.kind !== 'misc') return;
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      if (o.material.userData.shared) return;
+      o.material.map?.dispose();
+      o.material.dispose();
+    });
+  };
+  return { key: m.key, obj, dir: VIEW[m.kind], dispose };
+}

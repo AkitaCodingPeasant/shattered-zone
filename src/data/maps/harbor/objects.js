@@ -197,3 +197,12 @@ export const DOORS = [
   {"name":"西街小屋","keys":["key_resident"],"x":129,"y":163,"w":2,"h":1,"style":"wood"},
   {"name":"東街小屋","keys":["key_resident"],"x":301,"y":163,"w":2,"h":1,"style":"wood"},
 ];
+
+export const ITEM_SPOTS = [
+  {"x":335,"y":50,"loot":"treasure","chance":40},
+  {"x":334,"y":54,"loot":"treasure","chance":40},
+  {"x":326,"y":83,"loot":"arms","chance":20},
+  {"x":170,"y":63,"loot":"relic","chance":20},
+  {"x":296,"y":221,"loot":"contraband","chance":20},
+  {"x":169,"y":67,"loot":"relic","chance":5},
+];

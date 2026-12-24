@@ -7,7 +7,8 @@ import { S, OBJ, OBJECT_KEYS, PROP_KINDS, CRATE_KINDS, beginEdit, touchObjects, 
 import { OBJECT_NAMES, objBounds, fpOf } from './render.js';
 import { footprintCells } from '../data/footprints.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
-import { BOSS_NAMES } from '../data/items.js';
+import { BOSS_NAMES, CAT_NAME, ITEMS } from '../data/items.js';
+import { GROUND_LOOT } from '../data/groundLoot.js';
 import { KEYS, DOOR_STYLES } from '../data/keys.js';
 
 /** 同一位 Boss 還沒分配的機率 */
@@ -27,6 +28,7 @@ export const OBJECT_TYPES = [
   // 放下後才在側欄選是哪位 Boss，選好時填入他剩餘的機率
   { id: 'boss', k: 'BOSS_SPAWNS', name: 'Boss', color: '#c77dff', make: (x, y) => ({ boss: '', name: nearestDistrict(x, y), x, y, chance: 0 }) },
   { id: 'door', k: 'DOORS', name: '上鎖的門', color: '#d6ab4e', make: (x, y) => ({ name: '上鎖的門', keys: [], x, y, w: 2, h: 1, style: 'wood' }) },
+  { id: 'spot', k: 'ITEM_SPOTS', name: '物品擺放點', color: '#ffe04a', make: (x, y) => ({ x, y, loot: 'treasure', chance: 20 }) },
   { id: 'spawn', k: 'PLAYER_SPAWNS', name: '玩家出生點', color: '#5fb0ff', make: (x, y) => [x, y] },
   { id: 'extract', k: 'EXTRACTS', name: '撤離點', color: '#5dff8a', make: (x, y) => ({ x, y, name: `撤離點 ${S.O.EXTRACTS.length + 1}` }) },
   { id: 'district', k: 'DISTRICTS', name: '分區名稱', color: '#ebdfca', make: (x, y) => ({ name: '新分區', x, y }) },
@@ -45,7 +47,7 @@ function anchorFor(type, cx, cy) {
 
 /** (fx, fy)（格子座標，可以有小數）點到哪個物件：點位 > 道具與箱子 > 分區名稱 */
 export function hitTest(fx, fy) {
-  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'BOSS_SPAWNS', 'ENEMY_SPAWNS', 'DOORS', 'CRATES', 'PROPS', 'DISTRICTS'];
+  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'BOSS_SPAWNS', 'ENEMY_SPAWNS', 'ITEM_SPOTS', 'DOORS', 'CRATES', 'PROPS', 'DISTRICTS'];
   const pad = Math.max(0, 6 / S.zoom - 0.5);
   for (const k of order) {
     const list = S.O[k];
@@ -182,7 +184,15 @@ function duplicateSelected() {
 }
 
 // ---------- 屬性面板 ----------
-const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區', DOORS: '門' };
+const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區', DOORS: '門', ITEM_SPOTS: '物品擺放點' };
+/** 擺放點的內容選單：隨機表在前，固定物品依分類 */
+function lootOptions(now) {
+  const option = (id, name) => `<option value="${id}" ${id === now ? 'selected' : ''}>${name}</option>`;
+  const groups = {};
+  for (const [id, d] of Object.entries(ITEMS)) if (!d.boss && !d.demoOnly) (groups[d.cat] ??= []).push(option(id, d.name));
+  return `<optgroup label="隨機一件">${Object.entries(GROUND_LOOT).map(([id, t]) => option(id, t.name)).join('')}</optgroup>`
+    + Object.entries(groups).map(([cat, list]) => `<optgroup label="${CAT_NAME[cat] ?? cat}">${list.join('')}</optgroup>`).join('');
+}
 const keyBoxes = (keys) => Object.entries(KEYS).map(([id, d]) => `<label><input type="checkbox" data-f="key" data-key="${id}" ${keys.includes(id) ? 'checked' : ''}> ${d.name}</label>`).join('');
 let onPropsChange = () => {};
 export function initProps(cb) { onPropsChange = cb; }
@@ -237,6 +247,11 @@ export function renderProps() {
         <div class="help">可以開門的鑰匙（至少勾一把）</div>${keyBoxes(o.keys)}
         <label>開門出現 <select data-f="doorBoss"><option value="">沒有 Boss</option>${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${o.boss?.id === b ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
         ${o.boss ? `<label>Boss 位置 x <input type="number" data-f="bossX" value="${o.boss.cell[0]}"></label><label>y <input type="number" data-f="bossY" value="${o.boss.cell[1]}"></label>` : ''}`;
+    } else if (k === 'ITEM_SPOTS') {
+      html += `<label>內容 <select data-f="loot">${lootOptions(o.loot)}</select></label>
+        <label>出現機率（%） <input type="number" data-f="spotChance" min="1" max="100" step="1" value="${o.chance}"></label>
+        ${GROUND_LOOT[o.loot] ? '' : `<label>數量 <input type="number" data-f="qty" min="1" step="1" value="${o.qty ?? 1}"></label>`}
+        <div class="help">每局擲一次，中了就直接擺出來。放在長桌的格子上會擺在桌面</div>`;
     } else if (k === 'EXTRACTS') {
       html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
         <div class="help">在上鎖的門後面時，勾選門的鑰匙：每局固定開放，不佔隨機名額（門要另外放）</div>${keyBoxes(o.keys ?? [])}`;
@@ -260,6 +275,9 @@ export function renderProps() {
           else o.length = 3;
         } else if (k === 'CRATES') o[2] = v;
         else if (f === 'w' || f === 'h') o[f] = Math.max(1, Math.min(8, Math.round(+v) || 1));
+        else if (f === 'loot') { o.loot = v; delete o.qty; }
+        else if (f === 'spotChance') o.chance = Math.max(1, Math.min(100, +v || 1));
+        else if (f === 'qty') { const n = Math.min(ITEMS[o.loot].stack, Math.max(1, Math.round(+v) || 1)); if (n > 1) o.qty = n; else delete o.qty; }
         else if (f === 'style') o.style = v;
         else if (f === 'doorBoss') { if (v) o.boss = { id: v, cell: o.boss?.cell ?? [o.x, o.y - 5] }; else delete o.boss; }
         else if (f === 'bossX' || f === 'bossY') o.boss.cell[f === 'bossX' ? 0 : 1] = Math.round(+v) || 0;

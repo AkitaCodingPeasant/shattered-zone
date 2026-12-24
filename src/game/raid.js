@@ -41,10 +41,12 @@ import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
+import { GroundItems, GroundView } from './groundItems.js';
 import { spendKey, keyNames } from './keyUse.js';
 import { makeWeaponMesh } from './models.js';
 import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
+import { rollSpot } from '../data/groundLoot.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
 
 // reveal：搜索時揭示每件物品所需的秒數；grid：容器格子的寬、高（放不下時往下長）
@@ -230,6 +232,15 @@ export class Raid {
     }
     for (const c of this.containers) if (c.lock) this.addPadlock(c);
     this.doors = map.doors.map((d) => new Door(this, d));
+    // 直接擺在地上或桌上的物品（data/groundLoot.js）
+    this.ground = new GroundItems(this);
+    for (const spot of map.itemSpots) {
+      const item = rollSpot(spot);
+      if (!item) continue;
+      const c = this.addContainer('pile', this.world.cellCenter(spot.x, spot.y), [item]);
+      c.pickup = true;
+      c.lift = spot.lift;
+    }
 
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
@@ -471,8 +482,8 @@ export class Raid {
     if (overflow) for (const it of overflow.items) it.hidden = true;
     if (!mesh) {
       if (kind === 'pile') {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: 0x55504a }));
-        mesh.position.set(pos.x, pos.y + 0.125, pos.z);
+        mesh = new THREE.Group(); // 模型由 GroundItems 依內容放進來
+        mesh.position.copy(pos);
       } else {
         const [w, h, d] = info.size;
         mesh = new THREE.Group();
@@ -695,6 +706,7 @@ export class Raid {
       return _seenBounds;
     };
     w.updatePlatformCutaway(p.pos);
+    this.ground.update(sight);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const footY = deck?.height ?? e.pos.y;
@@ -1973,9 +1985,24 @@ export class Raid {
     this.ui.closeInv();
     // 清掉空的地面物品
     this.containers = this.containers.filter((c) => {
-      if (c.kind === 'pile' && c.grid.isEmpty()) { this.scene.remove(c.mesh); return false; }
+      if (c.kind === 'pile' && c.grid.isEmpty()) { this.ground.remove(c); return false; }
       return true;
     });
+  }
+
+  /** 撿起擺放點的物品：直接放進背包，放不下就留在原地 */
+  pickUp(c) {
+    const [it] = c.grid.items;
+    if (!transfer(gridList(c.grid), it.y * c.grid.w + it.x, this.player.bag)) {
+      this.ui.message('背包已滿', '#ff8a6a');
+      playTone(170, 0.09, 0.08, 'square');
+      return;
+    }
+    this.containers = this.containers.filter((o) => o !== c);
+    this.ground.remove(c);
+    this.ui.message(`撿起 ${ITEMS[it.id].name}`, '#e8c470');
+    this.ui.invDirty = true;
+    playTone(660, 0.08, 0.08, 'triangle');
   }
 
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
@@ -2377,6 +2404,9 @@ export class Raid {
     samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
     samples.position.y = -50;
+    const ground = new GroundView(['bandage', 'ruby', 'rune_echo', 'ball', 'bag_mid', 'armor_plate'].map((id) => ({ id })), this.vision, { glow: true });
+    ground.root.position.y = -50;
+    this.scene.add(ground.root);
     this.scene.add(samples);
     const r = this.renderer;
     r.setRenderTarget(this.vision.sceneRT);
@@ -2400,6 +2430,7 @@ export class Raid {
       for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
       r.setRenderTarget(null);
       this.scene.remove(samples);
+      ground.dispose();
       samples.children[samples.children.length - 4].material.dispose();
       this.effects.releaseAll();
     }
@@ -2425,6 +2456,7 @@ export class Raid {
   dispose() {
     this.ui.unbind();
     this.player.runes.dispose();
+    this.ground.dispose();
     this.vision.dispose();
     this.scout.dispose();
     for (const e of [...this.enemies, ...this.extractedMercenaries]) e.clip.dispose();

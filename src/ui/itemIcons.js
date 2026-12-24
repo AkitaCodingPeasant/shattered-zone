@@ -1,39 +1,16 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ITEMS } from '../data/items.js';
-import { MODS } from '../data/mods.js';
-import { RUNES } from '../data/runes.js';
-import { makeWeaponMesh } from '../game/models.js';
-import { makeArmorModel } from '../game/chibi.js';
-import { PLATE_GLOW, makeRunePlate, makeAmmoModel, makePackModel } from '../game/itemModels.js';
-import { hasMiscModel, makeMiscModel } from '../game/miscItemModels.js';
+import { modelOf, openModel } from '../game/itemModel.js';
 
 /**
  * 物品格的 3D 圖示：用一個離屏的渲染器把模型畫成圖片（每種物品畫一次，之後用快取）。
  * 有圖示的種類：武器、盔甲、背包、符文／刻印銀片、彈藥（同一類彈藥共用造型）、
  * 醫療、物資、任務物品、配件。
- * VIEW：鏡頭從哪個方向看（武器從左側看，槍口朝右；其他從正前方稍微偏上）
+ * 模型與鏡頭方向在 game/itemModel.js。
  */
 const PX = 96;       // 每一格的圖片像素
 const MARGIN = 0.1;  // 四周留白（比例）
-const VIEW = {
-  weapon: [-1, 0.32, 0.12],
-  armor: [0.5, 0.45, 1],
-  plate: [0, 0, 1],
-  ammo: [0, 0, 1],
-  pack: [0.55, 0.35, 1],
-  misc: [0.3, 0.3, 1],
-};
-
-// 個別物品的擺法（模型原本的方向不適合放進格子時）
-const POSE = {
-  // 長弓平放在 x–z 平面（側面看只是一條線）：轉成弓身朝鏡頭、橫向展開
-  longbow: (o) => {
-    o.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
-    o.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
-  },
-};
-
 let renderer = null, scene = null, camera = null;
 const cache = new Map();
 
@@ -50,23 +27,6 @@ function setup() {
   sun.position.set(-2, 4, 3);
   scene.add(sun, new THREE.AmbientLight(0xffffff, 0.35));
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
-}
-
-/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示） */
-function modelOf(id) {
-  const d = ITEMS[id];
-  if (d.weapon) return { key: id, kind: 'weapon', make: () => makeWeaponMesh(id) };
-  if (d.armor) return { key: id, kind: 'armor', make: () => makeArmorModel(id) };
-  if (d.cat === 'rune' || d.cat === 'engrave') {
-    const glow = d.engrave ? PLATE_GLOW.engrave : RUNES[d.rune].bossSummon ? PLATE_GLOW.summon : PLATE_GLOW.rune;
-    return { key: id, kind: 'plate', make: () => makeRunePlate(id, glow) };
-  }
-  if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
-  if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
-  // 配件：同一種的各個稀有度共用圖示
-  const model = d.mod ? `mod_${MODS[d.mod].base}` : id;
-  if (hasMiscModel(model)) return { key: model, kind: 'misc', make: () => makeMiscModel(model) };
-  return null;
 }
 
 /** 依模型的外框調整正交鏡頭，讓模型剛好塞進 aspect（寬/高）的畫面 */
@@ -97,26 +57,6 @@ function frame(obj, dir, aspect) {
   camera.top = cy + h / 2; camera.bottom = cy - h / 2;
   camera.near = 0.01; camera.far = size * 6 + 10;
   camera.updateProjectionMatrix();
-}
-
-/** 這件物品的模型：{ key, obj 擺好姿勢的模型, dir 鏡頭方向, dispose() }；沒有模型回傳 null */
-export function openModel(id) {
-  const m = modelOf(id);
-  if (!m) return null;
-  const obj = new THREE.Group().add(m.make());
-  POSE[id]?.(obj.children[0]);
-  // 武器、盔甲、背包的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
-  const dispose = () => {
-    if (m.kind !== 'plate' && m.kind !== 'ammo' && m.kind !== 'misc') return;
-    obj.traverse((o) => {
-      if (!o.isMesh) return;
-      o.geometry.dispose();
-      if (o.material.userData.shared) return;
-      o.material.map?.dispose();
-      o.material.dispose();
-    });
-  };
-  return { key: m.key, obj, dir: VIEW[m.kind], dispose };
 }
 
 /** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視用） */

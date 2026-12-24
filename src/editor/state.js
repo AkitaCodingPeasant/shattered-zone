@@ -6,7 +6,7 @@
 import { FOOTPRINTS, moveDoor } from '../data/footprints.js';
 import { moveSite } from '../data/bossSites.js';
 
-export const OBJECT_KEYS = ['DISTRICTS', 'PLAYER_SPAWNS', 'EXTRACTS', 'CRATES', 'ENEMY_SPAWNS', 'BOSS_SPAWNS', 'PROPS', 'DOORS'];
+export const OBJECT_KEYS = ['DISTRICTS', 'PLAYER_SPAWNS', 'EXTRACTS', 'CRATES', 'ENEMY_SPAWNS', 'BOSS_SPAWNS', 'PROPS', 'DOORS', 'ITEM_SPOTS'];
 export const CRATE_KINDS = ['crate', 'medical', 'weapon', 'safe'];
 export const PROP_KINDS = Object.keys(FOOTPRINTS).filter((k) => !CRATE_KINDS.includes(k));
 
@@ -14,7 +14,7 @@ export const S = {
   id: '', info: null, maps: [],
   W: 0, H: 0,
   L: null, Hm: null,            // 二維字元陣列（配置圖、高度圖）
-  O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, BOSS_SPAWNS, PROPS, DOORS }
+  O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, BOSS_SPAWNS, PROPS, DOORS, ITEM_SPOTS }
   surfaces: { platforms: [], floorLinks: [] },
   surfaceSource: '',
   surfaceSel: null,             // { id, rectIndex }
@@ -187,6 +187,9 @@ export const PROPS = [${chunk(o.PROPS, 6)}];
 
 // 上鎖的門：欄位說明見 src/data/keys.js
 export const DOORS = [${lines(o.DOORS)}];
+
+// 直接擺在地上或桌上的物品：欄位說明見 src/data/groundLoot.js
+export const ITEM_SPOTS = [${lines(o.ITEM_SPOTS)}];
 `;
 }
 
@@ -205,5 +208,6 @@ export const OBJ = {
   PLAYER_SPAWNS: { get: (o) => [o[0], o[1]], set: (o, x, y) => { o[0] = x; o[1] = y; }, size: () => [1, 1] },
   EXTRACTS: { get: (o) => [o.x, o.y], set: (o, x, y) => { o.x = x; o.y = y; }, size: () => [1, 1] },
   DOORS: { get: (o) => [o.x, o.y], set: moveDoor, size: (o) => [o.w, o.h] },
+  ITEM_SPOTS: { get: (o) => [o.x, o.y], set: (o, x, y) => { o.x = x; o.y = y; }, size: () => [1, 1] },
   DISTRICTS: { get: (o) => [o.x, o.y], set: (o, x, y) => { o.x = x; o.y = y; }, size: () => [1, 1] },
 };

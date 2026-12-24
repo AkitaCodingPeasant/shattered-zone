@@ -4,7 +4,7 @@
  * 座標 (x, y) 的 y 對應世界 Z。每格 1 公尺，北方為地圖上方。
  */
 import { parseTerrain, updatePassability, TERRAIN } from './terrain.js';
-import { placeObjects, placeDoors } from './footprints.js';
+import { placeObjects, placeDoors, placeSpots } from './footprints.js';
 import { mapInfo, DEFAULT_MAP } from './maps/index.js';
 
 export { TERRAIN };
@@ -21,7 +21,7 @@ if (import.meta.hot) import.meta.hot.accept((data) => {
   if (!data || window.dispatchEvent(new CustomEvent('map-data-update', { detail: data, cancelable: true }))) location.reload();
 });
 
-/** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、BOSS_SPAWNS、PROPS、DOORS） */
+/** 地圖的物件（DISTRICTS、PLAYER_SPAWNS、EXTRACTS、CRATES、ENEMY_SPAWNS、BOSS_SPAWNS、PROPS、DOORS、ITEM_SPOTS） */
 export function mapObjects(id) {
   const o = OBJECTS[`./maps/${id}/objects.js`] || {};
   const s = SURFACES[`./maps/${id}/surfaces.js`] || {};
@@ -29,7 +29,7 @@ export function mapObjects(id) {
     DISTRICTS: o.DISTRICTS || [], PLAYER_SPAWNS: o.PLAYER_SPAWNS || [], EXTRACTS: o.EXTRACTS || [],
     CRATES: o.CRATES || [], ENEMY_SPAWNS: o.ENEMY_SPAWNS || [], BOSS_SPAWNS: o.BOSS_SPAWNS || [], PROPS: o.PROPS || [],
     PLATFORMS: s.PLATFORMS || [], FLOOR_LINKS: s.FLOOR_LINKS || [], TEST_SENTRIES: o.TEST_SENTRIES || [],
-    DOORS: o.DOORS || [],
+    DOORS: o.DOORS || [], ITEM_SPOTS: o.ITEM_SPOTS || [],
   };
 }
 
@@ -38,9 +38,10 @@ export function assembleMap(layoutText, heightText, objs, info = {}) {
   const t = parseTerrain(layoutText, heightText);
   const { props, crates } = placeObjects(t, objs.PROPS, objs.CRATES);
   const doors = placeDoors(t, objs.DOORS || []);
+  const itemSpots = placeSpots(t, objs.ITEM_SPOTS || [], props);
   updatePassability(t); // 道具、箱子與關著的門占了格子
   return {
-    ...t, crates, props, doors, districts: objs.DISTRICTS,
+    ...t, crates, props, doors, itemSpots, districts: objs.DISTRICTS,
     playerSpawns: objs.PLAYER_SPAWNS, extracts: objs.EXTRACTS, enemySpawns: objs.ENEMY_SPAWNS,
     platforms: objs.PLATFORMS, floorLinks: objs.FLOOR_LINKS, testSentries: objs.TEST_SENTRIES,
     outside: info.outside || 'none',

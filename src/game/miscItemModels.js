@@ -3,10 +3,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { seeded, fabricTexture } from './itemModels.js';
 
 /**
- * 物品格圖示用的模型（戰局裡不會出現）：醫療、物資、任務物品、武器配件。
+ * 物品格圖示與地上物品用的模型：醫療、物資、任務物品、武器配件。
  * BUILDERS 的 key 是物品 id（配件是 mod_xxx）。模型面向 +z，大小隨意，圖示會依外框自動縮放。
  * 除了容器都是 1×1 的格子，所以長條形的東西斜放（tilt），成對的配件靠輪廓和顏色區分。
- * 材質共用、不釋放；幾何每次新建，由 itemIcons.js 畫完後釋放。
+ * 材質共用、不釋放；幾何每次新建，由 itemModel.js 的 dispose() 釋放。
  */
 
 /** 細長條紋貼圖：木紋、金屬刷紋（strength 越大越明顯） */

@@ -52,6 +52,7 @@ function mapTestLoadout(map) {
     ] },
   };
   return {
+    ...(map === 'ground-test' && { backpack: makeItem('bag_large') }),
     ...keys,
     weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
     armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
@@ -96,7 +97,7 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
-    const useTestKit = ['bridge-test', 'abyss-test', 'windpass', 'lock-test'].includes(TEST?.map);
+    const useTestKit = ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test'].includes(TEST?.map);
     const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);

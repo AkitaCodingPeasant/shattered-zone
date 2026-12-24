@@ -6,6 +6,7 @@ import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, VOID_CHARS, GAP_LEVELS, S
 import { footprintCells } from '../data/footprints.js';
 import { siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
+import { spotName } from '../data/groundLoot.js';
 import { S, OBJ } from './state.js';
 import { floatOrigin, normRect } from './tools.js';
 
@@ -346,6 +347,14 @@ function drawObjects(z) {
   };
   for (const [x, y, g] of O.ENEMY_SPAWNS) dot(x, y, g ? '#ff2a2a' : '#ff7a6a', g ? 4 : 3);
   for (const [x, y] of O.PLAYER_SPAWNS) dot(x, y, '#5fb0ff', 4);
+  for (const s of O.ITEM_SPOTS) {
+    dot(s.x, s.y, '#ffe04a', 4);
+    if (z < 8) continue;
+    ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3; ctx.fillStyle = '#fff0a0'; ctx.strokeStyle = '#000';
+    const text = `${spotName(s)}　${s.chance}%`;
+    ctx.strokeText(text, px(s.x + 0.5), py(s.y) - 4); ctx.fillText(text, px(s.x + 0.5), py(s.y) - 4);
+  }
   for (const d of O.DOORS) if (d.boss && selected(d)) dot(...d.boss.cell, '#c77dff', 5);
   drawBossSites(z, dot);
   ctx.font = 'bold 12px system-ui';
