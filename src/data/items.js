@@ -378,7 +378,7 @@ export const BOSS_DROP_COUNTS = {
   leon: [[1, 0.5], [2, 0.25], [3, 0.25]],
 };
 /** 不佔遺物件數、每次必掉的東西 */
-export const BOSS_SURE_DROPS = { hunter: ['key_hunter'] };
+export const BOSS_SURE_DROPS = { hunter: ['key_hunter'], leon: ['key_leon'] };
 export function rollBossDrops(bossId) {
   const ids = BOSS_DROPS[bossId];
   if (!ids) return [];

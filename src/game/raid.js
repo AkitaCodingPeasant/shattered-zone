@@ -211,24 +211,25 @@ export class Raid {
     this.player.syncMesh();
     scene.add(this.player.mesh);
     this.startValue = this.player.carriedValue();
+    this.spawnPos = this.player.pos.clone();
 
     // ---- 容器 ----
     this.containers = [];
     const finds = new Map(); // 箱子 → 額外開出的物品（crateFinds）
-    for (const { id, chance, area: [ax, ay, aw, ah] } of info.crateFinds ?? []) {
-      const inside = map.crates.filter((c) => c.cx >= ax && c.cx < ax + aw && c.cz >= ay && c.cz < ay + ah);
-      if (inside.length && Math.random() < chance) finds.set(pick(inside), makeItem(id));
+    for (const { id, chance, areas } of info.crateFinds ?? []) {
+      if (Math.random() >= chance) continue;
+      const inside = map.crates.filter((c) => !c.lock && this.openToSpawn(c.cx * CELL, c.cz * CELL)
+        && areas.some(([ax, ay, aw, ah]) => c.cx >= ax && c.cx < ax + aw && c.cz >= ay && c.cz < ay + ah));
+      if (!inside.length) continue;
+      const crate = pick(inside);
+      finds.set(crate, [...(finds.get(crate) ?? []), makeItem(id)]);
     }
     for (const c of map.crates) {
       const x = c.cx * CELL, z = c.cz * CELL;
-      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.has(c) ? [finds.get(c)] : []), ...rollLoot(c.kind)]).lock = c.lock ?? null;
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind)]).lock = c.lock ?? null;
     }
     for (const c of this.containers) if (c.lock) this.addPadlock(c);
     this.doors = map.doors.map((d) => new Door(this, d));
-    // 撤離點的門：用同一把鑰匙、離它最近的那扇
-    for (const ex of this.extracts) {
-      if (ex.keys) ex.door = this.doors.filter((d) => d.keys.some((k) => ex.keys.includes(k))).sort((a, b) => a.distanceTo(ex.pos) - b.distanceTo(ex.pos))[0];
-    }
 
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
@@ -403,6 +404,20 @@ export class Raid {
     lock.position.set(0, h * 0.62, d / 2 + 0.1);
     c.mesh.add(lock);
     c.padlock = lock;
+  }
+
+  /** 箱子旁邊（緊鄰的格子）有沒有從出生點不用鑰匙就走得到的地方。只看一格，才不會隔著牆算到屋外 */
+  openToSpawn(x, z) {
+    const w = this.world, p = new THREE.Vector3();
+    for (let dz = -CELL; dz <= CELL; dz += CELL) {
+      for (let dx = -CELL; dx <= CELL; dx += CELL) {
+        p.set(x + dx, 0, z + dz);
+        if (w.isSolid(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) continue;
+        p.y = w.heightAt(p.x, p.z);
+        if (w.connected(this.spawnPos, p)) return true;
+      }
+    }
+    return false;
   }
 
   makeExtract(e) {
@@ -1748,6 +1763,9 @@ export class Raid {
         items.unshift(makeItem(squadDrop.id));
         this.squadDropMisses[e.typeId] = 0;
       } else this.squadDropMisses[e.typeId] = misses + 1;
+    }
+    for (const { type, id, chance } of this.mapInfo.enemyFinds ?? []) {
+      if (type === e.typeId && Math.random() < chance) items.unshift(makeItem(id));
     }
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;

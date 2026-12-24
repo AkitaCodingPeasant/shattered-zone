@@ -322,6 +322,13 @@ const BUILDERS = {
     });
   },
   key_hunter: (g, M) => keyShape(g, M, M.steel, [0.32, 0.14, 0.24]),
+  key_leon: (g, M) => { add(g, ball(0.09), M.ruby, [0, 0.46, 0.06]); return keyShape(g, M, M.gold, [0.32, 0.22, 0.32]); },
+  token_witch: (g, M) => tokenPlate(g, M, M.lens),
+  key_smuggler: (g, M) => keyShape(g, M, M.dark, [0.2, 0.34, 0.12]),
+  key_station: (g, M) => keyShape(g, M, M.brass, [0.32, 0.32]),
+  key_town: (g, M) => keyShape(g, M, M.iron, [0.28, 0.16]),
+  key_mason: (g, M) => keyShape(g, M, M.stone, [0.3]),
+  key_ranger: (g, M) => keyShape(g, M, M.oak, [0.16, 0.28]),
   key_test_copper: (g, M) => keyShape(g, M, M.brass, [0.3, 0.2, 0.3]),
   key_test_iron: (g, M) => keyShape(g, M, M.iron, [0.26, 0.3]),
   key_test_rusty: (g, M) => keyShape(g, M, M.leaf, [0.18]),

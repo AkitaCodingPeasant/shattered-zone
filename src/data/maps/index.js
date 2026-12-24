@@ -7,7 +7,9 @@
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
  * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營
- * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, area }]，chance 是整個範圍每局合計的機率，中了就放進其中一個箱子
+ * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
+ *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
+ * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
  */
 export const MAPS = [
@@ -15,7 +17,15 @@ export const MAPS = [
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea' },
   { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上西脊，從南北兩座吊橋或風切谷底通過山口', raidTime: 900, enemyCount: 24, outside: 'none',
-    crateFinds: [{ id: 'key_hunter', chance: 0.05, area: [320, 130, 12, 8] }] },
+    crateFinds: [
+      { id: 'key_hunter', chance: 0.05, areas: [[320, 130, 12, 8]] },                         // 獵人小屋
+      { id: 'key_town', chance: 0.1, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
+      { id: 'key_station', chance: 0.1, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站
+      { id: 'key_mason', chance: 0.1, areas: [[38, 12, 134, 60]] },                           // 西脊石料場
+      { id: 'key_ranger', chance: 0.1, areas: [[205, 8, 62, 32], [270, 225, 100, 60]] },      // 烽火山、南側林地
+      { id: 'key_smuggler', chance: 0.1, areas: [[50, 240, 70, 30]] },                        // 走私者營地、林中藏貨點
+    ],
+    enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.25 }] },
   { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
   { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', raidTime: 900, enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
   { id: 'elosas', name: '埃落撒斯上層', desc: '魔力災害撕開的巨大裂谷：北岸高地由獵巫者封鎖，崖下是谷中商店街，靠吊橋與碎裂岩台越過深淵', raidTime: 1200, enemyCount: 60, mercenaries: [5, 8], outside: 'none', factions: { raider: 40, merchant: 35, wanderer: 25 }, garrisons: [{ faction: 'witch', area: [0, 0, 400, 84] }, { faction: 'witch', area: [134, 84, 144, 26] }, { faction: 'merchant', area: [212, 186, 86, 34] }] },

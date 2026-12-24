@@ -264,7 +264,7 @@ export class RaidUI {
       const d = Math.hypot(dx, dz);
       const a = Math.atan2(dx, -dz);
       const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
-      return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b>${ex.keys && !ex.door?.open ? `<div class="need">需要${keyNames(ex.keys)}</div>` : ''}</div>`;
+      return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b>${ex.keys && !r.world.connected(r.spawnPos, ex.pos) ? `<div class="need">需要${keyNames(ex.keys)}</div>` : ''}</div>`;
     }).join('') + (r.quests ? r.quests.lines().map((q) =>
       `<div class="qline ${q.done ? 'done' : ''}">${q.title}：${q.text} <b>${q.done ? '✔' : `${q.cur}/${q.need}`}</b></div>`).join('') : ''));
 

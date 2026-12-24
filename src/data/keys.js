@@ -24,6 +24,13 @@ export const DOOR_STYLES = { wood: '木門', vault: '寶庫鐵門', gate: '禁�
 
 export const KEYS = {
   key_hunter: { name: '杭特的鑰匙', value: 3000, rarity: 4, uses: 1, desc: '杭特隨身帶著的鐵鑰匙。獵人小屋的密室和東側密林的獵徑用的是同一種鎖，但鑰匙齒只撐得住再開一次。' },
+  key_leon: { name: '里昂的鑰匙', value: 3500, rarity: 4, uses: 1, desc: '焚風里昂貼身保管的鑰匙，打得開焚風要塞的寶庫，或墓室裡通往山腳的密道。齒紋磨損嚴重，只夠再開一次。' },
+  token_witch: { name: '獵巫者通行憑證', value: 2400, rarity: 3, token: true, uses: 3, desc: '衛兵隊長配發的銀片，打得開焚風要塞的軍火庫和北風哨堡的軍械庫。每用一次，紋路就暗一截。' },
+  key_smuggler: { name: '走私者的鑰匙', value: 2000, rarity: 3, uses: 3, desc: '走私者營地流出的鑰匙，打得開岩壁裡的藏貨窟。' },
+  key_station: { name: '驛站鑰匙', value: 1500, rarity: 2, uses: 5, desc: '斷風山驛的公務鑰匙，打得開車站站長室和驛館帳房。' },
+  key_town: { name: '鎮民鑰匙', value: 700, rarity: 1, desc: '山口驛鎮的老鑰匙，鐵匠鋪和南北兩間民宅用的是同一種鎖。' },
+  key_mason: { name: '石匠鑰匙', value: 500, rarity: 1, desc: '沾滿石粉的鑰匙，打得開西脊石料場的工具坊。' },
+  key_ranger: { name: '巡山人鑰匙', value: 800, rarity: 2, desc: '巡山人共用的鑰匙，打得開烽火山的守望人小屋和南林木屋。' },
   key_test_copper: { name: '銅鑰匙', value: 3000, rarity: 3, demoOnly: true, desc: '試驗用：同時打得開寶庫和捷徑。' },
   key_test_iron: { name: '鐵鑰匙', value: 1200, rarity: 2, uses: 2, demoOnly: true, desc: '試驗用：打得開上鎖的武器箱與保險箱。鑰匙齒已經快磨平了。' },
   key_test_rusty: { name: '鏽鑰匙', value: 300, rarity: 1, uses: 1, demoOnly: true, desc: '試驗用：這把鑰匙不會發給你，用來看缺鑰匙時的提示。' },
