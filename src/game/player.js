@@ -63,6 +63,7 @@ export class Player {
     this.pockets = pocketGrid(loadout.pockets || []);
     this.backpack = loadout.backpack || null;
     this.bag = new Carry(this.pockets, () => this.backpack);
+    this.vault = loadout.vault || null; // 貼身鐵匣：裡面的彈藥、醫療用品要拿出來才能用，所以不算在 bag 裡
     this.armor = [0, 1].map((i) => (loadout.armor && loadout.armor[i]) || null); // [胸甲, 頭盔]
     this.skill = new Skill(skillId);
     this.runes = new RuneBracelet(this, raid, loadout.runes || []);
@@ -148,7 +149,7 @@ export class Player {
   }
 
   carriedValue() {
-    return this.pockets.totalValue() + [this.backpack, ...this.weapons, ...this.armor].reduce((s, w) => s + itemValue(w), 0)
+    return this.pockets.totalValue() + [this.backpack, this.vault, ...this.weapons, ...this.armor].reduce((s, w) => s + itemValue(w), 0)
       + this.runes.slots.reduce((s, r) => s + itemValue(r), 0);
   }
 

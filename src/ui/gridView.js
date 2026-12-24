@@ -66,10 +66,9 @@ export function boxHTML(item, grid, src, opts) {
     ${gridHTML(grid, src, opts)}`;
 }
 
-/** 背包詳情裡的內容格子 */
+/** 背包、容器詳情裡的內容格子 */
 export function packInnerHTML(item, grid, src) {
-  const p = packOf(item);
-  return `<h4>內容物 <span class="dim small">${p[0]}×${p[1]}</span></h4>${gridHTML(grid, src)}`;
+  return `<h4>內容物 <span class="dim small">${grid.w}×${grid.h}</span></h4>${gridHTML(grid, src)}`;
 }
 
 export const isPack = (it) => !!(it && packOf(it));

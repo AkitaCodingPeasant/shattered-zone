@@ -239,6 +239,13 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
 .eslots .cell { width: auto; }
 .wslots .cell { width: auto; aspect-ratio: auto; height: 64px; }
+/* 裝備頁兩欄（倉庫、戰局背包、屍體共用）：左邊穿戴的裝備，右邊攜帶的物品 */
+.gear-cols { display: flex; gap: 24px; align-items: flex-start; }
+.gear-l { flex: 0 0 auto; width: calc(var(--cs) * 4 + 6px); }
+.gear-r { flex: 0 0 auto; }
+#sec-load .gear-r, .inv-col.gear-cols .gear-r { min-width: calc(var(--cs) * 5 + 8px); } /* 最寬的背包 5 格，換背包時版面不跳 */
+@media (max-height: 760px) { #stash .wslots .cell { height: 54px; } } /* 矮螢幕：商人分頁的身上裝備也不用捲動 */
+.vault-grid { min-height: calc(var(--cs) * 2 + 2px); } /* 鐵匣都是 2 列高 */
 /* 格子欄位：先鋪空格，物品依 grid-column／grid-row 蓋在上面 */
 .igrid { display: grid; grid-template-columns: repeat(var(--w), var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 10px; width: max-content; }
 .igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
@@ -283,6 +290,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .inv-quest-content .q-objs { font-size: 13px; }
 .inv-quest-content .q-objs li { border-top: 1px solid #343b34; }
 .raid-quest-pending { display: block; font-size: 11px; text-align: right; }
+/* 窄畫面：搜刮欄開著時先收起任務，兩欄裝備才放得下 */
+@media (max-width: 1500px) { #inv-loot-col:not(.hidden) ~ .inv-quests { display: none; } }
 @media (max-width: 750px) {
   .inv-panel:has(.inv-quests:not(.hidden)) { flex-wrap: wrap; gap: 12px; }
 }

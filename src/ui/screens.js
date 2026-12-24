@@ -1,5 +1,5 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
-import { ITEMS, makeItem, itemValue, packOf, boxOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { QUEST, objNeed } from '../data/quests.js';
@@ -9,7 +9,7 @@ import { STASH_W } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { MAPS } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid } from '../core/grid.js';
-import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
@@ -28,7 +28,7 @@ const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
-const WHERE = { stash: '倉庫', pocket: '口袋', pack: '背包', packslot: '背著', armor: '穿著', rune: '符文手環', mail: '信箱' };
+const WHERE = { stash: '倉庫', pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環', mail: '信箱' };
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
 const itemsText = (list) => list.map(([id, n]) => `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`).join('、');
@@ -42,6 +42,7 @@ export function showScreen(name) {
  * 商人分頁：左邊是子分頁「交易」（貨架）或「任務」（委託列表與內容，game/quests.js），
  *   右邊只顯示自己的倉庫或身上裝備（side 切換）。信箱分頁同樣左邊信件、右邊倉庫／身上。
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽
+ *       vault 裝備中的貼身鐵匣的內容 / vaultslot 鐵匣槽
  *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / shop 商人貨架（拖進去 = 賣給這個商人）
  *       mail 選中信件的附件（只能拿出，core/mail.js）
  *       詳情視窗裡的：open.<視窗 id> 倉庫裡背包或容器的內容、mod.<視窗 id> 武器的配件槽
@@ -215,6 +216,7 @@ export class StashScreen {
     lo.armor ||= [null, null];
     lo.pockets ||= [];
     lo.backpack ??= null;
+    lo.vault ??= null;
     const pockets = pocketGrid(lo.pockets);
     return {
       save,
@@ -235,10 +237,16 @@ export class StashScreen {
     this.render();
   }
 
-  /** 所有物品（倉庫、身上、背包內容） */
+  /** 所有物品（倉庫、身上，含背包與容器的內容） */
   allItems(c) {
-    const packs = [...c.stash.items, c.save.loadout.backpack].filter((it) => it && it.contents);
-    return [...c.stash.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, c.save.loadout.backpack, ...packs.flatMap((p) => p.contents)].filter(Boolean);
+    const lo = c.save.loadout;
+    const deep = (it) => [it, ...(it.contents || []).flatMap(deep)];
+    return [...c.stash.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, lo.backpack, lo.vault].filter(Boolean).flatMap(deep);
+  }
+
+  /** 可以打開格子的背包、容器：放在倉庫，或收在鐵匣裡 */
+  canOpen(c, it) {
+    return c.stash.has(it) || [c.save.loadout.vault, ...c.stash.items].some((b) => isVault(b) && b.contents?.includes(it));
   }
 
   list(c, src) {
@@ -251,7 +259,9 @@ export class StashScreen {
       case 'pocket': return gridList(c.pockets, { swapFallback: c.stash });
       case 'pack': return c.carry.pack ? gridList(c.carry.pack, { swapFallback: c.stash }) : null;
       case 'packslot': return packSlotList(() => c.save.loadout.backpack, (it) => { c.save.loadout.backpack = it; });
-      case 'open': return win && innerGrid(win.item) && c.stash.has(win.item) ? gridList(innerGrid(win.item)) : null;
+      case 'vault': return c.save.loadout.vault ? gridList(boxGrid(c.save.loadout.vault), { swapFallback: c.stash }) : null;
+      case 'vaultslot': return vaultSlotList(() => c.save.loadout.vault, (it) => { c.save.loadout.vault = it; });
+      case 'open': return win && innerGrid(win.item) && this.canOpen(c, win.item) ? gridList(innerGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => c.weapons[i] || null,
         set: (i, it) => { c.weapons[i] = it; },
@@ -275,7 +285,7 @@ export class StashScreen {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(c, it) {
     if (!it) return null;
-    for (const src of ['shop', 'mail', 'weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'stash', ...this.fw.wins.map((w) => `open.${w.id}`)]) {
+    for (const src of ['shop', 'mail', 'weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', 'stash', ...this.fw.wins.map((w) => `open.${w.id}`)]) {
       const l = this.list(c, src);
       if (!l) continue;
       const i = l.grid ? l.grid.indexOf(it) : slotIndexOf(l, it, 3);
@@ -415,7 +425,7 @@ export class StashScreen {
     if (!moveItem(this.list(c, src), idx, this.list(c, 'weapon'), s)) this.flash('換下來的武器放不下');
   }
 
-  /** 穿上盔甲、背上背包、裝上符文 */
+  /** 穿上盔甲、背上背包、裝上符文與鐵匣 */
   equipGear(c, src, idx) {
     const it = this.list(c, src).get(idx);
     const cat = ITEMS[it.id].cat;
@@ -425,6 +435,7 @@ export class StashScreen {
       const s = c.runes.findIndex((r) => !r);
       ok = moveItem(this.list(c, src), idx, this.list(c, 'rune'), s >= 0 ? s : 0);
     } else if (packOf(it)) ok = moveItem(this.list(c, src), idx, this.list(c, 'packslot'), 0);
+    else if (isVault(it)) ok = moveItem(this.list(c, src), idx, this.list(c, 'vaultslot'), 0);
     else ok = moveItem(this.list(c, src), idx, this.list(c, 'armor'), armorIndex(it.id));
     if (!ok) this.flash('換下來的裝備放不下');
   }
@@ -441,9 +452,15 @@ export class StashScreen {
     // 容器打開著：裝得下的東西右鍵直接收進去，從容器裡右鍵則拿回倉庫
     const box = src.startsWith('open.') ? null : this.openBox(it);
     if (box && transfer(l, idx, box)) return;
-    if (boxOf(it)) { this.flash('容器只能放在倉庫，左鍵打開'); return; }
-    if (src.startsWith('open.') && boxOf(this.fw.get(src.slice(5)).item)) { transfer(l, idx, stash); return; }
     if (src === 'mail') { l.grid.remove(it); c.stash.addGrow(it, 9999); this.flash(`領取 ${ITEMS[it.id].name}，放進倉庫`); return; }
+    if (boxOf(it)) {
+      // 鐵匣：倉庫 ↔ 鐵匣槽；其他容器：倉庫 ↔ 裝備中的鐵匣
+      if (src !== 'stash') { if (!transfer(l, idx, stash)) this.flash('倉庫已滿'); }
+      else if (isVault(it)) this.equipGear(c, src, idx);
+      else if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，左鍵打開');
+      return;
+    }
+    if (src.startsWith('open.') && boxOf(this.fw.get(src.slice(5)).item)) { transfer(l, idx, stash); return; }
     const cat = ITEMS[it.id].cat;
     if (src === 'stash') {
       if (cat === 'weapon' || cat === 'armor' || packOf(it) || (cat === 'rune' && c.runes.some((r) => !r))) { this.equipGear(c, src, idx); return; }
@@ -456,10 +473,16 @@ export class StashScreen {
     } else if (!transfer(l, idx, stash)) this.flash('倉庫已滿');
   }
 
+  /** 放進裝備中的貼身鐵匣；沒裝鐵匣或放不下回傳 false */
+  toVault(c, list, idx) {
+    const g = boxGrid(c.save.loadout.vault);
+    return !!g && transfer(list, idx, g);
+  }
+
   /** 最上層那個打開著、裝得下 it 的容器格子 */
   openBox(it) {
     const c = this.ctx();
-    return [...this.fw.wins].sort((a, b) => b.t - a.t).filter((w) => !w.info && c.stash.has(w.item))
+    return [...this.fw.wins].sort((a, b) => b.t - a.t).filter((w) => !w.info && this.canOpen(c, w.item))
       .map((w) => boxGrid(w.item)).find((g) => g?.accepts(it)) ?? null;
   }
 
@@ -478,6 +501,7 @@ export class StashScreen {
     if (act === 'equip') this.equipGear(c, loc.src, loc.idx);
     else if (act === 'unequip' || act === 'store') { if (!transfer(l, loc.idx, c.stash)) this.flash('倉庫已滿'); }
     else if (act === 'carry') { if (!transfer(l, loc.idx, c.carry)) this.flash('口袋和背包都放不下'); }
+    else if (act === 'vault') { if (!this.toVault(c, l, loc.idx)) this.flash('貼身鐵匣放不下'); }
     else if (act === 'install') { if (!this.quickInstall(c, loc.src, loc.idx)) this.flash('出戰武器裝不上'); }
     else if (act === 'sell') { this.sell(c, loc.src, loc.idx); this.fw.close(win); }
     else if (act === 'repair') {
@@ -498,11 +522,12 @@ export class StashScreen {
       return [{ act: 'buy', label: `購買 $${fmt(price)}`, cls: c.save.money < price ? 'dim' : '' }, { act: 'close', label: '關閉' }];
     }
     if (loc.src === 'mail') return [{ act: 'store', label: '領取到倉庫' }, { act: 'carry', label: '領取到口袋／背包' }, { act: 'close', label: '關閉' }];
-    const worn = ['weapon', 'armor', 'rune', 'packslot'].includes(loc.src);
+    const worn = ['weapon', 'armor', 'rune', 'packslot', 'vaultslot'].includes(loc.src);
     if (worn) btns.push({ act: 'unequip', label: '卸到倉庫' });
-    else if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
-    if (!boxOf(it) && (loc.src === 'stash' || loc.src.startsWith('open.'))) btns.push({ act: 'carry', label: '放入口袋／背包' });
-    if (loc.src === 'pocket' || loc.src === 'pack') btns.push({ act: 'store', label: '存入倉庫' });
+    else if (d.weapon || d.armor || d.rune || packOf(it) || isVault(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
+    if (!boxOf(it) && (loc.src === 'stash' || loc.src === 'vault' || loc.src.startsWith('open.'))) btns.push({ act: 'carry', label: '放入口袋／背包' });
+    if (!worn && loc.src !== 'vault' && boxGrid(c.save.loadout.vault)?.accepts(it)) btns.push({ act: 'vault', label: '放進鐵匣' });
+    if (['pocket', 'pack', 'vault'].includes(loc.src)) btns.push({ act: 'store', label: '存入倉庫' });
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
     const cost = d.armor ? repairCost(it) : 0;
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
@@ -702,6 +727,7 @@ export class StashScreen {
       const where = base === 'shop' ? `${this.trader.name}的貨架` : base === 'weapon' ? SLOT_LABELS[loc.idx]
         : base === 'open' ? `倉庫・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
       const buttons = this.detailButtons(c, it, loc);
+      const openable = !!boxOf(it) && this.canOpen(c, it);
       if (ITEMS[it.id].weapon) {
         const slots = weaponSlots(it.id);
         win.modSel = Math.min(win.modSel, Math.max(0, slots.length - 1));
@@ -715,17 +741,18 @@ export class StashScreen {
           }
         }
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
-      } else if (boxOf(it) && loc.src === 'stash' && !win.info) {
+      } else if (openable && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === c.save.loadout.backpack ? '<p class="dim small">內容物在「背包」欄</p>'
+          : it === c.save.loadout.vault ? '<p class="dim small">內容物在「貼身鐵匣」欄</p>'
           : packOf(it) && loc.src === 'stash' ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: !!boxOf(it) && loc.src === 'stash' }));
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: openable }));
       }
-      win.el.classList.toggle('box-win', !!boxOf(it) && loc.src === 'stash' && !win.info);
+      win.el.classList.toggle('box-win', openable && !win.info);
       if (boxOf(it) && !win.fitted) {
         win.fitted = true;
-        if (win.aside || base !== 'stash') this.fw.fit(win);
+        if (win.aside || !openable) this.fw.fit(win);
         else { win.aside = true; this.fw.moveAside(win); }
       }
       win.previewKey = '';
@@ -744,20 +771,24 @@ export class StashScreen {
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * c.stash.h} 格`;
     $('load-weapons').innerHTML = c.weapons.map((w, i) => itemCell(w, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: act(w) })).join('');
     $('load-armor').innerHTML = c.armor.map((a, i) => itemCell(a, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(a) })).join('')
-      + itemCell(save.loadout.backpack, 'packslot', 0, { emptyLabel: '背包', cls: act(save.loadout.backpack) });
+      + itemCell(save.loadout.backpack, 'packslot', 0, { emptyLabel: '背包', cls: act(save.loadout.backpack) })
+      + itemCell(save.loadout.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(save.loadout.vault) });
     $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
       + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
     $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open });
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('btn-pack-to-stash').hidden = !pack;
+    const vault = boxGrid(save.loadout.vault);
+    $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
+    $('load-vault-count').textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
     $('load-count').textContent = pack ? `${pack.usedCells()}/${pack.w * pack.h}` : '';
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `
       <div class="skill-card ${save.skill === id ? 'on' : ''}" data-skill="${id}">
         <b>${SKILLS[id].name}</b><span>${SKILLS[id].desc}</span>
       </div>`).join('');
-    const loadValue = c.pockets.totalValue() + [save.loadout.backpack, ...c.weapons, ...c.runes, ...c.armor].reduce((s, w) => s + itemValue(w), 0);
-    $('load-value').textContent = `出戰裝備價值 $${fmt(loadValue)}（陣亡將全部失去）`;
+    const loadValue = c.pockets.totalValue() + [save.loadout.backpack, save.loadout.vault, ...c.weapons, ...c.runes, ...c.armor].reduce((s, w) => s + itemValue(w), 0);
+    $('load-value').textContent = `出戰裝備價值 $${fmt(loadValue)}`;
     this.renderTabs(c);
     this.renderWins(c);
     this.dd.refresh();
@@ -789,7 +820,7 @@ export function renderResult(res, bossTest = false) {
     ${ok
       ? `<div class="row"><span>帶出價值</span><b>$${fmt(res.endValue)}</b></div>
          <div class="row big"><span>本局收益</span><b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}$${fmt(gain)}</b></div>`
-      : `<div class="row big"><span>損失</span><b class="neg">-$${fmt(res.endValue)}</b></div>
-         <p class="note">身上所有裝備與物資都已遺失。</p>`}
+      : `<div class="row big"><span>損失</span><b class="neg">-$${fmt(res.endValue - itemValue(res.vault))}</b></div>
+         <p class="note">${res.vault ? '身上的裝備與物資都已遺失，貼身鐵匣和裡面的東西保留了下來。' : '身上所有裝備與物資都已遺失。'}</p>`}
   `;
 }

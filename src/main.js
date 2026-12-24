@@ -135,10 +135,11 @@ function onRaidEnd(res) {
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
-      save.loadout = { weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack };
+      save.loadout = { weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack, vault: res.vault };
     } else {
       st.deaths++;
-      save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null };
+      // 陣亡：只留下貼身鐵匣和裡面的東西
+      save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
     }
     writeSave(save);
   }

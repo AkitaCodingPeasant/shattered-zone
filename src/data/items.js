@@ -177,9 +177,13 @@ export const ITEMS = {
   bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [5, 5] },
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
-  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類）----------
-  // 只能放在倉庫，不能放進背包、不能帶進戰局；目前只有商人販售，不列入掉落表與軍械庫補齊
+  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
+  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊
   box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
+  // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
+  vault_iron:   { name: '熟鐵匣', cat: 'box', value: 2000,  stack: 1, rarity: 2, box: { size: [2, 2], vault: true }, desc: '貼身鎖在腰間的小鐵匣，裡面的東西死了也帶得回來。' },
+  vault_steel:  { name: '精鋼匣', cat: 'box', value: 10000, stack: 1, rarity: 3, box: { size: [3, 2], vault: true }, desc: '精鋼打造、黃銅包角的貼身鐵匣。' },
+  vault_silver: { name: '祕銀匣', cat: 'box', value: 33333, stack: 1, rarity: 4, box: { size: [4, 2], vault: true }, desc: '祕銀匣身鑲金邊，輕得幾乎感覺不到重量。' },
 };
 
 /**
@@ -195,7 +199,7 @@ const SIZES = {
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
-  box_junk: [4, 4],
+  box_junk: [4, 4], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------
@@ -234,8 +238,10 @@ export const itemSize = (it, r = it.r) => {
 /** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
 export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
 
-/** 容器的定義 { size, cats }（不是容器回傳 null） */
+/** 容器的定義 { size, cats, vault }（不是容器回傳 null） */
 export const boxOf = (it) => (it && ITEMS[it.id].box) || null;
+/** 是不是貼身鐵匣 */
+export const isVault = (it) => !!boxOf(it)?.vault;
 
 /** 所有武器（變體、有底版的 Boss 武器排在各自的底版後面） */
 export const WEAPON_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon && !ITEMS[id].base)

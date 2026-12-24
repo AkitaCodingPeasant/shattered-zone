@@ -10,7 +10,8 @@ const KEY = 'grayzone_save_v2'; // v2：西方奇幻武器系統
 
 /** 倉庫：數量與扣除（交付任務用）也算容器裡的東西，先扣外面的再扣容器裡的 */
 class StashGrid extends Grid {
-  boxes() { return this.items.map(boxGrid).filter(Boolean); }
+  /** 倉庫裡所有容器的格子（含鐵匣裡的容器） */
+  boxes(items = this.items) { return items.map(boxGrid).filter(Boolean).flatMap((g) => [g, ...this.boxes(g.items)]); }
   count(id) { return this.boxes().reduce((s, g) => s + g.count(id), super.count(id)); }
   consume(id, n) {
     let got = super.consume(id, n);
@@ -70,6 +71,7 @@ export function defaultSave() {
       armor: [makeItem('armor_leather'), makeItem('helm_leather')], // 胸甲、頭盔
       pockets,                                      // 口袋（4 個 1×1）
       backpack,                                     // 背著的背包（內容物在 backpack.contents）
+      vault: makeItem('vault_iron'),                // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
     },
     skill: 'roll',
     gotRunesV2: true,
@@ -80,6 +82,7 @@ export function defaultSave() {
     gotBossRelicsV1: true, // 新存檔的倉庫已經照清單放了 Boss 遺物
     gridV1: true,          // 格子背包
     packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
+    gotVaultV1: true,      // 貼身鐵匣
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
     quests: {},  // 任務進度（game/quests.js）
     mail: [],    // 信箱（core/mail.js）
@@ -182,6 +185,11 @@ export function loadSave() {
         const rest = [s.loadout.backpack, ...s.stash].filter(Boolean).flatMap(refitPack);
         const g = stashGrid(s); // 不整理倉庫，只找空位補進去
         for (const it of [...rest, makeItem('bag_pouch')]) g.addGrow(it, 9999);
+      }
+      // 貼身鐵匣：舊存檔直接裝上一個熟鐵匣（只送一次）
+      if (!s.gotVaultV1) {
+        s.gotVaultV1 = true;
+        s.loadout.vault ||= makeItem('vault_iron');
       }
       s.quests ||= {};
       s.mail ||= [];

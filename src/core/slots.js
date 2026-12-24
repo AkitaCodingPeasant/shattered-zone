@@ -1,5 +1,5 @@
-import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, itemSize } from '../data/items.js';
-import { innerGrid } from './grid.js';
+import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, isVault, itemSize } from '../data/items.js';
+import { innerGrid, boxGrid } from './grid.js';
 
 /**
  * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
@@ -174,7 +174,7 @@ export function weaponModList(weapon, onChange, { readonly = false, detachOnly =
 /**
  * 換算拖放的目的地，回傳 [欄位, 序號, 移動選項]：
  *   配件拖到武器上（格子裡指著武器、或武器欄）→ 那把武器的對應配件槽
- *   一般物品拖到背包槽 → 背包裡找得到的空位（getPackList 回傳背包內部的欄位）
+ *   一般物品拖到背包槽 → 背包裡找得到的空位（getPackList 回傳背包內部的欄位）；拖到鐵匣槽同理
  * opts：{ r, over }，格子欄位用 over（滑鼠指著的格子）找目標物品
  */
 export function itemDropTarget(list, idx, item, getModList, opts = {}, getPackList = null) {
@@ -189,7 +189,17 @@ export function itemDropTarget(list, idx, item, getModList, opts = {}, getPackLi
     const spot = pl && pl.grid.findSpot(item);
     if (spot) return [pl, spot.y * pl.grid.w + spot.x, { r: spot.r }];
   }
+  if (list.vaultSlot && !isVault(item) && list.get(0)) {
+    const g = boxGrid(list.get(0));
+    const spot = g.findSpot(item);
+    if (spot) return [gridList(g), spot.y * g.w + spot.x, { r: spot.r }];
+  }
   return [list, idx, opts];
+}
+
+/** 鐵匣槽：只放貼身鐵匣。readonly：戰局中不能卸下或更換 */
+export function vaultSlotList(get, set, readonly = false) {
+  return { vaultSlot: true, readonly, get: () => get(), set: (i, it) => set(it), accepts: isVault };
 }
 
 /** 背包槽：只放背包 */

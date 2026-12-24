@@ -52,18 +52,24 @@
   <!-- ===== 戰局背包 ===== -->
   <div id="inv" class="hidden">
     <div class="inv-panel">
-      <div class="inv-col">
+      <div class="inv-col gear-cols">
+        <div class="gear-l">
         <h3>武器</h3>
         <div id="inv-weapons" class="grid wslots"></div>
-        <h3>盔甲・背包 <span class="dim small">胸甲：一般命中、近戰 · 頭盔：爆擊</span></h3>
-        <div id="inv-armor" class="grid eslots"></div>
+        <h3 title="胸甲擋一般命中與近戰，頭盔擋爆擊">盔甲・背包・鐵匣</h3>
+        <div id="inv-armor" class="grid rslots"></div>
         <h3>符文手環 <span class="dim small">Z／X／C</span></h3>
         <div id="inv-runes" class="grid eslots"></div>
+        <h3 title="陣亡時保留">貼身鐵匣 <span id="inv-vault-info" class="dim"></span></h3>
+        <div id="inv-vault" class="vault-grid"></div>
+        </div>
+        <div class="gear-r">
         <h3>口袋</h3>
         <div id="inv-pockets"></div>
         <h3>背包 <span id="inv-bag-info" class="dim"></span></h3>
         <div id="inv-bag"></div>
         <div id="inv-value" class="dim"></div>
+        </div>
       </div>
       <div class="inv-col" id="inv-loot-col">
         <h3 id="inv-loot-title"></h3>
@@ -98,7 +104,7 @@
       <ul class="howto">
         <li>帶著裝備進入戰局，搜刮物資箱、擊倒敵人</li>
         <li>在時間內抵達<b class="g">綠色撤離點</b>並停留 5 秒</li>
-        <li>撤離成功：保留所有戰利品 · 陣亡：身上一切歸零</li>
+        <li>撤離成功：保留所有戰利品 · 陣亡：只留下貼身鐵匣裡的東西</li>
       </ul>
       <button id="btn-start" class="primary">開始</button>
       <button id="btn-boss-sim">Boss 戰模擬器</button>
@@ -161,18 +167,27 @@
         <p id="stash-hint" class="dim small pane-foot"></p>
       </section>
       <section id="sec-load">
-        <h3>出戰裝備<span class="side-tabs trade-only"></span></h3>
+        <h3 class="trade-only">出戰裝備<span class="side-tabs trade-only"></span></h3>
+        <div class="gear-cols">
+        <div class="gear-l">
+        <h3>武器</h3>
         <div id="load-weapons" class="grid wslots"></div>
-        <h3>盔甲・背包 <span class="dim small">（陣亡會失去；盔甲左鍵可修理）</span></h3>
-        <div id="load-armor" class="grid eslots"></div>
-        <h3>符文手環・位移技能 <span class="dim small">（Z／X／C、空白鍵；點技能可切換）</span></h3>
+        <h3 title="陣亡會失去（鐵匣除外）；盔甲左鍵可修理">盔甲・背包・鐵匣</h3>
+        <div id="load-armor" class="grid rslots"></div>
+        <h3 title="符文 Z／X／C、位移技能空白鍵；點技能可切換">符文手環・位移技能</h3>
         <div id="load-runes" class="grid rslots"></div>
+        <h3 title="陣亡時，鐵匣和裡面的東西都會保留">貼身鐵匣 <span id="load-vault-count" class="dim"></span> <span class="dim small">陣亡保留</span></h3>
+        <div id="load-vault" class="vault-grid"></div>
+        </div>
+        <div class="gear-r">
         <h3>口袋 <button id="btn-pockets-to-stash" class="h3-btn">口袋存入倉庫</button></h3>
         <div id="load-pockets"></div>
         <h3>背包 <span id="load-count" class="dim"></span> <button id="btn-pack-to-stash" class="h3-btn">背包存入倉庫</button></h3>
         <div id="load-bag"></div>
         <div class="stash-only">
           <p id="load-value" class="dim small"></p>
+        </div>
+        </div>
         </div>
       </section>
     </div>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, weaponSlots, modFits, packOf } from '../data/items.js';
+import { ITEMS, weaponSlots, modFits, packOf, boxOf } from '../data/items.js';
 import { EXTRACT_TIME, CELL } from '../config.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -8,7 +8,7 @@ import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { drawMapBase } from './mapDraw.js';
-import { packGrid } from '../core/grid.js';
+import { packGrid, boxGrid } from '../core/grid.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
 
@@ -26,7 +26,7 @@ const GUN_FLASH_TIME = 0.13;
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
-const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', armor: '穿著', rune: '符文手環' };
+const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環' };
 
 function weaponCells(weapons, src, held, active) {
   return weapons.map((it, i) => itemCell(it, src, i, { emptyLabel: SLOT_LABELS[i], cls: `${i === held ? 'cur' : ''} ${active(it)}` })).join('');
@@ -53,7 +53,7 @@ export class RaidUI {
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
-      invValue: $('inv-value'),
+      invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
       manaBar: $('mana-bar'), manaText: $('mana-text'), runes: $('runes'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
@@ -396,12 +396,16 @@ export class RaidUI {
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
     el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
-    el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
+    el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act)
+      + itemCell(p.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(p.vault) });
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
     const pack = p.bag.pack;
     el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
+    const vault = boxGrid(p.vault);
+    el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
+    el.invVaultInfo.textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
     el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
     const loot = r.lootTarget;
     el.invLootCol.classList.toggle('hidden', !loot);
@@ -414,17 +418,17 @@ export class RaidUI {
       const contents = gridHTML(loot.grid, 'loot', searchOpts);
       const body = loot.body;
       const bodyPack = r.invList('bodyPack')?.grid;
-      el.invLoot.innerHTML = body ? `
+      el.invLoot.innerHTML = body ? `<div class="gear-cols"><div class="gear-l">
         <h3>武器</h3>
         <div class="grid wslots">${weaponCells(body.weapons, 'bodyWeapon', body.heldSlot, act)}</div>
         <h3>盔甲・背包</h3>
         <div class="grid eslots">${armorCells(body.armor, body.backpack, 'bodyArmor', 'bodyPackSlot', act)}</div>
-        <h3>口袋</h3>
+        </div><div class="gear-r"><h3>口袋</h3>
         ${contents}
         ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.w * bodyPack.h}</span></h3>
         ${gridHTML(bodyPack, 'bodyPack', { active: open })}` : ''}
         ${loot.overflow && !loot.overflow.isEmpty() ? `<h3>散落物品</h3>${gridHTML(loot.overflow, 'bodyOverflow', searchOpts)}` : ''}
-      ` : contents;
+      </div></div>` : contents;
       this.searchBar = el.invLoot.querySelector('.search-bar i');
       this.updateSearchBar();
     }
@@ -443,7 +447,7 @@ export class RaidUI {
       if (!loc) { this.fw.close(win); continue; }
       const base = loc.src.split('.')[0];
       const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
-        : base === 'open' ? `${loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'open' ? `${p.vault?.contents?.includes(this.fw.get(loc.src.slice(5)).item) ? '貼身鐵匣' : loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
         : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
         : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
         : base === 'bodyOverflow' ? `${loot.label}・散落物品`
@@ -465,9 +469,12 @@ export class RaidUI {
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
+          : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
+          : boxOf(it) && base === 'vault' ? packInnerHTML(it, boxGrid(it), `open.${win.id}`)
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner }));
+        if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       }
       win.previewKey = '';
     }

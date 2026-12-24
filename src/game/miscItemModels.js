@@ -68,6 +68,7 @@ function mats() {
     steel: m(0xc8cdd4, 0.3, 0.75, brushed),
     iron: m(0x6a7079, 0.45, 0.65, brushed),
     dark: m(0x3c4148, 0.5, 0.55, brushed),
+    mithril: m(0x9fd0e6, 0.22, 0.7, brushed, glow(0x1c4a60, 0.35)),
     edge: m(0xf4f7fa, 0.2, 0.6),
     brass: m(0xd0a043, 0.32, 0.75, brushed),
     gold: m(0xffc338, 0.25, 0.8, null, glow(0x7a4a00, 0.35)),
@@ -131,6 +132,23 @@ function slab(pts, depth, { bevel = 0.012, holes = [], smooth = false } = {}) {
 /** 沿著 3D 點的繩子 */
 const rope = (pts, r, closed = false) => new THREE.TubeGeometry(
   new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), 90, r, 8, closed);
+/** 貼身鐵匣：匣身、圓拱蓋、兩條包帶、包角、鎖和背帶環 */
+function vaultBox(g, M, { body, trim, lock }) {
+  add(g, rbox(1.1, 0.56, 0.7, 0.05), body, [0, -0.2, 0]);
+  add(g, rbox(1.06, 0.03, 0.66, 0.01), M.hole, [0, 0.09, 0]);
+  add(g, rbox(1.12, 0.3, 0.72, 0.12), body, [0, 0.24, 0]);
+  for (const x of [-0.36, 0.36]) {
+    add(g, rbox(0.12, 0.6, 0.75, 0.02), trim, [x, -0.2, 0]);
+    add(g, rbox(0.12, 0.32, 0.77, 0.12), trim, [x, 0.25, 0]);
+    for (const y of [-0.4, -0.02, 0.22]) add(g, ball(0.028), M.edge, [x, y, 0.385]);
+  }
+  for (const x of [-0.52, 0.52]) for (const z of [-0.32, 0.32]) add(g, rbox(0.12, 0.12, 0.12, 0.02), trim, [x, -0.44, z]);
+  add(g, rbox(0.24, 0.3, 0.07, 0.03), lock, [0, 0.02, 0.38]);
+  add(g, cyl(0.035, 0.02), M.hole, [0, 0.04, 0.42], [HALF]);
+  add(g, rbox(0.025, 0.09, 0.02, 0.005), M.hole, [0, -0.02, 0.42]);
+  for (const x of [-0.6, 0.6]) add(g, ring(0.1, 0.022), trim, [x, 0.05, 0], [0, HALF]);
+}
+
 /** 擺姿勢：先繞自己轉 z，再往前／往旁傾 */
 function tilt(g, rz = -Math.PI / 4, rx = 0, ry = 0) {
   g.rotation.z = rz;
@@ -227,6 +245,14 @@ const BUILDERS = {
     add(g, cyl(0.12, 0.3, 0.09), M.brass, [0.16, 0.34, 0.05]);
     add(g, ring(0.09, 0.018), M.brass, [0.16, 0.56, 0.05]);
     add(g, rbox(0.1, 0.7, 0.1, 0.01), M.pale, [0.42, 0.34, -0.15], [0.2, 0, -0.35]);
+  },
+
+  // 貼身鐵匣：同一個匣型，材質依等級不同
+  vault_iron: (g, M) => vaultBox(g, M, { body: M.iron, trim: M.dark, lock: M.brass }),
+  vault_steel: (g, M) => vaultBox(g, M, { body: M.steel, trim: M.brass, lock: M.dark }),
+  vault_silver: (g, M) => {
+    vaultBox(g, M, { body: M.mithril, trim: M.gold, lock: M.gold });
+    add(g, ball(0.06), M.lens, [0, 0.3, 0.38]);
   },
 
   // ---------- 物資 ----------

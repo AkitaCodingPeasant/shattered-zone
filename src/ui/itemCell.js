@@ -94,7 +94,9 @@ export function describeItem(item) {
     const [bw, bh] = box.size;
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     meta = `${bw}×${bh}`;
-    lines.push(`容量 ${bw}×${bh} 格，已用 ${used} 格`, `只能放：${box.cats.map((c) => CAT_NAME[c]).join('、')}`, '只能放在倉庫，不能放進背包');
+    lines.push(`容量 ${bw}×${bh} 格，已用 ${used} 格`, ...(box.vault
+      ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
+      : [`只能放：${box.cats.map((c) => CAT_NAME[c]).join('、')}`, '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
   if (d.desc) lines.push(d.desc);
@@ -102,7 +104,7 @@ export function describeItem(item) {
   const [sw, sh] = itemSize(item, false);
   lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot]
-    : rune?.bossSummon ? '召喚護符' : CAT_NAME[d.cat];
+    : rune?.bossSummon ? '召喚護符' : box?.vault ? '貼身鐵匣' : CAT_NAME[d.cat];
   const relic = d.boss ? `Boss 遺物：${BOSS_NAMES[d.boss]}` : '';
   return { d, w, meta, lines, kind: rarityPrefix(d) + kind, relic };
 }

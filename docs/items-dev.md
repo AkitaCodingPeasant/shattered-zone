@@ -11,7 +11,7 @@
 | 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
-| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat`），在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
+| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat`），在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 稀有度 | 物品定義的 `rarity`（1～5，任務物品不填）。配件倍率與下限在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
 | 新任務 | `src/data/quests.js` 加上委託與報酬。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |
 | 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Demo 軍械庫的發放清單在 `src/ui/screens.js` |
@@ -25,7 +25,7 @@
 
 ## 存檔、死亡掉落與任務
 
-- 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack }`。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
+- 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack, vault }`。`vault` 是裝備中的貼身鐵匣，陣亡時由 `main.js` 的 `onRaidEnd()` 保留。戰局中它不算在 `player.bag` 裡，所以彈藥與醫療用品不會從鐵匣消耗。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
 - 死亡掉落由 `raid.onEnemyKilled()` 建立。一般敵人掉身上的武器與盔甲，物資依 `LOOT` 與 `ENEMY_PACKS` 配置。Boss 遺物件數由 `rollBossDrops()` 決定，細節見 [Boss 裝備說明](boss-gear.md)。
 - 任務進度存在 `save.quests[id] = { state, prog }`。正常入場時把副本交給 `QuestTracker`，Boss 模擬與試玩不追蹤。`onEnemyKilled()` 回報擊殺，指定武器取 `applyDamage()` 記下的 `lastPlayerWeapon`。
 - 結束時 `QuestTracker.result(outcome)` 依進度模式算結果，`main.js` 用 `applyQuestResult()` 寫回。報酬與任務物品透過 `core/mail.js` 的 `sendMail()` 寄到 `save.mail`。

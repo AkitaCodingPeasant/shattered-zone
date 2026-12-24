@@ -100,12 +100,13 @@ export function completeQuest(save, q, stash) {
   return true;
 }
 
-/** 存檔裡（倉庫、背包內容、身上、信箱）這種物品有幾個 */
+/** 存檔裡（倉庫、背包與容器內容、身上、信箱）這種物品有幾個 */
 export function ownedCount(save, id) {
   const lo = save.loadout;
-  const top = [...save.stash, ...(lo.pockets || []), lo.backpack, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []),
+  const top = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []),
     ...(save.mail || []).flatMap((m) => m.items)].filter(Boolean);
-  const all = [...top, ...top.flatMap((it) => it.contents || [])];
+  const deep = (it) => [it, ...(it.contents || []).flatMap(deep)];
+  const all = top.flatMap(deep);
   return all.reduce((s, it) => s + (it.id === id ? it.qty : 0), 0);
 }
 
@@ -224,7 +225,7 @@ export class QuestTracker {
     const at = this.plantAt;
     if (!at) return null;
     const name = itemName(at.t.o.item);
-    if (!at.hasItem) return { text: `需要 ${name} 才能安裝`, prog: 0 };
+    if (!at.hasItem) return { text: this.raid.player.vault?.contents?.some((it) => it.id === at.t.o.item) ? `${name}在貼身鐵匣裡，先拿出來才能安裝` : `需要 ${name} 才能安裝`, prog: 0 };
     const time = at.t.o.time ?? PLANT_TIME;
     return this.plantT > 0 ? { text: `安裝 ${name}…`, prog: this.plantT / time } : { text: `[F 按住] 安裝 ${name}`, prog: 0 };
   }

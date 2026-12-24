@@ -1,4 +1,6 @@
-import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, boxOf } from '../data/items.js';
+import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, boxOf, isVault } from '../data/items.js';
+
+const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
 
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
@@ -6,9 +8,10 @@ import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, boxOf } from '../data/it
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：
- *   only1x1  只放得下 1×1 的物品（口袋）
+ *   only1x1  只放得下 1×1 的物品，不能放容器（口袋）
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
+ *   vault    貼身鐵匣內部：不能放武器、盔甲、背包和其他鐵匣，可以放一般容器
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -23,9 +26,10 @@ export class Grid {
   accepts(it) {
     if (!it) return false;
     const [w, h] = itemSize(it, false);
-    if (this.opts.only1x1 && (w > 1 || h > 1)) return false;
+    if (this.opts.only1x1 && (w > 1 || h > 1 || boxOf(it))) return false;
     if (this.opts.emptyPacksOnly && (boxOf(it) || (packOf(it) && it.contents?.length))) return false;
     if (this.opts.cats && !this.opts.cats.includes(ITEMS[it.id].cat)) return false;
+    if (this.opts.vault && (VAULT_BANS.includes(ITEMS[it.id].cat) || isVault(it))) return false;
     return true;
   }
 
@@ -183,7 +187,7 @@ export function boxGrid(item) {
   const b = boxOf(item);
   if (!b) return null;
   item.contents ||= [];
-  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats });
+  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault });
 }
 
 /** 背包或容器的內部格子 */

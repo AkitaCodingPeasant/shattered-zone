@@ -10,9 +10,9 @@ import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList } from '../core/slots.js';
-import { Carry, Grid, packGrid, packItems } from '../core/grid.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf } from '../data/items.js';
+import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
+import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
@@ -1881,6 +1881,7 @@ export class Raid {
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
    * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
+   *      vault 貼身鐵匣的內容 / vaultslot 鐵匣槽
    *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環
    *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽
    */
@@ -1893,6 +1894,8 @@ export class Raid {
       case 'pocket': return gridList(p.pockets, { swapFallback: p.bag });
       case 'pack': return p.bag.pack ? gridList(p.bag.pack, { swapFallback: p.bag }) : null;
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
+      case 'vault': return p.vault ? gridList(boxGrid(p.vault), { swapFallback: p.bag }) : null;
+      case 'vaultslot': return vaultSlotList(() => p.vault, () => {}, true); // 戰局中不能卸下、更換
       case 'loot': return loot ? gridList(loot.grid) : null;
       case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
@@ -1912,7 +1915,8 @@ export class Raid {
         accepts: (it, i) => armorFits(it.id, i),
       } : null;
       case 'open': return win && packOf(win.item) && (loot?.grid.has(win.item) || loot?.overflow?.has(win.item))
-        ? gridList(packGrid(win.item)) : null;
+        ? gridList(packGrid(win.item))
+        : win && boxOf(win.item) && p.vault?.contents?.includes(win.item) ? gridList(boxGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
         set: (i, it) => {
@@ -1940,7 +1944,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
@@ -2003,6 +2007,7 @@ export class Raid {
   canDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return false;
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
+    if (dst !== 'vault' && boxOf(from?.get(idx))) return false; // 鐵匣裡的容器：戰局中不能拿出來
     return canMoveItem(from, idx, to, ti, o);
   }
 
@@ -2010,7 +2015,8 @@ export class Raid {
   invDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return;
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
-    if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
+    if (dst !== 'vault' && boxOf(from?.get(idx))) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
+    else if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
@@ -2018,6 +2024,7 @@ export class Raid {
   invDropOutside(src, idx) {
     const from = this.invList(src);
     if (!from || from.readonly || !from.get(idx) || !this.player.alive) return;
+    if (boxOf(from.get(idx))) { this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a'); return; }
     const pile = this.lootTarget && this.lootTarget.kind === 'pile' ? this.lootTarget : this.dropPile();
     if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
@@ -2113,6 +2120,10 @@ export class Raid {
         const other = src === 'pocket' ? p.bag.pack : p.pockets;
         if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
       }
+    } else if (src === 'vaultslot') {
+      this.ui.message('貼身鐵匣在戰局中不能卸下', '#ff8a6a');
+    } else if (src === 'vault') {
+      this.fromVault(list, idx);
     } else if (src === 'packslot') {
       if (this.lootTarget) this.stow(list, idx);
       else this.ui.message('要卸下背包：打開容器後右鍵，或拖到外面丟在地上', '#ff8a6a');
@@ -2120,6 +2131,12 @@ export class Raid {
       this.stow(list, idx);
     }
     this.ui.renderInv();
+  }
+
+  /** 鐵匣裡的東西拿到背包、口袋 */
+  fromVault(list, idx) {
+    if (boxOf(list.get(idx))) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
+    else if (!transfer(list, idx, this.player.bag)) this.ui.message('背包已滿', '#ff8a6a');
   }
 
   /** 詳情面板的按鈕 */
@@ -2136,6 +2153,8 @@ export class Raid {
       else if (cat === 'rune') this.equipRune(loc.src, loc.idx);
       else this.equipGear(loc.src, loc.idx);
     } else if (act === 'unequip') this.stow(list, loc.idx);
+    else if (act === 'vault') { if (!transfer(list, loc.idx, boxGrid(p.vault))) this.ui.message('貼身鐵匣放不下', '#ff8a6a'); }
+    else if (act === 'unvault') this.fromVault(list, loc.idx);
     else if (act === 'take') this.giveToPlayer(list, loc.idx);
     else if (act === 'use') p.startHeal(it.id);
     else if (act === 'install') this.quickInstall(loc.src, loc.idx);
@@ -2149,9 +2168,12 @@ export class Raid {
     const worn = ['weapon', 'armor', 'rune', 'packslot'].includes(loc.src);
     const carried = loc.src === 'pocket' || loc.src === 'pack';
     const away = this.lootTarget ? '放到容器' : '卸到背包';
+    const toVault = !boxOf(it) && boxGrid(this.player.vault)?.accepts(it) ? [{ act: 'vault', label: '放進鐵匣' }] : [];
     if (isLootSource(loc.src)) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
-      btns.push({ act: 'take', label: '拿取' });
+      btns.push({ act: 'take', label: '拿取' }, ...toVault);
+    } else if (loc.src === 'vault') {
+      if (!boxOf(it)) btns.push({ act: 'unvault', label: '拿到背包' });
     } else if (worn) {
       if (loc.src === 'packslot') btns.push(this.lootTarget ? { act: 'unequip', label: '卸下放到容器' } : { act: 'drop', label: '卸下丟在地上' });
       else btns.push({ act: 'unequip', label: away });
@@ -2160,7 +2182,7 @@ export class Raid {
       if (d.armor) btns.push({ act: 'equip', label: '穿上' });
       if (d.heal) btns.push({ act: 'use', label: '使用' });
       if (modSlotOf(it.id) && this.player.modTarget(it.id) >= 0) btns.push({ act: 'install', label: '裝到出戰武器' });
-      btns.push({ act: 'drop', label: '丟在地上' });
+      btns.push(...toVault, { act: 'drop', label: '丟在地上' });
     }
     btns.push({ act: 'close', label: '關閉' });
     return btns;
@@ -2228,6 +2250,7 @@ export class Raid {
       weapons: deepClone(p.weapons),
       pockets: deepClone(p.pockets.items),
       backpack: deepClone(p.backpack),
+      vault: deepClone(p.vault), // 貼身鐵匣：陣亡也保留
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
       startValue: this.startValue,
