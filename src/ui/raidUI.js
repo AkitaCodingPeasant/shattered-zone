@@ -4,7 +4,7 @@ import { EXTRACT_TIME, CELL } from '../config.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
-import { gridHTML, detailHTML, packInnerHTML } from './gridView.js';
+import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { drawMapBase } from './mapDraw.js';
@@ -467,15 +467,17 @@ export class RaidUI {
           }
         }
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
+      } else if (boxOf(it) && base === 'vault' && !win.info) {
+        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
           : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
-          : boxOf(it) && base === 'vault' ? packInnerHTML(it, boxGrid(it), `open.${win.id}`)
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner }));
-        if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: !!boxOf(it) && base === 'vault' }));
       }
+      win.el.classList.toggle('box-win', !!boxOf(it) && base === 'vault' && !win.info);
+      if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       win.previewKey = '';
     }
   }

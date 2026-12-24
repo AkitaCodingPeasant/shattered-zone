@@ -2144,6 +2144,7 @@ export class Raid {
     const p = this.player;
     const it = win.item;
     if (act === 'close') { this.ui.fw.close(win); return; }
+    if (act === 'flip') { win.info = !win.info; win.fitted = false; return; } // 容器：格子 ↔ 詳情
     const loc = this.locate(it);
     if (!loc) return;
     const list = this.invList(loc.src);

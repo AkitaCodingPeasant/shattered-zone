@@ -28,8 +28,9 @@ export class Grid {
     const [w, h] = itemSize(it, false);
     if (this.opts.only1x1 && (w > 1 || h > 1 || boxOf(it))) return false;
     if (this.opts.emptyPacksOnly && (boxOf(it) || (packOf(it) && it.contents?.length))) return false;
-    if (this.opts.cats && !this.opts.cats.includes(ITEMS[it.id].cat)) return false;
-    if (this.opts.vault && (VAULT_BANS.includes(ITEMS[it.id].cat) || isVault(it))) return false;
+    const d = ITEMS[it.id];
+    if (this.opts.cats && !this.opts.cats.includes(d.cat) && !this.opts.cats.includes(d.holdAs)) return false;
+    if (this.opts.vault && (VAULT_BANS.includes(d.cat) || isVault(it))) return false;
     return true;
   }
 

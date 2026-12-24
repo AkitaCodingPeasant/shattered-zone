@@ -6,9 +6,9 @@ import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 
-export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc' };
-export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資' };
-export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrave: 5, mod: 6, ammo: 7, med: 8, loot: 9, quest: 10 };
+export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
+export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資', key: '鑰匙', token: '銀片憑證', doc: '文件' };
+export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrave: 5, mod: 6, ammo: 7, med: 8, loot: 9, quest: 10, key: 11, token: 12 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
@@ -164,7 +164,7 @@ export const ITEMS = {
   candles:     { name: '蠟燭',   cat: 'loot', value: 150,  stack: 3, rarity: 1 },
   lamp:        { name: '黃銅油燈', cat: 'loot', value: 420, stack: 2, rarity: 2 },
   pocketwatch: { name: '懷錶',   cat: 'loot', value: 900,  stack: 1, rarity: 3 },
-  letter:      { name: '密函',   cat: 'loot', value: 1800, stack: 1, rarity: 3 },
+  letter:      { name: '密函',   cat: 'loot', holdAs: 'doc', value: 1800, stack: 1, rarity: 3 },
   ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1, rarity: 4 },
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1, rarity: 4 },
 
@@ -180,6 +180,12 @@ export const ITEMS = {
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
   // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊
   box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
+  // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc）；key 鑰匙、token 銀片憑證是預留的種類，還沒有這類物品
+  box_potion: { name: '藥水盒', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
+  box_silver: { name: '銀片包', cat: 'box', value: 4000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
+  box_folder: { name: '檔案夾', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
+  box_keys:   { name: '鑰匙串', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
+  box_case:   { name: '手提箱', cat: 'box', value: 12000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
   // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
   vault_iron:   { name: '熟鐵匣', cat: 'box', value: 2000,  stack: 1, rarity: 2, box: { size: [2, 2], vault: true }, desc: '貼身鎖在腰間的小鐵匣，裡面的東西死了也帶得回來。' },
   vault_steel:  { name: '精鋼匣', cat: 'box', value: 10000, stack: 1, rarity: 3, box: { size: [3, 2], vault: true }, desc: '精鋼打造、黃銅包角的貼身鐵匣。' },
@@ -199,7 +205,7 @@ const SIZES = {
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
-  box_junk: [4, 4], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
+  box_junk: [4, 4], box_case: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------

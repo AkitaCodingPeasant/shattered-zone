@@ -247,6 +247,72 @@ const BUILDERS = {
     add(g, rbox(0.1, 0.7, 0.1, 0.01), M.pale, [0.42, 0.34, -0.15], [0.2, 0, -0.35]);
   },
 
+  // 藥水盒：掀蓋小木盒，露出三瓶藥水
+  box_potion: (g, M) => {
+    add(g, rbox(1, 0.42, 0.6, 0.04), M.walnut, [0, -0.25, 0]);
+    add(g, rbox(0.9, 0.03, 0.5, 0.01), M.linen, [0, -0.03, 0]);
+    add(g, rbox(1, 0.56, 0.1, 0.04), M.walnut, [0, 0.22, -0.32], [-0.2]);
+    add(g, rbox(0.86, 0.42, 0.03, 0.01), M.linen, [0, 0.22, -0.26], [-0.2]);
+    [-0.28, 0, 0.28].forEach((x, i) => {
+      add(g, cyl(0.11, 0.26, 0.1), i === 1 ? M.lens : M.potion, [x, 0.08, 0.02]);
+      add(g, cyl(0.045, 0.1), M.edge, [x, 0.25, 0.02]);
+      add(g, cyl(0.055, 0.07), M.oak, [x, 0.32, 0.02]);
+    });
+    for (const x of [-0.45, 0.45]) add(g, rbox(0.12, 0.12, 0.64, 0.02), M.brass, [x, -0.42, 0]);
+    add(g, rbox(0.16, 0.16, 0.04, 0.02), M.brass, [0, -0.16, 0.31]);
+  },
+  // 銀片包：攤開的皮包，插著三片銀片
+  box_silver: (g, M) => {
+    add(g, rbox(1, 0.9, 0.08, 0.05), M.darkLeather, [0, 0, -0.05]);
+    [-0.29, 0, 0.29].forEach((x, i) => {
+      add(g, rbox(0.23, 0.42, 0.04, 0.03), M.steel, [x, 0.12, 0.03]);
+      add(g, ring(0.055, 0.014), i === 1 ? M.lens : M.mithril, [x, 0.2, 0.055]);
+    });
+    add(g, rbox(0.96, 0.42, 0.09, 0.04), M.leather, [0, -0.21, 0.05]);
+    for (const x of [-0.145, 0.145]) add(g, rbox(0.014, 0.36, 0.01, 0.004), M.twine, [x, -0.21, 0.1]);
+    add(g, rbox(0.98, 0.035, 0.1, 0.01), M.twine, [0, 0, 0.05]);
+    add(g, ball(0.045), M.brass, [0, -0.32, 0.1]);
+  },
+  // 檔案夾：皮面文件夾，露出紙頁，皮繩綁緊
+  box_folder: (g, M) => {
+    const b = new THREE.Group();
+    add(b, rbox(0.8, 1, 0.05, 0.03), M.darkLeather, [0, 0, -0.08]);
+    add(b, rbox(0.74, 0.94, 0.05, 0.01), M.paper, [0.05, 0.05, -0.03], [0, 0, -0.05]);
+    add(b, rbox(0.74, 0.94, 0.04, 0.01), M.linen, [0.03, 0.01, 0.01]);
+    add(b, rbox(0.8, 0.94, 0.05, 0.03), M.leather, [-0.02, -0.04, 0.06]);
+    add(b, rbox(0.05, 0.96, 0.21, 0.01), M.twine, [0.2, -0.03, 0]);
+    add(b, rbox(0.4, 0.2, 0.02, 0.01), M.paper, [-0.14, 0.18, 0.09]);
+    add(b, cyl(0.08, 0.04, 0.07), M.red, [0.2, -0.08, 0.12], [HALF]);
+    b.rotation.z = -0.12;
+    g.add(b);
+  },
+  // 鑰匙串：大鐵環掛三把鑰匙
+  box_keys: (g, M) => {
+    add(g, ring(0.3, 0.035), M.iron, [0, 0.24, 0]);
+    [[-0.5, M.brass, 0.95], [0, M.steel, 1.05], [0.5, M.dark, 0.9]].forEach(([a, mt, s], i) => {
+      const k = new THREE.Group();
+      add(k, ring(0.1, 0.03), mt, [0, -0.08, 0]);
+      add(k, cyl(0.032, 0.46), mt, [0, -0.4, 0]);
+      add(k, rbox(0.14, 0.05, 0.05, 0.01), mt, [0.08, -0.58, 0]);
+      add(k, rbox(0.1, 0.05, 0.05, 0.01), mt, [0.07, -0.47, 0]);
+      k.position.set(Math.sin(a) * 0.28, 0.24 - Math.cos(a) * 0.28 + 0.08, (i - 1) * 0.06);
+      k.rotation.z = a * 0.8;
+      k.scale.setScalar(s);
+      g.add(k);
+    });
+  },
+  // 手提箱：橫長皮箱、黃銅包角、提把
+  box_case: (g, M) => {
+    add(g, rbox(1.7, 0.76, 0.4, 0.06), M.leather, [0, -0.08, 0]);
+    add(g, rbox(1.72, 0.03, 0.42, 0.01), M.darkLeather, [0, 0.08, 0]);
+    for (const x of [-0.5, 0.5]) {
+      add(g, rbox(0.12, 0.78, 0.43, 0.02), M.darkLeather, [x, -0.08, 0]);
+      add(g, rbox(0.15, 0.17, 0.05, 0.02), M.brass, [x, 0.06, 0.22]);
+      add(g, cyl(0.035, 0.12), M.brass, [Math.sign(x) * 0.22, 0.34, 0]);
+    }
+    for (const x of [-0.8, 0.8]) for (const y of [-0.41, 0.25]) add(g, rbox(0.16, 0.16, 0.44, 0.03), M.brass, [x, y, 0]);
+    add(g, rbox(0.54, 0.08, 0.11, 0.04), M.darkLeather, [0, 0.42, 0]);
+  },
   // 貼身鐵匣：同一個匣型，材質依等級不同
   vault_iron: (g, M) => vaultBox(g, M, { body: M.iron, trim: M.dark, lock: M.brass }),
   vault_steel: (g, M) => vaultBox(g, M, { body: M.steel, trim: M.brass, lock: M.dark }),

@@ -1,4 +1,4 @@
-import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, isVault, itemSize } from '../data/items.js';
+import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, boxOf, isVault, itemSize } from '../data/items.js';
 import { innerGrid, boxGrid } from './grid.js';
 
 /**
@@ -57,6 +57,7 @@ const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = i
  * （a 原本在槽位的話，b 要能放進那個槽位）
  */
 function swapGridPlan(from, fi, a, to, b) {
+  if (boxOf(b)) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
   const ra = orientFor(a, itemSize(b));
   if (ra == null || !to.grid.accepts(a) || from.takeOnly) return null;
   const { x: bx, y: by } = b;
