@@ -20,11 +20,40 @@ const TWIST = 1.1;          // 齊射時腰部最多轉多少，超過就轉身
 const STRAFE_LOOK = 0.8;    // 走位前先看前方這麼遠能不能走
 const FADE = 0.09;          // 兩個動作之間的銜接時間
 const STRIKES = { sweep: BARON_SWEEP, hopSweep: BARON_HOP_SWEEP, cleave: BARON_CLEAVE, comboCleave: BARON_COMBO_CLEAVE };
-// 每招開火的段落：shots 這一段的開火時間，lead 是否打移動方向前方
+// 每招開火的段落：shots 這一段的開火時間，lock 開火前多久鎖定方向，lead 是否打移動方向前方
 const GUN_ACTS = {
-  burst: { ...BARON_BURST, groups: BARON_BURST.pairs.map((t, i) => ({ shots: [t, t + BARON_BURST.interval], lead: i > 0 })) },
-  quick: { ...BARON_QUICK, groups: [{ shots: BARON_QUICK.shots, lead: false }] },
+  burst: { ...BARON_BURST, groups: BARON_BURST.pairs.map((t, i) => ({ shots: [t, t + BARON_BURST.interval], lock: BARON_BURST.locks[i], lead: i > 0 })) },
+  quick: { ...BARON_QUICK, groups: [{ shots: BARON_QUICK.shots, lock: BARON_QUICK.lock, lead: false }] },
 };
+
+const GROUND_STEPS = 32;    // 地面紅線分幾段貼合地形
+const GROUND_WIDTH = 0.16;
+
+/** 貼地的紅線，頂點由 layGroundLine 更新。 */
+function makeGroundLine() {
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, GROUND_STEPS);
+  const line = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: 0xff3030, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  line.renderOrder = 5;
+  line.frustumCulled = false;
+  line.visible = false;
+  return line;
+}
+
+/** 從 from 腳下沿地面鋪到 to 腳下。 */
+function layGroundLine(line, from, to, world) {
+  const dx = to.x - from.x, dz = to.z - from.z, d = Math.max(0.01, Math.hypot(dx, dz));
+  const sx = -dz / d * GROUND_WIDTH / 2, sz = dx / d * GROUND_WIDTH / 2, { position } = line.geometry.attributes;
+  for (let i = 0; i <= GROUND_STEPS; i++) {
+    const k = i / GROUND_STEPS, x = from.x + dx * k, z = from.z + dz * k;
+    const y = world.walkHeightAt(x, z, from.y + (to.y - from.y) * k) + 0.09;
+    position.setXYZ(i * 2, x - sx, y, z - sz);
+    position.setXYZ(i * 2 + 1, x + sx, y, z + sz);
+  }
+  position.needsUpdate = true;
+  line.visible = true;
+}
 
 const _v = new THREE.Vector3();
 const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -245,9 +274,9 @@ export class Baron extends Enemy {
       const [first] = group.shots;
       a.nextShot = first;
       if (a.group !== index) {
-        const lockAt = first - gun.lock;
+        const lockAt = first - group.lock;
         const aim = _v.copy(this.sees && target ? target.pos : this.lastKnown);
-        if (group.lead) aim.addScaledVector(this.velocity, gun.lock + (group.shots[1] - first) / 2);
+        if (group.lead) aim.addScaledVector(this.velocity, group.lock + (group.shots[1] - first) / 2);
         const yaw = this.yawTo(aim);
         this.face(yaw, dt, gun.turn);
         if (target?.alive) a.slope = this.slopeAt(this.yaw, target);
@@ -270,7 +299,7 @@ export class Baron extends Enemy {
     const d = flatDist(this.lastKnown, this.pos), { dist, gap, minDist } = BARON_SLIDE;
     this.yaw = this.yawTo(this.lastKnown);
     this.slideAt = this.raid.elapsed + BARON_SLIDE.cooldown;
-    this.play('slide', baronSlide(shots), { finisher, fired: 0, scale: clamp(d - gap, minDist, dist) / dist });
+    this.play('slide', baronSlide(shots), { finisher, fired: 0, nextShot: BARON_SLIDE.fire[0], scale: clamp(d - gap, minDist, dist) / dist });
     this.raid.effects.dust(this.pos);
     this.raid.enemySound(this, 'rush');
   }
@@ -278,13 +307,17 @@ export class Baron extends Enemy {
   advanceSlide(dt, a) {
     const { shots } = a.clip, end = BARON_SLIDE.enter + BARON_SLIDE.time;
     if (a.t < end) {
-      this.face(this.yawTo(this.lastKnown), dt, BARON_SLIDE.turn);
       if (Math.random() < 0.4) this.raid.effects.dust(this.pos);
+    }
+    if (!a.locked) {
+      this.face(this.yawTo(this.lastKnown), dt, BARON_SLIDE.turn);
+      a.slope = this.target?.alive ? this.slopeAt(this.yaw, this.target) : 0;
+      a.locked = a.t >= shots[0] - BARON_SLIDE.lock;
     }
     while (a.fired < shots.length && a.t >= shots[a.fired]) {
       a.fired++;
       this.mag--;
-      this.shoot(this.yaw, this.target?.alive ? this.slopeAt(this.yaw, this.target) : 0);
+      this.shoot(this.yaw, a.slope);
       if (this.dead) return;
     }
     if (a.finisher && a.t >= end) this.startFinisher();
@@ -303,10 +336,10 @@ export class Baron extends Enemy {
     }
     this.volleyAt = this.raid.elapsed + BARON_VOLLEY.cooldown;
     this.play('volley', baronVolley(targets.map(() => 0)), {
-      order, fired: 0, turn: 0, marks: targets.map((target) => ({ target, yaw: this.yawTo(target.pos), slope: 0 })),
+      order, fired: 0, turn: 0, marks: targets.map((target) => ({ target, yaw: this.yawTo(target.pos), slope: 0, end: target.pos.clone() })),
     });
     while (this.lines.length < targets.length) {
-      const line = makeAimLine();
+      const line = makeGroundLine();
       this.warnings[`volley${this.lines.length}`] = line; // 掛在 warnings，召喚結束時一起清掉
       this.lines.push(line);
       this.raid.scene.add(line);
@@ -315,11 +348,12 @@ export class Baron extends Enemy {
   }
 
   advanceVolley(dt, a) {
-    const { raise, interval, perTarget, lock } = BARON_VOLLEY;
+    const { interval, perTarget, lock } = BARON_VOLLEY, { raise } = a.clip;
     const startOf = (i) => raise + i * perTarget * interval;
     a.marks.forEach((mark, i) => {
       if (a.t >= startOf(i) - lock || !mark.target.alive) return;
-      mark.yaw = this.yawTo(mark.target.pos);
+      mark.end.copy(mark.target.pos);
+      mark.yaw = this.yawTo(mark.end);
       mark.slope = this.slopeAt(mark.yaw, mark.target);
     });
     const current = clamp(Math.floor((a.t - raise + interval / 2) / (perTarget * interval)), 0, a.marks.length - 1);
@@ -548,16 +582,16 @@ export class Baron extends Enemy {
     this.lines.forEach((l) => { l.visible = false; });
     if (this.dead || !a) return;
     if (a.kind === 'volley') {
-      const { raise, perTarget } = BARON_VOLLEY, n = a.marks.length;
+      // 依開火順序逐一亮起，全亮才開火；打完的那條熄掉
       a.marks.forEach((mark, i) => {
-        if (!mark.target.alive || a.fired >= (i + 1) * perTarget) return;
-        const lit = a.t >= raise * (i + 1) / (n + 1); // 依開火順序逐一變亮
-        this.drawLine(this.lines[i], mark.yaw, mark.slope, lit, lit ? 0.85 : 0.22);
+        if (!mark.target.alive || a.t < a.clip.light * (i + 1) || a.fired >= (i + 1) * BARON_VOLLEY.perTarget) return;
+        layGroundLine(this.lines[i], this.pos, mark.end, this.raid.world);
       });
       return;
     }
-    if (a.slope == null || a.t >= a.nextShot || !this.mag) return;
-    const locked = a.group >= 0 && a.fired === a.group * 2;
+    const firing = a.kind === 'slide' && a.fired < a.clip.shots.length; // 滑鏟整串同方向，紅線留到打完
+    if (a.slope == null || (a.t >= a.nextShot && !firing) || !this.mag) return;
+    const locked = a.kind === 'slide' ? a.locked : a.group >= 0 && a.fired === a.group * 2;
     const { m, length } = this.drawLine(line, this.yaw, a.slope, locked, locked ? 0.9 : 0.45);
     this.aimT = a.t; // 傭兵依剩餘時間決定何時閃避
     this.raid.warnMercenariesOfGun(this, m, this.yaw, a.slope, length);

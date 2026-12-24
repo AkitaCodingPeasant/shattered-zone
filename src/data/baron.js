@@ -9,11 +9,13 @@
  *   turn 平時轉速，meleeGap 近戰收招後多久能再出近戰。
  *
  * BURST 點射：raise 舉槍到第一發，pairs 每輪連射的起點，interval 同一輪兩發的間隔，end 最後一發到收槍。
- *   lock 每輪開火前多久鎖定方向，turn 瞄準轉速。第一輪打目標現在的位置，第二輪打移動方向前方。
- * QUICK 後跳橫掃落地後的快速點射：shots 開火時間，lock、turn、end 同上。
+ *   locks 每輪開火前多久鎖定方向，turn 瞄準轉速。第一輪打目標現在的位置，第二輪打移動方向前方。
+ * QUICK 後跳橫掃落地後的快速點射：shots 開火時間，lock、turn、end 的意思同上。
  * SLIDE 滑鏟射擊：enter 壓低身體，time 滑行時間，dist 滑行距離，fire 第一發與最後一發的時間，end 整招結束（含起身破綻）。
  *   shots 一般發數，near～far 觸發距離，cooldown 冷卻，gap 滑到離目標多近，minDist 最少滑多遠，turn 滑行中的轉速。
- * VOLLEY 齊射鎮壓：raise 舉槍預警，interval 每發間隔，perTarget 每個目標幾發，end 最後一發到收槍，lock 開火前多久鎖定方向。
+ *   lock 第一發前多久鎖定方向，之後整串都打同一個方向。
+ * VOLLEY 齊射鎮壓：預警時依開火順序逐一亮起連到目標腳下的紅線，light 每條間隔，maxLight 全部亮完最多花多久（人多時縮短間隔），
+ *   hold 全亮後多久開火，interval 每發間隔，perTarget 每個目標幾發，end 最後一發到收槍，lock 開火前多久鎖定方向。
  *   minTargets 看得到幾個敵人才用，cooldown 冷卻，opening 開戰後多久才能用第一次，
  *   orders 開火順序的權重：near 由近到遠、clockwise 順時針、counter 逆時針。不吃彈匣，打完一定換彈。
  * SWEEP 斧刃橫掃、HOP_SWEEP 後跳橫掃、CLEAVE 斧刃下劈、COMBO_CLEAVE 接在滑鏟後的下劈（不會卡住）：
@@ -40,14 +42,14 @@ export const BARON_PROFILE = {
 export const BARON_GUN = { shot: { damage: 20, pen: 3, range: 45 }, mag: 12, low: 4, spread: 0.008 };
 export const BARON_AI = { gap: [0.35, 0.7], keep: [7, 18], lost: 1, giveUp: 8, turn: 8, meleeGap: 0.4 };
 
-export const BARON_BURST = { raise: 0.3, pairs: [0.3, 0.77], interval: 0.12, end: 0.35, lock: 0.15, turn: 9 };
+export const BARON_BURST = { raise: 0.45, pairs: [0.45, 0.92], interval: 0.12, end: 0.35, locks: [0.25, 0.15], turn: 9 };
 export const BARON_QUICK = { shots: [0.28, 0.4], end: 0.3, lock: 0.12, turn: 12 };
 export const BARON_SLIDE = {
-  enter: 0.12, time: 0.55, dist: 6, fire: [0.2, 0.52], end: 1.07,
+  enter: 0.12, time: 0.75, dist: 6, fire: [0.45, 0.77], lock: 0.2, end: 1.27,
   shots: 3, near: 6, far: 14, cooldown: 6, gap: 2, minDist: 1.5, turn: 5,
 };
 export const BARON_VOLLEY = {
-  raise: 0.6, interval: 0.08, perTarget: 2, end: 0.5, lock: 0.1, minTargets: 3, cooldown: 10, opening: 2,
+  light: 0.12, maxLight: 1.5, hold: 0.2, interval: 0.08, perTarget: 2, end: 0.5, lock: 0.1, minTargets: 3, cooldown: 10, opening: 2,
   orders: [['near', 50], ['clockwise', 25], ['counter', 25]],
 };
 

@@ -179,18 +179,20 @@ const reload = {
 };
 
 export const VOLLEY_PREVIEW = [-1.05, -0.62, -0.2, 0.28, 0.66, 1.08];
-/** 齊射鎮壓。targets 是每個目標相對於身體正面的角度，依序轉腰點名，每人連開 perTarget 槍。 */
+/** 齊射鎮壓。targets 是每個目標相對於身體正面的角度，依序轉腰點名，每人連開 perTarget 槍。
+ * 回傳的 light 是紅線逐一亮起的間隔，raise 是第一發的時間。 */
 export function baronVolley(targets) {
-  const shots = targets.flatMap((_, i) => Array.from({ length: V.perTarget }, (_, n) => V.raise + (i * V.perTarget + n) * V.interval));
+  const light = Math.min(V.light, V.maxLight / targets.length), raise = targets.length * light + V.hold;
+  const shots = targets.flatMap((_, i) => Array.from({ length: V.perTarget }, (_, n) => raise + (i * V.perTarget + n) * V.interval));
   const stance = { ...aim, body: [0, -0.07, 0], glow: 1, footR: [0.14, 0, -0.16], footL: [-0.12, 0, 0.18] };
   const last = shots.at(-1);
-  const frames = [[0, ready], [V.raise * 0.45, { ...stance, glow: 0.35 }], [V.raise - 0.05, { ...stance, turn: targets[0] }]];
+  const frames = [[0, ready], [0.27, { ...stance, glow: 0.35 }], [raise - 0.05, { ...stance, turn: targets[0] }]];
   targets.forEach((turn, i) => {
     const first = shots[i * V.perTarget], done = shots[(i + 1) * V.perTarget - 1];
     frames.push([first, { ...stance, turn }], [done + 0.02, { ...stance, turn }]);
   });
   frames.push([last + 0.14, { ...stance, glow: 0.3, turn: targets.at(-1) }], [last + V.end, ready]);
-  return { name: '齊射鎮壓', shots, frames };
+  return { name: '齊射鎮壓', shots, frames, light, raise };
 }
 
 export const BARON_CLIPS = {
