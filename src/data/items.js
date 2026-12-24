@@ -428,6 +428,8 @@ export function rollEnemyPack(tableId) {
 /** 有使用次數的鑰匙剩下幾成（其他物品是 1） */
 export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
+/** 正式的鑰匙與銀片憑證（不含試驗用的） */
+export const KEY_ITEM_IDS = Object.keys(KEYS).filter((id) => !KEYS[id].demoOnly);
 /** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
 export const usesText = (it) => {
   const max = ITEMS[it.id].key?.uses;

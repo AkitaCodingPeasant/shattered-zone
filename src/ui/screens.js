@@ -1,5 +1,5 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
-import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { QUEST, objNeed } from '../data/quests.js';
@@ -143,7 +143,7 @@ export class StashScreen {
       if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
       else if (!$('stash').classList.contains('hidden')) $('skill-pop').classList.add('hidden');
     });
-    // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包與彈藥，再給 RESTOCK_MONEY 元
+    // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c;
       const all = this.allItems(c);
@@ -153,12 +153,21 @@ export class StashScreen {
       for (const id of WEAPON_IDS) if (!owned.has(id) && put(makeItem(id))) added++;
       for (const id of [...RUNE_ITEM_IDS, ...ENGRAVE_ITEM_IDS, ...MOD_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
       for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
+      // 鑰匙：沒有就發一把；有但用過了，把剩最多次的那把補滿
+      let keys = 0;
+      for (const id of KEY_ITEM_IDS) {
+        const max = ITEMS[id].key.uses, mine = all.filter((it) => it?.id === id);
+        if (!mine.length) { if (put(makeItem(id))) keys++; continue; }
+        const best = max && mine.reduce((a, b) => (b.uses > a.uses ? b : a));
+        if (best && best.uses < max) { best.uses = max; keys++; }
+      }
       for (const id of AMMO_IDS) {
         const need = RESTOCK_AMMO - stash.count(id);
         if (need > 0) put(makeItem(id, need));
       }
       c.save.money += RESTOCK_MONEY;
-      this.flash(`${added ? `補齊了 ${added} 把武器與彈藥` : '武器已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
+      const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
+      this.flash(`${got ? `補齊了 ${got}與彈藥` : '武器與鑰匙已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
     $('btn-deploy').addEventListener('click', async () => {
       const save = this.getSave();

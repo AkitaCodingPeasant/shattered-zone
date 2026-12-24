@@ -149,22 +149,74 @@ function vaultBox(g, M, { body, trim, lock }) {
   for (const x of [-0.6, 0.6]) add(g, ring(0.1, 0.022), trim, [x, 0.05, 0], [0, HALF]);
 }
 
-/** 鑰匙：鏤空的握柄、鑰匙桿、teeth 是每一齒的長度 */
-function keyShape(g, M, mt, teeth) {
-  add(g, ring(0.24, 0.065), mt, [0, 0.46, 0]);
-  for (const a of [0, HALF]) add(g, cyl(0.035, 0.44), mt, [0, 0.46, 0], [0, 0, a + Math.PI / 4]);
+/** 鑰匙握柄：每把鑰匙一種外形，中心在 (0, 0.46) */
+const KEY_BOWS = {
+  // 試驗用：圓環加十字
+  plain: (g, M, mt) => {
+    add(g, ring(0.24, 0.065), mt, [0, 0.46, 0]);
+    for (const a of [0, HALF]) add(g, cyl(0.035, 0.44), mt, [0, 0.46, 0], [0, 0, a + Math.PI / 4]);
+  },
+  // 鎮民：三個圓環的三葉形
+  trefoil: (g, M, mt) => { for (const [x, y] of [[-0.19, 0.4], [0.19, 0.4], [0, 0.68]]) add(g, ring(0.15, 0.055), mt, [x, y, 0]); },
+  // 石匠：石塊方框，夾著一根鑿子
+  block: (g, M, mt) => {
+    for (const s of [-1, 1]) {
+      add(g, rbox(0.12, 0.62, 0.15, 0.02), mt, [s * 0.26, 0.5, 0]);
+      add(g, rbox(0.64, 0.12, 0.15, 0.02), mt, [0, 0.5 + s * 0.26, 0]);
+    }
+    add(g, rbox(0.08, 0.44, 0.08, 0.02), M.iron, [0, 0.5, 0]);
+  },
+  // 巡山人：木雕松樹
+  pine: (g, M, mt) => {
+    for (const [y, r, h] of [[0.26, 0.36, 0.32], [0.47, 0.28, 0.3], [0.68, 0.2, 0.3]]) add(g, slab([[-r, y - h / 2], [r, y - h / 2], [0, y + h / 2]], 0.12), mt);
+  },
+  // 驛站：馬蹄鐵
+  horseshoe: (g, M, mt) => {
+    add(g, new THREE.TorusGeometry(0.27, 0.075, 10, 32, Math.PI * 1.35), mt, [0, 0.52, 0], [0, 0, -Math.PI * 0.175 + Math.PI]);
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (0.98 + i * 0.26); add(g, ball(0.03), M.hole, [Math.cos(a) * 0.27, 0.52 + Math.sin(a) * 0.27, 0.065]); }
+  },
+  // 走私者：彎月
+  moon: (g, M, mt) => {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, 0.34, -0.25, Math.PI * 1.25, true);
+    s.absarc(0.1, 0.12, 0.25, Math.PI * 1.2, -0.45, false);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 28 });
+    add(g, geo, mt, [0, 0.5, -0.05]);
+    add(g, ball(0.085), M.edge, [0.04, 0.42, 0.06]);
+  },
+  // 杭特：瞄準鏡準心
+  scope: (g, M, mt) => {
+    add(g, ring(0.25, 0.05), mt, [0, 0.52, 0]);
+    for (const [x, y, r] of [[0, 0.24, 0], [0, -0.24, 0], [0.24, 0, HALF], [-0.24, 0, HALF]]) add(g, rbox(0.06, 0.26, 0.07, 0.02), mt, [x, 0.52 + y, 0], [0, 0, r]);
+    add(g, ball(0.06), M.ruby, [0, 0.52, 0]);
+  },
+  // 里昂：火焰，中間鑲紅寶石
+  flame: (g, M, mt) => {
+    add(g, slab([[0, 0.16], [0.28, 0.28], [0.33, 0.52], [0.2, 0.72], [0.2, 0.55], [0.06, 0.95], [-0.1, 0.68], [-0.22, 0.8], [-0.33, 0.5], [-0.26, 0.28]], 0.12), mt);
+    add(g, ball(0.11), M.ruby, [0, 0.42, 0.06]);
+  },
+};
+/** 鑰匙：握柄（KEY_BOWS）、鑰匙桿、teeth 是每一齒的長度 */
+function keyShape(g, M, mt, teeth, bow = 'plain') {
+  KEY_BOWS[bow](g, M, mt);
   add(g, cyl(0.06, 0.95), mt, [0, -0.24, 0]);
   add(g, ring(0.075, 0.03), mt, [0, 0.16, 0], [HALF]);
   teeth.forEach((w, i) => add(g, rbox(w, 0.09, 0.08, 0.015), mt, [w / 2, -0.66 + i * 0.13, 0]));
   return tilt(g);
 }
-/** 銀片憑證：圓角銀片，中間是通行紋路與寶石 */
-function tokenPlate(g, M, gem) {
+/** 銀片憑證：圓角銀片，中間是通行紋路與寶石；sword＝改刻獵巫者的長劍與圓環 */
+function tokenPlate(g, M, gem, sword = false) {
   add(g, rbox(0.72, 1.05, 0.08, 0.08), M.steel);
   add(g, rbox(0.6, 0.93, 0.1, 0.06), M.mithril);
   add(g, ring(0.2, 0.022), M.edge, [0, 0.06, 0.06]);
-  for (const a of [0, 1, 2, 3]) add(g, rbox(0.025, 0.62, 0.02, 0.005), M.edge, [0, 0.06, 0.055], [0, 0, a * Math.PI / 4]);
-  add(g, ball(0.085), gem, [0, 0.06, 0.07]);
+  if (sword) {
+    add(g, rbox(0.09, 0.6, 0.05, 0.015), M.dark, [0, -0.08, 0.07]);
+    add(g, rbox(0.34, 0.07, 0.06, 0.015), M.dark, [0, 0.2, 0.07]);
+    add(g, ball(0.06), gem, [0, 0.31, 0.07]);
+  } else {
+    for (const a of [0, 1, 2, 3]) add(g, rbox(0.025, 0.62, 0.02, 0.005), M.edge, [0, 0.06, 0.055], [0, 0, a * Math.PI / 4]);
+    add(g, ball(0.085), gem, [0, 0.06, 0.07]);
+  }
   add(g, cyl(0.06, 0.14), M.hole, [0, 0.42, 0], [HALF]);
   g.rotation.z = -0.15;
 }
@@ -321,14 +373,14 @@ const BUILDERS = {
       g.add(k);
     });
   },
-  key_hunter: (g, M) => keyShape(g, M, M.steel, [0.32, 0.14, 0.24]),
-  key_leon: (g, M) => { add(g, ball(0.09), M.ruby, [0, 0.46, 0.06]); return keyShape(g, M, M.gold, [0.32, 0.22, 0.32]); },
-  token_witch: (g, M) => tokenPlate(g, M, M.lens),
-  key_smuggler: (g, M) => keyShape(g, M, M.dark, [0.2, 0.34, 0.12]),
-  key_station: (g, M) => keyShape(g, M, M.brass, [0.32, 0.32]),
-  key_town: (g, M) => keyShape(g, M, M.iron, [0.28, 0.16]),
-  key_mason: (g, M) => keyShape(g, M, M.stone, [0.3]),
-  key_ranger: (g, M) => keyShape(g, M, M.oak, [0.16, 0.28]),
+  key_hunter: (g, M) => keyShape(g, M, M.steel, [0.32, 0.14, 0.24], 'scope'),
+  key_leon: (g, M) => keyShape(g, M, M.gold, [0.32, 0.22, 0.32], 'flame'),
+  token_witch: (g, M) => tokenPlate(g, M, M.ruby, true),
+  key_smuggler: (g, M) => keyShape(g, M, M.leaf, [0.2, 0.34, 0.12], 'moon'),
+  key_station: (g, M) => keyShape(g, M, M.brass, [0.32, 0.32], 'horseshoe'),
+  key_town: (g, M) => keyShape(g, M, M.iron, [0.28, 0.16], 'trefoil'),
+  key_mason: (g, M) => keyShape(g, M, M.stone, [0.3], 'block'),
+  key_ranger: (g, M) => keyShape(g, M, M.oak, [0.16, 0.28], 'pine'),
   key_test_copper: (g, M) => keyShape(g, M, M.brass, [0.3, 0.2, 0.3]),
   key_test_iron: (g, M) => keyShape(g, M, M.iron, [0.26, 0.3]),
   key_test_rusty: (g, M) => keyShape(g, M, M.leaf, [0.18]),
