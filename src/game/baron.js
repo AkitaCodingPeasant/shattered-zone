@@ -385,17 +385,22 @@ export class Baron extends Enemy {
 
   startStrike(kind, finisher = false) { this.play(kind, BARON_CLIPS[kind], { finisher, anchor: null, hits: new Set() }); }
 
-  /** 衝鋒的收尾：斧刃範圍內有人才出手，否則直接換彈。 */
-  startFinisher() {
+  /** 斧刃 range 公尺內砍得到的最近敵人。 */
+  foeWithin(range) {
     const { world, actors } = this.raid;
     const reach = (t) => flatDist(t.pos, this.pos);
-    const [foe] = actors.filter((t) => this.hostileTo(t) && reach(t) <= BARON_COMBO_CLEAVE.range &&
-      !world.bigGap(this.pos.y, t.pos.y) && world.clearPath(this.pos, t.pos, 0.1)).sort((a, b) => reach(a) - reach(b));
+    return actors.filter((t) => this.hostileTo(t) && reach(t) <= range &&
+      !world.bigGap(this.pos.y, t.pos.y) && world.clearPath(this.pos, t.pos, 0.1)).sort((a, b) => reach(a) - reach(b))[0];
+  }
+
+  /** 衝鋒的收尾：斧刃範圍內有人才出手，否則直接換彈。 */
+  startFinisher() {
+    const foe = this.foeWithin(BARON_COMBO_CLEAVE.range);
     if (!foe) { this.startReload(); return; }
     this.target = foe;
     this.lastKnown.copy(foe.pos);
     // 橫掃構不到的距離只能用下劈起手
-    this.startStrike(reach(foe) > BARON_HOP_SWEEP.range || Math.random() < BARON_RUSH.cleave ? 'comboCleave' : 'hopSweep', true);
+    this.startStrike(flatDist(foe.pos, this.pos) > BARON_HOP_SWEEP.range || Math.random() < BARON_RUSH.cleave ? 'comboCleave' : 'hopSweep', true);
   }
 
   advanceStrike(dt, a, move) {
@@ -417,7 +422,14 @@ export class Baron extends Enemy {
     }
     if (a.t < a.duration) return;
     this.meleeAt = raid.elapsed + BARON_AI.meleeGap;
-    if (a.kind === 'comboCleave') this.startStrike('hopSweep', true);
+    if (a.kind === 'comboCleave') {
+      // 下劈把人打飛後，旁邊沒有別人就不空揮
+      const foe = this.foeWithin(BARON_HOP_SWEEP.range);
+      if (!foe) { this.startReload(); return; }
+      this.target = foe;
+      this.lastKnown.copy(foe.pos);
+      this.startStrike('hopSweep', true);
+    }
     else if (a.kind === 'hopSweep' && this.mag > 0) this.play('quick', BARON_CLIPS.quick, { fired: 0, group: -1, finisher: a.finisher });
     else if (a.kind === 'hopSweep') this.startReload();
     else this.afterShots();

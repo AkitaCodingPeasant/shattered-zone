@@ -20,7 +20,7 @@
  *   orders 開火順序的權重：near 由近到遠、clockwise 順時針、counter 逆時針。不吃彈匣，打完一定換彈。
  * SWEEP 斧刃橫掃、HOP_SWEEP 後跳橫掃、CLEAVE 斧刃下劈、COMBO_CLEAVE 接在滑鏟後的下劈（不會卡住）：
  *   ready 蓄力姿勢擺好，hit 命中，active 揮過去的時間，end 整招結束，lock 鎖定方向與判定原點的時間，turn 鎖定前的轉速，
- *   damage、pen 傷害與穿甲，range 加 arc 是扇形、range 加 width 是直線，knock 擊退。
+ *   damage、pen 傷害與穿甲，range 加 arc 是扇形、range 加 width 是直線，knock 擊退距離（玩家實際約六成，再依盔甲減少）。
  *   CLEAVE 的 stuck 是命中後斧刃卡住的破綻，step 是前踏距離。HOP_SWEEP 的 jump 是 [起跳, 落地] 時間，dist 後跳距離、height 高度、lean 空中後仰的角度。
  * MELEE：hop 橫掃改用後跳版的機率，cleave 兩種都打得到時選下劈的機率，cleaveCooldown 下劈冷卻，front 下劈要求的正面角度。
  * RUSH 低彈量衝鋒：range 這個距離內有敵人才衝，否則原地換彈；maxTime 最多追多久，slideAt 多近開始滑鏟，
@@ -54,14 +54,14 @@ export const BARON_VOLLEY = {
 };
 
 const AXE = { pen: 4, turn: 6 };
-const SWEEP = { ...AXE, damage: 40, range: 3.2, arc: Math.PI * 0.9, knock: 0.8 };
-const CLEAVE = { ...AXE, damage: 55, range: 3.8, width: 1.3, knock: 1 };
-export const BARON_SWEEP = { ...SWEEP, ready: 0.28, lock: 0.36, hit: 0.46, active: 0.16, end: 0.95 };
+const SWEEP = { ...AXE, damage: 40, range: 3.2, arc: Math.PI * 0.9, knock: 6 };
+const CLEAVE = { ...AXE, damage: 55, range: 3.8, width: 1.3, knock: 7 };
+export const BARON_SWEEP = { ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, end: 0.83 };
 export const BARON_HOP_SWEEP = {
-  ...SWEEP, ready: 0.28, lock: 0.36, hit: 0.46, active: 0.16, jump: [0.36, 0.72], dist: 4, height: 0.4, lean: 0.6, end: 0.84,
+  ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, jump: [0.25, 0.61], dist: 4, height: 0.4, lean: 0.6, end: 0.73,
 };
-export const BARON_CLEAVE = { ...CLEAVE, ready: 0.36, lock: 0.46, hit: 0.6, active: 0.12, stuck: 0.6, step: 0.9, end: 1.5 };
-export const BARON_COMBO_CLEAVE = { ...CLEAVE, ready: 0.26, lock: 0.32, hit: 0.44, active: 0.12, step: 0.9, end: 0.64 };
+export const BARON_CLEAVE = { ...CLEAVE, ready: 0.26, lock: 0.34, hit: 0.45, active: 0.11, stuck: 0.6, step: 0.9, end: 1.35 };
+export const BARON_COMBO_CLEAVE = { ...CLEAVE, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.1, step: 0.9, end: 0.54 };
 export const BARON_MELEE = { hop: 0.5, cleave: 0.4, cleaveCooldown: 4, front: 0.6 };
 export const BARON_RUSH = { range: 20, maxTime: 4, slideAt: 8, tooClose: 3, cleave: 0.5 };
 
