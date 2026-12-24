@@ -145,6 +145,7 @@ export class Raid {
     this.ui = ui;
     this.onEnd = onEnd;
     this.bossTest = bossTest;
+    this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
     this.ended = false;
     this.elapsed = 0;
     this.time = bossTest ? 300 : info.raidTime || RAID_TIME;
@@ -270,6 +271,11 @@ export class Raid {
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
           const enemy = new Grunt(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
+          if (spawn.faction === site.allyFaction) {
+            enemy.playerAlly = true;
+            enemy.clip.outline(false);
+            this.simulationAllies.push(enemy);
+          }
           this.enemies.push(enemy);
           scene.add(enemy.mesh);
         }
@@ -677,15 +683,17 @@ export class Raid {
       const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       const seen = this.partlySeen(e, footY, sight, boundsFor);
       if (seen) e.seenAt = this.elapsed;
+      // 隊友正看著的 Boss 整隻顯示，視野陰影照常蓋在上面
+      const shared = p.alive && e.isBoss && this.simulationAllies.some((ally) => ally.alive && ally.sees && ally.target === e);
       // 被標記（探知範圍內、探測箭的探測區內、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
       // 身體不受標記影響，仍依視野顯示全部、一部分或完全不顯示。
       const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) ||
         (!seen && afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
-      e.clip.set(p.alive);
-      e.clip.hide(p.alive && !seen);
+      e.clip.set(p.alive && !shared);
+      e.clip.hide(p.alive && !seen && !shared);
       e.clip.mark(marked);
       // 玩家死亡後整隻顯示，樓板擋住的除外
-      e.mesh.visible = p.alive ? marked || seen : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
+      e.mesh.visible = p.alive ? marked || seen || shared : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
     }
   }
 

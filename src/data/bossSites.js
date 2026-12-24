@@ -7,6 +7,7 @@
  * 選填，移動 Boss 點時會一起平移：
  *   player          Boss 模擬時玩家的起點 [x, y]，省略時自動找附近走得到的位置
  *   enemies         Boss 模擬的陪練敵人 [{ faction, type, cell }]
+ *   allyFaction     陪練敵人裡這個陣營和玩家同隊：互相打不到，看得到 Boss 時也會替玩家顯示 Boss
  *   mercenaries     Boss 模擬的敵對傭兵 [[x, y], …]
  *   members         小隊成員站位 [{ role, cell }]，省略時站在 Boss 附近（隊伍組成見 windpassBosses.js 的 BOSS_SQUADS）
  *   patrol          杭特的巡路點 [[x, y], …]

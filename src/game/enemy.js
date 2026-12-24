@@ -27,6 +27,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
+ *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
  * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
@@ -268,7 +269,7 @@ export class Enemy {
     if (this.summoner) return this.canHit(o);
     if (this.grudge.has(o)) return true;
     const of = this.relationKey(o);
-    return !sameCombatSide(this, o) && !!(this.f.attacks[of] || this.t.attacks?.[of]);
+    return !sameCombatSide(this, o) && !!(this.f.attacks[of] || this.t.attacks?.[of] || o.t?.hatedBy?.[this.faction]);
   }
 
   /** 戒備 o：陣營表上戒備、還沒有敵對（記仇或任務目標會變成敵對） */

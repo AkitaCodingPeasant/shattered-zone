@@ -3,6 +3,7 @@
  *
  * PROFILE：Enemy 的兵種設定。guard 天生護甲：ranged 抗射、melee 抗刃（等級）、magic 抗魔（比例），不會壞、不分頭部。
  *   npcDealt、npcTaken：和玩家以外的角色交手時，造成與受到的傷害倍率（由 raid.applyDamage 套用）。
+ *   attacks 陣營表之外額外主動攻擊的陣營，hatedBy 反過來看到他就會主動攻擊的陣營（和黑商是死敵）。
  * GUN：shot 每發子彈（damage 傷害、pen 穿甲、range 射程），mag 彈匣，low 剩幾發以下就準備換彈，spread 散佈。
  * AI：gap 兩招之間走動多久，keep 走動時想維持的距離 [近, 遠]，lost 看不到人多久後改用跑的，giveUp 多久後放棄，
  *   turn 平時轉速，meleeGap 近戰收招後多久能再出近戰。
@@ -31,7 +32,8 @@
 export const BARON_PROFILE = {
   hp: 300, speed: 4.5, run: 7.6, view: 45, fov: Math.PI * 0.85, reaction: 0.25, poise: 0.2,
   guard: { ranged: 5, melee: 5, magic: 0.5 }, npcDealt: 2, npcTaken: 0.4,
-  armor: [null, null], loot: 'captain', attacks: { mercenary: true },
+  armor: [null, null], loot: 'captain',
+  attacks: { mercenary: true, merchant: true }, hatedBy: { merchant: true },
 };
 
 export const BARON_GUN = { shot: { damage: 20, pen: 3, range: 45 }, mag: 12, low: 4, spread: 0.008 };

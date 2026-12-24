@@ -5,6 +5,7 @@ import { packGrid, packItems } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { deepClone } from '../core/util.js';
 import { BOSSES } from '../game/bossModels.js';
+import { FACTIONS } from '../game/factions.js';
 
 const SETS = {
   current: { name: '目前出戰裝備' },
@@ -62,6 +63,8 @@ export function bindBossSimulator(onStart, onBack) {
       toggle.closest('label').classList.toggle('hidden', !available);
       toggle.disabled = !available;
     }
+    hostile.nextSibling.textContent = setup.allyFaction
+      ? ` ${FACTIONS[setup.allyFaction].name}隊友（與 Boss 敵對，和你共享視野）` : ' 與 Boss 敵對的附近雜兵';
   };
   const refreshSites = () => {
     site.replaceChildren(...BOSS_SPAWNS[boss.value].map((s, n) => new Option(`${mapInfo(s.map).name}・${s.name}`, n)));

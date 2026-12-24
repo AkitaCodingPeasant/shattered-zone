@@ -77,13 +77,15 @@
 ```
 seen   = partlySeen(e)       // 視線規則＋視野距離／瞄準扇形
 marked = 探知符文範圍內 或 探測區覆蓋（scout.covers）或 殘影時間內（看不到之後 elapsed - e.seenAt <= armorAfterimage）
-clip.hide(!seen)；clip.mark(marked)
-mesh.visible = seen || marked
+shared = Boss 模擬的隊友（raid.simulationAllies）正看著這名 Boss
+clip.set(!shared)；clip.hide(!seen && !shared)；clip.mark(marked)
+mesh.visible = seen || marked || shared
 ```
 
-標記只影響紅色輪廓，隔著牆和樓板都看得到。身體一律依視野規則顯示全部、一部分或不顯示。玩家死亡後不裁切也不標記，樓板擋住的除外都整隻顯示。
+標記只影響紅色輪廓，隔著牆和樓板都看得到。除了隊友共享的 Boss，身體一律依視野規則顯示全部、一部分或不顯示。玩家死亡後不裁切也不標記，樓板擋住的除外都整隻顯示。
 
 - **殘影**：`e.seenAt` 記錄最後一次看到的時間，秒數是玩家整套盔甲 `afterimage` 的總和。
+- **隊友視野**：`shared` 時 Boss 整隻顯示、不裁切，視野陰影照常畫，所以他在陰影裡會偏暗。隊友由 Boss 點的 `allyFaction` 決定。
 - **探測區**：`game/scout.js` 的 `ScoutField`（`raid.scout`）。作用在區域上，所以走進來就顯示、走出去就不顯示。
 - 新增顯形效果時：在 `marked` 加條件，不要另開顯示路徑。
 - 每幀的 CPU 可見度檢查、相機與 `Vision.update()` 共用一份玩家視野資料。同一輪中，角色輪廓取樣與樓板遮擋都需要包圍盒時，只量一次。下一輪會依最新模型姿勢重新量測。

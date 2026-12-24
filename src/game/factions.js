@@ -48,8 +48,12 @@ export const FACTION_IDS = Object.keys(FACTIONS);
 
 export const factionOf = (o) => o.faction ?? 'player';
 
+/** Boss 模擬的隊友（playerAlly）和玩家這一隊算自己人。 */
+const alliedWithPlayer = (a, b) => !!a.playerAlly && b.squadId === 'player';
+
 /** 傭兵只把同一支小隊當成自己人，其餘陣營仍按陣營判斷。 */
 export function sameCombatSide(a, b) {
+  if (alliedWithPlayer(a, b) || alliedWithPlayer(b, a)) return true;
   const faction = factionOf(a);
   if (faction !== factionOf(b)) return false;
   return faction !== 'mercenary' || (a.squadId != null && a.squadId === b.squadId);
