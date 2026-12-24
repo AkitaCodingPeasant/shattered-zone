@@ -230,7 +230,7 @@ export class Baron extends Enemy {
     if (a.clip) this.applyTravel(a);
     switch (a.kind) {
       case 'burst': case 'quick': this.advanceGun(dt, a, GUN_ACTS[a.kind]); break;
-      case 'slide': this.advanceSlide(dt, a); break;
+      case 'slide': this.advanceSlide(a); break;
       case 'volley': this.advanceVolley(dt, a); break;
       case 'sweep': case 'hopSweep': case 'cleave': case 'comboCleave': this.advanceStrike(dt, a, STRIKES[a.kind]); break;
       case 'step': this.advanceStep(dt, a); break;
@@ -304,16 +304,13 @@ export class Baron extends Enemy {
     this.raid.enemySound(this, 'rush');
   }
 
-  advanceSlide(dt, a) {
+  advanceSlide(a) {
     const { shots } = a.clip, end = BARON_SLIDE.enter + BARON_SLIDE.time;
     if (a.t < end) {
       if (Math.random() < 0.4) this.raid.effects.dust(this.pos);
     }
-    if (!a.locked) {
-      this.face(this.yawTo(this.lastKnown), dt, BARON_SLIDE.turn);
-      a.slope = this.target?.alive ? this.slopeAt(this.yaw, this.target) : 0;
-      a.locked = a.t >= shots[0] - BARON_SLIDE.lock;
-    }
+    // 只朝滑行的前方開槍，槍口高低仍配合地形
+    a.slope = this.target?.alive ? this.slopeAt(this.yaw, this.target) : 0;
     while (a.fired < shots.length && a.t >= shots[a.fired]) {
       a.fired++;
       this.mag--;
@@ -603,7 +600,7 @@ export class Baron extends Enemy {
     }
     const firing = a.kind === 'slide' && a.fired < a.clip.shots.length; // 滑鏟整串同方向，紅線留到打完
     if (a.slope == null || (a.t >= a.nextShot && !firing) || !this.mag) return;
-    const locked = a.kind === 'slide' ? a.locked : a.group >= 0 && a.fired === a.group * 2;
+    const locked = a.kind === 'slide' || a.group >= 0 && a.fired === a.group * 2;
     const { m, length } = this.drawLine(line, this.yaw, a.slope, locked, locked ? 0.9 : 0.45);
     this.aimT = a.t; // 傭兵依剩餘時間決定何時閃避
     this.raid.warnMercenariesOfGun(this, m, this.yaw, a.slope, length);
