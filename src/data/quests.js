@@ -12,7 +12,7 @@
  *   objectives 目標清單，type：
  *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）
  *     visit     到達地點 { map, x, y, r 半徑（格）, label, mark }
- *     plant     到地點安裝物品 { map, x, y, r, label, mark, item, time 按住 F 幾秒 }：安裝後物品消耗掉
+ *     plant     到地點安裝物品 { map, x, y, r, label, mark, item, time 按住 E 幾秒 }：安裝後物品消耗掉
  *     kill      擊殺 { count, target, weapon, map, mode }
  *                 target：{ faction 陣營 id（factions.js）} 或 { boss Boss id }；不填 = 任何敵人
  *                 weapon：{ kind 武器種類 gun／bow／xbow／melee } 或 { id 武器 id }；不填 = 任何武器（符文、刻印的魔法傷害不算武器）

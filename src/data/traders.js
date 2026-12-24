@@ -5,7 +5,7 @@
  * 物品歸哪個商人由 homeTrader() 依類別決定；Boss 遺物、5 級（傳世）、紫色配件、任務物品不上架，任務物品也不能賣（canSell）。
  * 貨架數量：彈藥一份 AMMO_QTY 發（穿甲 4 以上 AMMO_QTY_AP 發），其他一次一件。
  */
-import { ITEMS, makeItem, rarityOf } from './items.js';
+import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
 import { MODS } from './mods.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
@@ -66,7 +66,7 @@ export function sellValue(traderId, it) {
   const d = ITEMS[it.id];
   let v = d.value * it.qty;
   if (d.armor) v *= Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur); // 盔甲依耐久折價（同 itemValue）
-  v *= sellRate(traderId, it.id);
+  v *= usesLeft(it) * sellRate(traderId, it.id);
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(traderId, m.id);
   if (it.contents) for (const c of it.contents) v += sellValue(traderId, c);
   return Math.round(v);

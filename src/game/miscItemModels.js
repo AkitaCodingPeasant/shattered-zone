@@ -149,6 +149,26 @@ function vaultBox(g, M, { body, trim, lock }) {
   for (const x of [-0.6, 0.6]) add(g, ring(0.1, 0.022), trim, [x, 0.05, 0], [0, HALF]);
 }
 
+/** 鑰匙：鏤空的握柄、鑰匙桿、teeth 是每一齒的長度 */
+function keyShape(g, M, mt, teeth) {
+  add(g, ring(0.24, 0.065), mt, [0, 0.46, 0]);
+  for (const a of [0, HALF]) add(g, cyl(0.035, 0.44), mt, [0, 0.46, 0], [0, 0, a + Math.PI / 4]);
+  add(g, cyl(0.06, 0.95), mt, [0, -0.24, 0]);
+  add(g, ring(0.075, 0.03), mt, [0, 0.16, 0], [HALF]);
+  teeth.forEach((w, i) => add(g, rbox(w, 0.09, 0.08, 0.015), mt, [w / 2, -0.66 + i * 0.13, 0]));
+  return tilt(g);
+}
+/** 銀片憑證：圓角銀片，中間是通行紋路與寶石 */
+function tokenPlate(g, M, gem) {
+  add(g, rbox(0.72, 1.05, 0.08, 0.08), M.steel);
+  add(g, rbox(0.6, 0.93, 0.1, 0.06), M.mithril);
+  add(g, ring(0.2, 0.022), M.edge, [0, 0.06, 0.06]);
+  for (const a of [0, 1, 2, 3]) add(g, rbox(0.025, 0.62, 0.02, 0.005), M.edge, [0, 0.06, 0.055], [0, 0, a * Math.PI / 4]);
+  add(g, ball(0.085), gem, [0, 0.06, 0.07]);
+  add(g, cyl(0.06, 0.14), M.hole, [0, 0.42, 0], [HALF]);
+  g.rotation.z = -0.15;
+}
+
 /** 擺姿勢：先繞自己轉 z，再往前／往旁傾 */
 function tilt(g, rz = -Math.PI / 4, rx = 0, ry = 0) {
   g.rotation.z = rz;
@@ -301,6 +321,10 @@ const BUILDERS = {
       g.add(k);
     });
   },
+  key_test_copper: (g, M) => keyShape(g, M, M.brass, [0.3, 0.2, 0.3]),
+  key_test_iron: (g, M) => keyShape(g, M, M.iron, [0.26, 0.3]),
+  key_test_rusty: (g, M) => keyShape(g, M, M.leaf, [0.18]),
+  token_test: (g, M) => tokenPlate(g, M, M.ruby),
   // 手提箱：橫長皮箱、黃銅包角、提把
   box_case: (g, M) => {
     add(g, rbox(1.7, 0.76, 0.4, 0.06), M.leather, [0, -0.08, 0]);

@@ -38,6 +38,9 @@ import { SoundCues } from './soundCues.js';
 import { Vision } from './vision.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
+import { Interactions } from './interactions.js';
+import { Door } from './doors.js';
+import { spendKey } from './keyUse.js';
 import { makeWeaponMesh } from './models.js';
 import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
@@ -148,7 +151,7 @@ export class Raid {
     this.shake = 0;
     this.invOpen = false;
     this.lootTarget = null;
-    this.near = null;
+    this.interactions = new Interactions(this);
     this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
     this.revealedItem = null; // 剛揭示的物品（UI 播放出現動畫用）
     this.extractT = 0;
@@ -207,8 +210,10 @@ export class Raid {
     this.containers = [];
     for (const c of map.crates) {
       const x = c.cx * CELL, z = c.cz * CELL;
-      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), rollLoot(c.kind));
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), rollLoot(c.kind)).lock = c.lock ?? null;
     }
+    for (const c of this.containers) if (c.lock) this.addPadlock(c);
+    this.doors = map.doors.map((d) => new Door(this, d));
 
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
@@ -259,25 +264,7 @@ export class Raid {
         this.bossDisplay = { name: site.displayName ?? BOSSES[id].name, models };
         continue;
       }
-      const Boss = BOSS_TYPES[id];
-      const boss = new Boss(this, this.world.cellCenter(...site.boss), site);
-      scene.add(boss.mesh);
-      this.enemies.push(boss);
-      this.bosses.push(boss);
-      this.boss ??= boss;
-      boss.simulationEncounter = !!site.simulationOnly;
-      if (bossTest) boss.yaw = boss.yawTo(this.player.pos);
-      const squad = site.members?.map(({ role, cell }) => [role, this.world.cellCenter(...cell)])
-        ?? (BOSS_SQUADS[id] ?? []).map((role) => [role, this.world.randomFloorNear(boss.pos, GROUP_SPREAD) || boss.pos]);
-      for (const [role, pos] of squad) {
-        const member = new FlameSquadMember(this, pos, role, boss);
-        member.simulationEncounter = boss.simulationEncounter;
-        if (bossTest) member.yaw = member.yawTo(this.player.pos);
-        boss.members.push(member);
-        this.enemies.push(member);
-        scene.add(member.mesh);
-        member.syncMesh(0, 0, 0);
-      }
+      const [boss] = this.spawnBoss(id, site, !!bossTest);
       if (bossTest) {
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
@@ -286,7 +273,6 @@ export class Raid {
           scene.add(enemy.mesh);
         }
       }
-      boss.syncMesh(0, 0, 0);
     }
     const pickEnemyType = () => pickWeighted(ENEMY_WEIGHTS);
     this.mercenarySquads = bossTest
@@ -300,25 +286,7 @@ export class Raid {
       member.syncMesh(0, 0, 0);
     }
     // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
-    for (const e of this.enemies) {
-      const [w, h] = e.isBoss ? CONTAINER_INFO.body.bossGrid : CONTAINER_INFO.body.grid;
-      const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
-      const gear = e.spawnGear;
-      const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
-      e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot);
-      e.bag = new Carry(pockets, () => e.pack);
-      e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
-      if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
-      if (e.pack) {
-        if (!gear) {
-          const loose = e.pack.contents;
-          e.pack.contents = [];
-          e.unpackedLoot.push(...packItems(e.bag.pack, loose));
-        }
-        setChibiPack(e.mesh, e.pack.id);
-        e.clip.track(e.mesh.userData.packMesh);
-      }
-    }
+    for (const e of this.enemies) this.packEnemyLoot(e);
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
     this.summons = new BossSummons(this, BOSS_TYPES);
@@ -359,6 +327,64 @@ export class Raid {
   // =========================================================
   //  建立物件
   // =========================================================
+  /** 生成 Boss 與隨從，回傳 [Boss, ...隨從]。face：面向玩家 */
+  spawnBoss(id, site, face = false) {
+    const boss = new BOSS_TYPES[id](this, this.world.cellCenter(...site.boss), site);
+    this.bosses.push(boss);
+    this.boss ??= boss;
+    boss.simulationEncounter = !!site.simulationOnly;
+    const squad = site.members?.map(({ role, cell }) => [role, this.world.cellCenter(...cell)])
+      ?? (BOSS_SQUADS[id] ?? []).map((role) => [role, this.world.randomFloorNear(boss.pos, GROUP_SPREAD) || boss.pos]);
+    for (const [role, pos] of squad) {
+      const member = new FlameSquadMember(this, pos, role, boss);
+      member.simulationEncounter = boss.simulationEncounter;
+      boss.members.push(member);
+    }
+    const units = [boss, ...(squad.length ? boss.members : [])];
+    for (const unit of units) {
+      if (face) unit.yaw = unit.yawTo(this.player.pos);
+      this.enemies.push(unit);
+      this.scene.add(unit.mesh);
+      unit.syncMesh(0, 0, 0);
+    }
+    return units;
+  }
+
+  /** 把敵人的掉落物裝進他的口袋與背包 */
+  packEnemyLoot(e) {
+    const [w, h] = e.isBoss ? CONTAINER_INFO.body.bossGrid : CONTAINER_INFO.body.grid;
+    const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
+    const gear = e.spawnGear;
+    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
+    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot);
+    e.bag = new Carry(pockets, () => e.pack);
+    e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
+    if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
+    if (e.pack) {
+      if (!gear) {
+        const loose = e.pack.contents;
+        e.pack.contents = [];
+        e.unpackedLoot.push(...packItems(e.bag.pack, loose));
+      }
+      setChibiPack(e.mesh, e.pack.id);
+      e.clip.track(e.mesh.userData.packMesh);
+    }
+  }
+
+  /** 上鎖的箱子正面掛一個大鎖，開鎖後拿掉 */
+  addPadlock(c) {
+    const [, h, d] = CONTAINER_INFO[c.kind].size;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd6ab4e, roughness: 0.4, metalness: 0.5 });
+    const lock = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.12), mat);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 16, Math.PI), mat);
+    loop.position.y = 0.13;
+    lock.add(body, loop);
+    lock.position.set(0, h * 0.62, d / 2 + 0.1);
+    c.mesh.add(lock);
+    c.padlock = lock;
+  }
+
   makeExtract(e) {
     const pos = this.world.cellCenter(e.x, e.y);
     const g = new THREE.Group();
@@ -505,6 +531,7 @@ export class Raid {
     this.updateCamera(dt, sight.push);
     this.vision.update(this.player.pos, dt, sight);
     this.vision.cutaway.update(this.player.pos, dt, this.camera);
+    for (const door of this.doors) door.update(dt);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
   }
@@ -1641,6 +1668,7 @@ export class Raid {
     this.ui.flashDamage(amount);
     if (opts.crit) this.ui.message(opts.armored ? '頭部中彈，頭盔擋下了' : '頭部中彈！', '#ff6a5a');
     playTone(120, 0.12, 0.2, 'sawtooth');
+    this.interactions.interrupt();
     if (this.player.heal) { this.player.heal = null; this.ui.message('治療被打斷！', '#ff8a6a'); }
   }
 
@@ -1760,16 +1788,46 @@ export class Raid {
   updateInteraction(dt, input) {
     const p = this.player;
     if (this.lootTarget && this.lootTarget.pos.distanceTo(p.pos) > 3.2) this.closeInv();
-
-    let best = null, bd = Infinity;
-    for (const c of this.containers) {
-      if (c.kind === 'pile' && c.grid.isEmpty()) continue;
-      const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
-      if (d < bd && this.inLootReach(p.pos, c, d)) { best = c; bd = d; }
-    }
-    this.near = best;
     this.updateSearch(dt);
-    if (best && p.alive && !this.invOpen && input.wasPressed('KeyE')) this.openLoot(best);
+    this.interactions.update(dt, input);
+  }
+
+  /** 用鑰匙開鎖：扣次數、提示剩幾次 */
+  spendKey(key, name) {
+    const left = spendKey(key), keyName = ITEMS[key.item.id].name;
+    const note = left === Infinity ? '' : left > 0 ? `（${keyName}剩 ${left} 次）` : `（${keyName}用完了）`;
+    this.ui.message(`打開了${name}${note}`, '#e8c470');
+    this.ui.invDirty = true;
+    playTone(330, 0.05, 0.12, 'square');
+    playTone(520, 0.14, 0.1, 'triangle');
+  }
+
+  unlockContainer(c, key) {
+    this.spendKey(key, `${c.label}的鎖`);
+    c.lock = null;
+    c.mesh.remove(c.padlock);
+    this.disposeModel(c.padlock);
+    c.padlock = null;
+  }
+
+  openDoor(door, key) {
+    this.spendKey(key, door.name);
+    door.unlock(this.player.pos);
+    this.world.openDoor(door.cells);
+    this.vision.invalidate();
+    this.ui.drawMinimapBase();
+    if (door.boss) this.releaseBoss(door.boss);
+  }
+
+  /** 開門觸發的 Boss：在門後出現並立刻察覺玩家 */
+  releaseBoss({ id, cell }) {
+    const units = this.spawnBoss(id, { boss: cell }, true);
+    this.actors.push(...units);
+    for (const unit of units) {
+      this.packEnemyLoot(unit);
+      unit.reactToShot(this.player.pos);
+    }
+    this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
   }
 
   inLootReach(pos, c, distance = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z)) {

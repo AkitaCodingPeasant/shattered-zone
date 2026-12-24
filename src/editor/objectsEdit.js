@@ -8,6 +8,7 @@ import { OBJECT_NAMES, objBounds, fpOf } from './render.js';
 import { footprintCells } from '../data/footprints.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
+import { KEYS, DOOR_STYLES } from '../data/keys.js';
 
 /** 同一位 Boss 還沒分配的機率 */
 const chanceLeft = (boss) => Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, boss));
@@ -25,6 +26,7 @@ export const OBJECT_TYPES = [
   { id: 'guard', k: 'ENEMY_SPAWNS', name: '衛兵隊長點', color: '#ff2a2a', make: (x, y) => [x, y, 'guard'] },
   // 放下後才在側欄選是哪位 Boss，選好時填入他剩餘的機率
   { id: 'boss', k: 'BOSS_SPAWNS', name: 'Boss', color: '#c77dff', make: (x, y) => ({ boss: '', name: nearestDistrict(x, y), x, y, chance: 0 }) },
+  { id: 'door', k: 'DOORS', name: '上鎖的門', color: '#d6ab4e', make: (x, y) => ({ name: '上鎖的門', keys: [], x, y, w: 2, h: 1, style: 'wood' }) },
   { id: 'spawn', k: 'PLAYER_SPAWNS', name: '玩家出生點', color: '#5fb0ff', make: (x, y) => [x, y] },
   { id: 'extract', k: 'EXTRACTS', name: '撤離點', color: '#5dff8a', make: (x, y) => ({ x, y, name: `撤離點 ${S.O.EXTRACTS.length + 1}` }) },
   { id: 'district', k: 'DISTRICTS', name: '分區名稱', color: '#ebdfca', make: (x, y) => ({ name: '新分區', x, y }) },
@@ -43,7 +45,7 @@ function anchorFor(type, cx, cy) {
 
 /** (fx, fy)（格子座標，可以有小數）點到哪個物件：點位 > 道具與箱子 > 分區名稱 */
 export function hitTest(fx, fy) {
-  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'BOSS_SPAWNS', 'ENEMY_SPAWNS', 'CRATES', 'PROPS', 'DISTRICTS'];
+  const order = ['EXTRACTS', 'PLAYER_SPAWNS', 'BOSS_SPAWNS', 'ENEMY_SPAWNS', 'DOORS', 'CRATES', 'PROPS', 'DISTRICTS'];
   const pad = Math.max(0, 6 / S.zoom - 0.5);
   for (const k of order) {
     const list = S.O[k];
@@ -180,7 +182,8 @@ function duplicateSelected() {
 }
 
 // ---------- 屬性面板 ----------
-const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區' };
+const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點', BOSS_SPAWNS: 'Boss 點', PLAYER_SPAWNS: '玩家出生點', EXTRACTS: '撤離點', DISTRICTS: '分區', DOORS: '門' };
+const keyBoxes = (keys) => Object.entries(KEYS).map(([id, d]) => `<label><input type="checkbox" data-f="key" data-key="${id}" ${keys.includes(id) ? 'checked' : ''}> ${d.name}</label>`).join('');
 let onPropsChange = () => {};
 export function initProps(cb) { onPropsChange = cb; }
 
@@ -211,7 +214,8 @@ export function renderProps() {
       html += `<label>種類 <select data-f="kind">${PROP_KINDS.map((p) => `<option value="${p}" ${p === o[0] ? 'selected' : ''}>${OBJECT_NAMES[p] || p}</option>`).join('')}</select></label>
         <label>轉向 <select data-f="turn">${[0, 1, 2, 3].map((t) => `<option value="${t}" ${t === (o[3] || 0) ? 'selected' : ''}>${['朝南', '朝東', '朝北', '朝西'][t]}</option>`).join('')}</select></label>`;
     } else if (k === 'CRATES') {
-      html += `<label>種類 <select data-f="kind">${CRATE_KINDS.map((p) => `<option value="${p}" ${p === o[2] ? 'selected' : ''}>${OBJECT_NAMES[p]}</option>`).join('')}</select></label>`;
+      html += `<label>種類 <select data-f="kind">${CRATE_KINDS.map((p) => `<option value="${p}" ${p === o[2] ? 'selected' : ''}>${OBJECT_NAMES[p]}</option>`).join('')}</select></label>
+        <div class="help">可以開鎖的鑰匙（都不勾＝沒上鎖）</div>${keyBoxes(o[3]?.keys ?? [])}`;
     } else if (k === 'ENEMY_SPAWNS') {
       html += `<label><input type="checkbox" data-f="guard" ${o[2] ? 'checked' : ''}> 一定生成衛兵隊長</label>`;
     } else if (k === 'BOSS_SPAWNS') {
@@ -225,6 +229,14 @@ export function renderProps() {
         ${o.simulationOnly || !o.boss ? '' : `<label>生成機率（%） <input type="number" data-f="chance" min="0" max="100" step="1" value="${o.chance}"></label>
         <div class="help" ${total > 100 ? 'style="color:#ff7a6a"' : ''}>${BOSS_NAMES[o.boss]}在這張地圖合計 ${total}%，${total > 100 ? '超過 100%，請調低' : `不出現 ${100 - total}%`}</div>`}
         ${extraText ? `<div class="help">會一起移動：${extraText}</div>` : ''}`;
+    } else if (k === 'DOORS') {
+      html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
+        <label>寬 <input type="number" data-f="w" min="1" max="8" value="${o.w}"></label>
+        <label>深 <input type="number" data-f="h" min="1" max="8" value="${o.h}"></label>
+        <label>外觀 <select data-f="style">${Object.entries(DOOR_STYLES).map(([v, n]) => `<option value="${v}" ${o.style === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <div class="help">可以開門的鑰匙（至少勾一把）</div>${keyBoxes(o.keys)}
+        <label>開門出現 <select data-f="doorBoss"><option value="">沒有 Boss</option>${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${o.boss?.id === b ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
+        ${o.boss ? `<label>Boss 位置 x <input type="number" data-f="bossX" value="${o.boss.cell[0]}"></label><label>y <input type="number" data-f="bossY" value="${o.boss.cell[1]}"></label>` : ''}`;
     } else if (k === 'EXTRACTS') {
       html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>`;
     } else if (k === 'DISTRICTS') {
@@ -238,7 +250,17 @@ export function renderProps() {
         const f = el.dataset.f, v = el.type === 'checkbox' ? el.checked : el.value;
         if (k === 'PROPS' && f === 'kind') o[0] = v;
         else if (k === 'PROPS' && f === 'turn') o[3] = +v;
-        else if (k === 'CRATES') o[2] = v;
+        else if (f === 'key') {
+          const id = el.dataset.key, old = (k === 'CRATES' ? o[3]?.keys : o.keys) ?? [];
+          const keys = v ? [...old, id] : old.filter((n) => n !== id);
+          if (k === 'DOORS') o.keys = keys;
+          else if (keys.length) o[3] = { ...o[3], keys };
+          else o.length = 3;
+        } else if (k === 'CRATES') o[2] = v;
+        else if (f === 'w' || f === 'h') o[f] = Math.max(1, Math.min(8, Math.round(+v) || 1));
+        else if (f === 'style') o.style = v;
+        else if (f === 'doorBoss') { if (v) o.boss = { id: v, cell: o.boss?.cell ?? [o.x, o.y - 5] }; else delete o.boss; }
+        else if (f === 'bossX' || f === 'bossY') o.boss.cell[f === 'bossX' ? 0 : 1] = Math.round(+v) || 0;
         else if (f === 'boss') {
           // 小隊、巡路與駐地是原本那位 Boss 專用的
           for (const key of ['members', 'patrol', 'garrison']) delete o[key];

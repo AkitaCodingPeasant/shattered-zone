@@ -485,6 +485,13 @@ export class World {
     updatePassability(m);
     this.pathRevision++;
   }
+  /** 打開上鎖的門：佔的格子變回一般地面 */
+  openDoor(cells) {
+    for (const i of cells) this.solid[i] = this.opaque[i] = this.sightOpaque[i] = 0;
+    updatePassability(this.map);
+    this._regions = null;
+    this.pathRevision++;
+  }
   /** 可以升起臨時掩體的格子：一般地面（不是牆、水、階梯） */
   canRaiseCover(cx, cz) {
     if (!this.inBounds(cx, cz)) return false;

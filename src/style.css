@@ -45,6 +45,21 @@ button.big { width: 100%; padding: 12px; font-size: 18px; margin-top: 8px; }
 }
 #prompt .bar { height: 4px; background: #333; margin-top: 6px; }
 #prompt-bar { height: 100%; background: #e0b040; width: 0; }
+#actions { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); min-width: 260px; font-size: 14px; white-space: nowrap; }
+#actions.raised { bottom: 176px; }
+#actions .act {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; margin-top: 2px;
+  background: rgba(0,0,0,.45); border-left: 3px solid transparent; color: #a9aca2; overflow: hidden;
+}
+#actions .act > * { position: relative; }
+#actions .act.on { background: rgba(0,0,0,.72); border-color: #e0b040; color: #fff; }
+#actions .act kbd { font: inherit; font-size: 12px; font-weight: 700; color: #e0b040; min-width: 14px; }
+#actions .act small { margin-left: auto; padding-left: 14px; color: #c8b070; }
+#actions .act.no.on kbd { color: #8a8d84; }
+#actions .act.no span { color: #8f928a; }
+#actions .act.no small { color: #ff8a78; }
+#actions.holding .act.on::before { content: ''; position: absolute; inset: 0; width: calc(var(--k) * 100%); background: rgba(224,176,64,.38); }
+#actions .tip { text-align: center; font-size: 12px; color: #b9bcb2; text-shadow: 0 1px 3px #000; margin-top: 4px; }
 #status {
   position: absolute; left: 16px; bottom: 16px; display: grid; grid-template-columns: auto 220px auto;
   align-items: center; gap: 6px 10px; background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 4px;

@@ -5,6 +5,7 @@ import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
+import { KEYS } from './keys.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
 export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資', key: '鑰匙', token: '銀片憑證', doc: '文件' };
@@ -180,7 +181,7 @@ export const ITEMS = {
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
   // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊
   box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
-  // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc）；key 鑰匙、token 銀片憑證是預留的種類，還沒有這類物品
+  // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc）；key 鑰匙、token 銀片憑證見 keys.js
   box_potion: { name: '藥水盒', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
   box_silver: { name: '銀片包', cat: 'box', value: 4000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
   box_folder: { name: '檔案夾', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
@@ -227,6 +228,11 @@ for (const d of Object.values(ITEMS)) {
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, rarity: m.rarity, mod: k };
 // ---------- 盔甲（依 armor.js）----------
 for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', value: a.value, stack: 1, armor: a, boss: a.boss, rarity: a.rarity, noShop: a.noShop };
+
+// ---------- 鑰匙與銀片憑證（依 keys.js）----------
+for (const [id, k] of Object.entries(KEYS)) {
+  ITEMS[id] = { name: k.name, cat: k.token ? 'token' : 'key', value: k.value, stack: 1, rarity: k.rarity, key: { uses: k.uses }, desc: k.desc, demoOnly: k.demoOnly, noShop: true };
+}
 
 // ---------- Demo 召喚護符 ----------
 export const DEMO_SUMMON_IDS = Object.keys(SUMMON_RUNES);
@@ -347,6 +353,7 @@ export function makeItem(id, qty = 1) {
   if (d.weapon && d.weapon.mag) it.mag = d.weapon.mag;
   if (d.armor) it.dur = d.armor.dur;
   if (d.pack || d.box) it.contents = [];
+  if (d.key?.uses) it.uses = d.key.uses;
   // 出廠就裝好的配件（賈許的連弩的窺孔瞄具）
   if (d.presetMods) it.mods = Object.fromEntries(Object.entries(d.presetMods).map(([slot, id]) => [slot, makeItem(id)]));
   return it;
@@ -416,13 +423,17 @@ export function rollEnemyPack(tableId) {
   return null;
 }
 
-/** 物品價值；武器含裝在上面的配件與刻印 */
+/** 有使用次數的鑰匙剩下幾成（其他物品是 1） */
+export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
+
+/** 物品價值；武器含裝在上面的配件與刻印，鑰匙依剩餘次數折價 */
 export const itemValue = (it) => {
   if (!it) return 0;
   const d = ITEMS[it.id];
   let v = d.value * it.qty;
   // 盔甲：依耐久折價（最少兩成）
   if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
+  v = Math.round(v * usesLeft(it));
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
   // 背包、容器：連裡面的東西一起算
   if (it.contents) for (const c of it.contents) v += itemValue(c);

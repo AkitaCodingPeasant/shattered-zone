@@ -27,7 +27,7 @@ export function objText(o) {
   switch (o.type) {
     case 'handover': return `上交 ${itemName(o.item)} ×${o.count}`;
     case 'visit': return `在${mapName(o.map)}找到：${o.label}`;
-    case 'plant': return `在${mapName(o.map)}的${o.label}安裝${itemName(o.item)}（按住 F ${o.time ?? PLANT_TIME} 秒）`;
+    case 'plant': return `在${mapName(o.map)}的${o.label}安裝${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
     case 'kill': {
       const w = o.weapon ? `用${o.weapon.id ? itemName(o.weapon.id) : KIND_NAME[o.weapon.kind]}` : '';
       const boss = o.target?.boss;
@@ -137,7 +137,6 @@ export class QuestTracker {
     this.stash = stash;
     this.active = [];
     this.objs = [];
-    this.plantT = 0;
     this.plantAt = null; // 目前站在哪個安裝地點：{ t, hasItem }
     for (const [qid, st] of Object.entries(quests || {})) {
       const q = QUEST[qid];
@@ -191,7 +190,7 @@ export class QuestTracker {
     }
   }
 
-  update(dt, input) {
+  update() {
     const p = this.raid.player;
     this.plantAt = null;
     if (!p.alive) return;
@@ -204,30 +203,27 @@ export class QuestTracker {
       }
       if (d > t.r) continue;
       if (t.o.type === 'visit') { this.progress(t, 1); continue; }
-      // 安裝物品：身上有那件物品才能按住 F
+      // 安裝物品：身上有那件物品才能安裝
       const hasItem = p.bag.count(t.o.item) > 0;
       this.plantAt = { t, hasItem };
     }
-    const at = this.plantAt;
-    if (at && at.hasItem && input.isDown('KeyF') && !this.raid.invOpen) {
-      this.plantT += dt;
-      if (this.plantT >= (at.t.o.time ?? PLANT_TIME)) {
-        p.bag.consume(at.t.o.item, 1);
-        this.raid.ui.invDirty = true;
-        this.plantT = 0;
-        this.progress(at.t, 1);
-      }
-    } else this.plantT = 0;
   }
 
-  /** HUD 提示列：{ text, prog } 或 null */
-  prompt() {
-    const at = this.plantAt;
-    if (!at) return null;
-    const name = itemName(at.t.o.item);
-    if (!at.hasItem) return { text: this.raid.player.vault?.contents?.some((it) => it.id === at.t.o.item) ? `${name}在貼身鐵匣裡，先拿出來才能安裝` : `需要 ${name} 才能安裝`, prog: 0 };
-    const time = at.t.o.time ?? PLANT_TIME;
-    return this.plantT > 0 ? { text: `安裝 ${name}…`, prog: this.plantT / time } : { text: `[F 按住] 安裝 ${name}`, prog: 0 };
+  /** 安裝任務物品的互動項目（格式見 interactions.js），不在安裝地點回傳 null */
+  plantAction() {
+    if (!this.plantAt) return null;
+    const { t, hasItem } = this.plantAt, { player } = this.raid, id = t.o.item;
+    const inVault = player.vault?.contents?.some((it) => it.id === id);
+    return {
+      ref: t, text: `安裝 ${itemName(id)}`, note: hasItem ? '' : inVault ? '在貼身鐵匣裡，要先拿出來' : '身上沒有這件物品',
+      d: Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z), ok: hasItem, hold: t.o.time ?? PLANT_TIME,
+      run: () => {
+        if (t.done || player.bag.count(id) < 1) return;
+        player.bag.consume(id, 1);
+        this.raid.ui.invDirty = true;
+        this.progress(t, 1);
+      },
+    };
   }
 
   /** 小地圖要標的地點 */

@@ -577,6 +577,12 @@ ${PLATFORM_SIGHT}
     return (this.corners = new Float32Array(out));
   }
 
+  /** 遮擋格改變後（開門）：牆角重算，下一次 update 立即套用 */
+  invalidate() {
+    this.corners = null;
+    this.firstUpdate = true;
+  }
+
   /** 記錄每個方向與距離前方最高的地形仰角，供場景和角色共用。比腳下高不到 SIGHT_LEVELS 層的地形不算（見 sightSkipTop）。 */
   rebuildHorizon(origin) {
     const w = this.world, m = w.map;

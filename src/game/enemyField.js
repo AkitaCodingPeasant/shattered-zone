@@ -164,7 +164,7 @@ export class EnemyFieldActions {
     const e = this.enemy;
     let best = null, bestPriority = -1, bestDistance = Infinity;
     for (const c of e.raid.containers) {
-      if (c.kind === 'pile' || this.checked.has(c)) continue;
+      if (c.kind === 'pile' || c.lock || this.checked.has(c)) continue;
       const distance = c.pos.distanceTo(e.pos);
       if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c)) || (e.group && !e.group.allowsLoot(e, c))) continue;
       const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;

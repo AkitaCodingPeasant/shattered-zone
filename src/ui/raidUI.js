@@ -23,6 +23,7 @@ const _white = new THREE.Color(0xffffff);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const ACTION_ROWS = 5; // 互動清單一次最多顯示幾項
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
@@ -48,7 +49,7 @@ export class RaidUI {
   constructor() {
     this.el = {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
-      prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      actions: $('actions'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
@@ -271,8 +272,6 @@ export class RaidUI {
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
     else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
-    else if (r.quests?.prompt()) ({ text: prompt, prog } = r.quests.prompt());
-    else if (r.near && !r.invOpen) prompt = r.near.searched ? `[E] 打開 ${r.near.label}` : `[E] 搜索 ${r.near.label}`;
     else if (w && w.reloading) { prompt = '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
     el.prompt.classList.toggle('hidden', !prompt);
@@ -281,6 +280,8 @@ export class RaidUI {
       el.promptBar.parentElement.style.visibility = prog > 0 ? 'visible' : 'hidden';
       el.promptBar.style.width = `${Math.min(1, prog) * 100}%`;
     }
+
+    this.updateActions(!!prompt);
 
     // 受傷暗角
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);
@@ -332,6 +333,20 @@ export class RaidUI {
     const dy = (_warningStart.y - _warningEnd.y) * innerHeight / 2;
     el.style.width = `${Math.max(3, Math.hypot(dx, dy))}px`;
     el.style.transform = `translate(${x}px, ${y - 1.5}px) rotate(${Math.atan2(dy, dx)}rad)`;
+  }
+
+  /** 互動清單：選中的那一項標 E，超過 ACTION_ROWS 項時只顯示選中項附近 */
+  updateActions(raised) {
+    const { list, sel, holding, progress } = this.raid.interactions, el = this.el.actions;
+    el.classList.toggle('hidden', !sel);
+    if (!sel) return;
+    const n = list.length, from = Math.max(0, Math.min(list.indexOf(sel) - (ACTION_ROWS >> 1), n - ACTION_ROWS));
+    setMarkup(el, list.slice(from, from + ACTION_ROWS).map((a) => `<div class="act ${a === sel ? 'on' : ''} ${a.ok ? '' : 'no'}">`
+      + `<kbd>${a === sel ? (a.hold && a.ok ? '按住 E' : 'E') : ''}</kbd><span>${a.text}</span>${a.note ? `<small>${a.note}</small>` : ''}</div>`).join('')
+      + (n > 1 ? `<div class="tip">滑鼠滾輪選擇${n > ACTION_ROWS ? `（共 ${n} 項）` : ''}</div>` : ''));
+    el.classList.toggle('raised', raised);
+    el.classList.toggle('holding', !!holding);
+    el.style.setProperty('--k', progress.toFixed(3));
   }
 
   // ---------- 小地圖 ----------

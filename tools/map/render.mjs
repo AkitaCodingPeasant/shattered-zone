@@ -9,7 +9,7 @@ const FLOOR = [[150, 120, 85], [165, 165, 170], [200, 195, 180], [95, 150, 75], 
 const WALL = [[25, 22, 30], [45, 40, 60], [25, 22, 30], [60, 32, 15], [30, 40, 65], [70, 65, 55], [240, 150, 40], [50, 45, 50], [20, 60, 30]];
 const C = {
   window: [120, 220, 255], stair: [250, 230, 60], cliff: [230, 30, 30], platform: [0, 235, 215], blocked: [150, 40, 90],
-  PROPS: [140, 85, 200], CRATES: [255, 60, 255], ENEMY_SPAWNS: [255, 40, 40], guard: [255, 140, 0], BOSS_SPAWNS: [190, 90, 255], PLAYER_SPAWNS: [40, 110, 255], EXTRACTS: [40, 255, 60],
+  PROPS: [140, 85, 200], CRATES: [255, 60, 255], DOORS: [255, 200, 60], ENEMY_SPAWNS: [255, 40, 40], guard: [255, 140, 0], BOSS_SPAWNS: [190, 90, 255], PLAYER_SPAWNS: [40, 110, 255], EXTRACTS: [40, 255, 60],
   part: [255, 255, 255], bg: [18, 18, 22], text: [255, 255, 255],
 };
 const DIGITS = [
@@ -90,6 +90,7 @@ export function renderMap(data, opt) {
     };
     for (const [k, x, y, turn] of O.PROPS) foot(k, x, y, turn, C.PROPS);
     for (const [x, y, k] of O.CRATES) foot(k, x, y, 0, C.CRATES);
+    for (const d of O.DOORS) for (let b = d.y; b < d.y + d.h; b++) for (let a = d.x; a < d.x + d.w; a++) box(sx(a), sy(b), z, z, C.DOORS, 1);
     const s = Math.max(5, z);
     const dot = (x, y, col) => {
       const a = sx(x + 0.5) - (s >> 1), b = sy(y + 0.5) - (s >> 1);

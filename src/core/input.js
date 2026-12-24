@@ -2,6 +2,7 @@ export class Input {
   constructor(canvas) {
     this.keys = new Set();
     this.pressed = new Set();
+    this.wheel = 0; // 這一幀滾輪滾了幾格（往下為正）
     this.mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, aim: false }; // aim：右鍵瞄準
     this.canvas = canvas;
     this.aimActive = false;
@@ -43,6 +44,16 @@ export class Input {
       if (e.button === 0) { this.mouse.down = true; this.pressed.add('Mouse0'); }
       if (e.button === 2) { this.mouse.aim = true; this.pressed.add('Mouse2'); }
     });
+    let scroll = 0;
+    addEventListener('wheel', (e) => {
+      if (e.ctrlKey) return;
+      // 一般滑鼠一格約 100；觸控板的小位移累積到 40 才算一格
+      const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1);
+      scroll = Math.sign(dy) === Math.sign(scroll) ? scroll + dy : dy;
+      if (Math.abs(scroll) < 40) return;
+      this.wheel += Math.sign(scroll);
+      scroll = 0;
+    }, { passive: true });
     addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouse.down = false;
       if (e.button === 2) this.mouse.aim = false;
@@ -81,5 +92,5 @@ export class Input {
   }
   isDown(code) { return this.keys.has(code); }
   wasPressed(code) { return this.pressed.has(code); }
-  endFrame() { this.pressed.clear(); }
+  endFrame() { this.pressed.clear(); this.wheel = 0; }
 }

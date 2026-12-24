@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
 import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
-import { placeObjects, footprintCells } from '../data/footprints.js';
+import { placeObjects, placeDoors, footprintCells } from '../data/footprints.js';
 import * as initialMapData from '../data/map.js';
 import { QUESTS, objNeed } from '../data/quests.js';
 import { loadSave } from '../core/save.js';
@@ -10,6 +10,7 @@ import { buildMapArt } from '../game/mapArt.js';
 import { buildPlatformMeshes, platformDecks } from '../game/platforms.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet } from '../game/chibi.js';
 import { makeItem } from '../data/items.js';
+import { makeDoorMesh } from '../game/doors.js';
 
 /**
  * 地圖預覽（/maps.html，只在開發時用）：用遊戲本身的地形解析與繪製程式看地圖。
@@ -97,9 +98,10 @@ let OBJ;
 function assemble(layout, height, objs) {
   const t = parseTerrain(layout, height);
   const { props, crates } = placeObjects(t, objs.props || [], objs.crates || []);
+  const doors = placeDoors(t, objs.doors || []);
   updatePassability(t);
   return {
-    ...t, props, crates, districts: objs.districts || [],
+    ...t, props, crates, doors, districts: objs.districts || [],
     playerSpawns: objs.playerSpawns || [], extracts: objs.extracts || [], enemySpawns: objs.enemySpawns || [], bossSites: objs.bossSites || [],
     platforms: objs.platforms, floorLinks: objs.floorLinks,
     labels: objs.labels || [], figures: objs.figures || [], outside: objs.outside || 'none',
@@ -268,6 +270,11 @@ function show(m) {
     mesh.position.set(c.cx * CELL, heightAt(c.cx * CELL, c.cz * CELL), c.cz * CELL);
     crates.add(mesh);
   });
+  for (const d of map.doors ?? []) {
+    const mesh = makeDoorMesh(d);
+    mesh.position.y = heightAt(d.cx * CELL, d.cz * CELL);
+    crates.add(mesh);
+  }
 
   const markers = new THREE.Group();
   for (const e of map.extracts) {
@@ -654,7 +661,7 @@ function rebuild(recenter = false) {
       let m;
       if (ui.mode === 'full') {
         m = assemble(fullText.layout, fullText.height, {
-          props: OBJ.PROPS, crates: OBJ.CRATES, districts: OBJ.DISTRICTS,
+          props: OBJ.PROPS, crates: OBJ.CRATES, doors: OBJ.DOORS, districts: OBJ.DISTRICTS,
           playerSpawns: OBJ.PLAYER_SPAWNS, extracts: OBJ.EXTRACTS, enemySpawns: OBJ.ENEMY_SPAWNS, bossSites: OBJ.BOSS_SPAWNS,
           platforms: OBJ.PLATFORMS, floorLinks: OBJ.FLOOR_LINKS,
           outside: mapData.mapInfo(ui.map).outside,

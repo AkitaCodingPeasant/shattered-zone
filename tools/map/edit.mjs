@@ -4,9 +4,10 @@ import { rectCells, thickLine, applyBrush, copyRegion, transformClip, pasteClip,
 import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, heightChar, readHeightSetting } from '../../src/data/terrain.js';
 import { SURFACE_EDGES } from '../../src/data/surfaces.js';
 import { PLACEABLE_BOSSES, chanceTotal } from '../../src/data/bossSites.js';
+import { DOOR_STYLES, lockError } from '../../src/data/keys.js';
 import { resolveArea } from './store.mjs';
 
-const TYPES = { prop: 'PROPS', crate: 'CRATES', enemy: 'ENEMY_SPAWNS', boss: 'BOSS_SPAWNS', spawn: 'PLAYER_SPAWNS', extract: 'EXTRACTS', district: 'DISTRICTS' };
+const TYPES = { prop: 'PROPS', crate: 'CRATES', enemy: 'ENEMY_SPAWNS', boss: 'BOSS_SPAWNS', spawn: 'PLAYER_SPAWNS', extract: 'EXTRACTS', district: 'DISTRICTS', door: 'DOORS' };
 const STAIRS = { north: '^', south: 'v', west: '<', east: '>' };
 
 const area = (a) => { if (a == null) throw new Error('缺少 area'); return resolveArea(a, 0); };
@@ -131,9 +132,12 @@ const OPS = {
     if (k === 'PROPS' && !PROP_KINDS.includes(op.kind)) throw new Error(`道具 kind：${PROP_KINDS.join('、')}`);
     if (k === 'CRATES' && !CRATE_KINDS.includes(op.kind)) throw new Error(`箱子 kind：${CRATE_KINDS.join('、')}`);
     if (k === 'BOSS_SPAWNS' && !PLACEABLE_BOSSES.includes(op.kind)) throw new Error(`Boss kind：${PLACEABLE_BOSSES.join('、')}`);
-    if (['EXTRACTS', 'DISTRICTS', 'BOSS_SPAWNS'].includes(k) && !op.name) throw new Error('要給 name');
+    if (op.keys || k === 'DOORS') { const msg = lockError({ keys: op.keys }); if (msg) throw new Error(`keys ${msg}`); }
+    if (k === 'DOORS' && !DOOR_STYLES[op.style || 'wood']) throw new Error(`門的 style：${Object.keys(DOOR_STYLES).join('、')}`);
+    if (['EXTRACTS', 'DISTRICTS', 'BOSS_SPAWNS', 'DOORS'].includes(k) && !op.name) throw new Error('要給 name');
     S.O[k].push({
-      PROPS: () => [op.kind, x, y, op.turn || 0], CRATES: () => [x, y, op.kind], ENEMY_SPAWNS: () => (op.guard ? [x, y, 'guard'] : [x, y]),
+      PROPS: () => [op.kind, x, y, op.turn || 0], CRATES: () => [x, y, op.kind, ...(op.keys ? [{ keys: op.keys }] : [])],
+      DOORS: () => ({ name: op.name, keys: op.keys, x, y, w: op.size?.[0] ?? 2, h: op.size?.[1] ?? 1, style: op.style || 'wood', ...(op.boss && { boss: op.boss }) }), ENEMY_SPAWNS: () => (op.guard ? [x, y, 'guard'] : [x, y]),
       BOSS_SPAWNS: () => ({ boss: op.kind, name: op.name, x, y, ...(op.simulationOnly ? { simulationOnly: true } : { chance: op.chance ?? Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, op.kind)) }) }),
       PLAYER_SPAWNS: () => [x, y], EXTRACTS: () => ({ name: op.name, x, y }), DISTRICTS: () => ({ name: op.name, x, y, ...(op.cover && { cover: op.cover }) }),
     }[k]());

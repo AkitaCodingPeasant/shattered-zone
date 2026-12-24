@@ -42,8 +42,17 @@ const TEST = import.meta.env.DEV && testQ.has('test')
     ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null }
   : null;
 
-function mapTestLoadout() {
+function mapTestLoadout(map) {
+  // 鑰匙與門試驗場：鑰匙收在鐵匣裡的鑰匙串，憑證收在銀片包
+  const keys = map === 'lock-test' && {
+    backpack: makeItem('bag_mid'),
+    vault: { ...makeItem('vault_iron'), contents: [
+      { ...makeItem('box_keys'), x: 0, y: 0, contents: [{ ...makeItem('key_test_copper'), x: 0, y: 0 }, { ...makeItem('key_test_iron'), x: 1, y: 0 }] },
+      { ...makeItem('box_silver'), x: 1, y: 0, contents: [{ ...makeItem('token_test'), x: 0, y: 0 }] },
+    ] },
+  };
   return {
+    ...keys,
     weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
     armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
     pockets: [['ball', 20], ['bolt', 20], ['bandage', 3]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
@@ -87,9 +96,9 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
-    const useTestKit = ['bridge-test', 'abyss-test', 'windpass'].includes(TEST?.map);
+    const useTestKit = ['bridge-test', 'abyss-test', 'windpass', 'lock-test'].includes(TEST?.map);
     const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
-      : useTestKit ? mapTestLoadout() : { ...deepClone(save.loadout), skill: save.skill };
+      : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({

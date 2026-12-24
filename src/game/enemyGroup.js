@@ -98,7 +98,7 @@ export class EnemyGroup {
   /** 最近的、這一輪還沒去過的箱子；屍體要有人看得到才會過去 */
   nextCrate() {
     const { raid, visited, alive } = this;
-    const options = raid.containers.filter((c) => c.kind !== 'pile' && flat(c.pos, this.base) < GROUP.roam && flat(c.pos, this.rally) > GROUP.spread
+    const options = raid.containers.filter((c) => c.kind !== 'pile' && !c.lock && flat(c.pos, this.base) < GROUP.roam && flat(c.pos, this.rally) > GROUP.spread
       && (!c.body || alive.some((e) => flat(c.pos, e.pos) < e.view && raid.world.hasSightLOS(e.pos.x, e.pos.z, c.pos.x, c.pos.z, e.pos.y))));
     const fresh = options.filter((c) => !visited.has(c));
     if (!fresh.length) { visited.clear(); return null; }

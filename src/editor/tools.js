@@ -214,6 +214,10 @@ export function transformClip(clip, kind) {
       const [nx, ny] = moveRect(x, y, fw, fh);
       const [rw, rh] = kind === 'rot' ? [fh, fw] : [fw, fh];
       OBJ[k].set(o, Math.round(nx + rw / 2 - fw / 2), Math.round(ny + rh / 2 - fh / 2));
+    } else if (k === 'DOORS') {
+      if (o.boss) o.boss.cell = moveRect(...o.boss.cell, 1, 1);
+      [o.x, o.y] = moveRect(x, y, fw, fh);
+      if (kind === 'rot') [o.w, o.h] = [fh, fw];
     } else if (k === 'BOSS_SPAWNS') {
       mapSite(o, ([a, b]) => moveRect(a, b, 1, 1), ([a, b, rw, rh]) => [...moveRect(a, b, rw, rh), ...(kind === 'rot' ? [rh, rw] : [rw, rh])]);
     } else {

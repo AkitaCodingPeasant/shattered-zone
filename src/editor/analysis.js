@@ -1,12 +1,14 @@
 /**
  * 地圖編輯器的檢查與分析：用遊戲本身的解析器（terrain.js）與物件佔地規則（footprints.js），結果跟遊戲一致。
  *   錯誤：地形錯誤、物件壓到牆、點位在實心格上…
+ *   鎖：上鎖的箱子或門沒有設定鑰匙、鑰匙不存在。走不走得到以門開著計算
  *   Boss：同一位 Boss 的生成機率加總超過 100%、站位或巡路點在實心格上、駐地超出地圖…
  *   警告：從出生點走不到的撤離點、箱子、敵人點、Boss 點
  *   分區：每格屬於最近的分區中心（跟遊戲決定掩體材質的方式一樣），統計各區的箱子、敵人點
  */
 import { parseTerrain, surfaceLevel, updatePassability } from '../data/terrain.js';
-import { placeObjects } from '../data/footprints.js';
+import { placeObjects, placeDoors } from '../data/footprints.js';
+import { lockError } from '../data/keys.js';
 import { PLATFORM_JOIN_LEVELS, validateSurfaces } from '../data/surfaces.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
@@ -77,6 +79,8 @@ export function analyze() {
   const O = S.O;
   const objErrStart = t.errors.length;
   const placed = placeObjects(t, O.PROPS, O.CRATES);
+  // 門當成開著，走不走得到以「有鑰匙」來看
+  const doors = placeDoors(t, O.DOORS, false);
   updatePassability(t);
   const { W, H } = t;
   const errors = t.errors.map((msg, n) => ({ msg, kind: n < objErrStart ? 'terrain' : 'object', level: 'error' }));
@@ -86,6 +90,17 @@ export function analyze() {
   for (const [x, y] of O.PLAYER_SPAWNS) onSolid('出生點', x, y);
   for (const e of O.EXTRACTS) onSolid(`撤離點「${e.name}」`, e.x, e.y);
   for (const [x, y] of O.ENEMY_SPAWNS) onSolid('敵人點', x, y);
+  const lockProblem = (label, lock, x, y) => {
+    const msg = lockError(lock);
+    if (msg) errors.push({ msg: `${label}${msg} (${x}, ${y})`, kind: 'object', level: 'error' });
+  };
+  for (const c of O.CRATES) if (c[3]) lockProblem(`上鎖的箱子 ${c[2]} `, c[3], c[0], c[1]);
+  for (const d of doors) {
+    lockProblem(`門「${d.name}」`, d, d.x, d.y);
+    if (!d.boss) continue;
+    if (!BOSS_NAMES[d.boss.id]) errors.push({ msg: `門「${d.name}」沒有這位 Boss：${d.boss.id}`, kind: 'object', level: 'error' });
+    onSolid(`門「${d.name}」的 Boss `, ...d.boss.cell);
+  }
   const siteName = (s) => `Boss 點「${s.boss ? `${BOSS_NAMES[s.boss] ?? s.boss}・` : ''}${s.name}」`;
   const siteError = (s, msg, level = 'error') => errors.push({ msg: `${siteName(s)}${msg} (${s.x}, ${s.y})`, kind: 'object', level });
   for (const s of O.BOSS_SPAWNS) {

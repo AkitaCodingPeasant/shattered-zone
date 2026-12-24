@@ -330,6 +330,15 @@ function drawObjects(z) {
   };
   for (const p of O.PROPS) drawFp('PROPS', p, OBJECT_NAMES[p[0]] || p[0]);
   for (const c of O.CRATES) drawFp('CRATES', c, OBJECT_NAMES[c[2]] || c[2]);
+  for (const d of O.DOORS) {
+    ctx.fillStyle = 'rgba(214,171,78,0.85)'; ctx.fillRect(px(d.x), py(d.y), d.w * z, d.h * z);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(px(d.x), py(d.y), d.w * z, d.h * z);
+    if (z >= 8) {
+      ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 3; ctx.fillStyle = '#ffd98a';
+      ctx.strokeText(d.name, px(d.x + d.w / 2), py(d.y) - 3); ctx.fillText(d.name, px(d.x + d.w / 2), py(d.y) - 3);
+    }
+  }
   const dot = (x, y, color, r) => {
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.arc(px(x + 0.5), py(y + 0.5), Math.max(r, z * 0.4), 0, Math.PI * 2); ctx.fill();
@@ -337,6 +346,7 @@ function drawObjects(z) {
   };
   for (const [x, y, g] of O.ENEMY_SPAWNS) dot(x, y, g ? '#ff2a2a' : '#ff7a6a', g ? 4 : 3);
   for (const [x, y] of O.PLAYER_SPAWNS) dot(x, y, '#5fb0ff', 4);
+  for (const d of O.DOORS) if (d.boss && selected(d)) dot(...d.boss.cell, '#c77dff', 5);
   drawBossSites(z, dot);
   ctx.font = 'bold 12px system-ui';
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
