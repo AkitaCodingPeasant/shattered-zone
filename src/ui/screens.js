@@ -1,7 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
 import { ITEMS, makeItem, itemValue, packOf, boxOf, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, SELL_OFF } from '../data/traders.js';
+import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { QUEST, objNeed } from '../data/quests.js';
 import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, MODE_HINT } from '../game/quests.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -383,7 +383,7 @@ export class StashScreen {
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
-    if (!canSell(it)) { this.flash('這件物品無法出售'); return; }
+    if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
     const v = sellValue(this.tab, it);
     c.save.money += v;
     if (l.grid) l.grid.remove(it); else l.set(idx, null);
@@ -507,6 +507,7 @@ export class StashScreen {
     const cost = d.armor ? repairCost(it) : 0;
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
     if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.name} $${fmt(sellValue(this.tab, it))}` });
+    else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
   }

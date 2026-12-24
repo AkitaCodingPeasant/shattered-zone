@@ -51,8 +51,11 @@ export function homeTrader(id) {
   return 'grocer'; // 盔甲、背包、容器、醫療、雜物
 }
 
-/** 任務物品與 Demo 護符不能賣，裝有這些物品的背包、容器亦同。 */
-export const canSell = (it) => !ITEMS[it.id].quest && !ITEMS[it.id].demoOnly && !(it.contents || []).some((c) => !canSell(c));
+/** 裝著東西的容器：要先清空才能賣 */
+export const isFilledBox = (it) => !!ITEMS[it.id].box && !!it.contents?.length;
+
+/** 任務物品與 Demo 護符不能賣，裝有這些物品的背包亦同；容器要清空才能賣。 */
+export const canSell = (it) => !isFilledBox(it) && !ITEMS[it.id].quest && !ITEMS[it.id].demoOnly && !(it.contents || []).some((c) => !canSell(c));
 
 /** 商人 traderId 收購 id 的倍率 */
 export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF);
