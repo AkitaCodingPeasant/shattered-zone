@@ -377,6 +377,8 @@ export const BOSS_DROPS = {
 export const BOSS_DROP_COUNTS = {
   leon: [[1, 0.5], [2, 0.25], [3, 0.25]],
 };
+/** 不佔遺物件數、每次必掉的東西 */
+export const BOSS_SURE_DROPS = { hunter: ['key_hunter'] };
 export function rollBossDrops(bossId) {
   const ids = BOSS_DROPS[bossId];
   if (!ids) return [];
@@ -388,7 +390,7 @@ export function rollBossDrops(bossId) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, n).map((id) => makeItem(id));
+  return [...(BOSS_SURE_DROPS[bossId] ?? []), ...pool.slice(0, n)].map((id) => makeItem(id));
 }
 
 /**

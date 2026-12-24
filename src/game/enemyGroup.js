@@ -106,7 +106,8 @@ export class EnemyGroup {
     // 走不到的也算去過，免得一直重試
     visited.add(crate);
     const pos = raid.world.randomFloorNear(crate.pos, GROUP.crateGap);
-    return pos && flat(pos, this.base) <= GROUP.roam ? { pos } : null;
+    // 鎖在門後的箱子走不到
+    return pos && flat(pos, this.base) <= GROUP.roam && raid.world.connected(this.rally, pos) ? { pos } : null;
   }
 }
 

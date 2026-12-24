@@ -12,7 +12,7 @@
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
 | 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`），在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
-| 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()`、`tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外加進掉落表或任務。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
+| 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()`、`tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
 | 稀有度 | 物品定義的 `rarity`（1～5，任務物品不填）。配件倍率與下限在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
 | 新任務 | `src/data/quests.js` 加上委託與報酬。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理 |

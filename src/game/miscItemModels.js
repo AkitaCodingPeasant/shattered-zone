@@ -321,6 +321,7 @@ const BUILDERS = {
       g.add(k);
     });
   },
+  key_hunter: (g, M) => keyShape(g, M, M.steel, [0.32, 0.14, 0.24]),
   key_test_copper: (g, M) => keyShape(g, M, M.brass, [0.3, 0.2, 0.3]),
   key_test_iron: (g, M) => keyShape(g, M, M.iron, [0.26, 0.3]),
   key_test_rusty: (g, M) => keyShape(g, M, M.leaf, [0.18]),

@@ -474,8 +474,9 @@ export function spawnMercenarySquads(raid, map, playerSpawn, bossSites, pickType
     const cell = world.cellIndex(at.x, at.z);
     if (used.has(cell)) continue;
     used.add(cell);
-    const far = map.extracts.filter((e) => Math.hypot(e.x - x, e.y - z) * CELL > EXTRACT_MIN_TRAVEL);
-    const exits = (far.length ? shuffle(far).slice(0, 2) : [...map.extracts]
+    const open = map.extracts.filter((e) => !e.keys); // 傭兵沒有鑰匙
+    const far = open.filter((e) => Math.hypot(e.x - x, e.y - z) * CELL > EXTRACT_MIN_TRAVEL);
+    const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
       .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))
       .map((e) => ({ ...e, pos: world.cellCenter(e.x, e.y) }));
     const squad = new MercenarySquad(raid, `mercenary-${squads.length + 1}`, at, waypoints, exits, assignMission(raid, waypoints));

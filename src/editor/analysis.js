@@ -95,6 +95,7 @@ export function analyze() {
     if (msg) errors.push({ msg: `${label}${msg} (${x}, ${y})`, kind: 'object', level: 'error' });
   };
   for (const c of O.CRATES) if (c[3]) lockProblem(`上鎖的箱子 ${c[2]} `, c[3], c[0], c[1]);
+  for (const e of O.EXTRACTS) if (e.keys) lockProblem(`撤離點「${e.name}」`, e, e.x, e.y);
   for (const d of doors) {
     lockProblem(`門「${d.name}」`, d, d.x, d.y);
     if (!d.boss) continue;

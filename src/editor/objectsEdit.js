@@ -238,7 +238,8 @@ export function renderProps() {
         <label>開門出現 <select data-f="doorBoss"><option value="">沒有 Boss</option>${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${o.boss?.id === b ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
         ${o.boss ? `<label>Boss 位置 x <input type="number" data-f="bossX" value="${o.boss.cell[0]}"></label><label>y <input type="number" data-f="bossY" value="${o.boss.cell[1]}"></label>` : ''}`;
     } else if (k === 'EXTRACTS') {
-      html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>`;
+      html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
+        <div class="help">在上鎖的門後面時，勾選門的鑰匙：每局固定開放，不佔隨機名額（門要另外放）</div>${keyBoxes(o.keys ?? [])}`;
     } else if (k === 'DISTRICTS') {
       html += `<label>名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
         <label>掩體材質 <select data-f="cover">${Object.entries(COVER_KINDS).map(([v, n]) => `<option value="${v}" ${(o.cover || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
@@ -254,6 +255,7 @@ export function renderProps() {
           const id = el.dataset.key, old = (k === 'CRATES' ? o[3]?.keys : o.keys) ?? [];
           const keys = v ? [...old, id] : old.filter((n) => n !== id);
           if (k === 'DOORS') o.keys = keys;
+          else if (k === 'EXTRACTS') { if (keys.length) o.keys = keys; else delete o.keys; }
           else if (keys.length) o[3] = { ...o[3], keys };
           else o.length = 3;
         } else if (k === 'CRATES') o[2] = v;

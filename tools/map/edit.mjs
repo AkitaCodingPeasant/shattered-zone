@@ -139,7 +139,7 @@ const OPS = {
       PROPS: () => [op.kind, x, y, op.turn || 0], CRATES: () => [x, y, op.kind, ...(op.keys ? [{ keys: op.keys }] : [])],
       DOORS: () => ({ name: op.name, keys: op.keys, x, y, w: op.size?.[0] ?? 2, h: op.size?.[1] ?? 1, style: op.style || 'wood', ...(op.boss && { boss: op.boss }) }), ENEMY_SPAWNS: () => (op.guard ? [x, y, 'guard'] : [x, y]),
       BOSS_SPAWNS: () => ({ boss: op.kind, name: op.name, x, y, ...(op.simulationOnly ? { simulationOnly: true } : { chance: op.chance ?? Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, op.kind)) }) }),
-      PLAYER_SPAWNS: () => [x, y], EXTRACTS: () => ({ name: op.name, x, y }), DISTRICTS: () => ({ name: op.name, x, y, ...(op.cover && { cover: op.cover }) }),
+      PLAYER_SPAWNS: () => [x, y], EXTRACTS: () => ({ name: op.name, x, y, ...(op.keys && { keys: op.keys }) }), DISTRICTS: () => ({ name: op.name, x, y, ...(op.cover && { cover: op.cover }) }),
     }[k]());
   },
   /** 刪除範圍內的物件；type 省略＝道具、箱子、敵人點 */

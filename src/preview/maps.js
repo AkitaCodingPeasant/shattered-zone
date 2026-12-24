@@ -280,7 +280,7 @@ function show(m) {
   for (const e of map.extracts) {
     const x = (e.x + 0.5) * CELL, z = (e.y + 0.5) * CELL;
     markers.add(extractMesh(x, z));
-    if (e.name) markers.add(spriteLabel(e.name, x, heightAt(x, z) + 3.4, z, 0.03, '#9fe0a8'));
+    if (e.name) markers.add(spriteLabel(e.name + (e.keys ? '（要鑰匙）' : ''), x, heightAt(x, z) + 3.4, z, 0.03, '#9fe0a8'));
   }
   const spawns = EMBED ? { player: [], enemy: [] } : { player: map.playerSpawns, enemy: map.enemySpawns };
   for (const [x, y] of spawns.player) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));

@@ -674,6 +674,12 @@ export class World {
     return region;
   }
 
+  /** 兩個位置走不走得通（上鎖的門關著時算不通） */
+  connected(a, b) {
+    const i = this.navNode(a.x, a.z, a.y), j = this.navNode(b.x, b.z, b.y);
+    return i >= 0 && j >= 0 && this.regions[i] === this.regions[j];
+  }
+
   /** pos 附近隨機一格可站的位置，只挑從 pos 走得到的，不會落到隔壁爬不下來的石壁上。同一格有橋面和橋下時選離 pos.y 近的那層 */
   randomFloorNear(pos, radius) {
     const from = this.navNode(pos.x, pos.z, pos.y);

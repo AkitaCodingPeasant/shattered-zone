@@ -41,7 +41,7 @@ import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
-import { spendKey } from './keyUse.js';
+import { spendKey, keyNames } from './keyUse.js';
 import { makeWeaponMesh } from './models.js';
 import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
@@ -191,9 +191,13 @@ export class Raid {
     const spawn = bossSite ? bossSite.player ?? simulationStart(map, bossSite.boss) : spawnAt || pick(map.playerSpawns);
     // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
     const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
-    const far = shuffle(map.extracts.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
-    const close = map.extracts.filter((e) => !far.includes(e)).sort((a, b) => travel(b) - travel(a));
-    this.extracts = bossTest ? [] : [...far, ...close].slice(0, Math.ceil(map.extracts.length * EXTRACT_SHARE)).map((e) => this.makeExtract(e));
+    const open = map.extracts.filter((e) => !e.keys);
+    const far = shuffle(open.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
+    const close = open.filter((e) => !far.includes(e)).sort((a, b) => travel(b) - travel(a));
+    this.extracts = bossTest ? [] : [
+      ...[...far, ...close].slice(0, Math.ceil(open.length * EXTRACT_SHARE)),
+      ...map.extracts.filter((e) => e.keys), // 上鎖的門後面的撤離點固定開放，不佔名額
+    ].map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
     this.player = new Player(this, loadout, loadout.skill);
@@ -210,12 +214,21 @@ export class Raid {
 
     // ---- 容器 ----
     this.containers = [];
+    const finds = new Map(); // 箱子 → 額外開出的物品（crateFinds）
+    for (const { id, chance, area: [ax, ay, aw, ah] } of info.crateFinds ?? []) {
+      const inside = map.crates.filter((c) => c.cx >= ax && c.cx < ax + aw && c.cz >= ay && c.cz < ay + ah);
+      if (inside.length && Math.random() < chance) finds.set(pick(inside), makeItem(id));
+    }
     for (const c of map.crates) {
       const x = c.cx * CELL, z = c.cz * CELL;
-      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), rollLoot(c.kind)).lock = c.lock ?? null;
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.has(c) ? [finds.get(c)] : []), ...rollLoot(c.kind)]).lock = c.lock ?? null;
     }
     for (const c of this.containers) if (c.lock) this.addPadlock(c);
     this.doors = map.doors.map((d) => new Door(this, d));
+    // 撤離點的門：用同一把鑰匙、離它最近的那扇
+    for (const ex of this.extracts) {
+      if (ex.keys) ex.door = this.doors.filter((d) => d.keys.some((k) => ex.keys.includes(k))).sort((a, b) => a.distanceTo(ex.pos) - b.distanceTo(ex.pos))[0];
+    }
 
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
@@ -326,7 +339,7 @@ export class Raid {
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
       : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
-      : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name).join('、')}`;
+      : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
     ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
   }
@@ -421,7 +434,7 @@ export class Raid {
     g.add(ring, disc, post, flag);
     g.position.copy(pos);
     this.scene.add(g);
-    return { name: e.name, pos, group: g, ring };
+    return { name: e.name, keys: e.keys ?? null, pos, group: g, ring };
   }
 
   addContainer(kind, pos, items, label, mesh, { bossBody = false } = {}) {
