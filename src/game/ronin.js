@@ -18,7 +18,7 @@ const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
 const FADE = { parry: 0.05, gun: 0.06, attack: 0.05, flank: 0.04, retreat: 0.04, snipe: 0.06 };
 
 /** 地面預警：+z 朝前，扇形可以留出貼身的安全區。 */
-function makeWarning({ inner = 0, range, arc, width }) {
+export function makeWarning({ inner = 0, range, arc, width }) {
   const geometry = width
     ? new THREE.PlaneGeometry(width, range).rotateX(-Math.PI / 2).translate(0, 0, range / 2)
     : new THREE.RingGeometry(Math.max(inner, 0.3), range, 40, 1, -Math.PI / 2 - arc / 2, arc).rotateX(-Math.PI / 2);

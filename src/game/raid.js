@@ -29,6 +29,7 @@ import { makeTrioModel } from './elementTrio.js';
 import { IronFist } from './ironFist.js';
 import { Ronin } from './ronin.js';
 import { Warden } from './warden.js';
+import { Baron } from './baron.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
@@ -79,7 +80,7 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron };
 
 // 箭矢、弩矢與費里的能量砲（共用幾何與材質）
 const PROJ = {
@@ -1554,6 +1555,8 @@ export class Raid {
    * crit 爆擊（遠程看頭盔）、ignoreArmor 無視盔甲（短刀背刺）。結果記在 this.lastHit = { dmg, pen, piece, broke }
    */
   applyDamage(t, dmg, attacker, o = {}) {
+    // 對付玩家以外的角色時另有倍率（例如男爵的對群強度）
+    if (t !== this.player && attacker !== this.player) dmg *= (attacker?.t?.npcDealt ?? 1) * (t.t.npcTaken ?? 1);
     const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
       : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
         : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);

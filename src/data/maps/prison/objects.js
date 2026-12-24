@@ -50,7 +50,10 @@ export const ENEMY_SPAWNS = [
 ];
 
 // Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
-export const BOSS_SPAWNS = [];
+export const BOSS_SPAWNS = [
+  {"boss":"baron","name":"放風場","x":146,"y":84,"simulationOnly":true,"player":[146,104],"enemies":[{"faction":"witch","type":"musketeer","cell":[130,92]},{"faction":"witch","type":"swordsman","cell":[133,96]},{"faction":"witch","type":"crossbowman","cell":[130,100]},{"faction":"witch","type":"swordsman","cell":[162,96]},{"faction":"witch","type":"musketeer","cell":[163,102]},{"faction":"witch","type":"crossbowman","cell":[160,92]}]},
+  {"boss":"baron","name":"鎮壓大道","x":158,"y":116,"simulationOnly":true,"player":[136,116],"enemies":[{"faction":"witch","type":"swordsman","cell":[142,113]},{"faction":"witch","type":"musketeer","cell":[139,119]},{"faction":"witch","type":"crossbowman","cell":[141,117]},{"faction":"witch","type":"swordsman","cell":[145,118]},{"faction":"witch","type":"musketeer","cell":[138,113]}]},
+];
 
 // [種類, x, y, 轉向（×90°）]
 export const PROPS = [

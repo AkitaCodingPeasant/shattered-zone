@@ -14,7 +14,7 @@
  */
 
 /** 可以放在地圖上的 Boss，也是模擬器的排列順序 */
-export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden'];
+export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron'];
 
 const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { y } from './bossGear.js';
-import { BARON_BURST, BARON_CLEAVE, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP, BARON_SWEEP, BARON_VOLLEY } from '../data/baron.js';
+import {
+  BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_HOP_SWEEP, BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP,
+  BARON_SWEEP, BARON_VOLLEY,
+} from '../data/baron.js';
 
 /**
  * 男爵・巴斯蒂安的動作。每個姿勢的欄位（沒寫的用 ready 的值）：
@@ -35,11 +38,17 @@ const running = {
 };
 
 // ---------- 招式 ----------
-const B = BARON_BURST, S = BARON_SLIDE, V = BARON_VOLLEY, W = BARON_SWEEP, C = BARON_CLEAVE, R = BARON_RELOAD;
-const burstShots = Array.from({ length: B.shots }, (_, i) => B.raise + i * B.interval);
+const B = BARON_BURST, S = BARON_SLIDE, V = BARON_VOLLEY, R = BARON_RELOAD, Q = BARON_QUICK;
+const burstShots = B.pairs.flatMap((t) => [t, t + B.interval]);
 const burst = {
   name: '點射', shots: burstShots,
   frames: [[0, ready], [B.raise * 0.7, aim], [burstShots.at(-1) + 0.12, aim], [burstShots.at(-1) + B.end, ready]],
+};
+
+// 後跳落地後立刻舉槍補兩發。
+const quick = {
+  name: '快速點射', shots: Q.shots,
+  frames: [[0, ready], [Q.shots[0] * 0.6, aim], [Q.shots.at(-1) + 0.1, aim], [Q.shots.at(-1) + Q.end, ready]],
 };
 
 // 滑鏟：身體後仰壓低，前腳伸直、後腳屈起，槍身保持水平。
@@ -48,15 +57,19 @@ const slideLow = {
   footR: [0.05, 0.05, 0.33], footL: [-0.02, 0.03, 0.6],
 };
 const slideEnd = S.enter + S.time;
-const slide = {
-  name: '滑鏟射擊', shots: S.shots,
-  frames: [[0, { ...running, travel: [0, 0] }],
-    [S.enter, { ...slideLow, travel: [0, 0.5] }],
-    [slideEnd, { ...slideLow, travel: [0, S.dist] }],
-    [slideEnd + 0.17, { ...ready, body: [0, -0.24, 0.02], torso: [0.42, 0.1, 0], rot: [-0.52, -0.1, 0],
-      footR: [0.06, 0, -0.24], footL: [-0.02, 0, 0.27], travel: [0, S.dist] }],
-    [S.end, { ...ready, travel: [0, S.dist] }]],
-};
+const slideFrames = [[0, { ...running, travel: [0, 0] }],
+  [S.enter, { ...slideLow, travel: [0, 0.5] }],
+  [slideEnd, { ...slideLow, travel: [0, S.dist] }],
+  [slideEnd + 0.17, { ...ready, body: [0, -0.24, 0.02], torso: [0.42, 0.1, 0], rot: [-0.52, -0.1, 0],
+    footR: [0.06, 0, -0.24], footL: [-0.02, 0, 0.27], travel: [0, S.dist] }],
+  [S.end, { ...ready, travel: [0, S.dist] }]];
+
+/** count 是滑行途中開幾槍，平均分在 S.fire 之間。 */
+export function baronSlide(count) {
+  const [first, last] = S.fire;
+  const shots = Array.from({ length: count }, (_, i) => first + (last - first) * (count > 1 ? i / (count - 1) : 0));
+  return { name: '滑鏟射擊', shots, frames: slideFrames };
+}
 
 // 斧刃招式：右手移到槍身前段，左手握住槍托，用整把槍的長度去掄。
 const pole = { gripR: 0.5, gripL: -0.14 };
@@ -72,11 +85,25 @@ const sweepDone = {
   ...pole, gun: [-0.04, y(0.7), 0.3], rot: [0.04, -1.75, -1.75], body: [-0.05, -0.1, 0.1], torso: [0.12, -0.66, -0.06],
   footR: [0.04, 0, 0.3], footL: [-0.08, 0, -0.04],
 };
-const sweep = {
-  name: '斧刃橫掃',
-  frames: [[0, ready], [W.ready, { ...sweepLoaded, glow: 0.7 }], [W.hit - W.active / 2, { ...sweepLoaded, glow: 1 }],
-    [W.hit, { ...sweepMid, glow: 1 }, 'linear'], [W.hit + W.active / 2, { ...sweepDone, glow: 0.8 }, 'linear'],
-    [W.hit + 0.24, { ...sweepDone, glow: 0 }], [W.end, ready]],
+function sweepFrames({ ready: load, hit, active, end }) {
+  return [[0, ready], [load, { ...sweepLoaded, glow: 0.7 }], [hit - active / 2, { ...sweepLoaded, glow: 1 }],
+    [hit, { ...sweepMid, glow: 1 }, 'linear'], [hit + active / 2, { ...sweepDone, glow: 0.8 }, 'linear'],
+    [end - 0.25, { ...sweepDone, glow: 0 }], [end, ready]];
+}
+const sweep = { name: '斧刃橫掃', frames: sweepFrames(BARON_SWEEP) };
+
+// 後跳橫掃：刀揮出去的同時往後跳，位移與離地高度疊加在橫掃的姿勢上。
+const { jump: [leave, land], dist: hopDist, height: hopHeight } = BARON_HOP_SWEEP;
+const hopSweep = {
+  name: '後跳橫掃', frames: sweepFrames(BARON_HOP_SWEEP),
+  offset(motion, t) {
+    const k = THREE.MathUtils.clamp((t - leave) / (land - leave), 0, 1), lift = 4 * hopHeight * k * (1 - k);
+    motion.travel[1] -= hopDist * k;
+    motion.body[1] += lift;
+    motion.gun[1] += lift * 0.3;
+    motion.footR[1] += lift;
+    motion.footL[1] += lift;
+  },
 };
 
 const cleaveLoaded = {
@@ -88,14 +115,19 @@ const cleaveDown = {
   footR: [0.06, 0.02, -0.3], footL: [-0.05, 0, 0.42],
 };
 const wrench = { ...cleaveDown, rot: [-0.18, -0.05, 0.12], torso: [0.3, -0.05, 0], body: [0, -0.13, 0.12] };
-const stuckEnd = C.hit + C.stuck;
+const cleaveStart = ({ ready: load, hit, active, step }) => [
+  [0, ready], [load, { ...cleaveLoaded, glow: 0.8 }], [hit - active, { ...cleaveLoaded, glow: 1, travel: [0, 0.15] }],
+  [hit, { ...cleaveDown, glow: 1, travel: [0, step] }, 'in'],
+];
+const C = BARON_CLEAVE, stuckEnd = C.hit + C.stuck;
 const cleave = {
   name: '斧刃下劈',
-  frames: [[0, ready], [C.ready, { ...cleaveLoaded, glow: 0.8 }], [C.hit - C.active, { ...cleaveLoaded, glow: 1, travel: [0, 0.15] }],
-    [C.hit, { ...cleaveDown, glow: 1, travel: [0, C.step] }, 'in'], [C.hit + 0.16, { ...cleaveDown, travel: [0, C.step] }],
+  frames: [...cleaveStart(C), [C.hit + 0.16, { ...cleaveDown, travel: [0, C.step] }],
     [stuckEnd - 0.22, { ...cleaveDown, travel: [0, C.step] }], [stuckEnd - 0.08, { ...wrench, travel: [0, C.step] }],
     [stuckEnd, { ...wrench, rot: [-0.55, -0.05, 0], travel: [0, C.step] }], [C.end, { ...ready, travel: [0, C.step] }]],
 };
+const CC = BARON_COMBO_CLEAVE;
+const comboCleave = { name: '連招下劈', frames: [...cleaveStart(CC), [CC.end, { ...cleaveDown, travel: [0, CC.step] }]] };
 
 // 墊步：side 1 往持槍側，-1 往另一側。上身往移動方向傾，外側腳先跨出去。
 function stepClip(side) {
@@ -156,7 +188,7 @@ export function baronVolley(targets) {
 }
 
 export const BARON_CLIPS = {
-  burst, slide, volley: baronVolley(VOLLEY_PREVIEW), sweep, cleave,
+  burst, quick, slide: baronSlide(S.shots), volley: baronVolley(VOLLEY_PREVIEW), sweep, hopSweep, cleave, comboCleave,
   stepRight: stepClip(1), stepLeft: stepClip(-1), roll, reload,
 };
 export const BARON_CLIP_IDS = Object.keys(BARON_CLIPS);
@@ -181,6 +213,7 @@ export function baronMotionAt(clip, elapsed) {
   const index = frames.findIndex(([time]) => time > t);
   const [start, from] = frames[index - 1], [end, to, ease = 'smooth'] = frames[index];
   const motion = mix(from, to, EASE[ease]((t - start) / (end - start)));
+  clip.offset?.(motion, t);
   const shot = shots ? shots.findLast((time) => time <= t) : null;
   motion.shotAge = shot == null ? Infinity : t - shot;
   motion.magazine = clip === reload && t > R.grab && t < R.insert;
@@ -204,8 +237,7 @@ export function baronPreviewAt(time, id = null) {
       motion.travel = motion.travel.map((v, i) => v + offset[i]);
       return motion;
     }
-    const { travel } = clip.frames.at(-1)[1];
-    if (travel) travel.forEach((v, i) => { offset[i] += v; });
+    baronMotionAt(clip, Infinity).travel.forEach((v, i) => { offset[i] += v; });
     elapsed -= length;
   }
   return null;
@@ -238,6 +270,7 @@ function locomotion(st, gait) {
 /**
  * 擺姿勢，接在 poseChibi 與 poseChibiFeet 之後呼叫。
  * st.motion 是 baronMotionAt() 的結果，沒有時依 moving、running、aimK 擺站立、扛槍走路、奔跑或瞄準。
+ * st.walking 表示動作途中仍在走路（換彈），雙腳保留步伐。
  */
 export function poseBaron(char, st) {
   const u = char.userData;
@@ -263,13 +296,13 @@ export function poseBaron(char, st) {
   hands.l.position.set(0, -0.025, m.gripL).applyMatrix4(pivot.matrix).lerp(_v.fromArray(m.left), m.free);
   hands.l.quaternion.copy(pivot.quaternion).slerp(_q.identity(), m.free);
 
-  if (st.motion) {
+  if (st.motion && !st.walking) {
     feet.rotation.x = m.spin * Math.PI * 2;
     boots.forEach((boot, i) => {
       const [x, h, z] = i ? m.footR : m.footL;
       boot.position.set((i ? 0.13 : -0.13) + x, y(0.075) + h, 0.03 + z);
     });
-  } else if (!st.moving) {
+  } else if (!st.moving && !st.walking) {
     boots.forEach((boot, i) => { boot.position.x = i ? 0.15 : -0.15; });
   }
 
