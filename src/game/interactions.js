@@ -1,5 +1,5 @@
 import { UNLOCK_TIME, DOOR_REACH } from '../data/keys.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, usesText } from '../data/items.js';
 import { playTone } from '../core/audio.js';
 import { findKey, keyNames } from './keyUse.js';
 
@@ -91,7 +91,7 @@ export class Interactions {
   unlockAction(ref, name, keys, d, open) {
     const key = findKey(this.raid.player, keys);
     const note = !key ? `需要 ${keyNames(keys)}`
-      : `${ITEMS[key.item.id].name}${key.item.uses == null ? '' : `，剩 ${key.item.uses} 次`}`;
+      : `${ITEMS[key.item.id].name} ${usesText(key.item)}`.trim();
     return { ref, text: `開鎖 ${name}`, note, d, ok: !!key, hold: UNLOCK_TIME, fragile: true, run: () => open(key) };
   }
 

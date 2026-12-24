@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { fmt } from '../core/util.js';
@@ -98,9 +98,9 @@ export function describeItem(item) {
       ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
       : [`只能放：${box.cats.map((c) => CAT_NAME[c]).join('、')}`, '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
-    const n = d.key.uses;
-    meta = n ? `剩 ${item.uses ?? n}/${n} 次` : '不限次數';
-    lines.push(n ? `剩餘 ${item.uses ?? n} 次（共 ${n} 次），用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
+    const uses = usesText(item);
+    meta = uses || '不限次數';
+    lines.push(uses ? `剩餘次數 ${uses}，用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
   if (d.desc) lines.push(d.desc);
@@ -150,7 +150,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
   const small = g && g.w * g.h === 1;
   // 右下角：商店價格、可堆疊物品的數量
-  const badge = opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.key?.uses ? `${item.uses ?? d.key.uses} 次` : '';
+  const badge = opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
   // 盔甲：底部一條耐久
   const dur = d.armor ? Math.max(0, durOf(item) / maxDurOf(item)) : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');

@@ -10,7 +10,7 @@ import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
@@ -1803,10 +1803,10 @@ export class Raid {
     this.interactions.update(dt, input);
   }
 
-  /** 用鑰匙開鎖：扣次數、提示剩幾次 */
+  /** 用鑰匙開鎖：扣次數、提示剩餘次數 */
   spendKey(key, name) {
     const left = spendKey(key), keyName = ITEMS[key.item.id].name;
-    const note = left === Infinity ? '' : left > 0 ? `（${keyName}剩 ${left} 次）` : `（${keyName}用完了）`;
+    const note = left === Infinity ? '' : left > 0 ? `（${keyName} ${usesText(key.item)}）` : `（${keyName}用完了）`;
     this.ui.message(`打開了${name}${note}`, '#e8c470');
     this.ui.invDirty = true;
     playTone(330, 0.05, 0.12, 'square');

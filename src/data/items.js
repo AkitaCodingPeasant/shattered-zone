@@ -426,6 +426,12 @@ export function rollEnemyPack(tableId) {
 /** 有使用次數的鑰匙剩下幾成（其他物品是 1） */
 export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
+/** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
+export const usesText = (it) => {
+  const max = ITEMS[it.id].key?.uses;
+  return max ? `${it.uses ?? max} / ${max}` : '';
+};
+
 /** 物品價值；武器含裝在上面的配件與刻印，鑰匙依剩餘次數折價 */
 export const itemValue = (it) => {
   if (!it) return 0;
