@@ -10,13 +10,13 @@ import {
  *   gun 武器原點，rot 武器的俯仰／左右／翻轉（+z 是槍口，斧刃朝 -y），gripR、gripL 雙手握在槍身的前後位置
  *   left 左手離開槍身時的位置，free 離開的程度（0 握槍、1 放開）
  *   body 身體位移，torso 上身的俯仰／左右／側傾，turn 腰部以上轉向（頭跟著轉）
- *   footR、footL 雙腳位移，spin 整個人往前翻的圈數，glow 腥紅符文亮度，travel 整個人的位移 [左右, 前後]，由呼叫的人套用
+ *   footR、footL 雙腳位移，spin 整個人往前翻的圈數，lean 上身後仰的角度（武器不跟著仰，斧刃仍然水平），glow 腥紅符文亮度，travel 整個人的位移 [左右, 前後]，由呼叫的人套用
  */
 const ready = {
   gun: [0.27, y(0.74), 0.13], rot: [0.03, -0.1, 0], gripR: -0.03, gripL: 0.44,
   left: [-0.3, y(0.58), 0.12], free: 0,
   body: [0, 0, 0], torso: [0.05, 0.1, 0], turn: 0,
-  footR: [0.03, 0, -0.08], footL: [-0.02, 0, 0.1], spin: 0, glow: 0, travel: [0, 0],
+  footR: [0.03, 0, -0.08], footL: [-0.02, 0, 0.1], spin: 0, lean: 0, glow: 0, travel: [0, 0],
 };
 const aim = {
   gun: [0.235, y(0.94), 0.1], rot: [-0.06, 0, 0], body: [0, -0.02, 0], torso: [0.06, 0, 0],
@@ -38,6 +38,7 @@ const running = {
 };
 
 // ---------- 招式 ----------
+const { smoothstep } = THREE.MathUtils;
 const B = BARON_BURST, S = BARON_SLIDE, V = BARON_VOLLEY, R = BARON_RELOAD, Q = BARON_QUICK;
 const burstShots = B.pairs.flatMap((t) => [t, t + B.interval]);
 const burst = {
@@ -92,12 +93,17 @@ function sweepFrames({ ready: load, hit, active, end }) {
 }
 const sweep = { name: '斧刃橫掃', frames: sweepFrames(BARON_SWEEP) };
 
-// 後跳橫掃：刀揮出去的同時往後跳，位移與離地高度疊加在橫掃的姿勢上。
-const { jump: [leave, land], dist: hopDist, height: hopHeight } = BARON_HOP_SWEEP;
+// 後跳橫掃：刀揮出去的同時身體後仰往後跳，位移、離地高度與後仰疊加在橫掃的姿勢上。
+const { jump: [leave, land], dist: hopDist, height: hopHeight, lean: hopLean } = BARON_HOP_SWEEP;
 const hopSweep = {
   name: '後跳橫掃', frames: sweepFrames(BARON_HOP_SWEEP),
   offset(motion, t) {
     const k = THREE.MathUtils.clamp((t - leave) / (land - leave), 0, 1), lift = 4 * hopHeight * k * (1 - k);
+    // 起跳瞬間仰到底，落地前才收回來
+    const lean = hopLean * smoothstep(t, leave - 0.08, leave + 0.08) * (1 - smoothstep(t, land - 0.1, land + 0.06));
+    motion.lean = lean;
+    motion.footR[2] += lean * 0.35;
+    motion.footL[2] += lean * 0.35;
     motion.travel[1] -= hopDist * k;
     motion.body[1] += lift;
     motion.gun[1] += lift * 0.3;
@@ -244,7 +250,7 @@ export function baronPreviewAt(time, id = null) {
 }
 
 const X = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
-const _q = new THREE.Quaternion(), _torso = new THREE.Quaternion(), _euler = new THREE.Euler(), _v = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _torso = new THREE.Quaternion(), _level = new THREE.Quaternion(), _euler = new THREE.Euler(), _v = new THREE.Vector3();
 
 function locomotion(st, gait) {
   if (!st.moving) return st.aimK ? mix(planted, aim, st.aimK) : mix(planted, planted, 0);
@@ -281,6 +287,9 @@ export function poseBaron(char, st) {
 
   const breath = st.motion || st.moving ? 0 : Math.sin((st.time ?? 0) * 2.2) * 0.006;
   _torso.setFromEuler(_euler.set(m.torso[0] - 0.07 * kick, m.torso[1], m.torso[2]));
+  // 後仰疊在最外層，_level 讓武器抵銷它
+  _level.setFromAxisAngle(X, m.lean).multiply(_torso).premultiply(_q.copy(_torso).invert());
+  _torso.premultiply(_q.setFromAxisAngle(X, -m.lean));
   _q.setFromAxisAngle(UP, m.turn);
   inner.quaternion.setFromAxisAngle(X, m.spin * Math.PI * 2).multiply(_q).multiply(_torso);
   inner.position.set(m.body[0], 0.8 + m.body[1] + breath, m.body[2] - 0.03 * kick);
@@ -290,6 +299,7 @@ export function poseBaron(char, st) {
 
   pivot.position.set(m.gun[0], m.gun[1], m.gun[2] - 0.075 * kick);
   pivot.rotation.set(m.rot[0] - 0.05 * kick, m.rot[1], m.rot[2]);
+  pivot.quaternion.premultiply(_level);
   pivot.updateMatrix();
   hands.r.position.set(0, -0.025, m.gripR).applyMatrix4(pivot.matrix);
   hands.r.quaternion.copy(pivot.quaternion);

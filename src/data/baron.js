@@ -19,10 +19,11 @@
  * SWEEP 斧刃橫掃、HOP_SWEEP 後跳橫掃、CLEAVE 斧刃下劈、COMBO_CLEAVE 接在滑鏟後的下劈（不會卡住）：
  *   ready 蓄力姿勢擺好，hit 命中，active 揮過去的時間，end 整招結束，lock 鎖定方向與判定原點的時間，turn 鎖定前的轉速，
  *   damage、pen 傷害與穿甲，range 加 arc 是扇形、range 加 width 是直線，knock 擊退。
- *   CLEAVE 的 stuck 是命中後斧刃卡住的破綻，step 是前踏距離。HOP_SWEEP 的 jump 是 [起跳, 落地] 時間，dist 後跳距離、height 高度。
+ *   CLEAVE 的 stuck 是命中後斧刃卡住的破綻，step 是前踏距離。HOP_SWEEP 的 jump 是 [起跳, 落地] 時間，dist 後跳距離、height 高度、lean 空中後仰的角度。
  * MELEE：hop 橫掃改用後跳版的機率，cleave 兩種都打得到時選下劈的機率，cleaveCooldown 下劈冷卻，front 下劈要求的正面角度。
  * RUSH 低彈量衝鋒：range 這個距離內有敵人才衝，否則原地換彈；maxTime 最多追多久，slideAt 多近開始滑鏟，
  *   tooClose 比這更近就省略滑鏟，cleave 滑鏟後先接下劈再後跳橫掃的機率（否則直接後跳橫掃）。
+ *   滑完時斧刃範圍內沒有敵人就不出斧刃，直接換彈。
  * STEP 墊步、ROLL 翻滾：time 移動時間，dist 距離，end 整個動作結束。
  * DODGE：npc、player 被射擊時墊步閃掉的機率，running 奔跑時的機率（不分對象），cooldown 兩次墊步的間隔，
  *   same 同一個射手這麼短時間內的子彈只判定一次，veer 奔跑時墊步往前偏的角度，roll 翻滾躲近戰的冷卻，
@@ -55,14 +56,14 @@ const SWEEP = { ...AXE, damage: 40, range: 3.2, arc: Math.PI * 0.9, knock: 0.8 }
 const CLEAVE = { ...AXE, damage: 55, range: 3.8, width: 1.3, knock: 1 };
 export const BARON_SWEEP = { ...SWEEP, ready: 0.28, lock: 0.36, hit: 0.46, active: 0.16, end: 0.95 };
 export const BARON_HOP_SWEEP = {
-  ...SWEEP, ready: 0.28, lock: 0.36, hit: 0.46, active: 0.16, jump: [0.36, 0.72], dist: 4, height: 0.4, end: 0.84,
+  ...SWEEP, ready: 0.28, lock: 0.36, hit: 0.46, active: 0.16, jump: [0.36, 0.72], dist: 4, height: 0.4, lean: 0.6, end: 0.84,
 };
 export const BARON_CLEAVE = { ...CLEAVE, ready: 0.36, lock: 0.46, hit: 0.6, active: 0.12, stuck: 0.6, step: 0.9, end: 1.5 };
 export const BARON_COMBO_CLEAVE = { ...CLEAVE, ready: 0.26, lock: 0.32, hit: 0.44, active: 0.12, step: 0.9, end: 0.64 };
 export const BARON_MELEE = { hop: 0.5, cleave: 0.4, cleaveCooldown: 4, front: 0.6 };
 export const BARON_RUSH = { range: 20, maxTime: 4, slideAt: 8, tooClose: 3, cleave: 0.5 };
 
-export const BARON_STEP = { time: 0.25, dist: 4, end: 0.38 };
+export const BARON_STEP = { time: 0.25, dist: 2.5, end: 0.38 };
 export const BARON_ROLL = { time: 0.45, dist: 4, end: 0.62 };
 export const BARON_DODGE = {
   npc: 0.25, player: 0.1, running: 0.5, cooldown: 1, same: 0.3, veer: 0.6,

@@ -35,7 +35,7 @@ const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
  *  sweep、cleave（近身斧刃）；hopSweep（後跳橫掃）→ quick（快速兩發）
  *  奔跑中重新看到人 → slide（滑鏟射擊）
  *  看得到三人以上 → volley（齊射鎮壓）→ reload（換彈，途中只會走路）
- *  子彈剩不多：附近有敵人就 rush（衝鋒）→ slide → comboCleave／hopSweep → reload，否則直接 reload
+ *  子彈剩不多：附近有敵人就 rush（衝鋒）→ slide → 斧刃範圍內有人就 comboCleave／hopSweep → reload，否則直接 reload
  * 有 clip 的動作由 baronMotion.js 的影格決定姿勢與位移。
  */
 export class Baron extends Enemy {
@@ -351,7 +351,18 @@ export class Baron extends Enemy {
 
   startStrike(kind, finisher = false) { this.play(kind, BARON_CLIPS[kind], { finisher, anchor: null, hits: new Set() }); }
 
-  startFinisher() { this.startStrike(Math.random() < BARON_RUSH.cleave ? 'comboCleave' : 'hopSweep', true); }
+  /** 衝鋒的收尾：斧刃範圍內有人才出手，否則直接換彈。 */
+  startFinisher() {
+    const { world, actors } = this.raid;
+    const reach = (t) => flatDist(t.pos, this.pos);
+    const [foe] = actors.filter((t) => this.hostileTo(t) && reach(t) <= BARON_COMBO_CLEAVE.range &&
+      !world.bigGap(this.pos.y, t.pos.y) && world.clearPath(this.pos, t.pos, 0.1)).sort((a, b) => reach(a) - reach(b));
+    if (!foe) { this.startReload(); return; }
+    this.target = foe;
+    this.lastKnown.copy(foe.pos);
+    // 橫掃構不到的距離只能用下劈起手
+    this.startStrike(reach(foe) > BARON_HOP_SWEEP.range || Math.random() < BARON_RUSH.cleave ? 'comboCleave' : 'hopSweep', true);
+  }
 
   advanceStrike(dt, a, move) {
     const { raid } = this;
