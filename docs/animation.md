@@ -9,7 +9,7 @@
 | Boss 模型與專屬裝備外觀 | `src/game/bossModels.js`、`src/game/bossGear.js`、`src/game/windpassBossModels.js`。欄位見 [Boss 裝備說明](boss-gear.md) |
 | 物品圖示模型與角色背包 | `src/game/itemModels.js`，醫療、物資、任務物品與配件在 `src/game/miscItemModels.js`。離屏渲染由 `src/ui/itemIcons.js` 處理 |
 | 人物姿勢、走路腳步、活動武器零件 | `src/game/chibi.js` 的 `poseChibi()`、`poseChibiFeet()`、`updateChibiProps()` |
-| 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
+| 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`（傷害與時間在 `meleeStats.js`）、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
 
 ## 角色預覽與資源
 

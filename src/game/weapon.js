@@ -1,6 +1,6 @@
 import { effectiveDef, shotDef } from '../data/items.js';
+import { BLOOM_DECAY, BLOOM_MAX, CHAIN_AT } from '../data/combatRules.js';
 
-const CHAIN_AT = 0.4;      // 收刀進行到 40% 就能接下一段／被移動取消
 const COMBO_WINDOW = 0.45; // 連段中斷後多久內再出手仍接續
 const LUNGE_WIN = 0.06;    // 突進在出刀前後各 0.06 秒內完成
 
@@ -61,7 +61,7 @@ export class Weapon {
   /** 回傳 'reloaded' 表示換彈完成 */
   update(dt) {
     this.cool = Math.max(0, this.cool - dt);
-    this.bloom = Math.max(0, this.bloom - dt * 0.12);
+    this.bloom = Math.max(0, this.bloom - dt * BLOOM_DECAY);
     if (this.cycleT > 0) this.cycleT = Math.max(0, this.cycleT - dt);
     if (this.reloadT > 0) {
       this.reloadT -= dt;
@@ -85,7 +85,7 @@ export class Weapon {
     }
     // 拉栓／上弦：還有子彈才需要（打空直接換彈）；點射要整串打完才做
     if (this.def.cycle && this.usesMag && this.mag > 0 && this.burstLeft <= 0) this.cycleT = this.def.cycle;
-    this.bloom = Math.min(this.bloom + (this.def.bloom || 0), 0.12);
+    this.bloom = Math.min(this.bloom + (this.def.bloom || 0), BLOOM_MAX);
     return s;
   }
 

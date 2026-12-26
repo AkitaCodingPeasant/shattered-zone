@@ -12,7 +12,7 @@
 | `src/data/` | 玩法數值、物品、裝備、符文、任務、商人、地形與地圖資料 |
 | `src/game/` | 戰局、角色與敵人行為、命中判定、3D 模型、特效與視野 |
 | `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 模擬與結算介面 |
-| `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` |
+| `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽、武器調整工具與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` 與 `tools/weaponTunerServer.js` |
 
 ## Demo 版與正式版
 
@@ -28,7 +28,18 @@
 | `/characters.html` | 開發模式的角色預覽，可檢查武器、盔甲、陣營、Boss、髮型和動作 |
 | `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點。此頁也會打包進正式建置 |
 | `/editor.html` | 開發模式的地圖編輯器 |
+| `/weapons.html` | 開發模式的武器調整工具，見[武器調整工具](#武器調整工具) |
 | `/?test=<地圖>&x=<格>&y=<格>` | 開發模式指定出生格直接進戰局。結束時不寫存檔 |
+
+## 武器調整工具
+
+`npm run dev` 後開 `/weapons.html`。左邊是所有武器的排名表，右邊調整選取的武器，改了立刻重算。
+
+- **情境**：目標（兵種血量與最常見的盔甲）、距離、彈藥、瞄準、移動與爆擊，會影響命中率、距離 DPS 與擊殺時間。
+- **存回資料檔**：只替換 `items.js`、`weaponVariants.js`、`meleeStats.js` 裡的數字，不自動提交 Git。存檔前修改只留在瀏覽器。檔案的數值和頁面載入時不同就拒絕存檔。開著的遊戲分頁會因為檔案變動重新整理。
+- **草稿**：「複製成草稿」用來試新武器，存在 `src/preview/weaponDrafts.json`，不會進遊戲。實裝照[物品與存檔開發](items-dev.md#常見改動)的「新武器」。
+- **全面壓制**：同欄位、同為遠程或近戰的武器，價值不更高而且各項都不輸時，詳情會提醒。
+- 計算在 `src/preview/weaponMetrics.js`，假設操作完美，不含配件、後座力與背刺。改了 `game/weapon.js` 的出手時序或 `raid.js` 的命中算法時要一起改。共用的倍率放在 `src/data/combatRules.js`。
 
 ## 驗證
 

@@ -15,6 +15,7 @@ import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
+import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
 import { stepKnock, drawHeight } from '../core/util.js';
 
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
@@ -22,9 +23,7 @@ const ROLL_AXIS = new THREE.Vector3();
 
 export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 
-// 散佈倍率：腰射（不瞄準）較散、右鍵瞄準較準。散彈武器的彈丸散佈是設計的一部分，倍率差距較小
-const HIP_MUL = 1.8, AIM_MUL = 0.6;
-const PELLET_HIP_MUL = 1.3, PELLET_AIM_MUL = 0.8;
+// 散佈倍率（腰射較散、瞄準較準）在 data/combatRules.js。散彈武器的彈丸散佈是設計的一部分，倍率差距較小
 // 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
@@ -572,7 +571,7 @@ export class Player {
     const pellets = (w.def.pellets || 1) > 1;
     const hip = (pellets ? PELLET_HIP_MUL : HIP_MUL) * (w.def.hipSpread ?? 1);
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
-    const move = this.moving ? (w.kind === 'bow' ? 0.03 : 0.025) : 0;
+    const move = this.moving ? (w.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0;
     return (w.spread + move) * (hip + (aim - hip) * this.aimK);
   }
 
@@ -607,7 +606,7 @@ export class Player {
     });
     this.raid.kickAim(d);
     this.recoilAnim = 0.5;
-    w.cool = 0.25;
+    w.cool = BOW_COOL;
     this.raid.ui.invDirty = true;
   }
 

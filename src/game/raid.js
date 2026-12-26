@@ -10,6 +10,7 @@ import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
+import { CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
@@ -96,7 +97,6 @@ const PROJ = {
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
-const CRIT_MUL = 1.5;     // 遠程爆擊傷害倍率
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
 const CRIT_COLOR = 0xffd34d;
 const ENERGY_COLOR = 0x7fe9ff; // 能量砲打中牆面、被刀返抵銷
@@ -130,7 +130,6 @@ const _seenBounds = new THREE.Box3();
 const measureSeenBounds = (enemy) => enemy.clip.modelBounds(_seenBounds);
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
-const RANGED_HIT_RADIUS = 0.5;
 const PARRY_SIDE = Math.tan(BLADE_PARRY.halfAngle);
 
 function rayCircle(ox, oz, dx, dz, cx, cz, r) {
@@ -831,7 +830,7 @@ export class Raid {
   }
 
   /** 有樓板時也比對彈道高度，避免同一個平面位置上不同樓層的人互相擋彈。 */
-  rangedHitDist(origin, dx, dz, slope, target, radius = RANGED_HIT_RADIUS, minDist = 0) {
+  rangedHitDist(origin, dx, dz, slope, target, radius = HIT_RADIUS, minDist = 0) {
     const t = target.pos;
     const near = rayCircle(origin.x, origin.z, dx, dz, t.x, t.z, radius);
     if (near == null) return null;
@@ -875,7 +874,7 @@ export class Raid {
       else if (edge < -1e-8) return null;
     }
     if (start >= stop - 1e-7) return null;
-    const d = this.rangedHitDist(origin, dx, dz, slope, p, RANGED_HIT_RADIUS + p.radius, start);
+    const d = this.rangedHitDist(origin, dx, dz, slope, p, HIT_RADIUS + p.radius, start);
     if (d == null || d >= stop || !this.canReachImpact(from, origin, dx, dz, slope, d)) return null;
     return new THREE.Vector3(origin.x + dx * d, origin.y + slope * d, origin.z + dz * d);
   }
@@ -953,7 +952,7 @@ export class Raid {
           !this.canReachImpact(from, origin, dx, dz, slope, d)) continue;
       checked.add(member);
       const lateral = (member.pos.x - origin.x) * dz - (member.pos.z - origin.z) * dx;
-      const clearance = Math.max(0, RANGED_HIT_RADIUS - Math.abs(lateral));
+      const clearance = Math.max(0, HIT_RADIUS - Math.abs(lateral));
       member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
     }
   }

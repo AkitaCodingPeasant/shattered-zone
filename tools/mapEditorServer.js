@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'fs';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
+import { devApi } from './devApi.js';
 import { levelCell, readHeightSetting, heightRows, heightText } from '../src/data/terrain.js';
 import { serializeSurfaces, validateSurfaces } from '../src/data/surfaces.js';
 
@@ -137,26 +138,5 @@ export function mapEditorServer(projectRoot) {
     },
   };
 
-  return {
-    name: 'map-editor-server',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        const url = new URL(req.url, 'http://x');
-        const route = routes[`${req.method} ${url.pathname}`];
-        if (!route) return next();
-        const chunks = [];
-        for await (const chunk of req) chunks.push(chunk);
-        const body = Buffer.concat(chunks).toString('utf8'); // 整包合併後再解碼，中文字才不會被切壞
-        res.setHeader('Content-Type', 'application/json');
-        try {
-          const out = await route(body ? JSON.parse(body) : {}, url.searchParams);
-          res.end(JSON.stringify({ ok: true, ...out }));
-        } catch (e) {
-          res.statusCode = 400;
-          res.end(JSON.stringify({ ok: false, error: e.message }));
-        }
-      });
-    },
-  };
+  return devApi('map-editor-server', routes);
 }

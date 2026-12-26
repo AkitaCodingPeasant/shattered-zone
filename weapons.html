@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>武器調整 — 破碎地帶</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 14L11 5l1-3 2 2-3 1-7 9z' fill='%23d9a441'/></svg>" />
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; color: #ddd; background: #16181b; overflow: hidden; color-scheme: dark; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; background: #202328; border-bottom: 1px solid #353a41; }
+    .bar h1 { margin: 0; font-size: 15px; color: #ffd34d; }
+    .bar .grow { flex: 1; }
+    #main { flex: 1; display: flex; min-height: 0; }
+    #list { flex: 1; overflow: auto; }
+    #detail { width: 430px; overflow-y: auto; padding: 12px; background: #202328; border-left: 1px solid #353a41; }
+    button, select, input { background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; padding: 4px 7px; font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.main:not(:disabled) { background: #6b5320; border-color: #ffd34d; }
+    label { display: inline-flex; align-items: center; gap: 5px; }
+    input[type=number] { width: 78px; text-align: right; }
+    table { border-collapse: collapse; }
+    #table { width: 100%; font-variant-numeric: tabular-nums; }
+    #table th { position: sticky; top: 0; z-index: 1; background: #2a2e34; padding: 7px 8px; text-align: right; white-space: nowrap; cursor: pointer; font-weight: 600; color: #b9c1ca; }
+    #table th.on { color: #ffd34d; }
+    #table th.l, #table td.l { text-align: left; }
+    #table td { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid #24282d; }
+    #table tbody tr { cursor: pointer; }
+    #table tbody tr:hover td { background-color: #262b31; }
+    #table tr.sel td { background-color: #38362a; }
+    #table tr.edited .name::after { content: ' ●'; color: #ffd34d; }
+    td.meter { background-image: linear-gradient(#4f8fe840, #4f8fe840); background-repeat: no-repeat; background-size: var(--p) 100%; }
+    .tag { font-size: 11px; padding: 0 4px; border-radius: 3px; background: #4a3b63; color: #d9c6f5; }
+    .up, .good { color: #7fd08a; } .down, .bad { color: #ef8a7d; } .dim { color: #838b94; }
+    #detail h2 { margin: 0; font-size: 17px; }
+    #detail h3 { margin: 16px 0 6px; font-size: 12px; color: #9aa3ad; letter-spacing: 1px; }
+    #detail .icon { height: 64px; display: block; margin: 8px 0; }
+    #detail table { width: 100%; font-variant-numeric: tabular-nums; }
+    #detail td, #detail th { padding: 2px 4px; text-align: right; font-weight: normal; }
+    #detail th { color: #9aa3ad; }
+    #detail td:first-child, #detail th:first-child { text-align: left; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+    .fields label { justify-content: space-between; }
+    .changed { border-color: #ffd34d; background: #3d3a2a; }
+    .steps input { width: 100%; min-width: 0; padding: 3px 4px; }
+    .warn { margin: 8px 0 0; padding: 6px 8px; border-radius: 4px; background: #4a2c2a; color: #f3bdb4; }
+    #help { padding: 10px 12px; color: #8b939c; line-height: 1.7; }
+    #msg { color: #7fd08a; } #msg.bad { color: #ef8a7d; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1>武器調整</h1>
+    <label>欄位 <select id="f-slot"><option value="">全部</option><option value="main">主武器</option><option value="side">短武器</option></select></label>
+    <label>種類 <select id="f-kind"><option value="">全部</option><option value="ranged">遠程全部</option><option value="gun">火器</option><option value="bow">弓</option><option value="xbow">弩</option><option value="melee">近戰</option></select></label>
+    <label><input type="checkbox" id="f-boss" /> Boss 武器</label>
+    <label><input type="checkbox" id="f-draft" /> 草稿</label>
+    <span class="grow"></span>
+    <span id="msg" role="status"></span>
+    <button id="reset-all">全部還原</button>
+    <button id="save" class="main">存回資料檔</button>
+  </div>
+  <div class="bar">
+    <b>情境</b>
+    <label>目標 <select id="s-target"></select></label>
+    <label>距離 <input type="number" id="s-dist" min="1" max="100" step="1" /> m</label>
+    <label>彈藥 <select id="s-ammo"><option value="base">基本</option><option value="ap">穿甲</option></select></label>
+    <label><input type="checkbox" id="s-aim" /> 瞄準</label>
+    <label><input type="checkbox" id="s-moving" /> 移動中</label>
+    <label><input type="checkbox" id="s-crit" /> 遠程都爆擊</label>
+  </div>
+  <div id="main">
+    <div id="list">
+      <table id="table"><thead></thead><tbody></tbody></table>
+      <div id="help">
+        點欄位標題排序，再點一次反向。排名旁的 ▲▼ 是修改後比修改前升降幾名，● 是有未存的修改。<br />
+        「單發」是扣一次扳機全中的傷害，近戰是最重的一段。「2 秒爆發」從按下攻擊起算。「持續 DPS」含裝填、上弦、拉弓與流血，近戰以最快接段計算。<br />
+        命中率、距離 DPS 與擊殺時間受上面的情境影響，擊殺時間含盔甲與盔甲磨損，用命中率的期望值計算。近戰一律當作貼身打得到。<br />
+        所有數字都不含配件，也不含後座力與背刺。
+      </div>
+    </div>
+    <div id="detail"></div>
+  </div>
+  <script type="module" src="/src/preview/weapons.js"></script>
+</body>
+</html>

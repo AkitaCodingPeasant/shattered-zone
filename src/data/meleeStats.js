@@ -1,0 +1,60 @@
+/**
+ * 近戰連段的數值，一段一行。姿勢（關鍵影格）在 meleeAttacks.js，依段數一一對應。
+ * 可用武器調整工具（/weapons.html）修改；工具靠「武器 id: [」和一段一行的格式找位置，不要改排版。
+ *
+ *  damage 傷害、range 距離（公尺）、arc 扇形角度（弧度）或 width 直線寬度（公尺）、pierce 貫穿
+ *  windup 前搖秒數、recover 收招秒數、chainAt 收招進行到多少比例可以接下一段（不填用 combatRules.js 的 CHAIN_AT）
+ *  lunge 突進距離、knock 擊退距離、stagger 硬直秒數、heavy 重擊、bleed 命中流血
+ */
+export const MELEE_STATS = {
+  // 長劍
+  longsword: [
+    { name: '橫斬', damage: 34, range: 2.3, arc: 1.9, windup: 0.16, recover: 0.24, lunge: 0.32, knock: 0.42, stagger: 0.19 },
+    { name: '直刺', damage: 38, range: 2.8, width: 0.5, windup: 0.2, recover: 0.32, lunge: 0.52, knock: 0.48, stagger: 0.21 },
+    { name: '下劈', damage: 60, range: 2.4, arc: 0.95, windup: 0.35, recover: 0.53, chainAt: 0.78, lunge: 0.38, knock: 0.85, stagger: 0.34, heavy: true },
+  ],
+  // 長槍
+  spear: [
+    { name: '踏步貫刺', damage: 52, range: 3.4, width: 0.55, pierce: true, windup: 0.28, recover: 0.45, chainAt: 0.58, lunge: 0.68, knock: 0.8, stagger: 0.3 },
+  ],
+  // 短刀（第一段也是杭特槍托推擊的底）
+  dagger: [
+    { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15 },
+    { name: '反手回切', damage: 23, range: 1.65, arc: 1.4, windup: 0.09, recover: 0.17, lunge: 0.24, knock: 0.28, stagger: 0.16 },
+    { name: '跨步突刺', damage: 33, range: 1.8, width: 0.55, windup: 0.16, recover: 0.32, chainAt: 0.62, lunge: 0.46, knock: 0.6, stagger: 0.26, heavy: true },
+  ],
+  // 大劍：長劍放大，重、慢、搆得遠
+  greatsword: [
+    { name: '橫斬', damage: 48, range: 2.8, arc: 1.9, windup: 0.22, recover: 0.34, lunge: 0.32, knock: 0.59, stagger: 0.27 },
+    { name: '直刺', damage: 53, range: 3.3, width: 0.5, windup: 0.28, recover: 0.45, lunge: 0.52, knock: 0.67, stagger: 0.29 },
+    { name: '下劈', damage: 84, range: 2.9, arc: 0.95, windup: 0.49, recover: 0.74, chainAt: 0.78, lunge: 0.38, knock: 1.19, stagger: 0.48, heavy: true },
+  ],
+  // 軍刀：長劍縮小，快、橫斬更寬、命中流血
+  saber: [
+    { name: '橫斬', damage: 27, range: 2.3, arc: 2.3, windup: 0.13, recover: 0.19, lunge: 0.32, knock: 0.42, stagger: 0.19, bleed: true },
+    { name: '直刺', damage: 30, range: 2.4, width: 0.5, windup: 0.16, recover: 0.26, lunge: 0.52, knock: 0.48, stagger: 0.21, bleed: true },
+    { name: '下劈', damage: 48, range: 2.4, arc: 0.95, windup: 0.28, recover: 0.42, chainAt: 0.78, lunge: 0.38, knock: 0.85, stagger: 0.34, heavy: true, bleed: true },
+  ],
+  // 長柄斧：長槍的刺，加上一記慢而重的劈砍
+  poleaxe: [
+    { name: '踏步貫刺', damage: 46, range: 3.4, width: 0.55, pierce: true, windup: 0.28, recover: 0.45, chainAt: 0.58, lunge: 0.68, knock: 0.8, stagger: 0.3 },
+    { name: '舉斧劈', damage: 85, range: 3, arc: 0.8, windup: 0.45, recover: 0.7, chainAt: 0.8, lunge: 0.45, knock: 1.1, stagger: 0.45, heavy: true },
+  ],
+  // 獵豬矛：短一點的長槍，兩段快速連刺
+  boarspear: [
+    { name: '連刺', damage: 42, range: 2.9, width: 0.55, pierce: true, windup: 0.2, recover: 0.3, chainAt: 0.58, lunge: 0.5, knock: 0.8, stagger: 0.3 },
+    { name: '連刺', damage: 42, range: 2.9, width: 0.55, pierce: true, windup: 0.2, recover: 0.3, chainAt: 0.58, lunge: 0.5, knock: 0.8, stagger: 0.3 },
+  ],
+  // 破甲錐：傷害低、範圍窄
+  stiletto: [
+    { name: '低身切入', damage: 18, range: 1.6, arc: 0.91, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15 },
+    { name: '反手回切', damage: 18, range: 1.65, arc: 0.98, windup: 0.09, recover: 0.17, lunge: 0.24, knock: 0.28, stagger: 0.16 },
+    { name: '跨步突刺', damage: 26, range: 1.8, width: 0.39, windup: 0.16, recover: 0.32, chainAt: 0.62, lunge: 0.46, knock: 0.6, stagger: 0.26, heavy: true },
+  ],
+  // 剝皮刀：每段流血
+  skinner: [
+    { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15, bleed: true },
+    { name: '反手回切', damage: 23, range: 1.65, arc: 1.4, windup: 0.09, recover: 0.17, lunge: 0.24, knock: 0.28, stagger: 0.16, bleed: true },
+    { name: '跨步突刺', damage: 33, range: 1.8, width: 0.55, windup: 0.16, recover: 0.32, chainAt: 0.62, lunge: 0.46, knock: 0.6, stagger: 0.26, heavy: true, bleed: true },
+  ],
+};
