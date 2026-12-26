@@ -23,7 +23,7 @@ export const HAIR_COLORS = [
 ];
 
 /** 玩家的髮型與髮色序號 */
-export const PLAYER_HAIR = { style: 'cropped', color: 1 };
+export const PLAYER_HAIR = { style: 'tousled', color: 1 };
 
 const geometryByStyle = new Map();
 const materialByColor = new Map();
