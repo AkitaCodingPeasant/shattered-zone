@@ -27,8 +27,8 @@
 - 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
 
 - 徵收官歐德的外觀與大盾在 `src/game/collectorModel.js`，招式影格在 `collectorMotion.js`，數值在 `src/data/collector.js`，戰鬥行為在 `collector.js`。在 Boss 合覽選「攻擊」或「裝填」可播放。演出借用有專屬姿勢的 Boss 時，會呼叫模型的 `userData.ownPose`。
-- 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
-- 鑄砲匠巴爾薩目前只有外觀，還不能對戰。模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間是暫定的。Boss 陣容選「鑄砲匠巴爾薩（單獨）」可以單看。
+- 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。賀朗特不在本作當 Boss，模型與動作留給劇情過場。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
+- 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。Boss 陣容選「鑄砲匠巴爾薩（單獨）」可以單看。
 - 渡口騎士（名字未定，程式代號 `ferryKnight`）目前只有外觀，還不能對戰。模型在 `src/game/ferryKnightModel.js`，備戰、突進貫刺與橫掃的姿勢在 `ferryKnightMotion.js`，時間是暫定的。還沒登記進 `bossModels.js`，由 `src/preview/characters.js` 的 `DRAFT_BOSSES` 載入。Boss 陣容選「渡口騎士（單獨）」可以單看。
 
 - 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定前襟、尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。

@@ -29,9 +29,10 @@ export const BOSSES = {
   baron: { name: BOSS_NAMES.baron, weaponId: 'musket', weaponLook: 'baron_halberd', color: '#f08a80' },
   collector: { name: BOSS_NAMES.collector, weaponId: 'handxbow', weaponLook: 'collector_xbow', color: '#d8b46a' },
   duelist: { name: BOSS_NAMES.duelist, color: '#e59aa8' },
+  // 不在本作當 Boss，模型留給過場
   apothecary: { name: BOSS_NAMES.apothecary, color: '#b9dc7a' },
   listener: { name: BOSS_NAMES.listener, color: '#e2c48c' },
-  founder: { name: BOSS_NAMES.founder, color: '#f0b45a' }, // 目前只有外觀
+  founder: { name: BOSS_NAMES.founder, color: '#f0b45a' },
 };
 
 /** 用影格動作的 Boss（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢 */

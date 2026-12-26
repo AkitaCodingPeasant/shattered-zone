@@ -1,14 +1,13 @@
 import { applyPose, mixPose, stride } from './bossClips.js';
 import { y } from './bossGear.js';
+import { FOUNDER_CHARGE, FOUNDER_FIRE, FOUNDER_STUN } from '../data/founder.js';
 import { setFounderProps, slingCannon } from './founderModel.js';
 
-/**
- * 鑄砲匠巴爾薩的動作，姿勢欄位見 bossClips.js。
- * 目前只供角色預覽看外觀，時間是暫定的，數值定案後改讀 src/data/ 的資料。
- */
-const FIRE = { every: 0.6, shots: 3 };
-const CHARGE = { grab: 0.22, up: 0.55, ready: 0.75, throw: 2.55, end: 3.1, reload: 3.6 };
-const STUN = { sit: 0.4, end: 2.9 };
+/** 鑄砲匠巴爾薩的動作，姿勢欄位見 bossClips.js。 */
+const FIRE = FOUNDER_FIRE;
+// 舉彈的分段：grab 抓住炸彈，up 離開背架，ready 舉到頭頂；丟出後 empty 秒背架是空的
+const GRAB = 0.12, UP = 0.3, READY = 0.45, EMPTY = 0.55;
+const STUN = { sit: 0.4, end: FOUNDER_STUN.time };
 
 // 手砲架在右肩，左手扶著前方橫把。
 const guard = {
@@ -22,7 +21,7 @@ const running = { weapon: [0.36, y(0.82), 0.16], rot: [-0.4, -0.1, 0], left: [-0
 const kicked = { ...guard, weapon: [0.34, y(0.95), -0.1], rot: [-0.24, -0.04, 0], body: [0, -0.07, -0.12], torso: [-0.2, -0.2, 0], look: [-0.06, 0] };
 const fire = {
   name: '壓制開砲',
-  frames: [[0, guard], ...Array.from({ length: FIRE.shots }, (_, i) => 0.3 + i * FIRE.every).flatMap((t) => [[t, guard], [t + 0.05, kicked, 'linear'], [t + 0.36, guard]]), [0.3 + FIRE.shots * FIRE.every, guard]],
+  frames: [[0, guard], ...Array.from({ length: FIRE.shots }, (_, i) => FIRE.raise + i * FIRE.every).flatMap((t) => [[t, guard], [t + 0.05, kicked, 'linear'], [t + 0.36, guard]]), [FIRE.raise + FIRE.shots * FIRE.every, guard]],
 };
 
 // 舉彈：手砲放到腰側，雙手伸到背後抓起炸彈，舉過頭頂。
@@ -35,13 +34,16 @@ const strain = (s) => ({ ...overhead, weapon: [0.28 + 0.015 * s, y(1.57), -0.13]
 const leanBack = { ...overhead, weapon: [0.28, y(1.5), -0.3], left: [-0.28, y(1.5), -0.3], body: [0, -0.08, -0.08], torso: [-0.28, 0, 0] };
 const tossed = { ...wide, weapon: [0.3, y(0.98), 0.62], left: [-0.3, y(0.98), 0.62], body: [0, -0.08, 0.14], torso: [0.42, 0, 0], footR: [0.07, 0, 0.2], footL: [-0.08, 0, -0.14] };
 const reloadDip = { ...reach, weapon: [0.27, y(0.55), -0.46], left: [-0.27, y(0.55), -0.46], body: [0, -0.15, 0] };
-const swell = [];
-for (let t = CHARGE.ready + 0.2, s = 1; t < CHARGE.throw - 0.3; t += 0.16, s = -s) swell.push([t, strain(s)]);
-const charge = {
-  name: '舉彈蓄力、丟出',
-  frames: [[0, guard], [CHARGE.grab - 0.06, lowered], [CHARGE.grab + 0.06, reach], [CHARGE.up, heave], [CHARGE.ready, overhead], ...swell, [CHARGE.throw - 0.12, leanBack], [CHARGE.throw + 0.04, tossed, 'in'], [CHARGE.throw + 0.25, tossed],
-    [CHARGE.end, reloadDip], [CHARGE.reload - 0.2, reach], [CHARGE.reload, guard]],
+const charging = (name, time) => {
+  const swell = [];
+  for (let t = READY + 0.2, side = 1; t < time - 0.3; t += 0.16, side = -side) swell.push([t, strain(side)]);
+  return {
+    name,
+    frames: [[0, guard], [GRAB - 0.03, lowered], [GRAB + 0.05, reach], [UP, heave], [READY, overhead], ...swell, [time - 0.12, leanBack], [time + 0.04, tossed, 'in'], [time + 0.25, tossed],
+      [time + EMPTY, reloadDip], [time + FOUNDER_CHARGE.end - 0.2, reach], [time + FOUNDER_CHARGE.end, guard]],
+  };
 };
+const THROW_AT = { charge: FOUNDER_CHARGE.time, chargeHurt: FOUNDER_CHARGE.hurt };
 
 // 被打斷：炸彈在手上炸開，一屁股坐倒，頭晃來晃去。
 const blasted = { ...wide, weapon: [0.55, y(1.25), -0.1], left: [-0.55, y(1.25), -0.1], body: [0, -0.02, -0.14], torso: [-0.4, 0, 0], look: [-0.3, 0] };
@@ -52,7 +54,9 @@ const stun = {
   frames: [[0, overhead], [0.08, blasted, 'linear'], [STUN.sit, { ...seated, body: [0, -0.28, -0.18] }, 'in'], [STUN.sit + 0.12, seated], ...[1, -1, 1, -1].map((s, i) => [0.85 + i * 0.44, dizzy(s)]), [STUN.end - 0.25, { ...guard, ...wide, weapon: [0.42, y(0.6), 0.1], left: [-0.38, y(0.6), 0.2], body: [0, -0.16, 0], torso: [0.3, 0, 0] }], [STUN.end, guard]],
 };
 
-export const FOUNDER_CLIPS = { fire, charge, stun };
+export const FOUNDER_CLIPS = {
+  fire, charge: charging('舉彈蓄力、丟出', THROW_AT.charge), chargeHurt: charging('舉彈蓄力（半血）', THROW_AT.chargeHurt), stun,
+};
 
 export function founderStance({ moving, running: runs, alert = 1 }, gait) {
   const pose = runs ? mixPose(running, running, 0) : mixPose(resting, guard, moving ? Math.max(alert, 0.3) : alert);
@@ -61,22 +65,25 @@ export function founderStance({ moving, running: runs, alert = 1 }, gait) {
 
 /** 動作進行到 t 秒時，炸彈在哪、多熱，砲管多紅。 */
 export function founderProps(kind, t) {
-  if (kind === 'fire') return { gun: Math.min(1, Math.max(0, (t - 0.25) / (FIRE.shots * FIRE.every)) * 0.8 + 0.1), laugh: true };
-  if (kind === 'charge') {
-    if (t < CHARGE.grab) return {};
-    const heat = Math.min(1, Math.max(0, (t - CHARGE.up) / (CHARGE.throw - CHARGE.up)));
-    if (t < CHARGE.throw) return { bomb: 'hands', heat, lit: t > CHARGE.up, laugh: t > CHARGE.up, slung: true };
-    return { bomb: t < CHARGE.end ? null : 'back', slung: t < CHARGE.reload - 0.1, laugh: t < CHARGE.end };
+  if (kind === 'fire') return { gun: Math.min(1, Math.max(0, (t - FIRE.raise) / (FIRE.shots * FIRE.every)) * 0.8 + 0.1), laugh: true };
+  if (THROW_AT[kind]) {
+    const time = THROW_AT[kind];
+    if (t < GRAB) return {};
+    if (t < time) return { bomb: 'hands', heat: Math.min(1, Math.max(0, (t - UP) / (time - UP))), lit: t > UP, laugh: t > UP, slung: true };
+    return { bomb: t < time + EMPTY ? null : 'back', slung: t < time + FOUNDER_CHARGE.end - 0.1, laugh: t < time + EMPTY };
   }
-  if (kind === 'stun') return { bomb: t < 0.05 ? 'hands' : t < STUN.end - 0.2 ? null : 'back', heat: 1, burnt: t >= 0.05, slung: t < STUN.end - 0.15 };
+  if (kind === 'stun') return { bomb: t < STUN.end - 0.2 ? null : 'back', burnt: true, slung: t < STUN.end - 0.15 };
   return {};
 }
 
-/** 擺姿勢並更新砲與炸彈。kind 是目前的動作，沒有動作就省略。 */
-export function poseFounder(char, pose, { time = 0, stepping = false, kind = null, t = 0 } = {}) {
-  applyPose(char, pose, { time, stepping });
+/** 擺好姿勢之後更新砲、炸彈與臉。kind 是目前的動作，沒有動作就省略。 */
+export function dressFounder(char, kind = null, t = 0, time = 0) {
   const props = founderProps(kind, t);
   slingCannon(char, !!props.slung);
-  if (props.bomb === 'back' || !props.bomb) props.heat = 0;
   setFounderProps(char, { ...props, time });
+}
+
+export function poseFounder(char, pose, { time = 0, stepping = false, kind = null, t = 0 } = {}) {
+  applyPose(char, pose, { time, stepping });
+  dressFounder(char, kind, t, time);
 }

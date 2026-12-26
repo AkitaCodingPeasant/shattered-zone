@@ -169,6 +169,14 @@ function soot() {
   return fuse(g);
 }
 
+/** 丟出去的炸彈：燒到最紅，引信噴著火花。 */
+export function bombModel() {
+  const g = new THREE.Group(), body = parts.shell.clone();
+  setHeat(hot(body), 1);
+  g.add(body, parts.trim.clone(), spark());
+  return g;
+}
+
 const hot = (o) => { o.material = o.material.clone(); o.material.userData = {}; return o.material; };
 function setHeat(mat, k) {
   mat.emissive.copy(COLD).lerp(HOT, Math.min(1, k * 2)).lerp(WHITE_HOT, Math.max(0, k * 2 - 1));

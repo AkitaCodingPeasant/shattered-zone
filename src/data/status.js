@@ -22,16 +22,6 @@ export const STATUS = {
     dur: 3, dps: 5, stack: 'stack', max: 3, alerts: true, cured: '止血',
     desc: '每層每秒 5 傷害，持續 3 秒，最多 3 層。繃帶、治療藥劑可以止血。',
   },
-  poison: {
-    name: '中毒', type: 'debuff', icon: '毒', color: '#9ad04a',
-    dur: 3, dps: 3, stack: 'stack', max: 4, alerts: true, cured: '解毒',
-    desc: '每層每秒 3 傷害，持續 3 秒，最多 4 層。離開毒霧就不再增加，治療藥劑可以解毒。',
-  },
-  numb: {
-    name: '麻痺', type: 'debuff', icon: '麻', color: '#b79be0',
-    dur: 2, stack: 'refresh', mods: { move: 0.7 },
-    desc: '移動速度降低 30%，持續 2 秒。',
-  },
 };
 
 export const STATUS_TICK = 0.5;

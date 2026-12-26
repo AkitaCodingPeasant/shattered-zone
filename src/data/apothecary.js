@@ -1,10 +1,11 @@
 /**
- * 藥劑師賀朗特的戰鬥數值。距離為公尺，時間為秒，角度為弧度。毒與麻痺的效果在 status.js 的 poison、numb。
+ * 藥劑師賀朗特的動作與招式數值。他不在本作當 Boss，沒有行為程式，留給劇情過場與角色預覽（apothecaryMotion.js 讀這裡的時間）。
+ * 距離為公尺，時間為秒，角度為弧度。
  *
  * APOTHECARY_PROFILE：Enemy 的兵種設定。guard 天生護甲，規則見 warden.js。
  * APOTHECARY_AI：keep 想維持的距離 [近, 遠]，gap 收招後多久再出招，turn 轉速，strafe 每隔幾秒換一次左右方向，
  *   lob 目標躲起來後這段時間內仍會丟瓶，giveUp 追不到多久後放棄，opening 開戰後多久才丟第一次瓶子。
- * 繞在他身邊的毒霧會腐蝕箭矢與子彈，只有舉著瓶子和暈眩時打得進去（game/apothecary.js 的 interceptRanged）。
+ * 繞在他身邊的毒霧會腐蝕箭矢與子彈，只有舉著瓶子和暈眩時打得進去。
  * APOTHECARY_FLASK：擲瓶。count 一次丟幾瓶，hurt 生命低於一半時丟幾瓶：第一瓶丟向目標，其餘丟在他後退的路上（behind 離他多遠，fan 左右張開的角度）。raise 舉瓶多久才丟出（這段時間被打中就碎在手上，grab 之前瓶子還沒拿出來），end 收招，flight 飛行時間，arc 拋物線高度，
  *   lead 落點預判目標移動幾秒，range 最遠，cooldown 冷卻。
  * APOTHECARY_FOG：毒霧。radius 半徑，time 維持多久，max 場上最多幾團（再多就提早散掉最舊的），tick 每隔多久疊一層毒，grow 展開時間，fade 消散時間。

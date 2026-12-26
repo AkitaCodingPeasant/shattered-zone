@@ -35,7 +35,7 @@ import { Warden } from './warden.js';
 import { Baron } from './baron.js';
 import { Collector } from './collector.js';
 import { Duelist } from './duelist.js';
-import { Apothecary } from './apothecary.js';
+import { Founder } from './founder.js';
 import { Listener } from './listener.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
@@ -105,15 +105,15 @@ const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
-  duelist: Duelist, apothecary: Apothecary, listener: Listener };
+  duelist: Duelist, listener: Listener, founder: Founder };
 
-// 箭矢、弩矢、費里的能量砲、賀朗特的毒針與索爾坎的投矛（共用幾何與材質）
+// 箭矢、弩矢、費里的能量砲、索爾坎的投矛與巴爾薩的砲彈（共用幾何與材質）
 const PROJ = {
   arrow: { geo: new THREE.BoxGeometry(0.035, 0.035, 0.8), mat: new THREE.MeshBasicMaterial({ color: 0xd8b878 }) },
   bolt:  { geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), mat: new THREE.MeshBasicMaterial({ color: 0xb0b0b0 }) },
   energy: { geo: new THREE.BoxGeometry(0.1, 0.1, 1.1), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
-  needle: { geo: new THREE.BoxGeometry(0.03, 0.03, 0.5), mat: new THREE.MeshBasicMaterial({ color: 0xc8f07a }) },
   javelin: { geo: new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6).rotateX(Math.PI / 2), mat: new THREE.MeshBasicMaterial({ color: 0xc9a878 }) },
+  cannonball: { geo: new THREE.SphereGeometry(0.17, 12, 9), mat: new THREE.MeshBasicMaterial({ color: 0xff8a3a }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const EVENT_END_TIME = 3; // 特殊事件模擬器：行動有結果後幾秒結算
@@ -1267,7 +1267,7 @@ export class Raid {
   /**
    * 弓弩與能量砲：實體飛行物，有飛行時間。opt 除了射擊數值還有：
    * kind 傷害種類（預設 'ranged'），aim 指定瞄準點（只用來算高低角度），sound [ENEMY_AUDIO 的種類, 播放函式]，
-   * fizzle 被刀返時直接消失、打到牆也不會插著，status 命中時附加的狀態（status.js）。
+   * fizzle 被刀返時直接消失、打到牆也不會插著，smash 轟穿矮掩體與窗戶（牆、樹照樣擋得住）。
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
     this.onAttack(shooter, origin, yaw);
@@ -1282,7 +1282,7 @@ export class Raid {
     this.projectiles.push({
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
-      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, status: opt.status ?? null,
+      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
       evasionChecks: new Set(),
     });
     if (isPlayer) {
@@ -1304,7 +1304,7 @@ export class Raid {
       }
       const wallD = this.world.shotDist(p.x, p.y, p.z, p.dx, p.slope, p.dz, step);
       // 掩體：離射手超過一格的擋箭；爆擊的箭可以射穿，穿過後只打得到爆擊的目標
-      const coverD = this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
+      const coverD = p.smash ? wallD : this.world.coverDist(p.x, p.z, p.dx, p.dz, wallD, p.from.x, p.from.z);
       // 玩家的箭有爆擊目標，或場上有烙印目標時，可以穿過掩體（穿過後只打得到爆擊、烙印目標）；敵人的爆擊不能
       const pierce = p.isPlayer && (!!p.crit || this.anyBranded());
       const stopD = pierce ? wallD : Math.min(wallD, coverD);
@@ -1364,7 +1364,6 @@ export class Raid {
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
         this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
-        if (p.status && hit.alive) hit.status?.add(p.status, p.shooter);
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);

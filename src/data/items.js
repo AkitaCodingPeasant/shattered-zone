@@ -171,7 +171,7 @@ export const ITEMS = {
 
   // ---------- 醫療 ----------
   bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, rarity: 1, heal: 25, useTime: 1.6, cures: ['bleed'] },
-  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed', 'poison'] },
+  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed'] },
 
   // ---------- 物資 ----------
   nails:       { name: '鐵釘',   cat: 'loot', value: 45,   stack: 10, rarity: 1 },
