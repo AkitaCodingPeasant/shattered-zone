@@ -141,21 +141,21 @@ function ironBoot() {
 let joshParts, ironParts;
 export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   if (id === 'warden') {
-    const char = makeChibi({ tunic: 0x232631, skin: 1, hair: 2 });
+    const char = makeChibi({ plain: true, tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);
     outfitWarden(char);
     char.userData.ownRun = true;
     return char;
   }
   if (id === 'baron') {
-    const char = makeChibi({ tunic: 0x363741, skin: 0, hair: 4, hairStyle: 'slickback' });
+    const char = makeChibi({ plain: true, tunic: 0x363741, skin: 0, hair: 4, hairStyle: 'slickback' });
     setChibiWeapon(char, weaponId);
     outfitBaron(char);
     char.userData.ownRun = true;
     return char;
   }
   if (id === 'ronin') {
-    const char = makeChibi({ tunic: 0x38393e, skin: 1, hair: 5, hairStyle: 'ronin' });
+    const char = makeChibi({ plain: true, tunic: 0x38393e, skin: 1, hair: 5, hairStyle: 'ronin' });
     char.scale.set(1.06, 1.14, 1.05);
     outfitRonin(char);
     char.userData.ownRun = true;
@@ -163,7 +163,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     return char;
   }
   if (Object.hasOwn(WINDPASS_APPEARANCES, id)) {
-    const char = makeChibi({ hair: 0, ...WINDPASS_APPEARANCES[id], faction: 'witch' });
+    const char = makeChibi({ plain: true, hair: 0, ...WINDPASS_APPEARANCES[id], faction: 'witch' });
     if (id === 'hunter') char.scale.set(0.97, 1.045, 0.98);
     if (id === 'leon') char.scale.set(1.13, 1.075, 1.09);
     outfitWindpassBoss(char, id);
@@ -172,7 +172,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   }
   if (id === 'josh') {
     joshParts ??= { armor: joshArmor(), repeater: joshRepeater() };
-    const char = makeChibi({ tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });
+    const char = makeChibi({ plain: true, tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });
     const armor = joshParts.armor.clone();
     char.userData.inner.add(armor);
     char.userData.bossArmorParts = [armor];
@@ -184,7 +184,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     armor: ironArmor(), helmet: ironHelmet(), fist: ironGauntlet(),
     boot: ironBoot(),
   };
-  const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
+  const char = makeChibi({ plain: true, tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
   const { inner, head, hands, boots } = char.userData;
   char.userData.ownRun = true;
   char.userData.armorGroup.visible = false; // 板甲有自己的腰甲，不用陣營腰帶

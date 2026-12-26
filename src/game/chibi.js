@@ -11,6 +11,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
+import { makeBootParts, makeCape as cape, makeClothes } from './clothes.js';
 import { runBody, runFoot, runHand, RUN_STYLES, runStyle, runWeapon, updateRun } from './runMotion.js';
 
 /**
@@ -40,7 +41,7 @@ const darken = (hex, k) => new THREE.Color(hex).multiplyScalar(1 - k).getHex();
 // =========================================================
 /**
  * opts：tunic 衣服顏色、accent 陣營色（腰帶、前襬、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
- *       skin / hair 顏色序號（不填隨機）、hairStyle 髮型
+ *       skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
  */
 export function makeChibi(opts = {}) {
   const root = new THREE.Group();
@@ -69,7 +70,8 @@ export function makeChibi(opts = {}) {
     e.scale.set(1, 1.35, 0.55);
     return e;
   });
-  const faceParts = [face, ...eyes];
+  const brows = opts.plain ? [] : [-1, 1].map((s) => part(boxG(0.072, 0.017, 0.02), eyeM, s * 0.1, 0.082, 0.274, -0.3, s * 0.35, -s * 0.1));
+  const faceParts = [face, ...eyes, ...brows];
   head.add(...faceParts);
   inner.add(torso, head);
 
@@ -79,6 +81,7 @@ export function makeChibi(opts = {}) {
     const b = part(sphere(0.1, 12, 8), bootM, s * FOOT_X, FOOT_Y, FOOT_Z);
     b.scale.set(0.95, 0.72, 1.4);
     b.rotation.order = 'YXZ';
+    if (!opts.plain) b.add(...makeBootParts(b.scale.toArray()));
     return b;
   });
   feet.add(...boots);
@@ -101,8 +104,8 @@ export function makeChibi(opts = {}) {
   hands.l.add(ramrod);
 
   root.userData = {
-    chibi: true, inner, head, faceParts, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
-    bodyMat: tunic, skin, accent, faction: opts.faction ?? 'player',
+    chibi: true, inner, head, faceParts, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
+    bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
     headGear: null, run: { k: 0, time: 0, style: RUN_STYLES.none },
   };
@@ -134,6 +137,7 @@ export function setChibiHair(char, style = 'cropped', color = 0) {
   }
   u.head.add(hair);
   u.hairMesh = hair;
+  for (const brow of u.brows) brow.material = hair.material;
   u.hairStyle = style;
   u.hairColor = color;
   u.matsDirty = true;
@@ -235,7 +239,7 @@ const hat = (o) => { o.userData.hat = true; return o; };
 /** 戴在頭上、但戴頭盔時不藏起來的東西 */
 const worn = (o) => { o.userData.worn = true; return o; };
 const FEATHER_MOUNT = {
-  cap: [0.18, 0.25, -0.12],
+  cap: [0.18, 0.29, -0.12],
   iron: [0.20, 0.25, -0.10],
   great: [0.22, 0.28, -0.10],
   circlet: [0.28, 0.11, -0.10],
@@ -247,8 +251,8 @@ function addMercenaryHeadwear(char) {
   const cloth = mat('mercenaryCap', 0x29292c);
   const band = mat('mercenaryCapBand', 0x1b1b1d);
   u.inner.add(
-    hat(part(sphere(0.324, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), cloth, 0, HEAD_Y + 0.02)),
-    hat(part(torus(0.318, 0.025, 8, 24), band, 0, HEAD_Y + 0.02, 0, Math.PI / 2)),
+    hat(part(sphere(0.324, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), cloth, 0, HEAD_Y + 0.07, -0.012, -0.12)),
+    hat(part(torus(0.318, 0.025, 8, 24), band, 0, HEAD_Y + 0.07, -0.012, Math.PI / 2 - 0.12)),
   );
   const vane = geo('mercenaryFeatherVane', () => {
     const outline = new THREE.Shape();
@@ -273,12 +277,6 @@ function addMercenaryHeadwear(char) {
   u.mercenaryFeather = feather;
 }
 
-/** 背後的披風：半圈開口圓柱，下襬張開 */
-function cape(m, h = 0.68) {
-  const o = part(cyl(0.35, 0.43, h, 14, true, Math.PI - 1.05, 2.1), m, 0, Y(0.92 - h / 2), -0.02);
-  o.scale.set(1.05, 1, 0.95);
-  return o;
-}
 function addGear(char, faction) {
   const u = char.userData;
   const add = (...o) => { u.inner.add(...o); u.gear.push(...o); };
@@ -302,7 +300,7 @@ function addGear(char, faction) {
     }
     case 'raider': {
       const rag = mat('rag', 0x9e2c1e, { r: 0.9, side: D });
-      add(hat(part(cyl(0.316, 0.316, 0.1, 18, true), rag, 0, HEAD_Y + 0.11, 0)),
+      add(hat(part(cyl(0.288, 0.316, 0.1, 18, true), rag, 0, HEAD_Y + 0.11, 0)),
         hat(part(sphere(0.05, 8, 6), rag, 0, HEAD_Y + 0.1, -0.32)),
         hat(part(boxG(0.06, 0.16, 0.03), rag, 0.04, HEAD_Y + 0.0, -0.34, 0.2, 0, 0.3)),
         worn(part(sphere(0.31, 16, 8, Math.PI / 2 - 1.1, 2.2, Math.PI * 0.56, Math.PI * 0.2), rag, 0, HEAD_Y, 0)),
@@ -382,8 +380,9 @@ export function setChibiArmor(char, armor) {
   const g = new THREE.Group();
   const bodyDef = armor[0] && ARMOR[armor[0].id];
   const headDef = armor[1] && ARMOR[armor[1].id];
+  const dressed = !bodyDef && !u.plain; // 沒穿胸甲：露出陣營的衣服（clothes.js）
   const body = BODY_LOOKS[bodyDef ? bodyDef.look : 'none'] || BODY_LOOKS.none;
-  const parts = body.build();
+  const parts = dressed ? makeClothes(u) : body.build();
   // 頭盔掛在頭上，造型函式用的是 inner 座標
   if (u.headGear) u.head.remove(u.headGear);
   u.headGear = new THREE.Group();
@@ -392,7 +391,7 @@ export function setChibiArmor(char, armor) {
   if (headDef && HEAD_LOOKS[headDef.look]) u.headGear.add(...HEAD_LOOKS[headDef.look](u));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
   // 陣營色腰帶＋前襬，開襟法袍則露出內衣。
-  if (body.waist) {
+  if (body.waist && !dressed) {
     const accent = mat(`accent${u.accent}`, u.accent, { r: 0.85 });
     g.add(ring(body.waist, 0.034, accent, 0.43),
       part(boxG(0.16, 0.22, 0.025), accent, 0, Y(0.3), body.tabZ, -0.12));
@@ -407,6 +406,7 @@ export function setChibiArmor(char, armor) {
   });
   u.hairMesh.visible = !helmet || headDef.look === 'circlet';
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
+  if (helmet) for (const brow of u.brows) brow.visible = false;
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, y, z);

@@ -331,7 +331,7 @@ export function styleTrioHair(model, id, defaultColor) {
 
 export function makeTrioModel(id) {
   const { hair, hairStyle, eyes, tunic } = looks[id];
-  const model = makeChibi({ tunic, skin: 1, hair, hairStyle });
+  const model = makeChibi({ plain: true, tunic, skin: 1, hair, hairStyle });
   const u = model.userData;
   u.ownRun = true;
   if (!templates.has(id)) templates.set(id, { ...equipment(id), ...limbs(looks[id]) });
