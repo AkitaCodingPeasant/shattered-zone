@@ -25,7 +25,8 @@ export class Grunt extends Enemy {
     this.foe = null;              // 正在處理的敵人（記憶中的一筆）
     this.foeSince = 0;
     this.origin = this.pos.clone(); // 離開待機時的位置，追擊上限從這裡量
-    this.leashed = false;         // 追過頭了，不再追出去
+    this.leashed = false;         // 追過頭了，不再追出去（交火中不受限）
+    this.leashLimit = CHASE.leash[2]; // 目前的追擊上限；放棄目標後沿用，不會突然縮短
     this.outnumbered = false;     // 劣勢退守中
     this.holding = false;         // 只還擊、不前進
     this.blocked = false;         // 走不到目前的目的地
@@ -43,7 +44,6 @@ export class Grunt extends Enemy {
     this.escorting = false;       // 正跟著搜索的隊友靠近
     this.allies = [];             // 現在聯絡得到的同伴
     this.task = null;             // 參與中的搜索任務
-    this.lastHit = null;
     this.posts = null;            // 據點槍手可用的掩體中心（coverGunner.js）
     this.post = null;             // 正在用的那一處
     this.spot = null;
@@ -69,7 +69,10 @@ export class Grunt extends Enemy {
 
   // ---------- 1. 記憶：事件只寫入記憶 ----------
   hear(pos) { if (!this.dead && !this.f.flees) this.notice('noise', pos); }
-  reactToShot(from) { this.notice('shot', from); }
+  reactToShot(from, shooter = null) {
+    if (shooter) this.memory.attackedBy(shooter);
+    this.notice('shot', from);
+  }
   /** Boss 等舊流程的同伴呼叫支援 */
   enterSearch(pos) { this.notice('ally', pos); }
 
@@ -89,7 +92,12 @@ export class Grunt extends Enemy {
     }
     this.field?.stop();
     this.memory.hit(attacker, repeat);
-    this.lastHit = { at: this.raid.elapsed, pos: this.memory.foes.get(attacker).pos };
+    // 追過頭往回走時被打：先轉身看，看到人就重新追擊，看不到就躲。已經在躲又中彈，表示躲錯邊，改用新猜的位置
+    if (this.leashed && !repeat) {
+      const { suspicion, foes } = this.memory, { pos } = foes.get(attacker);
+      if (suspicion?.kind === 'shot') suspicion.pos.copy(pos);
+      else this.notice('shot', pos);
+    }
     this.thinkSoon();
   }
 
@@ -224,12 +232,14 @@ export class Grunt extends Enemy {
     if (this.state !== 'combat') { this.ranging = 0; this.closing = false; }
   }
 
+  /** 追擊上限只管對方沒還手的追逐；交火中一律繼續打，停火 CHASE.recentHit 秒後才算追過頭 */
   updateLeash() {
+    if (this.memory.underFire) { this.leashed = false; return; }
     if (this.resting) return;
     const d = this.pos.distanceTo(this.origin);
-    const limit = CHASE.leash[this.foe ? this.memory.tier(this.foe) : 2];
-    if (d > limit) this.leashed = true;
-    else if (d < limit / 2) this.leashed = false;
+    if (this.foe) this.leashLimit = CHASE.leash[this.memory.tier(this.foe)];
+    if (d > this.leashLimit) this.leashed = true;
+    else if (d < this.leashLimit / 2) this.leashed = false;
   }
 
   setState(next) {

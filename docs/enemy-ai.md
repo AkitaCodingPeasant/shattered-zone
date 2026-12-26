@@ -5,6 +5,7 @@
 強盜（短刀、衝刺）、傭兵劍士（長劍、會翻滾閃避）、火槍手、弩手、衛兵隊長（長槍，守高價值區）。一般遠程敵人的紅色預警線在開火前最後 0.3 秒顯示，賈許沿用自己的預警節奏。近戰敵人出手前地上會顯示紅色攻擊範圍。
 
 - 子彈或箭矢從 2 公尺內飛過，或 16 公尺內有同陣營夥伴被擊殺時，尚未警戒的敵人會轉向攻擊來源。沒看見敵人時，會跑到能擋住該方向射擊的掩體後。
+- 一般敵人追離開戰位置 35 公尺就放棄，被攻擊過則是 60 公尺。交火中不受這個上限限制：看得到對方，而且 5 秒內被他打中或子彈從 2 公尺內飛過，就繼續追打。往回走時又被攻擊會轉身查看，看到人就重新追擊，看不到就找掩體躲。
 - 黑商平時對玩家中立。玩家直接攻擊黑商時，附近 16 公尺內的黑商也會記仇，即使第一擊就殺死對方。
 
 柳渡村的一般敵人較弱：強盜占一半，只拿粗製與制式武器，不帶穿甲彈，反應慢 20%。血量與傷害和其他地圖相同。
@@ -84,6 +85,7 @@
 | 傭兵小隊的裝備、隊伍行為和撤離 | `src/data/mercenaryLoadout.js`、`src/game/mercenaries.js` 和 `Raid.withdrawMercenary()` |
 | 劇情地圖的固定站位 | `src/data/scriptedMaps.js` 寫隊伍、朝向、盔甲與甦醒範圍 `wake`，`Raid.placeScripted()` 擺放。玩家走進範圍前，隊伍留在原地，也不理會聲音 |
 | 據點槍手：躲掩體裝填、探頭射擊、換位夾擊 | `src/game/coverGunner.js`，數值在 `src/data/enemyAI.js` 的 `GUNNER`。目前只有 `scriptedMaps.js` 寫了 `posts` 的敵人會用 |
+| 追擊上限與交火判定 | `src/data/enemyAI.js` 的 `CHASE.leash`、`recentHit`，`Grunt.updateLeash()` 和 `EnemyMemory.underFire` |
 | 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理 |
 
 普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`warden.js`、`windpassBosses.js`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。

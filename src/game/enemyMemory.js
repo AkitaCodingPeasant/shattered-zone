@@ -1,4 +1,4 @@
-import { MEMORY } from '../data/enemyAI.js';
+import { CHASE, MEMORY } from '../data/enemyAI.js';
 
 const NEVER = -Infinity;
 
@@ -8,6 +8,7 @@ const NEVER = -Infinity;
  *  threat     拾荒者正在躲的對象
  *  watch      正在戒備的對象
  *  suspicion  可疑來源（流彈、聲音），只留最新、最嚴重的一筆
+ *  firedAt    每個人最後一次打中我、或子彈從我身邊飛過的時間
  *
  * foes 的欄位：
  *  pos／infoAt   最後得知的位置與時間（自己看見或隊友回報）
@@ -25,6 +26,7 @@ export class EnemyMemory {
     this.threat = null;
     this.watch = null;
     this.suspicion = null;
+    this.firedAt = new WeakMap();
   }
 
   get now() { return this.owner.raid.elapsed; }
@@ -58,10 +60,21 @@ export class EnemyMemory {
     return f;
   }
 
+  attackedBy(actor) { this.firedAt.set(actor, this.now); }
+
+  /** 正在交火：看得到對方，而且他剛打過我 */
+  get underFire() {
+    for (const [actor, f] of this.foes) {
+      if (f.visible && this.now - (this.firedAt.get(actor) ?? NEVER) < CHASE.recentHit) return true;
+    }
+    return false;
+  }
+
   /** 被打中。看不到兇手時只猜得到大概位置；repeat = 流血等持續傷害，不提供新線索 */
   hit(actor, repeat = false) {
     const known = this.foes.has(actor);
     if (repeat && known) return;
+    this.attackedBy(actor);
     const f = this.entry(actor);
     const age = this.now - f.infoAt;
     f.hitMeAt = f.hitUsAt = this.now;

@@ -28,7 +28,6 @@ const LOOK_TIME = [5, 8];     // 查看可疑來源、躲掩體的時間（秒�
 const SPOT_LOOK = 1.2;        // 搜索時每個躲藏點停留多久（秒）
 const GUARD_LINGER = 3;       // 看不到隊友搜索後再盯多久（秒）
 const COVER_LIMIT = 600;      // 找掩體時單次尋路的格數上限
-const HIDE_AFTER_HIT = 3;     // 不追擊時被打中，刀躲多久（秒）
 const FLEE_STEPS = [14, 8, 5];  // 逃跑落腳點的距離（公尺）
 const FLEE_TRIES = 24;        // 一次最多替幾個落腳點算路
 const FLEE_GAP = 3.5;         // 沒有更好的路時，最近可以離威脅多近地跑過去（公尺）
@@ -129,10 +128,11 @@ const suspect = {
       s.t = 0;
       s.phase = 'go';
       s.wait = rand(...LOOK_TIME);
+      // 槍和拾荒者躲著看，刀過去查；已經離開戰位置太遠的刀也躲著看
+      s.hide = !e.rushes || e.f.flees || e.leashed || e.pos.distanceTo(e.origin) > CHASE.leash[1];
       e.coverAt = 0;
     }
-    // 槍和拾荒者躲著看，刀過去查
-    if (!e.rushes || e.f.flees) {
+    if (s.hide) {
       takeCover(e, dt, s.pos);
       if (s.t >= s.wait) done();
       return;
@@ -333,13 +333,7 @@ const guard = {
 };
 
 const goHome = {
-  enter(e) { e.coverAt = 0; },
   update(e, dt) {
-    // 追過頭後又被打：刀先躲開視線，不再追出去
-    if (e.leashed && e.rushes && e.lastHit && e.raid.elapsed - e.lastHit.at < HIDE_AFTER_HIT) {
-      takeCover(e, dt, e.lastHit.pos);
-      return;
-    }
     // 走不回集合點就留在這裡單獨行動
     if (e.chase(dt, e.home, e.t.speed) && e.blocked) e.group.split(e);
   },

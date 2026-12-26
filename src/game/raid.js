@@ -1073,7 +1073,7 @@ export class Raid {
       const along = Math.max(0, Math.min(distance, (ox * dx + oy * slope + oz * dz) / lenSq));
       if ((ox - dx * along) ** 2 + (oy - slope * along) ** 2 + (oz - dz * along) ** 2 > NEAR_SHOT_RANGE ** 2) continue;
       const atX = origin.x + dx * along, atY = origin.y + slope * along, atZ = origin.z + dz * along;
-      if (this.world.hasLOS(x, z, atX, atZ, y, atY - 1)) e.reactToShot(from);
+      if (this.world.hasLOS(x, z, atX, atZ, y, atY - 1)) e.reactToShot(from, shooter);
     }
   }
 
