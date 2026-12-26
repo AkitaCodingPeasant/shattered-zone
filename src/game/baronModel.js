@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brass, cord, darkSilver, fuse, material, mesh, onBody, plate, sheet, silver, slab, streamer, stud, wrap, y } from './bossGear.js';
+import { brass, darkSilver, material, mesh, plate, silver, slab, stud, y } from './bossGear.js';
 
 const sides = [-1, 1];
 const wool = material(0x363741, 0.94);
@@ -11,7 +11,6 @@ const hollow = material(0x0b0c0f, 0.95);
 const gold = material(0xc79b4c, 0.48, 0.35);
 const strap = material(0x3d2c25, 0.9);
 const glove = material(0x2a2b32, 0.85);
-const ermine = material(0xd9d2c6, 1);
 const greyHair = material(0x96959e, 0.86);
 wool.side = lining.side = THREE.DoubleSide;
 
@@ -30,7 +29,7 @@ function fabric(rows, segments, point, mat) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(faces);
   geometry.computeVertexNormals();
-  return mesh(geometry, sheet(mat), 0, 0, 0);
+  return mesh(geometry, mat, 0, 0, 0);
 }
 
 // 長擺軍禮服：上身貼身，腰部以下散開，前後開衩。
@@ -55,18 +54,11 @@ function coat() {
   }
   const belt = mesh(new THREE.CylinderGeometry(0.319, 0.323, 0.072, 24), strap, 0, y(0.468), 0);
   belt.scale.z = 0.88;
-  // 腰帶上緣的紅腰巾，尾端垂在左前方；袍襬多一道細金線
-  g.add(wrap([[0.318, 0.49], [0.33, 0.525], [0.316, 0.562]], 0, Math.PI * 2, lining, 24),
-    streamer([[0.12, y(0.5), 0.33], [0.13, y(0.36), 0.365], [0.125, y(0.2), 0.4]], 0.075, 0.1, lining), streamer([[0.18, y(0.5), 0.3], [0.2, y(0.38), 0.34], [0.205, y(0.27), 0.365]], 0.06, 0.08, lining),
-    streamer([[0.125, y(0.212), 0.405], [0.125, y(0.188), 0.408]], 0.104, 0.104, gold), streamer([[0.205, y(0.282), 0.37], [0.205, y(0.26), 0.373]], 0.084, 0.084, gold));
   g.add(belt, slab(0.1, 0.082, 0.026, 0.006, gold, 0, y(0.468), 0.286), slab(0.058, 0.043, 0.012, 0.003, strap, 0, y(0.468), 0.305));
-  // 前襟兩排鈕釦
-  for (const s of sides) for (const h of [0.6, 0.55]) { const at = onBody(s * 0.36, 0.318, h); g.add(stud(0.016, gold, at.x, at.y, at.z)); }
   // 高領
   const collar = mesh(new THREE.CylinderGeometry(0.232, 0.262, 0.13, 20, 1, true, 0.3, Math.PI * 2 - 0.6), collarCloth, 0, y(0.905), -0.01);
   collar.material.side = THREE.DoubleSide;
-  const collarTrim = mesh(new THREE.TorusGeometry(0.233, 0.009, 6, 24, Math.PI * 2 - 0.6).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - 0.3), gold, 0, y(0.97), -0.01);
-  g.add(collar, collarTrim);
+  g.add(collar);
   return g;
 }
 
@@ -80,9 +72,6 @@ function breastplate() {
   const ridge = plate([[-0.028, 0.095], [0, 0.11], [0.028, 0.095], [0, -0.15]], 0.028, 0.008, darkSilver, 0, y(0.69), 0.3);
   g.add(ridge);
   for (const s of sides) {
-    // 胸甲上的捲葉刻紋
-    g.add(cord([[s * 0.05, y(0.8), 0.312], [s * 0.115, y(0.808), 0.31], [s * 0.165, y(0.77), 0.3], [s * 0.15, y(0.735), 0.305]], 0.007, gold, 12),
-      cord([[s * 0.04, y(0.575), 0.312], [s * 0.1, y(0.572), 0.31], [s * 0.155, y(0.61), 0.305]], 0.007, gold, 12));
     for (const h of [0.765, 0.69, 0.615]) g.add(stud(0.019, brass, s * 0.115, y(h), 0.302));
     const band = slab(0.056, 0.2, 0.05, 0.008, strap, s * 0.175, y(0.845), 0.13);
     band.rotation.set(-0.75, 0, s * 0.12);
@@ -102,9 +91,6 @@ function shoulders() {
     const tassel = mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.085, 6), brass, 0.317 + 0.078 * Math.cos(a), y(0.765), 0.118 * Math.sin(a));
     g.add(tassel);
   }
-  // 肩章垂到胸前的兩道金繩
-  g.add(cord([[0.24, y(0.85), 0.17], [0.19, y(0.7), 0.335], [0.09, y(0.71), 0.355], [0.03, y(0.8), 0.33]], 0.013, gold),
-    cord([[0.25, y(0.83), 0.16], [0.21, y(0.62), 0.33], [0.1, y(0.63), 0.36], [0.03, y(0.78), 0.335]], 0.01, brass));
   // u 從左胸繞過肩外側到右背
   const drape = (scale) => (t, u) => {
     const a = -0.45 - u * 3.3;
@@ -117,27 +103,8 @@ function shoulders() {
   const rows = [0, 0.15, 0.32, 0.55, 0.78, 1];
   g.add(fabric(rows, 36, drape(1), wool), fabric(rows, 36, drape(0.965), lining),
     fabric([0.94, 1.015], 36, drape(1.008), gold));
-  // 披肩上的繡線與背後的鐵柵家徽：貼著布面往外一點
-  const cloak = drape(1.014);
-  const line = (t0, t1, u0, u1) => fabric([0, 0.25, 0.5, 0.75, 1], 10, (t, u) => cloak(t0 + (t1 - t0) * t, u0 + (u1 - u0) * u), gold);
-  g.add(line(0.87, 0.885, 0, 1));
-  for (const u of [0.66, 0.71, 0.76, 0.81, 0.86]) g.add(line(0.42, 0.74, u, u + 0.013));
-  for (const t of [0.42, 0.52, 0.62]) g.add(line(t, t + 0.02, 0.65, 0.885));
-  // 白鼬毛領：短毛束與黑色尾尖
-  const roll = mesh(new THREE.TorusGeometry(0.236, 0.062, 8, 30, 4.7).rotateX(Math.PI / 2), ermine, 0, y(0.912), -0.012);
-  roll.rotation.y = -Math.PI / 2 - 0.45;
-  g.add(roll);
-  for (let i = 0; i < 34; i++) {
-    const a = -0.45 - i / 33 * 4.7, big = i % 2;
-    // 扁長的毛束半埋在毛捲裡，上下兩排錯開
-    const tuft = mesh(new THREE.SphereGeometry(0.036, 7, 6).scale(0.95, 1.5, 0.75), ermine, Math.sin(a) * (big ? 0.284 : 0.27), y(big ? 0.88 : 0.925), Math.cos(a) * (big ? 0.284 : 0.27) - 0.012);
-    tuft.rotation.set(big ? -0.35 : -0.7, a, 0, 'YXZ');
-    g.add(tuft);
-    if (i % 4 === 1) g.add(stud(0.016, glove, Math.sin(a) * 0.304, y(0.862), Math.cos(a) * 0.304 - 0.012));
-  }
   const clasp = stud(0.04, gold, -0.13, y(0.86), 0.245);
   clasp.scale.z = 0.5;
-  clasp.position.z = 0.29;
   g.add(clasp);
   return g;
 }
@@ -188,8 +155,6 @@ function headgear() {
   g.add(belt);
   for (const s of sides) {
     g.add(stud(0.026, brass, s * 0.236, -0.105, 0.228));
-    // 口枷兩側的鎖頭
-    g.add(slab(0.04, 0.05, 0.022, 0.006, brass, s * 0.27, -0.16, 0.175));
     const brow = slab(0.105, 0.022, 0.024, 0.007, greyHair, s * 0.105, 0.084, 0.267);
     brow.rotation.set(-0.2, s * 0.32, s * 0.2);
     g.add(brow);
@@ -243,13 +208,12 @@ function addEffects(u) {
 let parts;
 export function outfitBaron(char) {
   parts ??= {
-    armor: fuse(new THREE.Group().add(coat(), breastplate(), shoulders(), keyRing())),
-    head: fuse(headgear()),
+    armor: new THREE.Group().add(coat(), breastplate(), shoulders(), keyRing()),
+    head: headgear(),
     glove: new THREE.Group().add(mesh(new THREE.SphereGeometry(0.096, 12, 9), glove, 0, 0, 0),
       mesh(new THREE.CylinderGeometry(0.088, 0.108, 0.09, 12).rotateX(Math.PI / 2), collarCloth, 0, 0, -0.095),
       mesh(new THREE.CylinderGeometry(0.111, 0.111, 0.02, 12).rotateX(Math.PI / 2), gold, 0, 0, -0.135)),
-    boot: fuse(new THREE.Group().add(mesh(new THREE.CylinderGeometry(0.093, 0.083, 0.2, 12), glove, 0, 0.1, -0.02),
-      mesh(new THREE.CylinderGeometry(0.1, 0.097, 0.035, 12), gold, 0, 0.19, -0.02), slab(0.03, 0.05, 0.012, 0.004, gold, 0, 0.075, 0.068))),
+    boot: mesh(new THREE.CylinderGeometry(0.093, 0.083, 0.2, 12), glove, 0, 0.1, -0.02),
   };
   const u = char.userData;
   char.scale.set(1.17, 1.27, 1.15);
