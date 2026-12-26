@@ -119,7 +119,7 @@ export const ITEMS = {
   // ---------- 短武器 ----------
   flintpistol: {
     name: '燧發手槍', cat: 'weapon', value: 900, stack: 1, rarity: 1,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 1.2, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 2.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   dagger: {
     name: '短刀', cat: 'weapon', value: 500, stack: 1, rarity: 1,
