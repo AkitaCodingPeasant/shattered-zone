@@ -20,13 +20,14 @@
 
 ## 角色預覽與資源
 
-- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德與鳳凰騎士三人。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
+- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎與鳳凰騎士三人。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
 - 「Boss 陣容」選「五位商人」可看奧托、瑪歌、梅瑞克、賽伊、烏爾加，只有待機、走路、巡邏、跑步。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 仍用 `src/data/questNpcs.js` 的外觀。
 - 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
 - 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
 
 - 徵收官歐德的外觀與大盾在 `src/game/collectorModel.js`，招式影格在 `collectorMotion.js`，數值在 `src/data/collector.js`，戰鬥行為在 `collector.js`。在 Boss 合覽選「攻擊」或「裝填」可播放。演出借用有專屬姿勢的 Boss 時，會呼叫模型的 `userData.ownPose`。
+- 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
 
 - 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定前襟、尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。「攻擊」會播放快速連射，槍身水平後退再回位，雙手跟隨握點移動。

@@ -6,6 +6,13 @@ import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import { outfitBaron } from './baronModel.js';
 import { outfitCollector } from './collectorModel.js';
+import { applyPose } from './bossClips.js';
+import { outfitDuelist } from './duelistModel.js';
+import { duelistStance } from './duelistMotion.js';
+import { outfitApothecary } from './apothecaryModel.js';
+import { apothecaryStance } from './apothecaryMotion.js';
+import { outfitListener } from './listenerModel.js';
+import { listenerStance } from './listenerMotion.js';
 import {
   brightSilver, cylinder, darkSilver, fuse, ironArmor, joshArmor, joshRepeater, material, mesh, navySteel, plate, rune, runeBlue, silver, slab, y,
 } from './bossGear.js';
@@ -19,6 +26,16 @@ export const BOSSES = {
   warden: { name: BOSS_NAMES.warden, weaponId: 'rune_gun', weaponLook: 'rune_gun', color: '#91e4fe' },
   baron: { name: BOSS_NAMES.baron, weaponId: 'musket', weaponLook: 'baron_halberd', color: '#f08a80' },
   collector: { name: BOSS_NAMES.collector, weaponId: 'handxbow', weaponLook: 'collector_xbow', color: '#d8b46a' },
+  duelist: { name: BOSS_NAMES.duelist, color: '#e59aa8' },
+  apothecary: { name: BOSS_NAMES.apothecary, color: '#b9dc7a' },
+  listener: { name: BOSS_NAMES.listener, color: '#e2c48c' },
+};
+
+/** 用影格動作的 Boss（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢 */
+const CLIP_BOSSES = {
+  duelist: { chibi: { tunic: 0x25262e, skin: 0, hair: 3, hairStyle: 'tied' }, outfit: outfitDuelist, stance: duelistStance },
+  apothecary: { chibi: { tunic: 0x2b3a36, skin: 0, hair: 4, hairStyle: 'sidePart' }, outfit: outfitApothecary, stance: apothecaryStance },
+  listener: { chibi: { tunic: 0x6e5340, skin: 2, hair: 4, hairStyle: 'shoulder' }, outfit: outfitListener, stance: listenerStance },
 };
 
 const WINDPASS_APPEARANCES = {
@@ -142,6 +159,15 @@ function ironBoot() {
 // 重建預覽時複製造型，讓幾何和材質在同一頁共用。
 let joshParts, ironParts;
 export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
+  const own = CLIP_BOSSES[id];
+  if (own) {
+    const char = makeChibi({ plain: true, ...own.chibi });
+    own.outfit(char);
+    char.userData.ownRun = true;
+    // 演出不會呼叫 poseBody，借用模型時靠這個擺姿勢
+    char.userData.ownPose = ({ time, moving, running }) => applyPose(char, own.stance({ moving, running }, char.userData.gait), { time, stepping: moving });
+    return char;
+  }
   if (id === 'warden') {
     const char = makeChibi({ plain: true, tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);

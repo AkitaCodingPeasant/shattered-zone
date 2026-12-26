@@ -107,6 +107,8 @@ export const BOSS_SPAWNS = [
   {"boss":"ronin","name":"西區住宅東南綠地","x":176,"y":173,"simulationOnly":true,"player":[176,185]},
   {"boss":"warden","name":"教堂內部","x":161,"y":181,"simulationOnly":true,"player":[160,195]},
   {"boss":"warden","name":"西區住宅東南綠地","x":176,"y":170,"simulationOnly":true,"player":[176,185]},
+  {"boss":"duelist","name":"城堡前庭","x":309,"y":83,"simulationOnly":true,"player":[297,83]},
+  {"boss":"apothecary","name":"市集廣場","x":260,"y":156,"simulationOnly":true,"player":[244,160]},
 ];
 
 // [種類, x, y, 轉向（×90°）]

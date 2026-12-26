@@ -34,6 +34,9 @@ import { Ronin } from './ronin.js';
 import { Warden } from './warden.js';
 import { Baron } from './baron.js';
 import { Collector } from './collector.js';
+import { Duelist } from './duelist.js';
+import { Apothecary } from './apothecary.js';
+import { Listener } from './listener.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
@@ -100,13 +103,16 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
+  duelist: Duelist, apothecary: Apothecary, listener: Listener };
 
-// 箭矢、弩矢與費里的能量砲（共用幾何與材質）
+// 箭矢、弩矢、費里的能量砲、賀朗特的毒針與索爾坎的投矛（共用幾何與材質）
 const PROJ = {
   arrow: { geo: new THREE.BoxGeometry(0.035, 0.035, 0.8), mat: new THREE.MeshBasicMaterial({ color: 0xd8b878 }) },
   bolt:  { geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), mat: new THREE.MeshBasicMaterial({ color: 0xb0b0b0 }) },
   energy: { geo: new THREE.BoxGeometry(0.1, 0.1, 1.1), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
+  needle: { geo: new THREE.BoxGeometry(0.03, 0.03, 0.5), mat: new THREE.MeshBasicMaterial({ color: 0xc8f07a }) },
+  javelin: { geo: new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6).rotateX(Math.PI / 2), mat: new THREE.MeshBasicMaterial({ color: 0xc9a878 }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
 const EVENT_END_TIME = 3; // 特殊事件模擬器：行動有結果後幾秒結算
@@ -1179,6 +1185,11 @@ export class Raid {
     } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone));
   }
 
+  /** 彈丸或飛行物從 origin 往 (dx, dz) 飛了 distance 公尺：通知場上有東西可以射的 Boss（索爾坎的銅鈴）。 */
+  shotPassed(shooter, origin, dx, dz, distance) {
+    for (const boss of this.bosses) if (!boss.dead) boss.onShotPassed?.(shooter, origin, dx, dz, distance);
+  }
+
   /** 解析一顆彈丸的路徑，刀返後從接觸點重新解析。 */
   traceBullet(shot, info) {
     const { shooter, origin, from, isPlayer, dx, dz, slope, range, damage, pen, critTarget, checked, parried } = shot;
@@ -1216,6 +1227,7 @@ export class Raid {
       info.cover ||= !!behind && isPlayer;
     }
     const end = new THREE.Vector3(origin.x + dx * best, origin.y + slope * best, origin.z + dz * best);
+    this.shotPassed(shooter, origin, dx, dz, best);
     const guard = hit?.interceptRanged?.(shooter, from);
     if (guard === 'evade') {
       this.traceBullet({ ...shot, targets: (shot.targets ?? this.targetsFor(shooter, null)).filter((t) => t !== hit) }, info);
@@ -1251,7 +1263,7 @@ export class Raid {
   /**
    * 弓弩與能量砲：實體飛行物，有飛行時間。opt 除了射擊數值還有：
    * kind 傷害種類（預設 'ranged'），aim 指定瞄準點（只用來算高低角度），sound [ENEMY_AUDIO 的種類, 播放函式]，
-   * fizzle 被刀返時直接消失、打到牆也不會插著。
+   * fizzle 被刀返時直接消失、打到牆也不會插著，status 命中時附加的狀態（status.js）。
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
     this.onAttack(shooter, origin, yaw);
@@ -1266,7 +1278,7 @@ export class Raid {
     this.projectiles.push({
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
-      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle,
+      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, status: opt.status ?? null,
       evasionChecks: new Set(),
     });
     if (isPlayer) {
@@ -1341,12 +1353,14 @@ export class Raid {
       }
       if (pierce && coverD < best) p.pastCover = true;
       if (!p.stray) this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
+      if (!p.stray) this.shotPassed(p.shooter, p, p.dx, p.dz, best);
       p.x += p.dx * best; p.z += p.dz * best; p.dist += best;
       p.y += p.slope * best;
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
         this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
+        if (p.status && hit.alive) hit.status?.add(p.status, p.shooter);
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);

@@ -18,6 +18,10 @@ import { ELEMENT_TRIO } from '../data/bossSpawns.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } from '../game/collectorMotion.js';
+import { applyPose, previewClips } from '../game/bossClips.js';
+import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
+import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
+import { holdsSpear, LISTENER_CLIPS, listenerStance } from '../game/listenerMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
@@ -443,6 +447,20 @@ function collectorMotionFor([selected, clip], st, gait) {
   return collectorStance({ moving: st.moving, running: st.running, alert: ui.action === 'calm' ? 0 : 1 }, gait);
 }
 
+// 用影格動作的 Boss：攻擊鈕播單招或全部，其他按鈕看站姿與走跑。
+const CLIP_BOSSES = {
+  duelist: { clips: DUELIST_CLIPS, stance: duelistStance },
+  apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
+  listener: { clips: LISTENER_CLIPS, stance: listenerStance },
+};
+function poseClipBoss(a, [selected, clip], st, t) {
+  const { clips, stance } = CLIP_BOSSES[a.boss], u = a.mesh.userData;
+  const playing = ui.action === 'attack' && (!selected || selected === a.boss) ? previewClips(clips, ui.fixedTime ?? actionTime, selected ? clip : null) : null;
+  applyPose(a.mesh, playing?.pose ?? stance({ moving: st.moving, running: st.running, alert: ui.action === 'calm' ? 0 : 1 }, u.gait), { time: t, stepping: !!st.moving });
+  if (a.boss === 'apothecary') u.flask.visible = !!playing && holdsFlask(playing.id, playing.t);
+  if (a.boss === 'listener') u.spear.visible = !playing || holdsSpear(playing.id, playing.t);
+}
+
 const BARON_POSES = new Set(['idle', 'walk', 'calm', 'run', 'aim', 'attack', 'reload', 'roll']);
 
 const canPreviewParry = (a) => !a.old && (a.boss === 'ronin' || (!a.boss && a.weapon?.def.bladeParry));
@@ -628,6 +646,9 @@ function syncMeleeControls() {
   }
   if (ui.action === 'attack' && showsIronFist()) {
     individual.push(...Object.entries(COLLECTOR_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.collector.name}・${name}`, `collector:${id}`)));
+    for (const [boss, { clips }] of Object.entries(CLIP_BOSSES)) {
+      individual.push(...Object.entries(clips).map(([id, { name }]) => new Option(`${BOSSES[boss].name}・${name}`, `${boss}:${id}`)));
+    }
   }
   $('melee-actions').hidden = !individual.length;
   $('fall-options').hidden = ui.action !== 'fall';
@@ -783,6 +804,7 @@ function frame(now) {
         const motion = collectorMotionFor([selectedWeapon, selectedStep], st, u.gait);
         poseCollector(a.mesh, motion, { time: t, stepping: !!st.moving });
       }
+      if (CLIP_BOSSES[a.boss] && BARON_POSES.has(ui.action)) poseClipBoss(a, [selectedWeapon, selectedStep], st, t);
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }

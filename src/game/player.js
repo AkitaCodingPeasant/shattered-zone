@@ -14,6 +14,7 @@ import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
+import { STATUS } from '../data/status.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -278,7 +279,7 @@ export class Player {
         if (this.bag.consume(this.heal.id, 1) === 1) {
           this.hp = Math.min(this.maxHp, this.hp + def.heal);
           const cured = (def.cures || []).filter((id) => this.status.remove(id));
-          raid.ui.message(`使用了 ${def.name}，回復 ${def.heal} HP${cured.length ? '，止血' : ''}`, '#7fd49a');
+          raid.ui.message(`使用了 ${def.name}，回復 ${def.heal} HP${cured.map((id) => `，${STATUS[id].cured}`).join('')}`, '#7fd49a');
           playTone(880, 0.12, 0.08, 'sine');
         }
         this.heal = null;

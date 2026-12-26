@@ -1,6 +1,7 @@
 import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
+import { STATUS } from '../data/status.js';
 import { fmt } from '../core/util.js';
 import { iconURL } from './itemIcons.js';
 import { ARMOR_SLOT_NAME, durOf, maxDurOf, repairCost } from '../data/armor.js';
@@ -102,7 +103,7 @@ export function describeItem(item) {
     meta = uses || '不限次數';
     lines.push(uses ? `剩餘次數 ${uses}，用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
-  if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
+  if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
   if (d.desc) lines.push(d.desc);
   if (d.quest) lines.push(d.noVault ? '任務物品：不能賣給商人，也不能放進貼身鐵匣；弄丟了，下次進戰局可以再找到' : '任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const [sw, sh] = itemSize(item, false);

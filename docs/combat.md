@@ -78,7 +78,7 @@
 | 符文瞄準、魔力、冷卻與確認 | `src/game/runes.js` 的 `RuneBracelet`。效果在 `src/game/raid.js`，Boss 召喚由 `src/game/bossSummons.js` 管理 |
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
-| 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
+| 流血、中毒等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 
 武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法。持續傷害由狀態效果更新直接扣血。
 
