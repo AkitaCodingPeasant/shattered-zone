@@ -20,7 +20,7 @@ const num = (v, d = 2) => (Number.isFinite(v) ? String(+v.toFixed(d)) : '—');
 const AIM_FIELDS = [['aimTime', '進入瞄準（秒）', 0.05], ['aimMove', '瞄準移速 ×', 0.05], ['hipSpread', '腰射散佈 ×', 0.1],
   ['aimView', '瞄準視野（m）', 1], ['aimPush', '鏡頭推遠（m）', 1], ['aimCone', '瞄準扇形半角', 0.01]];
 const COMMON = [['move', '持握移速 ×', 0.01], ['noise', '聲音距離（m）', 1]];
-const MAG = [['mag', '彈匣', 1], ['reload', '裝填（秒）', 0.1], ['cycle', '拉栓／上弦（秒）', 0.05], ['rpm', '射速（發／分）', 10]];
+const MAG = [['mag', '彈匣', 1], ['reload', '裝填（秒，逐發的是每發）', 0.05], ['cycle', '拉栓／上弦（秒）', 0.05], ['rpm', '射速（發／分）', 10]];
 const FIELDS = {
   gun: [['damage', '每顆傷害', 1], ['pellets', '彈丸數', 1], ...MAG, ['spread', '散佈（弧度）', 0.001], ['bloom', '連射擴散', 0.001], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
   xbow: [['damage', '每發傷害', 1], ...MAG, ['burst', '每次連發', 1], ['burstGap', '連發間隔（秒）', 0.01], ['speed', '箭速', 1], ['spread', '散佈（弧度）', 0.001], ['bloom', '連射擴散', 0.001], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],

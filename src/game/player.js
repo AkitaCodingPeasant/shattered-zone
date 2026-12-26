@@ -303,7 +303,7 @@ export class Player {
     if (w && !this.runes.aiming) this.updateWeapon(dt, input, w);
     else if (w) {
       if (w.update(dt) === 'reloaded') {
-        w.mag += this.bag.consume(w.ammoId, w.def.mag - w.mag);
+        this.finishReload(w);
         raid.ui.invDirty = true;
       }
       // 瞄準符文中：正在揮的這一刀照樣打完，但不接下一段
@@ -312,10 +312,15 @@ export class Player {
     this.syncMesh(dt, stepX, stepZ);
   }
 
+  /** 換彈完成（逐發裝填是裝好一發），子彈從背包扣 */
+  finishReload(w) {
+    if (w.finishReload((n) => this.bag.consume(w.ammoId, n), () => this.ammoFor(w))) playTone(320, 0.05, 0.05);
+  }
+
   updateWeapon(dt, input, w) {
     const raid = this.raid;
     if (w.update(dt) === 'reloaded') {
-      w.mag += this.bag.consume(w.ammoId, w.def.mag - w.mag);
+      this.finishReload(w);
       raid.ui.invDirty = true;
     }
     if (input.wasPressed('KeyR')) this.reload();
@@ -339,6 +344,8 @@ export class Player {
           break;
         }
         if (!down || !can) break;
+        // 逐發裝填：已經有子彈就能停下來開槍
+        if (w.def.reloadEach && w.reloading && w.mag > 0 && this.triggerReady) w.cancel();
         if (w.mag <= 0 && !w.reloading) {
           if (this.triggerReady) { playTone(1400, 0.03, 0.05); this.triggerReady = false; }
           this.reload();
@@ -731,6 +738,7 @@ export class Player {
       aimK: w && w.kind !== 'melee' ? this.aimK : 0,
       recoil: this.recoilAnim,
       reload: w && w.reloading ? w.reloadProgress : null,
+      feed: w?.feed,
       cycle: w && w.cycling ? w.cycleProgress : null,
       draw: w && w.kind === 'bow' ? w.drawK : 0,
       melee,

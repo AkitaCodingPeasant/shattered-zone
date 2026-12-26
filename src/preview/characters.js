@@ -442,8 +442,10 @@ function stateFor(a, t, dt) {
     if (kind === 'gun') st.bodyRecoil = Math.sqrt(st.recoil) * (def.recoilV / ITEMS.musket.weapon.recoilV);
   }
   if (act === 'reload' && kind && def.mag) {
-    const cyc = def.reload + 0.7, p = t % cyc;
-    st.reload = p < def.reload ? p / def.reload : null;
+    const rounds = def.reloadEach ? def.mag : 1;
+    const cyc = def.reload * rounds + 0.7, p = t % cyc, n = Math.floor(p / def.reload);
+    st.reload = n < rounds ? p / def.reload - n : null;
+    if (def.reloadEach) st.feed = { first: n === 0, last: n === rounds - 1 };
   } else if (act === 'reload' && kind === 'bow') {
     const p = t % 1.6;
     st.draw = p < 0.85 ? p / 0.85 : 0;

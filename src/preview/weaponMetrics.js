@@ -11,6 +11,9 @@ import {
   MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL,
 } from '../data/combatRules.js';
 
+/** 打空後裝滿要幾秒（逐發裝填 = 每發秒數 × 彈匣） */
+const fullReload = (def) => (def.reload ?? 0) * (def.reloadEach ? def.mag : 1);
+
 export const BURST_TIME = 2; // 「爆發」算開打後幾秒內的傷害
 
 /**
@@ -46,7 +49,7 @@ export function timeline(def, shot, n) {
     if (mag <= 0) burst = 0;
     if (burst > 0) wait = def.burstGap;
     else if (def.cycle && mag > 0) wait = Math.max(wait, def.cycle);
-    if (mag <= 0) { wait = Math.max(wait, def.reload); mag = def.mag; }
+    if (mag <= 0) { wait = Math.max(wait, fullReload(def)); mag = def.mag; }
     bloom = Math.min(bloom + (def.bloom || 0), BLOOM_MAX);
     bloom = Math.max(0, bloom - wait * BLOOM_DECAY);
     t += wait;
@@ -139,7 +142,7 @@ export function metrics(w, sit, ammoId) {
     range: melee ? Math.max(...def.combo.map((s) => s.range)) : def.range,
     chance: total(round, true) / total(round),
     spread: melee ? 0 : realSpread(def, ev[0].spread, sit) * 180 / Math.PI,
-    reload: def.reload ?? 0,
+    reload: fullReload(def),
     noise: def.noise,
     move: def.move,
     aimTime: melee ? 0 : def.aimTime,

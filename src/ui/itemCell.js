@@ -15,7 +15,7 @@ function weaponStats(w, item) {
   const ammo = ammoText(item.ammo || w.ammo);
   if (w.kind === 'bow') return `傷害 ${Math.round(w.dmgMin)}～${Math.round(w.dmgMax)}（依拉弓程度）｜射程 ${r1(w.range)}m｜用${ammo}`;
   const mode = w.burst ? `${w.burst} 連發點射${w.lastBurstPen ? `（最後一發穿甲 +${w.lastBurstPen}）` : ''}` : w.auto ? '全自動' : w.cycle ? `單發・${w.kind === 'xbow' ? '上弦' : '拉栓'} ${r1(w.cycle)}s` : '單發';
-  return `傷害 ${Math.round(w.damage)}${w.pellets > 1 ? '×' + w.pellets : ''}｜${mode}｜彈匣 ${w.mag}｜射程 ${r1(w.range)}m｜裝填 ${r1(w.reload)}s｜用${ammo}`;
+  return `傷害 ${Math.round(w.damage)}${w.pellets > 1 ? '×' + w.pellets : ''}｜${mode}｜彈匣 ${w.mag}｜射程 ${r1(w.range)}m｜裝填 ${w.reloadEach ? `每發 ${+w.reload.toFixed(2)}` : r1(w.reload)}s｜用${ammo}`;
 }
 
 const ammoText = (id) => `${ITEMS[id].name}（穿甲 ${ITEMS[id].ammo.pen}）`;

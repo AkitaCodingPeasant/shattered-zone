@@ -19,6 +19,7 @@ export class Weapon {
     this.cool = 0;
     this.reloadT = 0;
     this.reloadDur = 0;
+    this.fed = 0;       // 逐發裝填（def.reloadEach）：這一輪已經裝了幾發
     this.bloom = 0;
     this.draw = 0;      // 弓的拉弓秒數
     this.melee = null;  // { step, t, hit, queued, windupBonus }，額外前搖在起手時固定
@@ -92,8 +93,25 @@ export class Weapon {
   startReload(timeMul = 1) {
     if (!this.usesMag || this.reloadT > 0 || this.mag >= this.def.mag) return false;
     this.reloadDur = this.reloadT = this.def.reload * timeMul;
+    this.fed = 0;
     return true;
   }
+
+  /**
+   * update() 回傳 'reloaded' 後呼叫：take(n) 取出 n 發並回傳實際拿到的數量，stock() 是還剩幾發。
+   * 逐發裝填的槍一次裝一發，還沒滿就接著裝下一發（回傳 true）。
+   */
+  finishReload(take = (n) => n, stock = () => Infinity) {
+    const each = this.def.reloadEach;
+    this.mag += take(each ? 1 : this.def.mag - this.mag);
+    this.fed++;
+    if (!each || this.mag >= this.def.mag || stock() <= 0) return false;
+    this.reloadT = this.reloadDur;
+    return true;
+  }
+
+  /** 逐發裝填的動作銜接：是不是第一發、最後一發（其他武器是 null） */
+  get feed() { return this.def.reloadEach ? { first: this.fed === 0, last: this.mag + 1 >= this.def.mag } : null; }
 
   /** 中斷換彈、拉弓、揮砍（翻滾、切換武器時） */
   cancel() {

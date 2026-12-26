@@ -482,7 +482,7 @@ export class Enemy {
   /** 武器、受擊閃光與擊退 */
   tickBody(dt) {
     const w = this.weapon;
-    if (w?.update(dt) === 'reloaded') w.mag = w.def.mag;
+    if (w?.update(dt) === 'reloaded') w.finishReload();
     if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
     stepKnock(this, this.raid.world, dt);
@@ -962,6 +962,7 @@ export class Enemy {
       aimK: this.aimAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,
+      feed: w.feed,
       cycle: w.cycling ? w.cycleProgress : null,
       draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0,
       heal: this.field?.healProgress,

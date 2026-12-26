@@ -60,7 +60,7 @@ function statDefs(kind) {
     ['射速', (d) => d.rpm, (v) => `${n0(v)}/分`, 1],
     ['連發', (d) => d.burst || 0, (v) => (v ? `${v} 發` : '—'), 0],
     ['拉栓／上弦', (d) => d.cycle || 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
-    ['換彈時間', (d) => d.reload, (v) => `${n1(v)}s`, -1],
+    ['換彈時間', (d) => d.reload, (v, d) => (d.reloadEach ? `每發 ${v.toFixed(2)}s` : `${n1(v)}s`), -1],
     ['後座', (d) => d.recoilV, (v) => n1(v), -1],
     noise, move, ...AIM,
   ].filter(Boolean);

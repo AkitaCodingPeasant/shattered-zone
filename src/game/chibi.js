@@ -635,6 +635,9 @@ const WEAPON_HOLD = {
   rapier: { hold: 'sword', grip: { r: [0, 0, 0] } },
   hatchet: { hold: 'dagger', grip: { r: [0, 0, 0] } },
   pitchfork: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
+  revolverrifle: { hold: 'long', grip: { r: [0, -0.04, -0.04], l: [0, -0.02, 0.52] }, reload: 'cylinder' },
+  tuberifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'feed', cycle: 'bolt' },
+  overunder: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, muzzle: [0, 0.085, 1.16] },
   knightsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },
   gildeddouble: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, muzzle: [0, 0.056, 1.04] },
   hornbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.48], r: [-0.1, 0.012, 0.02] } },
@@ -753,7 +756,7 @@ export function poseChibi(char, st = {}) {
     const m = meleePivot(st.melee);
     pos.z += m.dz; ry += m.ry; rz += m.rz; twist = m.twist;
   } else if (st.reload != null && st.reload < 1) {
-    const r = reloadPose(H, st.reload);
+    const r = reloadPose(H, st.reload, st.feed);
     if (r) {
       pos.lerp(_v.set(...r.pos), r.w);
       rx += r.rx * r.w;
@@ -901,9 +904,12 @@ function meleePivot(pose) {
  *  弩（搖柄）：弩頭朝下 → 左手拉弦到扳機 → 放上弩矢
  *  連弩（拉桿）：左手來回拉桿三次
  *  手弩：左手拉弦、放上弩矢
+ *  轉輪：左手把轉輪推出 → 到腰包拿六發 → 一次裝進去 → 推回
+ *  管匣（逐發，feed 見 Weapon）：左手在腰包和裝彈口之間來回，一趟一發
  */
-function reloadPose(H, k) {
-  const w = smooth(seg(k, 0, 0.12)) * (1 - smooth(seg(k, 0.88, 1)));
+function reloadPose(H, k, feed) {
+  // 逐發裝填的中間幾發不把槍放回去
+  const w = (feed && !feed.first ? 1 : smooth(seg(k, 0, 0.12))) * (feed && !feed.last ? 1 : 1 - smooth(seg(k, 0.88, 1)));
   const hand = (fn) => (W, out) => { out.l = fn(W); };
   const pouch = new THREE.Vector3(-0.16, Y(0.46), 0.24);
   const lerpV = (a, b, x) => a.clone().lerp(b, smooth(clamp01(x)));
@@ -974,6 +980,36 @@ function reloadPose(H, k) {
         else if (k < 0.72) p = lerpV(pouch, rail, seg(k, 0.55, 0.72));
         else p = lerpV(rail, rest, seg(k, 0.72, 0.9));
         out.l = { p, w: 1 };
+      },
+    };
+  }
+  if (H.reload === 'cylinder') {
+    return {
+      pos: [0.17, Y(0.72), 0.2], rx: -0.3, w,
+      hands: (W, out) => {
+        const rest = W(H.grip.l), cyl = W([-0.1, 0.04, 0.27]), side = W([-0.2, 0.02, 0.22]);
+        let p;
+        if (k < 0.12) p = lerpV(rest, cyl, seg(k, 0.02, 0.12));
+        else if (k < 0.22) p = lerpV(cyl, side, seg(k, 0.12, 0.22));
+        else if (k < 0.4) p = lerpV(side, pouch, seg(k, 0.22, 0.4));
+        else if (k < 0.55) p = lerpV(pouch, side, seg(k, 0.4, 0.55));
+        else if (k < 0.7) p = side;
+        else if (k < 0.8) p = lerpV(side, cyl, seg(k, 0.7, 0.8));
+        else p = lerpV(cyl, rest, seg(k, 0.8, 0.94));
+        out.l = { p, w: 1, onWeapon: true };
+      },
+    };
+  }
+  if (H.reload === 'feed') {
+    return {
+      pos: [0.17, Y(0.76), 0.18], rx: -0.25, w,
+      hands: (W, out) => {
+        const rest = W(H.grip.l), gate = W([-0.03, -0.11, 0.22]);
+        let p;
+        if (k < 0.4) p = lerpV(!feed || feed.first ? rest : gate, pouch, seg(k, 0.02, 0.4));
+        else if (k < 0.75) p = lerpV(pouch, gate, seg(k, 0.4, 0.75));
+        else p = !feed || feed.last ? lerpV(gate, rest, seg(k, 0.8, 0.98)) : gate;
+        out.l = { p, w: 1, onWeapon: true };
       },
     };
   }

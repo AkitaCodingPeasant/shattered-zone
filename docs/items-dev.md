@@ -8,7 +8,7 @@
 |---|---|
 | 物品名稱、類型、格數與掉落 | `src/data/items.js` 的 `ITEMS`、`SIZES`、`LOOT` 和 `BOSS_DROPS`。醫療、物資與任務物品的圖示模型加在 `src/game/miscItemModels.js` 的 `BUILDERS` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
-| 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型與握法見 [角色模型與動作](animation.md) |
+| 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型與握法見 [角色模型與動作](animation.md) |
 | 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |

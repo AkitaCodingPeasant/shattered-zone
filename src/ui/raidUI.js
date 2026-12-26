@@ -225,7 +225,7 @@ export class RaidUI {
       const reserve = p.ammoFor(w);
       const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
       if (w.kind === 'melee') setMarkup(el.wAmmo, '<span class="melee">近戰</span>');
-      else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">裝填中…</span>${ammoName}`);
+      else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}</span>${ammoName}`);
       else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
       else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
     } else {

@@ -121,6 +121,21 @@ export const WEAPON_VARIANTS = {
     name: '城防重銃', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 4,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 170, pellets: 1, spread: 0.012, range: 60, mag: 1, rpm: 60, reload: 4.2, bloom: 0.02, recoilV: 2.6, noise: 60, aimView: 44, aimPush: 10, move: 0.8, aimTime: 0.7, aimMove: 0.35, hipSpread: 5 },
   },
+  // 轉輪步槍：不用拉栓，六發連開；越打越散、射程短，打完一次裝六發要很久
+  revolverrifle: {
+    name: '轉輪步槍', base: 'rifle', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 54, pellets: 1, spread: 0.016, range: 40, mag: 6, rpm: 190, autoReload: true, reload: 4.2, bloom: 0.03, recoilV: 1.4, noise: 40, aimView: 40, aimPush: 8 },
+  },
+  // 管匣步槍（暫名）：8 發，一次填一發（每發 0.65 秒），隨時能停下來開槍
+  tuberifle: {
+    name: '管匣步槍', base: 'rifle', cat: 'weapon', value: 4200, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 58, pellets: 1, spread: 0.011, range: 48, mag: 8, rpm: 120, cycle: 0.55, autoReload: true, reload: 0.65, reloadEach: true, bloom: 0.015, recoilV: 1.2, noise: 40, aimView: 44, aimPush: 9 },
+  },
+  // 雙管步槍：上下兩管，很快補第二發，單發重
+  overunder: {
+    name: '雙管步槍', base: 'doublebarrel', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 92, pellets: 1, spread: 0.012, range: 50, mag: 2, rpm: 200, reload: 2.6, bloom: 0.02, recoilV: 1.7, noise: 42, aimView: 46, aimPush: 10 },
+  },
   // 短柄斧：短武器正面打用；背刺弱、距離短
   hatchet: {
     name: '短柄斧', base: 'dagger', cat: 'weapon', value: 900, stack: 1, rarity: 2,

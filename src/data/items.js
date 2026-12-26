@@ -40,6 +40,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *  melee（近戰）：combo 連段，每段 { damage, range, arc 扇形角度 或 width 直線寬度, pierce, windup 前搖, recover 收招, lunge 突進,
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）、bladeParry 是否能用右鍵刀返
+ * 裝填：reload 秒數；reloadEach 為 true 時一次裝一發，reload 是每一發的秒數，裝到一半可以停下來開槍
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
  *         recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
@@ -213,6 +214,7 @@ const SIZES = {
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   militiagun: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
+  revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
@@ -342,6 +344,7 @@ export const LOOT = {
     ['sawnoff', 4, 1, 1], ['twinpistol', 4, 1, 1], ['recurve', 4, 1, 1], ['twinhandxbow', 4, 1, 1],
     ['greatsword', 3, 1, 1], ['poleaxe', 3, 1, 1], ['boatgun', 3, 1, 1], ['warbow', 3, 1, 1],
     ['militiagun', 6, 1, 1], ['pitchfork', 6, 1, 1], ['fowler', 4, 1, 1], ['hatchet', 4, 1, 1],
+    ['revolverrifle', 3, 1, 1], ['tuberifle', 3, 1, 1], ['overunder', 3, 1, 1],
     ['volleygun', 3, 1, 1], ['rapier', 3, 1, 1], ['warhammer', 3, 1, 1], ['pepperbox', 3, 1, 1], ['assassinxbow', 3, 1, 1], ['wallgun', 1, 1, 1],
     ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
     ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
