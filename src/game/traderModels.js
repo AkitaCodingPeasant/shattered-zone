@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TRADERS } from '../data/traders.js';
 import { makeChibi } from './chibi.js';
 import { fabric, hood } from './elementTrio.js';
-import { brass, brightSilver, cord, cylinder, darkSilver, fuse, leather, leatherEdge, material, mesh, onBody, onRibbon, plate, ribbon, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
+import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 五位商人的模型與站姿（目前只有角色預覽使用）。商人不拿武器，手上是各自的隨身物。
@@ -21,16 +21,16 @@ const parchment = cloth(0xf3e6c3);
 const ink = cloth(0x3b3029);
 const greyHair = material(0x96959e, 0.86);
 const blackHair = material(0x242026, 0.86);
-const brownHair = material(0x4c2e21, 0.86);
 const bone = material(0xeadfc4, 0.7);
 const gold = material(0xd9a441, 0.42, 0.42);
 
+// tint：髮色表以外的頭髮顏色
 const LOOKS = {
   otto: { scale: [1.1, 0.99, 1.12], tunic: 0xe9dfc8, skin: 0, hair: 4, hairStyle: 'sidePart', color: '#a9d3a4', build: otto },
   margot: { scale: [0.98, 1.1, 0.97], tunic: 0x2b2528, skin: 0, hair: 4, hairStyle: 'shoulder', color: '#f0a0a0', build: margot },
-  merrick: { scale: [1.05, 1.03, 1.05], tunic: 0xf0dfc0, skin: 2, hair: 2, hairStyle: 'tousled', color: '#ffc27a', build: merrick },
+  merrick: { scale: [1.0, 1.09, 1.0], tunic: 0xe9dfc8, skin: 0, hair: 3, hairStyle: 'slickback', tint: material(0xac7a30, 0.7), eyes: material(0x1f4650, 0.4), color: '#ffc27a', build: merrick },
   sai: { scale: [0.94, 0.98, 0.95], tunic: 0x2c2838, skin: 1, hair: 2, hairStyle: 'hoodTousled', eyes: material(0x7a5ad0, 0.4), color: '#c9b6ff', build: sai },
-  urga: { scale: [1.17, 1.14, 1.14], tunic: 0x74502f, skin: 2, hair: 0, hairStyle: 'hoodTousled', color: '#e3c79a', build: urga },
+  urga: { scale: [1.06, 1.12, 1.06], tunic: 0x4d6242, skin: 0, hair: 4, hairStyle: 'parted', tint: material(0xf3f1ea, 0.82), eyes: material(0x285a30, 0.4), color: '#b9dc9a', build: urga },
 };
 /** 預覽用的名字與標籤顏色 */
 export const TRADER_MODELS = Object.fromEntries(TRADERS.map(({ id, name, person }) => [id, { name: `${person}・${name}`, color: LOOKS[id].color }]));
@@ -157,48 +157,84 @@ function margot() {
     held: { r: { writ: [writ, [0, 0.05, 0.02], [0.45, 0, -0.25]] } } };
 }
 
-// ---------- 梅瑞克：火藥商，橘背心、青色腰帶、護目鏡、背上的火藥桶 ----------
+// ---------- 梅瑞克：蒸氣龐克紳士火藥商，燕尾服、單片目鏡、懷錶、手杖、背上的黃銅壓力桶 ----------
+/** 齒輪：正面朝 +z */
+function gear(r, teeth, mat, depth = 0.014) {
+  const points = Array.from({ length: teeth * 4 }, (_, i) => {
+    const a = i / (teeth * 4) * TAU, k = i % 4 < 2 ? r : r * 0.78;
+    return [Math.sin(a) * k, Math.cos(a) * k];
+  });
+  return plate(points, depth, 0.003, mat, 0, 0, 0);
+}
+/** 壓力表：正面朝 +z */
+function gauge(r, face, needle) {
+  const disc = (radius, depth, mat, z) => mesh(new THREE.CylinderGeometry(radius, radius, depth, 20).rotateX(Math.PI / 2), mat, 0, 0, z);
+  return group(disc(r, 0.03, brass, 0), disc(r * 0.8, 0.032, face, 0.002), placed(slab(r * 0.13, r * 0.75, 0.004, 0.001, needle, 0, 0, 0), [r * 0.16, r * 0.14, 0.021], [0, 0, -0.85]),
+    ...[-1.2, -0.6, 0, 0.6, 1.2].map((a) => placed(slab(r * 0.08, r * 0.18, 0.003, 0.0005, ink, 0, 0, 0), [Math.sin(a) * r * 0.62, Math.cos(a) * r * 0.62, 0.019], [0, 0, -a])));
+}
 function merrick() {
-  const orange = cloth(0xc9782c), trim = cloth(0xf0c069), teal = cloth(0x2f7180), pants = cloth(0x2f4450), wood = material(0x8b5a33, 0.85), darkWood = material(0x6d4425, 0.88);
-  const iron = material(0x565d66, 0.5, 0.4), lens = material(0x7fd6da, 0.15, 0.1), lead = material(0x8d949e, 0.35, 0.5), red = cloth(0xb5321f);
-  const coat = [[0.89, 0.235], [0.8, 0.3], [0.62, 0.305], [0.46, 0.303], [0.33, 0.338], [0.22, 0.366]];
-  const body = group(trousers(pants), drape(coat, orange, { gap: 0.95, folds: 9, amp: 0.045 }), ...edging(coat, 0.95, 0.014, trim),
-    drape([[0.255, 0.361], [0.212, 0.373]], trim, { gap: 0.95, folds: 9, amp: 0.045 }),
-    ...sides.flatMap((s) => [sleeve(s, linen, 0.12), mesh(new THREE.SphereGeometry(0.132, 14, 6, 0, TAU, 0, 1.25), sheet(orange), s * 0.268, y(0.765), 0)]),
-    // 寬腰帶與垂下的兩條帶尾
-    belt(teal, 0.45, 0.318, 0.055), stud(0.044, teal, -0.17, y(0.45), 0.268));
-  for (const [x, len, roll] of [[-0.19, 0.2, 0.1], [-0.14, 0.15, -0.12]]) body.add(placed(slab(0.06, len, 0.012, 0.004, teal, 0, 0, 0), [x, y(0.42 - len / 2), 0.315], [-0.12, -0.4, roll]));
-  // 斜背帶掛著一排紙包火藥
-  body.add(ribbon(0.335, 0.66, 0.16, 0.03, leather),
-    ...onRibbon(0.339, 0.66, 0.16, [-0.72, -0.44, -0.16, 0.12, 0.4, 0.68], () => new THREE.CylinderGeometry(0.02, 0.02, 0.085, 8), parchment),
-    ...onRibbon(0.342, 0.66, 0.16, [-0.72, -0.44, -0.16, 0.12, 0.4, 0.68], () => new THREE.CylinderGeometry(0.022, 0.022, 0.022, 8), red));
-  // 火藥角
-  body.add(tapered([[0.33, y(0.42), 0.17], [0.37, y(0.33), 0.2], [0.355, y(0.24), 0.265], [0.29, y(0.215), 0.33]], 0.052, bone), mesh(new THREE.SphereGeometry(0.053, 12, 8), brass, 0.33, y(0.425), 0.168));
-  // 背上的火藥桶
-  const staves = mesh(new THREE.LatheGeometry([[0, -0.205], [0.142, -0.205], [0.168, -0.1], [0.176, 0], [0.168, 0.1], [0.142, 0.205], [0.142, 0.185], [0, 0.185]].map(([r, h]) => new THREE.Vector2(r, h)), 14), wood, 0, 0, 0);
-  staves.geometry = staves.geometry.toNonIndexed();
-  staves.geometry.computeVertexNormals();
-  staves.geometry.userData.shared = true;
-  const keg = group(staves);
-  for (const [h, r] of [[-0.165, 0.158], [-0.075, 0.176], [0.075, 0.176], [0.165, 0.158]]) keg.add(mesh(new THREE.CylinderGeometry(r, r, 0.028, 20), iron, 0, h, 0));
-  keg.add(cylinder(0.139, 0.012, darkWood, 0, 0.186, 0, 18), cylinder(0.036, 0.04, brass, 0, 0.205, 0, 12), cord([[0, 0.22, 0], [0.02, 0.27, -0.01], [0.075, 0.29, 0.01], [0.09, 0.25, 0.03]], 0.0095, linen));
-  // 桶身的火焰標記，朝後
-  keg.add(placed(plate([[0, -0.06], [0.042, -0.035], [0.046, 0.005], [0.022, 0.03], [0.012, 0.065], [-0.014, 0.03], [-0.03, 0.04], [-0.046, -0.01], [-0.034, -0.045]], 0.012, 0.003, red, 0, 0, 0), [0, 0, -0.178], [0, Math.PI, 0]));
-  body.add(placed(keg, [0, y(0.66), -0.45], [-0.08, 0, 0]));
-  for (const s of sides) body.add(cord([[s * 0.15, y(0.5), -0.36], [s * 0.2, y(0.82), -0.24], [s * 0.19, y(0.91), -0.05], [s * 0.2, y(0.84), 0.225], [s * 0.235, y(0.72), 0.285], [s * 0.27, y(0.58), 0.262]], 0.018, leather, 26));
-
-  const head = group(faceBand(0.313, 1.35, -0.075, -0.3, blackHair), tapered([[0, -0.23, 0.2], [0, -0.29, 0.235], [0, -0.345, 0.27]], 0.085, blackHair));
+  const coatCloth = cloth(0x5a3426), lapel = cloth(0x3a211b), vestCloth = cloth(0xb98a3c), teal = cloth(0x2c6b74), pants = cloth(0x4b4643), copper = material(0xb86a3c, 0.42, 0.45);
+  const lens = material(0x8fe0d8, 0.15, 0.1), red = cloth(0xb5321f), black = material(0x211a18, 0.6), gildedHair = LOOKS.merrick.tint;
+  // 燕尾服：前襟敞開收在腰上，後襬垂成兩片
+  const coat = [[0.9, 0.232], [0.81, 0.3], [0.64, 0.304], [0.5, 0.3], [0.41, 0.318]];
+  const tailShape = (s) => fabric([0, 0.25, 0.5, 0.75, 1], 14, (t, u) => {
+    const a = Math.PI - s * (0.03 + u * (1.35 - 0.62 * t)), r = 0.322 + 0.115 * t;
+    return [Math.sin(a) * r * 1.06, y(0.45 - 0.35 * t + 0.05 * t * u), Math.cos(a) * r * 0.95];
+  }, coatCloth);
+  const vest = [[0.316, 0.375], [0.301, 0.46], [0.297, 0.6], [0.289, 0.72]];
+  const body = group(trousers(pants), wrap(vest, 0, 1.35, vestCloth, 12), wrap([[0.29, 0.6], [0.278, 0.76], [0.23, 0.88]], 0, 0.62, linen, 6),
+    drape(coat, coatCloth, { gap: 0.85, amp: 0 }), ...edging(coat, 0.85, 0.011, brass), ...sides.map(tailShape),
+    // 高立領
+    wrap([[0.25, 0.86], [0.215, 0.95]], 0, TAU, linen, 24), wrap([[0.272, 0.85], [0.25, 0.965]], Math.PI, TAU - 1.5, lapel, 20));
   for (const s of sides) {
-    head.add(tapered([[0, -0.086, 0.306], [s * 0.06, -0.09, 0.304], [s * 0.13, -0.12, 0.276]], 0.026, blackHair),
-      placed(slab(0.085, 0.022, 0.022, 0.006, blackHair, 0, 0, 0), [s * 0.103, 0.082, 0.278], [-0.3, s * 0.35, s * -0.18]),
-      placed(group(cylinder(0.075, 0.07, brass, 0, 0, 0, 18), cylinder(0.058, 0.076, lens, 0, 0, 0, 18)), [s * 0.09, 0.19, 0.325], [Math.PI / 2 - 0.42, 0, -s * 0.24]));
+    // 翻領、肩章與黃銅扣
+    const flap = placed(plate([[0, 0.12], [0.075, 0.075], [0.052, 0.035], [0.082, 0.015], [0.012, -0.16], [-0.012, -0.15]].map(([x, h]) => [x * s, h]), 0.012, 0.005, lapel, 0, 0, 0), [s * 0.142, y(0.745), 0.288], [-0.14, s * 0.42, 0]);
+    body.add(flap, sleeve(s, coatCloth, 0.124), placed(slab(0.13, 0.018, 0.12, 0.008, brass, 0, 0, 0), [s * 0.275, y(0.862), 0], [0, 0, -s * 0.42]));
+    for (const h of [0.45, 0.54]) { const at = onBody(s * 0.62, 0.313, h); body.add(stud(0.017, brass, at.x, at.y, at.z)); }
+    for (const h of [0.44, 0.515, 0.59]) body.add(stud(0.012, brass, s * 0.04, y(h), 0.289));
+    // 領巾
+    body.add(plate([[0, -0.016], [s * 0.075, -0.05], [s * 0.085, 0.035], [0, 0.018]], 0.024, 0.008, teal, 0, y(0.845), 0.272));
   }
-  const band = mesh(new THREE.TorusGeometry(0.352, 0.019, 6, 40).rotateX(Math.PI / 2), leather, 0, 0.175, -0.02);
-  band.rotation.x = -0.05;
-  head.add(band, slab(0.05, 0.022, 0.03, 0.004, brass, 0, 0.19, 0.36), mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 18).rotateY(Math.PI / 2), gold, 0.318, -0.075, 0.03));
+  body.add(plate([[-0.03, 0.03], [0.03, 0.03], [0.05, -0.07], [0, -0.11], [-0.05, -0.07]], 0.016, 0.007, teal, 0, y(0.795), 0.29),
+    placed(gear(0.03, 8, gold), [0, y(0.835), 0.302]), stud(0.012, copper, 0, y(0.835), 0.312),
+    // 懷錶鏈
+    cord([[-0.035, y(0.515), 0.293], [-0.09, y(0.47), 0.297], [-0.155, y(0.5), 0.272]], 0.0075, gold),
+    // 皮帶與一排紙包火藥
+    belt(leather, 0.4, 0.33, 0.026), placed(gear(0.05, 10, brass), [0, y(0.4), 0.32]), stud(0.018, copper, 0, y(0.4), 0.332));
+  for (const a of [-0.95, -0.75, -0.55, 0.55, 0.75, 0.95]) {
+    const at = onBody(a, 0.352, 0.4);
+    body.add(cylinder(0.02, 0.085, parchment, at.x, at.y, at.z, 10), cylinder(0.022, 0.022, red, at.x, at.y + 0.02, at.z, 10));
+  }
+  // 背上的壓力桶：黃銅筒身、銅箍、壓力表、閥門與接到肩上的管線
+  const tank = group(cylinder(0.142, 0.3, brass, 0, 0, 0, 22));
+  for (const h of [-0.15, 0.15]) { const cap = mesh(new THREE.SphereGeometry(0.142, 22, 8), copper, 0, h, 0); cap.scale.y = 0.5; tank.add(cap); }
+  for (const h of [-0.145, 0, 0.145]) tank.add(cylinder(0.151, 0.024, copper, 0, h, 0, 22));
+  for (const h of [-0.145, 0.145]) for (let i = 0; i < 10; i++) tank.add(stud(0.009, gold, Math.sin(i / 10 * TAU) * 0.152, h, Math.cos(i / 10 * TAU) * 0.152));
+  tank.add(placed(gauge(0.06, parchment, red), [0, 0.072, -0.148], [0, Math.PI, 0]),
+    placed(plate([[0, -0.045], [0.032, -0.026], [0.034, 0.004], [0.016, 0.022], [0.009, 0.05], [-0.011, 0.022], [-0.023, 0.03], [-0.034, -0.008], [-0.026, -0.034]], 0.01, 0.003, red, 0, 0, 0), [0, -0.074, -0.148], [0, Math.PI, 0]),
+    cylinder(0.024, 0.07, brass, 0, 0.245, 0, 12), placed(mesh(new THREE.TorusGeometry(0.044, 0.009, 6, 20).rotateX(Math.PI / 2), red, 0, 0, 0), [0, 0.285, 0]), slab(0.084, 0.01, 0.01, 0.002, red, 0, 0.285, 0), slab(0.01, 0.01, 0.084, 0.002, red, 0, 0.285, 0));
+  // 兩側的小鋼瓶
+  for (const s of sides) tank.add(cylinder(0.048, 0.22, copper, s * 0.185, -0.03, 0.015, 14), stud(0.048, copper, s * 0.185, 0.08, 0.015), cylinder(0.053, 0.018, brass, s * 0.185, 0.02, 0.015, 14), cylinder(0.053, 0.018, brass, s * 0.185, -0.09, 0.015, 14),
+    cord([[s * 0.185, 0.12, 0.015], [s * 0.18, 0.2, 0.0], [s * 0.1, 0.215, 0], [s * 0.02, 0.235, 0]], 0.013, brass));
+  body.add(placed(tank, [0, y(0.66), -0.465]));
+  for (const s of sides) body.add(cord([[s * 0.17, y(0.5), -0.36], [s * 0.21, y(0.82), -0.25], [s * 0.2, y(0.905), -0.05], [s * 0.225, y(0.83), 0.2], [s * 0.262, y(0.7), 0.24], [s * 0.3, y(0.56), 0.18]], 0.017, leather, 28));
 
-  return { body, head, hand: cuff(linen, orange), boot: boot(leather, trim, 0.096),
-    held: { r: { ball: [stud(0.043, lead, 0, 0, 0), [0, 0.12, 0], [0, 0, 0]] } } };
+  // 上翹八字鬍、小山羊鬍；左眼戴黃銅單片目鏡
+  const head = group(tapered([[0, -0.2, 0.235], [0, -0.255, 0.25], [0, -0.32, 0.262]], 0.044, gildedHair), stud(0.03, material(0xe5b48e, 0.75), 0, -0.045, 0.306));
+  for (const s of sides) head.add(tapered([[s * 0.002, -0.092, 0.307], [s * 0.06, -0.108, 0.305], [s * 0.13, -0.1, 0.284], [s * 0.178, -0.055, 0.272], [s * 0.172, -0.02, 0.285]], 0.027, gildedHair),
+    placed(slab(0.085, 0.02, 0.022, 0.006, gildedHair, 0, 0, 0), [s * 0.103, 0.093, 0.27], [-0.3, s * 0.35, s * (s < 0 ? 0.02 : -0.2)]));
+  const eyepiece = group(mesh(new THREE.TorusGeometry(0.063, 0.014, 8, 26), brass, 0, 0, 0), mesh(new THREE.TorusGeometry(0.047, 0.006, 6, 24), copper, 0, 0, 0.012), placed(gear(0.026, 8, copper), [0.062, 0.05, 0.004]),
+    ...[0.6, 2.7, 4.2].map((a) => stud(0.009, gold, Math.sin(a) * 0.063, Math.cos(a) * 0.063, 0.014)));
+  head.add(placed(eyepiece, [0.1, 0.01, 0.307], [0, 0.3, 0]),
+    cord([[0.162, 0.0, 0.295], [0.235, -0.06, 0.225], [0.255, -0.2, 0.19], [0.215, -0.33, 0.21]], 0.0055, gold), cord([[0.155, 0.03, 0.295], [0.25, 0.06, 0.2], [0.318, 0.05, 0.03]], 0.009, leather));
+
+  const cane = group(cylinder(0.0165, 0.56, black, 0, -0.3, 0, 12), cylinder(0.021, 0.035, brass, 0, -0.565, 0, 12), cylinder(0.026, 0.05, brass, 0, 0.015, 0, 12), stud(0.052, brass, 0, 0.085, 0), cylinder(0.053, 0.014, copper, 0, 0.085, 0, 16), placed(gear(0.03, 8, gold), [0, 0.085, 0.05]));
+  const watch = group(mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.022, 24), gold, 0, 0, 0), mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.024, 24), parchment, 0, 0.001, 0),
+    slab(0.007, 0.003, 0.038, 0.001, ink, 0, 0.0145, -0.016), slab(0.03, 0.003, 0.007, 0.001, ink, 0.013, 0.0145, 0), cylinder(0.011, 0.02, gold, 0, 0, -0.07, 8),
+    // 掀開的錶蓋與透鏡色內襯
+    placed(group(mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.01, 24), gold, 0, 0, 0), mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 24), lens, 0, 0, 0)), [0, 0.052, 0.078], [-1.15, 0, 0]));
+  return { body, head, hand: group(gloved(linen), cuff(coatCloth, brass)), boot: boot(black, copper, 0.094),
+    held: { r: { cane: [cane, [0, 0, 0], [0, 0, 0]] }, l: { watch: [watch, [0, 0.105, 0.01], [-0.12, 0, 0]] } } };
 }
 
 // ---------- 賽伊：黑市符文商，紫兜帽斗篷、面巾、斗篷內側掛滿銀片 ----------
@@ -249,86 +285,106 @@ function sai() {
     held: { l: { fan: [fan, [0, 0.02, 0.03], [-0.25, 0.1, 0]] }, r: { chip: [runeChip(3, 1.35), [0, 0.2, 0], [0, 0, 0]] } } };
 }
 
-// ---------- 烏爾加：格森斯獵團首領，狼皮披肩、髮辮、獸牙項鍊、背上的皮捲與鹿角 ----------
+// ---------- 烏爾加：格森斯獵團首領、德魯伊，鹿角葉冠、白長髮、葉片披肩、長木杖、肩上的貓頭鷹 ----------
+const spiritGlow = material(0xb6ff9a, 0.3);
+spiritGlow.emissive.setHex(0x3fae3a);
+spiritGlow.emissiveIntensity = 0.8;
+/** 葉片：從葉柄往 +y 長 */
+const leaf = (mat, len, w) => plate([[0, 0], [w * 0.42, len * 0.28], [w * 0.5, len * 0.5], [w * 0.28, len * 0.8], [0, len], [-w * 0.28, len * 0.8], [-w * 0.5, len * 0.5], [-w * 0.42, len * 0.28]], 0.007, 0.003, mat, 0, 0, 0);
+function owl() {
+  const feather = cloth(0xe9e2d2), wing = cloth(0xa08a6c), eye = material(0xf0b429, 0.35), pupil = material(0x17130f, 0.4);
+  const torso = stud(0.075, feather, 0, 0, 0), skull = stud(0.063, feather, 0, 0.098, 0.006);
+  torso.geometry = new THREE.SphereGeometry(0.075, 14, 10);
+  skull.geometry = new THREE.SphereGeometry(0.063, 14, 10);
+  torso.scale.set(0.95, 1.18, 0.95);
+  const g = group(torso, skull, placed(mesh(new THREE.ConeGeometry(0.011, 0.03, 6), eye, 0, 0, 0), [0, 0.086, 0.07], [2.6, 0, 0]), placed(slab(0.06, 0.09, 0.012, 0.004, wing, 0, 0, 0), [0, -0.075, -0.075], [0.55, 0, 0]));
+  for (const s of sides) {
+    const side = stud(0.062, wing, s * 0.052, -0.006, -0.01);
+    side.scale.set(0.5, 1.2, 0.95);
+    g.add(side, mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.012, 14).rotateX(Math.PI / 2), eye, s * 0.025, 0.108, 0.06), stud(0.0115, pupil, s * 0.025, 0.108, 0.068),
+      placed(mesh(new THREE.ConeGeometry(0.017, 0.05, 5), wing, 0, 0, 0), [s * 0.04, 0.16, 0], [0, 0, -s * 0.35]));
+  }
+  return g;
+}
 function urga() {
-  const fur = cloth(0x94816a), darkFur = cloth(0x62513f), paleFur = cloth(0xcfbb98), hide = cloth(0x74502f), darkHide = cloth(0x4d3320), moss = cloth(0x50704a), clay = cloth(0xb5482c), nose = material(0x1d1a1a, 0.5);
-  const skirt = [[0.5, 0.292], [0.42, 0.306], [0.32, 0.345], [0.2, 0.383]];
-  const body = group(trousers(darkHide), drape(skirt, hide, { folds: 11, amp: 0.05 }),
-    // 織紋腰巾：前後各一片
-    ...[0, Math.PI].flatMap((a) => [wrap([[0.402, 0.13], [0.372, 0.27], [0.322, 0.44]], a, 0.72, moss, 6),
-      wrap([[0.401, 0.165], [0.394, 0.195]], a, 0.72, paleFur, 6), wrap([[0.388, 0.225], [0.382, 0.25]], a, 0.72, clay, 6)]),
-    belt(darkHide, 0.46, 0.32, 0.045), ...[-0.05, 0.05].map((h) => belt(leatherEdge, 0.46 + h, 0.32, 0.006)));
-  for (const a of [-0.24, -0.08, 0.08, 0.24]) body.add(placed(plate([[-0.026, 0.024], [0.026, 0.024], [0, -0.034]], 0.01, 0.003, bone, 0, 0, 0), [Math.sin(a) * 0.35, y(0.46), Math.cos(a) * 0.31], [0, a, 0]));
-  // 皮衣下襬的流蘇
-  for (let i = 0; i < 26; i++) { const at = onBody(i / 26 * TAU, 0.385, 0.185); body.add(placed(slab(0.018, 0.075, 0.008, 0.002, leatherEdge, 0, 0, 0), at.toArray(), [0, i / 26 * TAU, 0])); }
-  // 一圈圈毛束疊成的披肩
-  for (const [r, h, n, len, mat, tilt] of [[0.385, 0.735, 22, 0.17, darkFur, 0.35], [0.335, 0.815, 20, 0.16, fur, 0.62], [0.262, 0.885, 16, 0.14, paleFur, 0.95]]) {
+  const robe = cloth(0x4d6242), robeDark = cloth(0x34452f), bark = material(0x6b4d33, 0.92), darkBark = material(0x4a3423, 0.92), cream = cloth(0xd9cfb2), fur = cloth(0xcfc6b4), mushroom = cloth(0xb8452f);
+  const leaves = [cloth(0x5f8a3f), cloth(0x7fa24a), cloth(0x43692f)], whiteHair = LOOKS.urga.tint;
+  const skirt = [[0.9, 0.225], [0.8, 0.29], [0.62, 0.298], [0.47, 0.294], [0.33, 0.338], [0.2, 0.385], [0.1, 0.415]];
+  const body = group(trousers(darkBark), drape(skirt, robe, { folds: 10, amp: 0.055 }), drape([[0.155, 0.401], [0.1, 0.42]], cream, { folds: 10, amp: 0.055 }),
+    // 前襟：亞麻底、綠色藤蔓紋
+    wrap([[0.424, 0.13], [0.39, 0.25], [0.335, 0.4], [0.304, 0.47]], 0, 0.62, cream, 6),
+    cord([[0.05, y(0.42), 0.32], [-0.05, y(0.35), 0.35], [0.05, y(0.28), 0.377], [-0.05, y(0.21), 0.4], [0.02, y(0.15), 0.415]], 0.009, robeDark, 30),
+    // 編繩腰帶
+    ...[-0.022, 0, 0.022].map((h, i) => belt(i === 1 ? cream : bark, 0.465 + h, 0.318 + (i === 1 ? 0.008 : 0), 0.011)),
+    cord([[0.07, y(0.46), 0.315], [0.085, y(0.38), 0.345], [0.075, y(0.29), 0.375]], 0.011, bark), cord([[0.085, y(0.46), 0.315], [0.125, y(0.4), 0.34], [0.13, y(0.33), 0.36]], 0.011, bark), stud(0.03, bark, 0.075, y(0.465), 0.32));
+  for (const [x, h, z] of [[-0.055, 0.35, 0.36], [0.055, 0.28, 0.388], [-0.055, 0.21, 0.41]]) body.add(placed(leaf(leaves[0], 0.05, 0.032), [x, y(h), z], [0.1, 0, x < 0 ? 0.9 : -0.9]));
+  // 葉片披肩：三層，內圈襯著淺色毛領
+  for (const [r, h, n, len, tilt] of [[0.365, 0.79, 20, 0.21, 0.3], [0.325, 0.855, 18, 0.19, 0.55], [0.265, 0.905, 15, 0.16, 0.85]]) {
     for (let i = 0; i < n; i++) {
-      const a = (i + (n % 4 ? 0.5 : 0)) / n * TAU, at = onBody(a, r, h);
-      const tuft = mesh(new THREE.ConeGeometry(0.058, len * (1 + 0.14 * Math.sin(i * 2.4)), 6), mat, 0, 0, 0);
-      tuft.scale.z = 0.6;
-      tuft.rotation.set(Math.PI - tilt, 0, 0);
-      body.add(placed(group(tuft), at.toArray(), [0, a, 0]));
+      const a = (i + (n % 4 ? 0.5 : 0)) / n * TAU;
+      body.add(placed(group(placed(leaf(leaves[(i * 2 + n) % 3], len * (1 + 0.1 * Math.sin(i * 2.4)), 0.115), [0, 0, 0], [Math.PI - tilt, 0, 0.1 * Math.sin(i * 3.1)])), onBody(a, r, h).toArray(), [0, a, 0]));
     }
   }
-  body.add(wrap([[0.36, 0.76], [0.31, 0.86], [0.2, 0.95]], 0, TAU, darkFur, 26));
-  // 獸牙項鍊
-  body.add(cord([-1, -0.5, 0, 0.5, 1].map((a) => [Math.sin(a) * 0.29, y(0.86 - 0.145 * Math.cos(a) ** 2), 0.12 + Math.cos(a) * 0.275]), 0.01, darkHide, 24));
-  for (const a of [-0.62, -0.31, 0, 0.31, 0.62]) {
-    const tooth = mesh(new THREE.ConeGeometry(0.021, a ? 0.075 : 0.105, 7), bone, 0, 0, 0);
-    body.add(placed(tooth, [Math.sin(a) * 0.29, y(0.82 - 0.145 * Math.cos(a) ** 2), 0.13 + Math.cos(a) * 0.275], [Math.PI, 0, -a * 0.3]));
+  body.add(wrap([[0.35, 0.74], [0.3, 0.86], [0.2, 0.96]], 0, TAU, robeDark, 26));
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, at = onBody(a, 0.235, 0.915); body.add(stud(0.052, fur, at.x, at.y, at.z)); }
+  // 項鍊：木珠與發光的種子
+  body.add(cord([-1, -0.5, 0, 0.5, 1].map((a) => [Math.sin(a) * 0.27, y(0.85 - 0.16 * Math.cos(a) ** 2), 0.15 + Math.cos(a) * 0.275]), 0.0095, bark, 24));
+  const seed = mesh(new THREE.OctahedronGeometry(0.034), spiritGlow, 0, y(0.655), 0.435);
+  seed.scale.set(0.8, 1.35, 0.7);
+  body.add(seed, ...sides.map((s) => stud(0.019, bone, s * 0.06, y(0.692), 0.428)));
+  // 右腰的藥草袋、左腰的葫蘆
+  body.add(placed(group(slab(0.13, 0.12, 0.07, 0.012, leatherEdge, 0, 0, 0), slab(0.14, 0.05, 0.08, 0.01, leather, 0, 0.045, 0), stud(0.013, bone, 0, 0.03, 0.055),
+    ...[-0.035, 0, 0.035].map((x, i) => placed(leaf(leaves[i], 0.09, 0.045), [x, 0.05, 0.005], [0, 0, -x * 9]))), [0.33, y(0.39), 0.15], [0, 1.15, 0]),
+  stud(0.056, material(0xb98545, 0.7), -0.35, y(0.355), 0.14), stud(0.036, material(0xb98545, 0.7), -0.342, y(0.425), 0.135), cylinder(0.014, 0.03, bark, -0.34, y(0.465), 0.134, 8));
+  // 右肩長著苔蘚與蘑菇，左肩停著貓頭鷹
+  for (const [x, h, z, r] of [[0.335, 0.865, 0.03, 0.062], [0.39, 0.825, -0.04, 0.05], [0.375, 0.83, 0.095, 0.045]]) body.add(stud(r, leaves[2], x, y(h), z));
+  for (const [x, h, z, k] of [[0.345, 0.93, 0.03, 1], [0.405, 0.875, -0.035, 0.75], [0.395, 0.87, 0.09, 0.6]]) {
+    const cap = mesh(new THREE.SphereGeometry(0.046 * k, 14, 6, 0, TAU, 0, Math.PI / 2), mushroom, 0, 0.022 * k, 0);
+    body.add(placed(group(cap, cylinder(0.046 * k, 0.004, cream, 0, 0.021 * k, 0, 14), cylinder(0.015 * k, 0.06 * k, cream, 0, -0.008 * k, 0, 8), stud(0.01 * k, cream, 0.018 * k, 0.06 * k, 0.018 * k), stud(0.008 * k, cream, -0.024 * k, 0.055 * k, 0.01 * k)), [x, y(h), z], [0.1, 0, -0.3]));
   }
-  // 號角
-  body.add(tapered([[-0.3, y(0.32), 0.27], [-0.375, y(0.3), 0.19], [-0.41, y(0.36), 0.08], [-0.39, y(0.45), 0.0]], 0.055, bone),
-    placed(mesh(new THREE.TorusGeometry(0.052, 0.012, 6, 16), brass, 0, 0, 0), [-0.302, y(0.32), 0.268], [0, 0.75, 0]));
-  // 背後的皮捲與鹿角
-  for (const [h, r, mat, end, len] of [[0.5, 0.098, hide, paleFur, 0.6], [0.67, 0.088, moss, clay, 0.52]]) {
-    body.add(placed(group(cylinder(r, len, mat, 0, 0, 0, 14), cylinder(r * 0.8, len + 0.012, end, 0, 0, 0, 14), cylinder(r * 0.42, len + 0.024, mat, 0, 0, 0, 12),
-      ...sides.map((s) => cylinder(r + 0.009, 0.03, darkHide, 0, s * len * 0.27, 0, 14))), [0, y(h), -0.46], [0, 0, Math.PI / 2]));
-  }
-  for (const s of sides) {
-    const p = (x, h, z) => [s * x, y(h), z];
-    body.add(tapered([p(0.13, 0.7, -0.5), p(0.27, 0.9, -0.53), p(0.42, 1.06, -0.52), p(0.45, 1.3, -0.46)], 0.034, bone, 18),
-      tapered([p(0.27, 0.9, -0.53), p(0.29, 1.03, -0.5), p(0.27, 1.13, -0.47)], 0.023, bone), tapered([p(0.41, 1.05, -0.52), p(0.53, 1.11, -0.5), p(0.58, 1.21, -0.47)], 0.022, bone));
-  }
+  body.add(placed(owl(), [-0.41, y(0.925), 0.01], [0, -0.12, 0.05]));
+  // 背後：樹皮筒裝著藥草捲
+  body.add(placed(group(cylinder(0.075, 0.42, bark, 0, 0, 0, 12), cylinder(0.082, 0.028, darkBark, 0, 0.17, 0, 12), cylinder(0.082, 0.028, darkBark, 0, -0.17, 0, 12),
+    ...[-0.03, 0.03].map((x) => cylinder(0.024, 0.12, parchment, x, 0.24, 0, 10)), placed(leaf(leaves[1], 0.16, 0.07), [0, 0.2, 0.03], [0.2, 0, 0.3]), placed(leaf(leaves[0], 0.15, 0.07), [0, 0.2, -0.03], [-0.25, 0, -0.35])), [0, y(0.53), -0.46], [0, 0, 0.75]));
 
-  // 狼頭皮帽：狼吻壓在額頭上方
-  const fluff = new THREE.Group();
-  const pelt = mesh(new THREE.SphereGeometry(0.368, 26, 14, 0, TAU, 0, Math.PI * 0.6), sheet(fur), 0, 0.035, -0.035);
-  pelt.rotation.x = -0.62;
-  const muzzle = group(plate([[-0.1, -0.05], [0.1, -0.05], [0.082, 0.04], [0.042, 0.075], [-0.042, 0.075], [-0.082, 0.04]], 0.2, 0.014, fur, 0, 0, 0),
-    slab(0.062, 0.03, 0.2, 0.01, darkFur, 0, 0.076, 0), stud(0.034, nose, 0, 0.05, 0.12));
-  for (const s of sides) muzzle.add(placed(mesh(new THREE.ConeGeometry(0.016, 0.06, 6), bone, 0, 0, 0), [s * 0.07, -0.08, 0.085], [Math.PI, 0, 0]), placed(mesh(new THREE.ConeGeometry(0.012, 0.042, 6), bone, 0, 0, 0), [s * 0.085, -0.075, 0.03], [Math.PI, 0, 0]));
-  // 狼皮後腦與背脊的毛束
-  for (const [polar, n, mat] of [[0.75, 7, darkFur], [1.15, 9, fur], [1.55, 10, darkFur], [1.95, 10, fur]]) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI + (i / (n - 1) - 0.5) * 2, r = 0.375;
-      const tuft = placed(mesh(new THREE.ConeGeometry(0.062, 0.17, 5), mat, 0, 0, 0), [0, 0, 0], [Math.PI - 0.28 - Math.max(0, 1.2 - polar) * 0.9, 0, 0]);
-      tuft.scale.z = 0.45;
-      fluff.add(placed(group(tuft), [Math.sin(a) * Math.sin(polar) * r, 0.035 + Math.cos(polar) * r, -0.035 + Math.cos(a) * Math.sin(polar) * r], [0, a, 0]));
-    }
+  // 枝條頭環、葉冠與鹿角
+  const circlet = new THREE.Group();
+  for (const [phase, mat] of [[0, bark], [Math.PI, darkBark]]) circlet.add(cord(Array.from({ length: 41 }, (_, i) => { const a = i / 40 * TAU, r = 0.35 + 0.012 * Math.cos(a * 9 + phase); return [Math.sin(a) * r, 0.013 * Math.sin(a * 9 + phase), Math.cos(a) * r]; }), 0.014, mat, 100));
+  for (let i = 0; i < 18; i++) {
+    const a = (i + 0.5) / 18 * TAU;
+    circlet.add(placed(group(placed(leaf(leaves[i % 3], 0.105, 0.058), [0, 0, 0], [0.35, 0, i % 2 ? 0.55 : -0.55])), [Math.sin(a) * 0.355, 0.005, Math.cos(a) * 0.355], [0, a, 0]));
   }
-  const head = group(pelt, fluff, placed(muzzle, [0, 0.265, 0.305], [0.2, 0, 0]));
+  circlet.add(placed(mesh(new THREE.OctahedronGeometry(0.03), spiritGlow, 0, 0, 0), [0, 0.01, 0.375]));
   for (const s of sides) {
-    head.add(placed(slab(0.06, 0.014, 0.012, 0.004, nose, 0, 0, 0), [s * 0.115, 0.327, 0.23], [-0.7, s * 0.3, s * 0.3]),
-      placed(group(mesh(new THREE.ConeGeometry(0.082, 0.18, 4), fur, 0, 0, 0), mesh(new THREE.ConeGeometry(0.05, 0.13, 4), darkFur, 0, -0.012, 0.027)), [s * 0.2, 0.415, 0.0], [-0.1, 0, -s * 0.32]));
-    // 頰邊毛束
-    for (const [a, h] of [[1.15, 0.03], [1.3, -0.08], [1.55, -0.16]]) head.add(placed(mesh(new THREE.ConeGeometry(0.05, 0.16, 6), a > 1.2 ? darkFur : fur, 0, 0, 0), [s * Math.sin(a) * 0.345, h, Math.cos(a) * 0.345], [Math.PI, 0, s * 0.2]));
-    // 髮辮：一節節變細，尾端骨環
+    const p = (x, h, z) => [s * x, h, z];
+    circlet.add(tapered([p(0.2, 0.06, 0.03), p(0.3, 0.2, 0.0), p(0.42, 0.31, -0.02), p(0.42, 0.52, 0.02)], 0.032, bone, 18), tapered([p(0.27, 0.16, 0.01), p(0.25, 0.27, 0.06), p(0.27, 0.36, 0.1)], 0.022, bone), tapered([p(0.405, 0.3, -0.02), p(0.51, 0.34, 0), p(0.56, 0.44, 0.03)], 0.021, bone));
+  }
+  const head = group(placed(circlet, [0, 0.145, -0.01], [-0.12, 0, 0]));
+  const paint = cloth(0x3f7d46);
+  for (const s of sides) {
+    // 兩側細髮辮，綁著木環與葉片
     for (let i = 0; i < 7; i++) {
-      const k = i / 6, bead = mesh(new THREE.SphereGeometry(0.05 - 0.013 * k, 10, 8), brownHair, s * (0.245 - 0.035 * k + (i % 2 ? 0.008 : -0.008)), -0.1 - 0.4 * k, 0.215 + 0.13 * Math.sin(k * 1.9));
-      bead.scale.set(1, 0.95, 0.85);
+      const k = i / 6, bead = mesh(new THREE.SphereGeometry(0.037 - 0.008 * k, 10, 8), whiteHair, s * (0.262 - 0.05 * k + (i % 2 ? 0.006 : -0.006)), -0.13 - 0.33 * k, 0.24 + 0.12 * Math.sin(k * 1.9));
       head.add(bead);
     }
-    head.add(mesh(new THREE.CylinderGeometry(0.045, 0.041, 0.042, 12), bone, s * 0.21, -0.525, 0.338), tapered([[s * 0.21, -0.53, 0.338], [s * 0.208, -0.57, 0.34], [s * 0.2, -0.62, 0.338]], 0.034, brownHair),
-      // 戰紋
-      ...[-0.055, -0.095].map((h, i) => { const a = s * 0.55, r = Math.sqrt(0.302 ** 2 - h * h); return placed(slab(0.085 - i * 0.02, 0.017, 0.006, 0.002, clay, 0, 0, 0), [Math.sin(a) * r, h, Math.cos(a) * r], [0.25, a, s * 0.12]); }),
-      placed(slab(0.085, 0.022, 0.022, 0.006, brownHair, 0, 0, 0), [s * 0.103, 0.08, 0.278], [-0.3, s * 0.35, s * 0.2]));
+    head.add(mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.036, 12), bark, s * 0.21, -0.485, 0.353), tapered([[s * 0.21, -0.49, 0.353], [s * 0.208, -0.53, 0.356], [s * 0.2, -0.57, 0.354]], 0.028, whiteHair),
+      placed(leaf(leaves[1], 0.075, 0.042), [s * 0.215, -0.48, 0.385], [2.7, 0, s * 0.4]),
+      // 臉頰的綠色圖騰
+      ...[[0.62, -0.05, 0.075], [0.6, -0.09, 0.05]].map(([a, h, w]) => { const r = Math.sqrt(0.302 ** 2 - h * h); return placed(slab(w, 0.014, 0.006, 0.002, paint, 0, 0, 0), [s * Math.sin(a) * r, h, Math.cos(a) * r], [0.25, s * a, s * 0.2]); }),
+      placed(slab(0.082, 0.018, 0.02, 0.006, whiteHair, 0, 0, 0), [s * 0.103, 0.084, 0.28], [-0.3, s * 0.35, s * 0.08]));
   }
-  const wrist = group(mesh(new THREE.CylinderGeometry(0.086, 0.106, 0.12, 12).rotateX(Math.PI / 2), darkHide, 0, 0, -0.11), ...[-0.075, -0.115, -0.155].map((z) => mesh(new THREE.TorusGeometry(0.093 - (z + 0.075) * 0.18, 0.009, 6, 16), leatherEdge, 0, 0, z)));
-  const furBoot = group(cylinder(0.095, 0.17, darkHide, 0, 0.1, -0.02, 12));
-  for (let i = 0; i < 10; i++) furBoot.add(placed(mesh(new THREE.ConeGeometry(0.036, 0.09, 5), i % 2 ? fur : paleFur, 0, 0, 0), [Math.sin(i / 10 * TAU) * 0.1, 0.16, -0.02 + Math.cos(i / 10 * TAU) * 0.1], [Math.PI, 0, 0]));
-  return { body, head, hand: wrist, boot: furBoot, held: {} };
+
+  // 長木杖：彎曲杖身，頂端捲起、托著發光的晶石
+  const staff = group(cord([[0, -0.6, 0], [0.012, -0.3, 0.006], [-0.008, 0, 0], [0.014, 0.35, -0.006], [0, 0.62, 0]], 0.024, bark, 40),
+    cord([[0, 0.6, 0], [-0.05, 0.7, 0], [-0.075, 0.81, 0], [-0.01, 0.91, 0], [0.075, 0.86, 0], [0.08, 0.77, 0], [0.035, 0.735, 0]], 0.02, bark, 40), tapered([[0, 0.6, 0], [0.06, 0.67, 0.02], [0.13, 0.69, 0.03]], 0.017, darkBark),
+    cord(Array.from({ length: 25 }, (_, i) => [Math.cos(i * 0.7) * 0.029, 0.14 + i * 0.019, Math.sin(i * 0.7) * 0.029]), 0.0065, leaves[2], 60));
+  const stone = mesh(new THREE.OctahedronGeometry(0.044), spiritGlow, 0.005, 0.815, 0);
+  stone.scale.y = 1.4;
+  staff.add(stone);
+  for (const [h, a, i] of [[0.25, 0.8, 0], [0.4, 3.6, 1], [0.54, 5.4, 0], [0.62, 2, 1], [0.7, 4.4, 2]]) staff.add(placed(group(placed(leaf(leaves[i], 0.09, 0.05), [0, 0, 0], [0.8, 0, 0])), [Math.sin(a) * 0.025, h, Math.cos(a) * 0.025], [0, a, 0]));
+
+  const wrist = group(mesh(new THREE.CylinderGeometry(0.084, 0.108, 0.11, 12).rotateX(Math.PI / 2), robe, 0, 0, -0.105), mesh(new THREE.TorusGeometry(0.106, 0.012, 6, 18), cream, 0, 0, -0.158), mesh(new THREE.TorusGeometry(0.084, 0.01, 6, 16), bark, 0, 0, -0.055));
+  return { body, head, hand: wrist, boot: boot(leather, fur), held: { r: { staff: [staff, [0, 0, 0], [0, 0, 0]] } } };
 }
 
 // ---------- 組裝 ----------
@@ -347,6 +403,15 @@ function template(id) {
     templates.set(id, { body: fuse(body), head: fuse(head), hand: fuse(hand), boot: fuse(shaft), items });
   }
   return templates.get(id);
+}
+
+/** defaultColor：用角色自己的髮色；否則用預覽選的髮色 */
+export function styleTraderHair(model, defaultColor) {
+  const { hairMesh, trader } = model.userData, { tint } = LOOKS[trader.id];
+  if (!tint) return;
+  tint.userData.shared = true;
+  hairMesh.userData.baseMat ??= hairMesh.material;
+  hairMesh.material = defaultColor ? tint : hairMesh.userData.baseMat;
 }
 
 export function makeTraderModel(id) {
@@ -372,12 +437,13 @@ export function makeTraderModel(id) {
       u.hands[side].add(copy);
     }
   }
+  styleTraderHair(model, true);
   setLedger(u.trader.items, false);
   return model;
 }
 
 // ---------- 站姿 ----------
-const BALL_REST = 0.12; // 鉛丸停在手上的高度
+const CANE_HOLD = 0.585, STAFF_HOLD = 0.62; // 手的高度，讓手杖與木杖的尾端碰到地面
 /** 每 period 秒做一次的小動作：從 start 開始、維持 hold 秒，回傳 0～1 */
 function beat(t, period, start, hold, ease = 0.35) {
   const p = t % period;
@@ -409,14 +475,12 @@ const GESTURES = {
     setHand(hands.r, 0.27, 0.68 + 0.03 * tap, 0.27, 0.2 * tap, 0, 0);
     head.rotation.set(-0.03, 0.42 * (beat(t, 7, 0.6, 1.3, 0.5) - beat(t, 7, 4, 1.3, 0.5)), 0);
   },
-  // 把鉛丸拋著玩
-  merrick(t, { hands, head, items }) {
-    const p = (t % 1.25) / 1.25, air = Math.min(1, p / 0.62), up = 4 * air * (1 - air);
-    const dip = p < 0.62 ? 0 : Math.sin((p - 0.62) / 0.38 * Math.PI);
-    setHand(hands.r, 0.33, 0.72 - 0.045 * dip, 0.29);
-    setHand(hands.l, -0.345, 0.53, 0.13, 0, 0.5, 0);
-    items.ball.position.y = BALL_REST + 0.34 * up;
-    head.rotation.set(-0.12 * up, 0.28, 0);
+  // 拄著手杖，不時舉起懷錶看時間
+  merrick(t, { hands, head }) {
+    const check = beat(t, 6, 1.2, 2.2, 0.5);
+    setHand(hands.r, 0.4, CANE_HOLD, 0.17);
+    setHand(hands.l, -0.27 + 0.1 * check, 0.6 + 0.2 * check, 0.27 + 0.1 * check, 0, 0.25 * check, 0);
+    head.rotation.set(0.2 * check - 0.02, -0.3 * check, 0);
   },
   // 銀片浮在掌上轉動，不時左右張望
   sai(t, { hands, head, inner, items }) {
@@ -427,12 +491,12 @@ const GESTURES = {
     inner.rotation.x += 0.05;
     head.rotation.set(0.05, 0.5 * (beat(t, 5.5, 1, 0.8, 0.22) - beat(t, 5.5, 2.5, 0.9, 0.22)), 0);
   },
-  // 雙手抱胸，呼吸沉穩
+  // 拄著木杖，轉頭看肩上的貓頭鷹並伸手逗牠
   urga(t, { hands, head }) {
-    const breath = 0.01 * Math.sin(t * 1.6);
-    setHand(hands.l, 0.16, 0.59 + breath, 0.37, 0, 1.25, 0);
-    setHand(hands.r, -0.15, 0.71 + breath, 0.4, 0, -1.25, 0);
-    head.rotation.set(-0.05, 0.28 * Math.sin(t * 0.55), 0);
+    const pet = beat(t, 7, 2.2, 2.2, 0.5);
+    setHand(hands.r, 0.41, STAFF_HOLD, 0.2);
+    setHand(hands.l, -0.33 - 0.09 * pet, 0.58 + 0.27 * pet + 0.012 * pet * Math.sin(t * 9), 0.13 + 0.09 * pet, -0.3 * pet, 0, 0);
+    head.rotation.set(-0.03 + 0.012 * Math.sin(t * 1.6), -0.45 * pet + 0.12 * Math.sin(t * 0.5) * (1 - pet), 0);
   },
 };
 
@@ -440,12 +504,18 @@ const GESTURES = {
 export function poseTrader(model, st) {
   const { trader: { id, items }, hands, head, inner, gait } = model.userData;
   setLedger(items, !st.moving);
-  if (items.ball) items.ball.position.y = BALL_REST;
+  // 跑步時把長杖橫提在身側
+  for (const pole of [items.cane, items.staff]) if (pole) pole.rotation.x = st.running && st.moving ? 1.3 : 0;
   if (!st.moving) GESTURES[id](st.time, { hands, head, inner, items });
   else if (!st.running) {
     const swing = Math.cos(gait.phase);
     if (id === 'otto') setHand(hands.l, -0.35, 0.62 + 0.012 * swing, 0.13, 0, 0.15, 0); // 簿子夾在身側
     if (id === 'margot') setHand(hands.l, -0.23, 0.52, -0.33, 0, 0.6, 0);
+    if (id === 'merrick' || id === 'urga') {
+      // 杖尖隨步伐往前點地，抬起時離地
+      const h = id === 'urga' ? STAFF_HOLD : CANE_HOLD;
+      setHand(hands.r, 0.41, h + 0.03 + 0.03 * Math.sin(gait.phase), 0.17 - 0.1 * swing, 0.12 * swing);
+    }
     if (id === 'sai') setHand(hands.l, -0.23, 0.64 + 0.01 * swing, 0.28, 0, 0.2, 0);
   }
 }

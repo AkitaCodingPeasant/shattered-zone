@@ -18,7 +18,7 @@ import { ELEMENT_TRIO } from '../data/bossSpawns.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
-import { TRADER_MODELS, makeTraderModel, poseTrader } from '../game/traderModels.js';
+import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
 
@@ -200,11 +200,12 @@ function makeActor({ faction, armor, boss, trader, weaponId, hairStyle, pack = n
 }
 
 function updateHairPreview() {
-  for (const { mesh, old, boss, defaultHair: [style, color] } of actors) {
+  for (const { mesh, old, boss, trader, defaultHair: [style, color] } of actors) {
     if (old || mesh.userData.merge) continue; // 換髮型會拆回零件
     const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
     if (ELEMENT_TRIO[boss]) styleTrioHair(mesh, boss, hairPreview.color === '');
+    if (trader) styleTraderHair(mesh, hairPreview.color === '');
     if (boss === 'ironFist') setIronHelmetVisible(mesh, hairPreview.ironHelmet);
   }
 }
