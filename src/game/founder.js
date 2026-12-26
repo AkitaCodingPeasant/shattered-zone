@@ -18,7 +18,7 @@ const cannonShot = (vol) => { playShot(vol, 0.55); playTone(78, 0.2, vol * 0.4, 
 
 /**
  * 鑄砲匠巴爾薩：
- *  看得到目標 → fire（連續開砲壓制，預判走位）
+ *  看得到目標 → fire（連續開砲壓制，一路對準到開火）
  *  目標躲到牆或樹後面 → charge（舉起炸彈，丟向目標躲藏的位置）；舉著時被打中 → stun（炸在自己手上，護甲歸零）
  */
 export class Founder extends ClipBoss {
@@ -109,12 +109,11 @@ export class Founder extends ClipBoss {
       if (a.t >= next - F.every + F.end) this.rest();
       return;
     }
-    a.locked = !!a.spot && a.t >= next - F.lock;
-    if (!a.locked) {
-      a.spot = this.sees && this.target?.alive ? this.raid.aimHeightFor(this).clone() : this.lastKnown.clone().setY(this.lastKnown.y + 1);
-      a.spot.addScaledVector(this.velocity, F.lock + flatDist(this.pos, a.spot) / FOUNDER_SHOT.speed);
-      this.face(this.yawTo(a.spot), dt, F.turn);
-    }
+    a.warn = a.t >= next - F.warn;
+    // 一路對準到開火那一刻，只補砲彈飛行時間內的位移
+    a.spot = this.sees && this.target?.alive ? this.raid.aimHeightFor(this).clone() : this.lastKnown.clone().setY(this.lastKnown.y + 1);
+    a.spot.addScaledVector(this.velocity, flatDist(this.pos, a.spot) / FOUNDER_SHOT.speed);
+    this.face(this.yawTo(a.spot), dt, F.turn);
     if (a.t < next) return;
     a.shots++;
     const muzzle = muzzleOf(this.pos, this.yaw);
@@ -213,7 +212,7 @@ export class Founder extends ClipBoss {
       blast.children[0].material.opacity = 0.1 + 0.25 * k;
       blast.children[1].material.opacity = 0.55 + 0.4 * k * Math.abs(Math.sin(this.raid.elapsed * (6 + 14 * k)));
     }
-    if (a?.kind === 'fire' && a.spot) this.showAimLine(muzzleOf(this.pos, this.yaw), this.yaw, a.spot, FOUNDER_SHOT.range, a.locked);
+    if (a?.kind === 'fire' && a.spot) this.showAimLine(muzzleOf(this.pos, this.yaw), this.yaw, a.spot, FOUNDER_SHOT.range, a.warn);
   }
 
   poseBody(dt, pose, attackMotion, moving) {
