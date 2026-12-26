@@ -21,6 +21,7 @@
 ## 角色預覽與資源
 
 - 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人利西昂、狂怒費里、男爵巴斯蒂安與鳳凰騎士三人。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
+- 「Boss 陣容」選「五位商人」可看奧托、瑪歌、梅瑞克、賽伊、烏爾加，只有待機、走路、巡邏、跑步。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 仍用 `src/data/questNpcs.js` 的外觀。
 - 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
 - 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。

@@ -18,6 +18,7 @@ import { ELEMENT_TRIO } from '../data/bossSpawns.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
+import { TRADER_MODELS, makeTraderModel, poseTrader } from '../game/traderModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
 import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, poseRonin } from '../game/roninMotion.js';
 
@@ -61,6 +62,8 @@ const FACTION_LIST = [
 ];
 const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下' };
+// 商人不拿武器，只有這些動作
+const TRADER_ACTIONS = new Set(['idle', 'walk', 'calm', 'run']);
 // 倒下方式選單：直接指定動作，或模擬受擊情況（game/fallMotion.js 的 pickFall 參數）
 const FALL_CASES = {
   front: { name: '正面中彈', cause: 'shot', push: Math.PI },
@@ -156,11 +159,13 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
   if (ELEMENT_TRIO[boss]) {
     mesh = makeTrioModel(boss);
+  } else if (trader) {
+    mesh = makeTraderModel(trader);
   } else if (boss) {
     mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
     weaponId = BOSSES[boss]?.weaponId ?? weaponId;
@@ -191,7 +196,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     return shape;
   });
   const defaultHair = [mesh.userData.hairStyle, mesh.userData.hairColor];
-  return { mesh, old, boss, light: !boss && isLightArmor(armorItems(armor)[0]), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  return { mesh, old, boss, trader, light: !boss && isLightArmor(armorItems(armor)[0]), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function updateHairPreview() {
@@ -232,6 +237,7 @@ function place(a, x, z) {
 }
 
 const DX = 1.8, DZ = 2.2;
+const TRADER_SPACING = 1.95;
 const BOSS_SPACING = 2.55; // 轉到側面時，長槍和武士刀也要避開相鄰角色。
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
@@ -306,6 +312,13 @@ function buildLayout() {
         place(makeActor({ boss: 'flameteam', weaponId }), x, z);
         layoutGroup.add(label(name, x, z + (weaponId === 'poleaxe' ? 1.87 : 1.33), 0.24, '#ebbcad'));
       }
+    } else if (ui.bossLineup === 'traders') {
+      const lineup = Object.entries(TRADER_MODELS);
+      cols = 1 + (lineup.length - 1) * TRADER_SPACING / DX;
+      lineup.forEach(([id, { name, color }], index) => {
+        place(makeActor({ trader: id, armor: [null, null] }), index * TRADER_SPACING, 0);
+        layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
+      });
     } else if (ui.bossLineup === 'baron') {
       cols = 1;
       addBoss('baron', 0, 0, 2.05);
@@ -411,7 +424,8 @@ const smooth = (x) => x * x * (3 - 2 * x);
 function showsIronFist() {
   return ui.mode === 'boss' && ui.bossLineup === 'comparison';
 }
-const showsBaron = () => ui.mode === 'boss' && ui.bossLineup !== 'leon';
+const showsTraders = () => ui.mode === 'boss' && ui.bossLineup === 'traders';
+const showsBaron = () => ui.mode === 'boss' && ['comparison', 'baron'].includes(ui.bossLineup);
 
 // 換彈與翻滾鈕直接播放對應招式，攻擊鈕依選單播放單招或全部。
 function baronMotionFor([selected, clip]) {
@@ -608,14 +622,20 @@ function syncMeleeControls() {
   if (individual.some((option) => option.value === previous)) select.value = previous;
   actionTime = 0;
 }
+function syncActions() {
+  const traders = showsTraders(), usable = (k) => !traders || TRADER_ACTIONS.has(k);
+  for (const b of $('actions').children) b.hidden = !usable(b.dataset.k);
+  if (!usable(ui.action)) $('actions').querySelector('[data-k="idle"]').click();
+}
 function showLayout() {
+  syncActions();
   // 倒下動作的排列直接播放倒下
   if (ui.mode === 'falls' && ui.action !== 'fall') $('actions').querySelector('[data-k="fall"]').click();
   buildLayout();
   if (ui.mode === 'hair') camNear(center, Math.max(13.5, 17.5 / camera.aspect));
   else if (ui.mode !== 'boss') camGame();
-  else if (ui.bossLineup === 'comparison') {
-    const halfWidth = (actors.length - 1) * BOSS_SPACING / 2 + 1.3;
+  else if (ui.bossLineup === 'comparison' || ui.bossLineup === 'traders') {
+    const halfWidth = (actors.length - 1) * (showsTraders() ? TRADER_SPACING : BOSS_SPACING) / 2 + 1.3;
     const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
@@ -737,6 +757,7 @@ function frame(now) {
       const footMotion = a.boss === 'ronin' ? st.followUp ?? roninMotion : st.attackMotion;
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, footMotion);
       poseChibi(a.mesh, st);
+      if (a.trader) poseTrader(a.mesh, st);
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
       if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);

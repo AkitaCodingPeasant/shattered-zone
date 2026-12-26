@@ -28,7 +28,7 @@ const looks = {
 };
 
 // 把一圈圈截面縫合，讓金邊沿著布料的褶線走。
-function fabric(rows, segments, point, mat) {
+export function fabric(rows, segments, point, mat) {
   const positions = [], faces = [];
   for (let row = 0; row < rows.length; row++) {
     for (let col = 0; col <= segments; col++) {
@@ -200,7 +200,8 @@ function laurel() {
   return wreath;
 }
 
-function hood() {
+/** 兜帽：以頭心為原點，商人賽伊也使用 */
+export function hood(cloth = white, rimMat = gold) {
   const g = new THREE.Group();
   const ring = ([w, h, z], u) => {
     const a = u * Math.PI * 2, top = Math.cos(a);
@@ -209,8 +210,8 @@ function hood() {
   };
   const rim = [0.273, 0.272, 0.259];
   g.add(fabric([[0, 0, -0.397], [0.22, 0.206, -0.328], [0.35, 0.344, -0.16],
-    [0.385, 0.375, 0.04], [0.347, 0.343, 0.174], rim], 36, ring, white),
-  fabric([rim, [0.25, 0.246, 0.272]], 36, ring, gold));
+    [0.385, 0.375, 0.04], [0.347, 0.343, 0.174], rim], 36, ring, cloth),
+  fabric([rim, [0.25, 0.246, 0.272]], 36, ring, rimMat));
   return g;
 }
 
