@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Boss 專屬裝備的外觀（Boss 模型與一般小人共用）。
@@ -16,6 +17,7 @@ export const binding = new THREE.MeshStandardMaterial({ color: 0xc38a59, roughne
 export const silver = material(0xc2cdd6, 0.36, 0.58);
 export const brightSilver = material(0xe9f0f4, 0.28, 0.48);
 export const darkSilver = material(0x78899b, 0.52, 0.51);
+export const navySteel = material(0x3d4f6b, 0.55, 0.32);
 export const runeBlue = material(0x61baff, 0.34);
 runeBlue.emissive.setHex(0x228aff);
 runeBlue.emissiveIntensity = 0.7;
@@ -45,6 +47,82 @@ export function stud(r, mat, x, height, z) {
   return mesh(new THREE.SphereGeometry(r, 8, 5), mat, x, height, z);
 }
 
+// ---------- 貼著身體的造型工具（高度都是世界高度，角度 0 是正面、正值往 +x） ----------
+const TAU = Math.PI * 2;
+const BODY_X = 1.06, BODY_Z = 0.95; // 軀幹的左右、前後比例
+const sheets = new Map();
+/** 布片、薄甲用的雙面材質 */
+export function sheet(mat) {
+  if (mat.side === THREE.DoubleSide) return mat;
+  if (!sheets.has(mat)) { const m = mat.clone(); m.side = THREE.DoubleSide; sheets.set(mat, m); }
+  return sheets.get(mat);
+}
+/** 繞著軀幹的一片：pts = [[半徑, 高度], …] 由下往上，中心角 a、寬 w（弧度） */
+export function wrap(pts, a, w, mat, seg = Math.max(4, Math.ceil(w * 4))) {
+  return mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, y(h))), seg, a - w / 2, w).scale(BODY_X, 1, BODY_Z),
+    sheet(mat), 0, 0, 0);
+}
+/** 軀幹表面上的一點 */
+export const onBody = (a, r, h) => new THREE.Vector3(Math.sin(a) * r * BODY_X, y(h), Math.cos(a) * r * BODY_Z);
+/** 斜背帶：繞一整圈，在 +x 側最低（sway 為負則相反）；越往肩膀越貼近脖子 */
+const strapAt = (r, mid, sway, a) => { const h = mid - sway * Math.sin(a); return [r - Math.max(0, h - 0.7) * 0.42, h]; };
+export function ribbon(r, mid, sway, half, mat) {
+  const pos = [], index = [], n = 48;
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * TAU, [rr, h] = strapAt(r, mid, sway, a);
+    for (const d of [-half, half]) pos.push(...onBody(a, rr - (d > 0 ? 0.006 : 0), h + d).toArray());
+    if (i) index.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return mesh(g, sheet(mat), 0, 0, 0);
+}
+/** 斜背帶上的一排彈藥：angles 是位置，make() 回傳直立的幾何 */
+export const onRibbon = (r, mid, sway, angles, make, mat) => angles.map((a) => {
+  const [rr, h] = strapAt(r, mid, sway, a), at = onBody(a, rr + 0.016, h);
+  const part = mesh(make(), mat, at.x, at.y, at.z);
+  part.rotation.set(0, a, -0.35);
+  return part;
+});
+/** 半球肩甲：往外傾 tilt，rim 是邊條材質 */
+export function dome(r, mat, x, h, z, tilt, rim, long = 1.15) {
+  const g = new THREE.Group();
+  g.position.set(x, y(h), z);
+  g.rotation.z = -Math.sign(x) * tilt;
+  const cap = mesh(new THREE.SphereGeometry(r, 14, 7, 0, TAU, 0, Math.PI / 2), sheet(mat), 0, 0, 0);
+  cap.scale.set(1, 0.85, long);
+  g.add(cap);
+  if (rim) {
+    const edge = mesh(new THREE.TorusGeometry(r, 0.012, 6, 22).rotateX(Math.PI / 2), rim, 0, 0, 0);
+    edge.scale.set(1, 1, long);
+    g.add(edge);
+  }
+  return g;
+}
+/** 沿著幾個點的圓條 */
+export const cord = (points, r, mat, seg = 16) => mesh(new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p)))), seg, r, 6, false), mat, 0, 0, 0);
+export const cylinder = (r, len, mat, x, height, z, sides = 10) => mesh(new THREE.CylinderGeometry(r, r, len, sides), mat, x, height, z);
+
+/** 同材質的零件合成一個網格，減少繪製次數（零件本身不能再單獨活動） */
+export function fuse(source) {
+  source.updateMatrixWorld(true);
+  const byMat = new Map();
+  source.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    g.applyMatrix4(o.matrixWorld);
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(g);
+  });
+  const out = new THREE.Group();
+  for (const [mat, list] of byMat) out.add(mesh(mergeGeometries(list), mat, 0, 0, 0));
+  return out;
+}
+
 // 披風由左肩扣到背後，寬度與褶線往下散開。
 function capeSurface(start, end, mat) {
   const positions = [], faces = [];
@@ -72,43 +150,72 @@ function capeSurface(start, end, mat) {
   return mesh(geo, mat, 0, 0, 0);
 }
 
+/** 賈許：皮外套、左肩雙層藍鋼肩甲、斜背弩矢帶與箭袋，橘色披風 */
 export function joshArmor() {
   const group = new THREE.Group();
-  const base = mesh(new THREE.CapsuleGeometry(0.273, 0.24, 5, 12), leather, 0, y(0.57), 0);
-  base.scale.set(1.02, 1, 0.92);
-  group.add(base, capeSurface(0, 0.944, cloth), capeSurface(0.944, 1, binding));
-  const shoulder = mesh(new THREE.SphereGeometry(0.146, 12, 8), cloth, -0.259, y(0.9), 0.008);
-  shoulder.scale.set(0.96, 0.46, 1.55);
-  shoulder.rotation.z = 0.25;
-  group.add(shoulder);
-  for (let row = 0; row < 3; row++) {
-    const width = 0.37 - row * 0.033;
-    const band = plate([[-width / 2, 0.025], [-width * 0.44, -0.029], [0, -0.043],
-      [width * 0.44, -0.029], [width / 2, 0.025]], 0.023, 0.008, bluedSteel, 0, y(0.74 - row * 0.073), 0.244);
-    group.add(band);
-    for (const s of [-1, 1]) group.add(stud(0.016, brass, s * width * 0.4, band.position.y, 0.263));
+  const base = wrap([[0.29, 0.3], [0.3, 0.42], [0.303, 0.6], [0.29, 0.76], [0.235, 0.88], [0.19, 0.93]], 0, TAU, leather);
+  // 披風：下襬上方多一道滾邊
+  group.add(base, capeSurface(0, 0.8, cloth), capeSurface(0.8, 0.84, binding), capeSurface(0.84, 0.944, cloth), capeSurface(0.944, 1, binding));
+  // 外套下襬，前面開衩
+  group.add(wrap([[0.385, 0.15], [0.35, 0.29], [0.306, 0.44]], Math.PI, TAU - 0.95, leather),
+    wrap([[0.389, 0.143], [0.379, 0.186]], Math.PI, TAU - 0.95, leatherEdge),
+    wrap([[0.306, 0.395], [0.316, 0.43], [0.308, 0.468]], 0, TAU, leatherEdge),
+    slab(0.082, 0.07, 0.02, 0.008, brass, 0, y(0.432), 0.308), slab(0.042, 0.032, 0.022, 0.003, leather, 0, y(0.432), 0.32));
+  // 三層藍鋼胸片，黃銅包邊
+  for (const [h, r, w] of [[0.6, 0.3, 1.9], [0.685, 0.302, 2.2], [0.77, 0.288, 2.3]]) {
+    group.add(wrap([[r + 0.012, h - 0.05], [r + 0.022, h - 0.034], [r + 0.002, h + 0.045]], 0, w, bluedSteel),
+      wrap([[r + 0.017, h - 0.054], [r + 0.026, h - 0.044], [r + 0.024, h - 0.032]], 0, w, brass));
+    for (const s of [-1, 1]) { const at = onBody(s * (w / 2 - 0.12), r + 0.022, h); group.add(stud(0.015, brass, at.x, at.y, at.z)); }
   }
-  const strap = slab(0.04, 0.36, 0.027, 0.005, leatherEdge, -0.107, y(0.71), 0.278);
-  strap.rotation.z = -0.48;
+  // 斜背帶與弩矢
+  const strap = [0.338, 0.625, 0.17], spots = [-0.5, -0.22, 0.06, 0.34, 0.62];
+  group.add(ribbon(...strap, 0.032, leatherEdge),
+    ...onRibbon(...strap, spots, () => new THREE.CylinderGeometry(0.0115, 0.0115, 0.12, 8), leather),
+    ...onRibbon(...strap, spots, () => new THREE.ConeGeometry(0.019, 0.05, 6).translate(0, 0.08, 0), brass));
+  // 圍巾與披風扣
+  const scarf = mesh(new THREE.TorusGeometry(0.205, 0.058, 8, 20).rotateX(Math.PI / 2), cloth, 0, y(0.9), 0.005);
+  scarf.scale.set(1.08, 0.85, 1);
   const fold = plate([[-0.105, 0.085], [-0.03, 0.1], [0.065, -0.045], [0.045, -0.098], [-0.08, -0.041]],
-    0.027, 0.01, cloth, -0.237, y(0.84), 0.22);
-  group.add(strap, fold, stud(0.044, brass, -0.187, y(0.829), 0.257), stud(0.022, leather, -0.187, y(0.829), 0.293));
-  group.add(slab(0.096, 0.14, 0.073, 0.014, leather, 0.216, y(0.43), 0.138));
-  return group;
+    0.027, 0.01, cloth, -0.205, y(0.83), 0.245);
+  group.add(scarf, fold, stud(0.044, brass, -0.165, y(0.838), 0.285), stud(0.022, bluedSteel, -0.165, y(0.838), 0.321));
+  // 肩：左邊雙層鋼甲，右邊皮墊
+  group.add(dome(0.142, bluedSteel, -0.385, 0.735, 0, 0.55, brass), dome(0.168, bluedSteel, -0.325, 0.82, 0, 0.42, brass),
+    stud(0.026, brass, -0.372, y(0.955), 0), dome(0.142, leather, 0.31, 0.8, 0, 0.42, leatherEdge));
+  // 右腰箭袋、左腰小包
+  const quiver = new THREE.Group();
+  quiver.position.set(0.335, y(0.4), -0.07);
+  quiver.rotation.set(0.35, 0, -0.22);
+  quiver.add(cylinder(0.062, 0.25, leather, 0, 0, 0), cylinder(0.068, 0.028, leatherEdge, 0, 0.115, 0), cylinder(0.068, 0.028, brass, 0, -0.115, 0));
+  for (const [x, z] of [[0, 0], [0.032, 0.012], [-0.03, 0.016], [0.004, -0.034], [0.01, 0.036]]) {
+    quiver.add(cylinder(0.008, 0.12, leatherEdge, x, 0.17, z, 6), slab(0.032, 0.05, 0.004, 0.001, cloth, x, 0.21, z));
+  }
+  group.add(quiver, slab(0.096, 0.12, 0.06, 0.014, leatherEdge, -0.235, y(0.4), 0.205), slab(0.1, 0.045, 0.064, 0.012, leather, -0.235, y(0.445), 0.207));
+  return fuse(group);
 }
 
+/** 賈許的連弩外裝：弩匣與弩臂沿用既有握點與拉桿的活動空間 */
 export function joshRepeater() {
   const group = new THREE.Group();
-  // 弩匣與弩臂的外裝沿用既有握點與拉桿的活動空間。
-  group.add(slab(0.115, 0.124, 0.188, 0.012, brass, 0, 0.185, 0.402));
+  group.add(slab(0.115, 0.124, 0.188, 0.012, brass, 0, 0.185, 0.402),
+    slab(0.088, 0.02, 0.15, 0.008, bluedSteel, 0, 0.262, 0.402), // 弩匣蓋
+    slab(0.03, 0.02, 0.09, 0.006, brass, 0, 0.28, 0.402));
   for (const side of [-1, 1]) {
-    group.add(slab(0.012, 0.064, 0.154, 0.006, bluedSteel, side * 0.071, 0.185, 0.405));
+    group.add(slab(0.012, 0.064, 0.154, 0.006, bluedSteel, side * 0.071, 0.185, 0.405),
+      plate([[0, 0.022], [0.016, 0], [0, -0.022], [-0.016, 0]], 0.004, 0.002, brass, 0, 0, 0).translateX(0));
+    const badge = group.children.at(-1);
+    badge.rotation.y = side * Math.PI / 2;
+    badge.position.set(side * 0.084, 0.185, 0.405);
     const limb = slab(0.188, 0.031, 0.067, 0.012, bluedSteel, side * 0.142, 0.115, 0.567);
     limb.rotation.y = side * 0.26;
-    group.add(limb, stud(0.025, brass, side * 0.212, 0.122, 0.562));
+    const edge = slab(0.17, 0.012, 0.02, 0.004, brass, side * 0.147, 0.136, 0.594);
+    edge.rotation.y = side * 0.26;
+    group.add(limb, edge, stud(0.025, brass, side * 0.212, 0.122, 0.562),
+      slab(0.008, 0.045, 0.17, 0.004, brass, side * 0.06, -0.012, -0.12)); // 托身嵌片
   }
-  group.add(slab(0.117, 0.102, 0.049, 0.01, bluedSteel, 0, -0.024, -0.234));
-  return group;
+  group.add(slab(0.117, 0.102, 0.049, 0.01, bluedSteel, 0, -0.024, -0.234), slab(0.124, 0.03, 0.055, 0.008, brass, 0, 0.03, -0.234));
+  // 弩身前段綁著披風同色的布條
+  for (const z of [0.2, 0.232, 0.264]) group.add(slab(0.104, 0.012, 0.022, 0.005, cloth, 0, -0.062, z));
+  return fuse(group);
 }
 
 export function rune(size, x, height, z) {
@@ -126,25 +233,56 @@ export function rune(size, x, height, z) {
   return sign;
 }
 
+/** 鐵拳：亮銀厚甲疊在深藍內甲上，胸口、肩頭與背後有發光符文 */
 export function ironArmor() {
   const group = new THREE.Group();
   const chest = [[-0.21, 0.19], [0.21, 0.19], [0.26, 0.09], [0.22, -0.11], [0.12, -0.19],
     [-0.12, -0.19], [-0.22, -0.11], [-0.26, 0.09]];
-  const shell = mesh(new THREE.CapsuleGeometry(0.28, 0.29, 5, 12), darkSilver, 0, y(0.56), 0);
+  const shell = mesh(new THREE.CapsuleGeometry(0.28, 0.29, 5, 12), navySteel, 0, y(0.56), 0);
   shell.scale.set(1.1, 1, 0.94);
-  group.add(shell, plate(chest, 0.11, 0.035, silver, 0, y(0.65), 0.21),
-    plate(chest.map(([x, h]) => [x * 0.67, h * 0.61]), 0.028, 0.015, brightSilver, 0, y(0.66), 0.298),
-    rune(0.069, 0, y(0.66), 0.333));
-  for (const side of [-1, 1]) {
-    const pauldron = slab(0.208, 0.102, 0.318, 0.044, silver, side * 0.312, y(0.809), -0.014);
-    pauldron.rotation.z = side * -0.28;
-    const edge = slab(0.172, 0.053, 0.284, 0.027, brightSilver, side * 0.337, y(0.739), -0.01);
-    edge.rotation.z = side * -0.26;
-    group.add(pauldron, edge);
+  const scaled = (k, kh) => chest.map(([x, h]) => [x * k, h * kh]);
+  group.add(shell, plate(chest, 0.11, 0.035, silver, 0, y(0.67), 0.21),
+    plate(scaled(0.8, 0.78), 0.02, 0.012, navySteel, 0, y(0.68), 0.29),
+    plate(scaled(0.6, 0.56), 0.028, 0.015, brightSilver, 0, y(0.68), 0.31),
+    rune(0.069, 0, y(0.68), 0.343));
+  for (const s of [-1, 1]) {
+    for (const [x, h] of [[0.205, 0.8], [0.225, 0.62]]) group.add(stud(0.018, brightSilver, s * x, y(h), 0.3));
   }
-  group.add(slab(0.324, 0.1, 0.108, 0.023, silver, 0, y(0.42), 0.194));
-
-  return group;
+  // 護頸
+  group.add(wrap([[0.235, 0.86], [0.262, 0.92], [0.29, 0.955]], 0, TAU, darkSilver), wrap([[0.29, 0.945], [0.302, 0.955], [0.292, 0.968]], 0, TAU, brightSilver));
+  // 腰腹與裙甲：亮暗相間的環片
+  [[0.468, 0.318, darkSilver], [0.41, 0.33, silver], [0.345, 0.35, darkSilver], [0.28, 0.37, silver]].forEach(([h, r, mat]) => {
+    group.add(wrap([[r + 0.004, h - 0.05], [r + 0.014, h - 0.036], [r - 0.012, h + 0.035]], 0, TAU, mat));
+  });
+  group.add(slab(0.2, 0.085, 0.07, 0.02, silver, 0, y(0.44), 0.305), rune(0.032, 0, y(0.44), 0.36));
+  // 腿前方的方形護片
+  for (const s of [-1, 1]) {
+    const tasset = slab(0.15, 0.16, 0.03, 0.018, silver, s * 0.165, y(0.235), 0.335);
+    tasset.rotation.set(-0.16, s * 0.42, 0);
+    const inset = slab(0.09, 0.1, 0.02, 0.008, navySteel, s * 0.174, y(0.238), 0.356);
+    inset.rotation.copy(tasset.rotation);
+    group.add(tasset, inset);
+  }
+  // 背甲：中央脊柱與符文
+  group.add(wrap([[0.325, 0.49], [0.35, 0.56], [0.352, 0.7], [0.315, 0.82]], Math.PI, 2.5, silver));
+  for (const [h, z] of [[0.55, 0.352], [0.655, 0.36], [0.76, 0.34]]) group.add(slab(0.17, 0.07, 0.04, 0.016, h === 0.655 ? brightSilver : darkSilver, 0, y(h), -z));
+  const backRune = rune(0.052, 0, y(0.655), -0.404);
+  backRune.rotation.y = Math.PI;
+  group.add(backRune);
+  for (const side of [-1, 1]) {
+    // 肩甲：厚板、上層護脊、往下疊兩層
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.33, y(0.815), -0.014);
+    shoulder.rotation.z = side * -0.28;
+    const mark = rune(0.05, side * 0.012, 0.142, 0);
+    mark.rotation.x = -Math.PI / 2;
+    shoulder.add(slab(0.23, 0.095, 0.33, 0.044, silver, 0, 0, 0), slab(0.17, 0.05, 0.25, 0.022, navySteel, side * 0.01, 0.082, 0),
+      slab(0.115, 0.03, 0.16, 0.012, brightSilver, side * 0.012, 0.118, 0), mark,
+      slab(0.185, 0.05, 0.3, 0.026, darkSilver, side * 0.05, -0.085, 0), slab(0.155, 0.045, 0.265, 0.024, silver, side * 0.07, -0.15, 0));
+    for (const z of [-0.13, 0.13]) shoulder.add(stud(0.018, brightSilver, side * 0.1, 0.075, z));
+    group.add(shoulder);
+  }
+  return fuse(group);
 }
 
 // ---------- 給一般小人穿戴（Boss 遺物） ----------
@@ -162,6 +300,7 @@ export const BOSS_BODY_LOOKS = {
 
 function hunterSight() {
   const sight = new THREE.Group();
+  sight.add(slab(0.05, 0.02, 0.05, 0.004, darkSilver, 0, 0.004, 0));
   const aperture = mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 16), brightSilver, 0, 0.084, 0);
   sight.add(slab(0.029, 0.066, 0.02, 0.004, silver, 0, 0.033, 0), aperture);
   sight.position.set(0, 0.093, 0.32);

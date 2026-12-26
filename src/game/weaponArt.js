@@ -23,6 +23,7 @@ export const M = {
   leather: std(0x4a2e1c, 0.9), tan: std(0xa8794a, 0.9), rope: std(0xc4aa78, 0.95), bone: std(0xe0d4b4, 0.65), horn: std(0x2b211c, 0.4),
   redCloth: std(0x9a2f2c, 0.9), greenCloth: std(0x47683f, 0.9), blueCloth: std(0x3a5478, 0.9),
   recess: std(0x17191e, 0.95), sapphire: std(0x2f74ff, 0.15, 0, { emissive: 0x0d2f80 }),
+  ember: std(0xff8a3c, 0.5, 0, { emissive: 0xc23c0a }),
   string: new THREE.MeshBasicMaterial({ color: 0xe8e0c8 }),
 };
 // 共用材質不要在戰局結束時被釋放
@@ -696,8 +697,19 @@ WEAPON_BUILDERS.hunter_musket = () => {
   box(0.026, 0.06, 0.018, M.steel, 0, -0.088, 0.032));
   for (const side of [-1, 1]) {
     g.add(box(0.018, 0.024, 0.363, M.steel, side * 0.052, -0.041, 0.965),
-      box(0.03, 0.041, 0.035, M.blackSteel, side * 0.052, -0.041, 1.145));
+      box(0.03, 0.041, 0.035, M.blackSteel, side * 0.052, -0.041, 1.145),
+      // 槍托兩側的銀片與骨飾、護木上的三道銀箍
+      at(sideProfile([[0.0, -0.3], [0.015, -0.2], [-0.02, -0.12], [-0.07, -0.18], [-0.1, -0.3]], 0.004, 0.003, M.steel), side * 0.069, 0, 0),
+      gem(0.026, M.bone, side * 0.074, -0.045, -0.22), box(0.006, 0.014, 0.3, M.steel, side * 0.068, -0.015, 0.42));
   }
+  // 握把與槍管的纏布、槍管銀箍、垂在槍身下的骨飾、貼腮墊
+  for (const z of [0.3, 0.52, 0.66]) g.add(hoop(0.04, 0.009, M.steel, z, 0.055));
+  for (let i = 0; i < 6; i++) g.add(at(hoop(0.041, 0.012, i % 2 ? M.tan : M.leather, 0, 0, 0), 0, 0.055, 1.24 + i * 0.026, 0.16));
+  g.add(box(0.07, 0.03, 0.2, M.leather, 0, 0.042, -0.27), box(0.008, 0.07, 0.008, M.tan, 0.03, -0.1, 0.74),
+    tube(0.012, 0.002, 0, 0.07, M.bone, 0, 0, 6).rotateX(Math.PI / 2).translateZ(0));
+  const charm = g.children.at(-1);
+  charm.position.set(0.03, -0.13, 0.74);
+  for (const z of [1.575, 1.61]) g.add(box(0.1, 0.012, 0.014, M.recess, 0, 0.055, z));
   return [g];
 };
 WEAPON_BUILDERS.leon_crossbow = () => {
@@ -713,6 +725,13 @@ WEAPON_BUILDERS.leon_crossbow = () => {
     lower.position.y = -0.029;
     g.add(upper, lower, box(0.061, 0.173, 0.096, M.blackSteel, side * 0.483, 0.044, 0.795),
       box(0.074, 0.151, 0.155, M.blackSteel, side * 0.105, 0.045, 0.995));
+    // 弩臂上的餘燼紋、末端翼尖、弩身兩側的銀片
+    const vein = flatProfile([[0.16, 1.05], [0.32, 0.982], [0.46, 0.838], [0.45, 0.822], [0.31, 0.957], [0.155, 1.032]].map(([x, z]) => [x * side, z]), 0.004, 0.002, M.ember);
+    vein.position.y = 0.152;
+    const wing = flatProfile([[0.59, 0.79], [0.72, 0.86], [0.655, 0.775], [0.6, 0.735]].map(([x, z]) => [x * side, z]), 0.03, 0.006, M.steel);
+    wing.position.y = 0.102;
+    g.add(vein, wing, at(sideProfile([[0.05, 0.28], [0.075, 0.62], [0.03, 0.88], [0.0, 0.62], [-0.03, 0.34]], 0.004, 0.003, M.steel), side * 0.08, 0.012, 0),
+      gem(0.022, M.ember, side * 0.088, 0.04, 0.62));
   }
   g.add(sideProfile([
     [0.041, -0.47], [0.11, -0.284], [0.08, -0.017], [0.13, 0.23], [0.107, 0.69],
@@ -726,6 +745,8 @@ WEAPON_BUILDERS.leon_crossbow = () => {
   const tip = flatProfile([[-0.039, 1.285], [0, 1.416], [0.039, 1.285]], 0.021, 0.004, M.steel);
   tip.position.y = 0.168;
   g.add(tip);
+  // 握把纏紅布
+  for (const z of [-0.06, -0.025, 0.01, 0.045]) g.add(box(0.166, 0.128, 0.02, M.redCloth, 0, 0.0, z));
   return [g];
 };
 

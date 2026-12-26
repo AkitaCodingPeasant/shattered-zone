@@ -6,7 +6,7 @@ import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import { outfitBaron } from './baronModel.js';
 import {
-  brightSilver, darkSilver, ironArmor, joshArmor, joshRepeater, material, mesh, plate, rune, silver, slab, y,
+  brightSilver, cylinder, darkSilver, fuse, ironArmor, joshArmor, joshRepeater, material, mesh, navySteel, plate, rune, runeBlue, silver, slab, y,
 } from './bossGear.js';
 
 export const BOSSES = {
@@ -82,6 +82,13 @@ function ironHelmet() {
   rimGeometry.computeVertexNormals();
   group.add(mesh(rimGeometry, innerRim, 0, 0, 0));
 
+  // 面罩深處的藍光雙眼
+  for (const side of [-1, 1]) {
+    const eye = slab(0.062, 0.016, 0.006, 0.003, runeBlue, side * 0.095, 0.03, 0.318);
+    eye.rotation.z = side * 0.14;
+    group.add(eye);
+  }
+
   // 單片低盔脊延續盔頂弧線，正面以十字凹槽為主。
   const ridge = plate([
     [-0.298, 0.201], [-0.209, 0.317], [-0.103, 0.368], [0, 0.39],
@@ -101,20 +108,33 @@ function ironHelmet() {
     );
     group.add(guard);
   }
-  return group;
+  return fuse(group);
 }
 
 function ironGauntlet() {
   const group = new THREE.Group();
-  group.add(slab(0.167, 0.155, 0.223, 0.033, darkSilver, 0, -0.01, -0.104),
-    slab(0.203, 0.154, 0.155, 0.034, silver, 0, 0.012, 0.051));
+  group.add(slab(0.182, 0.17, 0.09, 0.034, silver, 0, -0.008, -0.17), slab(0.15, 0.14, 0.15, 0.03, navySteel, 0, -0.01, -0.07),
+    slab(0.203, 0.154, 0.155, 0.034, silver, 0, 0.012, 0.051), slab(0.21, 0.05, 0.05, 0.014, darkSilver, 0, 0.012, 0.15));
   for (const x of [-0.072, -0.024, 0.024, 0.072]) {
-    group.add(slab(0.033, 0.053, 0.071, 0.006, brightSilver, x, 0.094, 0.116));
+    group.add(slab(0.033, 0.058, 0.08, 0.007, brightSilver, x, 0.094, 0.121), slab(0.03, 0.05, 0.02, 0.006, brightSilver, x, 0.02, 0.17));
+  }
+  // 手腕兩側的推桿
+  for (const s of [-1, 1]) {
+    const rod = cylinder(0.018, 0.17, brightSilver, s * 0.108, 0.03, -0.085, 8);
+    rod.rotation.x = Math.PI / 2;
+    group.add(rod);
   }
   const insignia = rune(0.054, 0, 0.126, 0.023);
   insignia.rotation.x = -Math.PI / 2;
   group.add(insignia);
-  return group;
+  return fuse(group);
+}
+
+function ironBoot() {
+  const group = new THREE.Group();
+  group.add(slab(0.145, 0.075, 0.167, 0.021, silver, 0, 0.004, 0.041), slab(0.12, 0.05, 0.05, 0.016, brightSilver, 0, 0.012, 0.135),
+    slab(0.13, 0.05, 0.13, 0.018, navySteel, 0, 0.075, 0.0));
+  return fuse(group);
 }
 
 // 重建預覽時複製造型，讓幾何和材質在同一頁共用。
@@ -159,10 +179,11 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   }
   ironParts ??= {
     armor: ironArmor(), helmet: ironHelmet(), fist: ironGauntlet(),
-    boot: slab(0.145, 0.075, 0.167, 0.021, silver, 0, 0.004, 0.041),
+    boot: ironBoot(),
   };
   const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
   const { inner, head, hands, boots } = char.userData;
+  char.userData.armorGroup.visible = false; // 板甲有自己的腰甲，不用陣營腰帶
   char.scale.set(1.34, 1.25, 1.29);
   head.scale.set(1 / char.scale.x, 1 / char.scale.y, 1 / char.scale.z);
   head.position.y -= 0.08;
