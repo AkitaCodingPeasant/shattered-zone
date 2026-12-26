@@ -8,7 +8,8 @@ import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { VISIBLE_MODS } from '../game/weaponModArt.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
-import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, dimChibi } from '../game/chibi.js';
+import { FALLS, closeEyes, makeFall, pickFall, poseFall } from '../game/fallMotion.js';
 import { mergeChibi, unmergeChibi } from '../game/chibiMerge.js';
 import { HAIR_COLORS, HAIR_STYLES, PLAYER_HAIR } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
@@ -58,8 +59,18 @@ const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
-const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
+const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
+const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下' };
+// 倒下方式選單：直接指定動作，或模擬受擊情況（game/fallMotion.js 的 pickFall 參數）
+const FALL_CASES = {
+  front: { name: '正面中彈', cause: 'shot', push: Math.PI },
+  behind: { name: '背後中彈', cause: 'shot', push: 0 },
+  flank: { name: '側面中彈', cause: 'shot', push: Math.PI / 2 },
+  melee: { name: '近戰', cause: 'melee', push: Math.PI },
+  dot: { name: '持續傷害', cause: 'dot' },
+  blast: { name: '爆炸與重擊', cause: 'blast' },
+};
+const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -318,6 +329,21 @@ function buildLayout() {
       layoutGroup.add(label(name, c * HX, (views.length - 1) * HZ + 0.95, 0.2, hairStyle === PLAYER_HAIR.style ? '#ffd27a' : undefined));
     });
     views.forEach(([name], r) => layoutGroup.add(label(name, -0.95, r * HZ, 0.22)));
+  } else if (ui.mode === 'falls') {
+    // 一欄一種動作，每列換陣營、盔甲與武器
+    const FX = 2.9, FZ = 2.9, kinds = Object.entries(FALLS);
+    const looks = [
+      ['player', 1, wid], ['raider', 0, 'longsword'], ['mercenary', 3, 'crossbow'], ['witch', 0, 'spear'], ['wanderer', 2, 'flintpistol'],
+    ];
+    cols = 1 + (kinds.length - 1) * FX / DX; rows = 1 + (looks.length - 1) * FZ / DZ;
+    kinds.forEach(([kind, name], c) => {
+      looks.forEach(([faction, set, weaponId], r) => {
+        const a = makeActor({ faction, armor: SETS[set].ids, weaponId, pack: r === 2 ? PACK_IDS.at(-1) : null, seed: r * kinds.length + c });
+        a.fallKind = kind;
+        place(a, c * FX, r * FZ);
+      });
+      layoutGroup.add(label(name, c * FX, -1.7, 0.36));
+    });
   } else if (ui.mode === 'merge') {
     // 同一個角色上下各一：上排是零件，下排合併成骨架網格（game/chibiMerge.js，戰局的一般敵人與傭兵使用）
     cols = SETS.length; rows = 2;
@@ -509,6 +535,42 @@ function meleeAttackAt(combo, time, selected) {
   return null;
 }
 
+// ---------- 倒下 ----------
+let fallSeed = 0;
+/** 固定種子的亂數，拖曳定格時間時姿勢不會跳動 */
+function seededRandom(seed) {
+  let s = Math.imul(seed + 1, 0x9e3779b1);
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let x = Math.imul(s ^ (s >>> 15), 1 | s);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+function previewFall(a, index, yaw) {
+  const time = ui.fixedTime ?? actionTime;
+  const key = [Math.floor(time / FALL_CYCLE), fallSeed, $('fall-kind').value, yaw].join();
+  if (a.fallKey !== key) {
+    a.fallKey = key;
+    const random = seededRandom(Math.floor(time / FALL_CYCLE) * 7919 + fallSeed * 104729 + index * 131);
+    const choice = $('fall-kind').value, boss = !!a.boss;
+    const kind = a.fallKind ?? (choice.startsWith('kind:') ? choice.slice(5) : null);
+    const cases = Object.values(FALL_CASES);
+    const { cause, push = random() * Math.PI * 2 } = FALL_CASES[choice] ?? cases[Math.floor(random() * cases.length)];
+    a.fall = makeFall(a.mesh, { ...(kind ? { kind } : pickFall({ cause, push, boss, random })), origin: a.base, yaw, boss, random });
+  }
+  const t = Math.max(0, time % FALL_CYCLE - FALL_START);
+  poseFall(a.mesh, a.fall, t);
+  dimChibi(a.mesh, 1 - 0.55 * smooth(Math.min(1, t / a.fall.duration)));
+}
+function standUp(a) {
+  a.fall = a.fallKey = null;
+  a.mesh.position.copy(a.base);
+  a.mesh.rotation.set(0, 0, 0);
+  closeEyes(a.mesh, 0);
+  dimChibi(a.mesh, 1);
+}
+
 // ---------- UI ----------
 function buttons(el, map, key, after) {
   el.innerHTML = Object.entries(map).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
@@ -541,11 +603,14 @@ function syncMeleeControls() {
     individual.push(...Object.entries(BARON_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.baron.name}・${name}`, `baron:${id}`)));
   }
   $('melee-actions').hidden = !individual.length;
+  $('fall-options').hidden = ui.action !== 'fall';
   select.replaceChildren(new Option('完整播放', ''), ...individual);
   if (individual.some((option) => option.value === previous)) select.value = previous;
   actionTime = 0;
 }
 function showLayout() {
+  // 倒下動作的排列直接播放倒下
+  if (ui.mode === 'falls' && ui.action !== 'fall') $('actions').querySelector('[data-k="fall"]').click();
   buildLayout();
   if (ui.mode === 'hair') camNear(center, Math.max(13.5, 17.5 / camera.aspect));
   else if (ui.mode !== 'boss') camGame();
@@ -564,6 +629,11 @@ $('boss-lineup').onchange = (e) => {
 };
 buttons($('actions'), ACTIONS, 'action', syncMeleeControls);
 $('melee-step').onchange = () => { actionTime = 0; };
+$('fall-kind').replaceChildren(new Option('隨機受擊', ''),
+  ...Object.entries(FALL_CASES).map(([id, { name }]) => new Option(`情況：${name}`, id)),
+  ...Object.entries(FALLS).map(([kind, name]) => new Option(`動作：${name}`, `kind:${kind}`)));
+$('fall-kind').onchange = () => { fallSeed++; actionTime = 0; };
+$('fall-again').onclick = () => { fallSeed++; actionTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
@@ -632,7 +702,13 @@ function frame(now) {
     && (!selectedWeapon || selectedWeapon === 'ronin')
     ? roninMotionAt(ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1)
     : null;
-  for (const a of actors) {
+  for (const [index, a] of actors.entries()) {
+    if (ui.action === 'fall' && !a.old) {
+      a.attackShapes.forEach((shape) => { shape.visible = false; });
+      previewFall(a, index, yaw + (a.yawOffset || 0));
+      continue;
+    }
+    if (a.fall) standUp(a);
     const t = ui.fixedTime ?? (time + a.t0);
     const u = a.mesh.userData;
     a.mesh.rotation.y = yaw + (a.yawOffset || 0);

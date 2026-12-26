@@ -14,6 +14,7 @@
 | 人物姿勢、走路腳步、活動武器零件 | `src/game/chibi.js` 的 `poseChibi()`、`poseChibiFeet()`、`updateChibiProps()` |
 | 沒穿胸甲時的衣服、靴子、披風 | `src/game/clothes.js` 的 `CLOTHES`，每個陣營一套，穿上胸甲就換掉。沒指定 `accent` 時腰布用 `TRIM` 的顏色。Boss 建模時傳 `plain: true`，維持素面身體 |
 | 走路與跑步動作（依武器） | `src/game/runMotion.js`。`RUN_STYLES` 是各種跑姿，`WALK_STYLES` 是平常走路時武器的變化（維持朝前，隨時能出手），`CALM_STYLES` 是巡邏與演出時的放鬆拿法（扛肩、當手杖、垂在身側）。`BY_HOLD` 依握持方式、`BY_WEAPON` 依武器指定用哪一種，欄位寫在檔案開頭 |
+| 倒下動作與倒地姿勢 | `src/game/fallMotion.js`。`CLIPS` 是六種動作的影格，`pickFall()` 依受擊方式選動作。目前只有角色預覽使用，戰局還沒接上 |
 | 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`（傷害與時間在 `meleeStats.js`）、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
 
 ## 角色預覽與資源
@@ -30,6 +31,7 @@
 - 頭盔（`headGear`）、帽子與面罩掛在 `head` 底下，會跟著頭轉。造型函式仍用 `inner` 座標。
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
 - 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
+- 「倒下動作」排列一欄一種動作，每 4 秒重播並換一次姿勢。其他排列也能按「倒下」，用「倒下方式」選單指定動作或受擊情況。倒下的風格是玩具兵失去平衡：不流血、不抽搐，落地只輕彈一下。
 - 「髮型比較」把 `chibiHair.js` 的每種髮型排成一欄，由後往前是正面、側面、背面、俯視，可用「髮色」換色，玩家目前的髮型標成黃字。玩家的髮型與髮色由 `chibiHair.js` 的 `PLAYER_HAIR` 決定。新增或修改髮型時，也要看戴兜帽、帽子的陣營與 Boss 有沒有穿模。
 - 「合併樣本」上下比對同一個角色：上排是目前的多零件模型，下排由 `src/game/chibiMerge.js` 合成骨架網格，用來減少繪製次數。髮型與髮色選單對下排無效。
 - 戰局的一般敵人與傭兵（`mergesModel` 為 `true`）看得到時會合併，由 `raid.mergeVisible()` 一幀處理一個。玩家與 Boss 維持零件。`setChibiArmor()`、`setChibiWeapon()`、`setChibiPack()`、`setChibiHair()` 會先呼叫 `unmergeChibi()` 拆回零件，之後再重新合併。直接增減或隱藏身上零件的新程式，也要先呼叫它。新增會動的零件時，加進 `mergeChibi()` 的 `bones`；會單獨出現的加進 `separate`。

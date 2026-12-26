@@ -204,6 +204,14 @@ export function darkenChibi(char, k = 0.45) {
   }
 }
 
+/** 逐漸變暗：k 是目前的亮度倍率，1 = 恢復原色 */
+export function dimChibi(char, k) {
+  for (const m of ownMats(char)) {
+    m.color.multiplyScalar(k / (m.userData.darkened || 1));
+    m.userData.darkened = k === 1 ? 0 : k;
+  }
+}
+
 // ---------- 手 ----------
 /**
  * 手：單一顆球（握把從球中間穿過）。手套只換材質與大小。
