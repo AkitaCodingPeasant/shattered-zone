@@ -10,7 +10,7 @@ export const POCKETS = 4;         // 口袋：4 個 1×1 的格子
 export const STASH_W = 12;        // 倉庫與商人貨架寬（格）
 export const STASH_H = 40;        // 倉庫高（格）
 export const START_MONEY = 1500;
-export const DEMO = true;         // Demo 版：新存檔送齊軍械庫，倉庫顯示 Demo 按鈕；正式版改成 false
+export const DEMO = true;         // Demo 版：倉庫顯示 Demo 按鈕（補齊軍械庫、信任全滿、全部解鎖）；正式版改成 false
 
 export const PLAYER = {
   hp: 100,

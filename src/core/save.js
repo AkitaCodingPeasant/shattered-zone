@@ -1,5 +1,5 @@
-import { START_MONEY, STASH_W, STASH_H, POCKETS, DEMO } from '../config.js';
-import { makeItem, itemSize, WEAPON_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
+import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
+import { makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 
@@ -87,16 +87,6 @@ function stashAll(save, items) {
   g.sort();
 }
 
-/** 正式版的起始裝備：身上一套基本裝備，倉庫一把備用短槍 */
-function basicKit(save) {
-  const lo = save.loadout;
-  lo.weapons = [makeItem('crossbow'), null, makeItem('dagger')];
-  lo.runes = [null, null, null];
-  lo.backpack = makeItem('bag_small');
-  packItems(packGrid(lo.backpack), [makeItem('bolt', 30)]);
-  stashAll(save, [makeItem('flintpistol'), makeItem('ball', 20), makeItem('bandage', 2)]);
-}
-
 /** 舊任務的信號燈籠已經不存在：從所有格子、容器與信件附件移除 */
 function dropRemovedItems(save) {
   const clean = (list) => {
@@ -110,20 +100,18 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
+/** 新存檔：身上一套基本裝備，倉庫一把備用短槍。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
 export function defaultSave() {
-  // 起始長劍刻好劍氣，其他刻印放倉庫
-  const sword = makeItem('longsword');
-  sword.mods = { engrave: makeItem('eng_wave') };
   const backpack = makeItem('bag_small');
-  packItems(packGrid(backpack), [makeItem('bolt', 30), makeItem('ball', 12)]);
+  packItems(packGrid(backpack), [makeItem('bolt', 30)]);
   const pockets = [];
   packItems(pocketGrid(pockets), [makeItem('bandage', 2)]);
   const save = {
     money: START_MONEY,
     stash: [],
     loadout: {
-      weapons: [makeItem('crossbow'), sword, makeItem('flintpistol')],
-      runes: [makeItem('rune_quake'), null, null], // 符文手環 Z／X／C
+      weapons: [makeItem('crossbow'), null, makeItem('dagger')],
+      runes: [null, null, null], // 符文手環 Z／X／C
       armor: [makeItem('armor_leather'), makeItem('helm_leather')], // 胸甲、頭盔
       pockets,                                      // 口袋（4 個 1×1）
       backpack,                                     // 背著的背包（內容物在 backpack.contents）
@@ -135,7 +123,7 @@ export function defaultSave() {
     gotModsV2: true,
     gotArmorV1: true,
     gotRifleV1: true,
-    gotBossRelicsV1: true, // 新存檔的倉庫已經照清單放了 Boss 遺物
+    gotBossRelicsV1: true, // 補發只給舊存檔，新存檔要自己打 Boss 拿
     gridV1: true,          // 格子背包
     packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
     gotVaultV1: true,      // 貼身鐵匣
@@ -144,21 +132,7 @@ export function defaultSave() {
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
   };
-  if (!DEMO) {
-    basicKit(save);
-    return save;
-  }
-  // Demo：倉庫直接放好所有武器（各一把）與彈藥
-  stashAll(save, [
-    ...WEAPON_IDS.map((id) => makeItem(id)),
-    ...RUNE_ITEM_IDS.filter((id) => id !== 'rune_quake').map((id) => makeItem(id)),
-    ...ENGRAVE_ITEM_IDS.filter((id) => id !== 'eng_wave').map((id) => makeItem(id)),
-    ...MOD_ITEM_IDS.map((id) => makeItem(id)),
-    makeItem('ball', 80), makeItem('arrow', 80), makeItem('bolt', 80),
-    makeItem('bandage', 4), makeItem('medkit', 2),
-    makeItem('bag_mid'), makeItem('bag_pouch'),
-    ...ARMOR_GIFT(),
-  ]);
+  stashAll(save, [makeItem('flintpistol'), makeItem('ball', 20), makeItem('bandage', 2)]);
   return save;
 }
 
