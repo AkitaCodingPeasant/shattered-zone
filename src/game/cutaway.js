@@ -148,9 +148,7 @@ export class Cutaway {
   }
 
   /** 開場預編譯：fn 執行期間，全部網格都用挖洞材質 */
-  prewarm(scene, fn) {
-    // 半透明那一輪也要有同樣的光（特效的燈比視野系統晚建立，所以在這裡設定）
-    scene.traverse((o) => { if (o.isLight) o.layers.enable(CUT_LAYER); });
+  prewarm(fn) {
     this.strength = this.uniforms.cutStrength.value = 1;
     this.select(() => true);
     try { fn(); } finally {

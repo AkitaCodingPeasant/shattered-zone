@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { buildMapArt } from './mapArt.js';
+import { freezeMatrices } from './matrices.js';
 import { atDeckHeight, buildDeckNav, buildPlatformMeshes, deckContains, deckRayDistance, fitsOnDeck, platformDecks, stepOnDeck } from './platforms.js';
 import { passable, surfaceLevel, edgeCrossable, updatePassability, sightSkipTop, LEVEL_H, GAP_LEVELS, isVoidFloor, TERRAIN, WALL_TYPE, WALL_STYLE } from '../data/terrain.js';
 import { abyssSurface } from '../data/abyssGeometry.js';
@@ -874,8 +875,10 @@ export class World {
   }
 
   buildMeshes(scene) {
+    const before = scene.children.length;
     const riverTime = buildMapArt(scene, this.map);
     this.deckMeshes = buildPlatformMeshes(scene, this.decks);
+    for (const mesh of scene.children.slice(before)) freezeMatrices(mesh);
     return riverTime;
   }
 }

@@ -465,6 +465,7 @@ export class Vision {
               + texture2D(tVis, uv - vec2(o.x, 0.0)).r * 0.15
               + texture2D(tVis, uv + vec2(0.0, o.y)).r * 0.15
               + texture2D(tVis, uv - vec2(0.0, o.y)).r * 0.15;
+          if (vis <= 0.0) return 0.0; // 已經在陰影裡，不必再查地形與樓板（這兩項很貴）
           // 樓板陰影依每個像素的位置變暗，角色輪廓仍由垂直視野遮罩裁切。
           vec3 samplePoint = surfaceSightPoint(wp, normal);
           if (blockedByTerrain(samplePoint) || blockedBySlab(samplePoint)) {

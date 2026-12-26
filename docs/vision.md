@@ -70,6 +70,12 @@
 
 描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），顏色的紅色通道記錄是不是被標記。合成時，被標記的像素一律算進輪廓，其他像素比較敵人深度和場景深度。輪廓畫在半透明的牆之後。
 
+## 效能上要維持的規則
+
+- **每一輪繪製的光源要相同**：`raid.prewarm()` 讓所有燈加入 `OUTLINE_LAYER` 與 `CUT_LAYER`。新增圖層或繪製輪次時，燈也要加入，否則 Three.js 每幀都會重新檢查敵人材質。
+- **`game/matrices.js`**：地圖、樓板與箱子建好後用 `freezeMatrices()` 凍結，之後若要移動裡面的零件，得再呼叫一次。敵人隱藏時由 `skipHiddenMatrices()` 略過，這段期間要讀 `matrixWorld` 必須先呼叫 `updateWorldMatrix()`。
+- 合成著色器對已在陰影裡的像素提早返回，地形與樓板的檢查只留給可視圖內的像素。
+
 ## 敵人與屍體顯示（`raid.updateVisibility`，每幀）
 
 活著的敵人：

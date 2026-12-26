@@ -12,6 +12,7 @@ import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
+import { skipHiddenMatrices } from './matrices.js';
 import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
@@ -185,6 +186,7 @@ export class Enemy {
     this.skill = this.t.skill ? new Skill(this.t.skill, 2) : null;
 
     this.mesh = this.makeModel();
+    skipHiddenMatrices(this.mesh);
     this.aimAnim = 0;    // 舉槍程度（動畫用）
     this.recoilAnim = 0; // 開火後座（動畫用）
     this.animT0 = Math.random() * 10; // 呼吸擺動錯開

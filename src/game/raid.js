@@ -36,7 +36,9 @@ import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
 import { Effects } from './effects.js';
 import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
-import { Vision } from './vision.js';
+import { OUTLINE_LAYER, Vision } from './vision.js';
+import { CUT_LAYER } from './cutaway.js';
+import { freezeMatrices } from './matrices.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { Interactions } from './interactions.js';
@@ -230,7 +232,10 @@ export class Raid {
       const x = c.cx * CELL, z = c.cz * CELL;
       this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind)]).lock = c.lock ?? null;
     }
-    for (const c of this.containers) if (c.lock) this.addPadlock(c);
+    for (const c of this.containers) {
+      if (c.lock) this.addPadlock(c);
+      freezeMatrices(c.mesh); // 箱子不會動
+    }
     this.doors = map.doors.map((d) => new Door(this, d));
     // 直接擺在地上或桌上的物品（data/groundLoot.js）
     this.ground = new GroundItems(this);
@@ -2395,6 +2400,8 @@ export class Raid {
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
    */
   async prewarm() {
+    // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
+    this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');
     this.effects.prewarm(weaponIds.flatMap((id) => ITEMS[id].weapon.combo || []));
     const samples = new THREE.Group();
@@ -2425,7 +2432,7 @@ export class Raid {
         this.sun.shadow.needsUpdate = shadow;
         this.vision.render(this.scene, this.camera, outline);
       }
-      this.vision.cutaway.prewarm(this.scene, () => this.vision.render(this.scene, this.camera, false));
+      this.vision.cutaway.prewarm(() => this.vision.render(this.scene, this.camera, false));
     } finally {
       for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
       r.setRenderTarget(null);
