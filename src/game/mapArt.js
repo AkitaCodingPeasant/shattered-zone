@@ -7,8 +7,8 @@ import { addAbyss, addSuspensionBridges } from './abyssArt.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 import { makeWater } from './waterArt.js';
+import { makeGroundMaterial, SHADE_BASE } from './groundArt.js';
 
-const GROUND = ['#574f42', '#797774', '#82796a', '#505b44', '#80654b', '#5c6873', '#775d48', '#355b6a', '#726962', '#646554', '#6e675d', '#b5a27c', '#3a3835'];
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
 const WATER_DROP = 0.6;    // 水面比岸低多少
@@ -88,8 +88,24 @@ function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
 /** 深淵格整格由 addAbyss 畫 */
 function isAbyss(map, i) { return map.floor[i] === TERRAIN.abyss; }
 
-const PX_PER_M = 10; // 地面貼圖每公尺幾個像素
+const PX_PER_M = 4; // 地面明暗貼圖每公尺幾個像素（地面的紋路在 groundArt.js）
+const FOOT_SHADE = 3; // 牆腳陰影寬幾個像素
 const SUN_DIR = [0.83, -0.55]; // 太陽在水平面上的方向（跟遊戲的平行光一致：東北方）
+
+/** 大片柔和的深淺，蓋掉地面紋路的重複感：每 9 公尺一個亂數，放大時自動平滑 */
+function addBroadTone(ctx, W, H, step) {
+  const size = 9, small = document.createElement('canvas');
+  small.width = Math.ceil(W / size) + 1;
+  small.height = Math.ceil(H / size) + 1;
+  const c = small.getContext('2d');
+  for (let y = 0; y < small.height; y++) for (let x = 0; x < small.width; x++) {
+    const k = noise(x + 11, y + 5) - 0.5;
+    c.fillStyle = k < 0 ? `rgba(24,28,34,${-k * 0.22})` : `rgba(255,240,205,${k * 0.2})`;
+    c.fillRect(x, y, 1, 1);
+  }
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, small.width * size * step, small.height * size * step);
+}
 
 function buildGround(scene, map) {
   const { W, H } = map;
@@ -98,39 +114,14 @@ function buildGround(scene, map) {
   canvas.width = W * step;
   canvas.height = H * step;
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = SHADE_BASE;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  addBroadTone(ctx, W, H, step);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      const tile = map.floor[i];
+      if (isVoidFloor(map.floor[i])) continue;
       const u = x * step, v = y * step;
-      ctx.fillStyle = GROUND[tile];
-      ctx.fillRect(u, v, step, step);
-      if (isVoidFloor(tile)) continue;
-      const wood = tile === TERRAIN.timber || tile === TERRAIN.dock;
-      const paved = tile === TERRAIN.street || tile === TERRAIN.plaza || tile === TERRAIN.armory
-        || tile === TERRAIN.brick || tile === TERRAIN.ruin;
-      // 木板每 0.5 公尺一條、石板每 1 公尺一排
-      const rows = Math.max(1, Math.round((wood || !paved ? 2 : 1) * CELL));
-      for (let row = 0; row < rows; row++) {
-        const top = v + row * step / rows;
-        const band = step / rows;
-        const shade = (noise(x, y * rows + row) - 0.5) * (paved || wood ? 1 : 0.45);
-        ctx.fillStyle = shade < 0 ? `rgba(0,0,0,${-shade * 0.15})` : `rgba(255,255,255,${shade * 0.16})`;
-        ctx.fillRect(u, top, step, band);
-        if (!wood && !paved) continue;
-        const stagger = (y * rows + row) % 2 ? step / 2 : 0;
-        ctx.fillStyle = wood ? 'rgba(38,27,23,0.46)' : 'rgba(40,44,49,0.28)';
-        ctx.fillRect(u, top, step, 1);
-        if (!wood || (x + row) % 2 === 0) ctx.fillRect(u + stagger, top, 1, band);
-        ctx.fillStyle = wood ? 'rgba(192,143,92,0.27)' : 'rgba(227,211,187,0.13)';
-        ctx.fillRect(u, top + 1, step, 1);
-      }
-      if (tile === TERRAIN.earth || tile === TERRAIN.garden || tile === TERRAIN.ruin || tile === TERRAIN.rock) {
-        for (let n = 0; n < Math.max(1, 2 * CELL); n++) {
-          ctx.fillStyle = n % 2 ? 'rgba(173,157,115,0.21)' : 'rgba(30,36,31,0.26)';
-          ctx.fillRect(u + noise(x + n * 57, y) * (step - 3), v + noise(x, y + n * 39) * (step - 2), 2 + n % 2, 1);
-        }
-      }
       // 越高的地方稍微亮一點，一眼看出高低
       if (!map.slope[i]) {
         ctx.fillStyle = `rgba(255,240,220,${Math.min(0.17, map.top[i] * 0.019)})`;
@@ -150,40 +141,22 @@ function buildGround(scene, map) {
         ctx.fillStyle = shade > 0 ? `rgba(255,246,225,${shade})` : `rgba(20,24,30,${-shade})`;
         ctx.fillRect(u, v, step, step);
       }
-      // 階梯：每階的前緣畫亮線、下一階的豎板處畫暗線
-      const r = map.ramp[i];
-      if (r) {
-        const d = map.rampDir[i], n = stairSteps(map, i);
-        for (let k = 0; k < n; k++) {
-          const [u0, v0] = stairUV(d, k / n, 0), [u1, v1] = stairUV(d, (k + 1) / n, 1);
-          const x0 = u + Math.min(u0, u1) * step, y0 = v + Math.min(v0, v1) * step;
-          const w = Math.abs(u1 - u0) * step, h = Math.abs(v1 - v0) * step;
-          ctx.fillStyle = k % 2 ? 'rgba(255,240,215,0.07)' : 'rgba(0,0,0,0.05)';
-          ctx.fillRect(x0, y0, w, h);
-          // 前緣（靠梯底那側）
-          const [eu, ev] = stairUV(d, k / n, 0);
-          const vert = d >= 2;
-          ctx.fillStyle = 'rgba(255,244,222,0.38)';
-          if (vert) ctx.fillRect(u + Math.min(Math.max(eu * step - (d === 2 ? 2 : 0), 0), step - 2), v, 2, step);
-          else ctx.fillRect(u, v + Math.min(Math.max(ev * step - (d === 0 ? 2 : 0), 0), step - 2), step, 2);
-        }
-      }
       // 崖邊：比鄰格低 → 牆腳陰影（高的那側不畫亮邊）
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const j = ny * W + nx;
         if (isAbyss(map, i) || isAbyss(map, j)) continue;
-        if (map.wallType[j] || r || map.ramp[j] || map.slope[i] || map.slope[j]) continue;
+        if (map.wallType[j] || map.ramp[i] || map.ramp[j] || map.slope[i] || map.slope[j]) continue;
         const diff = map.top[i] - (isWater(map, j) ? map.level[j] - 1 : map.top[j]);
         if (Math.abs(diff) < 0.5) continue;
         const ex = dx > 0 ? u + step : u, ey = dy > 0 ? v + step : v;
         if (diff < 0) {
-          const g = dy ? ctx.createLinearGradient(0, ey, 0, ey - dy * 7) : ctx.createLinearGradient(ex, 0, ex - dx * 7, 0);
+          const g = dy ? ctx.createLinearGradient(0, ey, 0, ey - dy * FOOT_SHADE) : ctx.createLinearGradient(ex, 0, ex - dx * FOOT_SHADE, 0);
           g.addColorStop(0, 'rgba(0,0,0,0.42)');
           g.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = g;
-          if (dy) ctx.fillRect(u, dy > 0 ? ey - 7 : ey, step, 7); else ctx.fillRect(dx > 0 ? ex - 7 : ex, v, 7, step);
+          if (dy) ctx.fillRect(u, dy > 0 ? ey - FOOT_SHADE : ey, step, FOOT_SHADE); else ctx.fillRect(dx > 0 ? ex - FOOT_SHADE : ex, v, FOOT_SHADE, step);
         }
       }
     }
@@ -203,7 +176,7 @@ function buildGround(scene, map) {
   }
 
   // 地面頂面：平地每格一個四邊形；階梯每階一塊踏面，階與階之間補豎板（梯底、梯頂邊上的豎板由崖壁補）
-  const positions = [], uvs = [], indices = [];
+  const positions = [], uvs = [], indices = [], lips = []; // lips：踏面上離前緣幾公尺（只記踏面）
   const uvAt = (q) => [q[0] / CELL / W, 1 - q[2] / CELL / H];
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -228,6 +201,7 @@ function buildGround(scene, map) {
       for (let k = 0; k < n; k++) {
         const h = treadH(map, i, k, n);
         const q = [[k / n, 0], [k / n, 1], [(k + 1) / n, 0], [(k + 1) / n, 1]].map(([p, sv]) => P(...stairUV(d, p, sv), h));
+        lips.push([positions.length / 3, CELL / n]);
         pushQuad(positions, uvs, indices, q, uvAt, [0, 1, 0]);
         if (k > 0) {
           const hb = treadH(map, i, k - 1, n);
@@ -240,10 +214,12 @@ function buildGround(scene, map) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const lip = new Float32Array(positions.length / 3).fill(9);
+  for (const [n, depth] of lips) { lip[n] = lip[n + 1] = 0; lip[n + 2] = lip[n + 3] = depth; }
+  geometry.setAttribute('lip', new THREE.BufferAttribute(lip, 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const floor = new THREE.Mesh(geometry,
-    new THREE.MeshStandardMaterial({ map: canvasTexture(canvas, 8), roughness: 0.98 }));
+  const floor = new THREE.Mesh(geometry, makeGroundMaterial(map, canvasTexture(canvas)));
   floor.name = 'ground';
   floor.receiveShadow = true;
   scene.add(floor);
@@ -424,21 +400,33 @@ function addRiver(scene, map) {
   return time;
 }
 
+/** 磚牆：一張 4 排 × 3 塊，左右上下都能接續；缺角、受光邊、背光邊和表面斑點 */
 function masonryTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 96;
+  const S = 192, BW = S / 3, BH = S / 4, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
   const c = canvas.getContext('2d');
-  c.fillStyle = '#8a8680';
-  c.fillRect(0, 0, 96, 96);
-  for (let row = 0; row < 4; row++) {
-    for (let col = -1; col < 3; col++) {
-      const x = col * 32 + (row % 2) * 16;
-      const y = row * 24;
-      const value = 176 + Math.floor(noise(col, row) * 35);
-      c.fillStyle = `rgb(${value},${value},${value})`;
-      c.fillRect(x + 1, y + 1, 31, 22);
-      c.fillStyle = 'rgba(255,255,255,0.18)';
-      c.fillRect(x + 2, y + 2, 29, 2);
+  let seed = 41;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = '#77736d';
+  c.fillRect(0, 0, S, S);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    const value = 172 + random() * 44, warm = random() * 9;
+    const cut = [0, 1, 2, 3].map(() => 1 + random() * 6);
+    const dots = Array.from({ length: 13 }, () => [3 + random() * (BW - 10), 3 + random() * (BH - 8), 2 + random() * 5, random()]);
+    const l = 1.5, t = 1.5, r = BW - 1.5, b = BH - 1.5;
+    // 跨過右邊界的磚在左側再畫一次
+    for (const ox of row % 2 ? [0, -S] : [0]) {
+      c.save();
+      c.translate(col * BW + (row % 2) * BW / 2 + ox, row * BH);
+      c.beginPath();
+      [[l + cut[0], t], [r - cut[1], t], [r, t + cut[1]], [r, b - cut[2]], [r - cut[2], b], [l + cut[3], b], [l, b - cut[3]], [l, t + cut[0]]].forEach(([x, y]) => c.lineTo(x, y));
+      c.closePath();
+      c.fillStyle = `rgb(${value + warm | 0},${value | 0},${value - warm | 0})`;
+      c.fill(); c.clip();
+      for (const [x, y, w, q] of dots) { c.fillStyle = q < 0.6 ? `rgba(40,36,40,${0.06 + q * 0.14})` : `rgba(255,255,255,${(q - 0.4) * 0.3})`; c.fillRect(x, y, w, 2.5); }
+      c.fillStyle = 'rgba(255,255,255,0.24)'; c.fillRect(0, t, BW, 3);
+      c.fillStyle = 'rgba(28,26,34,0.24)'; c.fillRect(0, b - 4, BW, 4); c.fillRect(l, 0, 2.5, BH);
+      c.restore();
     }
   }
   return canvasTexture(canvas);

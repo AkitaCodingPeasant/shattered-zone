@@ -96,7 +96,9 @@ export class Cutaway {
 
   cutMaterial(source, low) {
     const material = source.clone();
+    const own = Object.hasOwn(source, 'onBeforeCompile') ? source : null; // 地面自己也改過著色器，先套用它的再加挖洞
     material.onBeforeCompile = (shader) => {
+      own?.onBeforeCompile(shader);
       Object.assign(shader.uniforms, this.shared, { cutLow: { value: low } });
       shader.vertexShader = 'varying vec3 vCutW;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   vec4 cutW = vec4(transformed, 1.0);
@@ -108,7 +110,8 @@ export class Cutaway {
       const end = body.lastIndexOf('}');
       shader.fragmentShader = CUT_HEAD + body.slice(0, end) + CUT_TAIL + body.slice(end);
     };
-    material.customProgramCacheKey = () => 'cutaway';
+    const key = own ? `cutaway ${own.customProgramCacheKey()}` : 'cutaway';
+    material.customProgramCacheKey = () => key;
     return material;
   }
 
