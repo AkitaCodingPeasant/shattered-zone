@@ -14,7 +14,7 @@ import { TRUST_REWARD } from './traders.js';
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
  *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS）,
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
- *               會開放地圖或商人的任務，目標只能在已經開放的地圖，也不要求打 Boss
+ *               會開放地圖或商人的任務，目標只能在已經開放的地圖（或同一個任務的 transit 會開放的地圖），也不要求打 Boss
  *   objectives 目標清單，type：
  *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）
  *     retrieve  帶出道具 { item, map, spots: [[x, y]…], area }：任務進行中、手上還沒有這件道具時，進戰局才隨機出現在
@@ -25,6 +25,7 @@ import { TRUST_REWARD } from './traders.js';
  *                 NPC 只有玩家看得到，不會受傷、不擋路也不擋子彈，目標開放時才出現
  *     visit     到達地點 { map, x, y, r 半徑（格）, label, mark }
  *     plant     到地點安裝物品 { map, x, y, r, label, mark, item, time 按住 E 幾秒, verb 動詞（不填 = 安裝） }：安裝後物品消耗掉
+ *     transit   從轉移撤離點離開 { map, exit 撤離點名稱, to 目的地地圖 }：達成時永久開放目的地（撤離點見 maps/index.js）
  *     operation 完成特殊行動 { op 行動 id（operations.js）}：接了任務行動才開放，任務完成後永久開放
  *     kill      擊殺 { count, target, weapon, map, mode }
  *                 target：{ faction 陣營 id（factions.js）} 或 { boss Boss id }；不填 = 任何敵人
@@ -76,11 +77,11 @@ export const QUESTS = [
     accept: ['「我只是要確認收貨人還在不在。」', '「三間屋子都看一眼。名冊找到就帶出來，別留在那裡。」'],
     complete: ['「……稅額都繳清了。這些畫紅圈的，一戶也沒欠。」', '「這種事，不該是我這張櫃檯管的。」'],
     objectives: [
-      { type: 'visit', map: 'ferry', x: 50, y: 122, r: 5, label: '西田農舍', mark: 'show' },
-      { type: 'visit', map: 'ferry', x: 124, y: 119, r: 5, label: '村中民宅', mark: 'show' },
-      { type: 'visit', map: 'ferry', x: 144, y: 133, r: 5, label: '水磨坊', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 54, y: 164, r: 6, label: '西田農舍', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 169, y: 173, r: 6, label: '連棟民宅', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 190, y: 202, r: 6, label: '水磨坊', mark: 'show' },
       { type: 'retrieve', item: 'q_ledger', map: 'ferry', area: '酒館、村長家、雜貨鋪或禮拜堂', spots: [
-        [120, 87], [127, 87], [133, 91], [176, 114], [189, 118], [106, 112], [179, 68], [189, 71],
+        [165, 125], [170, 125], [177, 129], [254, 161], [241, 165], [126, 165], [129, 165], [236, 96], [236, 99],
       ] },
     ],
     rewards: { money: 2000, items: [['bag_small', 1]], trust: TRUST_REWARD.quest },
@@ -95,7 +96,7 @@ export const QUESTS = [
       '「你問當初那只箱子？公會只管簽收，不管裡面裝什麼。……去炭窯吧。」'],
     complete: ['「見到了？那就好。」', '「她跟你說什麼，不用告訴我。」'],
     objectives: [{
-      type: 'talk', npc: 'margot', map: 'ferry', x: 228, y: 51, face: 0, label: '北林徑炭窯', mark: 'show',
+      type: 'talk', npc: 'margot', map: 'ferry', x: 353, y: 68, face: 0, label: '北林徑炭窯', mark: 'show',
       lines: [
         '「站在那裡就好。名冊拿出來，我看紅圈。」',
         '「……果然。畫圈的不是欠稅的人，是有魔術天賦的人。」',
@@ -112,22 +113,23 @@ export const QUESTS = [
       '渡口關卡的守軍領公會的餉，瑪歌的編制表上卻沒有這支隊伍。',
       '人從柳渡村帶走，一定會經過關卡，過關就要開押運單。瑪歌要那張單子。怎麼進去她不管，不必和他們的隊長硬拚。',
     ],
-    accept: ['「我不能自己去。我一出現，單子就燒掉了。」', '「稅務所、兵舍、旁邊的營帳，都找一遍。」'],
+    accept: ['「我不能自己去。我一出現，單子就燒掉了。」', '「兵舍、稅務堡、囚牢，都找一遍。」'],
     complete: ['「貨物一欄寫的是件數。他們把人寫成件數。」', '「目的地是海崖港城。收件人……這個名字我聽過。」'],
-    objectives: [{ type: 'retrieve', item: 'q_waybill', map: 'ferry', area: '渡口關卡的稅務所、兵舍或營帳旁',
-      spots: [[230, 83], [227, 89], [237, 85], [232, 113], [249, 89]] }],
-    rewards: { money: 3000, items: [['helm_iron', 1]], trust: TRUST_REWARD.major, maps: ['harbor'] },
+    objectives: [{ type: 'retrieve', item: 'q_waybill', map: 'ferry', area: '渡口關卡的兵舍、稅務堡或囚牢',
+      spots: [[337, 167], [349, 168], [369, 140], [391, 141], [396, 124], [410, 123]] }],
+    rewards: { money: 3000, items: [['helm_iron', 1]], trust: TRUST_REWARD.major },
   },
   {
     id: 'margot_consignee', trader: 'margot', requires: 'margot_ledger', title: '收件人',
     story: [
       '押運單的收件人是「梅瑞克商會」，一個從島嶼來的火藥商，在海崖港城賣火器。',
       '瑪歌認為他有嫌疑，但審判官一走進港城，所有人都會閉嘴。你只是個來買鉛丸的傭兵，合適得多。',
+      '往港城的陸路被公會封了。那些箱子怎麼去，你就怎麼去：渡口關卡最裡面的裝船碼頭，每天都有貨船開往港城。',
     ],
-    accept: ['「他在碼頭東邊的木工房訂貨箱。去問他，箱子是裝什麼用的。」', '「聽他說，記下來。別替他下結論，也別替我下。」'],
+    accept: ['「船夫收了我的錢，只認這封信，不問你是誰。上船就好。」', '「他在碼頭東邊的木工房訂貨箱。去問他，箱子是裝什麼用的。」', '「聽他說，記下來。別替他下結論，也別替我下。」'],
     complete: ['「你覺得他沒說謊。」', '「我也這麼覺得。這反而更麻煩。」'],
-    objectives: [{
-      type: 'talk', npc: 'merrick', map: 'harbor', x: 349, y: 207, face: -Math.PI / 2, label: '木工房', mark: 'show',
+    objectives: [{ type: 'transit', map: 'ferry', exit: '往港城的貨船', to: 'harbor' }, {
+      type: 'talk', npc: 'merrick', after: 0, map: 'harbor', x: 349, y: 207, face: -Math.PI / 2, label: '木工房', mark: 'show',
       lines: [
         '「買火器？訂貨箱？都不是？……別摸那個桶子，拜託。」',
         '「押運單？我看看。梅瑞克商會，沒錯，是我。可是柳渡村？我在那裡連一顆鉛丸都沒賣過。」',

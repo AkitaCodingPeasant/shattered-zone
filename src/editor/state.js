@@ -178,7 +178,7 @@ export const EXTRACTS = [${lines(o.EXTRACTS)}];
 // [x, y, 種類, { keys: [鑰匙 id] }?]：第四項是鎖，見 src/data/keys.js
 export const CRATES = [${chunk(o.CRATES, 8)}];
 
-// [x, y, 'guard'?]：guard 一定會生成衛兵隊長
+// [x, y, 'post'|'guard'?]：有填就優先生成；guard 另外帶一名衛兵隊長
 export const ENEMY_SPAWNS = [${chunk(o.ENEMY_SPAWNS, 10)}];
 
 // Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js

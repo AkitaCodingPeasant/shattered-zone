@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, DEPLOY_MAPS } from '../data/map.js';
+import { DEFAULT_MAP, DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { QUESTS } from '../data/quests.js';
 import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
 
@@ -34,7 +34,16 @@ function unlockText(key, id) {
   const q = QUESTS.find((x) => x.rewards?.[key]?.includes(id));
   return q ? `完成${TRADER[q.trader].person}的任務「${q.title}」後開放` : '完成指定任務後開放';
 }
-export const mapUnlockText = (id) => unlockText('maps', id);
+export function mapUnlockText(id) {
+  for (const q of QUESTS) {
+    const o = q.objectives.find((x) => x.type === 'transit' && x.to === id);
+    if (o) return `接下${TRADER[q.trader].person}的任務「${q.title}」，從${mapInfo(o.map).name}的「${o.exit}」離開一次後開放`;
+  }
+  return unlockText('maps', id);
+}
+
+/** 從轉移撤離點離開：永久開放目的地地圖 */
+export function openMap(save, id) { addTo(save.progress.maps, [id]); }
 
 /** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */
 export function offerOf(save, traderId, id) {

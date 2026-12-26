@@ -124,6 +124,7 @@ function shortGoal(o) {
     case 'talk': return `和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
     case 'visit': return `到${o.label}`;
     case 'plant': return `${o.verb ?? '安裝'}${ITEMS[o.item].name}`;
+    case 'transit': return `搭「${o.exit}」到${placeName(o.to)}`;
     case 'operation': return `特殊行動「${OPERATION[o.op].name}」`;
     default: return objText(o);
   }

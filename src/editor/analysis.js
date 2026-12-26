@@ -196,7 +196,7 @@ export function analyze() {
   if (D.length) {
     for (let i = 0; i < W * H; i++) if (!t.solid[i] && district[i] >= 0) stats[district[i]].area++;
     for (const c of O.CRATES) { const s = stats[dOf(c[0], c[1])]; if (s) { s.crates[c[2]] = (s.crates[c[2]] || 0) + 1; s.crateN++; } }
-    for (const [x, y, g] of O.ENEMY_SPAWNS) { const s = stats[dOf(x, y)]; if (s) { if (g) s.guards++; else s.enemies++; } }
+    for (const [x, y, g] of O.ENEMY_SPAWNS) { const s = stats[dOf(x, y)]; if (s) { if (g === 'guard') s.guards++; else s.enemies++; } }
     for (const p of O.PROPS) { const s = stats[dOf(p[1], p[2])]; if (s) s.props++; }
     for (const [x, y] of O.PLAYER_SPAWNS) { const s = stats[dOf(x, y)]; if (s) s.spawns++; }
     for (const e of O.EXTRACTS) { const s = stats[dOf(e.x, e.y)]; if (s) s.extracts++; }

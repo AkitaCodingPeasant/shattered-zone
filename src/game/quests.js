@@ -6,7 +6,7 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
-import { grantProgress } from '../core/progress.js';
+import { grantProgress, mapOpen } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
 
@@ -43,6 +43,7 @@ export function objText(o) {
     case 'talk': return `在${mapName(o.map)}的${o.label}和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
     case 'visit': return `在${mapName(o.map)}找到：${o.label}`;
     case 'plant': return `在${mapName(o.map)}的${o.label}${o.verb ?? '安裝'}${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
+    case 'transit': return `從${mapName(o.map)}的「${o.exit}」前往${mapName(o.to)}`;
     case 'operation': return `在${mapName(OPERATION[o.op].map)}完成特殊行動「${OPERATION[o.op].name}」`;
     case 'kill': {
       const w = o.weapon ? `用${o.weapon.id ? itemName(o.weapon.id) : KIND_NAME[o.weapon.kind]}` : '';
@@ -95,7 +96,7 @@ const makeAll = (list) => (list || []).map(([id, n]) => makeItem(id, n));
 
 export function acceptQuest(save, q) {
   if (questStatus(save, q) !== 'available') return false;
-  save.quests[q.id] = { state: 'active', prog: q.objectives.map(() => 0) };
+  save.quests[q.id] = { state: 'active', prog: q.objectives.map((o) => (o.type === 'transit' && mapOpen(save, o.to) ? 1 : 0)) };
   if (q.give?.length) {
     sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: q.accept.join('\n'), items: makeAll(q.give) });
   }
@@ -317,8 +318,9 @@ export class QuestTracker {
   }
 
   /** 戰局結束：依進度模式算出寫回存檔的進度 { 任務 id: { 目標序號: 進度 } } */
-  result(outcome) {
+  result(outcome, exit = null) {
     const ok = outcome === 'extracted';
+    if (ok) for (const t of this.objs) if (t.o.type === 'transit' && t.here && t.o.exit === exit?.name) t.cur = t.need;
     const out = {};
     for (const t of this.objs) {
       const mode = t.o.mode || 'normal';

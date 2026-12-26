@@ -523,12 +523,162 @@ function bellGeometry() {
   ]);
 }
 
+/** 水車：橫跨四公尺寬的水道，輪軸沿東西向，下緣泡在水裡 */
+function waterwheelGeometry() {
+  const R = 1.7, parts = [mapTo(new THREE.CylinderGeometry(0.16, 0.16, 4, 8).rotateZ(Math.PI / 2).translate(0, 1.35, 0), 'beam')];
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2, y = 1.35 + Math.cos(a) * R, z = Math.sin(a) * R;
+    parts.push(mapTo(new THREE.BoxGeometry(2.5, 0.62, 0.09).rotateX(a).translate(0, y, z), 'planks'));
+    for (const x of [-1.1, 1.1]) {
+      parts.push(mapTo(new THREE.BoxGeometry(0.12, R, 0.1).rotateX(a).translate(x, 1.35 + Math.cos(a) * R / 2, Math.sin(a) * R / 2), 'beam'));
+      const b = a + Math.PI / 10;
+      parts.push(mapTo(new THREE.BoxGeometry(0.12, 0.14, 1.05).rotateX(b).translate(x, 1.35 + Math.cos(b) * R * 0.93, Math.sin(b) * R * 0.93), 'beam'));
+    }
+  }
+  return merge(parts);
+}
+
+/** 貨船：靠在碼頭邊的平底船，船頭朝南，甲板上有貨箱、桅杆和收起來的帆 */
+function bargeGeometry() {
+  return merge([
+    box('planks', [3.2, 0.5, 7.4], [0, 0.55, -0.4]),
+    ...[-1.65, 1.65].map((x) => box('beam', [0.2, 1.15, 7.6], [x, 0.75, -0.4])),
+    box('beam', [3.4, 1.4, 0.2], [0, 0.85, -4.2]),
+    box('beam', [2.9, 1.2, 0.5], [0, 0.8, 3.6]),
+    box('beam', [1.7, 1.1, 0.6], [0, 0.9, 4.1]),
+    box('beam', [0.24, 4.6, 0.24], [0, 3.1, 0.2]),
+    mapTo(new THREE.CylinderGeometry(0.24, 0.24, 3.2, 8).rotateZ(Math.PI / 2).translate(0, 4.6, 0.2), 'cloth'),
+    ...[[-0.8, -2.8], [0.6, -2.7], [-0.7, -1.4], [0.8, 1.8]].map(([x, z]) => box('crate', [1.1, 0.95, 1.1], [x, 1.27, z])),
+    box('crate', [0.9, 0.8, 0.9], [-0.1, 2.14, -2.75]),
+  ]);
+}
+
+/** 染池：方形木框，裡面是染液（gold 橙黃、rug 靛藍各半） */
+function vatGeometry() {
+  return merge([
+    ...[-0.85, 0.85].flatMap((d) => [box('planks', [0.16, 0.8, 1.84], [d, 0.4, 0]), box('planks', [1.84, 0.8, 0.16], [0, 0.4, d])]),
+    box('beam', [0.12, 0.7, 1.6], [0, 0.35, 0]),
+    box('rug', [0.8, 0.04, 1.6], [-0.42, 0.64, 0]),
+    box('gold', [0.8, 0.04, 1.6], [0.42, 0.64, 0]),
+  ]);
+}
+
+/** 晾布架：兩根木柱一條橫桿，掛三塊染好的長布 */
+function clothGeometry() {
+  return merge([
+    ...[-1.4, 1.4].map((x) => box('beam', [0.13, 2.3, 0.13], [x, 1.15, 0])),
+    box('beam', [2.95, 0.1, 0.1], [0, 2.25, 0]),
+    box('rug', [0.86, 1.85, 0.07], [-0.9, 1.28, 0.02]),
+    box('cloth', [0.86, 1.95, 0.07], [0.02, 1.23, -0.03]),
+    box('gold', [0.86, 1.8, 0.07], [0.92, 1.31, 0.03]),
+  ]);
+}
+
+/** 燻魚架：低矮的木架上掛著一排魚 */
+function smokerackGeometry() {
+  return merge([
+    ...[-1.3, 1.3].map((x) => box('beam', [0.12, 1.05, 0.5], [x, 0.52, 0])),
+    box('beam', [2.8, 0.08, 0.08], [0, 1.02, -0.16]), box('beam', [2.8, 0.08, 0.08], [0, 1.02, 0.16]),
+    ...Array.from({ length: 6 }, (_, k) => box('iron', [0.16, 0.46, 0.1], [-1 + k * 0.4, 0.74, k % 2 ? 0.16 : -0.16])),
+    box('ember', [1.6, 0.08, 0.5], [0, 0.06, 0]),
+  ]);
+}
+
+/** 碼頭吊臂：石座、立柱、斜撐與伸向東邊的吊桿，吊著一個貨箱 */
+function craneGeometry() {
+  return merge([
+    ashlar([1.8, 0.5, 1.8], [0, 0, 0]),
+    box('beam', [0.34, 4, 0.34], [0, 2.4, 0]),
+    box('beam', [4.2, 0.26, 0.26], [1.4, 4.3, 0]),
+    mapTo(new THREE.BoxGeometry(2.3, 0.18, 0.18).rotateZ(0.8).translate(0.85, 3.45, 0), 'beam'),
+    box('iron', [0.06, 1.5, 0.06], [3.2, 3.5, 0]),
+    box('crate', [0.95, 0.8, 0.95], [3.2, 2.4, 0]),
+    box('stone', [0.8, 0.7, 0.8], [-0.75, 3.9, 0]),
+  ]);
+}
+
+/** 長椅：椅面、靠背（在北側）與兩端的側板 */
+function pewGeometry() {
+  return merge([
+    box('planks', [3.7, 0.12, 0.62], [0, 0.46, 0.05]),
+    box('planks', [3.7, 0.62, 0.1], [0, 0.74, -0.32]),
+    ...[-1.82, 0, 1.82].map((x) => box('beam', [0.12, x ? 0.95 : 0.42, 0.74], [x, x ? 0.48 : 0.21, 0])),
+  ]);
+}
+
+/** 祭壇：石台鋪長布，上面兩座燭台和一本攤開的書 */
+function altarGeometry() {
+  return merge([
+    ashlar([3.6, 0.85, 0.86], [0, 0, 0]),
+    box('stone', [3.9, 0.14, 1], [0, 0.92, 0]),
+    box('cloth', [1.5, 0.03, 1.04], [0, 1.005, 0]), box('cloth', [1.5, 0.6, 0.03], [0, 0.7, 0.51]),
+    box('gold', [1.5, 0.08, 0.035], [0, 0.44, 0.515]),
+    box('linen', [0.62, 0.06, 0.42], [0, 1.05, 0.05]),
+    ...[-1.35, 1.35].flatMap((x) => [box('gold', [0.24, 0.05, 0.24], [x, 1.01, 0]), box('gold', [0.07, 0.4, 0.07], [x, 1.22, 0]), box('linen', [0.09, 0.2, 0.09], [x, 1.5, 0])]),
+  ]);
+}
+
+/** 告示牌：雙柱木板加小屋簷，貼滿稅單 */
+function noticeGeometry() {
+  return merge([
+    ...[-1.3, 1.3].map((x) => box('beam', [0.16, 2.2, 0.16], [x, 1.1, 0])),
+    box('planks', [2.5, 1.2, 0.1], [0, 1.35, 0]),
+    box('beam', [3, 0.12, 0.5], [0, 2.22, 0.06]),
+    ...[[-0.85, 1.5, 0.05], [-0.3, 1.3, -0.04], [0.25, 1.52, 0.03], [0.82, 1.32, -0.06]].flatMap(([x, y, tilt]) => [
+      mapTo(new THREE.BoxGeometry(0.42, 0.56, 0.03).rotateZ(tilt).translate(x, y, 0.07), 'linen'),
+      box('rug', [0.1, 0.1, 0.03], [x + 0.08, y - 0.18, 0.09])]),
+  ]);
+}
+
+/** 大秤：立柱、橫桿，兩端用鐵鍊吊著秤盤，一邊放貨、一邊放砝碼 */
+function scaleGeometry() {
+  return merge([
+    box('planks', [1.5, 0.12, 0.8], [0, 0.06, 0]),
+    box('beam', [0.18, 1.8, 0.18], [0, 1, 0]),
+    box('beam', [1.8, 0.12, 0.14], [0, 1.85, 0]),
+    ...[-0.72, 0.72].flatMap((x) => [...[-0.22, 0.22].map((d) => box('iron', [0.04, 1, 0.04], [x + d, 1.32, 0])), box('iron', [0.62, 0.06, 0.62], [x, 0.8, 0])]),
+    box('crate', [0.4, 0.34, 0.4], [-0.72, 1, 0]),
+    box('iron', [0.24, 0.28, 0.24], [0.66, 0.97, 0]), box('iron', [0.16, 0.18, 0.16], [0.86, 0.92, 0.12]),
+  ]);
+}
+
+/** 囚籠：木底木頂、四面鐵條，掛著徵收官的藍色封條 */
+function cageGeometry() {
+  const bars = [-0.6, -0.3, 0, 0.3, 0.6];
+  return merge([
+    box('planks', [1.8, 0.16, 1.8], [0, 0.12, 0]), box('planks', [1.8, 0.12, 1.8], [0, 1.72, 0]),
+    ...[-0.82, 0.82].flatMap((x) => [-0.82, 0.82].map((z) => box('beam', [0.15, 1.6, 0.15], [x, 0.92, z]))),
+    ...[-0.82, 0.82].flatMap((d) => bars.flatMap((k) => [box('iron', [0.05, 1.5, 0.05], [k, 0.92, d]), box('iron', [0.05, 1.5, 0.05], [d, 0.92, k])])),
+    box('rug', [0.34, 0.34, 0.03], [0, 1.1, 0.87]),
+  ]);
+}
+
+/** 拒馬：一根橫木，交叉插著削尖的木樁 */
+function barricadeGeometry() {
+  return merge([
+    box('beam', [2.9, 0.18, 0.18], [0, 0.6, 0]),
+    ...[-1.2, -0.72, -0.24, 0.24, 0.72, 1.2].map((x, k) => mapTo(new THREE.CylinderGeometry(0.025, 0.075, 1.6, 6).rotateX(k % 2 ? 0.72 : -0.72).translate(x, 0.6, 0), 'beam')),
+  ]);
+}
+
+/** 崗亭：三面木板的小亭，門朝南 */
+function sentryGeometry() {
+  return merge([
+    box('planks', [1.6, 0.12, 1.6], [0, 0.06, 0]),
+    box('planks', [1.6, 2, 0.12], [0, 1.1, -0.74]), ...[-0.74, 0.74].map((x) => box('planks', [0.12, 2, 1.5], [x, 1.1, 0])),
+    ...[-0.74, 0.74].map((x) => box('beam', [0.16, 2.1, 0.16], [x, 1.05, 0.74])),
+    box('beam', [2, 0.14, 2], [0, 2.16, 0]), box('rug', [1.5, 0.3, 0.05], [0, 1.95, 0.84]),
+  ]);
+}
+
 const MODELS = {
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
   pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry, bell: bellGeometry,
+  waterwheel: waterwheelGeometry, barge: bargeGeometry, vat: vatGeometry, cloth: clothGeometry, smokerack: smokerackGeometry, crane: craneGeometry,
+  pew: pewGeometry, altar: altarGeometry, notice: noticeGeometry, scale: scaleGeometry, cage: cageGeometry, barricade: barricadeGeometry, sentry: sentryGeometry,
 };
 
 /** 只在演出裡出現的東西，不能擺在地圖上 */

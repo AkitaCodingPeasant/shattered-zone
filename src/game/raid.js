@@ -233,12 +233,15 @@ export class Raid {
     const spawn = bossSite ? bossSite.player ?? simulationStart(map, bossSite.boss) : spawnAt || pick(map.playerSpawns);
     // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
     const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
-    const open = map.extracts.filter((e) => !e.keys);
+    // 轉移撤離點（EXTRACTS 的 quest）：接了任務才開放，之後每局都有，不佔名額
+    const transits = map.extracts.filter((e) => e.quest && (testContent || quests?.[e.quest]));
+    const open = map.extracts.filter((e) => !e.keys && !e.quest);
     const far = shuffle(open.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
     const close = open.filter((e) => !far.includes(e)).sort((a, b) => travel(b) - travel(a));
     this.extracts = bossTest ? [] : [
       ...[...far, ...close].slice(0, Math.ceil(open.length * EXTRACT_SHARE)),
-      ...map.extracts.filter((e) => e.keys), // 上鎖的門後面的撤離點固定開放，不佔名額
+      ...transits,
+      ...map.extracts.filter((e) => e.keys && !e.quest), // 上鎖的門後面的撤離點固定開放，不佔名額
     ].map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
@@ -411,7 +414,7 @@ export class Raid {
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
       : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
-      : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
+      : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.to ? `（前往${mapInfo(e.to).name}）` : '') + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
     if (!info.story) ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
     this.cutscenes.emit('start');
@@ -587,14 +590,14 @@ export class Raid {
     post.position.set(-0.92, 1.175, -1.58);
     const flag = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.68, 0.09),
-      new THREE.MeshStandardMaterial({ color: 0x83b48c, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: e.to ? 0x6f9fd0 : 0x83b48c, roughness: 0.95 }),
     );
     flag.position.set(-0.46, 1.88, -1.58);
     flag.rotation.z = -0.13;
     g.add(ring, disc, post, flag);
     g.position.copy(pos);
     this.scene.add(g);
-    return { name: e.name, keys: e.keys ?? null, pos, group: g, ring, closed: false };
+    return { name: e.name, keys: e.keys ?? null, to: e.to ?? null, pos, group: g, ring, closed: false };
   }
 
   /** 關閉目前所有撤離點，回傳恢復原狀的函式 */
@@ -2644,7 +2647,8 @@ export class Raid {
       endValue: p.carriedValue(),
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
-      quests: this.quests?.result(outcome) ?? null,
+      quests: this.quests?.result(outcome, exit) ?? null,
+      to: outcome === 'extracted' ? exit?.to ?? null : null, // 從轉移撤離點離開：目的地地圖
       operations: this.operations?.results ?? [],
       scenes: this.cutscenes.watched,
       tips: [...(this.tutorial?.learned ?? [])],

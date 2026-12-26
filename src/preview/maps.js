@@ -37,6 +37,8 @@ const PROP_NAMES = {
   bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
   stake: '刑柱', blanks: '空白武器架', furnace: '大熔爐', mold: '鑄模台', engraver: '腥紅刻印台',
   pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯', bell: '鐘架',
+  waterwheel: '水車', barge: '貨船', vat: '染池', cloth: '晾布架', smokerack: '燻魚架', crane: '吊臂',
+  pew: '長椅', altar: '祭壇', notice: '告示牌', scale: '大秤', cage: '囚籠', barricade: '拒馬', sentry: '崗亭',
 };
 // 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
 const CRATE_LOOK = {
@@ -454,6 +456,10 @@ function partsBoard() {
   [['pillar', 60, 54], ['desk', 63, 54], ['throne', 68, 54], ['carpet', 63, 57]].forEach(([kind, x, y]) => {
     props.push([kind, x, y, 0]);
     labels.push([PROP_NAMES[kind], x + 1.5, y + (kind === 'carpet' ? 3.4 : 2.6)]);
+  });
+  [['vat', 2, 31], ['cloth', 6, 31], ['smokerack', 11, 31], ['crane', 16, 31], ['waterwheel', 21, 31], ['barge', 27, 31], ['pew', 2, 36], ['altar', 8, 36], ['notice', 14, 36], ['scale', 19, 36], ['cage', 2, 41], ['barricade', 7, 41], ['sentry', 13, 41]].forEach(([kind, x, y]) => {
+    props.push([kind, x, y, 0]);
+    labels.push([PROP_NAMES[kind], x + 1.5, y + (kind === 'barge' ? 9.6 : 2.8)]);
   });
   ['crate', 'medical', 'weapon', 'safe'].forEach((kind, k) => {
     const x = 3 + k * 5, y = 54;

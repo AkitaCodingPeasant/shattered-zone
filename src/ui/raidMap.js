@@ -93,7 +93,7 @@ export class RaidMap {
     c.textAlign = 'center';
     for (const ex of r.extracts) {
       if (ex.closed) continue;
-      c.fillStyle = '#5dff8a';
+      c.fillStyle = ex.to ? '#7cc4ff' : '#5dff8a';
       dot(ex.pos, 8);
       if (!labels) continue;
       // 靠邊的名稱往內移，不超出地圖

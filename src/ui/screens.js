@@ -838,6 +838,10 @@ export class StashScreen {
 /** event：特殊事件模擬器的設定（Raid 的 event） */
 export function renderResult(res, bossTest = false, opening = false, event = null) {
   $('btn-result-menu').classList.toggle('hidden', !opening);
+  const travel = !bossTest && !opening && !event && res.to ? mapInfo(res.to).name : null; // 轉移撤離：可以直接接著打目的地
+  $('btn-result-go').classList.toggle('hidden', !travel);
+  $('btn-result-go').textContent = `繼續前往${travel}`;
+  $('btn-result-ok').classList.toggle('primary', !travel);
   if (opening) {
     $('btn-result-ok').textContent = '從頭再來';
     $('result-title').textContent = '你沒能離開';
@@ -871,6 +875,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   const m = Math.floor(res.elapsed / 60), s = Math.floor(res.elapsed % 60);
   const gain = res.endValue - res.startValue;
   $('result-body').innerHTML = `
+    ${travel ? `<p class="note">你搭船到了${travel}，這張地圖已經永久開放。可以帶著身上的東西直接繼續，或先回倉庫。</p>` : ''}
     <div class="row"><span>存活時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
     <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>
     ${res.operations.map((op) => `<div class="row"><span>特殊行動・${op.name}</span><b class="${op.ok ? 'pos' : 'neg'}">${op.ok ? '成功' : '失敗'}</b></div>`).join('')}

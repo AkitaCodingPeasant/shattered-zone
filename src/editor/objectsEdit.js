@@ -227,7 +227,7 @@ export function renderProps() {
       html += `<label>種類 <select data-f="kind">${CRATE_KINDS.map((p) => `<option value="${p}" ${p === o[2] ? 'selected' : ''}>${OBJECT_NAMES[p]}</option>`).join('')}</select></label>
         <div class="help">可以開鎖的鑰匙（都不勾＝沒上鎖）</div>${keyBoxes(o[3]?.keys ?? [])}`;
     } else if (k === 'ENEMY_SPAWNS') {
-      html += `<label><input type="checkbox" data-f="guard" ${o[2] ? 'checked' : ''}> 一定生成衛兵隊長</label>`;
+      html += `<label>生成 <select data-f="guard">${[['', '隨機抽選'], ['post', '優先生成'], ['guard', '優先生成，帶衛兵隊長']].map(([v, n]) => `<option value="${v}" ${v === (o[2] || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     } else if (k === 'BOSS_SPAWNS') {
       const total = chanceTotal(S.O.BOSS_SPAWNS, o.boss), extras = {};
       for (const { label } of siteCells(o)) extras[label] = (extras[label] || 0) + 1;
@@ -290,7 +290,7 @@ export function renderProps() {
         else if (f === 'simulationOnly') {
           if (v) { o.simulationOnly = true; delete o.chance; }
           else { o.chance = chanceLeft(o.boss); delete o.simulationOnly; }
-        } else if (f === 'guard') { if (v) o[2] = 'guard'; else o.length = 2; }
+        } else if (f === 'guard') { if (v) o[2] = v; else o.length = 2; }
         else if (f === 'name') o.name = v.trim() || o.name;
         else if (f === 'cover') { if (v) o.cover = v; else delete o.cover; }
       });

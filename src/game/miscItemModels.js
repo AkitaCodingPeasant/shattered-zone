@@ -184,6 +184,12 @@ const KEY_BOWS = {
     add(g, geo, mt, [0, 0.5, -0.05]);
     add(g, ball(0.085), M.edge, [0.04, 0.42, 0.06]);
   },
+  // 漁人：直立的魚，頭朝上
+  fish: (g, M, mt) => {
+    add(g, slab([[0, 0.92], [0.2, 0.68], [0.2, 0.48], [0.06, 0.3], [0.22, 0.1], [-0.22, 0.1], [-0.06, 0.3], [-0.2, 0.48], [-0.2, 0.68]], 0.12), mt);
+    add(g, ball(0.045), M.hole, [0.07, 0.7, 0.06]);
+    for (const y of [0.42, 0.52]) add(g, rbox(0.26, 0.025, 0.14, 0.008), M.edge, [0, y, 0]);
+  },
   // 杭特：瞄準鏡準心
   scope: (g, M, mt) => {
     add(g, ring(0.25, 0.05), mt, [0, 0.52, 0]);
@@ -419,6 +425,7 @@ const BUILDERS = {
   token_witch: (g, M) => tokenPlate(g, M, M.ruby, true),
   key_smuggler: (g, M) => keyShape(g, M, M.leaf, [0.2, 0.34, 0.12], 'moon'),
   key_castle: (g, M) => keyShape(g, M, M.steel, [0.22, 0.38, 0.22], 'tower'),
+  key_fisher: (g, M) => keyShape(g, M, M.brass, [0.24, 0.24, 0.36], 'fish'),
   key_vestry: (g, M) => keyShape(g, M, M.brass, [0.36, 0.16, 0.26], 'cross'),
   key_merchant: (g, M) => keyShape(g, M, M.brass, [0.26, 0.12, 0.34], 'scales'),
   key_miner: (g, M) => keyShape(g, M, M.iron, [0.34, 0.24], 'pick'),

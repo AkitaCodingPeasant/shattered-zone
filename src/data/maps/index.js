@@ -11,13 +11,16 @@
  * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
  *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
  * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
+ * objects.js 的 EXTRACTS 可填 to: 地圖 id、quest: 任務 id，成為「轉移撤離點」：接了那個任務才出現，之後每局固定開放，
+ *   不佔抽選名額、傭兵不走。從這裡撤離會永久開放目的地地圖，結算時可以帶著身上的東西直接前往
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
  * story：劇情地圖，由流程直接進入，不列入出戰清單；沒有時間限制，不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
  * night：夜晚的光線
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
-  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的小村，適合初次出戰：往東要先過溪，北邊吊橋隱蔽、村中石橋物資多、南邊水磨坊與淺灘開闊', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [217, 78, 40, 50] }] },
+  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 60, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [318, 118, 128, 69] }],
+    crateFinds: [{ id: 'key_fisher', chance: 0.03, areas: [[28, 224, 54, 40], [112, 218, 24, 14], [120, 110, 66, 70]] }] }, // 濕地、漁屋、柳渡下村
   { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, difficulty: 2, mercenaries: [10, 15], outside: 'sea',

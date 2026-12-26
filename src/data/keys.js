@@ -37,6 +37,7 @@ export const KEYS = {
   key_miner: { name: '礦工鑰匙', value: 3000, rarity: 3, desc: '海崖港城礦場的鑰匙，打得開礦工棚和碎石加工棚的側間。' },
   key_villager: { name: '鄉民鑰匙', value: 3000, rarity: 3, desc: '海崖港城外的鄉民共用的鑰匙，打得開南田農舍、林邊農舍和漁村的修網屋。' },
   key_resident: { name: '住民鑰匙', value: 3000, rarity: 3, desc: '海崖港城城內民宅的鑰匙，河岸、西街和東街三間小屋用的是同一種鎖。' },
+  key_fisher: { name: '漁人鑰匙', value: 8000, rarity: 4, uses: 10, desc: '柳渡村漁人共用的鑰匙，帶著魚腥味，打得開濕地燻魚場的船屋。' },
   key_test_copper: { name: '銅鑰匙', value: 3000, rarity: 3, demoOnly: true, desc: '試驗用：同時打得開寶庫和捷徑。' },
   key_test_iron: { name: '鐵鑰匙', value: 1200, rarity: 2, uses: 2, demoOnly: true, desc: '試驗用：打得開上鎖的武器箱與保險箱。鑰匙齒已經快磨平了。' },
   key_test_rusty: { name: '鏽鑰匙', value: 300, rarity: 1, uses: 1, demoOnly: true, desc: '試驗用：這把鑰匙不會發給你，用來看缺鑰匙時的提示。' },

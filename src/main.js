@@ -3,7 +3,7 @@ import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
 import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen } from './core/save.js';
-import { restock } from './core/progress.js';
+import { restock, openMap } from './core/progress.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
@@ -71,6 +71,7 @@ let state = 'menu';
 let paused = false;
 let resultFromBossTest = false;
 let resultFromEvent = false;
+let resultTo = null; // 剛從轉移撤離點離開：可以直接接著去的地圖
 let resultFromOpening = false;
 // 開發時讓測試腳本看得到戰局（量效能用）
 if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer };
@@ -103,8 +104,8 @@ function goSimulator(id) {
 const goBossSimulator = () => goSimulator('boss-sim');
 const goEventSimulator = () => goSimulator('event-sim');
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, button = null } = {}) {
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, event = null, button = null, to = null } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
@@ -130,7 +131,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event,
-      mapId: bossTest?.site.map ?? event?.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : save.map), spawnAt: event ? event.spawn : TEST?.spawn,
+      mapId: bossTest?.site.map ?? event?.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       questStash: practice ? null : stashGrid(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
@@ -205,6 +206,7 @@ function onRaidEnd(res) {
   resultFromBossTest = !!raid.bossTest;
   const { event } = raid;
   resultFromEvent = !!event;
+  resultTo = !TEST && !resultFromBossTest && !event ? res.to : null;
   if (!TEST && !resultFromBossTest && !event) {
     const st = save.stats;
     st.raids++;
@@ -216,6 +218,7 @@ function onRaidEnd(res) {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
       save.loadout = carriedOut(res);
+      if (res.to) openMap(save, res.to);
     } else {
       st.deaths++;
       // 陣亡：只留下貼身鐵匣和裡面的東西
@@ -266,6 +269,7 @@ document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   else if (resultFromEvent) goEventSimulator();
   else goStash();
 });
+document.getElementById('btn-result-go').addEventListener('click', (e) => { if (resultTo) deploy(null, { to: resultTo, button: e.currentTarget }); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
 document.getElementById('btn-abandon').addEventListener('click', () => {
