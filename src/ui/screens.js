@@ -2,12 +2,13 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
+import { traderMet, mapOpen, mapUnlockText, trustOf, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed } from '../data/quests.js';
 import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, MODE_HINT } from '../game/quests.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
-import { STASH_W } from '../config.js';
+import { STASH_W, DEMO } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
-import { MAPS } from '../data/map.js';
+import { MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';
@@ -24,7 +25,7 @@ const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
-const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖
+const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還沒開放就選清單中最後一張開放的）
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
@@ -169,6 +170,9 @@ export class StashScreen {
       const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
       this.flash(`${got ? `補齊了 ${got}與彈藥` : '武器與鑰匙已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
+    $('btn-trust').addEventListener('click', () => this.mutate((c) => { maxTrust(c.save); this.flash('所有商人的信任已滿'); }));
+    $('btn-unlock').addEventListener('click', () => this.mutate((c) => { unlockAll(c.save); this.flash('所有地圖、商人與任務商品已開放'); }));
+    for (const el of root.querySelectorAll('button.demo')) el.hidden = !DEMO;
     $('btn-deploy').addEventListener('click', async () => {
       const save = this.getSave();
       save.map = this.deployMap;
@@ -303,12 +307,12 @@ export class StashScreen {
     return null;
   }
 
-  /** 商人的貨架格子：依類別、大小排整齊（每個商人建一次） */
+  /** 商人的貨架格子：依類別、大小排整齊（每個商人建一次）；能不能買另外查 offer() */
   shopGrid(tid) {
     this.shops ||= new Map();
     let g = this.shops.get(tid);
     if (!g) {
-      const items = traderStock(tid).flatMap((grp) => grp.items).map((s) => {
+      const items = traderStock(tid).map((s) => {
         const it = buyItem(s);
         STOCK_OF.set(it, s);
         return it;
@@ -321,12 +325,18 @@ export class StashScreen {
     return g;
   }
 
-  /** 買下貨架上的物品 shopIt：扣錢、回傳新的物品（錢不夠回傳 null） */
+  /** 貨架上的物品現在能不能買（見 progress.js 的 offerOf） */
+  offer(c, shopIt) { return offerOf(c.save, this.tab, STOCK_OF.get(shopIt).id); }
+
+  /** 買下貨架上的物品 shopIt：扣錢與庫存、回傳新的物品（還沒開放、售完或錢不夠回傳 null） */
   pay(c, shopIt) {
     const s = STOCK_OF.get(shopIt);
+    const offer = this.offer(c, shopIt);
+    if (!offer.ok) { this.flash(offer.why); return null; }
     const price = buyPrice(s);
     if (c.save.money < price) { this.flash('資金不足'); return null; }
     c.save.money -= price;
+    recordSale(c.save, s.id);
     this.flash(`購買 ${ITEMS[s.id].name}${s.qty > 1 ? ' ×' + s.qty : ''}，花費 $${fmt(price)}`);
     return buyItem(s);
   }
@@ -362,7 +372,7 @@ export class StashScreen {
    */
   buyTarget(c, idx, dst, didx, opts) {
     const shopIt = this.list(c, 'shop')?.get(idx);
-    if (!shopIt) return null;
+    if (!shopIt || !this.offer(c, shopIt).ok) return null;
     const it = buyItem(STOCK_OF.get(shopIt));
     let held = it;
     const from = { get: () => held, set: (i, x) => { held = x; }, accepts: () => false };
@@ -406,7 +416,7 @@ export class StashScreen {
     const v = sellValue(this.tab, it);
     c.save.money += v;
     if (l.grid) l.grid.remove(it); else l.set(idx, null);
-    this.flash(`${ITEMS[it.id].name}賣給${this.trader.name}，獲得 $${fmt(v)}`);
+    this.flash(`${ITEMS[it.id].name}賣給${this.trader.person}，獲得 $${fmt(v)}`);
   }
 
   /** 改裝面板的候選配件：裝進第 slotIdx 槽 */
@@ -527,8 +537,9 @@ export class StashScreen {
     const d = ITEMS[it.id];
     const btns = [];
     if (loc.src === 'shop') {
-      const price = buyPrice(STOCK_OF.get(it));
-      return [{ act: 'buy', label: `購買 $${fmt(price)}`, cls: c.save.money < price ? 'dim' : '' }, { act: 'close', label: '關閉' }];
+      const price = buyPrice(STOCK_OF.get(it)), offer = this.offer(c, it);
+      if (!offer.ok) return [{ act: 'buy', label: offer.why, cls: 'dim' }, { act: 'close', label: '關閉' }];
+      return [{ act: 'buy', label: `購買 $${fmt(price)}${offer.tag ? `（${offer.tag}）` : ''}`, cls: c.save.money < price ? 'dim' : '' }, { act: 'close', label: '關閉' }];
     }
     if (loc.src === 'mail') return [{ act: 'store', label: '領取到倉庫' }, { act: 'carry', label: '領取到口袋／背包' }, { act: 'close', label: '關閉' }];
     const worn = ['weapon', 'armor', 'rune', 'packslot', 'vaultslot'].includes(loc.src);
@@ -540,7 +551,7 @@ export class StashScreen {
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
     const cost = d.armor ? repairCost(it) : 0;
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
-    if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.name} $${fmt(sellValue(this.tab, it))}` });
+    if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(this.tab, it))}` });
     else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
@@ -556,13 +567,14 @@ export class StashScreen {
     pop.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
   }
 
-  /** 準備：切到選地圖畫面，預設選海崖港城 */
+  /** 準備：切到選地圖畫面 */
   openDeploy() {
     $('skill-pop').classList.add('hidden');
     this.fw.closeAll();
     showScreen('deploy');
     this.deployMap = null;
-    this.pickMap(DEPLOY_DEFAULT_MAP);
+    const save = this.getSave();
+    this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : MAPS.findLast((m) => !m.testOnly && mapOpen(save, m.id)).id);
   }
 
   /** 回倉庫（放掉預覽的 3D 場景） */
@@ -574,14 +586,16 @@ export class StashScreen {
 
   /** 選地圖：右邊用地圖預覽器（maps.html 的嵌入模式）顯示 3D 全圖，不標出生點 */
   pickMap(id) {
-    if (this.deployMap === id) return;
+    const save = this.getSave();
+    if (this.deployMap === id || !mapOpen(save, id)) return;
     this.deployMap = id;
     $('map-frame').src = `/maps.html?embed=1&map=${id}`;
-    $('map-select').innerHTML = MAPS.filter((m) => !m.testOnly).map((m) => `
+    $('map-select').innerHTML = MAPS.filter((m) => !m.testOnly).map((m) => !mapOpen(save, m.id) ? `
+      <div class="skill-card locked"><b>${m.name}</b><span>尚未開放：${mapUnlockText(m.id)}</span></div>` : `
       <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
         <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人${m.mercenaries ? `、另有 ${[...new Set(m.mercenaries)].join('～')} 名傭兵` : ''}）</span>
       </div>`).join('');
-    $('btn-deploy').textContent = `進入「${MAPS.find((m) => m.id === id).name}」`;
+    $('btn-deploy').textContent = `進入「${mapInfo(id).name}」`;
   }
 
   /** 商人說話（接受、交付任務時取代寒暄） */
@@ -622,6 +636,7 @@ export class StashScreen {
 
   /** 分頁列、商人貨架或任務、信箱 */
   renderTabs(c) {
+    if (this.trader && !traderMet(c.save, this.tab)) this.tab = 'stash'; // 重置存檔後，原本的商人可能還不認識
     const root = $('stash');
     const t = this.trader;
     const mailing = this.tab === 'mail';
@@ -635,8 +650,8 @@ export class StashScreen {
     const badge = (n) => (n ? `<span class="badge-n">${n}</span>` : '');
     const ready = (tid) => traderQuests(c.save, tid).filter((x) => canComplete(c.save, x.q, c.stash)).length;
     $('stash-tabs').innerHTML = [{ id: 'stash', name: '倉庫' }, { id: 'mail', name: '信箱', n: unreadMail(c.save) },
-      ...TRADERS.map((x) => ({ id: x.id, name: x.name, n: ready(x.id) }))]
-      .map((x) => `<button data-tab="${x.id}" class="${this.tab === x.id ? 'on' : ''}">${x.name}${badge(x.n)}</button>`).join('');
+      ...TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, n: ready(x.id) } : { name: '？？？' }))]
+      .map((x) => !x.id ? `<button disabled title="還不認識的商人">${x.name}</button>` : `<button data-tab="${x.id}" title="${x.title || ''}" class="${this.tab === x.id ? 'on' : ''}">${x.name}${badge(x.n)}</button>`).join('');
     for (const el of root.querySelectorAll('.side-tabs')) {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
@@ -648,6 +663,8 @@ export class StashScreen {
     if (!t) { $('shop-grid').innerHTML = ''; $('quest-pane').innerHTML = ''; return; }
     $('trader-name').textContent = `${t.name}・${t.person}`;
     $('trader-name').title = t.desc;
+    const trust = trustOf(c.save, t.id);
+    $('trader-trust').textContent = `信任 ${trust.level} 級（${trust.next ? `${trust.points}/${trust.next}` : '已滿'}）`;
     if (this.greetFor !== t.id) {
       // 每次拜訪（切到這個商人）說一句寒暄
       const lines = t.greetings || [];
@@ -656,7 +673,7 @@ export class StashScreen {
     $('trader-sub').innerHTML = [['shop', '交易', 0], ['quest', '任務', ready(t.id)]]
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
-    $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)) });
+    $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), offer: (it) => this.offer(c, it) });
     const loot = c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot').reduce((sum, it) => sum + sellValue(t.id, it), 0);
     $('btn-sell-loot').textContent = `出售倉庫裡全部雜物（不含容器內） $${fmt(loot)}`;
     $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折`;
@@ -683,7 +700,10 @@ export class StashScreen {
         <b>${cur >= need ? '✔' : `${cur}/${need}`}</b></li>`;
     }).join('');
     const rw = q.rewards || {};
-    const rewards = [rw.money ? `<span class="q-money">$${fmt(rw.money)}</span>` : '', ...(rw.items || []).map(([id, n]) => `<span>${itemsText([[id, n]])}</span>`)].join('');
+    const rewards = [rw.money ? `<span class="q-money">$${fmt(rw.money)}</span>` : '', ...(rw.items || []).map(([id, n]) => `<span>${itemsText([[id, n]])}</span>`),
+      ...[rw.trust && `${t.person}的信任 +${rw.trust}`, ...(rw.goods || []).map((id) => `開放購買：${ITEMS[id].name}`),
+        ...(rw.meets || []).map((id) => `認識商人：${TRADER[id].person}`), ...(rw.maps || []).map((id) => `開放地圖：${mapInfo(id).name}`)]
+        .filter(Boolean).map((text) => `<span>${text}</span>`)].join('');
     const lost = status === 'active' ? lostQuestItems(save, q) : [];
     const btns = status === 'available' ? '<button data-qact="accept" class="primary">接受委託</button>'
       : status === 'active' ? `<button data-qact="complete" class="${canComplete(save, q, stash) ? 'primary' : 'dim'}">交付任務</button>`
@@ -733,7 +753,7 @@ export class StashScreen {
       const loc = this.locate(c, it);
       if (!loc) { this.fw.close(win); continue; }
       const base = loc.src.split('.')[0];
-      const where = base === 'shop' ? `${this.trader.name}的貨架` : base === 'weapon' ? SLOT_LABELS[loc.idx]
+      const where = base === 'shop' ? `${this.trader.person}的貨架` : base === 'weapon' ? SLOT_LABELS[loc.idx]
         : base === 'open' ? `倉庫・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
       const buttons = this.detailButtons(c, it, loc);
       const openable = !!boxOf(it) && this.canOpen(c, it);

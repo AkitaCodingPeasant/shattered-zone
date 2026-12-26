@@ -14,6 +14,10 @@
 | `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 模擬與結算介面 |
 | `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` |
 
+## Demo 版與正式版
+
+`src/config.js` 的 `DEMO` 是總開關。`true` 時新存檔送齊軍械庫，倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕。改成 `false` 時從基本裝備開始，按鈕隱藏，信任與解鎖規則兩邊相同。
+
 ## 指令與開發頁面
 
 | 指令或頁面 | 用途 |

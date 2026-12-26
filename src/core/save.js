@@ -1,6 +1,7 @@
-import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
+import { START_MONEY, STASH_W, STASH_H, POCKETS, DEMO } from '../config.js';
 import { makeItem, itemSize, WEAPON_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
+import { freshProgress } from './progress.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -54,6 +55,29 @@ function stashAll(save, items) {
   g.sort();
 }
 
+/** 正式版的起始裝備：身上一套基本裝備，倉庫一把備用短槍 */
+function basicKit(save) {
+  const lo = save.loadout;
+  lo.weapons = [makeItem('crossbow'), null, makeItem('dagger')];
+  lo.runes = [null, null, null];
+  lo.backpack = makeItem('bag_small');
+  packItems(packGrid(lo.backpack), [makeItem('bolt', 30)]);
+  stashAll(save, [makeItem('flintpistol'), makeItem('ball', 20), makeItem('bandage', 2)]);
+}
+
+/** 舊任務的信號燈籠已經不存在：從所有格子、容器與信件附件移除 */
+function dropRemovedItems(save) {
+  const clean = (list) => {
+    if (!list) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i]?.id === 'beacon') list.splice(i, 1);
+      else clean(list[i]?.contents);
+    }
+  };
+  const lo = save.loadout;
+  for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
+}
+
 export function defaultSave() {
   // 起始長劍刻好劍氣，其他刻印放倉庫
   const sword = makeItem('longsword');
@@ -85,8 +109,13 @@ export function defaultSave() {
     gotVaultV1: true,      // 貼身鐵匣
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
     quests: {},  // 任務進度（game/quests.js）
+    progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
   };
+  if (!DEMO) {
+    basicKit(save);
+    return save;
+  }
   // Demo：倉庫直接放好所有武器（各一把）與彈藥
   stashAll(save, [
     ...WEAPON_IDS.map((id) => makeItem(id)),
@@ -105,6 +134,12 @@ export function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && s.stash && s.loadout) {
+      // 商人重做：舊商人的任務紀錄清空，信任與解鎖從頭開始
+      if (!s.progress) {
+        s.progress = freshProgress();
+        s.quests = {};
+        dropRemovedItems(s);
+      }
       while (s.loadout.weapons.length < 3) s.loadout.weapons.push(null);
       s.skill = s.skill || 'roll';
       // 舊存檔沒有符文手環：補上空手環，倉庫送一張震地擊

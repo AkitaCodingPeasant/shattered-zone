@@ -1,54 +1,89 @@
 /**
- * 商人：每個商人賣自己類別的貨（無限量），收購什麼都收。
+ * 商人：每個商人賣自己類別的貨，收購什麼都收。
  *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
  *   買價 = 物品價值 × BUY_MUL。
- * 物品歸哪個商人由 homeTrader() 依類別決定；Boss 遺物、5 級（傳世）、紫色配件、任務物品不上架，任務物品也不能賣（canSell）。
- * 貨架數量：彈藥一份 AMMO_QTY 發（穿甲 4 以上 AMMO_QTY_AP 發），其他一次一件。
+ * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。
+ * 不上架：Boss 遺物、5 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外（可以是 5 級彈藥）。
+ *
+ * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
+ *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
+ *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
+ * 限量（stockLimit，每打完一局補滿）：精工 2、名匠 1、高穿甲彈藥 AP_PACKS 份，其他無限。
+ * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
-import { MODS } from './mods.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
-const AMMO_QTY = 20, AMMO_QTY_AP = 10;
+const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
+const AP_PEN = 4;
+const AP_PACKS = 3;                    // 高穿甲彈藥每局幾份
+const RARITY_STOCK = { 3: 2, 4: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
-/**
- * 商人清單（分頁順序）。person 店主名字、greetings 每次拜訪隨機說一句；
- * groups：貨架分區 [標題, 判斷物品 id 的函式]。任務在 quests.js（依 trader 欄位對應）。
- */
+export const TRUST_STEPS = [0, 100, 300, 600]; // 信任等級 1～4 需要的信任
+/** 給任務與特殊行動用的標準信任獎勵 */
+export const TRUST_REWARD = { quest: 50, major: 100, repeat: 20 };
+
+const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4 };
+/** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
+const GOODS_LEVEL = {
+  bolt: 1,
+  box_silver: 2,
+  helm_circlet: 2,
+  boatgun: 2,
+  mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
+  bag_mid: 2, poleaxe: 2,
+};
+/** 完成任務才開放的貨 */
+export const QUEST_GOODS = ['vault_silver', 'bolt_ap', 'ball_ap', 'rune_blink', 'arrow_bodkin'];
+/** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
+const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'ball', 'bolt', 'arrow'];
+
+/** 一開始就認識的商人 */
+export const FIRST_TRADER = 'otto';
+
+/** 商人清單（分頁順序）。name 身分、person 名字、greetings 每次拜訪隨機說一句。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
   {
-    id: 'grocer', name: '雜貨商人', person: '瑪塔嬸', desc: '盔甲、背包、容器、醫療用品；雜物在這裡賣最好',
-    greetings: ['「又是你啊。鞋底的泥先在門口蹭一蹭。」', '「吃過沒有？沒吃也別在我店裡吃，油會沾到貨上。」',
-      '「今天的貨不多，那些劫掠民把北邊的路都堵了。」', '「活著回來就好。來，看看要什麼。」'],
-    groups: [['盔甲', (d) => d.armor && d.armor.slot === 'body'], ['頭盔', (d) => d.armor && d.armor.slot !== 'body'],
-      ['背包', (d) => d.pack], ['容器', (d) => d.box], ['醫療', (d) => d.cat === 'med']],
+    id: 'otto', name: '冒險者公會', person: '奧托', desc: '醫療用品、容器與公會備品；雜物在這裡賣最好',
+    greetings: ['「登記簿在這裡，名字寫清楚一點。」', '「公會不選邊。我也一樣。」',
+      '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」'],
   },
   {
-    id: 'guild', name: '獵巫公會', person: '審判官赫爾曼', desc: '火器、弓弩、彈藥與遠程配件',
-    greetings: ['「說重點。」', '「你的武器保養得不錯。至少這點像個人樣。」',
-      '「街上又多了三具屍體。不是劫掠民就是狂信派——都一樣。」', '「公會的錢不是白給的。你知道規矩。」'],
-    groups: [['武器', (d) => d.weapon], ['彈藥', (d) => d.ammo], ['配件', (d) => d.mod]],
+    id: 'margot', name: '獵巫審判官', person: '瑪歌', desc: '盔甲、頭盔、弩與弩矢',
+    greetings: ['「把門關上。隔牆有耳，這裡的牆尤其薄。」', '「你看到什麼就說什麼，別替我下結論。」',
+      '「公會有公會的規矩。破壞規矩的人，也包括穿這身衣服的。」', '「站直。甲要合身才擋得住東西。」'],
   },
   {
-    id: 'black', name: '黑市商人', person: '灰鴉', desc: '近戰武器、符文、刻印與近戰配件',
-    greetings: ['「……你身上有血的味道。生意不錯？」', '「坐。今天不賣便宜貨。」',
-      '「我的人說，你在城東很活躍。很好。」', '「別碰櫃檯上的東西。那些已經有買主了。」'],
-    groups: [['武器', (d) => d.weapon], ['符文', (d) => d.rune], ['刻印', (d) => d.engrave], ['配件', (d) => d.mod]],
+    id: 'merrick', name: '島嶼火藥商', person: '梅瑞克', desc: '火器與鉛丸類彈藥',
+    greetings: ['「來得正好！別靠那桶太近，剛到的貨。」', '「魔術師練十年，我的客人練一個下午。」',
+      '「聽見沒有？遠處那一聲，八成是我賣的。」', '「價錢好談，火種先放門外。」'],
+  },
+  {
+    id: 'sai', name: '黑市符文商', person: '賽伊', desc: '符文、刻印與所有武器配件',
+    greetings: ['「先看錢，再看貨。」', '「別問來源，我也不問你的。」',
+      '「有人跟著你嗎？……那就好。」', '「銀片擦乾淨再還我，指紋會說話。」'],
+  },
+  {
+    id: 'urga', name: '格森斯獵團', person: '烏爾加', desc: '弓、箭、近戰武器與背包',
+    greetings: ['「你走路太大聲，獵物早跑了。」', '「坐。火邊還有位子。」',
+      '「刀要自己磨。交給別人磨的刀，認不得你。」', '「帝國人說這裡是他們的地。風可不這麼說。」'],
   },
 ];
 export const TRADER = Object.fromEntries(TRADERS.map((t) => [t.id, t]));
 
-const isMelee = (weaponId) => ITEMS[weaponId].weapon.kind === 'melee';
+const WEAPON_TRADER = { gun: 'merrick', xbow: 'margot', bow: 'urga', melee: 'urga' };
+const AMMO_TRADER = { ball: 'merrick', bolt: 'margot', arrow: 'urga' };
 
 /** 物品的自家商人 id */
 export function homeTrader(id) {
   const d = ITEMS[id];
-  if (d.weapon) return isMelee(id) ? 'black' : 'guild';
-  if (d.ammo) return 'guild';
-  if (d.rune || d.engrave) return 'black';
-  if (d.mod) return MODS[d.mod].weapons.some((w) => !isMelee(w)) ? 'guild' : 'black';
-  return 'grocer'; // 盔甲、背包、容器、醫療、雜物
+  if (d.weapon) return WEAPON_TRADER[d.weapon.kind];
+  if (d.ammo) return AMMO_TRADER[d.ammo.group];
+  if (d.armor) return 'margot';
+  if (d.rune || d.engrave || d.mod) return 'sai';
+  if (d.pack) return 'urga';
+  return 'otto'; // 醫療、容器、雜物、鑰匙
 }
 
 /** 裝著東西的容器：要先清空才能賣 */
@@ -72,21 +107,30 @@ export function sellValue(traderId, it) {
   return Math.round(v);
 }
 
-/** 貨架：[{ title, items: [{ id, qty }] }] */
-const STOCK = new Map();
+function onShelf(id) {
+  const d = ITEMS[id], rarity = rarityOf(d);
+  if (d.boss || d.noShop || d.quest || d.cat === 'loot') return false;
+  return QUEST_GOODS.includes(id) || (rarity !== 5 && !(d.mod && rarity >= 4));
+}
+
+/** 需要的信任等級；完成任務才開放的貨回傳 null */
+export const goodsLevel = (id) => (QUEST_GOODS.includes(id) ? null : GOODS_LEVEL[id] ?? RARITY_LEVEL[rarityOf(ITEMS[id])] ?? 1);
+
+/** 每局最多買幾份（無限回傳 Infinity） */
+export function stockLimit(id) {
+  const { ammo } = ITEMS[id];
+  if (ammo) return ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
+  return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;
+}
+
+/** 商人的所有貨（含還沒開放的）[{ id, qty 一份幾個 }] */
 export function traderStock(traderId) {
-  if (STOCK.has(traderId)) return STOCK.get(traderId);
-  const t = TRADER[traderId];
-  const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].boss && !ITEMS[id].noShop && !ITEMS[id].quest && rarityOf(ITEMS[id]) !== 5 && !(ITEMS[id].mod && ITEMS[id].rarity >= 4) && homeTrader(id) === traderId);
-  const groups = t.groups.map(([title, test]) => ({
-    title,
-    items: ids.filter((id) => test(ITEMS[id])).sort((a, b) => ITEMS[a].value - ITEMS[b].value).map((id) => {
+  return Object.keys(ITEMS)
+    .filter((id) => onShelf(id) && (homeTrader(id) === traderId || (traderId === 'otto' && GUILD_SUPPLIES.includes(id))))
+    .map((id) => {
       const a = ITEMS[id].ammo;
-      return { id, qty: a ? (a.pen >= 4 ? AMMO_QTY_AP : AMMO_QTY) : 1 };
-    }),
-  })).filter((g) => g.items.length);
-  STOCK.set(traderId, groups);
-  return groups;
+      return { id, qty: a ? (a.pen >= AP_PEN ? AMMO_QTY_AP : AMMO_QTY) : 1 };
+    });
 }
 export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
 /** 買下來的物品實例 */

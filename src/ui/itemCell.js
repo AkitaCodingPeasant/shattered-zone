@@ -154,8 +154,9 @@ export function itemCell(item, src, idx, opts = {}) {
   // 盔甲：底部一條耐久
   const dur = d.armor ? Math.max(0, durOf(item) / maxDurOf(item)) : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
-  return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(d.name)}">
+  return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
+    ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
     <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
     ${badge ? `<div class="badge">${badge}</div>` : ''}
     ${dur != null ? `<div class="durbar ${dur <= 0 ? 'broken' : dur < 0.4 ? 'low' : ''}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}

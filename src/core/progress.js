@@ -1,0 +1,64 @@
+import { DEFAULT_MAP, MAPS } from '../data/map.js';
+import { QUESTS } from '../data/quests.js';
+import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
+
+/**
+ * 長期進度：地圖與商人的解鎖、商人信任、任務開放的貨、限量貨的已買數量。
+ * 存在 save.progress = { maps: [地圖 id], met: [商人 id], trust: { 商人 id: 信任 }, goods: [物品 id], sold: { 物品 id: 這一輪買了幾份 } }
+ */
+export const freshProgress = () => ({ maps: [DEFAULT_MAP], met: [FIRST_TRADER], trust: {}, goods: [], sold: {} });
+
+const addTo = (list, ids = []) => { for (const id of ids) if (!list.includes(id)) list.push(id); };
+
+export const mapOpen = (save, id) => save.progress.maps.includes(id);
+export const traderMet = (save, id) => save.progress.met.includes(id);
+
+/** 商人的信任：{ level 1～4, points 目前信任, next 下一級的門檻（滿級 null） } */
+export function trustOf(save, traderId) {
+  const points = save.progress.trust[traderId] || 0;
+  const level = TRUST_STEPS.filter((n) => points >= n).length;
+  return { level, points, next: TRUST_STEPS[level] ?? null };
+}
+
+/** 任務報酬裡的長期獎勵（欄位見 data/quests.js）；trust 給委託的商人 */
+export function grantProgress(save, traderId, { trust = 0, goods, meets, maps } = {}) {
+  const p = save.progress;
+  p.trust[traderId] = (p.trust[traderId] || 0) + trust;
+  addTo(p.goods, goods);
+  addTo(p.met, meets);
+  addTo(p.maps, maps);
+}
+
+/** 某樣東西由哪個任務開放；key 是 rewards 的欄位 goods／meets／maps */
+function unlockText(key, id) {
+  const q = QUESTS.find((x) => x.rewards?.[key]?.includes(id));
+  return q ? `完成${TRADER[q.trader].person}的任務「${q.title}」後開放` : '完成指定任務後開放';
+}
+export const mapUnlockText = (id) => unlockText('maps', id);
+
+/** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */
+export function offerOf(save, traderId, id) {
+  const need = goodsLevel(id);
+  if (need == null && !save.progress.goods.includes(id)) return { ok: false, left: 0, tag: '任務', why: unlockText('goods', id) };
+  if (need > trustOf(save, traderId).level) return { ok: false, left: 0, tag: `信任 ${need}`, why: `需要信任 ${need} 級` };
+  const left = stockLimit(id) - (save.progress.sold[id] || 0);
+  if (left <= 0) return { ok: false, left: 0, tag: '售完', why: '已售完，下一局後補貨' };
+  return { ok: true, left, tag: left === Infinity ? '' : `剩 ${left}`, why: '' };
+}
+
+export function recordSale(save, id) {
+  if (stockLimit(id) !== Infinity) save.progress.sold[id] = (save.progress.sold[id] || 0) + 1;
+}
+
+/** 打完一局：限量貨補滿 */
+export function restock(save) { save.progress.sold = {}; }
+
+// ---------- Demo 按鈕 ----------
+export function unlockAll(save) {
+  addTo(save.progress.maps, MAPS.filter((m) => !m.testOnly).map((m) => m.id));
+  addTo(save.progress.met, TRADERS.map((t) => t.id));
+  addTo(save.progress.goods, QUEST_GOODS);
+}
+export function maxTrust(save) {
+  for (const t of TRADERS) save.progress.trust[t.id] = Math.max(save.progress.trust[t.id] || 0, TRUST_STEPS.at(-1));
+}

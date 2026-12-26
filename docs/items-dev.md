@@ -10,6 +10,8 @@
 | 新武器 | `items.js` 加上 `weapon` 定義。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型與握法見 [角色模型與動作](animation.md) |
 | 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
+| 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
+| 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
 | 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`），在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |

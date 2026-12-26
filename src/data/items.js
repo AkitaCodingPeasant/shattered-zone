@@ -15,7 +15,7 @@ export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
  * 稀有度 1～5：所有物品都依這個分級（rarity 欄位；彈藥依穿甲等級），任務物品除外（維持金色）。
  * 只有配件的稀有度會影響數值（見 mods.js 的 MOD_GRADES）。
- * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人不賣 5 級與紫色配件（見 traders.js）
+ * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人賣哪些見 traders.js
  */
 export const RARITY = [
   null,
@@ -170,7 +170,6 @@ export const ITEMS = {
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1, rarity: 4 },
 
   // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
-  beacon: { name: '信號燈籠', cat: 'quest', value: 0, stack: 1, quest: true, desc: '瑪塔嬸丈夫留下的鯨油燈籠。要掛到海崖港城的燈塔上。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 2] },

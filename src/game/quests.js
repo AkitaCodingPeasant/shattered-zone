@@ -4,6 +4,7 @@ import { ITEMS, KIND_NAME, BOSS_NAMES, makeItem } from '../data/items.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
+import { grantProgress } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 
 /**
@@ -86,13 +87,14 @@ export function acceptQuest(save, q) {
   return true;
 }
 
-/** 交付：扣掉上交的物品、錢直接入帳、物品寄到信箱 */
+/** 交付：扣掉上交的物品、錢直接入帳、物品寄到信箱，並給信任與解鎖 */
 export function completeQuest(save, q, stash) {
   if (!canComplete(save, q, stash)) return false;
   for (const o of q.objectives) if (o.type === 'handover') stash.consume(o.item, o.count);
   save.quests[q.id].state = 'done';
   const rw = q.rewards || {};
   save.money += rw.money || 0;
+  grantProgress(save, q.trader, rw);
   const items = makeAll(rw.items);
   const lines = [...q.complete];
   if (rw.money) lines.push(`（報酬 $${rw.money.toLocaleString()} 已入帳）`);

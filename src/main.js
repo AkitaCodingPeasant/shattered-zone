@@ -3,6 +3,7 @@ import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
 import { loadSave, stashGrid, writeSave } from './core/save.js';
+import { restock } from './core/progress.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
@@ -142,6 +143,7 @@ function onRaidEnd(res) {
     st.raids++;
     st.kills += res.kills;
     applyQuestResult(save, res.quests);
+    restock(save);
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
