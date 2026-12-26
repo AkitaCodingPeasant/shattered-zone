@@ -38,7 +38,7 @@ export function eventGroups(stageText) {
     { name: '特殊行動', events: OPERATIONS.map((op) => ({
       kind: 'operation', id: op.id, name: op.name + sample(op), map: op.map, note: op.brief,
       starts: [
-        { name: '從觸發點開始（照正常流程）', setup: { spawn: stageSpawn(op, 0), stage: null } },
+        { name: '從觸發點開始（已帶必要道具）', setup: { spawn: stageSpawn(op, 0), stage: null } },
         ...op.stages.map((s, i) => ({ name: `第 ${i + 1} 階段：${s.text ?? stageText(s)}`, setup: { spawn: stageSpawn(op, i), stage: i } })),
       ],
     })) },

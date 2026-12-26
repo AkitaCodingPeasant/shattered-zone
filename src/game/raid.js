@@ -50,6 +50,7 @@ import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
+import { OPERATION } from '../data/operations.js';
 import { OperationTracker } from './operations.js';
 import { CUTSCENE } from '../data/cutscenes.js';
 import { SCRIPTED_MAPS } from '../data/scriptedMaps.js';
@@ -399,7 +400,10 @@ export class Raid {
 
     this.cutscenes = new Cutscenes(this, { test: testContent, seen: seenScenes, only: event?.kind === 'scene' ? event.id : null });
     // 特殊行動（data/operations.js）：Boss 模擬沒有
-    this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: questOwned, only: event?.kind === 'operation' ? event.id : null });
+    const simOp = event?.kind === 'operation' ? OPERATION[event.id] : null;
+    // 特殊事件模擬器從觸發點開始時，直接給前置道具；放不下的照常擺在地圖上
+    if (simOp && event.stage == null) for (const { item, count = 1 } of simOp.needs ?? []) if (item) this.player.bag.add(makeItem(item, count));
+    this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: simOp ? (id) => this.player.bag.count(id) : questOwned, only: simOp?.id ?? null });
 
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
     this.tutorial = TUTORIAL[info.id] ? new Tutorial(this, TUTORIAL[info.id], { learned: tips, ordered: !spawnAt }) : null;

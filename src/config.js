@@ -16,7 +16,7 @@ export const PLAYER = {
   hp: 100,
   speed: 5,
   sprint: 7.6,
-  stamina: { run: 4, rest: 6, restart: 0.25 }, // 體力：全滿能奔跑幾秒、從零回滿要幾秒（沒在奔跑就會回復）、跑到力竭後要回復多少才能再跑
+  stamina: { run: 3, rest: 6, restart: 0.25 }, // 體力：全滿能奔跑幾秒、從零回滿要幾秒（沒在奔跑就會回復）、跑到力竭後要回復多少才能再跑
   radius: 0.45,
   aimRecoilMul: 2, // 遠程武器後座力造成的準星位移倍率
 };
