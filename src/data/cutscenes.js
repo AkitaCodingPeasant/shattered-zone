@@ -57,7 +57,7 @@ export const CUTSCENES = [
     },
     beams: { red: { at: [112, 11], radius: 5, height: 45, color: 0xff2838 } },
     actors: {
-      lead: { look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tousled', hair: 1 }, at: [68, 13.2], face: -62, weapon: 'flintpistol' },
+      lead: { look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 }, at: [68, 13.2], face: -62, weapon: 'flintpistol' },
       mate: { look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 }, armor: ['armor_leather', null], at: [72.6, 13.4], face: -62 },
       rear: { look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 }, armor: [null, 'helm_leather'], at: [73.4, 9.4], face: -62, weapon: 'hatchet' },
     },

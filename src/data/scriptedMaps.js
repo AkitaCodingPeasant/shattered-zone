@@ -23,7 +23,7 @@ export const SCRIPTED_MAPS = {
         { type: 'musketeer', at: [127, 47], face: 235, weapon: 'musket' }, { type: 'swordsman', at: [124, 43], face: 240, weapon: 'longsword' }] },
     ],
     bodies: [
-      { name: '隊長', at: [26, 61], face: 70, look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tousled', hair: 1 },
+      { name: '隊長', at: [26, 61], face: 70, look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 },
         weapon: 'flintpistol', items: [['ball', 20]] },
       { name: '隊友', at: [18, 57], face: 200, look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 },
         armor: ['armor_leather', null], pack: 'bag_small', items: [['bandage', 2]] },
