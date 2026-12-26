@@ -109,7 +109,7 @@ class Actor {
     mesh.rotation.set((-Math.PI / 2) * lie, this.yaw, 0, 'YXZ');
     mesh.position.set(pos.x, pos.y + LIE_HEIGHT * lie, pos.z);
     poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
-    poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run });
+    poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
   }
 
   dispose() {

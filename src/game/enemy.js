@@ -968,6 +968,7 @@ export class Enemy {
       time: this.raid.elapsed + this.animT0,
       moving: moving ? 1 : 0,
       running: moving && this.running && !pose && !this.aimingWhileMoving,
+      calm: (this.state === 'patrol' || this.state === 'idle') && !this.watching && !this.summoner,
       aimK: this.aimAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,

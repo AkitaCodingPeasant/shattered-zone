@@ -59,7 +59,7 @@ const FACTION_LIST = [
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
 const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
+const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -386,7 +386,7 @@ function baronMotionFor([selected, clip]) {
   if (ui.action === 'attack') return !selected || selected === 'baron' ? baronPreviewAt(time, selected ? clip : null) : null;
   return ui.action === 'roll' || ui.action === 'reload' ? baronPreviewAt(time, ui.action) : null;
 }
-const BARON_POSES = new Set(['idle', 'walk', 'run', 'aim', 'attack', 'reload', 'roll']);
+const BARON_POSES = new Set(['idle', 'walk', 'calm', 'run', 'aim', 'attack', 'reload', 'roll']);
 
 const canPreviewParry = (a) => !a.old && (a.boss === 'ronin' || (!a.boss && a.weapon?.def.bladeParry));
 
@@ -404,7 +404,8 @@ function stateFor(a, t, dt) {
     if (a.boss === 'ronin') st.followUp = roninFollowUpAt(phase - BLADE_PARRY.duration);
   }
   if (act === 'searchCrate' || act === 'searchBody') st.search = act === 'searchBody' ? 'body' : 'crate';
-  if (act === 'walk' || act === 'run') st.moving = 1;
+  if (act === 'walk' || act === 'calm' || act === 'run') st.moving = 1;
+  if (act === 'calm') st.calm = true;
   if (act === 'run') st.running = true;
   if (act === 'aim' && kind && kind !== 'melee') {
     const p = (t % 3) / 3;
