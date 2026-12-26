@@ -1,5 +1,5 @@
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
-import { makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
+import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 
@@ -100,7 +100,16 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
-/** 新存檔：身上一套基本裝備，倉庫一把備用短槍。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
+/** 新存檔倉庫裡的物資：[物品 id, 數量]（不含身上那一套） */
+const START_STASH = [
+  ['longsword', 1], ['spear', 1], ['hatchet', 1], ['pitchfork', 1], ['dagger', 2],
+  ['militiagun', 3], ['musket', 1], ['carbine', 1], ['crossbow', 1], ['handxbow', 3], ['flintpistol', 3],
+  ['ball', 200], ['bolt', 200], ['bandage', 50],
+  ['armor_leather', 5], ['helm_leather', 5], ['armor_studded', 1], ['helm_iron', 1],
+  ['bag_pouch', 3], ['bag_mid', 1],
+];
+
+/** 新存檔：身上一套基本裝備，倉庫放 START_STASH。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
 export function defaultSave() {
   const backpack = makeItem('bag_small');
   packItems(packGrid(backpack), [makeItem('bolt', 30)]);
@@ -132,7 +141,8 @@ export function defaultSave() {
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
   };
-  stashAll(save, [makeItem('flintpistol'), makeItem('ball', 20), makeItem('bandage', 2)]);
+  // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
+  stashAll(save, START_STASH.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id)))));
   return save;
 }
 
