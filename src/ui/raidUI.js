@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ITEMS, weaponSlots, modFits, packOf, boxOf } from '../data/items.js';
-import { EXTRACT_TIME, CELL } from '../config.js';
+import { EXTRACT_TIME } from '../config.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
@@ -8,7 +8,7 @@ import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
 import { RaidQuestPanel } from './raidQuests.js';
-import { drawMapBase } from './mapDraw.js';
+import { RaidMap } from './raidMap.js';
 import { packGrid, boxGrid } from '../core/grid.js';
 import { keyNames } from '../game/keyUse.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
@@ -21,10 +21,11 @@ const AIM_HINT = {
 };
 
 const $ = (id) => document.getElementById(id);
-const _white = new THREE.Color(0xffffff);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const INFO_TIME = 6;    // 按一下 O，剩餘時間、撤離點與任務顯示幾秒
+const LAST_CALL = 60;   // 剩餘時間在這個秒數內一律顯示倒數
 const ACTION_ROWS = 5; // 互動清單一次最多顯示幾項
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
@@ -53,7 +54,7 @@ export class RaidUI {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
       actions: $('actions'), speech: $('speech'), tip: $('tip'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
-      vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
+      vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
@@ -67,6 +68,8 @@ export class RaidUI {
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
     this.cinema = new Cinema();
+    this.map = new RaidMap();
+    this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onUserClose: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
     // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
@@ -123,7 +126,8 @@ export class RaidUI {
     this.el.hud.classList.toggle('story', !!raid.mapInfo.story);
     this.el.inv.classList.add('hidden');
     document.body.classList.add('in-raid');
-    this.drawMinimapBase();
+    this.infoT = 0;
+    this.map.bind(raid);
   }
 
   unbind() {
@@ -253,7 +257,10 @@ export class RaidUI {
     // 時間
     const t = Math.max(0, Math.ceil(r.time));
     el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-    el.timer.classList.toggle('danger', t <= 60);
+    el.timer.classList.toggle('danger', t <= LAST_CALL);
+    this.infoT = r.input.wasPressed('KeyO') && !r.invOpen ? INFO_TIME : Math.max(0, this.infoT - dt);
+    el.timer.classList.toggle('on', this.infoT > 0 || t <= LAST_CALL);
+    el.extracts.classList.toggle('on', this.infoT > 0);
     if (r.bossTest && r.boss) {
       const b = r.boss;
       const detail = b.dead ? '已擊敗' : b.staggerT > 0 ? '硬直' : b.weapon?.reloading ? '裝填' : b.retreating ? '後撤射擊' :
@@ -262,19 +269,7 @@ export class RaidUI {
       el.bossStatus.textContent = `${b.name} ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp} · ${detail}`;
     }
 
-    // 撤離點方向（畫面上方 = -Z）
-    const op = r.operations?.hud();
-    setMarkup(el.extracts, (op ? `<div class="op"><b>特殊行動・${op.name}</b> <small>${op.step}</small>
-      <div>${op.text} ${op.count}${op.left != null ? ` <b>${Math.floor(op.left / 60)}:${String(op.left % 60).padStart(2, '0')}</b>` : ''}</div></div>` : '')
-      + r.extracts.map((ex) => {
-      if (ex.closed) return `<div class="ex closed">${ex.name} 關閉中</div>`;
-      const dx = ex.pos.x - p.pos.x, dz = ex.pos.z - p.pos.z;
-      const d = Math.hypot(dx, dz);
-      const a = Math.atan2(dx, -dz) + r.view.yaw; // 箭頭是畫面上的方向
-      const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
-      return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b>${ex.keys && !r.world.connected(r.spawnPos, ex.pos) ? `<div class="need">需要${keyNames(ex.keys)}</div>` : ''}</div>`;
-    }).join('') + (r.quests ? r.quests.lines().map((q) =>
-      `<div class="qline ${q.done ? 'done' : ''}">${q.title}：${q.text} <b>${q.done ? '✔' : `${q.cur}/${q.need}`}</b></div>`).join('') : ''));
+    if (this.infoT > 0) this.updateInfo();
 
     // 提示列
     let prompt = null, prog = 0;
@@ -334,10 +329,27 @@ export class RaidUI {
       this.reticle = rt;
     }
 
-    this.drawMinimap();
+    this.map.update(dt);
     if (r.invOpen) this.updateSearchBar();
     if (this.invDirty && r.invOpen) this.renderInv();
     this.invDirty = false;
+  }
+
+  /** 右上角：特殊行動、撤離點方向（畫面上方 = -Z）、任務目標 */
+  updateInfo() {
+    const r = this.raid, p = r.player;
+    const op = r.operations?.hud();
+    setMarkup(this.el.extracts, (op ? `<div class="op"><b>特殊行動・${op.name}</b> <small>${op.step}</small>
+      <div>${op.text} ${op.count}${op.left != null ? ` <b>${Math.floor(op.left / 60)}:${String(op.left % 60).padStart(2, '0')}</b>` : ''}</div></div>` : '')
+      + r.extracts.map((ex) => {
+      if (ex.closed) return `<div class="ex closed">${ex.name} 關閉中</div>`;
+      const dx = ex.pos.x - p.pos.x, dz = ex.pos.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      const a = Math.atan2(dx, -dz) + r.view.yaw; // 箭頭是畫面上的方向
+      const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+      return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b>${ex.keys && !r.world.connected(r.spawnPos, ex.pos) ? `<div class="need">需要${keyNames(ex.keys)}</div>` : ''}</div>`;
+    }).join('') + (r.quests ? r.quests.lines().map((q) =>
+      `<div class="qline ${q.done ? 'done' : ''}">${q.title}：${q.text} <b>${q.done ? '✔' : `${q.cur}/${q.need}`}</b></div>`).join('') : ''));
   }
 
   // 只把玩家附近的末段預警畫在視野合成之外，避免細線被陰影吞掉。
@@ -368,53 +380,6 @@ export class RaidUI {
     el.classList.toggle('raised', raised);
     el.classList.toggle('holding', !!holding);
     el.style.setProperty('--k', progress.toFixed(3));
-  }
-
-  // ---------- 小地圖 ----------
-  drawMinimapBase() {
-    const s = 2; // 每格 2 像素
-    const base = drawMapBase(this.raid.world.map, s);
-    this.mmBase = base;
-    this.mmScale = s;
-    this.el.minimap.width = base.width;
-    this.el.minimap.height = base.height;
-  }
-
-  drawMinimap() {
-    const r = this.raid;
-    const c = this.el.minimap.getContext('2d');
-    const k = this.mmScale / CELL;
-    c.drawImage(this.mmBase, 0, 0);
-    c.fillStyle = '#5dff8a';
-    for (const ex of r.extracts) {
-      if (ex.closed) continue;
-      c.beginPath(); c.arc(ex.pos.x * k, ex.pos.z * k, 8, 0, Math.PI * 2); c.fill();
-    }
-    // 任務地點：金色虛線圈；特殊行動：橘色虛線圈
-    c.lineWidth = 2;
-    c.setLineDash([5, 4]);
-    for (const [color, zones] of [['#ffd27a', r.quests?.zones()], ['#ff8a3c', r.operations?.zones()]]) {
-      c.strokeStyle = color;
-      for (const z of zones ?? []) {
-        c.beginPath(); c.arc(z.pos.x * k, z.pos.z * k, Math.max(10, z.r * k * 2), 0, Math.PI * 2); c.stroke();
-      }
-    }
-    c.setLineDash([]);
-    // 敵人用陣營顏色（調亮一點，在暗色地圖上看得清楚）
-    for (const e of r.enemies) {
-      if (e.dead || !e.mesh.visible) continue;
-      c.fillStyle = e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString();
-      c.beginPath(); c.arc(e.pos.x * k, e.pos.z * k, 4, 0, Math.PI * 2); c.fill();
-    }
-    const p = r.player;
-    c.fillStyle = '#5fb0ff';
-    c.beginPath(); c.arc(p.pos.x * k, p.pos.z * k, 5, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#5fb0ff';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(p.pos.x * k, p.pos.z * k);
-    c.lineTo((p.pos.x + Math.sin(p.yaw) * 6) * k, (p.pos.z + Math.cos(p.yaw) * 6) * k);
-    c.stroke();
   }
 
   // ---------- 背包 ----------

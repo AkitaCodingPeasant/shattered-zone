@@ -2043,7 +2043,7 @@ export class Raid {
     door.unlock(this.player.pos);
     this.world.openDoor(door.cells);
     this.vision.invalidate();
-    this.ui.drawMinimapBase();
+    this.ui.map.refresh();
     if (door.boss) this.releaseBoss(door.boss);
   }
 

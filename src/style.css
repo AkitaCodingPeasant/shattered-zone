@@ -29,14 +29,24 @@ body.cinema #fps { visibility: hidden; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #minimap {
   position: absolute; left: 16px; top: 16px; width: 280px;
-  border: 1px solid #646b72; opacity: 0.92;
+  border: 1px solid #646b72; opacity: 0;
 }
+/* 小地圖（M）與右上角資訊（O）平常藏起來，按了才短暫顯示 */
+#minimap, #timer, #extracts, #fullmap { transition: opacity .2s; }
+#hud.map-on #minimap { opacity: 0.92; }
+#timer.on, #extracts.on, #fullmap.on { opacity: 1; }
+#fullmap {
+  position: absolute; inset: 0; opacity: 0; background: rgba(8,10,8,.6);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+}
+#fullmap canvas { max-width: 94vw; max-height: 88vh; border: 1px solid #646b72; opacity: .95; }
+#fullmap p { margin: 0; font-size: 13px; color: #b9c0b2; text-shadow: 0 1px 3px #000; }
 #timer {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  opacity: 0; position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
   font-size: 28px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 2px 4px #000;
 }
 #timer.danger { color: #ff6a6a; }
-#extracts { position: absolute; top: 16px; right: 16px; text-align: right; text-shadow: 0 1px 3px #000; }
+#extracts { opacity: 0; position: absolute; top: 16px; right: 16px; text-align: right; text-shadow: 0 1px 3px #000; }
 #extracts .ex { color: #8dffad; margin-bottom: 4px; }
 #extracts .ex.closed { color: #8a8f88; }
 #extracts .op { color: #ffb45a; margin-bottom: 10px; padding-right: 8px; border-right: 3px solid #ff8a3c; }
@@ -45,7 +55,8 @@ body.cinema #fps { visibility: hidden; }
 #extracts .qline.done { color: #b8e8a0; }
 #extracts .arrow { display: inline-block; width: 20px; font-weight: 700; }
 #boss-test-status { position: absolute; top: 16px; right: 16px; background: #161a16dd; padding: 7px 12px; border-radius: 4px; }
-#msgs { position: absolute; left: 16px; top: 240px; font-size: 14px; text-shadow: 0 1px 3px #000; }
+#msgs { position: absolute; left: 16px; top: 16px; transition: top .2s; font-size: 14px; text-shadow: 0 1px 3px #000; }
+#hud.map-on #msgs { top: 240px; }
 #msgs .msg { margin-bottom: 4px; }
 #prompt {
   position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%);
@@ -75,7 +86,6 @@ body.cinema #tip { visibility: hidden; }
 body.cinema #hud { visibility: hidden; }
 /* 劇情地圖（新手關）：不給小地圖、倒數與撤離點方向，自己摸索 */
 #hud.story :is(#minimap, #timer, #extracts) { display: none; }
-#hud.story #msgs { top: 16px; }
 #cinema { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #cinema-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; }
 #cinema-eyes { position: absolute; inset: 0; display: none; background: radial-gradient(ellipse 120% var(--open, 160%) at 50% 50%, transparent 45%, #000 70%); }

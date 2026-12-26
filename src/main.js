@@ -328,6 +328,7 @@ function frame(now) {
   if (state === 'raid' && raid) {
     if (input.wasPressed('Escape')) {
       if (raid.invOpen) raid.closeInv();
+      else if (!paused && raidUI.map.close()) { /* 先關大地圖 */ }
       else if (!paused && raid.player.runes.cancelAim()) { /* 先取消符文瞄準 */ }
       else setPaused(!paused);
     }
