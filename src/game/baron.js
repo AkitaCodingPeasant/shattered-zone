@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, angleDiff, rand } from '../core/util.js';
 import {
-  BARON_AI, BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_DODGE, BARON_GUN, BARON_HOP_SWEEP, BARON_MELEE, BARON_PROFILE,
+  BARON_AI, BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_DODGE, BARON_GUN, BARON_HOP_SWEEP, BARON_MELEE, BARON_PROFILE,
   BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_RUSH, BARON_SLIDE, BARON_STEP, BARON_SWEEP, BARON_VOLLEY,
 } from '../data/baron.js';
 import { BARON_CLIPS, baronMotionAt, baronSlide, baronVolley, clipDuration, poseBaron } from './baronMotion.js';
@@ -26,6 +26,7 @@ const GUN_ACTS = {
   quick: { ...BARON_QUICK, groups: [{ shots: BARON_QUICK.shots, lock: BARON_QUICK.lock, lead: false }] },
 };
 
+const INTERRUPTIBLE = new Set(['rush', 'burst', 'quick', 'volley']); // 閃避反擊可以插進來的動作，打完會接回去
 const WALK_FIRE = new Set(['burst', 'quick', 'volley']); // 開槍時可以走動的招式
 
 const GROUND_STEPS = 32;    // 地面紅線分幾段貼合地形
@@ -68,6 +69,7 @@ const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
  *  奔跑中重新看到人 → slide（滑鏟射擊）
  *  看得到三人以上 → volley（齊射鎮壓）→ reload（換彈，途中只會走路）
  *  子彈剩不多：附近有敵人就 rush（衝鋒）→ slide → 斧刃範圍內有人就 comboCleave／hopSweep → reload，否則直接 reload
+ *  被目前目標以外的人攻擊時，可能先 counter（閃避反擊），再接回原本的動作
  * 有 clip 的動作由 baronMotion.js 的影格決定姿勢與位移。
  */
 export class Baron extends Enemy {
@@ -84,6 +86,7 @@ export class Baron extends Enemy {
     this.slideAt = 0;
     this.stepAt = 0;
     this.rollAt = 0;
+    this.counterAt = 0;
     this.volleyAt = null;     // 第一次進入交戰才開始計時
     this.pursuing = false;    // 正在奔跑追擊
     this.dodgeRolls = new Map(); // 每個射手最近一次的墊步判定
@@ -240,10 +243,11 @@ export class Baron extends Enemy {
     if (a.clip) this.applyTravel(a);
     switch (a.kind) {
       case 'burst': case 'quick': this.advanceGun(dt, a, GUN_ACTS[a.kind]); break;
-      case 'slide': this.advanceSlide(a); break;
+      case 'slide': this.advanceSlide(dt, a); break;
       case 'volley': this.advanceVolley(dt, a); break;
       case 'sweep': case 'hopSweep': case 'cleave': case 'comboCleave': this.advanceStrike(dt, a, STRIKES[a.kind]); break;
       case 'step': this.advanceStep(dt, a); break;
+      case 'counter': this.advanceCounter(dt, a); break;
       case 'roll': this.advanceRoll(dt, a); break;
       case 'reload': this.advanceReload(dt, a); break;
     }
@@ -323,17 +327,25 @@ export class Baron extends Enemy {
     const d = flatDist(this.lastKnown, this.pos), { dist, gap, minDist } = BARON_SLIDE;
     this.yaw = this.yawTo(this.lastKnown);
     this.slideAt = this.raid.elapsed + BARON_SLIDE.cooldown;
-    this.play('slide', baronSlide(shots), { finisher, fired: 0, nextShot: BARON_SLIDE.fire[0], scale: clamp(d - gap, minDist, dist) / dist });
+    this.play('slide', baronSlide(shots), { finisher, fired: 0, nextShot: BARON_SLIDE.fire[0], scale: clamp(d - gap, minDist, dist) / dist, startYaw: this.yaw });
     this.raid.effects.dust(this.pos);
     this.raid.enemySound(this, 'rush');
   }
 
-  advanceSlide(a) {
-    const { shots } = a.clip, end = BARON_SLIDE.enter + BARON_SLIDE.time;
+  advanceSlide(dt, a) {
+    const { shots } = a.clip, end = BARON_SLIDE.enter + BARON_SLIDE.time, { turn, maxTurn, lock } = BARON_SLIDE;
+    if (!a.locked) {
+      // 對準整串子彈打到一半時，目標會走到的位置，滑行方向跟著小幅修正
+      const at = (shots[0] + shots.at(-1)) / 2;
+      _v.copy(this.lastKnown).addScaledVector(this.velocity, Math.max(0, at - a.t));
+      this.face(a.startYaw + clamp(angleDiff(a.startYaw, this.yawTo(_v)), -maxTurn, maxTurn), dt, turn);
+      a.moveYaw = this.yaw;
+      a.locked = a.t >= shots[0] - lock;
+    }
     if (a.t < end) {
       if (Math.random() < 0.4) this.raid.effects.dust(this.pos);
     }
-    // 只朝滑行的前方開槍，槍口高低仍配合地形
+    // 鎖定後只朝滑行的前方開槍，槍口高低仍配合地形
     a.slope = this.target?.alive ? this.slopeAt(this.yaw, this.target) : 0;
     while (a.fired < shots.length && a.t >= shots[a.fired]) {
       a.fired++;
@@ -528,12 +540,11 @@ export class Baron extends Enemy {
   }
 
   /** 選墊步的左右：優先走得遠、落點仍看得到目標的一側。veer 往前偏的角度。 */
-  sideStep(veer = 0) {
-    const { world } = this.raid, face = this.yawTo(this.lastKnown);
+  sideStep(veer = 0, to = this.lastKnown) {
+    const { world } = this.raid, face = this.yawTo(to);
     const options = [1, -1].map((side) => {
       const yaw = face + side * (Math.PI / 2 - veer), room = this.roomTo(yaw, BARON_STEP.dist);
       const x = this.pos.x + Math.sin(yaw) * BARON_STEP.dist * room, z = this.pos.z + Math.cos(yaw) * BARON_STEP.dist * room;
-      const { lastKnown: to } = this;
       const clear = world.hasLOS(x, z, to.x, to.z, this.pos.y, to.y) && !world.coverBetween(x, z, to.x, to.z);
       return { side, room, veer, score: room + (clear ? 1 : 0) + Math.random() * 0.5 };
     });
@@ -558,6 +569,64 @@ export class Baron extends Enemy {
     } else if (a.t >= a.duration) this.idle();
   }
 
+  /**
+   * 閃避反擊（被動）：attacker 不是目前的目標時，擲機率墊步閃掉並朝他補兩槍。
+   * 換彈、滑鏟、斧刃、墊步與翻滾途中不觸發。回傳 null 表示不適用，改走一般的閃避判定。
+   */
+  tryCounter(attacker) {
+    const { target } = this, now = this.raid.elapsed;
+    if (!attacker?.alive || this.state !== 'combat' || !target?.alive || attacker === target) return null;
+    if (now < this.counterAt || (this.act && !INTERRUPTIBLE.has(this.act.kind))) return null;
+    if (Math.random() >= BARON_COUNTER.chance) return false;
+    // 照常記仇，但不因此更換目標
+    const { yaw } = this, known = this.lastKnown.clone();
+    this.onAttacked(attacker);
+    this.target = target;
+    this.lastKnown.copy(known);
+    this.yaw = yaw;
+    this.counterAt = now + BARON_COUNTER.cooldown;
+    const { side, room } = this.sideStep(0, attacker.pos), { act } = this;
+    const resume = { act, t: act?.t, travel: act?.travel, pursuing: this.pursuing };
+    const clip = side > 0 ? BARON_CLIPS.counterRight : BARON_CLIPS.counterLeft;
+    this.play('counter', clip, { foe: attacker, resume, fired: 0, nextShot: clip.shots[0], scale: room, moveYaw: this.yawTo(attacker.pos) });
+    this.raid.effects.dust(this.pos);
+    this.raid.enemySound(this, 'rush');
+    return true;
+  }
+
+  advanceCounter(dt, a) {
+    const { foe, clip: { shots } } = a, { lock, turn } = BARON_COUNTER;
+    if (a.fired < shots.length) {
+      if (foe.alive && a.t < shots[0] - lock) {
+        this.face(this.yawTo(foe.pos), dt, turn);
+        a.slope = this.slopeAt(this.yaw, foe);
+      } else a.locked = true;
+      while (a.fired < shots.length && a.t >= shots[a.fired]) {
+        a.fired++;
+        this.shoot(this.yaw, a.slope ?? 0);
+        if (this.dead) return;
+      }
+    } else this.face(this.yawTo(this.lastKnown), dt, turn);
+    if (a.t >= a.duration) this.resumeAct(a.resume);
+  }
+
+  /** 接回閃避反擊前的動作。點射與齊射退回一小段，讓紅線重新出現再開火。 */
+  resumeAct({ act, t, travel, pursuing }) {
+    this.setAct(act);
+    this.pursuing = pursuing;
+    if (!act) return;
+    act.travel = travel;
+    let next = act.clip?.shots[act.fired];
+    if (act.kind === 'burst' || act.kind === 'quick') {
+      const index = Math.floor(act.fired / 2), group = GUN_ACTS[act.kind].groups[index];
+      if (group && this.mag > 0) {
+        [next] = group.shots;
+        act.group = index - 1; // 這一輪重新鎖定
+      }
+    }
+    act.t = next == null ? t : Math.min(t, Math.max(0, next - BARON_COUNTER.resume));
+  }
+
   /** 沒有在出招或換彈，才閃得掉攻擊。 */
   get free() { return !this.act || this.act.kind === 'rush'; }
 
@@ -567,6 +636,11 @@ export class Baron extends Enemy {
     const last = this.dodgeRolls.get(shooter);
     // 散彈的彈丸和一次連射的子彈共用同一次判定
     if (last && now - last.t <= D.same) return last.evade ? 'evade' : null;
+    const counter = this.tryCounter(shooter);
+    if (counter != null) {
+      this.dodgeRolls.set(shooter, { t: now, evade: counter });
+      return counter ? 'evade' : null;
+    }
     if (!this.free || now < this.stepAt) return null;
     const running = this.act?.kind === 'rush' || this.pursuing;
     const evade = Math.random() < (running ? D.running : shooter === this.raid.player ? D.player : D.npc);
@@ -580,6 +654,8 @@ export class Baron extends Enemy {
   /** 近戰碰到身體時由 Raid 詢問，回傳 true 表示翻滾躲開這一擊。 */
   evadeMelee(attacker) {
     const now = this.raid.elapsed;
+    const counter = this.tryCounter(attacker);
+    if (counter != null) return counter;
     if (!this.free || now < this.rollAt) return false;
     this.onAttacked(attacker);
     this.rollAt = now + BARON_DODGE.roll;
@@ -624,8 +700,8 @@ export class Baron extends Enemy {
       return;
     }
     const firing = a.kind === 'slide' && a.fired < a.clip.shots.length; // 滑鏟整串同方向，紅線留到打完
-    if (a.slope == null || (a.t >= a.nextShot && !firing) || !this.mag) return;
-    const locked = a.kind === 'slide' || a.group >= 0 && a.fired === a.group * 2;
+    if (a.slope == null || (a.t >= a.nextShot && !firing) || (!this.mag && a.kind !== 'counter')) return;
+    const locked = a.locked || a.group >= 0 && a.fired === a.group * 2;
     const { m, length } = this.drawLine(line, this.yaw, a.slope, locked, locked ? 0.9 : 0.45);
     this.aimT = a.t; // 傭兵依剩餘時間決定何時閃避
     this.raid.warnMercenariesOfGun(this, m, this.yaw, a.slope, length);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { y } from './bossGear.js';
 import {
-  BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_HOP_SWEEP, BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP,
+  BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_HOP_SWEEP, BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP,
   BARON_SWEEP, BARON_VOLLEY,
 } from '../data/baron.js';
 
@@ -153,6 +153,17 @@ function stepClip(side) {
   };
 }
 
+// 閃避反擊：墊步途中就舉槍，落地立刻連開兩槍。
+function counterClip(side) {
+  const step = stepClip(side), { time } = BARON_STEP, { delay, interval, end } = BARON_COUNTER;
+  const shots = [time + delay, time + delay + interval], { travel } = step.frames.at(-1)[1];
+  return {
+    name: side > 0 ? '右閃避反擊' : '左閃避反擊', shots,
+    frames: [...step.frames.slice(0, -2), [time, { ...aim, body: [0, -0.12, 0], travel }],
+      [shots[1] + 0.06, { ...aim, travel }], [shots[1] + end, { ...ready, travel }]],
+  };
+}
+
 // 翻滾：斧槍橫抱在身前，和翻滾軸平行，才不會插進地面。
 const tucked = {
   gun: [0.72, y(0.66), 0.27], rot: [0, -Math.PI / 2, 0.3], gripR: 0.44, gripL: 0.98, body: [0, -0.13, 0], torso: [0.62, 0, 0],
@@ -207,7 +218,7 @@ export function baronVolley(targets) {
 
 export const BARON_CLIPS = {
   burst, quick, slide: baronSlide(S.shots), volley: baronVolley(VOLLEY_PREVIEW), sweep, hopSweep, cleave, comboCleave,
-  stepRight: stepClip(1), stepLeft: stepClip(-1), roll, reload,
+  stepRight: stepClip(1), stepLeft: stepClip(-1), counterRight: counterClip(1), counterLeft: counterClip(-1), roll, reload,
 };
 export const BARON_CLIP_IDS = Object.keys(BARON_CLIPS);
 
