@@ -169,7 +169,8 @@ function curled(r, s) {
 export const FALLS = { back: '後仰倒', front: '前撲倒', side: '側倒', kneel: '跪下再倒', sit: '坐倒', tumble: '翻滾倒', blown: '擊飛倒' };
 const SIT_CHANCE = 0.07;
 const BLOWN_CHANCE = 0.75; // 輕裝被遠程武器擊倒時擊飛的機率
-const BOSS_TEMPO = 0.7; // Boss 倒下的速度倍率
+const TEMPO = 1.5;      // 整體播放速度，影格的秒數是 1 倍速時的值
+const BOSS_TEMPO = 0.7; // Boss 再乘上這個倍率，倒得比較慢
 
 /**
  * 選倒下動作。cause：'shot' 射擊、'melee' 近戰、'dot' 持續傷害、'blast' 爆炸與重擊；
@@ -205,7 +206,7 @@ export function makeFall(char, { kind, side = null, push = PI, origin, yaw, boss
   const clip = CLIPS[kind](r, s, push);
   const frames = [[0, 'in', STAND]];
   for (const [t, ease, change] of clip.keys) frames.push([t, ease, { ...frames.at(-1)[2], ...change }]);
-  const tempo = boss ? BOSS_TEMPO : 1;
+  const tempo = TEMPO * (boss ? BOSS_TEMPO : 1);
   const fall = { kind, dir: clip.dir, fly: clip.fly, frames, tempo, duration: frames.at(-1)[0] / tempo, origin: origin.clone(), yaw, sits: !!clip.sits,
     reach: 1, landing: origin.clone(), weapon: null, weaponAngle: r(0.15, 0.5) };
   const end = frames.at(-1)[2], heading = yaw + end.whirl + clip.dir;

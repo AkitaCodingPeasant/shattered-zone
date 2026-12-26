@@ -700,7 +700,7 @@ export class Raid {
     this.tutorial?.update(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
-      this.bossDownT ??= 1.9;
+      this.bossDownT ??= 1.4;
       this.deathOutcome = 'bossDown'; // 等待期間按放棄也算獲勝
       this.bossDownT -= dt;
       if (this.bossDownT <= 0) this.finish('bossDown');
