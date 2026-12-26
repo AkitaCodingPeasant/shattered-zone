@@ -8,7 +8,7 @@ import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
@@ -636,7 +636,7 @@ export class Enemy {
     if (this.dead || (this.invuln && !opts.dot)) return;
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
-    if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom); return; }
+    if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom, opts.dot ? 'dot' : opts.cause); return; }
     if (!opts.dot) this.field?.stop();
     this.onAttacked(attacker, false, !!opts.dot);
   }
@@ -913,7 +913,7 @@ export class Enemy {
   stepAlong(dx, dz, step) { this.raid.world.move(this.pos, dx * step, dz * step, this.radius); }
 
   syncMesh(dt, stepX, stepZ) {
-    // 刀返可能在敵人開火的同一幀擊殺射手，保留 die() 設好的屍體外觀。
+    // 刀返可能在敵人開火的同一幀擊殺射手，保留 raid.falls 擺好的姿勢。
     if (this.dead) return;
     const u = this.mesh.userData;
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
@@ -1019,6 +1019,7 @@ export class Enemy {
     if (this.weapon.kind === 'gun') this.raid.warnMercenariesOfGun(this, m, this.yaw, slope, len);
   }
 
+  /** 停下所有動作。倒下的姿勢由 raid.onEnemyKilled 交給 raid.falls */
   die() {
     this.dead = true;
     this.field?.stop();
@@ -1036,8 +1037,5 @@ export class Enemy {
     poseChibiFeet(this.mesh);
     poseChibi(this.mesh, {});
     u.inner.rotation.x = 0;
-    darkenChibi(this.mesh);
-    this.mesh.rotation.set(-Math.PI / 2, this.yaw, 0, 'YXZ');
-    this.mesh.position.y = this.pos.y + 0.4;
   }
 }

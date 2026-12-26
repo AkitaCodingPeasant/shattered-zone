@@ -196,26 +196,41 @@ const BODY_MID = 0.62; // 身體中心高度，倒下時水平位置以這裡為
 
 /**
  * 抽一次倒下姿勢。origin 是腳底位置，yaw 是面向；random 可換成固定亂數。
+ * room(方向, 距離) 回傳實際能移動的 { travel, y 落地高度 }，沒給就不限制。結果的 landing 是身體落地的位置。
  * 會把角色擺成最後的姿勢來計算武器落點，同一幀要再呼叫 poseFall()。
  */
-export function makeFall(char, { kind, side = null, push = PI, origin, yaw, boss = false, random = Math.random }) {
+export function makeFall(char, { kind, side = null, push = PI, origin, yaw, boss = false, room = null, random = Math.random }) {
   const r = (a, b) => a + (b - a) * random();
   const s = side ?? (random() < 0.5 ? -1 : 1);
   const clip = CLIPS[kind](r, s, push);
   const frames = [[0, 'in', STAND]];
   for (const [t, ease, change] of clip.keys) frames.push([t, ease, { ...frames.at(-1)[2], ...change }]);
   const tempo = boss ? BOSS_TEMPO : 1;
-  const fall = { kind, dir: clip.dir, fly: clip.fly, frames, tempo, duration: frames.at(-1)[0] / tempo, origin: origin.clone(), yaw, weapon: null };
-  if (char.userData.weaponMesh) {
-    poseFall(char, fall, fall.duration);
-    fall.weapon = restWeapon(char, fall, clip.sits, r);
+  const fall = { kind, dir: clip.dir, fly: clip.fly, frames, tempo, duration: frames.at(-1)[0] / tempo, origin: origin.clone(), yaw, sits: !!clip.sits,
+    reach: 1, landing: origin.clone(), weapon: null, weaponAngle: r(0.15, 0.5) };
+  const end = frames.at(-1)[2], heading = yaw + end.whirl + clip.dir;
+  fall.distance = clip.fly?.dist ?? end.travel;
+  if (fall.distance) {
+    const { travel, y } = room?.(heading, fall.distance) ?? { travel: fall.distance, y: origin.y };
+    fall.reach = travel / fall.distance;
+    // 空間不夠、身體往回讓的時候，搜索點留在原地
+    if (travel > 0) fall.landing.set(origin.x + Math.sin(heading) * travel, y, origin.z + Math.cos(heading) * travel);
   }
+  refitWeapon(char, fall);
   return fall;
 }
 
+/** 依目前手上的武器重算落點（屍體的武器被換掉時）。之後要再呼叫 poseFall() */
+export function refitWeapon(char, fall) {
+  fall.weapon = null;
+  if (!char.userData.weaponMesh) return;
+  poseFall(char, fall, fall.duration);
+  fall.weapon = restWeapon(char, fall);
+}
+
 /** 武器平放在右手邊的位置與方向（char 上一層的座標） */
-function restWeapon(char, fall, sits, r) {
-  const u = char.userData;
+function restWeapon(char, fall) {
+  const u = char.userData, { sits, weaponAngle: angle } = fall;
   const hand = u.hands.r.position.clone().applyMatrix4(u.inner.matrix).applyMatrix4(char.matrix);
   // 沿著身體擺，手在頭側就指向腳，手在腰側就指向頭，再往外偏一點避開身體
   const axis = sits ? new THREE.Vector3(Math.sin(fall.yaw), 0, Math.cos(fall.yaw)) : _v.set(0, 1, 0).applyQuaternion(char.quaternion).setY(0).normalize().clone();
@@ -223,13 +238,12 @@ function restWeapon(char, fall, sits, r) {
   const along = out.dot(axis);
   out.addScaledVector(axis, -along).normalize();
   if (!sits && along > 0.15) axis.negate();
-  const angle = r(0.15, 0.5);
   const forward = axis.multiplyScalar(Math.cos(angle)).addScaledVector(out, Math.sin(angle));
   const box = weaponBox(u);
   const upright = box.max.x - box.min.x > box.max.y - box.min.y; // 弩臂是橫的，正放；其他武器側放
   const quat = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(forward.x, forward.z));
   if (!upright) quat.multiply(_q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), PI / 2));
-  hand.y = fall.origin.y + 0.01 - (upright ? box.min.y : box.min.x);
+  hand.y = fall.landing.y + 0.01 - (upright ? box.min.y : box.min.x);
   return { pos: hand, quat };
 }
 
@@ -285,6 +299,10 @@ export function poseFall(char, fall, time, state = {}) {
   poseChibi(char, state);
   updateChibiProps(char, {});
 
+  // 地面高度隨移動距離過渡到落地處
+  const travel = f.travel * fall.reach;
+  const floor = fall.origin.y + (fall.landing.y - fall.origin.y) * (fall.distance ? Math.min(1, f.travel / fall.distance) : 0);
+
   // ---- 身體 ----
   u.inner.rotation.set(f.bend, 0, f.side);
   u.head.rotation.set(f.nod, f.turn, f.lean, 'YXZ');
@@ -299,7 +317,7 @@ export function poseFall(char, fall, time, state = {}) {
     .multiply(_q.setFromAxisAngle(UP, f.spin - fall.dir));
   const heading = fall.yaw + f.whirl + fall.dir;
   _v.set(0, BODY_MID, 0).applyQuaternion(char.quaternion);
-  char.position.set(fall.origin.x + Math.sin(heading) * f.travel - _v.x, 0, fall.origin.z + Math.cos(heading) * f.travel - _v.z);
+  char.position.set(fall.origin.x + Math.sin(heading) * travel - _v.x, 0, fall.origin.z + Math.cos(heading) * travel - _v.z);
   u.inner.updateMatrix();
   let low = Infinity;
   for (const [holder, at, radius] of supports(u)) {
@@ -307,7 +325,7 @@ export function poseFall(char, fall, time, state = {}) {
     if (holder === u.inner) _v.applyMatrix4(u.inner.matrix); else _v.y += CENTER_Y;
     low = Math.min(low, _v.applyQuaternion(char.quaternion).y - radius);
   }
-  char.position.y = fall.origin.y - low + f.hop;
+  char.position.y = floor - low + f.hop;
   char.updateMatrix();
 
   // ---- 雙手：離開武器，落到身旁的地面 ----
@@ -317,7 +335,7 @@ export function poseFall(char, fall, time, state = {}) {
     hand.position.lerp(_v.fromArray(rest), f.arm);
     hand.quaternion.slerp(_q2.identity(), f.arm);
     _w.copy(hand.position).applyMatrix4(u.inner.matrix).applyMatrix4(char.matrix);
-    const ground = fall.origin.y + 0.085;
+    const ground = floor + 0.085;
     const y = Math.max(ground, _w.y + (ground - _w.y) * f.flat);
     hand.position.add(_v.set(0, y - _w.y, 0).applyQuaternion(_q));
   }

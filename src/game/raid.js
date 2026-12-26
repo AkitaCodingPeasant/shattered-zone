@@ -43,6 +43,7 @@ import { makeVisClip, OUTLINE_LAYER, Vision } from './vision.js';
 import { CUT_LAYER } from './cutaway.js';
 import { freezeMatrices } from './matrices.js';
 import { mergeChibi, unmergeChibi } from './chibiMerge.js';
+import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { OperationTracker } from './operations.js';
@@ -57,7 +58,7 @@ import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
 import { spendKey, keyNames } from './keyUse.js';
 import { makeWeaponMesh } from './models.js';
-import { darkenChibi, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
+import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
@@ -137,6 +138,8 @@ const _aimHigh = new THREE.Vector3();
 const _aimHit = new THREE.Vector3();
 const _aimBest = new THREE.Vector3();
 const _seenBounds = new THREE.Box3();
+/** 傷害種類 → 倒下方式（fallMotion.js 的 pickFall） */
+const FALL_CAUSE = { ranged: 'shot', melee: 'melee', magic: 'blast' };
 const measureSeenBounds = (enemy) => enemy.clip.modelBounds(_seenBounds);
 
 /** 射線 vs 圓（XZ 平面），回傳命中距離或 null */
@@ -175,6 +178,7 @@ export class Raid {
     this.extractT = 0;
     this.extractZone = null;
     this.deathT = null;
+    this.bossDownT = null; // Boss 模擬：等 Boss 倒下的動作播完才結算
 
     // ---- 場景 ----
     const scene = (this.scene = new THREE.Scene());
@@ -199,6 +203,7 @@ export class Raid {
     // ---- 地圖 ----
     const map = buildMap(info.id);
     this.world = new World(map);
+    this.falls = new Falls(this.world);
     this.paths = new PathQueue(this.world);
     this.riverTime = this.world.buildMeshes(scene);
     this.vision = new Vision(renderer, this.world, scene);
@@ -442,10 +447,7 @@ export class Raid {
       setChibiArmor(mesh, worn);
       setChibiWeapon(mesh, held);
       if (pack) setChibiPack(mesh, pack);
-      poseChibi(mesh, {});
-      mesh.rotation.set(-Math.PI / 2, (face * Math.PI) / 180, 0, 'YXZ');
-      mesh.position.set(pos.x, pos.y + 0.4, pos.z);
-      darkenChibi(mesh, 0.62);
+      this.falls.lay(mesh, { kind: pick(['back', 'front', 'side']), pos, yaw: (face * Math.PI) / 180, dark: 0.62 });
       this.scene.add(mesh);
       this.addContainer('body', pos, items.map(([id, n]) => makeItem(id, n)), `${name}的屍體`, mesh).body = { weapons, heldSlot, armor: worn, backpack: pack && makeItem(pack) };
     }
@@ -657,7 +659,7 @@ export class Raid {
   // =========================================================
   update(dt) {
     if (this.ended) return;
-    if (this.cutscenes.active) { this.cutscenes.update(dt); return; } // 演出期間整個戰局暫停
+    if (this.cutscenes.active) { this.falls.update(dt); this.cutscenes.update(dt); return; } // 演出期間整個戰局暫停，只把倒下的動作播完
     const input = this.input;
     this.elapsed += dt;
     this.summons.update();
@@ -698,13 +700,17 @@ export class Raid {
     this.tutorial?.update(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
-      this.finish('bossDown');
+      this.bossDownT ??= 1.9;
+      this.deathOutcome = 'bossDown'; // 等待期間按放棄也算獲勝
+      this.bossDownT -= dt;
+      if (this.bossDownT <= 0) this.finish('bossDown');
     }
   }
 
   updateCommon(dt) {
     this.updateProjectiles(dt);
     this.updateWaves(dt);
+    this.falls.update(dt);
     this.effects.update(dt);
     this.soundCues.update(dt, this.player.pos);
     const sight = this.player.sight;
@@ -887,7 +893,7 @@ export class Raid {
 
   /** 看得到的敵人和傭兵合併成骨架網格。剛出現或換過裝備的先用零件畫，一幀只合併一個，避免卡頓 */
   mergeVisible() {
-    const e = this.enemies.find(({ mergesModel, mesh }) => mergesModel && mesh.visible && !mesh.userData.merge);
+    const e = this.enemies.find(({ mergesModel, mesh }) => mergesModel && mesh.visible && !mesh.userData.merge && !mesh.userData.fall?.active);
     if (e) mergeChibi(e.mesh, e.clip);
   }
 
@@ -1765,7 +1771,7 @@ export class Raid {
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
-    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom });
+    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom, cause: FALL_CAUSE[o.kind || 'ranged'] });
     if (r.broke) this.onArmorBroke(t, r.piece);
     return r;
   }
@@ -1877,12 +1883,14 @@ export class Raid {
     if (this.player.heal) { this.player.heal = null; this.ui.message('治療被打斷！', '#ff8a6a'); }
   }
 
-  onEnemyKilled(e, killer = null, attackFrom = killer?.pos) {
+  onEnemyKilled(e, killer = null, attackFrom = killer?.pos, cause = 'dot') {
     if (e.dead) return;
     // 一般敵人要聯絡得到死者才會知道，其餘只看距離
     const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
       (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
     e.die();
+    // 擊飛時身體會離開原地，搜索點與視野判定跟著落地處
+    e.pos.copy(this.falls.start(e, { cause, from: attackFrom }));
     if (e.summoner) return;
     if (attackFrom && killer && !sameCombatSide(e, killer)) {
       for (const ally of witnesses) {
@@ -1917,8 +1925,7 @@ export class Raid {
       for (const part of e.mesh.userData.bossArmorParts ?? []) part.removeFromParent();
       this.refreshBodyArmor(e.mesh, armor);
       setChibiWeapon(e.mesh, weapons[heldSlot] ?? null);
-      poseChibi(e.mesh, {});
-      darkenChibi(e.mesh);
+      this.falls.refresh(e.mesh);
     } else if (heldSlot != null) {
       weapons[heldSlot] = e.weapon.item;
     }
@@ -1954,15 +1961,14 @@ export class Raid {
     } else {
       setChibiArmor(mesh, armor);
     }
-    darkenChibi(mesh);
+    this.falls.refresh(mesh);
   }
 
   setBodyWeapon(c, slot, item) {
     c.body.weapons[slot] = item;
     if (slot !== c.body.heldSlot) return;
     setChibiWeapon(c.mesh, item ?? null);
-    poseChibi(c.mesh, {});
-    darkenChibi(c.mesh);
+    this.falls.refresh(c.mesh);
   }
 
   setBodyArmor(c, slot, item) {
@@ -1975,17 +1981,16 @@ export class Raid {
     c.overflow.addGrow(it);
   }
 
-  killPlayer(outcome) {
-    if (this.deathT != null) return;
+  /** hit：{ cause, from } 致命一擊的方式與來處，決定倒下的動作 */
+  killPlayer(outcome, hit = {}) {
+    if (this.deathT != null || this.bossDownT != null) return; // Boss 模擬已經獲勝
     this.cutscenes.abort();
     const p = this.player;
     p.alive = false;
     p.heal = null;
     p.runes.cancelAim();
     p.runes.leap = null;
-    poseChibiFeet(p.mesh);
-    p.mesh.rotation.set(-Math.PI / 2, p.yaw, 0, 'YXZ');
-    p.mesh.position.y = p.pos.y + 0.4;
+    this.falls.start(p, { ...hit, dark: 1 });
     this.closeInv();
     this.deathT = 2;
     this.deathOutcome = outcome;
@@ -2189,7 +2194,7 @@ export class Raid {
       case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
         loot.body.backpack = it;
         setChibiPack(loot.mesh, it?.id);
-        darkenChibi(loot.mesh);
+        this.falls.refresh(loot.mesh);
       }) : null;
       case 'bodyWeapon': return loot?.body ? {
         get: (i) => loot.body.weapons[i] || null,

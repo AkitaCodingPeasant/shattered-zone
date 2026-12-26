@@ -709,7 +709,7 @@ export class Player {
     if (this.mend && !opts.dot) { this.mend = null; this.raid.ui.message('癒合被打斷！', '#ff8a6a'); }
     if (this.hp <= 0) {
       this.hp = 0;
-      this.raid.killPlayer('kia');
+      this.raid.killPlayer('kia', { cause: opts.dot ? 'dot' : opts.cause, from: opts.attackFrom ?? attacker?.pos });
     }
   }
 
