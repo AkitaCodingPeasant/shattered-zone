@@ -296,8 +296,23 @@ function adjustRenderScale(now, frameMs) {
   scaleAfter = now + 1000;
 }
 
+const fpsEl = document.getElementById('fps');
+let fpsStart = 0;
+let fpsFrames = 0;
+
+/** 右上角的幀率：每半秒更新一次，取這段時間的平均 */
+function updateFps(now) {
+  if (!fpsStart) { fpsStart = now; return; }
+  fpsFrames++;
+  if (now - fpsStart < 500) return;
+  fpsEl.textContent = `${Math.round(fpsFrames * 1000 / (now - fpsStart))} FPS`;
+  fpsStart = now;
+  fpsFrames = 0;
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  updateFps(now);
   const frameMs = now - last;
   const dt = Math.min(0.05, frameMs / 1000);
   last = now;

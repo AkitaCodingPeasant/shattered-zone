@@ -21,6 +21,10 @@ button.primary:is(:hover, .vhover) { background: #4a8556; }
 button.danger { background: #5a2a2a; border-color: #8a4040; }
 button.big { width: 100%; padding: 12px; font-size: 18px; margin-top: 8px; }
 
+/* 右上角目前幀率：擠在最上緣，不壓到撤離點清單 */
+#fps { position: fixed; top: 1px; right: 16px; z-index: 1500; pointer-events: none; font-size: 11px; line-height: 14px; color: #b9c0b2; text-shadow: 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+body.cinema #fps { visibility: hidden; }
+
 /* ===== HUD ===== */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #minimap {
