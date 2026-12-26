@@ -127,6 +127,7 @@ async function deploy(bossTest = null, { opening = false, button = document.getE
       questOwned: (id) => (TEST ? 0 : ownedCount(save, id)),
       testContent: !!TEST,
       seenScenes: TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
+      tips: TEST ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
     });
     if (TEST?.scene) nextRaid.cutscenes.play(TEST.scene);
     await nextRaid.prewarm();
@@ -171,6 +172,7 @@ const carriedOut = (res) => ({ weapons: res.weapons, runes: res.runes, armor: re
 /** 新手關：成功撤離才進倉庫，沒撐過去就從頭再來。陣亡不算進紀錄 */
 function onOpeningEnd(res) {
   save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
+  save.tips = res.tips;
   resultFromOpening = res.outcome !== 'extracted';
   if (!resultFromOpening) {
     save.loadout = carriedOut(res);
@@ -255,7 +257,13 @@ document.getElementById('btn-resume').addEventListener('click', () => setPaused(
 document.getElementById('btn-abandon').addEventListener('click', () => {
   if (!raid) return;
   setPaused(false);
-  if (raid.opening) { closeRaid(); goMenu(); return; }
+  if (raid.opening) {
+    save.tips = [...raid.tutorial.learned];
+    writeSave(save);
+    closeRaid();
+    goMenu();
+    return;
+  }
   raid.killPlayer('kia');
   raid.deathT = 0;
 });

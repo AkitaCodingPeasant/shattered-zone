@@ -61,6 +61,16 @@ body.cinema #fps { visibility: hidden; }
 }
 #speech b { color: #e8c470; font-size: 14px; }
 #speech p { margin: 2px 0 0; }
+/* 新手引導：平常在左側，背包開著時移到上方中央 */
+#tip {
+  position: fixed; left: 16px; top: 38%; pointer-events: none; padding: 9px 16px 9px 12px; font-size: 16px;
+  color: #eee8d8; background: rgba(0,0,0,.6); border-left: 3px solid #e8c470; text-shadow: 0 1px 3px #000; transition: border-color .15s, color .15s;
+}
+#tip.over { left: 50%; top: 14px; transform: translateX(-50%); background: rgba(0,0,0,.88); }
+#tip kbd { font: inherit; font-size: 13px; font-weight: 700; color: #f2d48a; border: 1px solid #8a7a50; border-radius: 3px; padding: 1px 6px; margin: 0 1px; }
+#tip.done { border-color: #7fd49a; color: #7fd49a; }
+#tip.done::after { content: ' ✓'; font-weight: 700; }
+body.cinema #tip { visibility: hidden; }
 /* ===== 局內演出 ===== */
 body.cinema #hud { visibility: hidden; }
 /* 劇情地圖（新手關）：不給小地圖、倒數與撤離點方向，自己摸索 */

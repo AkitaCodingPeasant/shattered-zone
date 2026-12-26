@@ -5,7 +5,8 @@
  *             members [{ type 兵種, at: [x, y], face 度（0 = 面向南、90 = 東）, weapon 武器 id（不填 = 照兵種隨機）,
  *                        armor: [胸甲, 頭盔]（不填 = 照兵種隨機）, posts 據點槍手輪流使用的掩體中心 [[x, y]]（格線座標，2×2 的貨堆在左上角格 +1）}]
  *             同一隊會待在第一個人的位置附近
- *   bodies  [{ name, at, face, look 外觀（chibi.js 的 makeChibi）, armor: [胸甲, 頭盔], weapon, pack 背包 id, items: [[物品 id, 數量]] }]
+ *   startHp 玩家醒來時的血量（不填 = 滿血；指定位置試玩時不套用）
+ *   bodies  [{ name, at, face, look 外觀（chibi.js 的 makeChibi）, armor: [胸甲, 頭盔], weapon, spent: true 武器已打空, pack 背包 id, items: [[物品 id, 數量]] }]
  */
 // 城牆外兩隊人馬：玩家靠近時才同時醒來，交火才不會在玩家到之前就結束
 const CLASH = { x: 112, y: 41, r: 27 };
@@ -19,6 +20,7 @@ const STUDDED = ['armor_studded', 'helm_iron'], CHAIN = ['armor_chain', 'helm_ir
 
 export const SCRIPTED_MAPS = {
   opening: {
+    startHp: 45,
     squads: [
       // 林間小路：第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
       { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [59, 51], face: 95, weapon: 'dagger', armor: LEATHER }] },
@@ -46,7 +48,7 @@ export const SCRIPTED_MAPS = {
     ],
     bodies: [
       { name: '隊長', at: [26, 61], face: 70, look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 },
-        weapon: 'flintpistol', items: [['ball', 12]] },
+        weapon: 'flintpistol', spent: true, items: [['ball', 12]] },
       { name: '隊友', at: [18, 57], face: 200, look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 },
         armor: ['armor_leather', null], pack: 'bag_small', items: [['bandage', 2]] },
       { name: '隊友', at: [23, 66], face: 330, look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 },

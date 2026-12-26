@@ -47,6 +47,8 @@ import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { OperationTracker } from './operations.js';
 import { SCRIPTED_MAPS } from '../data/scriptedMaps.js';
+import { TUTORIAL } from '../data/tutorial.js';
+import { Tutorial } from './tutorial.js';
 import { Dialogue } from './dialogue.js';
 import { Cutscenes } from './cutscene.js';
 import { placeSpots } from '../data/footprints.js';
@@ -150,7 +152,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [] }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [] }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -298,6 +300,7 @@ export class Raid {
       scene.add(enemy.mesh);
     }
     if (this.scripted) this.placeScripted(this.scripted);
+    if (this.scripted?.startHp && !spawnAt) this.player.hp = this.scripted.startHp;
     this.bosses = [];
     for (const [id, site] of bossSites) {
       if (site.appearanceOnly) {
@@ -374,6 +377,9 @@ export class Raid {
     // 特殊行動（data/operations.js）：Boss 模擬沒有
     this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: questOwned });
 
+    // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
+    this.tutorial = TUTORIAL[info.id] ? new Tutorial(this, TUTORIAL[info.id], { learned: tips, ordered: !spawnAt }) : null;
+
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
       : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
@@ -426,8 +432,9 @@ export class Raid {
       const group = new EnemyGroup(this, center, members, style);
       if (wake) group.wake = { x: (wake.x + 0.5) * CELL, z: (wake.y + 0.5) * CELL, r: wake.r * CELL };
     }
-    for (const { name, at, face, look, armor = [null, null], weapon = null, pack = null, items = [] } of bodies) {
+    for (const { name, at, face, look, armor = [null, null], weapon = null, spent = false, pack = null, items = [] } of bodies) {
       const worn = armor.map((id) => id && makeItem(id)), held = weapon && makeItem(weapon);
+      if (spent) held.mag = 0;
       const heldSlot = held ? slotsFor(weapon)[0] : null;
       const weapons = Array(SLOT_COUNT).fill(null);
       if (held) weapons[heldSlot] = held;
@@ -688,6 +695,7 @@ export class Raid {
     this.operations?.update(dt);
     this.cutscenes.checkAreas();
     this.updateExtraction(dt);
+    this.tutorial?.update(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
       this.finish('bossDown');
@@ -2544,6 +2552,7 @@ export class Raid {
       quests: this.quests?.result(outcome) ?? null,
       operations: this.operations?.results ?? [],
       scenes: this.cutscenes.watched,
+      tips: [...(this.tutorial?.learned ?? [])],
     });
   }
 

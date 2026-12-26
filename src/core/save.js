@@ -119,6 +119,7 @@ export const markOpeningSeen = () => localStorage.setItem(OPENING_KEY, '1');
 /** 新手關結束（撤離或跳過）：寄出起始物資，之後照平常從倉庫開始 */
 export function finishOpening(save) {
   delete save.opening;
+  delete save.tips; // 新手引導的進度
   // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
   const items = START_GEAR.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id))));
   sendMail(save, {

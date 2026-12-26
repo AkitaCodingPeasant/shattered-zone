@@ -51,7 +51,7 @@ export class RaidUI {
   constructor() {
     this.el = {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
-      actions: $('actions'), speech: $('speech'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      actions: $('actions'), speech: $('speech'), tip: $('tip'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
@@ -127,6 +127,7 @@ export class RaidUI {
   }
 
   unbind() {
+    this.el.tip.classList.add('hidden');
     this.raid = null;
     this.el.hud.classList.add('hidden');
     this.el.sniperWarning.classList.add('hidden');
@@ -293,6 +294,15 @@ export class RaidUI {
     const speech = !r.invOpen && r.dialogue.speech();
     el.speech.classList.toggle('hidden', !speech);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
+
+    // 新手引導
+    const tip = r.tutorial?.view;
+    el.tip.classList.toggle('hidden', !tip);
+    if (tip) {
+      el.tip.classList.toggle('done', tip.done);
+      el.tip.classList.toggle('over', r.invOpen);
+      setMarkup(el.tip, tip.text.replace(/\[(.+?)\]/g, '<kbd>$1</kbd>'));
+    }
 
     // 受傷暗角
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);
