@@ -32,39 +32,39 @@ export const OPERATIONS = [
   // ---------- 柳渡村：把自己寫進名冊，引徵收官歐德來收人 ----------
   {
     id: 'ferry_collector', name: '紅圈裡的名字', map: 'ferry', quest: 'margot_collector',
-    items: [{ item: 'q_seal', spots: [[136, 75], [142, 82], [152, 73], [114, 115], [159, 119]] }],
+    items: [{ item: 'q_seal', spots: [[120, 87], [127, 87], [133, 91], [106, 112], [179, 68]] }],
     needs: [{ item: 'q_seal', use: true }],
-    trigger: { x: 176, y: 77, label: '村長家的徵稅名冊', text: '翻開徵稅名冊', mark: 'show' },
+    trigger: { x: 176, y: 116, label: '村長家的徵稅名冊', text: '翻開徵稅名冊', mark: 'show' },
     brief: '在名冊寫下自己的名字，蓋上紅圈，再到禮拜堂敲鐘。徵收官歐德會帶兩名手下從渡口關卡過來收人，擊敗他。<br>敲鐘前還有時間準備。',
     stages: [
-      { type: 'interact', x: 172, y: 120, r: 2, label: '禮拜堂的鐘', verb: '敲響', time: 1.5 },
+      { type: 'interact', x: 201, y: 75, r: 2, label: '禮拜堂的鐘', verb: '敲響', time: 1.5 },
       {
-        type: 'boss', boss: 'collector', cell: [207, 101], x: 157, y: 100, r: 14, label: '村莊廣場',
-        escort: [{ type: 'swordsman', cell: [209, 99], difficulty: 1 }, { type: 'crossbowman', cell: [209, 103], difficulty: 1 }],
+        type: 'boss', boss: 'collector', cell: [212, 101], x: 184, y: 90, r: 14, label: '鐘坡廣場',
+        escort: [{ type: 'swordsman', cell: [214, 99], difficulty: 1 }, { type: 'crossbowman', cell: [214, 103], difficulty: 1 }],
       },
     ],
   },
   // ---------- 試玩用：檢查觸發、階段與結局（/?test=ferry）----------
   {
     id: 'test_messenger', name: '測試・信使', map: 'ferry', testOnly: true,
-    items: [{ item: 'q_token', spots: [[34, 98], [39, 97], [44, 98]] }],
+    items: [{ item: 'q_token', spots: [[30, 93], [38, 95], [44, 95]] }],
     needs: [{ item: 'q_token', use: true }],
-    trigger: { npc: 'sai', x: 36, y: 94, face: 0, label: '路旁的信使', mark: 'show', lines: ['「銀片帶來了？那就照說好的做。」', '「跟著標記走。最後會有人來找你。」'] },
+    trigger: { npc: 'sai', x: 34, y: 92, face: 0, label: '路旁的信使', mark: 'show', lines: ['「銀片帶來了？那就照說好的做。」', '「跟著標記走。最後會有人來找你。」'] },
     brief: '依序走到路口、檢查路標，最後擊敗現身的鐵拳克西桑特。',
     fail: '檢查路標超過 60 秒',
     stages: [
-      { type: 'reach', x: 46, y: 98, r: 3, label: '路口' },
-      { type: 'interact', x: 55, y: 97, r: 2, label: '路標', verb: '檢查', time: 2, limit: 60 },
-      { type: 'boss', boss: 'ironFist', cell: [68, 97], say: '有人從東邊過來了！' },
+      { type: 'reach', x: 48, y: 95, r: 3, label: '路口' },
+      { type: 'interact', x: 56, y: 95, r: 2, label: '路標', verb: '檢查', time: 2, limit: 60 },
+      { type: 'boss', boss: 'ironFist', cell: [70, 95], say: '有人從東邊過來了！' },
     ],
   },
   {
     id: 'test_escape', name: '測試・封鎖', map: 'ferry', testOnly: true,
-    trigger: { x: 29, y: 104, label: '封鎖告示', text: '查看封鎖告示', mark: 'show' },
+    trigger: { x: 25, y: 100, label: '封鎖告示', text: '查看封鎖告示', mark: 'show' },
     brief: '撐過 20 秒，再從南邊的臨時撤離點離開。',
     stages: [
       { type: 'survive', time: 20 },
-      { type: 'extract', exit: { name: '臨時撤離點', x: 32, y: 118 }, limit: 120 },
+      { type: 'extract', exit: { name: '臨時撤離點', x: 28, y: 118 }, limit: 120 },
     ],
   },
 ];

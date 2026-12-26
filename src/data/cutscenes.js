@@ -149,19 +149,19 @@ export const CUTSCENES = [
   },
   // ---------- 柳渡村：特殊行動「紅圈裡的名字」----------
   {
-    id: 'collector_sign', name: '紅圈裡的名字・寫進名冊', on: { type: 'operation', op: 'ferry_collector', at: 'start' }, sim: { player: [176, 77] },
+    id: 'collector_sign', name: '紅圈裡的名字・寫進名冊', on: { type: 'operation', op: 'ferry_collector', at: 'start' }, sim: { player: [176, 116] },
     steps: [
-      { act: { player: { at: [176, 76], face: 180 } }, camera: [{ at: 'player', zoom: 0.095, yaw: 135, pitch: 34, lift: 1, fov: 46 }, { at: 'player', zoom: 0.085, yaw: 160, pitch: 26, lift: 1.05, fov: 42, time: 2.4 }],
+      { act: { player: { at: [176, 115], face: 180 } }, camera: [{ at: 'player', zoom: 0.095, yaw: 135, pitch: 34, lift: 1, fov: 46 }, { at: 'player', zoom: 0.085, yaw: 160, pitch: 26, lift: 1.05, fov: 42, time: 2.4 }],
         line: { name: '', text: '（名冊最後一行，寫下自己的名字。）', time: 2 } },
       { sound: 'slam', shake: 0.15, camera: { at: 'player', zoom: 0.07, yaw: 178, pitch: 12, lift: 1.1, fov: 40 }, line: { name: '', text: '（蓋上一個紅圈。）', time: 1.6 } },
     ],
   },
   {
     // 鐘聲傳到關卡，歐德帶手下走出來
-    id: 'collector_arrive', name: '徵收官歐德登場', on: { type: 'boss', boss: 'collector' }, sim: { map: 'ferry', player: [172, 120], boss: [207, 101] },
+    id: 'collector_arrive', name: '徵收官歐德登場', on: { type: 'boss', boss: 'collector' }, sim: { map: 'ferry', player: [201, 75], boss: [212, 101] },
     steps: [
-      { sound: 'bell', shake: 0.1, camera: [{ at: [172.5, 119], zoom: 0.13, yaw: -42, pitch: 4, lift: 1.4, fov: 38 }, { at: [172.5, 119], zoom: 0.17, yaw: -34, pitch: 8, lift: 1.35, fov: 38, time: 2 }], wait: 1.9 },
-      { act: { boss: { at: [213, 101], face: -90 } }, move: { boss: { to: [207, 101], speed: 1.9 } },
+      { sound: 'bell', shake: 0.1, camera: [{ at: [201.5, 74], zoom: 0.13, yaw: -42, pitch: 4, lift: 1.4, fov: 38 }, { at: [201.5, 74], zoom: 0.17, yaw: -34, pitch: 8, lift: 1.35, fov: 38, time: 2 }], wait: 1.9 },
+      { act: { boss: { at: [218, 101], face: -90 } }, move: { boss: { to: [212, 101], speed: 1.9 } },
         camera: [{ at: 'boss', follow: true, zoom: 0.24, yaw: -62, pitch: 6, lift: 1, fov: 34, sway: 0.6 }, { at: 'boss', follow: true, zoom: 0.19, yaw: -80, pitch: 7, lift: 1.1, fov: 34, time: 3, sway: 0.6 }],
         line: { name: '徵收官歐德', text: '「名冊多了一行。……還是自己寫的。」', time: 2.8 } },
       { move: { boss: null }, sound: 'sting', shake: 0.3, camera: [{ at: 'boss', zoom: 0.16, yaw: -98, pitch: 3, lift: 1.15, fov: 34 }, { at: 'boss', zoom: 0.13, yaw: -96, pitch: 3, lift: 1.25, fov: 32, time: 1.8 }],
@@ -171,7 +171,7 @@ export const CUTSCENES = [
   // ---------- 試玩用（/?test=ferry，或加上 &scene=<id> 進場就播）----------
   {
     // 登場演出：鏡頭拉到 Boss 身上再回來
-    id: 'test_boss', name: 'Boss 登場', testOnly: true, on: { type: 'boss', boss: 'ironFist' }, sim: { map: 'ferry', player: [55, 97], boss: [68, 97] },
+    id: 'test_boss', name: 'Boss 登場', testOnly: true, on: { type: 'boss', boss: 'ironFist' }, sim: { map: 'ferry', player: [56, 95], boss: [70, 95] },
     steps: [
       { act: { player: { face: 90 } }, camera: { at: 'player', zoom: 0.6, pitch: 45, time: 0.8 }, wait: 1 },
       { camera: { at: 'boss', zoom: 0.5, yaw: -5, pitch: 42, time: 1.3 }, act: { boss: { face: -90 } }, wait: 1.4 },
@@ -180,17 +180,17 @@ export const CUTSCENES = [
   },
   {
     // 開場手法的樣本：黑畫面旁白、演員跑動、震動閃白、玩家爬起來
-    id: 'test_blockade', name: '封鎖・震倒後爬起來', testOnly: true, on: { type: 'operation', op: 'test_escape', at: 'start' }, sim: { player: [29, 105] },
+    id: 'test_blockade', name: '封鎖・震倒後爬起來', testOnly: true, on: { type: 'operation', op: 'test_escape', at: 'start' }, sim: { player: [25, 101] },
     actors: {
-      a: { faction: 'raider', at: [35, 97], face: -90, weapon: 'crossbow' },
-      b: { faction: 'raider', at: [37, 98], face: -90, weapon: 'longsword' },
+      a: { faction: 'raider', at: [31, 93], face: -90, weapon: 'crossbow' },
+      b: { faction: 'raider', at: [33, 94], face: -90, weapon: 'longsword' },
     },
     steps: [
       { fade: { to: 1, time: 0.5 }, act: { player: { face: 0 } }, wait: 0.6 },
       { line: { name: '', text: '（遠處傳來腳步聲。）', time: 2.2 }, sound: 'knock' },
-      { camera: { at: [33, 98], zoom: 0.55, yaw: -25, pitch: 35 } },
-      { fade: { to: 0, time: 0.7 }, camera: { at: [30, 98], zoom: 0.45, yaw: -10, pitch: 30, time: 3 },
-        move: { a: { to: [30, 98], run: true, face: 0 }, b: { to: [31.5, 98.5], run: true, face: 0 } }, wait: 'move' },
+      { camera: { at: [29, 94], zoom: 0.55, yaw: -25, pitch: 35 } },
+      { fade: { to: 0, time: 0.7 }, camera: { at: [26, 94], zoom: 0.45, yaw: -10, pitch: 30, time: 3 },
+        move: { a: { to: [26, 94], run: true, face: 0 }, b: { to: [27.5, 94.5], run: true, face: 0 } }, wait: 'move' },
       { line: { name: '劫掠民', text: '「路都封了，一個也別放過去。」' } },
       { line: { name: '劫掠民', text: '「等一下……那是什麼聲音？」' }, act: { a: { face: 180 } } },
       { shake: 1, sound: 'rumble', wait: 0.9 },

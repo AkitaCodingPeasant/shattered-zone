@@ -17,7 +17,8 @@
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
-  { id: 'ferry', name: '柳渡村', desc: '河邊的小村，適合初次出戰：北邊林徑隱蔽、中間村莊物資多、南邊河岸開闊，三條路都通往東邊渡口', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }] },
+  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的小村，適合初次出戰：往東要先過溪，北邊吊橋隱蔽、村中石橋物資多、南邊水磨坊與淺灘開闊', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [217, 78, 40, 50] }] },
+  { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, difficulty: 2, mercenaries: [10, 15], outside: 'sea',
     crateFinds: [

@@ -76,11 +76,11 @@ export const QUESTS = [
     accept: ['「我只是要確認收貨人還在不在。」', '「三間屋子都看一眼。名冊找到就帶出來，別留在那裡。」'],
     complete: ['「……稅額都繳清了。這些畫紅圈的，一戶也沒欠。」', '「這種事，不該是我這張櫃檯管的。」'],
     objectives: [
-      { type: 'visit', map: 'ferry', x: 55, y: 130, r: 5, label: '西田農舍', mark: 'show' },
-      { type: 'visit', map: 'ferry', x: 142, y: 119, r: 5, label: '村中民宅', mark: 'show' },
-      { type: 'visit', map: 'ferry', x: 160, y: 160, r: 5, label: '水磨坊', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 50, y: 122, r: 5, label: '西田農舍', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 124, y: 119, r: 5, label: '村中民宅', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 144, y: 133, r: 5, label: '水磨坊', mark: 'show' },
       { type: 'retrieve', item: 'q_ledger', map: 'ferry', area: '酒館、村長家、雜貨鋪或禮拜堂', spots: [
-        [136, 75], [142, 82], [152, 73], [175, 75], [170, 82], [114, 115], [159, 119], [169, 122],
+        [120, 87], [127, 87], [133, 91], [176, 114], [189, 118], [106, 112], [179, 68], [189, 71],
       ] },
     ],
     rewards: { money: 2000, items: [['bag_small', 1]], trust: TRUST_REWARD.quest },
@@ -95,7 +95,7 @@ export const QUESTS = [
       '「你問當初那只箱子？公會只管簽收，不管裡面裝什麼。……去炭窯吧。」'],
     complete: ['「見到了？那就好。」', '「她跟你說什麼，不用告訴我。」'],
     objectives: [{
-      type: 'talk', npc: 'margot', map: 'ferry', x: 205, y: 33, face: 0, label: '北林徑炭窯', mark: 'show',
+      type: 'talk', npc: 'margot', map: 'ferry', x: 228, y: 51, face: 0, label: '北林徑炭窯', mark: 'show',
       lines: [
         '「站在那裡就好。名冊拿出來，我看紅圈。」',
         '「……果然。畫圈的不是欠稅的人，是有魔術天賦的人。」',
@@ -115,7 +115,7 @@ export const QUESTS = [
     accept: ['「我不能自己去。我一出現，單子就燒掉了。」', '「稅務所、兵舍、旁邊的營帳，都找一遍。」'],
     complete: ['「貨物一欄寫的是件數。他們把人寫成件數。」', '「目的地是海崖港城。收件人……這個名字我聽過。」'],
     objectives: [{ type: 'retrieve', item: 'q_waybill', map: 'ferry', area: '渡口關卡的稅務所、兵舍或營帳旁',
-      spots: [[223, 89], [228, 92], [222, 113], [230, 114], [244, 88]] }],
+      spots: [[230, 83], [227, 89], [237, 85], [232, 113], [249, 89]] }],
     rewards: { money: 3000, items: [['helm_iron', 1]], trust: TRUST_REWARD.major, maps: ['harbor'] },
   },
   {
