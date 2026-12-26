@@ -3,6 +3,8 @@ import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
 import { weaponLook } from './weaponModArt.js';
 import { makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './weaponArt.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
+import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
+import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
@@ -24,61 +26,6 @@ import { unmergeChibi } from './chibiMerge.js';
  *
  * 動作由 poseChibi(char, state) 決定，state 由遊戲狀態換算（見 poseChibi 說明）。
  */
-
-const CENTER_Y = 0.8;               // inner 的高度（與舊角色相同，翻滾繞這裡轉）
-const Y = (worldY) => worldY - CENTER_Y; // 世界高度 → inner 座標
-const HEAD_R = 0.3;
-const HEAD_Y = Y(1.2);
-const TORSO_Y = Y(0.55);
-const BODY_SCALE = [1.1, 1, 0.88];  // 軀幹與盔甲殼的橫向／前後比例
-
-// ---------- 共用材質、幾何 ----------
-const MATS = new Map();
-function mat(key, color, o = {}) {
-  let m = MATS.get(key);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color, roughness: o.r ?? 0.8, metalness: o.m ?? 0, emissive: o.e ?? 0, side: o.side ?? THREE.FrontSide,
-    });
-    m.userData.shared = true;
-    MATS.set(key, m);
-  }
-  return m;
-}
-const GEOS = new Map();
-function geo(key, make) {
-  let g = GEOS.get(key);
-  if (!g) { g = make(); g.userData.shared = true; GEOS.set(key, g); }
-  return g;
-}
-function part(g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-  const o = new THREE.Mesh(g, m);
-  o.position.set(x, y, z);
-  o.rotation.set(rx, ry, rz);
-  o.castShadow = true;
-  return o;
-}
-/** 繞 y 軸的旋轉體：pts = [[半徑, 世界高度], ...]（由下往上） */
-const lathe = (key, pts, seg = 16, frontGap = 0) => geo(`lathe:${key}`, () =>
-  new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, frontGap / 2, Math.PI * 2 - frontGap));
-const sphere = (r, ws = 14, hs = 10, ...rest) => geo(`sph:${r},${ws},${hs},${rest}`, () => new THREE.SphereGeometry(r, ws, hs, ...rest));
-const torus = (r, t, rs = 8, ts = 20) => geo(`tor:${r},${t}`, () => new THREE.TorusGeometry(r, t, rs, ts));
-const boxG = (w, h, d) => geo(`box:${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
-const cyl = (rt, rb, h, s = 12, open = false, ts = 0, tl = Math.PI * 2) => geo(`cyl:${rt},${rb},${h},${s},${open},${ts},${tl}`, () => new THREE.CylinderGeometry(rt, rb, h, s, 1, open, ts, tl));
-
-/** 盔甲殼：旋轉體貼著軀幹（套上 BODY_SCALE），座標用世界高度 */
-function shell(key, pts, m, frontGap = 0) {
-  const o = part(lathe(key, pts, 16, frontGap), m, 0, Y(0));
-  o.scale.set(...BODY_SCALE);
-  return o;
-}
-/** 圍著軀幹的環（腰帶、斜背帶） */
-function ring(r, t, m, worldY, tiltZ = 0) {
-  const o = part(torus(r, t), m, 0, Y(worldY), 0, Math.PI / 2, 0, 0);
-  o.rotation.set(Math.PI / 2, tiltZ, 0);
-  o.scale.set(BODY_SCALE[0], BODY_SCALE[2], 1);
-  return o;
-}
 
 const C = {
   skin: [0xf1c9a5, 0xe3b088, 0xc68a5b, 0x9a6440],
@@ -376,136 +323,13 @@ function addGear(char, faction) {
 // 每種外觀：build(accent) 回傳網格、glove 手套、waist 腰帶半徑、tabZ 前襬位置
 const BODY_LOOKS = {
   none: { glove: 'bare', waist: 0.29, tabZ: 0.245, build: () => [] },
-  leather: {
-    glove: 'leather', waist: 0.315, tabZ: 0.265,
-    build: () => {
-      const m = mat('aLeather', 0x7a5232, { r: 0.85, side: THREE.DoubleSide });
-      const strap = mat('aStrap', 0x3e2a18, { r: 0.8 });
-      return [
-        shell('leather', [[0.285, 0.34], [0.3, 0.42], [0.305, 0.6], [0.29, 0.76], [0.245, 0.86], [0.17, 0.93]], m),
-        ring(0.3, 0.026, strap, 0.62, 0.75),
-        part(boxG(0.07, 0.07, 0.03), mat('buckle', 0xc9a24a, { r: 0.35, m: 0.6 }), 0.1, Y(0.66), 0.27),
-        ...[-1, 1].map((s) => part(sphere(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, s * 0.31, Y(0.8), 0, 0, 0, -s * 0.35)),
-      ];
-    },
-  },
-  studded: {
-    glove: 'leather', waist: 0.32, tabZ: 0.27,
-    build: () => {
-      const m = mat('aStudded', 0x4b3322, { r: 0.8, side: THREE.DoubleSide });
-      const stud = mat('stud', 0xd1aa52, { r: 0.3, m: 0.7 });
-      const out = [shell('studded', [[0.29, 0.34], [0.305, 0.42], [0.31, 0.6], [0.295, 0.76], [0.25, 0.86], [0.17, 0.93]], m)];
-      for (const s of [-1, 1]) {
-        out.push(part(sphere(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, s * 0.32, Y(0.79), 0, 0, 0, -s * 0.4));
-        for (const z of [-0.07, 0.07]) out.push(part(sphere(0.03, 6, 5), stud, s * 0.38, Y(0.9), z));
-      }
-      // 胸前兩排鉚釘
-      for (const y of [0.5, 0.64, 0.78]) {
-        for (const a of [-0.55, -0.18, 0.18, 0.55]) {
-          const r = y > 0.7 ? 0.29 : 0.31;
-          out.push(part(sphere(0.026, 6, 5), stud, Math.sin(a) * r * BODY_SCALE[0], Y(y), Math.cos(a) * r * BODY_SCALE[2] + 0.008));
-        }
-      }
-      return out;
-    },
-  },
-  chain: {
-    glove: 'mail', waist: 0.315, tabZ: 0.3,
-    build: () => {
-      const m = mat('aChain', 0x7c838b, { r: 0.7, m: 0.3, side: THREE.DoubleSide });
-      return [
-        shell('chain', [[0.335, 0.17], [0.325, 0.26], [0.3, 0.4], [0.305, 0.6], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]], m),
-        part(torus(0.2, 0.075, 8, 18), m, 0, Y(0.91), 0, Math.PI / 2),  // 鎖子頭巾的領口
-        ...[-1, 1].map((s) => part(sphere(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), m, s * 0.32, Y(0.78), 0, 0, 0, -s * 0.4)),
-      ];
-    },
-  },
-  plate: {
-    glove: 'gauntlet', waist: 0.335, tabZ: 0.325,
-    build: () => {
-      const m = mat('aPlate', 0xd6dae0, { r: 0.35, m: 0.4, side: THREE.DoubleSide });
-      const dark = mat('aPlateDark', 0xa9aeb6, { r: 0.4, m: 0.4, side: THREE.DoubleSide });
-      const trim = mat('aPlateTrim', 0xb9935a, { r: 0.4, m: 0.5 });
-      const out = [
-        shell('plate', [[0.31, 0.42], [0.325, 0.5], [0.338, 0.62], [0.322, 0.74], [0.27, 0.84], [0.19, 0.92]], m),
-        shell('fauld1', [[0.36, 0.25], [0.345, 0.31], [0.33, 0.37]], dark),
-        shell('fauld2', [[0.34, 0.34], [0.33, 0.39], [0.315, 0.44]], m),
-        part(torus(0.2, 0.025), trim, 0, Y(0.92), 0, Math.PI / 2),
-        part(boxG(0.03, 0.34, 0.03), trim, 0, Y(0.64), 0.3, -0.12),     // 胸前稜線
-      ];
-      for (const s of [-1, 1]) {
-        out.push(part(sphere(0.2, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2), m, s * 0.35, Y(0.79), 0, 0, 0, -s * 0.38));
-        out.push(part(sphere(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark, s * 0.4, Y(0.69), 0, 0, 0, -s * 0.6));
-        const rim = part(torus(0.2, 0.018), trim, s * 0.35, Y(0.79), 0, Math.PI / 2, 0, 0);
-        rim.rotation.set(Math.PI / 2, -s * 0.38, 0);
-        out.push(rim);
-      }
-      return out;
-    },
-  },
-  robe: {
-    glove: 'cloth',
-    build: () => {
-      const m = mat('aRobe', 0xb08a48, { r: 0.92, side: THREE.DoubleSide });
-      const trim = mat('aRobeTrim', 0xd9cdb1, { r: 0.65, m: 0.2, side: THREE.DoubleSide });
-      const gap = 0.94;
-      const gown = [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]];
-      const mantle = [[0.37, 0.66], [0.355, 0.74], [0.3, 0.84], [0.2, 0.93]];
-      const edge = (name, profile, side) => part(geo(`${name}Edge${side}`, () => {
-        const a = side * gap / 2;
-        const points = profile.map(([r, h]) => new THREE.Vector3(
-          Math.sin(a) * r * BODY_SCALE[0], Y(h), Math.cos(a) * r * BODY_SCALE[2]));
-        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, 0.012, 5, false);
-      }), trim);
-      return [
-        shell('robe', gown, m, gap),
-        shell('capelet', mantle, m, gap),
-        shell('robeHem', [[0.403, 0.033], [0.397, 0.059]], trim, gap),
-        shell('capeletHem', [[0.374, 0.66], [0.369, 0.685]], trim, gap),
-        ...[-1, 1].flatMap((side) => [edge('robe', gown, side), edge('capelet', mantle, side)]),
-      ];
-    },
-  },
+  ...ARMOR_BODY_LOOKS, // 一般胸甲
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
   ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
 };
 // 頭盔：座標相對頭的中心
 const HEAD_LOOKS = {
-  cap: (u) => {
-    const m = mat('hCap', 0x7a5232, { r: 0.85 });
-    return [
-      part(sphere(0.322, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, HEAD_Y + 0.01, 0),
-      part(torus(0.318, 0.03, 8, 24), mat('hCapBand', 0x4e341f, { r: 0.85 }), 0, HEAD_Y + 0.02, 0, Math.PI / 2),
-      part(sphere(0.045, 8, 6), mat('hCapBand', 0x4e341f), 0, HEAD_Y + 0.33, 0),
-      // 頂上十字縫線（俯視看得出是皮帽）
-      ...[0, Math.PI / 2].map((ry) => part(torus(0.321, 0.011, 4, 28), mat('hCapBand', 0x4e341f), 0, HEAD_Y + 0.01, 0, 0, ry, 0)),
-    ];
-  },
-  iron: (u) => {
-    const m = mat('hIron', 0x9aa0a8, { r: 0.45, m: 0.4, side: THREE.DoubleSide });
-    return [
-      part(lathe('ironHelm', [[0.33, -0.03], [0.33, 0.04], [0.305, 0.14], [0.245, 0.24], [0.14, 0.33], [0.05, 0.38], [0, 0.395]]), m, 0, HEAD_Y),
-      part(torus(0.33, 0.028, 8, 24), m, 0, HEAD_Y - 0.02, 0, Math.PI / 2),
-      part(boxG(0.05, 0.2, 0.035), m, 0, HEAD_Y - 0.08, 0.315),
-      ...[-1, 1].map((s) => part(boxG(0.03, 0.3, 0.03), mat('hIronBand', 0x6f757d, { r: 0.5, m: 0.4 }), s * 0.2, HEAD_Y + 0.17, 0.2, 0.55, 0, s * 0.55)),
-    ];
-  },
-  great: (u) => {
-    const m = mat('hGreat', 0xd6dae0, { r: 0.35, m: 0.4, side: THREE.DoubleSide });
-    const trim = mat('aPlateTrim', 0xb9935a, { r: 0.4, m: 0.5 });
-    return [
-      part(lathe('greatHelm', [[0.335, -0.28], [0.34, -0.1], [0.34, 0.1], [0.325, 0.2], [0.255, 0.28], [0.12, 0.315], [0, 0.32]]), m, 0, HEAD_Y),
-      part(boxG(0.44, 0.04, 0.06), mat('visor', 0x111216, { r: 0.9 }), 0, HEAD_Y + 0.05, 0.31),
-      part(boxG(0.045, 0.34, 0.03), trim, 0, HEAD_Y - 0.08, 0.34),
-      part(torus(0.343, 0.018, 8, 24), trim, 0, HEAD_Y + 0.13, 0, Math.PI / 2),
-      // 陣營色羽飾
-      ...(!u.mercenaryFeather ? [part(boxG(0.07, 0.13, 0.42), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.37, -0.03)] : []),
-    ];
-  },
-  circlet: (u) => [
-    part(torus(0.306, 0.024, 8, 26), mat('hSilver', 0xe2e6ee, { r: 0.25, m: 0.8 }), 0, HEAD_Y + 0.09, 0, Math.PI / 2),
-    part(geo('gem', () => new THREE.OctahedronGeometry(0.055)), mat('hGem', 0x6fb0ff, { r: 0.2, m: 0.3, e: 0x2050a0 }), 0, HEAD_Y + 0.1, 0.305),
-  ],
+  ...ARMOR_HEAD_LOOKS, // 一般頭盔
   // 焚風的面具、焚風小隊面具
   ...Object.fromEntries(Object.entries(WINDPASS_HEAD_LOOKS).map(([k, build]) => [k, () => build(HEAD_Y)])),
 };

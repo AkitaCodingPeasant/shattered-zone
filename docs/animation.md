@@ -4,7 +4,8 @@
 
 | 改動 | 位置 |
 |---|---|
-| 角色的身體、盔甲與握法 | `src/game/chibi.js` 的 `BODY_LOOKS`、`HEAD_LOOKS`、`WEAPON_HOLD` |
+| 角色的身體與握法 | `src/game/chibi.js` 的 `WEAPON_HOLD` 等，共用尺寸、材質與基本幾何在 `src/game/chibiParts.js` |
+| 一般胸甲與頭盔 | `src/game/armorArt.js` 的 `ARMOR_BODY_LOOKS`、`ARMOR_HEAD_LOOKS`。格式、幾何工具與各稀有度的外觀風格寫在同檔開頭。同材質的小零件要合成一個幾何，減少繪製次數 |
 | 武器模型 | `src/game/weaponArt.js` 的 `WEAPON_BUILDERS`（一把一組零件）。材質、造型工具、各稀有度的外觀風格與不能改的位置寫在同檔開頭 |
 | 配件的外觀 | `src/game/weaponModArt.js`。`LOOKS` 是配件造型，`MOUNTS` 是每把武器的安裝位置；新武器有瞄具、槍口、劍首或弩匣槽時要加一筆，原廠零件用 `weaponArt.js` 的 `stock()` 包起來才會被換掉。角色預覽的武器選單下方可選配件 |
 | 合併武器網格與舊版角色模型 | `src/game/models.js` 的 `makeWeaponMesh()` 等模型函式 |

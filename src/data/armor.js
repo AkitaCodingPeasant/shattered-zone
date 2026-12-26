@@ -12,7 +12,7 @@
  * 壞了回倉庫花錢修，每修一次最大耐久減少 REPAIR_LOSS。
  *
  *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
- *  look：外觀（chibi.js 的 BODY_LOOKS／HEAD_LOOKS；Boss 遺物在 bossGear.js）
+ *  look：外觀（armorArt.js 的 ARMOR_BODY_LOOKS／ARMOR_HEAD_LOOKS；Boss 遺物在 bossGear.js）
  *  boss：Boss 遺物（只有 Boss 會掉，商店不賣），值是掉落它的 Boss id
  *  skillCd：位移技能冷卻倍率（高速衝刺改成耐力回復倍率的倒數）
  *  poise：被擊退距離與踉蹌時間的倍率
