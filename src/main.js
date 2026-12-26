@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
-import { loadSave, openSlot, currentSlot, stashGrid, writeSave } from './core/save.js';
+import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen } from './core/save.js';
 import { restock } from './core/progress.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
@@ -44,7 +44,10 @@ const TEST = import.meta.env.DEV && testQ.has('test')
     ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene') }
   : null;
 
+const OPENING_MAP = 'opening';
+
 function mapTestLoadout(map) {
+  if (map === OPENING_MAP) return { weapons: [null, null, makeItem('dagger')], armor: [null, null], pockets: [], vault: makeItem('vault_iron'), skill: 'roll' };
   // 鑰匙與門試驗場：鑰匙收在鐵匣裡的鑰匙串，憑證收在銀片包
   const keys = map === 'lock-test' && {
     backpack: makeItem('bag_mid'),
@@ -66,6 +69,7 @@ let raid = null;
 let state = 'menu';
 let paused = false;
 let resultFromBossTest = false;
+let resultFromOpening = false;
 // 開發時讓測試腳本看得到戰局（量效能用）
 if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer };
 
@@ -94,8 +98,8 @@ function goBossSimulator() {
   showScreen('boss-sim');
 }
 
-async function deploy(bossTest = null) {
-  const button = document.getElementById(bossTest ? 'boss-sim-start' : 'btn-deploy');
+/** 進入戰局。opening：新存檔的新手關，button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, button = document.getElementById(bossTest ? 'boss-sim-start' : 'btn-deploy') } = {}) {
   if (button.disabled) return;
   const label = button.textContent;
   input.setCapturing(true);
@@ -110,24 +114,25 @@ async function deploy(bossTest = null) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
   try {
-    const useTestKit = ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test'].includes(TEST?.map);
+    const useTestKit = ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test', OPENING_MAP].includes(TEST?.map) || (TEST && save.opening);
     const loadout = bossTest ? simulatorLoadout(bossTest.loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest,
-      mapId: bossTest?.site.map ?? (TEST ? TEST.map : save.map), spawnAt: TEST?.spawn,
-      quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
-      questStash: bossTest || TEST ? null : stashGrid(save),
+      mapId: bossTest?.site.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : save.map), spawnAt: TEST?.spawn,
+      quests: bossTest || TEST || opening ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬、新手關不算任務
+      questStash: bossTest || TEST || opening ? null : stashGrid(save),
       questOwned: (id) => (TEST ? 0 : ownedCount(save, id)),
       testContent: !!TEST,
-      seenScenes: bossTest || TEST ? [] : save.seenScenes,
+      seenScenes: TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
     });
     if (TEST?.scene) nextRaid.cutscenes.play(TEST.scene);
     await nextRaid.prewarm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
+    nextRaid.opening = opening;
     raid = nextRaid;
     paused = false;
     state = 'raid';
@@ -142,17 +147,50 @@ async function deploy(bossTest = null) {
       const errorText = document.getElementById('boss-sim-error');
       errorText.textContent = '模擬載入失敗，請再試一次';
       errorText.classList.remove('hidden');
-    } else stash.flash('戰局載入失敗，請再試一次');
+    } else if (opening) alert('戰局載入失敗，請再試一次');
+    else stash.flash('戰局載入失敗，請再試一次');
     return false;
   } finally {
     input.setCapturing(false);
     button.disabled = false;
-    button.textContent = label;
+    if (button.textContent === '準備戰局…') button.textContent = label;
     if (bossTest) document.getElementById('boss-sim-back').disabled = false;
   }
 }
 
+/** 放掉目前的戰局：延後一幀釋放場景，避免在更新途中銷毀 */
+function closeRaid() {
+  const old = raid;
+  raid = null;
+  input.setAimActive(false);
+  requestAnimationFrame(() => old.dispose());
+}
+
+const carriedOut = (res) => ({ weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack, vault: res.vault });
+
+/** 新手關：成功撤離才進倉庫，沒撐過去就從頭再來。陣亡不算進紀錄 */
+function onOpeningEnd(res) {
+  save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
+  resultFromOpening = res.outcome !== 'extracted';
+  if (!resultFromOpening) {
+    save.loadout = carriedOut(res);
+    save.stats.raids++;
+    save.stats.extracted++;
+    save.stats.kills += res.kills;
+    finishOpening(save);
+    markOpeningSeen();
+  }
+  writeSave(save);
+  closeRaid();
+  if (!resultFromOpening) { stash.reset(); goStash(); return; }
+  state = 'result';
+  renderResult(res, false, true);
+  showScreen('result');
+}
+
 function onRaidEnd(res) {
+  resultFromOpening = false;
+  if (raid.opening) { onOpeningEnd(res); return; }
   resultFromBossTest = !!raid.bossTest;
   if (!TEST && !resultFromBossTest) {
     const st = save.stats;
@@ -164,7 +202,7 @@ function onRaidEnd(res) {
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
-      save.loadout = { weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack, vault: res.vault };
+      save.loadout = carriedOut(res);
     } else {
       st.deaths++;
       // 陣亡：只留下貼身鐵匣和裡面的東西
@@ -172,11 +210,7 @@ function onRaidEnd(res) {
     }
     writeSave(save);
   }
-  // 延後一幀釋放場景，避免在更新途中銷毀
-  const old = raid;
-  raid = null;
-  input.setAimActive(false);
-  requestAnimationFrame(() => old.dispose());
+  closeRaid();
   state = 'result';
   renderResult(res, resultFromBossTest);
   showScreen('result');
@@ -185,25 +219,37 @@ function onRaidEnd(res) {
 function setPaused(v) {
   paused = v;
   input.setAimActive(!v && !!raid?.player.alive && !raid.invOpen);
-  if (v) document.getElementById('btn-abandon').textContent = raid?.bossTest ? '結束模擬' : '放棄戰局（視為陣亡）';
+  if (v) document.getElementById('btn-abandon').textContent = raid?.bossTest ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
 
 // ---- 按鈕 ----
 document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goSaves(); });
 bindSaveSlots({
-  onOpen: (n) => { save = openSlot(n); stash.reset(); goStash(); },
+  onOpen: (n, skip, button) => {
+    save = openSlot(n);
+    stash.reset();
+    if (save.opening && skip) { finishOpening(save); writeSave(save); }
+    if (save.opening) deploy(null, { opening: true, button });
+    else goStash();
+  },
   onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
   onBack: goMenu,
 });
 document.getElementById('btn-menu').addEventListener('click', () => { stash.reset(); goMenu(); });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
 bindBossSimulator(deploy, goMenu);
-document.getElementById('btn-result-ok').addEventListener('click', () => resultFromBossTest ? goBossSimulator() : goStash());
+document.getElementById('btn-result-ok').addEventListener('click', (e) => {
+  if (resultFromOpening) deploy(null, { opening: true, button: e.currentTarget });
+  else if (resultFromBossTest) goBossSimulator();
+  else goStash();
+});
+document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
 document.getElementById('btn-abandon').addEventListener('click', () => {
   if (!raid) return;
   setPaused(false);
+  if (raid.opening) { closeRaid(); goMenu(); return; }
   raid.killPlayer('kia');
   raid.deathT = 0;
 });

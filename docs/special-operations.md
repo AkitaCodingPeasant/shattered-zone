@@ -75,7 +75,7 @@
 | 會恢復的規則 | `enter` 回傳復原函式，行動結束時由後往前執行。已發生的事（Boss 出現、門打開）不回傳 |
 | 由任務開放 | 行動填 `quest`，任務加上 `{ type: 'operation', op }` 目標。任務完成後永久開放，不另外存檔 |
 | 隱藏行動 | 不填 `quest` |
-| 對話與開始前的說明 | `src/game/dialogue.js`，任務 NPC 共用 |
+| 對話與開始前的說明 | `src/game/dialogue.js`，任務 NPC 共用。按 E 逐頁的對話只給商人用；正式行動的劇情說明改用[演出](cutscenes.md) |
 | 關閉、開放撤離點 | `raid.closeExtracts()`、`raid.openExtract()`。傭兵小隊照樣從自己的撤離點離開 |
 
 - 說明的最後一頁要按住 E 才開始，受傷或走遠會中斷。

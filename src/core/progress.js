@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, MAPS } from '../data/map.js';
+import { DEFAULT_MAP, DEPLOY_MAPS } from '../data/map.js';
 import { QUESTS } from '../data/quests.js';
 import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
 
@@ -55,7 +55,7 @@ export function restock(save) { save.progress.sold = {}; }
 
 // ---------- Demo 按鈕 ----------
 export function unlockAll(save) {
-  addTo(save.progress.maps, MAPS.filter((m) => !m.testOnly).map((m) => m.id));
+  addTo(save.progress.maps, DEPLOY_MAPS.map((m) => m.id));
   addTo(save.progress.met, TRADERS.map((t) => t.id));
   addTo(save.progress.goods, QUEST_GOODS);
 }

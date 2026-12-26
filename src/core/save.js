@@ -2,6 +2,7 @@ import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
+import { sendMail } from './mail.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -34,8 +35,8 @@ export function slotInfo(n) {
   const raw = localStorage.getItem(keyOf(n));
   if (!raw) return null;
   try {
-    const { money, stats, savedAt, progress } = JSON.parse(raw);
-    return { money, stats: { ...stats }, savedAt, maps: progress?.maps ?? [] };
+    const { money, stats, savedAt, progress, opening } = JSON.parse(raw);
+    return { money, stats: { ...stats }, savedAt, opening: !!opening, maps: progress?.maps ?? [] };
   } catch { return { broken: true }; }
 }
 
@@ -100,8 +101,9 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
-/** 新存檔倉庫裡的物資：[物品 id, 數量]（不含身上那一套） */
-const START_STASH = [
+/** 起始物資：[物品 id, 數量]。離開新手關後由奧托寄到信箱 */
+const START_GEAR = [
+  ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
   ['longsword', 1], ['spear', 1], ['hatchet', 1], ['pitchfork', 1], ['dagger', 2],
   ['militiagun', 3], ['musket', 1], ['carbine', 1], ['crossbow', 1], ['handxbow', 3], ['flintpistol', 3],
   ['ball', 200], ['bolt', 200], ['bandage', 50],
@@ -109,21 +111,34 @@ const START_STASH = [
   ['bag_pouch', 3], ['bag_mid', 1],
 ];
 
-/** 新存檔：身上一套基本裝備，倉庫放 START_STASH。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
+const OPENING_KEY = 'grayzone_opening_done';
+/** 這台電腦上走完過一次新手關，之後開新存檔可以跳過 */
+export const openingSeen = () => !!localStorage.getItem(OPENING_KEY);
+export const markOpeningSeen = () => localStorage.setItem(OPENING_KEY, '1');
+
+/** 新手關結束（撤離或跳過）：寄出起始物資，之後照平常從倉庫開始 */
+export function finishOpening(save) {
+  delete save.opening;
+  // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
+  const items = START_GEAR.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id))));
+  sendMail(save, {
+    from: 'otto', title: '你隊上的東西', items,
+    text: '聽說你一個人回來了。\n你們寄放在公會的裝備都在這裡，我沒有動過。照規矩，該歸還活著的人。\n有空過來櫃檯一趟，登記簿上的名字要重寫。',
+  });
+  return save;
+}
+
+/** 新存檔：從新手關開始，身上只有一把短刀。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
 export function defaultSave() {
-  const backpack = makeItem('bag_small');
-  packItems(packGrid(backpack), [makeItem('bolt', 30)]);
-  const pockets = [];
-  packItems(pocketGrid(pockets), [makeItem('bandage', 2)]);
-  const save = {
+  return {
     money: START_MONEY,
     stash: [],
     loadout: {
-      weapons: [makeItem('crossbow'), null, makeItem('dagger')],
+      weapons: [null, null, makeItem('dagger')],
       runes: [null, null, null], // 符文手環 Z／X／C
-      armor: [makeItem('armor_leather'), makeItem('helm_leather')], // 胸甲、頭盔
-      pockets,                                      // 口袋（4 個 1×1）
-      backpack,                                     // 背著的背包（內容物在 backpack.contents）
+      armor: [null, null],                          // 胸甲、頭盔
+      pockets: [],                                  // 口袋（4 個 1×1）
+      backpack: null,                               // 背著的背包（內容物在 backpack.contents）
       vault: makeItem('vault_iron'),                // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
     },
     skill: 'roll',
@@ -141,10 +156,8 @@ export function defaultSave() {
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
+    opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
   };
-  // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
-  stashAll(save, START_STASH.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id)))));
-  return save;
 }
 
 export function loadSave() {

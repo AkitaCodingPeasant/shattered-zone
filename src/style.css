@@ -58,6 +58,9 @@ button.big { width: 100%; padding: 12px; font-size: 18px; margin-top: 8px; }
 #speech p { margin: 2px 0 0; }
 /* ===== 局內演出 ===== */
 body.cinema #hud { visibility: hidden; }
+/* 劇情地圖（新手關）：不給小地圖、倒數與撤離點方向，自己摸索 */
+#hud.story :is(#minimap, #timer, #extracts) { display: none; }
+#hud.story #msgs { top: 16px; }
 #cinema { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #cinema-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; }
 #cinema .band { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .45s ease; }
@@ -71,7 +74,6 @@ body.cinema #hud { visibility: hidden; }
 #cinema-line b { color: #e8c470; font-size: 14px; }
 #cinema-line b:empty { display: none; }
 #cinema-line p { margin: 2px 0 0; }
-#cinema-line small { position: absolute; right: 14px; bottom: 6px; font-size: 11px; color: #9a9d92; }
 #cinema-skip { position: absolute; right: 24px; bottom: calc(5.5vh - 13px); padding: 4px 12px; border-radius: 3px; font-size: 13px; color: #8f928a; opacity: 0; transition: opacity .3s;
   background: linear-gradient(90deg, rgba(224,176,64,.5) calc(var(--k, 0) * 100%), transparent 0); }
 #cinema.on #cinema-skip { opacity: 1; }

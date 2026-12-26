@@ -32,14 +32,13 @@ export class Cinema {
     if (color) this.fadeEl.style.backgroundColor = color;
   }
 
-  /** 台詞 { name, text, time }；null = 收起 */
+  /** 字幕 { name, text }；null = 收起。演出是影片，時間到自動換下一句，不用按鍵 */
   line(line) {
     this.lineEl.classList.toggle('hidden', !line);
     if (!line) return;
-    const [name, text, tip] = this.lineEl.children;
+    const [name, text] = this.lineEl.children;
     name.textContent = line.name ?? '';
     text.textContent = line.text;
-    tip.classList.toggle('hidden', !!line.time);
   }
 
   /** 跳過的進度 0～1 */

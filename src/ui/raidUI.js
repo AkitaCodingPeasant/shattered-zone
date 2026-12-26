@@ -120,6 +120,7 @@ export class RaidUI {
     this.msgList = [];
     this.el.msgs.innerHTML = '';
     this.el.hud.classList.remove('hidden');
+    this.el.hud.classList.toggle('story', !!raid.mapInfo.story);
     this.el.inv.classList.add('hidden');
     document.body.classList.add('in-raid');
     this.drawMinimapBase();

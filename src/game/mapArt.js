@@ -16,7 +16,7 @@ const WATER_DROP = 0.6;    // 水面比岸低多少
 const DECK_DEPTH = 0.45;   // 深淵上的橋面厚度
 const PALETTE = {
   wood: 0x694d39, dark: 0x453833, plank: 0x957255, stone: 0x8c8580,
-  stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367,
+  stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367, ember: 0xe2561c,
   water: 0x4b7580, teal: 0x427371, ochre: 0xb58a50, red: 0x8c5348, leaf: 0x53674d,
 };
 
@@ -163,7 +163,7 @@ function buildGround(scene, map) {
     }
   }
   // 燈下的暖光烘在共用地面貼圖，光源數量不隨區域增加。
-  const lights = map.props.flatMap((p) => (p.kind === 'lamp' ? [[p.cx, p.cz, 3.8]]
+  const lights = map.props.flatMap((p) => (p.kind === 'lamp' ? [[p.cx, p.cz, 3.8]] : p.kind === 'fire' ? [[p.cx, p.cz, 5], [p.cx, p.cz, 3]]
     : p.kind === 'lanterns' ? [-1.6, 1.6].map((o) => (p.turn % 2 ? [p.cx + o, p.cz, 2.8] : [p.cx, p.cz + o, 2.8])) : []));
   for (const [lx, lz, radius] of lights) {
     const u = lx * step, v = lz * step;
@@ -633,6 +633,13 @@ const MODELS = {
     [BOX, 'iron', [0.29, 0.10, 0.29], [-0.69, 2.21, -0.7]],
     [GLOW, 'flame', [0.23, 0.32, 0.23], [-0.69, 2.37, -0.7]],
     [BOX, 'iron', [0.31, 0.11, 0.31], [-0.69, 2.59, -0.7]],
+  ],
+  // 火堆：還在燒的斷木。地上的火光烘在地面貼圖
+  fire: [
+    [BOX, 'dark', [0.95, 0.16, 0.2], [0, 0.1, 0.12], 0, 0.12], [BOX, 'dark', [0.2, 0.16, 0.9], [0.1, 0.14, 0], 0.1],
+    [GLOW, 'ember', [0.5, 0.3, 0.46], [0, 0.26, 0]],
+    [GLOW, 'flame', [0.34, 0.52, 0.32], [0.05, 0.46, 0], 0.12, 0.1],
+    [GLOW, 'flame', [0.18, 0.4, 0.18], [-0.17, 0.4, 0.08], -0.1, -0.16],
   ],
   // 遮陽棚：貼在店面外牆，北邊是牆。棚布下垂，前緣有一塊招牌
   awning: [

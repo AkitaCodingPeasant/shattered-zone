@@ -1,4 +1,4 @@
-import { SLOTS, slotInfo, deleteSlot, currentSlot } from '../core/save.js';
+import { SLOTS, slotInfo, deleteSlot, currentSlot, openingSeen } from '../core/save.js';
 import { mapInfo } from '../data/map.js';
 import { fmt } from '../core/util.js';
 
@@ -7,9 +7,13 @@ const when = (t) => new Date(t).toLocaleString('zh-TW', { year: 'numeric', month
 
 function slotHTML(n) {
   const info = slotInfo(n);
-  if (!info) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>空的</span></div><button data-open="${n}">新遊戲</button></div>`;
+  // 走完過一次新手關才能跳過
+  const skip = openingSeen() ? `<button data-open="${n}" data-skip>跳過開場</button>` : '';
+  if (!info) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>空的</span></div><button data-open="${n}">新遊戲</button>${skip}</div>`;
   const remove = `<button data-delete="${n}" class="danger">刪除</button>`;
   if (info.broken) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>資料損壞，無法讀取</span></div>${remove}</div>`;
+  if (info.opening) return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}"><div><b>存檔 ${n}</b><span>還沒離開城外</span></div>
+    <button data-open="${n}" class="primary">從頭開始</button>${skip}${remove}</div>`;
   const { raids = 0, extracted = 0, deaths = 0 } = info.stats;
   const maps = info.maps.length > 1 ? `已開放 ${info.maps.length} 張地圖` : info.maps.map((id) => mapInfo(id).name).join('');
   const detail = [`出擊 ${raids}｜撤離 ${extracted}｜陣亡 ${deaths}`, maps].filter(Boolean).join('｜');
@@ -20,11 +24,12 @@ function slotHTML(n) {
 
 export function renderSaveSlots() { $('save-list').innerHTML = SLOTS.map(slotHTML).join(''); }
 
-/** 選存檔畫面。onOpen(n) 進入存檔、onDelete(n) 刪除之後、onBack 回主選單 */
+/** 選存檔畫面。onOpen(n, skip 跳過新手關, 按鈕) 進入存檔、onDelete(n) 刪除之後、onBack 回主選單 */
 export function bindSaveSlots({ onOpen, onDelete, onBack }) {
   $('save-list').addEventListener('click', (e) => {
-    const { open, delete: remove } = e.target.closest('button')?.dataset ?? {};
-    if (open) onOpen(+open);
+    const button = e.target.closest('button');
+    const { open, delete: remove, skip } = button?.dataset ?? {};
+    if (open) onOpen(+open, skip != null, button);
     else if (remove && confirm(`確定要刪除存檔 ${remove}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
       deleteSlot(+remove);
       onDelete(+remove);

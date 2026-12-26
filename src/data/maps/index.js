@@ -12,6 +12,8 @@
  *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
  * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
+ * story：劇情地圖，由流程直接進入，不列入出戰清單；沒有時間限制，不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
+ * night：夜晚的光線
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
@@ -40,10 +42,13 @@ export const MAPS = [
   { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', raidTime: 900, enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
   { id: 'elosas', name: '埃落撒斯上層', desc: '魔力災害撕開的巨大裂谷：北岸高地由獵巫者封鎖，崖下是谷中商店街，靠吊橋與碎裂岩台越過深淵', raidTime: 1200, enemyCount: 60, mercenaries: [5, 8], outside: 'none', factions: { raider: 40, merchant: 35, wanderer: 25 }, garrisons: [{ faction: 'witch', area: [0, 0, 400, 84] }, { faction: 'witch', area: [134, 84, 144, 26] }, { faction: 'merchant', area: [212, 186, 86, 34] }] },
   { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
+  { id: 'opening', name: '城外夜路', desc: '新手小圖：城牆崩毀當晚，從翻倒的馬車一路走到河邊渡口', raidTime: 1200, enemyCount: 0, difficulty: 1, outside: 'none', story: true, night: true },
   { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
   { id: 'abyss-test', name: '深淵地形樣本', desc: '兩岸高地夾著深淵，用來檢查岩壁、霧氣與橋', raidTime: 600, enemyCount: 3, outside: 'none', testOnly: true },
   { id: 'lock-test', name: '鑰匙與門試驗場', desc: '北側有寶庫和鬥場大門，東側木門是通往撤離點的捷徑，門後有哨兵', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
   { id: 'ground-test', name: '擺放物品試驗場', desc: '小屋桌上有鑰匙，寶物房每次隨機四件，牆角露出半把長柄斧，南邊一排是各類物品', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
 ];
+/** 可以從出戰畫面選的地圖 */
+export const DEPLOY_MAPS = MAPS.filter((m) => !m.testOnly && !m.story);
 export const DEFAULT_MAP = 'ferry';
 export const mapInfo = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

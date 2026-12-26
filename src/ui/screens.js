@@ -8,10 +8,10 @@ import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQ
 import { mailGrid, unreadMail } from '../core/mail.js';
 import { STASH_W, DEMO } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
-import { MAPS, mapInfo } from '../data/map.js';
+import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
-import { writeSave, defaultSave, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
+import { writeSave, defaultSave, finishOpening, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -203,7 +203,7 @@ export class StashScreen {
     $('btn-sort').addEventListener('click', () => this.mutate(({ stash }) => stash.sort()));
     $('btn-reset').addEventListener('click', () => {
       if (!confirm(`確定要清除存檔 ${currentSlot()} 重新開始？`)) return;
-      this.setSave(defaultSave());
+      this.setSave(finishOpening(defaultSave())); // 重置不必再跑一次新手關
       writeSave(this.getSave());
       this.fw.closeAll();
       this.render();
@@ -585,7 +585,7 @@ export class StashScreen {
     showScreen('deploy');
     this.deployMap = null;
     const save = this.getSave();
-    this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : MAPS.findLast((m) => !m.testOnly && mapOpen(save, m.id)).id);
+    this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : DEPLOY_MAPS.findLast((m) => mapOpen(save, m.id)).id);
   }
 
   /** 回倉庫（放掉預覽的 3D 場景） */
@@ -601,7 +601,7 @@ export class StashScreen {
     if (this.deployMap === id || !mapOpen(save, id)) return;
     this.deployMap = id;
     $('map-frame').src = `/maps.html?embed=1&map=${id}`;
-    $('map-select').innerHTML = MAPS.filter((m) => !m.testOnly).map((m) => !mapOpen(save, m.id) ? `
+    $('map-select').innerHTML = DEPLOY_MAPS.map((m) => !mapOpen(save, m.id) ? `
       <div class="skill-card locked"><b>${m.name}</b><span>尚未開放：${mapUnlockText(m.id)}</span></div>` : `
       <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
         <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人${m.mercenaries ? `、另有 ${[...new Set(m.mercenaries)].join('～')} 名傭兵` : ''}）</span>
@@ -835,7 +835,15 @@ export class StashScreen {
   }
 }
 
-export function renderResult(res, bossTest = false) {
+export function renderResult(res, bossTest = false, opening = false) {
+  $('btn-result-menu').classList.toggle('hidden', !opening);
+  if (opening) {
+    $('btn-result-ok').textContent = '從頭再來';
+    $('result-title').textContent = '你沒能離開';
+    $('result-title').className = 'fail';
+    $('result-body').innerHTML = '<p class="note">那一夜，沒有人活著走出城外。</p>';
+    return;
+  }
   $('btn-result-ok').textContent = bossTest ? '回到模擬設定' : '回到倉庫';
   if (bossTest) {
     const down = res.outcome === 'bossDown';

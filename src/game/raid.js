@@ -46,6 +46,7 @@ import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { OperationTracker } from './operations.js';
+import { SCRIPTED_MAPS } from '../data/scriptedMaps.js';
 import { Dialogue } from './dialogue.js';
 import { Cutscenes } from './cutscene.js';
 import { placeSpots } from '../data/footprints.js';
@@ -87,6 +88,9 @@ const SUN_AXIS_Y = SUN_OFFSET.clone().normalize().cross(SUN_AXIS_X);
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
 // 隨機敵人的出現權重（固定點位另外指定）
+// 光線：天空光、地面反光、太陽（顏色與強度）、背景與霧
+const DAY = { sky: 0xb8d2ff, ground: 0x5f5450, skyPower: 1.9, sun: 0xffe0bd, sunPower: 1.8, fog: 0x202937 };
+const NIGHT = { sky: 0xa3b6e8, ground: 0x565060, skyPower: 1.75, sun: 0xb4c4f6, sunPower: 1.4, fog: 0x111725 };
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
@@ -172,12 +176,15 @@ export class Raid {
 
     // ---- 場景 ----
     const scene = (this.scene = new THREE.Scene());
-    scene.background = new THREE.Color(0x202937);
-    scene.fog = new THREE.Fog(0x202937, 43, 83);
+    const sky = info.night ? NIGHT : DAY;
+    scene.background = new THREE.Color(sky.fog);
+    scene.fog = new THREE.Fog(sky.fog, 43, 83);
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
     this.view = new CameraRig(); // 鏡頭方向（J／K 旋轉、L 俯視）
-    scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
-    const sun = (this.sun = new THREE.DirectionalLight(0xffe0bd, 1.8));
+    this.hemi = new THREE.HemisphereLight(sky.sky, sky.ground, sky.skyPower);
+    scene.add(this.hemi);
+    const sun = (this.sun = new THREE.DirectionalLight(sky.sun, sky.sunPower));
+    this.lightBase = { sky: this.hemi.color.clone(), sun: sun.color.clone(), skyPower: sky.skyPower, sunPower: sky.sunPower };
     sun.castShadow = true;
     sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.autoUpdate = false;
@@ -254,6 +261,7 @@ export class Raid {
       c.lift = spot.lift;
     }
 
+    this.scripted = SCRIPTED_MAPS[info.id] ?? null;
     this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
@@ -289,6 +297,7 @@ export class Raid {
       this.enemies.push(enemy);
       scene.add(enemy.mesh);
     }
+    if (this.scripted) this.placeScripted(this.scripted);
     this.bosses = [];
     for (const [id, site] of bossSites) {
       if (site.appearanceOnly) {
@@ -369,7 +378,7 @@ export class Raid {
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
       : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
       : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
-    ui.message(intro, '#9fe0a8');
+    if (!info.story) ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
     this.cutscenes.emit('start');
   }
@@ -398,6 +407,61 @@ export class Raid {
       unit.syncMesh(0, 0, 0);
     }
     return units;
+  }
+
+  /** 劇情地圖：固定站位的敵人與一開始就在場上的屍體（data/scriptedMaps.js） */
+  placeScripted({ squads = [], bodies = [] }) {
+    for (const { faction, style, wake, members: list } of squads) {
+      const members = list.map(({ type, at, face, weapon }) => {
+        const profile = enemyProfile(type, this.difficulty);
+        const e = new Grunt(this, type, this.world.cellCenter(...at), faction, weapon ? { ...profile, weapon } : profile);
+        e.yaw = (face * Math.PI) / 180;
+        this.enemies.push(e);
+        this.scene.add(e.mesh);
+        return e;
+      });
+      const center = members[0].pos.clone();
+      const group = new EnemyGroup(this, center, members, style);
+      if (wake) group.wake = { x: (wake.x + 0.5) * CELL, z: (wake.y + 0.5) * CELL, r: wake.r * CELL };
+    }
+    for (const { name, at, face, look, armor = [null, null], weapon = null, pack = null, items = [] } of bodies) {
+      const worn = armor.map((id) => id && makeItem(id)), held = weapon && makeItem(weapon);
+      const heldSlot = held ? slotsFor(weapon)[0] : null;
+      const weapons = Array(SLOT_COUNT).fill(null);
+      if (held) weapons[heldSlot] = held;
+      const mesh = makeChibi(look), pos = this.world.cellCenter(...at);
+      setChibiArmor(mesh, worn);
+      setChibiWeapon(mesh, held);
+      if (pack) setChibiPack(mesh, pack);
+      poseChibi(mesh, {});
+      mesh.rotation.set(-Math.PI / 2, (face * Math.PI) / 180, 0, 'YXZ');
+      mesh.position.set(pos.x, pos.y + 0.4, pos.z);
+      darkenChibi(mesh, 0.62);
+      this.scene.add(mesh);
+      this.addContainer('body', pos, items.map(([id, n]) => makeItem(id, n)), `${name}的屍體`, mesh).body = { weapons, heldSlot, armor: worn, backpack: pack && makeItem(pack) };
+    }
+  }
+
+  /** 演出把光線染色：{ color, power 倍率, time }；null 立刻恢復 */
+  setLight(light) {
+    const { hemi, sun, lightBase: base } = this;
+    const color = light?.color != null && new THREE.Color(light.color);
+    const power = light?.power ?? 1;
+    const to = { sky: color || base.sky, sun: color || base.sun, skyPower: base.skyPower * power, sunPower: base.sunPower * power };
+    this.lightFade = { from: { sky: hemi.color.clone(), sun: sun.color.clone(), skyPower: hemi.intensity, sunPower: sun.intensity }, to, time: light?.time ?? 0, t: 0 };
+    this.fadeLight(0);
+  }
+
+  fadeLight(dt) {
+    const f = this.lightFade;
+    if (!f) return;
+    f.t += dt;
+    const k = f.time > 0 ? Math.min(1, f.t / f.time) : 1, { hemi, sun } = this;
+    hemi.color.lerpColors(f.from.sky, f.to.sky, k);
+    sun.color.lerpColors(f.from.sun, f.to.sun, k);
+    hemi.intensity = f.from.skyPower + (f.to.skyPower - f.from.skyPower) * k;
+    sun.intensity = f.from.sunPower + (f.to.sunPower - f.from.sunPower) * k;
+    if (k === 1) this.lightFade = null;
   }
 
   /** 把敵人的掉落物裝進他的口袋與背包 */
@@ -489,6 +553,9 @@ export class Raid {
   }
 
   setExtractClosed(ex, closed) { ex.closed = closed; ex.group.visible = !closed; }
+
+  /** 演出時撤離圈不入鏡 */
+  showExtracts(on) { for (const ex of this.extracts) ex.group.visible = on && !ex.closed; }
 
   /** 開放特殊撤離點 { name, x, y }，或地圖上原有的 { name }；undo 恢復原狀（原本沒有的移除） */
   openExtract({ name, x, y }) {
@@ -596,7 +663,7 @@ export class Raid {
       return;
     }
 
-    this.time -= dt;
+    if (!this.mapInfo.story) this.time -= dt; // 劇情地圖沒有時間限制
     if (this.time <= 0) {
       this.time = 0;
       this.ui.message('時間耗盡，你被困在破碎地帶中…', '#ff6a6a');

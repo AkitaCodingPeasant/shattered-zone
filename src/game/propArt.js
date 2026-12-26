@@ -164,6 +164,75 @@ function wagonGeometry() {
   return merged;
 }
 
+/** 翻倒的馬車：整台側躺，一個輪子掉在旁邊，貨板散落 */
+function wreckGeometry() {
+  const body = wagonGeometry().rotateZ(Math.PI / 2 + 0.12);
+  body.computeBoundingBox();
+  const { min, max } = body.boundingBox;
+  body.translate(-(min.x + max.x) / 2 + 0.1, -min.y - 0.06, 0);
+  const plank = (length, [x, y, z], yaw, pitch = 0) =>
+    mapTo(new THREE.BoxGeometry(length, 0.06, 0.2).rotateZ(pitch).rotateY(yaw).translate(x, y, z), 'planks');
+  const parts = [
+    body,
+    ...wheel(0.4, 0, 0).map((g) => g.translate(0, -0.4, 0).rotateZ(Math.PI / 2 - 0.12).translate(0.72, 0.1, 0.98)),
+    plank(0.9, [-0.75, 0.04, 0.85], 0.5),
+    plank(0.7, [-0.9, 0.05, -0.7], -0.9),
+    plank(0.8, [0.75, 0.2, -0.85], 0.3, 0.35),
+  ];
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+/** 破掉的空箱：鐵框大木箱，正面破開、箱蓋掀落在一旁，看得到裡面是空的 */
+function brokencaseGeometry() {
+  const wall = (size, at) => mapTo(new THREE.BoxGeometry(...size).translate(...at), 'crate');
+  const parts = [
+    box('hole', [1.56, 0.06, 0.8], [0, 0.05, 0]),
+    wall([1.7, 0.72, 0.08], [0, 0.36, -0.42]),
+    wall([0.08, 0.72, 0.84], [-0.81, 0.36, 0]),
+    wall([0.08, 0.5, 0.84], [0.81, 0.25, 0]),
+    wall([0.5, 0.42, 0.08], [-0.6, 0.21, 0.42]),
+    wall([0.3, 0.2, 0.08], [0.7, 0.1, 0.42]),
+    ...[-0.83, 0.83].map((x) => box('iron', [0.07, 0.07, 0.96], [x, 0.04, 0])),
+    box('iron', [0.09, 0.78, 0.1], [-0.83, 0.39, -0.43]),
+    box('iron', [0.09, 0.78, 0.1], [0.83, 0.39, -0.43]),
+    mapTo(new THREE.BoxGeometry(1.5, 0.07, 0.8).rotateX(0.5).rotateY(0.35).translate(0.15, 0.2, 0.86), 'crate'), // 掀落的箱蓋
+  ];
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+/** 渡船：平底木船，船頭在 +z。原點在水線 */
+function boatGeometry() {
+  const parts = [
+    box('planks', [1.5, 0.12, 3.6], [0, 0.02, 0]),
+    box('beam', [0.12, 0.5, 3.6], [-0.78, 0.2, 0]),
+    box('beam', [0.12, 0.5, 3.6], [0.78, 0.2, 0]),
+    box('beam', [1.6, 0.5, 0.12], [0, 0.2, -1.8]),
+    box('planks', [1.56, 0.12, 0.9], [0, 0.26, 2.1], -0.55),
+    box('planks', [1.44, 0.08, 0.34], [0, 0.32, -0.9]),
+    box('planks', [1.44, 0.08, 0.34], [0, 0.32, 0.7]),
+  ];
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+/** 一段還沒倒的城牆：6 公尺寬、頂上有垛口，用來遮住破口 */
+function citywallGeometry() {
+  const parts = [box('stone', [6, 0.5, 3.2], [0, 3.05, 0])];
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
+    const w = 1.5, x = -2.25 + k * 1.5 + (r % 2 ? 0.02 : -0.02);
+    parts.push(box('stone', [w - 0.03, 0.98, 3 + (r + k) % 2 * 0.06], [x, 0.49 + r * 0.98, 0]));
+  }
+  for (const x of [-2.4, -0.8, 0.8, 2.4]) parts.push(box('stone', [0.8, 0.6, 0.5], [x, 3.55, 1.25]));
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
 /** 貨堆：兩個木箱疊放，旁邊一個小箱、一個矮箱、一個木桶 */
 function stackGeometry() {
   const crate = (size, height, [x, y, z], yaw) =>
@@ -443,12 +512,26 @@ function tentGeometry() {
 }
 
 const MODELS = {
-  wagon: wagonGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
+  wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
   pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry,
 };
+
+/** 只在演出裡出現的東西，不能擺在地圖上 */
+const STAGE_MODELS = { boat: boatGeometry, citywall: citywallGeometry };
+
+/** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
+export function buildProp(kind) {
+  const geometry = (STAGE_MODELS[kind] ?? MODELS[kind])();
+  if (kind === 'wagon') geometry.rotateY(Math.PI);
+  const mesh = new THREE.Mesh(geometry, propMaterial());
+  mesh.castShadow = mesh.receiveShadow = true;
+  const root = new THREE.Group();
+  root.add(mesh);
+  return root;
+}
 
 /** 由這個檔案負責畫的道具種類 */
 export const TEXTURED_PROPS = new Set(Object.keys(MODELS));

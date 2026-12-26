@@ -71,7 +71,7 @@ export class Grunt extends Enemy {
   enterSearch(pos) { this.notice('ally', pos); }
 
   notice(kind, pos) {
-    if (this.dead || this.foe?.visible) return;
+    if (this.dead || this.foe?.visible || this.group.wake) return;
     this.memory.suspect(kind, new THREE.Vector3().copy(pos));
     if (this.resting) this.thinkSoon();
   }

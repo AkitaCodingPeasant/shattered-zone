@@ -4,6 +4,7 @@ import { CUTSCENES, CUTSCENE } from '../data/cutscenes.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { makeItem } from '../data/items.js';
 import { angleDiff } from '../core/util.js';
+import { buildProp } from './propArt.js';
 import { playNoise, playTone } from '../core/audio.js';
 import { CameraRig } from './cameraRig.js';
 import { makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiWeapon } from './chibi.js';
@@ -17,15 +18,20 @@ const WALK = 2.2, RUN = 5.5;
 const TURN = 9;            // 轉身快慢
 const FACE_HEIGHT = 1;     // 鏡頭拉近時改看身體中段（公尺）
 const LIE_HEIGHT = 0.4;    // 躺著時模型離地多高，和陣亡姿勢一樣
-const MOUSE = 'Mouse0';
+const LINE_TIME = [1.3, 0.15]; // 台詞沒寫 time 時停留的秒數：基本＋每個字
+const SMOKE_LIFT = 0.5;
+const BEAM_LAYERS = 10;
 
 const rad = (deg) => (deg * Math.PI) / 180;
 const smooth = (k) => k * k * (3 - 2 * k);
+const lineTime = ({ text, time }) => time ?? LINE_TIME[0] + text.length * LINE_TIME[1];
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
 const SOUNDS = {
   rumble: () => { playNoise({ vol: 0.9, from: 220, to: 40, dur: 2.2, type: 'lowpass' }); playTone(46, 1.8, 0.3, 'sine'); },
   sting: () => { playTone(98, 0.9, 0.22, 'sawtooth'); playNoise({ vol: 0.5, from: 500, to: 80, dur: 0.5, type: 'lowpass' }); },
+  cart: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.16 + (k % 3) * 0.05, from: 260 - (k % 2) * 70, to: 90, dur: 0.16, q: 2 }), k * 330 + (k % 3) * 40); },
+  water: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.12, from: 700, to: 240, dur: 0.7, type: 'lowpass' }), k * 1100); },
   knock: () => { for (const d of [0, 220, 440]) setTimeout(() => playNoise({ vol: 0.5, from: 420, to: 160, dur: 0.09, q: 3 }), d); },
 };
 
@@ -48,6 +54,13 @@ class Actor {
     }
   }
 
+  /** 位置直接換過去 */
+  jump(pos) {
+    this.pos.copy(pos);
+    this.goal = null;
+    this.ride = null;
+  }
+
   act({ face, lie, hide, weapon, time = 0.8 }) {
     if (face != null) this.wantYaw = rad(face);
     if (lie != null) {
@@ -63,8 +76,9 @@ class Actor {
   }
 
   update(dt, time) {
-    const { goal, pos, mesh } = this, x = pos.x, z = pos.z;
-    if (goal) {
+    const { goal, pos, mesh, ride } = this, x = pos.x, z = pos.z;
+    if (ride) pos.copy(ride.on.pos).add(ride.offset);
+    else if (goal) {
       const dx = goal.to.x - x, dz = goal.to.z - z, d = Math.hypot(dx, dz), step = goal.speed * dt;
       if (d > 0.01) this.wantYaw = Math.atan2(dx, dz);
       if (d <= step) {
@@ -85,7 +99,7 @@ class Actor {
     const lie = smooth(this.lie);
     mesh.rotation.set((-Math.PI / 2) * lie, this.yaw, 0, 'YXZ');
     mesh.position.set(pos.x, pos.y + LIE_HEIGHT * lie, pos.z);
-    poseChibiFeet(mesh, dt, pos.x - x, pos.z - z);
+    poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run });
   }
 
@@ -102,6 +116,56 @@ class Actor {
   }
 }
 
+/** 演出用的道具：馬車、箱子、牆塊、小船。直線移動，可以傾倒或沉下去 */
+class PropActor {
+  constructor(raid, { kind, at, face = 0, hide }, pos) {
+    this.raid = raid;
+    this.mesh = buildProp(kind);
+    this.pos = pos;
+    this.lift = at[2] ?? 0;
+    this.yaw = rad(face);
+    this.goal = null;
+    this.fall = null; // 倒塌：{ tilt 弧度, sink 公尺, time, t }
+    this.mesh.visible = !hide;
+    raid.scene.add(this.mesh);
+  }
+
+  jump(pos) { this.pos.copy(pos); this.goal = null; }
+
+  act({ face, hide, fall }) {
+    if (face != null) this.yaw = rad(face);
+    if (hide != null) this.mesh.visible = !hide;
+    if (fall) this.fall = { tilt: rad(fall.tilt ?? 0), sink: fall.sink ?? 0, time: fall.time ?? 1, t: -(fall.delay ?? 0) };
+  }
+
+  update(dt) {
+    const { goal, pos, mesh, fall } = this;
+    if (goal) {
+      const dx = goal.to.x - pos.x, dz = goal.to.z - pos.z, d = Math.hypot(dx, dz), step = goal.speed * dt;
+      const k = d <= step ? 1 : step / d;
+      pos.x += dx * k;
+      pos.z += dz * k;
+      if (k === 1) this.goal = null;
+      const ground = this.raid.world.heightAt(pos.x, pos.z) + this.lift;
+      pos.y += (ground - pos.y) * (1 - Math.exp(-dt * 14));
+    }
+    let tilt = 0, sink = 0;
+    if (fall) {
+      fall.t += dt;
+      const k = clamp01(fall.t / fall.time) ** 2; // 越倒越快
+      tilt = fall.tilt * k;
+      sink = fall.sink * k;
+    }
+    mesh.position.set(pos.x, pos.y - sink, pos.z);
+    mesh.rotation.set(tilt, this.yaw, 0, 'YXZ');
+  }
+
+  dispose() {
+    this.raid.scene.remove(this.mesh);
+    this.mesh.traverse((o) => o.geometry?.dispose()); // 材質是全部道具共用的
+  }
+}
+
 /** 戰局裡的演出：觸發、排隊與播放。播放時 raid.update() 只更新這裡，其他全部停住 */
 export class Cutscenes {
   /** test：開發模式試玩，包含 testOnly 的；seen：這個存檔看過的演出 id（once 用） */
@@ -113,6 +177,8 @@ export class Cutscenes {
     this.watched = [];   // 這局看過的 once 演出 id
     this.queue = [];
     this.cur = null;
+    this.actors = new Map();
+    this.beams = new Map();
     this.clock = 0;      // 累計演出時間，讓水面在暫停時繼續流動
   }
 
@@ -163,7 +229,11 @@ export class Cutscenes {
     Object.assign(rig, { yaw: this.home.yaw, pitch: this.home.pitch, zoom: 1 });
     this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, shake: 0, fade: null, black: 0, skip: 0, leaving: null };
     this.actors = new Map();
+    this.beams = new Map();
+    for (const [id, def] of Object.entries(scene.props ?? {})) this.actors.set(id, new PropActor(raid, def, this.point(def.at)));
     for (const [id, def] of Object.entries(scene.actors ?? {})) this.addActor(id, def);
+    for (const [id, def] of Object.entries(scene.beams ?? {})) this.addBeam(id, def);
+    raid.showExtracts(false);
     raid.vision.setLit(true);
     raid.ui.cinema.open();
     this.nextStep();
@@ -183,6 +253,21 @@ export class Cutscenes {
     this.actors.set(id, actor);
   }
 
+  /** 沖天的光柱：一開始看不到，由步驟的 beam 調亮 */
+  addBeam(id, { at, radius = 2, height = 40, color }) {
+    // 好幾層由粗到細疊起來，邊緣才會柔和
+    const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.35, 1, height, 24, 1, true).translate(0, height / 2, 0),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), BEAM_LAYERS);
+    const size = new THREE.Matrix4();
+    for (let k = 0; k < BEAM_LAYERS; k++) {
+      const r = radius * (k + 1) / BEAM_LAYERS;
+      mesh.setMatrixAt(k, size.makeScale(r, 1, r));
+    }
+    mesh.position.copy(this.point(at));
+    this.raid.scene.add(mesh);
+    this.beams.set(id, { mesh, from: 0, to: 0, time: 0, t: 0 });
+  }
+
   /** 演員；第一次用到本人時才借用模型 */
   actor(id) {
     if (!this.actors.has(id)) {
@@ -196,7 +281,7 @@ export class Cutscenes {
     return this.actors.get(id);
   }
 
-  /** 位置：格子 [x, y]、演員代號，或 [演員代號, dx, dy] */
+  /** 位置：格子 [x, y]、[x, y, 離地公尺]、演員代號，或 [演員代號, dx, dy] */
   point(at) {
     if (typeof at === 'string') return this.actor(at).pos.clone();
     if (typeof at[0] === 'string') {
@@ -207,7 +292,7 @@ export class Cutscenes {
       return p;
     }
     const x = (at[0] + 0.5) * CELL, z = (at[1] + 0.5) * CELL;
-    return new THREE.Vector3(x, this.raid.world.heightAt(x, z), z);
+    return new THREE.Vector3(x, this.raid.world.heightAt(x, z) + (at[2] ?? 0), z);
   }
 
   /** 演出用的按鍵不要帶回戰局（例如按住空白鍵跳過後立刻翻滾） */
@@ -231,8 +316,17 @@ export class Cutscenes {
     const { raid } = this;
     for (const actor of this.actors.values()) actor.dispose();
     this.actors.clear();
+    for (const { mesh } of this.beams.values()) {
+      raid.scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+    this.beams.clear();
+    raid.setLight(null);
     this.cur = null;
     this.releaseInput();
+    raid.showExtracts(true);
     raid.vision.setLit(false);
     raid.ui.cinema.close();
   }
@@ -262,11 +356,10 @@ export class Cutscenes {
   }
 
   stepDone() {
-    const { cur } = this, { input } = this.raid;
+    const { cur } = this;
     const { wait = 0, line } = cur.scene.steps[cur.i];
     if (line && cur.line) {
-      const read = line.time ? cur.t >= line.time : cur.t > 0.15 && (input.wasPressed('KeyE') || input.wasPressed(MOUSE));
-      if (!read) return false;
+      if (cur.t < lineTime(line)) return false;
       cur.line = null;
       this.raid.ui.cinema.line(null);
     }
@@ -277,15 +370,25 @@ export class Cutscenes {
     const { cur, raid } = this, step = cur.scene.steps[++cur.i];
     cur.t = 0;
     if (!step) { this.leave(false); return; }
-    for (const [id, a] of Object.entries(step.act ?? {})) this.actor(id).act(a);
+    for (const [id, a] of Object.entries(step.act ?? {})) {
+      const actor = this.actor(id);
+      if (a.at) actor.jump(this.point(a.at));
+      if (a.ride) actor.ride = { on: this.actor(a.ride[0]), offset: new THREE.Vector3(...a.ride.slice(1)) };
+      actor.act(a);
+    }
     for (const [id, m] of Object.entries(step.move ?? {})) {
       this.actor(id).goal = { to: this.point(m.to), speed: m.speed ?? (m.run ? RUN : WALK), run: m.run, face: m.face };
     }
     if (step.camera) this.aimCamera(step.camera);
     if (step.fade) cur.fade = { from: cur.black, to: step.fade.to, color: step.fade.color ?? '#000', time: step.fade.time ?? 0, t: 0 };
+    if (step.light) raid.setLight(step.light);
+    for (const [id, { to, time = 0 }] of Object.entries(step.beam ?? {})) {
+      const b = this.beams.get(id);
+      Object.assign(b, { from: b.mesh.material.opacity, to, time, t: 0 });
+    }
     if (step.shake) cur.shake = Math.max(cur.shake, step.shake);
     if (step.sound) SOUNDS[step.sound]();
-    for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).setY(this.point(at).y + 0.5), 0);
+    for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).add(new THREE.Vector3(0, SMOKE_LIFT, 0)), Math.random() * Math.PI * 2);
     cur.line = step.line ?? null;
     raid.ui.cinema.line(cur.line);
   }
@@ -321,6 +424,12 @@ export class Cutscenes {
   frame(dt) {
     const { raid, cur, rig, focus } = this;
     for (const actor of this.actors.values()) actor.update(dt, cur.time);
+    for (const b of this.beams.values()) {
+      b.t += dt;
+      b.mesh.material.opacity = b.from + (b.to - b.from) * (b.time > 0 ? clamp01(b.t / b.time) : 1);
+      b.mesh.visible = b.mesh.material.opacity > 0.001;
+    }
+    raid.fadeLight(dt);
     if (cur.follow) cur.cam.to.pos.copy(cur.follow.actor.pos).add(cur.follow.offset);
     if (cur.cam) {
       const { from, to, time } = cur.cam;

@@ -9,7 +9,7 @@ import { mapInfo, DEFAULT_MAP } from './maps/index.js';
 
 export { TERRAIN };
 export { FOOTPRINTS, footprintCells, placeObjects, placeDoors } from './footprints.js';
-export { MAPS, mapInfo, DEFAULT_MAP } from './maps/index.js';
+export { MAPS, DEPLOY_MAPS, mapInfo, DEFAULT_MAP } from './maps/index.js';
 
 const LAYOUTS = import.meta.glob('./maps/*/layout.txt', { query: '?raw', import: 'default', eager: true });
 const HEIGHTS = import.meta.glob('./maps/*/height.txt', { query: '?raw', import: 'default', eager: true });

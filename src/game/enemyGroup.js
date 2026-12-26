@@ -15,6 +15,7 @@ export const groupStyle = (members) => (members.some((e) => e.typeId === 'captai
  *  route   沿短路線巡邏
  *  crates  在箱子之間移動，一人翻、其餘把風
  *  loose   各自散開，各翻各的
+ *  sentry  站在原地看著同一個方向（劇情地圖指定）
  */
 export class EnemyGroup {
   constructor(raid, center, members, style) {
@@ -30,6 +31,7 @@ export class EnemyGroup {
     this.planAt = 0;
     this.checkedAt = -1;
     this.asleep = false;
+    this.wake = null;            // 劇情地圖：玩家走進 { x, z, r } 之前整隊不動（之後設回 null）
     for (const e of members) { e.group = this; e.home = this.rally; }
   }
 
@@ -54,6 +56,11 @@ export class EnemyGroup {
 
   /** 全隊都離玩家很遠、沒事才一起暫停，免得隊伍被扯散 */
   get dormant() {
+    if (this.wake) {
+      const p = this.raid.player.pos, { x, z, r } = this.wake;
+      if (Math.hypot(p.x - x, p.z - z) > r && this.members.every((e) => e.hp === e.maxHp)) return true;
+      this.wake = null;
+    }
     if (this.checkedAt !== this.raid.elapsed) {
       this.checkedAt = this.raid.elapsed;
       this.asleep = this.members.every((e) => !e.alive || e.quiet);
@@ -165,11 +172,13 @@ function stroll(e, dt, rest, look) {
 }
 
 function standPost(e, dt) { stroll(e, dt, GROUP.postRest, watchSector); return true; }
+function sentry(e, dt) { sway(e, dt); return true; }
 function loiter(e, dt) { stroll(e, dt, GROUP.loiterRest, sway); return true; }
 
 /** 各類隊伍的活動，由上往下做第一件能做的事 */
 const ACTIVITIES = {
   post: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['把風', lookout], ['駐守', standPost]],
+  sentry: [['治療', heal], ['歸隊', regroup], ['站哨', sentry]],
   route: [['治療', heal], ['歸隊', regroup], ['閒晃', loiter]],
   crates: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['把風', lookout], ['閒晃', loiter]],
   loose: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['閒晃', loiter]],
