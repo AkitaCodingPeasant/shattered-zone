@@ -45,6 +45,9 @@ function addSecondWeapon(weapons) {
   return makeItem(EXTRA_AMMO, 40);
 }
 
+/** 玩家套裝的選項，特殊事件模擬器共用 */
+export const loadoutOptions = () => Object.entries(SETS).map(([id, set]) => new Option(set.name, id));
+
 export function bindBossSimulator(onStart, onBack) {
   const boss = document.getElementById('boss-sim-boss');
   const site = document.getElementById('boss-sim-site');
@@ -73,7 +76,7 @@ export function bindBossSimulator(onStart, onBack) {
   boss.onchange = refreshSites;
   site.onchange = refreshEnemies;
   refreshSites();
-  loadout.replaceChildren(...Object.entries(SETS).map(([id, set]) => new Option(set.name, id)));
+  loadout.replaceChildren(...loadoutOptions());
   loadout.value = 'crossbow';
   document.getElementById('boss-sim-back').onclick = onBack;
   start.onclick = () => onStart({

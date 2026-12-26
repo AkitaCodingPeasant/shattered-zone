@@ -213,12 +213,12 @@ class PropActor {
 
 /** 戰局裡的演出：觸發、排隊與播放。播放時 raid.update() 只更新這裡，其他全部停住 */
 export class Cutscenes {
-  /** test：開發模式試玩，包含 testOnly 的；seen：這個存檔看過的演出 id（once 用） */
-  constructor(raid, { test = false, seen = [] } = {}) {
+  /** test：開發模式試玩，包含 testOnly 的；seen：這個存檔看過的演出 id（once 用）；only：只有這一段會播（特殊事件模擬器） */
+  constructor(raid, { test = false, seen = [], only = null } = {}) {
     this.raid = raid;
     this.rig = new CameraRig();
     this.focus = new THREE.Vector3();
-    this.list = raid.bossTest ? [] : CUTSCENES.filter((s) => s.on && (!s.testOnly || test) && !(s.once && seen.includes(s.id)));
+    this.list = raid.bossTest ? [] : only ? [CUTSCENE[only]] : CUTSCENES.filter((s) => s.on && (!s.testOnly || test) && !(s.once && seen.includes(s.id)));
     this.watched = [];   // 這局看過的 once 演出 id
     this.queue = [];
     this.cur = null;

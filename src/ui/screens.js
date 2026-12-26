@@ -20,7 +20,7 @@ import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['menu', 'saves', 'boss-sim', 'stash', 'deploy', 'result', 'pause'];
+const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'stash', 'deploy', 'result', 'pause'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
@@ -835,7 +835,8 @@ export class StashScreen {
   }
 }
 
-export function renderResult(res, bossTest = false, opening = false) {
+/** event：特殊事件模擬器的設定（Raid 的 event） */
+export function renderResult(res, bossTest = false, opening = false, event = null) {
   $('btn-result-menu').classList.toggle('hidden', !opening);
   if (opening) {
     $('btn-result-ok').textContent = '從頭再來';
@@ -844,7 +845,15 @@ export function renderResult(res, bossTest = false, opening = false) {
     $('result-body').innerHTML = '<p class="note">那一夜，沒有人活著走出城外。</p>';
     return;
   }
-  $('btn-result-ok').textContent = bossTest ? '回到模擬設定' : '回到倉庫';
+  $('btn-result-ok').textContent = bossTest || event ? '回到模擬設定' : '回到倉庫';
+  if (event) {
+    const op = res.operations[0], ok = event.kind === 'operation' ? !!op?.ok : res.outcome === 'extracted';
+    $('result-title').textContent = op ? `特殊行動${ok ? '成功' : '失敗'}：${op.name}` : ok ? '撤離成功' : '模擬結束';
+    $('result-title').className = ok ? 'ok' : 'fail';
+    $('result-body').innerHTML = `<div class="row"><span>測試時間</span><b>${Math.round(res.elapsed)} 秒</b></div>
+      <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>`;
+    return;
+  }
   if (bossTest) {
     const down = res.outcome === 'bossDown';
     $('result-title').textContent = down

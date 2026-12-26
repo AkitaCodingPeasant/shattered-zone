@@ -12,6 +12,8 @@
  *               { type: 'operation', op, at }             特殊行動：at 是 'start'、'success'、'fail' 或開始的階段序號（從 0 起）
  *               { type: 'boss', boss }                    開門或特殊行動叫出 Boss
  *               { type: 'extract', map, exit（名稱）}       撤離倒數結束，播完才結算
+ *   name      特殊事件模擬器裡顯示的名稱
+ *   sim       單獨播放時的安排 { map 不填 = 觸發時機的地圖, player: [x, y] 玩家站的格子, boss: [x, y] Boss 出現的格子（on 是 boss 時要填） }
  *   once      true = 這個存檔看過一次就不再播
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
@@ -53,7 +55,7 @@ export const CUTSCENES = [
   // ---------- 新手關（data/maps/opening）----------
   {
     // 護送箱子出城 → 箱子裡有聲音 → 紅光與城牆崩塌 → 在翻倒的馬車旁醒來。陣亡重來不再播
-    id: 'opening', once: true, on: { type: 'start', map: 'opening' },
+    id: 'opening', name: '新手關開場・護送箱子出城', once: true, on: { type: 'start', map: 'opening' },
     props: {
       cart: { kind: 'wagon', at: [71, 11.6], face: -62 },
       w1: { kind: 'citywall', at: [106, 21] }, w2: { kind: 'citywall', at: [112, 21] }, w3: { kind: 'citywall', at: [118, 21] },
@@ -124,7 +126,7 @@ export const CUTSCENES = [
   },
   {
     // 渡船離岸，回望燒紅的城
-    id: 'opening_end', on: { type: 'extract', map: 'opening', exit: '河邊渡口' },
+    id: 'opening_end', name: '新手關結尾・渡船離岸', on: { type: 'extract', map: 'opening', exit: '河邊渡口' },
     props: { boat: { kind: 'boat', at: [200, 88, -0.35], face: -100 } },
     beams: { red: { at: [180, 42], radius: 3.4, height: 70, color: 0xff2838 } },
     actors: { ferryman: { look: { faction: 'wanderer', tunic: 0x4c4a40, accent: 0x7a6648, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, at: [200, 88], face: -100 } },
@@ -148,7 +150,7 @@ export const CUTSCENES = [
   // ---------- 試玩用（/?test=ferry，或加上 &scene=<id> 進場就播）----------
   {
     // 登場演出：鏡頭拉到 Boss 身上再回來
-    id: 'test_boss', testOnly: true, on: { type: 'boss', boss: 'ironFist' },
+    id: 'test_boss', name: 'Boss 登場', testOnly: true, on: { type: 'boss', boss: 'ironFist' }, sim: { map: 'ferry', player: [55, 97], boss: [68, 97] },
     steps: [
       { act: { player: { face: 90 } }, camera: { at: 'player', zoom: 0.6, pitch: 45, time: 0.8 }, wait: 1 },
       { camera: { at: 'boss', zoom: 0.5, yaw: -5, pitch: 42, time: 1.3 }, act: { boss: { face: -90 } }, wait: 1.4 },
@@ -157,7 +159,7 @@ export const CUTSCENES = [
   },
   {
     // 開場手法的樣本：黑畫面旁白、演員跑動、震動閃白、玩家爬起來
-    id: 'test_blockade', testOnly: true, on: { type: 'operation', op: 'test_escape', at: 'start' },
+    id: 'test_blockade', name: '封鎖・震倒後爬起來', testOnly: true, on: { type: 'operation', op: 'test_escape', at: 'start' }, sim: { player: [29, 105] },
     actors: {
       a: { faction: 'raider', at: [35, 97], face: -90, weapon: 'crossbow' },
       b: { faction: 'raider', at: [37, 98], face: -90, weapon: 'longsword' },

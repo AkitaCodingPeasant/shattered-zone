@@ -374,11 +374,12 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   background: radial-gradient(ellipse at center, #1f2620 0%, #0c0e0c 100%);
 }
 #pause, #result { background: rgba(8,10,8,.8); }
-#boss-sim .card { gap: 8px; min-width: 0; width: min(430px, 94vw); max-height: 94vh; overflow: auto; }
-#boss-sim h2, #boss-sim p { margin: 4px 0; }
-#boss-sim label { display: flex; align-items: center; gap: 6px; }
-#boss-sim select { background: #252a25; color: inherit; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
-#boss-sim-error { color: #ff8a6a; }
+:is(#boss-sim, #event-sim) .card { gap: 8px; min-width: 0; width: min(430px, 94vw); max-height: 94vh; overflow: auto; }
+:is(#boss-sim, #event-sim) :is(h2, p) { margin: 4px 0; }
+:is(#boss-sim, #event-sim) label { display: flex; align-items: center; gap: 6px; }
+:is(#boss-sim, #event-sim) select { background: #252a25; color: inherit; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
+#event-sim .field { flex-direction: column; align-items: stretch; }
+.sim-error { color: #ff8a6a; }
 .card {
   background: #171b17; border: 1px solid #3a403a; border-radius: 8px; padding: 28px 36px;
   min-width: 380px; display: flex; flex-direction: column; gap: 12px;

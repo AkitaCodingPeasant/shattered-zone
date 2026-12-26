@@ -55,15 +55,19 @@ const STAGES = {
   },
 };
 
+/** 階段的目標文字 */
+export const stageText = (d) => d.text ?? STAGES[d.type].text(d);
+
 /** 戰局裡的特殊行動：觸發點、目前進行的階段與結局 */
 export class OperationTracker {
-  /** test：開發模式試玩，包含 testOnly 的行動；owned(id) 玩家總共有幾件（同 QuestTracker） */
-  constructor(raid, { test = false, owned = () => 0 } = {}) {
+  /** test：開發模式試玩，包含 testOnly 的行動；owned(id) 玩家總共有幾件（同 QuestTracker）；only：只有這個行動，不管任務進度直接開放（特殊事件模擬器） */
+  constructor(raid, { test = false, owned = () => 0, only = null } = {}) {
     this.raid = raid;
+    this.only = only;
     this.owned = owned;
     this.run = null;     // 進行中：{ s, i 第幾階段, c 目前階段, undos }
     this.results = [];   // 這局結束的行動：{ name, ok }
-    this.spots = OPERATIONS.filter((op) => op.map === raid.mapInfo.id && (!op.testOnly || test))
+    this.spots = OPERATIONS.filter((op) => (only ? op.id === only : op.map === raid.mapInfo.id && (!op.testOnly || test)))
       .map((op) => ({ op, pos: raid.world.cellCenter(op.trigger.x, op.trigger.y), shown: false, used: false, revealed: false, npc: null, ring: null }));
     this.refresh();
   }
@@ -76,7 +80,7 @@ export class OperationTracker {
     const { raid } = this;
     for (const s of this.spots) {
       const { op } = s, { trigger } = op;
-      if (s.shown || (op.quest && !raid.quests?.opensOperation(op))) continue;
+      if (s.shown || (op.quest && !this.only && !raid.quests?.opensOperation(op))) continue;
       s.shown = true;
       s.revealed = trigger.mark === 'show';
       if (trigger.npc) s.npc = new QuestNpc(raid, trigger.npc, s.pos, trigger.face);
@@ -135,16 +139,17 @@ export class OperationTracker {
   }
 
   // ---------- 進行 ----------
-  start(s) {
+  /** from：從第幾階段開始（特殊事件模擬器），不檢查也不消耗前置道具 */
+  start(s, from = null) {
     const { raid } = this, { op } = s;
-    for (const { item, count = 1, use } of op.needs ?? []) if (use) raid.player.bag.consume(item, count);
+    for (const { item, count = 1, use } of op.needs ?? []) if (use && from == null) raid.player.bag.consume(item, count);
     raid.ui.invDirty = true;
     s.used = true;
-    this.run = { s, i: -1, c: null, undos: closesExtracts(op) ? [raid.closeExtracts()] : [] };
+    this.run = { s, i: (from ?? 0) - 1, c: null, undos: closesExtracts(op) ? [raid.closeExtracts()] : [] };
     this.msg(`特殊行動開始：${op.name}`);
     playTone(330, 0.12, 0.1, 'triangle');
     playTone(495, 0.25, 0.1, 'triangle');
-    raid.cutscenes.emit('operation', { op: op.id, at: 'start' }, { npc: s.npc });
+    if (!from) raid.cutscenes.emit('operation', { op: op.id, at: 'start' }, { npc: s.npc });
     this.advance();
   }
 
@@ -227,7 +232,7 @@ export class OperationTracker {
     if (!this.run) return null;
     const { s, i, c } = this.run, { d } = c, limit = d.type === 'survive' ? d.time : d.limit;
     return {
-      name: s.op.name, step: `${i + 1}/${s.op.stages.length}`, text: d.text ?? STAGES[d.type].text(d),
+      name: s.op.name, step: `${i + 1}/${s.op.stages.length}`, text: stageText(d),
       count: d.type === 'kill' ? `${c.n}/${d.count}` : '', left: limit ? Math.max(0, Math.ceil(limit - c.t)) : null,
     };
   }

@@ -47,6 +47,7 @@ import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { OperationTracker } from './operations.js';
+import { CUTSCENE } from '../data/cutscenes.js';
 import { SCRIPTED_MAPS } from '../data/scriptedMaps.js';
 import { TUTORIAL } from '../data/tutorial.js';
 import { Tutorial } from './tutorial.js';
@@ -107,6 +108,7 @@ const PROJ = {
   energy: { geo: new THREE.BoxGeometry(0.1, 0.1, 1.1), mat: new THREE.MeshBasicMaterial({ color: 0x9cf1ff }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
+const EVENT_END_TIME = 3; // 特殊事件模擬器：行動有結果後幾秒結算
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
 const CRIT_COLOR = 0xffd34d;
@@ -155,7 +157,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [] }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [] }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -163,6 +165,13 @@ export class Raid {
     this.ui = ui;
     this.onEnd = onEnd;
     this.bossTest = bossTest;
+    /**
+     * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出, id, map, spawn,
+     *   stage 行動從第幾階段開始（null = 自己觸發）, seen 不播的演出, enemies 要不要一般敵人, invincible 玩家無敵 }
+     */
+    this.event = event;
+    this.eventLeft = EVENT_END_TIME;
+    const noEnemies = !!event && !event.enemies;
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
     this.ended = false;
     this.elapsed = 0;
@@ -209,7 +218,7 @@ export class Raid {
     this.vision = new Vision(renderer, this.world, scene);
 
     // ---- 出生點與撤離點（隨機開放全部撤離點的 EXTRACT_SHARE）----
-    const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : Object.entries(BOSS_SPAWNS)
+    const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : noEnemies ? [] : Object.entries(BOSS_SPAWNS)
       .map(([id, sites]) => [id, rollBossSite(sites.filter((s) => s.map === info.id))])
       .filter(([, site]) => site);
     const bossSite = bossTest?.site;
@@ -227,6 +236,8 @@ export class Raid {
     // ---- 玩家 ----
     this.player = new Player(this, loadout, loadout.skill);
     this.player.pos.copy(this.world.cellCenter(spawn[0], spawn[1]));
+    // 觸發點上可能站著 NPC，站到旁邊
+    if (event?.kind === 'operation' && event.stage == null) this.player.pos.copy(this.world.randomFloorNear(this.player.pos, 3) || this.player.pos);
     if (Number.isInteger(spawnAt?.[2]) && !bossTest) {
       const { x, z } = this.player.pos;
       const deck = this.world.deckAt(x, z, spawnAt[2] * LEVEL_H);
@@ -273,7 +284,7 @@ export class Raid {
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
     // 敵人離出生點 40 公尺以上
-    const pts = bossTest ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
+    const pts = bossTest || noEnemies ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
       bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
     // 地圖可以自訂陣營比例與駐守範圍（maps/index.js）。Boss 駐地裡的敵人都是 Boss 的同伴，才不會在玩家抵達前自己打起來
     const garrisons = [...bossSites.map(([, site]) => site.garrison).filter(Boolean), ...(info.garrisons ?? [])];
@@ -304,7 +315,7 @@ export class Raid {
       this.enemies.push(enemy);
       scene.add(enemy.mesh);
     }
-    if (this.scripted) this.placeScripted(this.scripted);
+    if (this.scripted) this.placeScripted(noEnemies ? { ...this.scripted, squads: [] } : this.scripted);
     if (this.scripted?.startHp && !spawnAt) this.player.hp = this.scripted.startHp;
     this.bosses = [];
     for (const [id, site] of bossSites) {
@@ -339,7 +350,7 @@ export class Raid {
     const pickEnemyType = () => pickWeighted(this.difficulty.types);
     this.mercenarySquads = bossTest
       ? spawnSimulationMercenaries(this, bossTest, pickEnemyType)
-      : spawnMercenarySquads(this, map, spawn, bossSites, pickEnemyType);
+      : noEnemies ? [] : spawnMercenarySquads(this, map, spawn, bossSites, pickEnemyType);
     this.mercenaries = this.mercenarySquads.flatMap((squad) => squad.members);
     this.extractedMercenaries = [];
     for (const member of this.mercenaries) {
@@ -378,9 +389,9 @@ export class Raid {
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
     this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash, questOwned) : null;
 
-    this.cutscenes = new Cutscenes(this, { test: testContent, seen: seenScenes });
+    this.cutscenes = new Cutscenes(this, { test: testContent, seen: seenScenes, only: event?.kind === 'scene' ? event.id : null });
     // 特殊行動（data/operations.js）：Boss 模擬沒有
-    this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: questOwned });
+    this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: questOwned, only: event?.kind === 'operation' ? event.id : null });
 
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
     this.tutorial = TUTORIAL[info.id] ? new Tutorial(this, TUTORIAL[info.id], { learned: tips, ordered: !spawnAt }) : null;
@@ -392,6 +403,16 @@ export class Raid {
     if (!info.story) ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
     this.cutscenes.emit('start');
+    if (event) this.beginEvent(event);
+  }
+
+  /** 特殊事件模擬器：直接觸發選好的事件 */
+  beginEvent({ kind, id, stage }) {
+    if (kind === 'operation' && stage != null) this.operations.start(this.operations.spots[0], stage);
+    if (kind !== 'scene' || this.cutscenes.active) return;
+    const { on, sim } = CUTSCENE[id];
+    if (on?.type === 'boss') this.releaseBoss({ id: on.boss, cell: sim.boss }); // 出現時就會播
+    else this.cutscenes.play(id);
   }
 
   // =========================================================
@@ -699,6 +720,11 @@ export class Raid {
     this.updateExtraction(dt);
     this.tutorial?.update(dt);
     this.updateCommon(dt);
+    // 特殊事件模擬器：行動有結果後，留一點時間看完再結算
+    if (this.event?.kind === 'operation' && this.operations.results.length && this.player.alive) {
+      this.eventLeft -= dt;
+      if (this.eventLeft <= 0) this.finish('eventDone');
+    }
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
       this.bossDownT ??= 1.4;
       this.deathOutcome = 'bossDown'; // 等待期間按放棄也算獲勝

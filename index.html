@@ -125,6 +125,7 @@
       </ul>
       <button id="btn-start" class="primary">開始</button>
       <button id="btn-boss-sim">Boss 戰模擬器</button>
+      <button id="btn-event-sim">特殊事件模擬器</button>
     </div>
   </div>
 
@@ -149,9 +150,25 @@
       <label><input id="boss-sim-allied" type="checkbox"> 與 Boss 同陣營的附近雜兵</label>
       <label><input id="boss-sim-hostile" type="checkbox"> 與 Boss 敵對的附近雜兵</label>
       <p class="dim small">玩家會在選定的刷新點附近出現。測試使用獨立的裝備和戰績。</p>
-      <p id="boss-sim-error" class="hidden" role="alert"></p>
+      <p id="boss-sim-error" class="sim-error hidden" role="alert"></p>
       <button id="boss-sim-start" class="primary">開始模擬</button>
       <button id="boss-sim-back">回到主選單</button>
+    </div>
+  </div>
+
+  <div id="event-sim" class="screen hidden">
+    <div class="card">
+      <h2>特殊事件模擬器</h2>
+      <label class="field">事件 <select id="event-sim-event"></select></label>
+      <label class="field">起點 <select id="event-sim-from"></select></label>
+      <label class="field">玩家套裝 <select id="event-sim-loadout"></select></label>
+      <label><input id="event-sim-enemies" type="checkbox" checked> 地圖上的一般敵人</label>
+      <label><input id="event-sim-invincible" type="checkbox"> 玩家無敵</label>
+      <p id="event-sim-note" class="dim small"></p>
+      <p class="dim small">測試使用獨立的裝備和戰績，不會改動存檔。</p>
+      <p id="event-sim-error" class="sim-error hidden" role="alert"></p>
+      <button id="event-sim-start" class="primary">開始模擬</button>
+      <button id="event-sim-back">回到主選單</button>
     </div>
   </div>
 
