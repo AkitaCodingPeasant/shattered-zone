@@ -144,18 +144,21 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     const char = makeChibi({ tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);
     outfitWarden(char);
+    char.userData.ownRun = true;
     return char;
   }
   if (id === 'baron') {
     const char = makeChibi({ tunic: 0x363741, skin: 0, hair: 4, hairStyle: 'slickback' });
     setChibiWeapon(char, weaponId);
     outfitBaron(char);
+    char.userData.ownRun = true;
     return char;
   }
   if (id === 'ronin') {
     const char = makeChibi({ tunic: 0x38393e, skin: 1, hair: 5, hairStyle: 'ronin' });
     char.scale.set(1.06, 1.14, 1.05);
     outfitRonin(char);
+    char.userData.ownRun = true;
     setChibiWeapon(char, weaponId ?? null);
     return char;
   }
@@ -183,6 +186,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   };
   const char = makeChibi({ tunic: 0x323d48, accent: 0x6e8495, skin: 1, hair: 0 });
   const { inner, head, hands, boots } = char.userData;
+  char.userData.ownRun = true;
   char.userData.armorGroup.visible = false; // 板甲有自己的腰甲，不用陣營腰帶
   char.scale.set(1.34, 1.25, 1.29);
   head.scale.set(1 / char.scale.x, 1 / char.scale.y, 1 / char.scale.z);

@@ -268,10 +268,10 @@ export class Enemy {
   setLootArmor(armor) {
     const u = this.mesh.userData;
     unmergeChibi(this.mesh);
-    this.clip.untrack(u.armorGroup);
+    this.clip.untrack(u.armorGroup, u.headGear);
     this.armor = armor;
     setChibiArmor(this.mesh, armor);
-    this.clip.track(u.armorGroup, u.hands.l.userData.fist, u.hands.r.userData.fist);
+    this.clip.track(u.armorGroup, u.headGear, u.hands.l.userData.fist, u.hands.r.userData.fist);
     this.refreshEquipmentStats();
   }
 

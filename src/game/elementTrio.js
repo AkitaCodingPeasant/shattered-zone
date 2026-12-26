@@ -333,6 +333,7 @@ export function makeTrioModel(id) {
   const { hair, hairStyle, eyes, tunic } = looks[id];
   const model = makeChibi({ tunic, skin: 1, hair, hairStyle });
   const u = model.userData;
+  u.ownRun = true;
   if (!templates.has(id)) templates.set(id, { ...equipment(id), ...limbs(looks[id]) });
   const { body, head, weapon, ready, grip, bracer, greave } = templates.get(id);
   u.armorGroup.visible = false;

@@ -637,7 +637,7 @@ function frame(now) {
         st.attackMotion = ironFistStunMotionAt((ui.fixedTime ?? actionTime) % (IRON_FIST_STUN_DURATION + 0.55));
       } else st.attackMotion = ironMotion;
     }
-    const moveSpeed = st.moving * (st.running ? 4.4 : 3);
+    const moveSpeed = st.moving * (st.running ? 7.6 : 3);
     const stepX = Math.sin(yaw) * moveSpeed * dt, stepZ = Math.cos(yaw) * moveSpeed * dt;
     // 翻滾：0.45 秒往前翻一圈
     const rp = ui.action === 'roll' && a.boss !== 'baron' ? (t % 1.4) / 0.45 : 2;

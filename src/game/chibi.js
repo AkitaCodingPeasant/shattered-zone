@@ -11,6 +11,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
+import { runBody, runFoot, runHand, RUN_STYLES, runStyle, runWeapon, updateRun } from './runMotion.js';
 
 /**
  * 大頭玩具兵風角色（玩家與敵人都用這個；舊的 models.js makeCharacter 只留給預覽頁的新舊對照）。
@@ -77,6 +78,7 @@ export function makeChibi(opts = {}) {
   const boots = [-1, 1].map((s) => {
     const b = part(sphere(0.1, 12, 8), bootM, s * FOOT_X, FOOT_Y, FOOT_Z);
     b.scale.set(0.95, 0.72, 1.4);
+    b.rotation.order = 'YXZ';
     return b;
   });
   feet.add(...boots);
@@ -102,9 +104,12 @@ export function makeChibi(opts = {}) {
     chibi: true, inner, head, faceParts, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
+    headGear: null, run: { k: 0, time: 0, style: RUN_STYLES.none },
   };
   addGear(root, opts.faction ?? 'player');
   if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
+  // 帽子與面罩跟著頭轉（造型函式用的是 inner 座標）
+  for (const o of [...inner.children]) if (o.userData.hat || o.userData.worn) { o.position.y -= HEAD_Y; head.add(o); }
   // 隊長：背後多一件陣營色披風
   if (opts.captain) {
     const c = cape(mat(`capeCaptain${tunicHex}`, darken(tunicHex, 0.2), { r: 0.85, side: THREE.DoubleSide }), 0.72);
@@ -227,6 +232,8 @@ function setGloves(char, type) {
 
 // ---------- 陣營裝飾（帽子類標記 hat，戴頭盔時藏起來） ----------
 const hat = (o) => { o.userData.hat = true; return o; };
+/** 戴在頭上、但戴頭盔時不藏起來的東西 */
+const worn = (o) => { o.userData.worn = true; return o; };
 const FEATHER_MOUNT = {
   cap: [0.18, 0.25, -0.12],
   iron: [0.20, 0.25, -0.10],
@@ -262,7 +269,7 @@ function addMercenaryHeadwear(char) {
   feather.add(part(vane, mat('mercenaryFeather', 0x141417, { r: 0.82, side: THREE.DoubleSide })),
     part(quill, mat('mercenaryFeatherQuill', 0x353539), 0, 0, 0.003));
   feather.rotation.set(-0.62, 0.18, -0.38);
-  u.inner.add(feather);
+  u.head.add(feather);
   u.mercenaryFeather = feather;
 }
 
@@ -298,7 +305,7 @@ function addGear(char, faction) {
       add(hat(part(cyl(0.316, 0.316, 0.1, 18, true), rag, 0, HEAD_Y + 0.11, 0)),
         hat(part(sphere(0.05, 8, 6), rag, 0, HEAD_Y + 0.1, -0.32)),
         hat(part(boxG(0.06, 0.16, 0.03), rag, 0.04, HEAD_Y + 0.0, -0.34, 0.2, 0, 0.3)),
-        part(sphere(0.31, 16, 8, Math.PI / 2 - 1.1, 2.2, Math.PI * 0.56, Math.PI * 0.2), rag, 0, HEAD_Y, 0),
+        worn(part(sphere(0.31, 16, 8, Math.PI / 2 - 1.1, 2.2, Math.PI * 0.56, Math.PI * 0.2), rag, 0, HEAD_Y, 0)),
         part(torus(0.25, 0.07), mat('fur', 0x5a4330, { r: 1 }), 0, Y(0.9), 0, Math.PI / 2));
       break;
     }
@@ -377,7 +384,12 @@ export function setChibiArmor(char, armor) {
   const headDef = armor[1] && ARMOR[armor[1].id];
   const body = BODY_LOOKS[bodyDef ? bodyDef.look : 'none'] || BODY_LOOKS.none;
   const parts = body.build();
-  if (headDef && HEAD_LOOKS[headDef.look]) parts.push(...HEAD_LOOKS[headDef.look](u));
+  // 頭盔掛在頭上，造型函式用的是 inner 座標
+  if (u.headGear) u.head.remove(u.headGear);
+  u.headGear = new THREE.Group();
+  u.headGear.position.y = -HEAD_Y;
+  u.head.add(u.headGear);
+  if (headDef && HEAD_LOOKS[headDef.look]) u.headGear.add(...HEAD_LOOKS[headDef.look](u));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
   // 陣營色腰帶＋前襬，開襟法袍則露出內衣。
   if (body.waist) {
@@ -397,7 +409,7 @@ export function setChibiArmor(char, armor) {
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
-    u.mercenaryFeather.position.set(x, HEAD_Y + y, z);
+    u.mercenaryFeather.position.set(x, y, z);
   }
 }
 
@@ -495,6 +507,7 @@ export function setChibiWeapon(char, ref) {
   u.matsDirty = true;
   const wh = base && WEAPON_HOLD[base];
   u.hold = wh ? { ...HOLDS[wh.hold], ...wh, ...look?.hold } : HOLDS.none;
+  u.run.style = runStyle(base, wh?.hold);
   // 弓：搭在弦上的箭（拉弓時顯示）
   if (wh && wh.hold === 'bow') {
     u.arrow = new THREE.Group();
@@ -532,7 +545,7 @@ export function bladeParryPose(time, contact = null) {
 
 /**
  * 擺姿勢。state：
- *  time 秒（呼吸、走路擺手用）、moving 0～1、running 跑步姿勢、aimK 瞄準程度、recoil 0～1 開火後座
+ *  time 秒（呼吸、走路擺手用）、moving 0～1、running 跑步（依武器的姿勢見 runMotion.js）、aimK 瞄準程度、recoil 0～1 開火後座
  *  bodyRecoil 身體後座強度（1 = 燧發長槍開火瞬間）、kickback 水平後座距離
  *  attackMotion 每個部位相對於待機姿勢的局部位移與轉角
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
@@ -548,7 +561,11 @@ export function poseChibi(char, st = {}) {
   const aimK = st.aimK ?? 0;
   const bodyRecoil = st.bodyRecoil ?? 0;
   const attack = st.attackMotion;
-  const run = st.running ? mv : 0;
+  // run 是有專屬跑姿的 Boss 沿用的簡單跑步，runK 是依武器的跑姿
+  const run = st.running && u.ownRun ? mv : 0;
+  const runK = updateRun(u, st, st.melee || attack || st.parry || st.recoil > 0.3);
+  const body = runK ? runBody(u) : null;
+  let busy = clamp01(st.draw ?? 0); // 裝填、治療等動作蓋過跑步時的拿法
   const stride = u.gait.phase;
   const bounce = Math.abs(Math.sin(stride));
   const sway = Math.sin(stride);
@@ -558,8 +575,8 @@ export function poseChibi(char, st = {}) {
   let twist = 0;
   if (st.recoil) { pos.z -= 0.1 * st.recoil; rx -= 0.3 * st.recoil; }
   pos.z -= st.kickback ?? 0;
-  // 跑步時把武器抬近胸前，隨腳步晃動。
-  pos.y += Math.sin(t * 9) * 0.012 * (mv - run) + (0.16 + 0.035 * bounce) * run;
+  // 走路輕輕起伏；專屬跑姿的 Boss 跑步時先把武器抬近胸前
+  pos.y += Math.sin(t * 9) * 0.012 * (mv - run) * (1 - runK) + (0.16 + 0.035 * bounce) * run;
   pos.z -= 0.06 * run;
   rx -= (0.42 + 0.06 * Math.cos(stride * 2)) * run;
   rz += 0.08 * sway * run;
@@ -567,6 +584,7 @@ export function poseChibi(char, st = {}) {
   let lateHands = null;               // 需要 pivot 擺好之後才算得出來的手
 
   if (st.parry) {
+    busy = 1;
     const { guard, sweep } = st.parry;
     const out = sweep == null ? 0 : easeOut(seg(sweep, 0, 0.55));
     const weight = guard == null ? 1 - smooth(seg(sweep, 0.55, 1)) : smooth(guard);
@@ -577,17 +595,20 @@ export function poseChibi(char, st = {}) {
     rz += (0.08 - 0.32 * out) * weight;
     twist = 0.26 * out * weight;
   } else if (attack) {
+    busy = 1;
     pos.add(_v.fromArray(attack.grip));
     const [pitch, yaw, roll] = attack.blade;
     rx += pitch;
     ry += yaw;
     rz += roll;
   } else if (st.melee) {
+    busy = 1;
     const m = meleePivot(st.melee);
     pos.z += m.dz; ry += m.ry; rz += m.rz; twist = m.twist;
   } else if (st.reload != null && st.reload < 1) {
     const r = reloadPose(H, st.reload, st.feed);
     if (r) {
+      busy = Math.max(busy, r.w);
       pos.lerp(_v.set(...r.pos), r.w);
       rx += r.rx * r.w;
       lateHands = r.hands;
@@ -595,6 +616,7 @@ export function poseChibi(char, st = {}) {
   } else if (st.cycle != null && st.cycle < 1) {
     const c = cyclePose(H, st.cycle);
     if (c) {
+      busy = Math.max(busy, c.w);
       pos.lerp(_v.set(...c.pos), c.w);
       rx += c.rx * c.w;
       lateHands = c.hands;
@@ -617,6 +639,8 @@ export function poseChibi(char, st = {}) {
   }
   u.pivot.position.copy(pos);
   u.pivot.rotation.set(rx, ry, rz);
+  const carry = runK * (1 - Math.max(busy, healW, st.search ? 1 : 0));
+  if (carry) runWeapon(u, body, carry);
   u.pivot.updateMatrix();
   u.inner.rotation.x = -0.26 * bodyRecoil;
   u.inner.rotation.y = twist;
@@ -624,11 +648,22 @@ export function poseChibi(char, st = {}) {
   u.inner.position.x = 0.045 * sway * run;
   u.inner.position.z = -0.09 * bodyRecoil;
   u.inner.position.y = CENTER_Y + (mv
-    ? Math.abs(Math.sin(t * 9)) * 0.03 * (mv - run) + bounce * 0.085 * run
+    ? Math.abs(Math.sin(t * 9)) * 0.03 * (mv - run) * (1 - runK) + bounce * 0.085 * run
     : Math.sin(t * 2.2) * 0.006);
   if (attack) {
     u.inner.position.add(_v.fromArray(attack.body));
     u.inner.rotation.set(...attack.torso);
+  }
+  u.head.quaternion.identity();
+  if (body) {
+    u.inner.rotation.x += body.pitch * runK;
+    u.inner.rotation.y += body.twist * runK;
+    u.inner.rotation.z += body.tilt * runK;
+    u.inner.position.x += body.side * runK;
+    u.inner.position.y += body.height * runK;
+    u.inner.position.z += body.front * runK;
+    // 身體前傾、扭動時，頭大致維持看著前方
+    u.head.quaternion.slerp(_q.copy(u.inner.quaternion).invert(), 0.8 * runK);
   }
   if (st.search) {
     const body = st.search === 'body';
@@ -690,6 +725,11 @@ export function poseChibi(char, st = {}) {
     } else {
       hand.position.copy(base);
       hand.quaternion.copy(baseQ);
+    }
+    if (carry) {
+      const held = runHand(u, side, body, _v);
+      hand.position.lerp(_v, carry);
+      hand.quaternion.slerp(held ? u.pivot.quaternion : _qId, carry);
     }
   }
 }
@@ -968,7 +1008,7 @@ const FOOT_Y = Y(0.075);
 const FOOT_Z = 0.03;
 /** 與 models.js 的 poseFeet 相同：依這一幀的位移擺腳 */
 export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime = null, attack = null) {
-  const { feet, boots, gait } = char.userData;
+  const { feet, boots, gait, run } = char.userData;
   const distance = Math.hypot(dx, dz);
   const speed = dt > 0 ? distance / dt : 0;
   let targetX = 0, targetZ = 0;
@@ -977,7 +1017,7 @@ export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime 
     const stride = Math.min(1.15, speed / 4) / distance;
     targetX = (c * dx - s * dz) * stride;
     targetZ = (s * dx + c * dz) * stride;
-    const cycle = 1.5 + 0.14 * speed;
+    const cycle = (1.5 + 0.14 * speed) / (1 + (run.style.cadence - 1) * run.k);
     const phase = fixedTime == null ? gait.phase + distance / cycle * Math.PI * 2 : fixedTime * speed / cycle * Math.PI * 2;
     gait.phase = phase % (Math.PI * 2);
   }
@@ -992,10 +1032,12 @@ export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime 
     if (attack) {
       const [x, y, z] = i === attack.front ? attack.frontFoot : attack.backFoot;
       boots[i].position.set(side * FOOT_X + x, FOOT_Y + y, FOOT_Z + z);
+      boots[i].rotation.set(0, 0, 0);
       continue;
     }
     boots[i].position.set(side * (FOOT_X + 0.03 * Math.abs(gait.x)) + 0.1 * swing * gait.x * side,
       FOOT_Y + Math.max(0, side * lift), FOOT_Z + side * 0.24 * swing * gait.z);
+    runFoot(char.userData, boots[i], side, run.k);
   }
 }
 
