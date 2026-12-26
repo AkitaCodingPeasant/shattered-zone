@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
-import { loadSave, stashGrid, writeSave } from './core/save.js';
+import { loadSave, openSlot, currentSlot, stashGrid, writeSave } from './core/save.js';
 import { restock } from './core/progress.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
@@ -12,6 +12,7 @@ import { Enemy } from './game/enemy.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
+import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 
 // ---- 渲染器 ----
 const renderer = new THREE.WebGLRenderer();
@@ -74,6 +75,17 @@ function goStash() {
   state = 'stash';
   showScreen('stash');
   stash.render();
+}
+
+function goMenu() {
+  state = 'menu';
+  showScreen('menu');
+}
+
+function goSaves() {
+  state = 'saves';
+  renderSaveSlots();
+  showScreen('saves');
 }
 
 function goBossSimulator() {
@@ -173,9 +185,15 @@ function setPaused(v) {
 }
 
 // ---- 按鈕 ----
-document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goStash(); });
+document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goSaves(); });
+bindSaveSlots({
+  onOpen: (n) => { save = openSlot(n); stash.reset(); goStash(); },
+  onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
+  onBack: goMenu,
+});
+document.getElementById('btn-menu').addEventListener('click', () => { stash.reset(); goMenu(); });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
-bindBossSimulator(deploy, () => { state = 'menu'; showScreen('menu'); });
+bindBossSimulator(deploy, goMenu);
 document.getElementById('btn-result-ok').addEventListener('click', () => resultFromBossTest ? goBossSimulator() : goStash());
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
 document.getElementById('btn-abandon').addEventListener('click', () => {

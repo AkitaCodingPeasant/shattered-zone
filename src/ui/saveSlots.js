@@ -1,0 +1,35 @@
+import { SLOTS, slotInfo, deleteSlot, currentSlot } from '../core/save.js';
+import { mapInfo } from '../data/map.js';
+import { fmt } from '../core/util.js';
+
+const $ = (id) => document.getElementById(id);
+const when = (t) => new Date(t).toLocaleString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function slotHTML(n) {
+  const info = slotInfo(n);
+  if (!info) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>空的</span></div><button data-open="${n}">新遊戲</button></div>`;
+  const remove = `<button data-delete="${n}" class="danger">刪除</button>`;
+  if (info.broken) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>資料損壞，無法讀取</span></div>${remove}</div>`;
+  const { raids = 0, extracted = 0, deaths = 0 } = info.stats;
+  const maps = info.maps.length > 1 ? `已開放 ${info.maps.length} 張地圖` : info.maps.map((id) => mapInfo(id).name).join('');
+  const detail = [`出擊 ${raids}｜撤離 ${extracted}｜陣亡 ${deaths}`, maps].filter(Boolean).join('｜');
+  return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}">
+    <div><b>存檔 ${n}<em>$${fmt(info.money)}</em></b><span>${detail}</span>${info.savedAt ? `<span>上次遊玩 ${when(info.savedAt)}</span>` : ''}</div>
+    <button data-open="${n}" class="primary">繼續</button>${remove}</div>`;
+}
+
+export function renderSaveSlots() { $('save-list').innerHTML = SLOTS.map(slotHTML).join(''); }
+
+/** 選存檔畫面。onOpen(n) 進入存檔、onDelete(n) 刪除之後、onBack 回主選單 */
+export function bindSaveSlots({ onOpen, onDelete, onBack }) {
+  $('save-list').addEventListener('click', (e) => {
+    const { open, delete: remove } = e.target.closest('button')?.dataset ?? {};
+    if (open) onOpen(+open);
+    else if (remove && confirm(`確定要刪除存檔 ${remove}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
+      deleteSlot(+remove);
+      onDelete(+remove);
+      renderSaveSlots();
+    }
+  });
+  $('btn-saves-back').addEventListener('click', onBack);
+}

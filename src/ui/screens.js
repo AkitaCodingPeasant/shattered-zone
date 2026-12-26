@@ -11,7 +11,7 @@ import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
-import { writeSave, defaultSave, stashGrid, pocketGrid } from '../core/save.js';
+import { writeSave, defaultSave, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
 import { fmt } from '../core/util.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -20,7 +20,7 @@ import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['menu', 'boss-sim', 'stash', 'deploy', 'result', 'pause'];
+const SCREENS = ['menu', 'saves', 'boss-sim', 'stash', 'deploy', 'result', 'pause'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
@@ -202,12 +202,23 @@ export class StashScreen {
     }));
     $('btn-sort').addEventListener('click', () => this.mutate(({ stash }) => stash.sort()));
     $('btn-reset').addEventListener('click', () => {
-      if (!confirm('確定要清除存檔重新開始？')) return;
+      if (!confirm(`確定要清除存檔 ${currentSlot()} 重新開始？`)) return;
       this.setSave(defaultSave());
       writeSave(this.getSave());
       this.fw.closeAll();
       this.render();
     });
+  }
+
+  /** 換存檔：關掉詳情視窗，回到倉庫分頁 */
+  reset() {
+    this.fw.closeAll();
+    this.tab = 'stash';
+    this.side = 'stash';
+    this.sub = 'shop';
+    this.qsel = {};
+    this.mailSel = this.greetFor = null;
+    $('skill-pop').classList.add('hidden');
   }
 
   /** 目前的商人（倉庫、信箱分頁時 null） */
@@ -795,7 +806,7 @@ export class StashScreen {
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
     $('stash-money').textContent = `$${fmt(save.money)}`;
-    $('stash-stats').textContent = `出擊 ${st.raids}｜撤離 ${st.extracted}｜陣亡 ${st.deaths}｜擊殺 ${st.kills}`;
+    $('stash-stats').textContent = `存檔 ${currentSlot()}｜出擊 ${st.raids}｜撤離 ${st.extracted}｜陣亡 ${st.deaths}｜擊殺 ${st.kills}`;
     $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open });
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * c.stash.h} 格`;
     $('load-weapons').innerHTML = c.weapons.map((w, i) => itemCell(w, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: act(w) })).join('');

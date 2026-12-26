@@ -30,6 +30,7 @@
 
 ## 存檔、死亡掉落與任務
 
+- 三個存檔各自獨立，讀寫都在 `src/core/save.js`：`openSlot()` 切換，`loadSave()`、`writeSave()` 只動目前的存檔，`slotInfo()` 給選存檔畫面（`src/ui/saveSlots.js`）。存檔 1 沿用舊的 key。換存檔時 `StashScreen.reset()` 清掉畫面狀態。
 - 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack, vault }`。`vault` 是裝備中的貼身鐵匣，陣亡時由 `main.js` 的 `onRaidEnd()` 保留。戰局中它不算在 `player.bag` 裡，所以彈藥與醫療用品不會從鐵匣消耗。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
 - 死亡掉落由 `raid.onEnemyKilled()` 建立。一般敵人掉身上的武器與盔甲，物資依 `LOOT` 與 `ENEMY_PACKS` 配置。Boss 遺物件數由 `rollBossDrops()` 決定，細節見 [Boss 裝備說明](boss-gear.md)。
 - 任務進度存在 `save.quests[id] = { state, prog }`。正常入場時把副本交給 `QuestTracker`，Boss 模擬與試玩不追蹤。`onEnemyKilled()` 回報擊殺，指定武器取 `applyDamage()` 記下的 `lastPlayerWeapon`。

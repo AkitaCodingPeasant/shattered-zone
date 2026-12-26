@@ -7,7 +7,39 @@ import { freshProgress } from './progress.js';
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
   makeItem('ball_ap', 30), makeItem('ball_shot', 30), makeItem('arrow_broad', 40), makeItem('arrow_bodkin', 30), makeItem('bolt_ap', 30)];
 
+/**
+ * 三個各自獨立的存檔。存檔 1 沿用只有一個存檔時的 key，所以舊存檔會直接出現在存檔 1。
+ * 目前用哪一個記在 sessionStorage（每個分頁各自記，地圖預覽的 iframe 也讀得到），localStorage 記上次用的當預設。
+ */
+export const SLOTS = [1, 2, 3];
 const KEY = 'grayzone_save_v2'; // v2：西方奇幻武器系統
+const SLOT_KEY = 'grayzone_slot';
+const keyOf = (n) => (n === 1 ? KEY : `${KEY}_${n}`);
+let slot = [sessionStorage, localStorage].map((s) => +s.getItem(SLOT_KEY)).find((n) => SLOTS.includes(n)) ?? 1;
+
+export const currentSlot = () => slot;
+
+/** 切換到存檔 n 並讀出來；空的就建立新存檔 */
+export function openSlot(n) {
+  slot = n;
+  sessionStorage.setItem(SLOT_KEY, n);
+  localStorage.setItem(SLOT_KEY, n);
+  const save = loadSave();
+  writeSave(save);
+  return save;
+}
+
+/** 選存檔畫面的摘要：沒有存檔回傳 null，讀不出來回傳 { broken: true } */
+export function slotInfo(n) {
+  const raw = localStorage.getItem(keyOf(n));
+  if (!raw) return null;
+  try {
+    const { money, stats, savedAt, progress } = JSON.parse(raw);
+    return { money, stats: { ...stats }, savedAt, maps: progress?.maps ?? [] };
+  } catch { return { broken: true }; }
+}
+
+export function deleteSlot(n) { localStorage.removeItem(keyOf(n)); }
 
 /** 倉庫：數量與扣除（交付任務用）也算容器裡的東西，先扣外面的再扣容器裡的 */
 class StashGrid extends Grid {
@@ -132,7 +164,7 @@ export function defaultSave() {
 
 export function loadSave() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
+    const s = JSON.parse(localStorage.getItem(keyOf(slot)));
     if (s && s.stash && s.loadout) {
       // 商人重做：舊商人的任務紀錄清空，信任與解鎖從頭開始
       if (!s.progress) {
@@ -234,6 +266,8 @@ export function loadSave() {
   return defaultSave();
 }
 
+/** 寫回目前的存檔 */
 export function writeSave(s) {
-  localStorage.setItem(KEY, JSON.stringify(s));
+  s.savedAt = Date.now();
+  localStorage.setItem(keyOf(slot), JSON.stringify(s));
 }
