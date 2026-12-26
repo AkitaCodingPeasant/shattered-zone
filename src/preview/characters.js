@@ -21,6 +21,7 @@ import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } f
 import { applyPose, previewClips } from '../game/bossClips.js';
 import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
 import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
+import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion.js';
 import { holdsSpear, LISTENER_CLIPS, listenerStance } from '../game/listenerMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
@@ -325,9 +326,9 @@ function buildLayout() {
         place(makeActor({ trader: id, armor: [null, null] }), index * TRADER_SPACING, 0);
         layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
       });
-    } else if (ui.bossLineup === 'baron') {
+    } else if (['baron', 'founder'].includes(ui.bossLineup)) {
       cols = 1;
-      addBoss('baron', 0, 0, 2.05);
+      addBoss(ui.bossLineup, 0, 0, 2.05);
     } else {
       const lineup = [...Object.keys(BOSSES).filter((id) => id !== 'leon'), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
@@ -452,11 +453,12 @@ const CLIP_BOSSES = {
   duelist: { clips: DUELIST_CLIPS, stance: duelistStance },
   apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
   listener: { clips: LISTENER_CLIPS, stance: listenerStance },
+  founder: { clips: FOUNDER_CLIPS, stance: founderStance, pose: poseFounder },
 };
 function poseClipBoss(a, [selected, clip], st, t) {
-  const { clips, stance } = CLIP_BOSSES[a.boss], u = a.mesh.userData;
+  const { clips, stance, pose = applyPose } = CLIP_BOSSES[a.boss], u = a.mesh.userData;
   const playing = ui.action === 'attack' && (!selected || selected === a.boss) ? previewClips(clips, ui.fixedTime ?? actionTime, selected ? clip : null) : null;
-  applyPose(a.mesh, playing?.pose ?? stance({ moving: st.moving, running: st.running, alert: ui.action === 'calm' ? 0 : 1 }, u.gait), { time: t, stepping: !!st.moving });
+  pose(a.mesh, playing?.pose ?? stance({ moving: st.moving, running: st.running, alert: ui.action === 'calm' ? 0 : 1 }, u.gait), { time: t, stepping: !!st.moving, kind: playing?.id, t: playing?.t });
   if (a.boss === 'apothecary') u.flask.visible = !!playing && holdsFlask(playing.id, playing.t);
   if (a.boss === 'listener') u.spear.visible = !playing || holdsSpear(playing.id, playing.t);
 }
@@ -646,7 +648,10 @@ function syncMeleeControls() {
   }
   if (ui.action === 'attack' && showsIronFist()) {
     individual.push(...Object.entries(COLLECTOR_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.collector.name}・${name}`, `collector:${id}`)));
+  }
+  if (ui.action === 'attack' && ui.mode === 'boss') {
     for (const [boss, { clips }] of Object.entries(CLIP_BOSSES)) {
+      if (!['comparison', boss].includes(ui.bossLineup)) continue;
       individual.push(...Object.entries(clips).map(([id, { name }]) => new Option(`${BOSSES[boss].name}・${name}`, `${boss}:${id}`)));
     }
   }
@@ -673,7 +678,7 @@ function showLayout() {
     const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
-  } else camNear(center, ui.bossLineup === 'baron' ? 6 : 9.5);
+  } else camNear(center, ['baron', 'founder'].includes(ui.bossLineup) ? 6 : 9.5);
 }
 
 buttons($('modes'), MODES, 'mode', showLayout);

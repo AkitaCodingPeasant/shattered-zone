@@ -13,6 +13,8 @@ import { outfitApothecary } from './apothecaryModel.js';
 import { apothecaryStance } from './apothecaryMotion.js';
 import { outfitListener } from './listenerModel.js';
 import { listenerStance } from './listenerMotion.js';
+import { outfitFounder } from './founderModel.js';
+import { founderStance, poseFounder } from './founderMotion.js';
 import {
   brightSilver, cylinder, darkSilver, fuse, ironArmor, joshArmor, joshRepeater, material, mesh, navySteel, plate, rune, runeBlue, silver, slab, y,
 } from './bossGear.js';
@@ -29,6 +31,7 @@ export const BOSSES = {
   duelist: { name: BOSS_NAMES.duelist, color: '#e59aa8' },
   apothecary: { name: BOSS_NAMES.apothecary, color: '#b9dc7a' },
   listener: { name: BOSS_NAMES.listener, color: '#e2c48c' },
+  founder: { name: BOSS_NAMES.founder, color: '#f0b45a' }, // 目前只有外觀
 };
 
 /** 用影格動作的 Boss（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢 */
@@ -36,6 +39,7 @@ const CLIP_BOSSES = {
   duelist: { chibi: { tunic: 0x25262e, skin: 0, hair: 3, hairStyle: 'tied' }, outfit: outfitDuelist, stance: duelistStance },
   apothecary: { chibi: { tunic: 0x2b3a36, skin: 0, hair: 4, hairStyle: 'sidePart' }, outfit: outfitApothecary, stance: apothecaryStance },
   listener: { chibi: { tunic: 0x6e5340, skin: 2, hair: 4, hairStyle: 'shoulder' }, outfit: outfitListener, stance: listenerStance },
+  founder: { chibi: { tunic: 0x5c6a66, skin: 0, hair: 4, hairStyle: 'cropped' }, outfit: outfitFounder, stance: founderStance, pose: poseFounder },
 };
 
 const WINDPASS_APPEARANCES = {
@@ -165,7 +169,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     own.outfit(char);
     char.userData.ownRun = true;
     // 演出不會呼叫 poseBody，借用模型時靠這個擺姿勢
-    char.userData.ownPose = ({ time, moving, running }) => applyPose(char, own.stance({ moving, running }, char.userData.gait), { time, stepping: moving });
+    char.userData.ownPose = ({ time, moving, running }) => (own.pose ?? applyPose)(char, own.stance({ moving, running }, char.userData.gait), { time, stepping: moving });
     return char;
   }
   if (id === 'warden') {
