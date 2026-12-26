@@ -12,7 +12,7 @@ const PX = 512;        // 細節貼圖邊長（像素）
 export const TILE = 8;        // 一張細節貼圖涵蓋幾公尺
 export const M = PX / TILE;   // 每公尺幾個像素
 export const SHADE_BASE = '#808080'; // map 貼圖的中性色：這個顏色＝細節貼圖原色
-const SHADE_GAIN = 1 / 0.2159;       // SHADE_BASE 換成線性亮度的倒數
+const SHADE_GREY = 0.2159;           // SHADE_BASE 的線性亮度
 
 // ---------- 畫細節貼圖的工具 ----------
 /** 固定種子的亂數，每次開遊戲畫出來都一樣 */
@@ -138,9 +138,10 @@ export function planks(c, random, color, width, gap) {
 
 // ---------- 各種地面 ----------
 export const fillAll = (c, color) => { c.fillStyle = rgba(color); c.fillRect(0, 0, PX, PX); };
+// 每種地面整張貼圖的平均色。畫完會自動校正到這個顏色，所以改紋路不會讓地面變亮或變暗。
 const COLOR = Object.fromEntries(Object.entries({
-  earth: '#5c5142', street: '#7d7b78', plaza: '#877e6e', garden: '#59693f', timber: '#87694d', armory: '#606c77',
-  dock: '#7a624e', brick: '#7a645b', ruin: '#6a6c5a', rock: '#736b62', sand: '#b5a27c',
+  earth: '#574f42', street: '#777572', plaza: '#7f7768', garden: '#505b44', timber: '#7c6147', armory: '#5c6771',
+  dock: '#745a45', brick: '#706861', ruin: '#636454', rock: '#6e675d', sand: '#b5a27c',
 }).map(([k, v]) => [k, hexRgb(v)]));
 
 /**
@@ -164,10 +165,30 @@ function grass(c, variant) {
   patch(own, inner(), inner(), M * 1.1, dark);
   patch(own, inner(), inner(), M * 1.15, light);
   if (variant !== 2) patch(own, inner(), inner(), M * 0.8, variant === 1 ? dark : light);
-  // 小草三五撮一叢，離邊緣遠一點，不必跨張接續
-  for (let n = 0; n < 2; n++) {
-    const x = 50 + own() * (PX - 100), y = 50 + own() * (PX - 100);
-    for (let k = 0, m = 3 + (own() * 3 | 0); k < m; k++) tuft(c, own, tone(base, 0.2), x + (own() - 0.5) * 60, y + (own() - 0.5) * 40, 9 + own() * 4);
+  // 以下都離邊緣遠一點，不必跨張接續
+  const spot = (margin) => margin + own() * (PX - margin * 2);
+  // 短草葉：顏色很接近底色，近看有細節、遠看不搶眼
+  for (let n = 0; n < 46; n++) tuft(c, own, tone(base, 0.07), spot(16), spot(16), 7 + own() * 3);
+  // 小草三五撮一叢
+  for (let n = 0; n < 5; n++) {
+    const x = spot(50), y = spot(50);
+    for (let k = 0, m = 3 + (own() * 3 | 0); k < m; k++) tuft(c, own, tone(base, 0.18), x + (own() - 0.5) * 60, y + (own() - 0.5) * 40, 9 + own() * 4);
+  }
+  // 點綴：每張只放一種，一小群
+  const x = spot(80), y = spot(80);
+  for (let n = 0; n < 5; n++) {
+    const u = x + (own() - 0.5) * 90, v = y + (own() - 0.5) * 60;
+    if (variant === 2) {
+      // 小石頭
+      const r = 3 + own() * 3;
+      c.save(); c.translate(u, v);
+      blob(c, own, r, r * 0.75, 7); c.fillStyle = 'rgb(122,120,108)'; c.fill();
+      c.restore();
+    } else {
+      // 小花：兩張不同顏色
+      c.fillStyle = variant === 1 ? 'rgb(168,164,140)' : 'rgb(158,140,84)';
+      for (const [du, dv] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) c.fillRect(u + du - 1.2, v + dv - 1.2, 2.4, 2.4);
+    }
   }
 }
 
@@ -294,8 +315,25 @@ const TERRAIN_NAME = Object.fromEntries(Object.entries(TERRAIN).map(([name, id])
 
 let shared = null;
 
-/** 把一組畫法 { 名稱: (c, random) => … } 各畫成一層，做成貼圖陣列（wallArt.js 也用） */
-export function detailTexture(paint, seed) {
+const toLinear = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+const toByte = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+/** 把像素的平均色（線性亮度）校正成 target；整段用同一個比例，明暗對比不變 */
+function matchAverage(pixels, target) {
+  for (let ch = 0; ch < 3; ch++) {
+    let sum = 0;
+    for (let i = ch; i < pixels.length; i += 4) sum += toLinear[pixels[i]];
+    const k = toLinear[Math.round(target[ch])] / (sum / (pixels.length / 4));
+    const table = Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, Math.round(toByte(toLinear[v] * k))));
+    for (let i = ch; i < pixels.length; i += 4) pixels[i] = table[pixels[i]];
+  }
+}
+
+/**
+ * 把一組畫法 { 名稱: (c, random) => … } 各畫成一層，做成貼圖陣列（wallArt.js 也用）。
+ * average(名稱)：這一層的平均色。連續幾層回傳同一個顏色物件時一起校正，它們相鄰才不會有色差。
+ */
+export function detailTexture(paint, seed, average) {
   const names = Object.keys(paint);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PX;
@@ -307,6 +345,12 @@ export function detailTexture(paint, seed) {
     c.restore();
     data.set(c.getImageData(0, 0, PX, PX).data, k * PX * PX * 4);
   });
+  const layer = PX * PX * 4;
+  for (let from = 0, to; from < names.length; from = to) {
+    const target = average(names[from]);
+    for (to = from + 1; to < names.length && average(names[to]) === target;) to++;
+    matchAverage(data.subarray(from * layer, to * layer), target);
+  }
   const detail = new THREE.DataArrayTexture(data, PX, PX, names.length);
   detail.colorSpace = THREE.SRGBColorSpace;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
@@ -334,7 +378,7 @@ function cellTexture(map) {
 
 /** shade：整張地圖的明暗貼圖（以 SHADE_BASE 為中性色） */
 export function makeGroundMaterial(map, shade) {
-  const detail = (shared ??= detailTexture(PAINT, 101));
+  const detail = (shared ??= detailTexture(PAINT, 101, (name) => COLOR[name.replace(/\d+$/, '')]));
   const cells = cellTexture(map);
   const material = new THREE.MeshStandardMaterial({ map: shade, roughness: 0.98 });
   material.addEventListener('dispose', () => cells.dispose());
@@ -357,7 +401,11 @@ export function makeGroundMaterial(map, shade) {
       ivec2 cell = clamp(ivec2(floor(vGround / ${CELL.toFixed(1)})), ivec2(0), textureSize(tCells, 0) - 1);
       float layer = floor(texelFetch(tCells, cell, 0).r * 255.0 + 0.5);
       vec3 ground = texture(tDetail, vec3(vDetail / ${TILE.toFixed(1)}, layer)).rgb;
-      diffuseColor.rgb *= ground * ${SHADE_GAIN.toFixed(4)};
+      // 明暗貼圖比中性色亮的部分是疊上去的白光或燈光，深色地面也要提亮：取相乘與疊色的平均
+      vec3 shade = diffuseColor.rgb;
+      vec3 glow = max(shade - ${SHADE_GREY}, 0.0) / ${(1 - SHADE_GREY).toFixed(4)};
+      vec3 lit = ground * shade / ${SHADE_GREY};
+      diffuseColor.rgb = mix(lit, ground * min(shade / ${SHADE_GREY}, 1.0) + glow * (1.0 - ground), 0.5);
     `);
   };
   material.customProgramCacheKey = () => 'ground';

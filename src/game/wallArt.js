@@ -8,6 +8,7 @@ import { TILE, M, fillAll, tone, stone, courses, planks, detailTexture } from '.
  * 貼圖接近白色，實際顏色由 mapArt.js 的 WALL_COLORS 決定。
  */
 const BASE = [206, 203, 198];
+const AVERAGES = Object.fromEntries(['fort', 'stone', 'timber', 'armory', 'ruin'].map((name) => [name, [190, 190, 189]])); // 各張的平均色，偏灰才不會改變 WALL_COLORS 的色調
 
 /** 錯縫的石塊；h 是每排高度，一張貼圖（TILE 公尺）要剛好放整數排 */
 function blocks(c, random, h, w0, w1, look) {
@@ -34,7 +35,7 @@ let shared = null; // 跨戰局共用
 
 /** 網格要是 1 × 1 × 1 的方塊實例，每個實例的中心在自己的格子裡 */
 export function makeWallMaterial(map, cell) {
-  shared ??= detailTexture(PAINT, 5003);
+  shared ??= detailTexture(PAINT, 5003, (name) => AVERAGES[name]);
   const styles = new THREE.DataTexture(Uint8Array.from(map.wallStyle, (s) => Math.max(0, LAYERS.indexOf(LAYER_OF[s]))), map.W, map.H, THREE.RedFormat);
   styles.unpackAlignment = 1;
   styles.needsUpdate = true;

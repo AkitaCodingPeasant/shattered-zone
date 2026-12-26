@@ -101,7 +101,7 @@ function addBroadTone(ctx, W, H, step) {
   const c = small.getContext('2d');
   for (let y = 0; y < small.height; y++) for (let x = 0; x < small.width; x++) {
     const k = noise(x + 11, y + 5) - 0.5;
-    c.fillStyle = k < 0 ? `rgba(24,28,34,${-k * 0.22})` : `rgba(255,240,205,${k * 0.2})`;
+    c.fillStyle = k < 0 ? `rgba(24,28,34,${-k * 0.12})` : `rgba(255,240,205,${k * 0.1})`;
     c.fillRect(x, y, 1, 1);
   }
   ctx.imageSmoothingQuality = 'high';
