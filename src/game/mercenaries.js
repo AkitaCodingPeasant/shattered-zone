@@ -17,7 +17,6 @@ const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
 const HUNT_FACTIONS = ['witch', 'raider', 'merchant', 'wanderer'];
 const WEAPON_PROFILE = { gun: 'musketeer', bow: 'crossbowman', xbow: 'crossbowman' };
-const SIDE_RUN = { ...SKILLS.dash, name: '側向加速', dur: SKILLS.roll.dur, dist: SKILLS.sprint.speed * SKILLS.roll.dur };
 
 function power(actor) {
   const w = actor.weapon?.def;
@@ -55,7 +54,7 @@ class Mercenary extends Enemy {
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
-    this.skill = new Skill(gear.evasion, 2, { ...(gear.evasion === 'sprint' ? SIDE_RUN : SKILLS[gear.evasion]), charges: 1 });
+    this.skill = new Skill(gear.evasion, 2, { ...SKILLS[gear.evasion], charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.firstShot = true;
     this.squad = squad;
@@ -78,7 +77,6 @@ class Mercenary extends Enemy {
   }
 
   tryMeleeEvasion(attacker, eta, clearance) {
-    if (this.skill.id === 'sprint') return false;
     return this.queueEvasion(attacker.yaw, eta, clearance, attacker);
   }
 

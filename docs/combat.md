@@ -74,6 +74,7 @@
 |---|---|
 | 玩家輸入、裝填、上弦、拉弓與連段 | `src/game/player.js` 和 `src/game/weapon.js` |
 | 位移技能 | `src/game/skills.js` |
+| 奔跑體力 | 數值在 `src/config.js` 的 `PLAYER.stamina`，行為在 `player.js` 的 `updateSprint()`；之後的升級從 `runTime`、`restTime` 加。敵人與傭兵沒有體力 |
 | 符文、刻印和魔力數值 | `src/data/runes.js`。物品由 `src/data/items.js` 的 `rune` 或 `engrave` 欄位連結資料 |
 | 符文瞄準、魔力、冷卻與確認 | `src/game/runes.js` 的 `RuneBracelet`。效果在 `src/game/raid.js`，Boss 召喚由 `src/game/bossSummons.js` 管理 |
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |

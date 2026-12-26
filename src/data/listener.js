@@ -3,7 +3,7 @@
  * 他看不見，只知道最後聽到聲音的位置（地上的紅圈），所有遠距招式都打那裡。
  *
  * LISTENER_PROFILE：Enemy 的兵種設定。guard 天生護甲，規則見 warden.js。
- * LISTENER_HEARING：各種動靜能傳多遠。run 奔跑與高速衝刺、dodge 翻滾等位移技能、reload 換彈，breath 這麼近連呼吸都聽得到。走路沒有聲音，
+ * LISTENER_HEARING：各種動靜能傳多遠。run 奔跑、dodge 翻滾等位移技能、reload 換彈，breath 這麼近連呼吸都聽得到。走路沒有聲音，
  *   武器與符文用自己的 noise。poll 奔跑時每隔多久更新一次紅圈，hurt 被打中時依攻擊方向猜位置的誤差（每公尺距離偏多少，最多 hurtMax）。
  * LISTENER_AI：fresh 聽到聲音後多久內會出手，loud 累積幾次聲音就連丟三支矛，gap 收招後多久再出招，turn 轉速，near 走到紅圈多近停下，
  *   giveUp 頓矛聽音連續幾次沒找到人就放棄。

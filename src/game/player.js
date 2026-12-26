@@ -43,6 +43,8 @@ export class Player {
     this.alive = true;
     this.moving = false;
     this.sprinting = false;
+    this.stamina = 1;        // 奔跑的體力 0～1
+    this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
     this.moveZ = 0;
     this.heal = null;        // { id, t, dur }
@@ -94,6 +96,9 @@ export class Player {
   get parryCooldown() { return Math.max(0, this.parryReadyAt - this.raid.elapsed); }
   get invuln() { return this.skill.invuln; }
   get airborne() { return this.runes.airborne; }
+  /** 體力全滿能跑幾秒、從零回滿要幾秒；之後的升級從這裡加 */
+  get runTime() { return PLAYER.stamina.run; }
+  get restTime() { return PLAYER.stamina.rest; }
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
   get armorMove() { return armorMove(this.armor); }
@@ -104,6 +109,17 @@ export class Player {
   setArmor(slot, item) {
     this.armor[slot] = item;
     setChibiArmor(this.mesh, this.armor);
+  }
+
+  /** 奔跑與體力。can：這一幀的狀態允許奔跑 */
+  updateSprint(dt, can) {
+    const held = this.raid.input.isDown('ShiftLeft');
+    if (this.winded && !held && this.stamina >= PLAYER.stamina.restart) this.winded = false;
+    this.sprinting = can && held && !this.winded;
+    if (this.sprinting) {
+      this.stamina = Math.max(0, this.stamina - dt / this.runTime);
+      if (!this.stamina) this.winded = true;
+    } else this.stamina = Math.min(1, this.stamina + dt / this.restTime);
   }
 
   /**
@@ -210,7 +226,7 @@ export class Player {
     }
 
     // ---- 位移技能（空白鍵）----
-    if (input.wasPressed('Space') && !raid.invOpen && !this.skill.hold && !this.parry) {
+    if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
       if (this.skill.ready) this.useSkill();
       else if (this.skill.active && this.skill.charges > 0) this.skillBuffer = 0.15;
     }
@@ -218,10 +234,7 @@ export class Player {
       this.skillBuffer -= dt;
       if (this.skill.ready) { this.skillBuffer = 0; this.useSkill(); }
     }
-    // 賈許的披風：位移技能冷卻變短；高速衝刺沒有冷卻，改成耐力回復變快
-    const cdMul = armorSkillCd(this.armor);
-    this.skill.cdTime = this.skill.def.cd * cdMul;
-    this.skill.regenMul = 1 / cdMul;
+    this.skill.cdTime = this.skill.def.cd * armorSkillCd(this.armor); // 賈許的披風：冷卻變短
     const wasMoving = this.skill.moving;
     this.skill.update(dt, this.pos, raid.world, this.radius);
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
@@ -234,19 +247,15 @@ export class Player {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
     this.moving = len > 0 && !this.skill.moving;
-    // 高速衝刺（按住型技能）：按著空白鍵移動，消耗耐力
-    const dashing = this.skill.hold && this.skill.setHold(
-      this.moving && input.isDown('Space') && !raid.invOpen && !this.heal && !this.parry && !(w && w.melee));
-    if (dashing) { this.aiming = false; if (Math.random() < dt * 8) raid.effects.dust(this.pos); }
-    this.sprinting = dashing || (this.moving && input.isDown('ShiftLeft') && !this.heal && !this.aiming);
+    this.updateSprint(dt, this.moving && !this.heal && !this.aiming);
     if (this.moving) {
-      let speed = dashing ? this.skill.def.speed : (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
+      let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
       if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
       if (this.heal || this.spell) speed *= 0.5;
       else if (w && w.kind === 'bow' && w.draw > 0) speed *= 0.55;
       else if (w && w.melee) speed *= w.meleeMoveMul;
       if (this.slowT > 0) speed *= 0.4; // 被近戰打中短暫踉蹌
-      if (w && !dashing) speed *= w.def.move ?? 1; // 配件：持握時移速
+      if (w) speed *= w.def.move ?? 1; // 配件：持握時移速
       if (this.parry) speed *= BLADE_PARRY.move;
       speed *= this.status.mul('move');
       raid.world.move(this.pos, mx * speed * dt, mz * speed * dt, this.radius);

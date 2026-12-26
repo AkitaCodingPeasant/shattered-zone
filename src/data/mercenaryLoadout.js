@@ -8,7 +8,7 @@ export const MERCENARY_FIRST_AIM = 0.5;
 export const MERCENARY_EVASION_CHANCE = 0.7;
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
-const EVASION_SKILLS = ['roll', 'dash', 'step', 'sprint'];
+const EVASION_SKILLS = ['roll', 'dash', 'step'];
 // 武器依稀有度加權抽：4 級約 5%，沒列的（神工）不會拿
 const RARITY_WEIGHT = { 1: 5, 2: 4, 3: 3, 4: 1.5 };
 function pickWeapon(ids) {

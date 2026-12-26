@@ -23,7 +23,7 @@ export const TUTORIAL = {
       { id: 'equip', text: '按 [Tab] 打開背包', inv: '[右鍵] 點手槍，裝到身上', loot: '按 [Tab] 結束搜索' },
       { id: 'switch', text: '按 [1] [2] [3] 切換武器', inv: '按 [Tab] 關上背包，再按 [1] [2] [3] 切換武器' },
       { id: 'reload', text: '按 [R] 裝填', inv: '按 [Tab] 關上背包，再按 [R] 裝填', draw: '按 [1] [2] [3] 換成步槍' },
-      { id: 'run', text: '按住 [Shift] 奔跑', dist: 5 },
+      { id: 'run', text: '按住 [Shift] 奔跑，會消耗體力', dist: 5 },
     ],
     tips: [
       { id: 'extract', text: '留在圈內，直到撤離完成', time: 5 },

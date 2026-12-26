@@ -502,15 +502,10 @@ export class Enemy {
     // 位移技能進行中：只移動，不做其他事
     if (this.skill) {
       const was = this.skill.moving;
-      const burstRun = this.skill.id === 'sprint' && !this.skill.hold;
-      const x = this.pos.x, z = this.pos.z;
       this.skill.update(dt, this.pos, this.raid.world, this.radius);
       if (was && Math.random() < 0.4) this.raid.effects.dust(this.pos);
       if (this.skill.active) {
-        if (burstRun) {
-          this.running = was;
-          this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
-        } else this.syncMesh(dt);
+        this.syncMesh(dt);
         return true;
       }
     }
@@ -934,7 +929,7 @@ export class Enemy {
     }
     const pose = this.weapon?.meleePose(this.t.windupMul);
     const attackMotion = this.attackMotion(pose);
-    if (sk?.active && !(sk.id === 'sprint' && !sk.hold)) poseChibiFeet(this.mesh, 0, 0, 0, roll);
+    if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
     if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);

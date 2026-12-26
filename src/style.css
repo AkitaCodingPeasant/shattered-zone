@@ -125,7 +125,7 @@ body.cinema #hud { visibility: hidden; }
 #status .label.mp { font-size: 11px; color: #7fa8e0; }
 #mana-bar { height: 100%; width: 100%; background: #4a8fe8; }
 #mana-text { text-align: right; font-size: 13px; color: #a9c8f0; font-weight: 600; }
-#runes { position: absolute; left: 16px; bottom: 104px; display: flex; gap: 6px; }
+#runes { position: absolute; left: 16px; bottom: 132px; display: flex; gap: 6px; }
 .rune {
   position: relative; width: 92px; height: 44px; background: rgba(0,0,0,.55); border: 1px solid #556070;
   border-radius: 4px; padding: 3px 6px; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
@@ -154,6 +154,10 @@ body.cinema #hud { visibility: hidden; }
 #status .label { font-weight: 700; color: #aaa; }
 #status .bar { width: 220px; height: 12px; background: #2a2a2a; }
 #hp-bar { height: 100%; width: 100%; background: #5fc87a; transition: width .1s; }
+#status .label.stamina { font-size: 12px; }
+#status .bar.stamina { height: 6px; }
+#stamina-bar { height: 100%; background: #e6c65a; }
+#stamina-bar.winded { background: #c8574a; }
 #hp-text { width: 34px; text-align: right; font-size: 18px; }
 #weapon {
   position: absolute; right: 16px; bottom: 16px; text-align: right;
@@ -584,7 +588,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ===== 狀態效果（血條旁）===== */
-#buffs { position: absolute; left: 16px; bottom: 156px; display: flex; gap: 6px; }
+#buffs { position: absolute; left: 16px; bottom: 184px; display: flex; gap: 6px; }
 #buffs .buff {
   min-width: 44px; height: 30px; padding: 0 6px; display: flex; align-items: center; gap: 4px;
   background: rgba(20,12,12,.75); border: 1px solid var(--c); border-radius: 4px; font-size: 12px;

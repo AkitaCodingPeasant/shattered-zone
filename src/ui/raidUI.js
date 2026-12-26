@@ -59,7 +59,7 @@ export class RaidUI {
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
-      manaBar: $('mana-bar'), manaText: $('mana-text'), runes: $('runes'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -177,6 +177,10 @@ export class RaidUI {
     el.hpBar.style.background = hpPct > 50 ? '#5fc87a' : hpPct > 25 ? '#e0b040' : '#e05050';
     el.hpText.textContent = Math.ceil(p.hp);
 
+    // 體力：力竭時變紅，回復到能再跑才恢復
+    el.staminaBar.style.width = `${p.stamina * 100}%`;
+    el.staminaBar.classList.toggle('winded', p.winded);
+
     // 魔力與符文
     const rb = p.runes;
     el.manaBar.style.width = `${(rb.mana / rb.maxMana) * 100}%`;
@@ -246,9 +250,7 @@ export class RaidUI {
 
     // 位移技能冷卻
     const sk = p.skill;
-    el.skillName.textContent = sk.hold
-      ? `${sk.def.name} ${Math.round(sk.stamina)}`
-      : sk.maxCharges > 1
+    el.skillName.textContent = sk.maxCharges > 1
       ? `${sk.def.name} ${'●'.repeat(sk.charges)}${'○'.repeat(sk.maxCharges - sk.charges)}`
       : sk.def.name;
     el.skillBar.style.width = `${(1 - sk.cdK) * 100}%`;

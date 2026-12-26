@@ -172,7 +172,7 @@ export function loadSave() {
         dropRemovedItems(s);
       }
       while (s.loadout.weapons.length < 3) s.loadout.weapons.push(null);
-      s.skill = s.skill || 'roll';
+      if (!s.skill || s.skill === 'sprint') s.skill = 'roll'; // sprint：已移除的「高速衝刺」
       // 舊存檔沒有符文手環：補上空手環，倉庫送一張震地擊
       if (!s.loadout.runes) {
         s.loadout.runes = [null, null, null];
