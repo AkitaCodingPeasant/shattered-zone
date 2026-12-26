@@ -63,6 +63,7 @@ body.cinema #hud { visibility: hidden; }
 #hud.story #msgs { top: 16px; }
 #cinema { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #cinema-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; }
+#cinema-eyes { position: absolute; inset: 0; display: none; background: radial-gradient(ellipse 120% var(--open, 160%) at 50% 50%, transparent 45%, #000 70%); }
 #cinema .band { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .45s ease; }
 #cinema .band.top { top: 0; transform: translateY(-100%); }
 #cinema .band.bottom { bottom: 0; transform: translateY(100%); }

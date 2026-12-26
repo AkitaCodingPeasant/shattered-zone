@@ -6,6 +6,7 @@ export class Cinema {
     this.fadeEl = $('cinema-fade');
     this.lineEl = $('cinema-line');
     this.skipEl = $('cinema-skip');
+    this.eyesEl = $('cinema-eyes');
   }
 
   open() {
@@ -14,6 +15,7 @@ export class Cinema {
     this.fadeEl.style.transition = 'none';
     this.line(null);
     this.fade(0);
+    this.eyes(1, 0);
     this.skip(0);
   }
 
@@ -23,6 +25,7 @@ export class Cinema {
     this.el.classList.remove('on');
     this.fadeEl.style.transition = '';
     this.fadeEl.style.opacity = 0;
+    this.eyes(1, 0);
     this.line(null);
     this.skip(0);
   }
@@ -30,6 +33,14 @@ export class Cinema {
   fade(opacity, color) {
     this.fadeEl.style.opacity = opacity;
     if (color) this.fadeEl.style.backgroundColor = color;
+  }
+
+  /** 主觀視角的眼睛：open 0 = 閉上、1 = 全開；blur 失焦的模糊（像素） */
+  eyes(open, blur) {
+    const { style } = this.eyesEl;
+    style.display = open >= 1 && blur <= 0 ? 'none' : 'block';
+    style.setProperty('--open', `${(open * 160).toFixed(1)}%`);
+    style.backdropFilter = blur > 0 ? `blur(${blur.toFixed(1)}px)` : 'none';
   }
 
   /** 字幕 { name, text }；null = 收起。演出是影片，時間到自動換下一句，不用按鍵 */

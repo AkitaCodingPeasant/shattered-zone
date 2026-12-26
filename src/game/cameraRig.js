@@ -20,6 +20,7 @@ export class CameraRig {
     this.yaw = this.targetYaw = 0;
     this.pitch = this.targetPitch = TILT;
     this.zoom = 1;    // 鏡頭距離的倍率（演出用，見 cutscene.js）
+    this.roll = 0;    // 畫面傾斜（弧度，演出用）
     this.time = 0;
     this.tap = null;  // 上一次按下：{ code, at, yaw 當時的目標角度 }
     this.hold = null; // 正按著的旋轉鍵：{ code, dir, t }
@@ -73,7 +74,7 @@ export class CameraRig {
   }
 
   /** 讓物件和鏡頭同方向：平面（法線 +z）會正對鏡頭 */
-  face(object) { object.rotation.set(-this.pitch, this.yaw, 0, 'YXZ'); }
+  face(object) { object.rotation.set(-this.pitch, this.yaw, this.roll, 'YXZ'); }
 }
 
 /** 水平向量繞 y 軸轉 angle（和 yaw 同方向）；螢幕方向的 (右, 下) 轉成世界座標也用這個 */

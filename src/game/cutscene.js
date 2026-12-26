@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL } from '../config.js';
+import { CAMERA, CELL } from '../config.js';
 import { CUTSCENES, CUTSCENE } from '../data/cutscenes.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { makeItem } from '../data/items.js';
@@ -17,13 +17,17 @@ const CUT_TIME = 0.25;     // 跳過時先淡到黑的時間
 const WALK = 2.2, RUN = 5.5;
 const TURN = 9;            // 轉身快慢
 const FACE_HEIGHT = 1;     // 鏡頭拉近時改看身體中段（公尺）
-const LIE_HEIGHT = 0.4;    // 躺著時模型離地多高，和陣亡姿勢一樣
+const LIE_HEIGHT = 0.28;   // 躺著時模型離地多高；鏡頭會貼地拍，所以比陣亡姿勢低
 const LINE_TIME = [1.3, 0.15]; // 台詞沒寫 time 時停留的秒數：基本＋每個字
 const SMOKE_LIFT = 0.5;
-const BEAM_LAYERS = 10;
+const BEAM_LAYERS = 28;
+
+const BEAM_SHARE = 10 / BEAM_LAYERS; // 層數越多越柔和，每層按比例變淡
 
 const rad = (deg) => (deg * Math.PI) / 180;
 const smooth = (k) => k * k * (3 - 2 * k);
+const EASE = { smooth, linear: (k) => k, in: (k) => k * k * k, out: (k) => 1 - (1 - k) ** 3 };
+const SWAY = 0.012;        // 手持晃動 1 時鏡頭轉動的幅度（弧度）
 const lineTime = ({ text, time }) => time ?? LINE_TIME[0] + text.length * LINE_TIME[1];
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
@@ -31,6 +35,11 @@ const SOUNDS = {
   rumble: () => { playNoise({ vol: 0.9, from: 220, to: 40, dur: 2.2, type: 'lowpass' }); playTone(46, 1.8, 0.3, 'sine'); },
   sting: () => { playTone(98, 0.9, 0.22, 'sawtooth'); playNoise({ vol: 0.5, from: 500, to: 80, dur: 0.5, type: 'lowpass' }); },
   cart: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.16 + (k % 3) * 0.05, from: 260 - (k % 2) * 70, to: 90, dur: 0.16, q: 2 }), k * 330 + (k % 3) * 40); },
+  hoof: () => { for (let k = 0; k < 5; k++) setTimeout(() => playNoise({ vol: 0.14, from: 900, to: 200, dur: 0.06, q: 2 }), k * 260); },
+  slam: () => { playNoise({ vol: 1, from: 300, to: 60, dur: 0.35, type: 'lowpass' }); playTone(60, 0.5, 0.35, 'sine'); },
+  riser: () => { playNoise({ vol: 0.35, from: 90, to: 1600, dur: 1.4, type: 'bandpass', q: 1.5 }); for (let k = 0; k < 6; k++) setTimeout(() => playTone(70 + k * 9, 0.5, 0.06 + k * 0.02, 'sawtooth'), k * 220); },
+  ring: () => { playTone(3100, 3.2, 0.05, 'sine'); playTone(3135, 2.6, 0.03, 'sine'); },
+  heart: () => { for (const d of [0, 190, 950, 1140]) setTimeout(() => playTone(d % 950 ? 44 : 54, 0.22, 0.4, 'sine'), d); },
   water: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.12, from: 700, to: 240, dur: 0.7, type: 'lowpass' }), k * 1100); },
   knock: () => { for (const d of [0, 220, 440]) setTimeout(() => playNoise({ vol: 0.5, from: 420, to: 160, dur: 0.09, q: 3 }), d); },
 };
@@ -61,12 +70,12 @@ class Actor {
     this.ride = null;
   }
 
-  act({ face, lie, hide, weapon, time = 0.8 }) {
+  act({ face, lie, hide, weapon, time }) {
     if (face != null) this.wantYaw = rad(face);
     if (lie != null) {
       this.lieTo = lie ? 1 : 0;
-      this.lieTime = time;
-      if (lie) this.lie = 1; // 倒下只用在畫面外切換，爬起才有動作
+      this.lieTime = time ?? 0.8;
+      if (lie && time == null) this.lie = 1; // 沒寫時間 = 在畫面外直接換成躺著
     }
     if (hide != null) this.mesh.visible = !hide;
     if (weapon !== undefined && this.own) {
@@ -224,10 +233,11 @@ export class Cutscenes {
     raid.closeInv();
     raid.dialogue.end();
     this.releaseInput();
-    this.home = { pos: raid.camFocus.clone(), yaw: raid.view.yaw, pitch: raid.view.pitch, zoom: 1 };
+    this.home = { pos: raid.camFocus.clone(), yaw: raid.view.yaw, pitch: raid.view.pitch, zoom: 1, roll: 0, fov: CAMERA.fov };
     this.focus.copy(this.home.pos);
-    Object.assign(rig, { yaw: this.home.yaw, pitch: this.home.pitch, zoom: 1 });
-    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, shake: 0, fade: null, black: 0, skip: 0, leaving: null };
+    Object.assign(rig, { yaw: this.home.yaw, pitch: this.home.pitch, zoom: 1, roll: 0 });
+    this.fov = CAMERA.fov;
+    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null };
     this.actors = new Map();
     this.beams = new Map();
     for (const [id, def] of Object.entries(scene.props ?? {})) this.actors.set(id, new PropActor(raid, def, this.point(def.at)));
@@ -324,11 +334,20 @@ export class Cutscenes {
     }
     this.beams.clear();
     raid.setLight(null);
+    this.setFov(CAMERA.fov);
     this.cur = null;
     this.releaseInput();
     raid.showExtracts(true);
     raid.vision.setLit(false);
     raid.ui.cinema.close();
+  }
+
+  setFov(fov) {
+    const { camera } = this.raid;
+    this.fov = fov;
+    if (camera.fov === fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
   }
 
   /** 戰局結束（放棄、釋放場景）：全部取消 */
@@ -341,7 +360,7 @@ export class Cutscenes {
   update(dt) {
     const { cur } = this, { input } = this.raid;
     cur.t += dt;
-    cur.time += dt;
+    cur.time += dt * cur.speed;
     this.clock += dt;
     if (cur.leaving) {
       cur.leaving.t += dt;
@@ -358,11 +377,7 @@ export class Cutscenes {
   stepDone() {
     const { cur } = this;
     const { wait = 0, line } = cur.scene.steps[cur.i];
-    if (line && cur.line) {
-      if (cur.t < lineTime(line)) return false;
-      cur.line = null;
-      this.raid.ui.cinema.line(null);
-    }
+    if (line && !line.over && cur.line) return false;
     return wait === 'move' ? [...this.actors.values()].every((a) => !a.goal) : cur.t >= wait;
   }
 
@@ -377,45 +392,86 @@ export class Cutscenes {
       actor.act(a);
     }
     for (const [id, m] of Object.entries(step.move ?? {})) {
+      if (!m) { this.actor(id).goal = null; continue; }
       this.actor(id).goal = { to: this.point(m.to), speed: m.speed ?? (m.run ? RUN : WALK), run: m.run, face: m.face };
     }
-    if (step.camera) this.aimCamera(step.camera);
+    for (const shot of [step.camera ?? []].flat()) this.aimCamera(shot);
+    if (step.speed != null) cur.speed = step.speed;
+    if (step.eyes) {
+      const { open = cur.open, blur = cur.blur, time = 0 } = step.eyes;
+      cur.eyes = { from: [cur.open, cur.blur], to: [open, blur], time, t: 0 };
+    }
     if (step.fade) cur.fade = { from: cur.black, to: step.fade.to, color: step.fade.color ?? '#000', time: step.fade.time ?? 0, t: 0 };
     if (step.light) raid.setLight(step.light);
     for (const [id, { to, time = 0 }] of Object.entries(step.beam ?? {})) {
       const b = this.beams.get(id);
-      Object.assign(b, { from: b.mesh.material.opacity, to, time, t: 0 });
+      Object.assign(b, { from: b.mesh.material.opacity, to: to * BEAM_SHARE, time, t: 0 });
     }
     if (step.shake) cur.shake = Math.max(cur.shake, step.shake);
-    if (step.sound) SOUNDS[step.sound]();
-    for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).add(new THREE.Vector3(0, SMOKE_LIFT, 0)), Math.random() * Math.PI * 2);
-    cur.line = step.line ?? null;
-    raid.ui.cinema.line(cur.line);
+    for (const id of [step.sound ?? []].flat()) SOUNDS[id]();
+    for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).add(new THREE.Vector3(0, SMOKE_LIFT, 0)), Math.random() * Math.PI * 2, step.dust);
+    // 沒有新台詞的步驟讓上一句繼續（跨鏡頭的台詞）
+    if (step.line) this.say({ ...step.line, left: lineTime(step.line) });
   }
 
-  aimCamera({ at, zoom, yaw, pitch, time = 0, follow = false }) {
+  say(line) {
+    this.cur.line = line;
+    this.raid.ui.cinema.line(line);
+  }
+
+  aimCamera({ at, zoom, yaw, pitch, roll, fov, lift, time = 0, ease = 'smooth', follow = false, sway = 0 }) {
     const { cur, rig, focus } = this;
-    const from = { pos: focus.clone(), yaw: rig.yaw, pitch: rig.pitch, zoom: rig.zoom };
-    const to = { pos: at ? this.point(at) : focus.clone(), yaw: yaw == null ? rig.yaw : rad(yaw), pitch: pitch == null ? rig.pitch : rad(pitch), zoom: zoom ?? rig.zoom };
+    const from = this.lens();
+    const to = { pos: at ? this.point(at) : focus.clone(), yaw: yaw == null ? rig.yaw : rad(yaw), pitch: pitch == null ? rig.pitch : rad(pitch), zoom: zoom ?? rig.zoom,
+      roll: roll == null ? rig.roll : rad(roll), fov: fov ?? this.fov };
     // 拉近時看身體中段，遊戲鏡頭的距離則看腳下
-    if (at) to.pos.y += FACE_HEIGHT * clamp01((1 - to.zoom) * 2);
-    cur.cam = { from, to, time, t: 0 };
-    cur.follow = follow ? { actor: this.actor(at), offset: to.pos.clone().sub(this.actor(at).pos) } : null;
+    if (at) to.pos.y += lift ?? FACE_HEIGHT * clamp01((1 - to.zoom) * 2);
+    cur.cam = { from, to, time, ease: EASE[ease], t: 0 };
+    cur.sway = sway;
+    const actor = follow && this.actor(Array.isArray(at) ? at[0] : at);
+    cur.follow = actor ? { actor, last: actor.pos.clone() } : null;
+    if (!time) this.moveCamera(0); // 直接切：同一步後面還有鏡頭時從這裡接下去
+  }
+
+  /** 目前的鏡頭 */
+  lens() {
+    const { rig, focus } = this;
+    return { pos: focus.clone(), yaw: rig.yaw, pitch: rig.pitch, zoom: rig.zoom, roll: rig.roll, fov: this.fov };
+  }
+
+  moveCamera(dt) {
+    const { cur, rig, focus } = this, { cam, follow } = cur;
+    if (!cam) return;
+    if (follow) { // 整段運鏡跟著演員平移
+      const step = follow.actor.pos.clone().sub(follow.last);
+      cam.from.pos.add(step);
+      cam.to.pos.add(step);
+      follow.last.copy(follow.actor.pos);
+    }
+    cam.t += dt;
+    const { from, to, time } = cam, k = time > 0 ? cam.ease(clamp01(cam.t / time)) : 1;
+    const mix = (key) => from[key] + (to[key] - from[key]) * k;
+    focus.lerpVectors(from.pos, to.pos, k);
+    rig.yaw = from.yaw + angleDiff(from.yaw, to.yaw) * k;
+    rig.pitch = mix('pitch');
+    rig.zoom = mix('zoom');
+    rig.roll = mix('roll');
+    this.setFov(mix('fov'));
   }
 
   /** 演完：鏡頭回到玩家身上。跳過或畫面已經全黑／全白就直接切回去 */
   leave(skipped) {
     const { cur } = this;
-    cur.line = null;
-    this.raid.ui.cinema.line(null);
+    this.say(null);
+    cur.speed = 1;
+    cur.sway = 0;
     if (skipped) {
       cur.fade = { from: cur.black, to: 1, color: '#000', time: CUT_TIME, t: 0 };
       cur.leaving = { t: 0, time: CUT_TIME };
     } else if (cur.black > 0.9) cur.leaving = { t: 0, time: 0 };
     else {
-      const { rig, focus } = this;
       cur.follow = null;
-      cur.cam = { from: { pos: focus.clone(), yaw: rig.yaw, pitch: rig.pitch, zoom: rig.zoom }, to: this.home, time: RETURN_TIME, t: 0 };
+      cur.cam = { from: this.lens(), to: this.home, time: RETURN_TIME, ease: smooth, t: 0 };
       cur.leaving = { t: 0, time: RETURN_TIME };
     }
   }
@@ -423,29 +479,37 @@ export class Cutscenes {
   /** 依目前的進度擺好演員、鏡頭與淡入淡出 */
   frame(dt) {
     const { raid, cur, rig, focus } = this;
-    for (const actor of this.actors.values()) actor.update(dt, cur.time);
+    const slow = dt * cur.speed; // 慢動作只影響人、道具與煙塵，運鏡與字幕照常
+    for (const actor of this.actors.values()) actor.update(slow, cur.time);
     for (const b of this.beams.values()) {
       b.t += dt;
       b.mesh.material.opacity = b.from + (b.to - b.from) * (b.time > 0 ? clamp01(b.t / b.time) : 1);
       b.mesh.visible = b.mesh.material.opacity > 0.001;
     }
     raid.fadeLight(dt);
-    if (cur.follow) cur.cam.to.pos.copy(cur.follow.actor.pos).add(cur.follow.offset);
-    if (cur.cam) {
-      const { from, to, time } = cur.cam;
-      cur.cam.t += dt;
-      const k = time > 0 ? smooth(clamp01(cur.cam.t / time)) : 1;
-      focus.lerpVectors(from.pos, to.pos, k);
-      rig.yaw = from.yaw + angleDiff(from.yaw, to.yaw) * k;
-      rig.pitch = from.pitch + (to.pitch - from.pitch) * k;
-      rig.zoom = from.zoom + (to.zoom - from.zoom) * k;
-    }
+    this.moveCamera(dt);
     cur.shake = Math.max(0, cur.shake - dt * 0.9);
     const jolt = () => (Math.random() - 0.5) * cur.shake * rig.zoom;
     rig.place(raid.camera, focus.x + jolt(), focus.y + jolt(), focus.z + jolt());
+    if (cur.sway) { // 手持：幾個不同步的慢波疊起來
+      const t = this.clock, a = cur.sway * SWAY;
+      raid.camera.rotation.x += a * (Math.sin(t * 1.9) + Math.sin(t * 3.7) * 0.5);
+      raid.camera.rotation.y += a * (Math.sin(t * 1.3 + 1) + Math.sin(t * 4.3) * 0.4);
+      raid.camera.rotation.z += a * Math.sin(t * 1.1 + 2);
+    }
     raid.placeSun(focus);
     raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw);
-    raid.effects.update(dt);
+    raid.effects.update(slow);
+    if (cur.line && (cur.line.left -= dt) <= 0) this.say(null);
+    if (cur.eyes) {
+      const { from, to, time } = cur.eyes;
+      cur.eyes.t += dt;
+      const k = time > 0 ? smooth(clamp01(cur.eyes.t / time)) : 1;
+      cur.open = from[0] + (to[0] - from[0]) * k;
+      cur.blur = from[1] + (to[1] - from[1]) * k;
+      raid.ui.cinema.eyes(cur.open, cur.blur);
+      if (k === 1) cur.eyes = null;
+    }
     if (cur.fade) {
       const f = cur.fade;
       f.t += dt;

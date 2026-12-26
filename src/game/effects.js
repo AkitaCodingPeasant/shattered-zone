@@ -144,10 +144,10 @@ export class Effects {
   }
 
   /** 黑火藥白煙：純視覺，不影響視野判定 */
-  smoke(pos, yaw) {
+  smoke(pos, yaw, color = 0xe8e8e2) {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     for (let i = 0; i < 7; i++) {
-      const e = this.puff(0xe8e8e2, 0.42, 1.1 + Math.random() * 0.7, driftSmoke);
+      const e = this.puff(color, 0.42, 1.1 + Math.random() * 0.7, driftSmoke);
       e.obj.position.copy(pos);
       e.obj.scale.setScalar(0.5);
       const sp = 0.6 + Math.random() * 2.2;
