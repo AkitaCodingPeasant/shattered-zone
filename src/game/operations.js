@@ -144,6 +144,7 @@ export class OperationTracker {
     this.msg(`特殊行動開始：${op.name}`);
     playTone(330, 0.12, 0.1, 'triangle');
     playTone(495, 0.25, 0.1, 'triangle');
+    raid.cutscenes.emit('operation', { op: op.id, at: 'start' }, { npc: s.npc });
     this.advance();
   }
 
@@ -155,6 +156,7 @@ export class OperationTracker {
     const undo = STAGES[d.type].enter?.(raid, c);
     if (undo) run.undos.push(undo);
     if (d.say) this.msg(d.say);
+    raid.cutscenes.emit('operation', { op: run.s.op.id, at: run.i }, { npc: run.s.npc, boss: c.unit });
   }
 
   /** 恢復規則並記下結果；已經發生的事都保留 */
@@ -165,6 +167,7 @@ export class OperationTracker {
     this.results.push({ name: op.name, ok });
     this.msg(ok ? `特殊行動完成：${op.name}` : `特殊行動失敗：${op.name}${why ? `（${why}）` : ''}`, ok ? '#ffd27a' : '#ff8a6a');
     if (ok) raid.quests?.onOperation(op.id);
+    raid.cutscenes.emit('operation', { op: op.id, at: ok ? 'success' : 'fail' }, { npc: run.s.npc });
   }
 
   update(dt) {

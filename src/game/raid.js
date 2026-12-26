@@ -47,6 +47,7 @@ import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { OperationTracker } from './operations.js';
 import { Dialogue } from './dialogue.js';
+import { Cutscenes } from './cutscene.js';
 import { placeSpots } from '../data/footprints.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
@@ -145,7 +146,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testOperations = false }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [] }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -360,8 +361,9 @@ export class Raid {
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
     this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash, questOwned) : null;
 
+    this.cutscenes = new Cutscenes(this, { test: testContent, seen: seenScenes });
     // 特殊行動（data/operations.js）：Boss 模擬沒有
-    this.operations = bossTest ? null : new OperationTracker(this, { test: testOperations, owned: questOwned });
+    this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: questOwned });
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
@@ -369,6 +371,7 @@ export class Raid {
       : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
     ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');
+    this.cutscenes.emit('start');
   }
 
   // =========================================================
@@ -578,6 +581,7 @@ export class Raid {
   // =========================================================
   update(dt) {
     if (this.ended) return;
+    if (this.cutscenes.active) { this.cutscenes.update(dt); return; } // 演出期間整個戰局暫停
     const input = this.input;
     this.elapsed += dt;
     this.summons.update();
@@ -613,6 +617,7 @@ export class Raid {
     this.updateInteraction(dt, input);
     this.quests?.update(dt, input);
     this.operations?.update(dt);
+    this.cutscenes.checkAreas();
     this.updateExtraction(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
@@ -736,6 +741,11 @@ export class Raid {
     const sx = (Math.random() - 0.5) * this.shake, sz = (Math.random() - 0.5) * this.shake;
     const fy = this.camFocus.y;
     this.view.place(this.camera, this.camFocus.x + sx, fy, this.camFocus.z + sz);
+    this.placeSun(p);
+  }
+
+  /** 太陽與陰影範圍跟著 p，對齊整數像素 */
+  placeSun(p) {
     const snap = (axis) => {
       const d = p.dot(axis);
       return (Math.round(d / SHADOW_TEXEL) * SHADOW_TEXEL - d);
@@ -1890,6 +1900,7 @@ export class Raid {
 
   killPlayer(outcome) {
     if (this.deathT != null) return;
+    this.cutscenes.abort();
     const p = this.player;
     p.alive = false;
     p.heal = null;
@@ -1951,6 +1962,7 @@ export class Raid {
       unit.reactToShot(this.player.pos);
     }
     this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
+    this.cutscenes.emit('boss', { boss: id }, { boss: units[0] });
     return units;
   }
 
@@ -2014,7 +2026,8 @@ export class Raid {
       this.extractT += dt;
       if (this.extractT >= EXTRACT_TIME) {
         playTone(990, 0.3, 0.1, 'sine');
-        this.finish('extracted', zone);
+        const leave = () => this.finish('extracted', zone);
+        if (!this.cutscenes.emit('extract', { exit: zone.name }, {}, leave)) leave();
       }
     } else {
       this.extractT = 0;
@@ -2461,6 +2474,7 @@ export class Raid {
       bossName: this.boss?.name,
       quests: this.quests?.result(outcome) ?? null,
       operations: this.operations?.results ?? [],
+      scenes: this.cutscenes.watched,
     });
   }
 
@@ -2521,13 +2535,15 @@ export class Raid {
   }
 
   render() {
-    this.riverTime.value = this.elapsed;
+    const scene = this.cutscenes.active;
+    this.riverTime.value = this.elapsed + this.cutscenes.clock;
+    if (scene) this.sun.shadow.needsUpdate = true;
     const delay = this.elapsed - this.nextShadowUpdate;
     if (delay >= 0) {
       this.sun.shadow.needsUpdate = true;
       this.nextShadowUpdate += (Math.floor(delay / SHADOW_INTERVAL) + 1) * SHADOW_INTERVAL;
     }
-    const outline = this.player.alive && this.enemies.some((e) => !e.dead && e.mesh.visible);
+    const outline = !scene && this.player.alive && this.enemies.some((e) => !e.dead && e.mesh.visible);
     this.vision.render(this.scene, this.camera, outline);
   }
 
@@ -2538,6 +2554,7 @@ export class Raid {
   }
 
   dispose() {
+    this.cutscenes.abort();
     this.ui.unbind();
     this.player.runes.dispose();
     this.ground.dispose();

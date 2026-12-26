@@ -19,6 +19,7 @@ export class CameraRig {
   constructor() {
     this.yaw = this.targetYaw = 0;
     this.pitch = this.targetPitch = TILT;
+    this.zoom = 1;    // 鏡頭距離的倍率（演出用，見 cutscene.js）
     this.time = 0;
     this.tap = null;  // 上一次按下：{ code, at, yaw 當時的目標角度 }
     this.hold = null; // 正按著的旋轉鍵：{ code, dir, t }
@@ -66,8 +67,8 @@ export class CameraRig {
 
   /** 把鏡頭擺到看著 (x, y, z) 的位置。正上方時 lookAt 沒有固定的朝向，所以直接設角度 */
   place(camera, x, y, z) {
-    const flat = Math.cos(this.pitch) * DISTANCE;
-    camera.position.set(x + Math.sin(this.yaw) * flat, y + Math.sin(this.pitch) * DISTANCE, z + Math.cos(this.yaw) * flat);
+    const distance = DISTANCE * this.zoom, flat = Math.cos(this.pitch) * distance;
+    camera.position.set(x + Math.sin(this.yaw) * flat, y + Math.sin(this.pitch) * distance, z + Math.cos(this.yaw) * flat);
     this.face(camera);
   }
 

@@ -6,6 +6,7 @@ import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
+import { Cinema } from './cinema.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { drawMapBase } from './mapDraw.js';
 import { packGrid, boxGrid } from '../core/grid.js';
@@ -65,6 +66,7 @@ export class RaidUI {
     this.invDirty = false;
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
+    this.cinema = new Cinema();
     this.fw = new FloatWins(this.el.invWins, { onUserClose: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
     // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）

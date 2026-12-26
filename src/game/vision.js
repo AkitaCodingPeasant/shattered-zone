@@ -574,6 +574,9 @@ ${PLATFORM_SIGHT}
     }
   }
 
+  /** 演出時取消視野外的暗色 */
+  setLit(on) { this.quadMat.uniforms.darkness.value = on ? 0 : DARKNESS; }
+
   resize() {
     const pr = this.renderer.getPixelRatio();
     const w = Math.max(1, Math.floor(innerWidth * pr)), h = Math.max(1, Math.floor(innerHeight * pr));

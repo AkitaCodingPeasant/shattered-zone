@@ -140,6 +140,7 @@ export function defaultSave() {
     quests: {},  // 任務進度（game/quests.js）
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
+    seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
   };
   // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
   stashAll(save, START_STASH.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id)))));
@@ -244,6 +245,7 @@ export function loadSave() {
       }
       s.quests ||= {};
       s.mail ||= [];
+      s.seenScenes ||= [];
       return s;
     }
   } catch { /* 存檔損壞時重來 */ }

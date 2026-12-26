@@ -41,7 +41,7 @@ let save = loadSave();
 const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
   ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y')
-    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null }
+    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene') }
   : null;
 
 function mapTestLoadout(map) {
@@ -121,8 +121,10 @@ async function deploy(bossTest = null) {
       quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
       questStash: bossTest || TEST ? null : stashGrid(save),
       questOwned: (id) => (TEST ? 0 : ownedCount(save, id)),
-      testOperations: !!TEST,
+      testContent: !!TEST,
+      seenScenes: bossTest || TEST ? [] : save.seenScenes,
     });
+    if (TEST?.scene) nextRaid.cutscenes.play(TEST.scene);
     await nextRaid.prewarm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
@@ -157,6 +159,7 @@ function onRaidEnd(res) {
     st.raids++;
     st.kills += res.kills;
     applyQuestResult(save, res.quests);
+    save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     restock(save);
     if (res.outcome === 'extracted') {
       st.extracted++;
