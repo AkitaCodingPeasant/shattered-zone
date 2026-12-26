@@ -49,9 +49,11 @@ const charging = (name, time) => {
 const blasted = { ...wide, weapon: [0.55, y(1.25), -0.1], left: [-0.55, y(1.25), -0.1], body: [0, -0.02, -0.14], torso: [-0.4, 0, 0], look: [-0.3, 0] };
 const seated = { ...wide, weapon: [0.47, y(0.36), 0.06], left: [-0.47, y(0.36), 0.06], body: [0, -0.24, -0.16], torso: [0.1, 0, 0], look: [0.16, 0], footR: [0.12, 0.05, 0.36], footL: [-0.12, 0.05, 0.36] };
 const dizzy = (s) => ({ ...seated, torso: [0.12, 0.05 * s, 0.13 * s], look: [0.18, 0.32 * s] });
+const sway = [];
+for (let t = 0.85, side = 1; t < STUN.end - 0.3; t += 0.44, side = -side) sway.push([t, dizzy(side)]);
 const stun = {
   name: '被打斷、暈眩',
-  frames: [[0, overhead], [0.08, blasted, 'linear'], [STUN.sit, { ...seated, body: [0, -0.28, -0.18] }, 'in'], [STUN.sit + 0.12, seated], ...[1, -1, 1, -1].map((s, i) => [0.85 + i * 0.44, dizzy(s)]), [STUN.end - 0.25, { ...guard, ...wide, weapon: [0.42, y(0.6), 0.1], left: [-0.38, y(0.6), 0.2], body: [0, -0.16, 0], torso: [0.3, 0, 0] }], [STUN.end, guard]],
+  frames: [[0, overhead], [0.08, blasted, 'linear'], [STUN.sit, { ...seated, body: [0, -0.28, -0.18] }, 'in'], [STUN.sit + 0.12, seated], ...sway, [STUN.end - 0.25, { ...guard, ...wide, weapon: [0.42, y(0.6), 0.1], left: [-0.38, y(0.6), 0.2], body: [0, -0.16, 0], torso: [0.3, 0, 0] }], [STUN.end, guard]],
 };
 
 export const FOUNDER_CLIPS = {

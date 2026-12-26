@@ -29,4 +29,4 @@ export const FOUNDER_CHARGE = { hide: 1, range: 28, arm: 0.3, time: 1.2, flight:
 
 export const FOUNDER_BLAST = { radius: 6, dmgCenter: 60, dmgEdge: 60, pen: 4, knock: 5, stagger: 0.4 };
 
-export const FOUNDER_STUN = { time: 2.5 };
+export const FOUNDER_STUN = { time: 1.875 };
