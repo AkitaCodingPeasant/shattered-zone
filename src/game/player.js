@@ -6,6 +6,7 @@ import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
 import { muzzleOf } from './models.js';
+import { PLAYER_HAIR } from './chibiHair.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
@@ -76,7 +77,7 @@ export class Player {
 
     this.recoilAnim = 0;     // 開火後座動畫 0～1
     this.castT = null;       // 施放符文的動畫進度 0～1
-    this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hair: 1 });
+    this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hairStyle: PLAYER_HAIR.style, hair: PLAYER_HAIR.color });
     this.refreshModel();
     setChibiArmor(this.mesh, this.armor);
     setChibiPack(this.mesh, this.backpack?.id);

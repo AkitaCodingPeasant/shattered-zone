@@ -10,7 +10,7 @@ import { VISIBLE_MODS } from '../game/weaponModArt.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
 import { mergeChibi, unmergeChibi } from '../game/chibiMerge.js';
-import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
+import { HAIR_COLORS, HAIR_STYLES, PLAYER_HAIR } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
@@ -161,7 +161,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
   } else {
     mesh = makeChibi({
       tunic: f.color, faction, skin: faction === 'player' ? 0 : seed % 4,
-      hair: faction === 'player' ? 1 : (seed * 7) % HAIR_COLORS.length, hairStyle,
+      hair: faction === 'player' ? PLAYER_HAIR.color : (seed * 7) % HAIR_COLORS.length, hairStyle,
     });
     setChibiArmor(mesh, armorItems(armor));
     setChibiWeapon(mesh, withMod(weaponId));
@@ -304,13 +304,20 @@ function buildLayout() {
       lineup.forEach((id, index) => addBoss(id, index * BOSS_SPACING, 0, 2.05));
     }
   } else if (ui.mode === 'hair') {
-    const styles = Object.entries(HAIR_STYLES);
-    cols = styles.length; rows = 1;
-    styles.forEach(([hairStyle, name], index) => {
-      const x = index * DX;
-      place(makeActor({ faction: 'player', armor: [null, null], weaponId: null, hairStyle }), x, 0);
-      layoutGroup.add(label(name, x, 1.12, 0.26));
+    // 每種髮型一欄：正面、側面、背面、低頭（頭頂朝鏡頭）
+    const styles = Object.entries(HAIR_STYLES), HX = 1.25, HZ = 2.05;
+    const views = [['正面', 0], ['側面', Math.PI * 0.42], ['背面', Math.PI], ['俯視', 0, 0.75]];
+    cols = 1 + (styles.length - 1) * HX / DX; rows = 1 + (views.length - 1) * HZ / DZ;
+    styles.forEach(([hairStyle, name], c) => {
+      views.forEach(([, yaw, bow], r) => {
+        const a = makeActor({ faction: 'player', armor: [null, null], weaponId: null, hairStyle });
+        a.yawOffset = yaw;
+        a.bow = bow;
+        place(a, c * HX, r * HZ);
+      });
+      layoutGroup.add(label(name, c * HX, (views.length - 1) * HZ + 0.95, 0.2, hairStyle === PLAYER_HAIR.style ? '#ffd27a' : undefined));
     });
+    views.forEach(([name], r) => layoutGroup.add(label(name, -0.95, r * HZ, 0.22)));
   } else if (ui.mode === 'merge') {
     // 同一個角色上下各一：上排是零件，下排合併成骨架網格（game/chibiMerge.js，戰局的一般敵人與傭兵使用）
     cols = SETS.length; rows = 2;
@@ -540,7 +547,8 @@ function syncMeleeControls() {
 }
 function showLayout() {
   buildLayout();
-  if (ui.mode !== 'boss') camGame();
+  if (ui.mode === 'hair') camNear(center, Math.max(13.5, 17.5 / camera.aspect));
+  else if (ui.mode !== 'boss') camGame();
   else if (ui.bossLineup === 'comparison') {
     const halfWidth = (actors.length - 1) * BOSS_SPACING / 2 + 1.3;
     const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -664,6 +672,7 @@ function frame(now) {
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);
       if (roll) { u.inner.rotation.set(roll, 0, 0); u.inner.position.y = 0.8; }
+      if (a.bow) u.head.rotation.x += a.bow;
       a.attackShapes.forEach((shape, index) => {
         shape.visible = index === attack?.index && attack.opacity > 0;
         if (shape.visible) shape.material.opacity = attack.opacity;

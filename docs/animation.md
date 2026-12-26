@@ -30,6 +30,7 @@
 - 頭盔（`headGear`）、帽子與面罩掛在 `head` 底下，會跟著頭轉。造型函式仍用 `inner` 座標。
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
 - 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
+- 「髮型比較」把 `chibiHair.js` 的每種髮型排成一欄，由後往前是正面、側面、背面、俯視，可用「髮色」換色，玩家目前的髮型標成黃字。玩家的髮型與髮色由 `chibiHair.js` 的 `PLAYER_HAIR` 決定。新增或修改髮型時，也要看戴兜帽、帽子的陣營與 Boss 有沒有穿模。
 - 「合併樣本」上下比對同一個角色：上排是目前的多零件模型，下排由 `src/game/chibiMerge.js` 合成骨架網格，用來減少繪製次數。髮型與髮色選單對下排無效。
 - 戰局的一般敵人與傭兵（`mergesModel` 為 `true`）看得到時會合併，由 `raid.mergeVisible()` 一幀處理一個。玩家與 Boss 維持零件。`setChibiArmor()`、`setChibiWeapon()`、`setChibiPack()`、`setChibiHair()` 會先呼叫 `unmergeChibi()` 拆回零件，之後再重新合併。直接增減或隱藏身上零件的新程式，也要先呼叫它。新增會動的零件時，加進 `mergeChibi()` 的 `bones`；會單獨出現的加進 `separate`。
 - 浪人利西昂的灰色大衣、交領短衣、淡藍圍巾、左肩漆甲與背掛刀鞘在 `src/game/roninModel.js`。大衣的輪廓共用 `seams`，滾邊與補片都從它計算，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
