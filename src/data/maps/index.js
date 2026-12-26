@@ -5,6 +5,7 @@
  *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、Boss 點、道具
  * outside：地圖長方形外面畫什麼（'none' 什麼都不畫、'sea' 一整片海）
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
+ * difficulty：敵人強度等級（data/difficulty.js），省略時用預設強度
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
  * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營
  * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
@@ -14,9 +15,9 @@
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
-  { id: 'ferry', name: '柳渡村', desc: '河邊的小村，適合初次出戰：北邊林徑隱蔽、中間村莊物資多、南邊河岸開闊，三條路都通往東邊渡口', raidTime: 720, enemyCount: 20, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }] },
+  { id: 'ferry', name: '柳渡村', desc: '河邊的小村，適合初次出戰：北邊林徑隱蔽、中間村莊物資多、南邊河岸開闊，三條路都通往東邊渡口', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }] },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
-  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, mercenaries: [10, 15], outside: 'sea',
+  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, difficulty: 2, mercenaries: [10, 15], outside: 'sea',
     crateFinds: [
       { id: 'key_castle', chance: 0.02, areas: [[226, 46, 64, 56], [290, 30, 67, 71]] },                         // 上城、城堡
       { id: 'key_smuggler', chance: 0.02, areas: [[134, 219, 70, 8], [254, 200, 108, 50]] },                     // 碼頭沿岸、倉庫與造船廠

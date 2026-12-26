@@ -1,0 +1,24 @@
+/**
+ * 地圖的敵人強度：maps/index.js 的 difficulty 指到這裡的等級，省略時用 DEFAULT_DIFFICULTY。
+ * 強度不改血量與傷害，同一種敵人在每張地圖一樣耐打。
+ *   types            一般敵人的兵種權重 [[兵種 id, 權重]]（守衛點固定是隊長，不受影響）
+ *   maxWeaponRarity  一般敵人拿的武器最高稀有度（省略＝不限）
+ *   ap               帶穿甲彈的機率倍率
+ *   reaction         反應時間倍率（越大越慢）
+ *   mercenaries      傭兵的裝備權重 { light 輕裝, regular 一般, full 全裝 }；三種都抽得到，只改比例
+ */
+export const DEFAULT_DIFFICULTY = {
+  types: [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]],
+  ap: 1,
+  reaction: 1,
+  mercenaries: { light: 25, regular: 50, full: 25 },
+};
+
+const LEVELS = {
+  // 新手圖（柳渡村）：強盜為主、武器普通、反應慢
+  1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2 },
+  // 海崖港城：一般敵人照預設，傭兵較常全裝
+  2: { mercenaries: { light: 15, regular: 50, full: 35 } },
+};
+
+export const difficultyOf = (level) => ({ ...DEFAULT_DIFFICULTY, ...LEVELS[level] });

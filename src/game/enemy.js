@@ -3,6 +3,7 @@ import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_MOD_GRADES } from '../data/mods.js';
+import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
 import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
@@ -88,6 +89,16 @@ export const ENEMY_TYPES = {
  */
 const _flee = new THREE.Vector3();
 
+/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js） */
+export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction } = DEFAULT_DIFFICULTY) {
+  const t = ENEMY_TYPES[typeId];
+  return {
+    ...t, ...STANDARD_ENEMY_MOVEMENT,
+    weapons: t.weapons.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
+    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction,
+  };
+}
+
 /** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放）；grades 是 ENEMY_MOD_GRADES 的 key */
 function rollWeapon(id, range, grades = 'soldier') {
   const item = makeItem(id);
@@ -131,7 +142,7 @@ function rollArmor(typeId, faction) {
 }
 
 export class Enemy {
-  constructor(raid, typeId, pos, faction = 'raider', profile = { ...ENEMY_TYPES[typeId], ...STANDARD_ENEMY_MOVEMENT }) {
+  constructor(raid, typeId, pos, faction = 'raider', profile = enemyProfile(typeId)) {
     this.raid = raid;
     this.typeId = typeId;
     this.t = profile;

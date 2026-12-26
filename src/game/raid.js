@@ -7,6 +7,7 @@ import { rollBossSite, simulationStart } from '../data/bossSites.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
+import { difficultyOf } from '../data/difficulty.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { RONIN_PARRY } from '../data/ronin.js';
@@ -19,7 +20,7 @@ import { World } from './world.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
-import { ENEMY_TYPES } from './enemy.js';
+import { ENEMY_TYPES, enemyProfile } from './enemy.js';
 import { Grunt } from './grunt.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
@@ -81,7 +82,6 @@ const SUN_AXIS_Y = SUN_OFFSET.clone().normalize().cross(SUN_AXIS_X);
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
 // 隨機敵人的出現權重（固定點位另外指定）
-const ENEMY_WEIGHTS = [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]];
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
@@ -250,6 +250,7 @@ export class Raid {
       c.lift = spot.lift;
     }
 
+    this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
     // 敵人離出生點 40 公尺以上
@@ -267,9 +268,9 @@ export class Raid {
       const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
       const members = [];
       for (let i = 0; i < size; i++) {
-        const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(ENEMY_WEIGHTS);
+        const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(this.difficulty.types);
         const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
-        const e = new Grunt(this, type, pos, faction);
+        const e = new Grunt(this, type, pos, faction, enemyProfile(type, this.difficulty));
         members.push(e);
         this.enemies.push(e);
         scene.add(e.mesh);
@@ -314,7 +315,7 @@ export class Raid {
         }
       }
     }
-    const pickEnemyType = () => pickWeighted(ENEMY_WEIGHTS);
+    const pickEnemyType = () => pickWeighted(this.difficulty.types);
     this.mercenarySquads = bossTest
       ? spawnSimulationMercenaries(this, bossTest, pickEnemyType)
       : spawnMercenarySquads(this, map, spawn, bossSites, pickEnemyType);

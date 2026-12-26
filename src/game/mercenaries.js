@@ -45,7 +45,7 @@ function distanceToPath(from, path) {
 
 class Mercenary extends Enemy {
   constructor(raid, type, pos, squad) {
-    const gear = rollMercenaryLoadout();
+    const gear = rollMercenaryLoadout(raid.difficulty.mercenaries);
     const kind = ITEMS[gear.weapon].weapon.kind;
     const original = ENEMY_TYPES[type];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];

@@ -2,9 +2,7 @@ import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem, rarityOf } from '.
 import { armorIndex } from './armor.js';
 import { pick } from '../core/util.js';
 
-// 傭兵出戰裝備。比例依序為輕裝 25%、一般 50%、全裝 25%。
-const LIGHT_LIMIT = 0.25;
-const FULL_LIMIT = 0.75;
+// 傭兵出戰裝備。輕裝、一般、全裝的比例依地圖強度（difficulty.js 的 mercenaries）。
 export const MERCENARY_REACTION = 0.6;
 export const MERCENARY_FIRST_AIM = 0.5;
 export const MERCENARY_EVASION_CHANCE = 0.7;
@@ -26,9 +24,10 @@ const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && armorIn
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
 const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 
-export function rollMercenaryLoadout() {
-  const roll = Math.random();
-  const tier = roll < LIGHT_LIMIT ? 'light' : roll < FULL_LIMIT ? 'regular' : 'full';
+/** weights：{ light, regular, full } 的權重 */
+export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
+  const roll = Math.random() * (lightW + regular + fullW);
+  const tier = roll < lightW ? 'light' : roll < lightW + regular ? 'regular' : 'full';
   const light = tier === 'light';
   const full = tier === 'full';
   const weapon = pickWeapon(light ? sidearms : weapons);
