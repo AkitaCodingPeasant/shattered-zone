@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { TERRAIN } from '../data/terrain.js';
+import { terrainNoise } from '../data/wallGeometry.js';
 
 /**
  * 地面材質：每種地面一張可無縫重複的細節貼圖（全部放在同一個貼圖陣列，換地面不必換材質），
@@ -79,15 +80,16 @@ function cracks(c, random, count, length, alpha, width = 1.6) {
   }
 }
 /** 草葉：一撮三到五根往上散開 */
+function tuft(c, random, color, x, y, size) {
+  const blades = [];
+  for (let k = 0, m = 3 + (random() * 3 | 0); k < m; k++) blades.push([(random() - 0.5) * size * 1.3, -size * (0.5 + random() * 0.6), random() * 0.2]);
+  wrap(c, x, y, size * 1.5, () => {
+    c.lineWidth = 2.2; c.lineCap = 'round';
+    for (const [u, v, k] of blades) { c.strokeStyle = rgba(tone(color, k)); c.beginPath(); c.moveTo(u * 0.25, 0); c.quadraticCurveTo(u * 0.4, v * 0.6, u, v); c.stroke(); }
+  });
+}
 function tufts(c, random, color, count, size) {
-  for (let n = 0; n < count; n++) {
-    const x = random() * PX, y = random() * PX, blades = [];
-    for (let k = 0, m = 3 + (random() * 3 | 0); k < m; k++) blades.push([(random() - 0.5) * size * 1.3, -size * (0.5 + random() * 0.6), random() * 0.2]);
-    wrap(c, x, y, size * 1.5, () => {
-      c.lineWidth = 2.2; c.lineCap = 'round';
-      for (const [u, v, k] of blades) { c.strokeStyle = rgba(tone(color, k)); c.beginPath(); c.moveTo(u * 0.25, 0); c.quadraticCurveTo(u * 0.4, v * 0.6, u, v); c.stroke(); }
-    });
-  }
+  for (let n = 0; n < count; n++) tuft(c, random, color, random() * PX, random() * PX, size);
 }
 /** 一塊石板或磚：缺角、受光邊、背光邊、表面淡斑（不要深色斑點，看起來像髒污） */
 export function stone(c, random, x, y, w, h, color, { gap = 2, chip = 5, bevel = 0.2, vary = 0.2 } = {}) {
@@ -137,9 +139,37 @@ export function planks(c, random, color, width, gap) {
 // ---------- 各種地面 ----------
 export const fillAll = (c, color) => { c.fillStyle = rgba(color); c.fillRect(0, 0, PX, PX); };
 const COLOR = Object.fromEntries(Object.entries({
-  earth: '#5c5142', street: '#7d7b78', plaza: '#877e6e', garden: '#4d5b40', timber: '#87694d', armory: '#606c77',
+  earth: '#5c5142', street: '#7d7b78', plaza: '#877e6e', garden: '#59693f', timber: '#87694d', armory: '#606c77',
   dock: '#7a624e', brick: '#7a645b', ruin: '#6a6c5a', rock: '#736b62', sand: '#b5a27c',
 }).map(([k, v]) => [k, hexRgb(v)]));
+
+/**
+ * 草地：邊緣清楚的大色塊，加上幾叢聚在一起的小草。
+ * 色塊都不碰到貼圖邊緣，邊緣一律是底色，所以三張可以任意相鄰，大片草地才看不出重複。
+ */
+function grass(c, variant) {
+  const base = COLOR.garden, light = rgba(tone(base, 0.055)), dark = rgba(tone(base, -0.06));
+  fillAll(c, base);
+  // 一片＝幾個同色多邊形疊在一起，輪廓才不會每片都像
+  const patch = (random, x, y, size, fill) => {
+    for (let n = 0; n < 4; n++) {
+      const r = size * (0.55 + random() * 0.45), u = x + (random() - 0.5) * size * 1.7, v = y + (random() - 0.5) * size * 1.1;
+      const seed = 1 + (random() * 1e6 | 0), points = 6 + (random() * 3 | 0), flat = 0.6 + random() * 0.3, turn = (random() - 0.5) * 0.9;
+      wrap(c, u, v, r * 1.15, () => { c.rotate(turn); blob(c, randomFrom(seed), r, r * flat, points, 0.35); c.fillStyle = fill; c.fill(); });
+    }
+  };
+  const own = randomFrom(700 + variant * 977);
+  // 中心離邊緣夠遠，整片都在貼圖裡
+  const inner = () => PX * 0.3 + own() * PX * 0.4;
+  patch(own, inner(), inner(), M * 1.1, dark);
+  patch(own, inner(), inner(), M * 1.15, light);
+  if (variant !== 2) patch(own, inner(), inner(), M * 0.8, variant === 1 ? dark : light);
+  // 小草三五撮一叢，離邊緣遠一點，不必跨張接續
+  for (let n = 0; n < 2; n++) {
+    const x = 50 + own() * (PX - 100), y = 50 + own() * (PX - 100);
+    for (let k = 0, m = 3 + (own() * 3 | 0); k < m; k++) tuft(c, own, tone(base, 0.2), x + (own() - 0.5) * 60, y + (own() - 0.5) * 40, 9 + own() * 4);
+  }
+}
 
 const PAINT = {
   earth(c, random) {
@@ -172,14 +202,10 @@ const PAINT = {
     }
     cracks(c, random, 4, 70, 0.22);
   },
-  garden(c, random) {
-    // 草地面積最大，保持素淨：柔和的深淺，加上少量低對比的草叢
-    const base = COLOR.garden;
-    fillAll(c, base);
-    mottle(c, random, tone(base, -0.22), 18, 70, 0.1);
-    mottle(c, random, tone(base, 0.2), 16, 70, 0.2);
-    tufts(c, random, tone(base, 0.13), 44, 10);
-  },
+  // 三張草地可以任意相鄰（見 grass），garden 之後要連著放
+  garden: (c) => grass(c, 1),
+  garden2: (c) => grass(c, 2),
+  garden3: (c) => grass(c, 3),
   timber: (c, random) => planks(c, random, COLOR.timber, PX / 20, 1.8),
   armory(c, random) {
     const base = COLOR.armory;
@@ -293,7 +319,13 @@ export function detailTexture(paint, seed) {
 
 /** 每格一個像素：用細節貼圖的第幾張 */
 function cellTexture(map) {
-  const layers = Uint8Array.from(map.floor, (id) => Math.max(0, LAYERS.indexOf(TERRAIN_NAME[id])));
+  const layers = Uint8Array.from(map.floor, (id, i) => {
+    const layer = Math.max(0, LAYERS.indexOf(TERRAIN_NAME[id]));
+    if (id !== TERRAIN.garden) return layer;
+    // 每 TILE 公尺換一張草地
+    const x = Math.floor((i % map.W) * CELL / TILE), y = Math.floor(Math.floor(i / map.W) * CELL / TILE);
+    return layer + Math.min(2, Math.floor(terrainNoise(x, y) * 3));
+  });
   const tex = new THREE.DataTexture(layers, map.W, map.H, THREE.RedFormat);
   tex.unpackAlignment = 1;
   tex.needsUpdate = true;
