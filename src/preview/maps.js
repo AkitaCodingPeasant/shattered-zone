@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
-import { parseTerrain, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
+import { parseTerrain, heightText, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, placeDoors, footprintCells } from '../data/footprints.js';
 import * as initialMapData from '../data/map.js';
 import { QUESTS, objNeed } from '../data/quests.js';
@@ -346,7 +346,7 @@ $('errors').addEventListener('click', (e) => {
 function partsBoard() {
   const W = 72, H = 88;
   const L = Array.from({ length: H }, () => Array(W).fill(':'));
-  const Hm = Array.from({ length: H }, () => Array(W).fill('0'));
+  const Hm = Array.from({ length: H }, () => Array(W).fill('00'));
   const rect = (g, x, y, w, h, ch) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ch; };
   const frame = (x, y, w, h, ch) => { rect(L, x, y, w, 1, ch); rect(L, x, y + h - 1, w, 1, ch); rect(L, x, y, 1, h, ch); rect(L, x + w - 1, y, 1, h, ch); };
   const labels = [], districts = [], props = [], crates = [], figs = [];
@@ -392,16 +392,16 @@ function partsBoard() {
   });
 
   // 4. 高低差與階梯
-  rect(Hm, 3, 30, 8, 6, '1');
+  rect(Hm, 3, 30, 8, 6, '01');
   Hm[36][6] = Hm[36][7] = '^';
   labels.push(['差 1 層：直梯', 7, 39]);
   labels.push(['（也可直接翻越）', 7, 40]);
-  rect(Hm, 14, 30, 8, 6, '2');
-  Hm[36][12] = '^'; Hm[35][12] = '1'; Hm[35][13] = '>';         // L 型：直梯 → 轉角平台 → 轉 90°
+  rect(Hm, 14, 30, 8, 6, '02');
+  Hm[36][12] = '^'; Hm[35][12] = '01'; Hm[35][13] = '>';         // L 型：直梯 → 轉角平台 → 轉 90°
   labels.push(['差 2 層：L 型', 12.5, 41.5]);
   Hm[36][18] = Hm[37][18] = '^';
   labels.push(['兩格直梯', 18.5, 39.5]);
-  rect(Hm, 25, 30, 10, 8, '3');
+  rect(Hm, 25, 30, 10, 8, '03');
   Hm[38][29] = Hm[39][29] = Hm[40][29] = '^';
   labels.push(['差 3 層：擋視線', 30, 42.5]);
   figs.push([16, 32], [29, 33]);
@@ -449,23 +449,23 @@ function partsBoard() {
   });
   // 平滑斜坡：中間高兩層的小丘，外圍一圈 / 自動內插
   rect(Hm, 44, 52, 16, 6, '/');
-  rect(Hm, 48, 54, 8, 2, '2');
+  rect(Hm, 48, 54, 8, 2, '02');
   labels.push(['斜坡 /（小丘）', 52, 58.4]);
   // 深淵：北岸高、南岸低，兩種橋和一座岩台
   rect(L, 1, 67, 70, 20, '%');
-  rect(Hm, 1, 67, 70, 5, '6');
-  rect(Hm, 1, 72, 70, 15, '2');
+  rect(Hm, 1, 67, 70, 5, '06');
+  rect(Hm, 1, 72, 70, 15, '02');
   for (let x = 1; x < 71; x++) for (let y = 72 + Math.round(Math.sin(x / 5)); y < 82 + Math.round(Math.sin(x / 4) + Math.sin(x / 9)); y++) L[y][x] = 'V';
-  rect(L, 24, 71, 4, 12, 'h'); rect(Hm, 24, 71, 4, 12, '6');
+  rect(L, 24, 71, 4, 12, 'h'); rect(Hm, 24, 71, 4, 12, '06');
   rect(L, 48, 75, 7, 4, '%');
-  rect(L, 50, 78, 3, 6, '='); rect(Hm, 50, 78, 3, 6, '2');
+  rect(L, 50, 78, 3, 6, '='); rect(Hm, 50, 78, 3, 6, '02');
   labels.push(['深淵 V', 12, 85.5], ['木棧橋 h', 26, 85.5], ['石橋 = 與岩台', 51.5, 85.5]);
   const extracts = [{ x: 30, y: 54 }];
   labels.push(['撤離點', 30.5, 57.6]);
   figs.push([36.5, 54.5]);
 
   const text = (g) => g.map((r) => r.join('')).join('\n');
-  return assemble(text(L), text(Hm), {
+  return assemble(text(L), heightText(Hm), {
     props, crates, districts, extracts, labels: labels.map(([t, x, z, s]) => [t, x * CELL, z * CELL, s]),
     figures: figs.map(([x, z]) => [x * CELL, z * CELL]),
   });
@@ -479,7 +479,7 @@ function cutRegion() {
   const x0 = Math.max(0, Math.min(W - 1, +$('cx').value | 0)), y0 = Math.max(0, Math.min(H - 1, +$('cy').value | 0));
   const w = Math.max(4, Math.min(W - x0, +$('cw').value | 0)), h = Math.max(4, Math.min(H - y0, +$('ch').value | 0));
   $('tl').value = L.slice(y0, y0 + h).map((r) => r.slice(x0, x0 + w)).join('\n');
-  $('th').value = Hm.slice(y0, y0 + h).map((r) => r.slice(x0, x0 + w)).join('\n');
+  $('th').value = Hm.slice(y0, y0 + h).map((r) => r.slice(x0 * 2, (x0 + w) * 2)).join('\n');
   snippetOrigin = { x0, y0, w, h };
 }
 let snippetOrigin = null; // 片段是從全圖哪裡截來的（用來搬物件）
@@ -490,7 +490,7 @@ function snippetMap() {
   const W = Math.max(...L.map((r) => r.length));
   const pad = (r, ch) => r.padEnd(W, ch);
   const layout = L.map((r) => pad(r, '.')).join('\n');
-  const height = L.map((_, y) => pad(Hm[y] || '', '0')).join('\n');
+  const height = L.map((_, y) => (Hm[y] || '').padEnd(W * 2, '0')).join('\n');
   const H = L.length;
   // 截取的範圍內的物件一起搬過來（片段大小被改過就不搬）
   const o = snippetOrigin && snippetOrigin.w === W && snippetOrigin.h === H ? snippetOrigin : null;

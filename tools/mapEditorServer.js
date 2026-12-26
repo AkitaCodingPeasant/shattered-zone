@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'fs';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
-import { heightChar, readHeightSetting } from '../src/data/terrain.js';
+import { levelCell, readHeightSetting, heightRows, heightText } from '../src/data/terrain.js';
 import { serializeSurfaces, validateSurfaces } from '../src/data/surfaces.js';
 
 const ID_RE = /^[a-z0-9_-]+$/;
@@ -37,12 +37,12 @@ export function mapEditorServer(projectRoot) {
   };
   const rows = (t) => t.replace(/\r/g, '').split('\n').filter(Boolean);
   const checkGrids = (layout, height) => {
-    const L = rows(layout), H = rows(height);
+    const L = rows(layout), H = heightRows(height, L[0]?.length);
     // 兩張圖同樣大小、每列等長，避免寫壞檔案
     if (!L.length || L.length !== H.length || L.some((r, i) => r.length !== L[0].length || H[i].length !== r.length)) {
       throw new Error('配置圖與高度圖大小不一致');
     }
-    return [L.join('\n') + '\n', H.join('\n') + '\n'];
+    return [L.join('\n') + '\n', heightText(H)];
   };
 
   const routes = {
@@ -101,7 +101,7 @@ export function mapEditorServer(projectRoot) {
         W = Math.round(+W); H = Math.round(+H);
         if (!(W >= 8 && W <= 1000 && H >= 8 && H <= 1000)) throw new Error('大小要在 8～1000 格之間');
         if (fill.length !== 1) throw new Error('地面填滿字元要一個字');
-        const fillHeight = heightChar(readHeightSetting(level));
+        const fillHeight = levelCell(readHeightSetting(level));
         mkdirSync(dir);
         writeFileSync(resolve(dir, 'layout.txt'), `${fill.repeat(W)}\n`.repeat(H));
         writeFileSync(resolve(dir, 'height.txt'), `${fillHeight.repeat(W)}\n`.repeat(H));

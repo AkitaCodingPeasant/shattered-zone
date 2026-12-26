@@ -2,7 +2,7 @@
  * 地圖編輯器的繪製。整張地圖先畫成「每格 1 像素」的底圖（內容改變才重畫），
  * 畫面上放大貼上，再疊格線、高度交界、物件、選取框等。小地圖也用同一張底圖。
  */
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, VOID_CHARS, GAP_LEVELS, SIGHT_LEVELS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, VOID_CHARS, GAP_LEVELS, SIGHT_LEVELS, heightLevel } from '../data/terrain.js';
 import { footprintCells } from '../data/footprints.js';
 import { siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES } from '../data/items.js';
@@ -31,13 +31,24 @@ export function layoutColor(ch) {
   const f = FLOOR_CHARS[ch];
   return f ? FLOOR_COLORS[TERRAIN[f]] : '#ff00ff';
 }
+// 高度圖的亮度上限：20 層以內固定用 20，更高的地圖用目前最高層，其餘等比例分配
+const BASE_TOP = 20;
+let colorTop = BASE_TOP;
+/** 依目前內容更新亮度上限。高山與深淵的高度數字不影響遊戲，不列入 */
+function updateColorTop() {
+  colorTop = BASE_TOP;
+  for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
+    const n = heightLevel(S.Hm[y][x]);
+    if (n > colorTop && S.L[y][x] !== 'M' && S.L[y][x] !== 'V') colorTop = n;
+  }
+}
 export function heightColor(hc) {
   if (hc in STAIR_DIRS) return '#c9a86a';
   if (hc === '/') return '#8fae7a';
   if (hc && hc.startsWith('@')) return '#6a8fc9';
   const n = heightLevel(hc);
   if (n < 0) return '#ff00ff';
-  const v = Math.round(30 + n / MAX_HEIGHT_LEVEL * 198);
+  const v = Math.round(30 + Math.min(1, n / colorTop) * 198);
   return `rgb(${v},${v},${Math.round(v * 1.08)})`;
 }
 const rgbCache = new Map();
@@ -60,6 +71,7 @@ export const view = { edges: true, showGrid: true, showObjects: true, showSurfac
 export function rebuildBase() {
   const { W, H, L, Hm, mode } = S;
   if (!L) return;
+  updateColorTop();
   if (base.width !== W || base.height !== H) { base.width = W; base.height = H; }
   const img = bctx.createImageData(W, H), d = img.data;
   const A = S.analysis && S.analysis.t.W === W && S.analysis.t.H === H ? S.analysis : null;
@@ -254,7 +266,7 @@ function drawGlyphs(x0, y0, x1, y1, z) {
     const h = S.Hm[y][x];
     const stair = h in STAIR_DIRS;
     const level = heightLevel(h);
-    if (S.mode === 'height') ctx.fillStyle = level >= 0 && level < MAX_HEIGHT_LEVEL / 2 ? '#fffd' : '#000c';
+    if (S.mode === 'height') ctx.fillStyle = level >= 0 && level < colorTop / 2 ? '#fffd' : '#000c';
     else if (stair) ctx.fillStyle = '#fff';
     else if (view.digits && view.overlay && !WALL_CHARS[S.L[y][x]]) ctx.fillStyle = 'rgba(255,255,255,0.55)';
     else continue;

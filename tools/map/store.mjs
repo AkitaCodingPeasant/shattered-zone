@@ -8,6 +8,7 @@ import { resolve } from 'path';
 import { S, OBJECT_KEYS, cloneObjs, textOf, serializeObjects } from '../../src/editor/state.js';
 import { analyze } from '../../src/editor/analysis.js';
 import { serializeSurfaces } from '../../src/data/surfaces.js';
+import { heightRows, heightText } from '../../src/data/terrain.js';
 import { MAPS } from '../../src/data/maps/index.js';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../../src/data/maps');
@@ -37,10 +38,10 @@ export async function loadMap(id) {
     const p = resolve(ROOT, id, f);
     files[f] = existsSync(p) ? readFileSync(p, 'utf8') : null;
   }
-  const grid = (f) => lf(files[f]).split('\n').filter(Boolean).map((r) => r.split(''));
   S.id = id; S.info = info;
-  S.L = grid('layout.txt'); S.Hm = grid('height.txt');
+  S.L = lf(files['layout.txt']).split('\n').filter(Boolean).map((r) => r.split(''));
   S.H = S.L.length; S.W = S.L[0].length;
+  S.Hm = heightRows(files['height.txt'], S.W);
   if (S.Hm.length !== S.H || S.L.some((r, y) => r.length !== S.W || S.Hm[y].length !== S.W)) throw new Error(`${id} 的配置圖與高度圖大小不一致`);
   S.O = await readObjects(files['objects.js'] || '');
   const m = files['surfaces.js'] ? await importText(files['surfaces.js']) : {};
@@ -55,7 +56,7 @@ const blockOf = (key) => new RegExp(`export const ${key} = \\[[\\s\\S]*?\\];`);
 export async function saveMap() {
   const out = {};
   if (!same(before.L, S.L)) out['layout.txt'] = textOf(S.L);
-  if (!same(before.Hm, S.Hm)) out['height.txt'] = textOf(S.Hm);
+  if (!same(before.Hm, S.Hm)) out['height.txt'] = heightText(S.Hm);
   if (!same(before.O, S.O)) {
     let text = lf(files['objects.js'] || '');
     const full = serializeObjects(S.O, '//', S.info.name);

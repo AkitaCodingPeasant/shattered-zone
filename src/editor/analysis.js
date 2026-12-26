@@ -6,7 +6,7 @@
  *   警告：從出生點走不到的撤離點、箱子、敵人點、Boss 點
  *   分區：每格屬於最近的分區中心（跟遊戲決定掩體材質的方式一樣），統計各區的箱子、敵人點
  */
-import { parseTerrain, surfaceLevel, updatePassability } from '../data/terrain.js';
+import { parseTerrain, heightText, surfaceLevel, updatePassability } from '../data/terrain.js';
 import { placeObjects, placeDoors, placeSpots } from '../data/footprints.js';
 import { lockError } from '../data/keys.js';
 import { spotError, spotName } from '../data/groundLoot.js';
@@ -76,7 +76,7 @@ function surfaceConnections(terrain, surfaces, errors) {
 }
 
 export function analyze() {
-  const t = parseTerrain(textOf(S.L), textOf(S.Hm));
+  const t = parseTerrain(textOf(S.L), heightText(S.Hm));
   const O = S.O;
   const objErrStart = t.errors.length;
   const placed = placeObjects(t, O.PROPS, O.CRATES);

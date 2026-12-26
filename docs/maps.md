@@ -8,7 +8,10 @@
 
 四個編輯層（1～4 或 Tab 切換），Ctrl+Z／Ctrl+Y 復原重做，Ctrl+S 存回 `src/data/maps/<地圖>/`（配置圖、高度圖、物件與樓板資料）：
 - **配置圖／高度圖**：筆刷、直線、矩形、空心框（房子外牆）、填滿、選取、吸管（右鍵），筆刷大小 1～25（`[` `]`）
-  - 高度圖支援 0～20 層，每層 0.75 公尺。操作筆刷有加高／降低一層、整平、彎曲交界（把直線的高低交界扭彎）、墊成平台（高差兩層以上墊成一階一階）
+  - 高度圖支援 0～99 層，每層 0.75 公尺。層數用側欄的數字欄或滑桿選，下方只列這張地圖用到的層數。`−`／`+` 讓筆刷降／升一層，`Alt`＋`−`／`+` 讓選取範圍的地面整片降／升一層
+  - 高度圖越高越亮。最高層在 20 以內時固定以 20 層為最亮，超過時以目前最高層為最亮，其餘等比例分配（高山與深淵的數字不列入）
+  - 同一畫面裡的落差不要太大：南側 15 格內高出約 35 層的地形會讓鏡頭跑進山裡，比玩家低約 70 層的地面會完全被霧蓋住
+  - 操作筆刷有加高／降低一層、整平、彎曲交界（把直線的高低交界扭彎）、墊成平台（高差兩層以上墊成一階一階）
   - **山區地形**：圖內用岩地和高度圖做出起伏、岩階與斷崖，可通行處留道路或斜坡。`M` 高山主要用於地圖外緣，只要畫出範圍，底座自動取最近的可走地面，高度圖填多少都不影響。山腳至少高出 2 層，往內每階升 2 層，地圖外自動延伸。
   - **深淵**：`V` 深淵和河水一樣不可走，子彈和視線可以越過。只要畫出範圍，崖頂自動接兩岸高度，往內逐階變深、變黑，深處有流動的霧，附近低處的岸上有貼地薄霧（純畫面）。高度圖填多少都不影響，畫到地圖邊緣會往外延伸。鏡頭看得清楚的是北側岩壁，所以主深淵適合東西走向，寬度至少 12 格。橋用 `h` 或 `=` 直接畫在深淵上並填橋面高度，敵人走得過去。`h` 長度達 14 格會自動改成吊橋外觀（主索、吊索與立柱），較短的維持一般欄杆。
   - 選取後 Ctrl+C／Ctrl+X／Ctrl+V 複製貼上，貼上時 R 旋轉、H／V 翻轉（階梯方向、道具轉向一起轉），可選只貼牆、高度跟著目標地面調整
@@ -98,7 +101,7 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 | `stairs` | `area`、`dir`（往上的方向 `north`／`south`／`west`／`east`）、`layout?` |
 | `raise`、`terrace` | `area`，`raise` 另給 `by`（可為負數） |
 | `replace` | `area`、`find`、`with`、`layer?`（`layout` 或 `height`） |
-| `paint` | `at`、`layout?`、`height?`，內容是字串陣列，空白代表不改 |
+| `paint` | `at`、`layout?`、`height?`，內容是字串陣列，空白代表不改。`height` 每格兩個字元，寫法同 `height.txt`，個位數可用空白補位 |
 | `copy`、`move` | `from`、`to: [x,y]`、`rotate?`（順時針 90 的倍數）、`flip?`（`h`／`v`）、`relative?`（高度跟著目標地面）。`copy` 帶道具、箱子和敵人點，`objects: false` 可不帶。`move` 另給原地補上的 `fill`、`fillHeight`，並帶走所有物件、樓板和細部範圍 |
 | `add`、`remove` | `add` 給 `type`、`at` 和 `kind`／`name`／`turn`／`guard`／`cover`／`chance`／`simulationOnly`（`boss` 的 `kind` 是 Boss 代號）。`remove` 給 `area`、`type?`。`type` 是 `prop`、`crate`、`enemy`、`boss`、`spawn`、`extract`、`district`、`door`、`spot`。`add` 箱子可給 `keys`（鑰匙 id 陣列）上鎖；`door` 給 `name`、`keys`、`size: [寬,深]`、`style?`、`boss?: { id, cell }`；`spot`（物品擺放點）給 `loot`、`chance`、`qty?`，不會跟著 `copy` 複製 |
 | `platform`、`removePlatform` | `id`、`rects`、`level`、`thickness?`、`material?`、`style?`、`edges?` |
@@ -133,7 +136,7 @@ node tools/map.mjs edit    oldtown ops.json --png d.png  # 預覽差異與前後
 ## 開發入口
 
 - 地圖清單在 `src/data/maps/index.js`，定義名稱、戰局時間、敵人與傭兵數量、地圖外側樣式與是否只供試玩。`factions` 可自訂這張地圖的陣營比例，`garrisons` 指定某個範圍只出現某個陣營。改地圖尺寸或搬動地點後，`garrisons` 的範圍要手動更新。
-- `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 以 `0`～`9`、`A`～`K` 表示 0～20 層。`^`、`v`、`<`、`>` 是分別往北、南、西、東上升的直梯，`/` 是自動內插的斜坡。`objects.js` 記錄區域、出生點、撤離點、物件與箱子。區域可用選填的 `parts: [{ name, rect: [x, y, 寬, 深] }]` 標出房間等細部範圍，只供編輯與查詢，遊戲不讀取。編輯器改地圖尺寸時範圍會跟著移動，拖曳地名不影響範圍。樓板與樓層連接在 `surfaces.js`。
+- `src/data/maps/<id>/layout.txt` 每個字元代表一格。`height.txt` 每格兩個字元，以 `00`～`99` 表示層數。`^^`、`vv`、`<<`、`>>` 是分別往北、南、西、東上升的直梯，`//` 是自動內插的斜坡。程式讀寫高度圖用 `terrain.js` 的 `heightRows()`、`heightText()`，也讀得懂一格一字元的舊格式。`objects.js` 記錄區域、出生點、撤離點、物件與箱子。區域可用選填的 `parts: [{ name, rect: [x, y, 寬, 深] }]` 標出房間等細部範圍，只供編輯與查詢，遊戲不讀取。編輯器改地圖尺寸時範圍會跟著移動，拖曳地名不影響範圍。樓板與樓層連接在 `surfaces.js`。
 - 直接擺在地上或桌上的物品是 `ITEM_SPOTS`，欄位與隨機表在 `src/data/groundLoot.js`。放在長桌的格子上會自動擺在桌面，其他擋路的格子不能放。編輯器的物件模式選「物品擺放點」，可以改內容與機率。
 - 上鎖的箱子是 `CRATES` 第四項 `{ keys }`，門在 `DOORS`，欄位說明在 `src/data/keys.js` 檔頭。編輯器的物件模式可以放門、勾選鑰匙。`EXTRACTS` 也可以填 `keys`，代表撤離點在上鎖的門後面：固定開放、不佔抽選名額，傭兵不會選，門打開前畫面會標出需要的鑰匙。門要放在牆的缺口上，每個缺口都要有門。跳躍符文不受高低差限制，8 公尺內能越過岩石，所以上鎖的地方外圈要用牆、樹或 `M` 高山圍住，只靠高低差擋不住。檢查可達範圍時當成門開著。開門由 `world.openDoor()` 改格子，並用 `vision.invalidate()` 重算視野；模型在 `src/game/doors.js`。
 - `src/data/terrain.js` 解析地圖字元、高度和通行規則。`footprints.js` 管理道具或箱子佔地，`map.js` 組裝資料給遊戲與預覽使用。`src/editor/` 和 `tools/mapEditorServer.js` 負責編輯與存檔。水面材質在 `src/game/waterArt.js`，顏色集中在 `COLORS`。

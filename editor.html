@@ -33,7 +33,10 @@
     label input:not([type]), label select { flex: 1; min-width: 0; }
     .help { color: #8b939c; font-size: 12px; line-height: 1.6; }
     .section[hidden] { display: none; }
-    #palette[hidden], #palette-title[hidden], #surface-form[hidden], #surface-part-row[hidden] { display: none; }
+    #palette[hidden], #palette-title[hidden], #height-level[hidden], #surface-form[hidden], #surface-part-row[hidden] { display: none; }
+    #height-level { margin-bottom: 6px; }
+    #level { width: 56px; }
+    #level-range { flex: 1; min-width: 0; }
     .surface-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
     .surface-fields label { justify-content: space-between; }
     .surface-fields input { width: 60px; min-width: 0; }
@@ -91,6 +94,10 @@
     </div>
 
     <h3 id="palette-title">筆刷</h3>
+    <label id="height-level" hidden>高度
+      <input id="level" type="number" min="0" step="1" title="快捷鍵：− 降一層、+ 升一層">
+      <input id="level-range" type="range" min="0" step="1">
+    </label>
     <div class="row" id="palette"></div>
 
     <div class="section" id="sec-objprops" hidden>
@@ -191,6 +198,7 @@
       中鍵或空白鍵＋拖曳：平移　滾輪：縮放　點小地圖：跳過去<br>
       Ctrl+Z / Ctrl+Y：復原／重做　Tab：切換編輯層<br>
       [ ]：筆刷大小　Home：看整張地圖<br>
+      高度圖：− / + 筆刷降／升一層，Alt＋− / + 選取範圍整片降／升一層<br>
       物件模式：點空地放物件、點物件選取（Ctrl 加選）、拖曳移動、Shift＋拖曳框選、R 旋轉、Del 刪除、方向鍵微調（Shift 一次 10 格）、Ctrl+D 複製
     </div>
   </div>

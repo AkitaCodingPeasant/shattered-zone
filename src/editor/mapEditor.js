@@ -5,7 +5,7 @@
  *   state.js       狀態與復原      tools.js     格子工具、剪貼簿、改尺寸
  *   objectsEdit.js 物件模式        render.js    繪製、小地圖      analysis.js  檢查與分區統計
  */
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, HEIGHT_CHARS, MAX_HEIGHT_LEVEL, heightLevel } from '../data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, MAX_HEIGHT_LEVEL, heightLevel, levelCell, heightRows, heightText } from '../data/terrain.js';
 import {
   S, inb, gridOf, textOf, beginEdit, commitEdit, cancelEdit, touchGrid, undo, redo, cloneObjs,
   parseObjects, serializeObjects, parseSurfaces,
@@ -13,7 +13,7 @@ import {
 import { serializeSurfaces } from '../data/surfaces.js';
 import {
   HEIGHT_OPS, brushCells, thickLine, rectCells, floodCells, applyBrush, normRect, copyRegion, transformClip,
-  floatOrigin, pasteClip, resizeMap,
+  floatOrigin, pasteClip, resizeMap, raiseCells,
 } from './tools.js';
 import { analyze } from './analysis.js';
 import { initRender, rebuildBase, draw, view, layoutColor, heightColor, FLOOR_NAMES, WALL_NAMES, STAIR_GLYPH } from './render.js';
@@ -34,8 +34,13 @@ const LAYOUT_BRUSHES = [
   ...Object.keys(FLOOR_CHARS).map((ch) => ({ ch, name: FLOOR_NAMES[ch] || ch })),
   ...Object.keys(WALL_CHARS).map((ch) => ({ ch, name: WALL_NAMES[ch] || ch })),
 ];
+/** 高度層數用數字欄與滑桿選，調色盤只列這張地圖用到的（高山、深淵的數字沒有作用，不列） */
+function usedLevels() {
+  const used = new Set();
+  S.Hm?.forEach((r, y) => r.forEach((c, x) => { if (S.L[y][x] !== 'M' && S.L[y][x] !== 'V') used.add(c); }));
+  return [...used].filter((c) => heightLevel(c) >= 0).sort().map((ch) => ({ ch, name: `${heightLevel(ch)} 層`, noCode: true }));
+}
 const HEIGHT_BRUSHES = [
-  ...Array.from(HEIGHT_CHARS, (ch, level) => ({ ch, name: `第 ${level} 層` })),
   ...Object.keys(STAIR_DIRS).map((ch) => ({ ch, name: `階梯 ${STAIR_GLYPH[ch]}` })),
   { ch: '/', name: '斜坡（自動內插）' },
   ...Object.entries(HEIGHT_OPS).map(([ch, name]) => ({ ch, name })),
@@ -49,6 +54,7 @@ const redraw = () => { draw(preview); if (S.L) updateStatus(); };
 let checkTimer = 0;
 S.onChange = () => {
   rebuildBase();
+  if (S.mode === 'height') buildPalette(); // 用到的層數與配色可能變了
   redraw();
   renderProps();
   renderSurfaceProps();
@@ -93,8 +99,8 @@ async function load() {
   const j = await api(`/__map/load?map=${S.id}`);
   const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
   S.L = rows(j.layout).map((r) => r.split(''));
-  S.Hm = rows(j.height).map((r) => r.split(''));
   S.H = S.L.length; S.W = S.L[0].length;
+  S.Hm = heightRows(j.height, S.W);
   const [{ objs, header }, surfaces] = await Promise.all([parseObjects(j.objects), parseSurfaces(j.surfaces)]);
   S.O = objs; S.objectsHeader = header;
   S.surfaces = surfaces; S.surfaceSource = j.surfaces ?? ''; S.surfaceSel = null;
@@ -115,7 +121,7 @@ async function save() {
   try {
     const result = await api('/__map/save', {
       map: S.id,
-      ...(S.gridDirty ? { layout: textOf(S.L), height: textOf(S.Hm) } : {}),
+      ...(S.gridDirty ? { layout: textOf(S.L), height: heightText(S.Hm) } : {}),
       objects: S.objDirty ? serializeObjects(S.O, S.objectsHeader, S.info.name) : undefined,
       ...(S.surfaceDirty ? { surfaces: S.surfaces, surfaceBase: S.surfaceSource } : {}),
     });
@@ -131,7 +137,7 @@ async function save() {
   }
 }
 function download() {
-  const files = [['layout.txt', textOf(S.L)], ['height.txt', textOf(S.Hm)], ['objects.js', serializeObjects(S.O, S.objectsHeader, S.info.name)]];
+  const files = [['layout.txt', textOf(S.L)], ['height.txt', heightText(S.Hm)], ['objects.js', serializeObjects(S.O, S.objectsHeader, S.info.name)]];
   if (S.surfaces.platforms.length || S.surfaceDirty) files.push(['surfaces.js', serializeSurfaces(S.surfaces)]);
   for (const [name, text] of files) {
     const a = document.createElement('a');
@@ -192,6 +198,7 @@ function updateStatus() {
     const A = S.analysis;
     if (A && A.district.length === S.W * S.H) { const d = S.O.DISTRICTS[A.district[h[1] * S.W + h[0]]]; if (d) s += `　${d.name}`; }
   }
+  if (S.mode === 'height' && heightLevel(S.brush.height) >= 0) s += `　筆刷 ${S.level} 層`;
   if (S.sel) s += `　選取 ${S.sel.x1 - S.sel.x0 + 1}×${S.sel.y1 - S.sel.y0 + 1}`;
   if (S.dirty) s += '　● 未存檔';
   $('status').textContent = s;
@@ -204,17 +211,33 @@ function updateStatus() {
 function buildPalette() {
   const box = $('palette');
   box.innerHTML = '';
+  $('height-level').hidden = S.mode !== 'height';
+  $('level').value = $('level-range').value = S.level;
   $('palette-title').textContent = S.mode === 'objects' ? '物件' : '筆刷';
-  const list = S.mode === 'layout' ? LAYOUT_BRUSHES : S.mode === 'height' ? HEIGHT_BRUSHES : OBJECT_TYPES.map((t) => ({ ch: t.id, name: t.name, color: t.color }));
+  const list = S.mode === 'layout' ? LAYOUT_BRUSHES : S.mode === 'height' ? [...usedLevels(), ...HEIGHT_BRUSHES] : OBJECT_TYPES.map((t) => ({ ch: t.id, name: t.name, color: t.color }));
   for (const b of list) {
     const el = document.createElement('div');
     el.className = 'chip' + (S.brush[S.mode] === b.ch ? ' on' : '');
     const color = b.color || (S.mode === 'layout' ? layoutColor(b.ch) : heightColor(b.ch));
-    el.innerHTML = `<span class="sw" style="background:${color}"></span>${b.name}${S.mode !== 'objects' && !b.ch.startsWith('@') ? ` <code>${b.ch}</code>` : ''}`;
+    el.innerHTML = `<span class="sw" style="background:${color}"></span>${b.name}${S.mode !== 'objects' && !b.noCode && !b.ch.startsWith('@') ? ` <code>${b.ch}</code>` : ''}`;
     el.title = b.name;
-    el.onclick = () => { S.brush[S.mode] = b.ch; buildPalette(); };
+    el.onclick = () => setBrush(b.ch);
     box.appendChild(el);
   }
+}
+function setBrush(ch) {
+  S.brush[S.mode] = ch;
+  if (S.mode === 'height' && heightLevel(ch) >= 0) S.level = heightLevel(ch);
+  buildPalette();
+  redraw();
+}
+const setLevel = (n) => setBrush(levelCell(Math.round(n) || 0));
+/** 選取範圍的地面整片加高或降低 */
+function raiseSel(d) {
+  if (!S.sel) { flash('先用「選取」工具框出要調整高度的範圍'); return; }
+  beginEdit();
+  raiseCells(rectCells(S.sel), d);
+  if (commitEdit()) flash(`選取範圍${d > 0 ? '加高' : '降低'} 1 層`);
 }
 function setMode(m) {
   if (m !== S.mode) { endFloating(); abortSurfaceDrag(); preview = {}; }
@@ -225,7 +248,7 @@ function setMode(m) {
   $('sec-tools').hidden = obj || surfaces; $('sec-clip').hidden = obj || surfaces; $('sec-stamps').hidden = obj || surfaces;
   $('sec-objprops').hidden = !obj;
   $('sec-surfaces').hidden = !surfaces;
-  $('palette-title').hidden = surfaces; $('palette').hidden = surfaces;
+  $('palette-title').hidden = surfaces; $('palette').hidden = surfaces; $('height-level').hidden = m !== 'height';
   if (!surfaces) buildPalette();
   else renderSurfaceProps();
   renderProps();
@@ -244,8 +267,7 @@ function setSize(n) {
 }
 function pick(x, y) {
   if (!inb(x, y)) return;
-  S.brush[S.mode] = gridOf(S.mode)[y][x];
-  buildPalette();
+  setBrush(gridOf(S.mode)[y][x]);
 }
 
 function renderErrors() {
@@ -317,11 +339,11 @@ function flash(text) { $('save-msg').textContent = text; }
 // ---------- 建築印章 ----------
 let stamps = [];
 async function loadStamps() {
-  try { stamps = (await api('/__map/stamps')).stamps; } catch { stamps = []; }
+  try { stamps = (await api('/__map/stamps')).stamps.map((s) => ({ ...s, Hm: heightRows(s.Hm.join('\n'), s.w) })); } catch { stamps = []; }
   renderStamps();
 }
 async function saveStamps() {
-  try { await api('/__map/stamps', { stamps }); } catch (e) { flash(`印章存檔失敗：${e.message}`); }
+  try { await api('/__map/stamps', { stamps: stamps.map((s) => ({ ...s, Hm: heightText(s.Hm).trimEnd().split('\n') })) }); } catch (e) { flash(`印章存檔失敗：${e.message}`); }
   renderStamps();
 }
 function renderStamps() {
@@ -392,7 +414,7 @@ async function newMap(copy) {
     { key: 'W', label: '寬（格）', value: 240, type: 'number' },
     { key: 'H', label: '高（格）', value: 184, type: 'number' },
     { key: 'fill', label: '地面字元', value: '.' },
-    { key: 'level', label: `高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: '2' },
+    { key: 'level', label: `高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: 2, type: 'number' },
     { key: 'outside', label: '地圖外面', value: 'none', options: OUTSIDE },
   );
   const v = await ask(copy ? `複製「${S.info.name}」` : '新增地圖', fields, copy ? '複製' : '建立');
@@ -427,7 +449,7 @@ async function resizeDialog() {
     { key: 'left', label: '西邊（左）', value: 0, type: 'number' },
     { key: 'right', label: '東邊（右）', value: 0, type: 'number' },
     { key: 'fill', label: '新格子的配置', value: S.L[0][0] },
-    { key: 'level', label: `新格子的高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: Math.max(0, heightLevel(S.Hm[0][0])) },
+    { key: 'level', label: `新格子的高度（0～${MAX_HEIGHT_LEVEL} 層）`, value: Math.max(0, heightLevel(S.Hm[0][0])), type: 'number' },
   ], '套用');
   if (!v) return;
   try {
@@ -452,6 +474,12 @@ $('map-resize').onclick = resizeDialog;
 for (const k of ['layout', 'height', 'objects', 'surfaces']) $(`mode-${k}`).onclick = () => setMode(k);
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('size').oninput = (e) => setSize(+e.target.value);
+for (const id of ['level', 'level-range']) {
+  $(id).max = MAX_HEIGHT_LEVEL;
+  $(id).oninput = (e) => { if (e.target.value !== '') setLevel(+e.target.value); };
+}
+$('level').onchange = (e) => { e.target.value = S.level; }; // 清空後離開時補回目前的層數
+$('level').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
 const VIEW_BOXES = { 'show-edges': 'edges', 'show-grid': 'showGrid', 'show-objects': 'showObjects', 'show-surfaces': 'showSurfaces', 'show-shade': 'shade', 'show-overlay': 'overlay', 'show-gaps': 'gaps', 'show-unreach': 'unreachable', 'show-districts': 'districts' };
 for (const [id, key] of Object.entries(VIEW_BOXES)) $(id).onchange = (e) => { view[key] = e.target.checked; rebuildBase(); redraw(); };
 $('save').onclick = save;
@@ -471,7 +499,7 @@ initSurfaceEditor(redraw);
 let panning = null, spaceDown = false;
 let stroke = null;   // 筆刷這一筆 { done, flat, seed, last }
 let dragTool = null; // 直線／矩形／選取拖曳中 { x0, y0, x1, y1 }
-const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && heightLevel(S.Hm[y][x]) >= 0 ? S.Hm[y][x] : '0', seed: (Math.random() * 10000) | 0 });
+const newStroke = (x, y) => ({ done: new Set(), flat: inb(x, y) && heightLevel(S.Hm[y][x]) >= 0 ? S.Hm[y][x] : '00', seed: (Math.random() * 10000) | 0 });
 
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
@@ -632,6 +660,13 @@ addEventListener('keydown', (e) => {
   }
   if (S.mode === 'objects') {
     if (objKey(e)) { e.preventDefault(); redraw(); }
+    return;
+  }
+  const step = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1 }[e.code];
+  if (S.mode === 'height' && step && !ctrl) {
+    e.preventDefault();
+    if (e.altKey) raiseSel(step);
+    else setLevel(S.level + step);
     return;
   }
   if (S.floating) {

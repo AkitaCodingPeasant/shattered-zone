@@ -11,8 +11,8 @@
  *   邊界：M  高山（翻不過去，越往裡面越高）   *  密林
  *   掩體：c  矮掩體   w  窗戶（建築牆上的窗台，外觀跟著相鄰的牆）
  *         掩體擋路、不擋視線，子彈從上面飛過；在掩體後的人只有爆擊打得痛（見 World.coverBetween）
- * 高度圖（height）字元
- *   0～9、A～K  高度層 0～20（每層 LEVEL_H 公尺）
+ * 高度圖（height）：每格兩個字元，所以每列長度是配置圖的兩倍。讀寫一律用 heightRows()、heightText()
+ *   00～99     高度層（每層 LEVEL_H 公尺）。階梯和斜坡把同一個字元寫兩次，例如 ^^、//
  *   ^ v < >  直梯，箭頭＝往上的方向（^ 往北上、v 往南上、< 往西上、> 往東上）。
  *         梯底接箭頭反方向那格地面、梯頂接箭頭方向那格地面，高度自動取自這兩格；兩側封住不能走。
  *         同方向的階梯排成一直線＝一段較長的樓梯（平均分攤高度）；並排＝較寬的樓梯。
@@ -24,22 +24,38 @@
 import { CELL } from '../config.js';
 
 export const LEVEL_H = 0.75;
-export const HEIGHT_CHARS = '0123456789ABCDEFGHIJK';
-export const MAX_HEIGHT_LEVEL = HEIGHT_CHARS.length - 1;
+export const MAX_HEIGHT_LEVEL = 99;
 
-/** 讀取高度字元，階梯、斜坡和不支援的字元回傳 -1。 */
-export const heightLevel = (ch) => typeof ch === 'string' && ch.length === 1 ? HEIGHT_CHARS.indexOf(ch) : -1;
+// 記憶體裡的高度格：平地是兩位數字串 '00'～'99'，階梯與斜坡是單一字元（^ v < > /）
+const LEVEL_CELLS = Array.from({ length: MAX_HEIGHT_LEVEL + 1 }, (_, n) => String(n).padStart(2, '0'));
+const CELL_LEVELS = new Map(LEVEL_CELLS.map((cell, n) => [cell, n]));
 
-/** 把整數層數限制在地圖範圍後寫成單一字元。 */
-export const heightChar = (level) => HEIGHT_CHARS[Math.max(0, Math.min(MAX_HEIGHT_LEVEL, level))];
+/** 高度格的層數，階梯、斜坡和不支援的內容回傳 -1。 */
+export const heightLevel = (cell) => CELL_LEVELS.get(cell) ?? -1;
 
-/** 建圖和改尺寸可輸入十進位層數或對應字元。 */
+/** 把整數層數限制在地圖範圍後寫成高度格。 */
+export const levelCell = (level) => LEVEL_CELLS[Math.max(0, Math.min(MAX_HEIGHT_LEVEL, level))];
+
+/** 讀取輸入的十進位層數。 */
 export function readHeightSetting(value) {
-  const text = String(value).trim();
-  const level = /^\d+$/.test(text) ? Number(text) : heightLevel(text.toUpperCase());
+  const text = String(value).trim(), level = /^\d+$/.test(text) ? Number(text) : -1;
   if (level < 0 || level > MAX_HEIGHT_LEVEL) throw new Error(`高度需為 0～${MAX_HEIGHT_LEVEL} 層`);
   return level;
 }
+
+const OLD_HEIGHT_CHARS = '0123456789ABCDEFGHIJK';
+/**
+ * 高度圖文字 → 二維高度格。W 是配置圖寬度。
+ * 每列剛好 W 個字元的是 2026-12 以前的舊格式（一格一字元，A～K＝10～20 層），自動換成新的寫法。
+ */
+export function heightRows(text, W) {
+  return rows(text).map((row) => {
+    if (row.length === W) return Array.from(row, (ch) => (OLD_HEIGHT_CHARS.includes(ch) ? levelCell(OLD_HEIGHT_CHARS.indexOf(ch)) : ch));
+    return (row.match(/..?/g) || []).map((c) => (c[0] === c[1] && !/\d/.test(c) ? c[0] : c));
+  });
+}
+/** 二維高度格 → 高度圖文字 */
+export const heightText = (grid) => grid.map((r) => r.map((c) => (c.length === 1 ? c + c : c)).join('')).join('\n') + '\n';
 /** 判定近戰、移動與其他地形規則中的明顯高低差 */
 export const GAP_LEVELS = 2;
 /**
@@ -91,9 +107,9 @@ function rows(text) {
   return text.replace(/\r/g, '').split('\n').filter((line) => line.length > 0);
 }
 
-export function parseTerrain(layoutText, heightText) {
-  const L = rows(layoutText), Hm = rows(heightText);
-  const H = L.length, W = L[0].length;
+export function parseTerrain(layoutText, heightMap) {
+  const L = rows(layoutText);
+  const H = L.length, W = L[0].length, Hm = heightRows(heightMap, W);
   if (Hm.length !== H) throw new Error(`高度圖列數 ${Hm.length} ≠ 配置圖 ${H}`);
   const N = W * H;
   const floor = new Uint8Array(N);
@@ -114,7 +130,7 @@ export function parseTerrain(layoutText, heightText) {
 
   for (let y = 0; y < H; y++) {
     if (L[y].length !== W) errors.push(`配置圖第 ${y} 列長度 ${L[y].length}`);
-    if (Hm[y].length !== W) errors.push(`高度圖第 ${y} 列長度 ${Hm[y].length}`);
+    if (Hm[y].length !== W) errors.push(`高度圖第 ${y} 列有 ${Hm[y].length} 格`);
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
       const ch = L[y][x] ?? '#';
@@ -134,12 +150,12 @@ export function parseTerrain(layoutText, heightText) {
         if (isVoidFloor(floor[i])) solid[i] = 1;
         if (ch === '=' || ch === 'h') bridge[i] = 1;
       }
-      const hc = Hm[y][x] ?? '0';
+      const hc = Hm[y][x] ?? '00';
       const h = heightLevel(hc);
       if (h >= 0) level[i] = h;
       else if (hc in STAIR_DIRS) { ramp[i] = 1; rampDir[i] = STAIR_DIRS[hc]; }
       else if (hc === '/') slope[i] = 1;
-      else errors.push(`未知的高度字元 '${hc}' (${x}, ${y})`);
+      else errors.push(`未知的高度 '${hc}' (${x}, ${y})`);
       // 深淵一律當成最低處，才不會擋住視線和子彈
       if (floor[i] === TERRAIN.abyss) level[i] = ramp[i] = slope[i] = 0;
     }

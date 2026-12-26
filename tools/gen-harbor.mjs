@@ -10,7 +10,7 @@
 import { writeFileSync, mkdirSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { parseTerrain, updatePassability } from '../src/data/terrain.js';
+import { parseTerrain, updatePassability, levelCell, heightText } from '../src/data/terrain.js';
 import { placeObjects, footprintCells } from '../src/data/footprints.js';
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/data/maps/harbor');
@@ -683,7 +683,7 @@ for (const [x, y] of ENEMY_SPAWNS) if (!okCell(x, y)) console.log(`⚠ 隊長點
 
 // ---------- 輸出與檢查 ----------
 const layout = F.map((r) => r.join('')).join('\n') + '\n';
-const height = LV.map((r, y) => r.map((v, x) => ST[y][x] || String(v)).join('')).join('\n') + '\n';
+const height = heightText(LV.map((r, y) => r.map((v, x) => ST[y][x] || levelCell(v))));
 // 找路：從港口出發，看哪些地方走不到、會不會走到地圖邊緣；擋住路的箱子拿掉再算一次
 const V = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 let t, seen, leak, errs;

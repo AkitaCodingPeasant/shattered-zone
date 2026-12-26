@@ -86,10 +86,10 @@ function inspect() {
   } else {
     if (w > 150) throw new Error('寬度超過 150 格，請縮小範圍或改用 render');
     const digit = (n, p) => Math.floor(n / p) % 10;
-    for (const [title, g] of [['配置圖', S.L], ['高度圖', S.Hm]]) {
+    for (const [title, g, n] of [['配置圖', S.L, 1], ['高度圖，每格兩個字元', S.Hm, 2]]) {
       console.log(`${title}（x ${X}～${X + w - 1}，y ${Y}～${Y + h - 1}）`);
-      for (const p of [100, 10, 1]) console.log('     ' + Array.from({ length: w }, (_, k) => (p === 1 || (X + k) % 10 === 0 || k === 0 ? digit(X + k, p) : ' ')).join(''));
-      for (let y = Y; y < Y + h; y++) console.log(String(y).padStart(4) + ' ' + g[y].slice(X, X + w).join(''));
+      for (const p of [100, 10, 1]) console.log('     ' + Array.from({ length: w }, (_, k) => (p === 1 || (X + k) % 10 === 0 || k === 0 ? digit(X + k, p) : ' ').toString().padStart(n)).join(''));
+      for (let y = Y; y < Y + h; y++) console.log(String(y).padStart(4) + ' ' + g[y].slice(X, X + w).map((c) => (n === 2 && c.length === 1 ? c + c : c)).join(''));
     }
   }
   const parts = S.O.DISTRICTS.flatMap((d) => (d.parts || []).filter(({ rect: [a, b, c, e] }) => a < X + w && a + c > X && b < Y + h && b + e > Y).map((p) => `細部 ${d.name}/${p.name} ${p.rect}`));

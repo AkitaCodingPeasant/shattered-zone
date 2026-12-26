@@ -1,7 +1,7 @@
 /** 指令工具的修改動作。每個動作是一個 JSON 物件，欄位說明見 docs/maps.md「指令工具」。 */
 import { S, OBJ, OBJECT_KEYS, PROP_KINDS, CRATE_KINDS, beginEdit, setCell, cloneObjs } from '../../src/editor/state.js';
 import { rectCells, thickLine, applyBrush, copyRegion, transformClip, pasteClip, objectsIn, CLIP_KEYS } from '../../src/editor/tools.js';
-import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, heightChar, readHeightSetting } from '../../src/data/terrain.js';
+import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, levelCell, readHeightSetting } from '../../src/data/terrain.js';
 import { SURFACE_EDGES } from '../../src/data/surfaces.js';
 import { PLACEABLE_BOSSES, chanceTotal } from '../../src/data/bossSites.js';
 import { DOOR_STYLES, lockError } from '../../src/data/keys.js';
@@ -15,7 +15,7 @@ const area = (a) => { if (a == null) throw new Error('缺少 area'); return reso
 const box = ([x, y, w, h]) => ({ x0: x, y0: y, x1: x + w - 1, y1: y + h - 1 });
 const point = (p) => { if (!Array.isArray(p) || p.length !== 2) throw new Error(`座標要寫成 [x, y]：${JSON.stringify(p)}`); return area(p).slice(0, 2); };
 const layoutChar = (c) => { if (!FLOOR_CHARS[c] && !WALL_CHARS[c]) throw new Error(`不認得的配置字元 '${c}'`); return c; };
-const heightCell = (c) => (c in STAIR_DIRS || c === '/' ? c : heightChar(readHeightSetting(c)));
+const heightCell = (c) => (c in STAIR_DIRS || c === '/' ? c : levelCell(readHeightSetting(c)));
 const put = (cells, layout, height) => {
   if (layout == null && height == null) throw new Error('layout 和 height 至少要給一個');
   const l = layout == null ? null : layoutChar(layout), h = height == null ? null : heightCell(height);
@@ -117,12 +117,14 @@ const OPS = {
     S.size = 1;
     for (const [x, y] of rectCells(box(area(op.area)))) if ((height ? S.Hm : S.L)[y][x] === from) setCell(x, y, layer, to);
   },
-  /** 直接貼上 ASCII（空白＝不改） */
+  /** 直接貼上文字（空白＝不改）。高度每格兩個字元，寫法同 height.txt，個位數可用空白補位 */
   paint(op) {
     const [x, y] = point(op.at);
     for (const [layer, rows, valid] of [['layout', op.layout, layoutChar], ['height', op.height, heightCell]]) (rows || []).forEach((r, j) => {
-      area([x, y + j, Math.max(1, r.length), 1]);
-      [...r].forEach((ch, i) => { if (ch !== ' ') setCell(x + i, y + j, layer, valid(ch)); });
+      if (layer === 'height' && r.length % 2) throw new Error(`高度每格要兩個字元，第 ${j + 1} 列有 ${r.length} 個字元`);
+      const cells = layer === 'height' ? (r.match(/../g) || []).map((c) => (c[0] === c[1] && !/\d/.test(c) ? c[0] : c)) : [...r];
+      area([x, y + j, Math.max(1, cells.length), 1]);
+      cells.forEach((c, i) => { if (c !== ' ') setCell(x + i, y + j, layer, valid(c)); });
     });
   },
   copy(op, notes) { transfer(op, false, notes); },

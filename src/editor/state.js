@@ -13,14 +13,15 @@ export const PROP_KINDS = Object.keys(FOOTPRINTS).filter((k) => !CRATE_KINDS.inc
 export const S = {
   id: '', info: null, maps: [],
   W: 0, H: 0,
-  L: null, Hm: null,            // 二維字元陣列（配置圖、高度圖）
+  L: null, Hm: null,            // 二維陣列：配置圖每格一個字元，高度圖每格是 terrain.js 的高度格
   O: null,                      // 物件 { DISTRICTS, PLAYER_SPAWNS, EXTRACTS, CRATES, ENEMY_SPAWNS, BOSS_SPAWNS, PROPS, DOORS, ITEM_SPOTS }
   surfaces: { platforms: [], floorLinks: [] },
   surfaceSource: '',
   surfaceSel: null,             // { id, rectIndex }
   objectsHeader: '',            // objects.js 開頭的說明註解（存檔時保留）
   mode: 'layout',               // layout | height | objects | surfaces
-  brush: { layout: ':', height: '4', objects: 'tree' },
+  brush: { layout: ':', height: '04', objects: 'tree' },
+  level: 4,                     // 高度筆刷最近選的層數（選了階梯或操作筆刷時仍記得）
   tool: 'brush',                // brush | line | rect | hollow | fill | select | pick
   size: 1,
   zoom: 4, ox: 0, oy: 0,        // 每格像素、畫面左上角對應的世界座標（格）
@@ -38,6 +39,7 @@ export const S = {
 
 export const inb = (x, y) => x >= 0 && y >= 0 && x < S.W && y < S.H;
 export const gridOf = (layer) => (layer === 'layout' ? S.L : S.Hm);
+/** 配置圖 → 文字（高度圖用 terrain.js 的 heightText） */
 export const textOf = (grid) => grid.map((r) => r.join('')).join('\n') + '\n';
 export const cloneObjs = (o) => JSON.parse(JSON.stringify(o));
 
