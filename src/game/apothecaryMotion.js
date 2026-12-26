@@ -17,7 +17,7 @@ const flask = { name: '擲瓶', frames: [[0, guard], [F.grab, reaching], [0.3, r
 const N = APOTHECARY_NEEDLE;
 const aimed = { ...guard, weapon: [0.2, y(0.98), 0.32], rot: [0, 0, 0], grip: 1, torso: [0.05, -0.3, 0], look: [0.03, 0], footR: [0.03, 0, -0.14], footL: [-0.02, 0, 0.16] };
 const recoiled = { ...aimed, weapon: [0.21, y(1), 0.22], rot: [-0.14, 0, 0], torso: [-0.02, -0.3, 0] };
-const needle = { name: '枴杖毒針', frames: [[0, guard], [0.18, aimed], [N.aim, aimed], [N.aim + 0.05, recoiled, 'linear'], [N.aim + 0.18, aimed], [N.end, guard]] };
+const needle = { name: '枴杖毒針', frames: [[0, guard], [0.18, aimed], ...Array.from({ length: N.shots }, (_, i) => N.aim + i * N.interval).flatMap((t) => [[t, aimed], [t + 0.05, recoiled, 'linear'], [t + 0.18, aimed]]), [N.aim + (N.shots - 1) * N.interval + N.end, guard]] };
 
 const E = APOTHECARY_ESCAPE;
 const lifted = { ...guard, left: [-0.24, y(1.25), 0.18], torso: [-0.05, 0.1, 0] };
@@ -33,7 +33,7 @@ const cough = { ...guard, weapon: [0.3, y(0.62), 0.42], rot: [1.45, 0, 0], left:
 const hack = { ...cough, body: [0, -0.2, 0.03], torso: [0.6, 0.05, -0.05], look: [0.32, 0] };
 const stun = {
   name: '瓶子碎在手上',
-  frames: [[0, raised], [0.08, burst, 'linear'], [0.35, cough], ...Array.from({ length: 4 }, (_, i) => [[0.6 + i * 0.42, hack], [0.76 + i * 0.42, cough]]).flat(), [B - 0.2, cough], [B, guard]],
+  frames: [[0, raised], [0.08, burst, 'linear'], [0.35, cough], ...Array.from({ length: Math.floor((B - 0.76) / 0.42) }, (_, i) => [[0.6 + i * 0.42, hack], [0.76 + i * 0.42, cough]]).flat(), [B - 0.2, cough], [B, guard]],
 };
 
 export const APOTHECARY_CLIPS = { flask, needle, escape, stun };

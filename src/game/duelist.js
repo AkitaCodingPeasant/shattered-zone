@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { playTone } from '../core/audio.js';
 import { randInt } from '../core/util.js';
 import {
-  DUELIST_AI, DUELIST_COIL, DUELIST_COMBO, DUELIST_COUNTER, DUELIST_LONG, DUELIST_PROFILE, DUELIST_SALUTE, DUELIST_SLIP, DUELIST_THRUST,
+  DUELIST_AI, DUELIST_CHASE, DUELIST_COIL, DUELIST_COMBO, DUELIST_COUNTER, DUELIST_DODGE, DUELIST_FLECHE, DUELIST_LONG, DUELIST_PROFILE, DUELIST_RIPOSTE, DUELIST_SALUTE, DUELIST_SLIP, DUELIST_THRUST,
 } from '../data/duelist.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
 import { DUELIST_CLIPS, duelistStance } from './duelistMotion.js';
 import { RAPIER_TIP } from './duelistModel.js';
 import { makeWarning } from './ronin.js';
 
-const MOVES = { thrust: DUELIST_THRUST, long: DUELIST_LONG, counter: DUELIST_COUNTER };
+const MOVES = { thrust: DUELIST_THRUST, long: DUELIST_LONG, counter: DUELIST_COUNTER, fleche: DUELIST_FLECHE };
 const GLINT = 0.24;   // 劍尖反光亮多久
 const SLIP_ANGLES = [Math.PI / 2, -Math.PI / 2, 1, -1, 0.4, -0.4]; // 側閃依序嘗試的方位，以目標看向萊卡的方向為 0
 
@@ -30,12 +30,16 @@ function makeGlint() {
  * 決鬥者萊卡。沒有動作時走近、找下一招：
  *  coil（收劍，劍尖跟著目標）→ thrust（反光後 0.4 秒刺到）→ 再 coil 或 rest（收招破綻）
  *  salute（舉劍禮）：對方攻擊或用位移技能 → slip（側閃）→ counter（反刺）；忍住 → coil → long（長刺，落空會卡住）
+ * 遠程武器只有在 rest 與刺空時打得中她（interceptRanged），其他時候會被閃掉，沒出招時還會順勢墊步逼近（dash）。
+ * 對手拉開距離時用 fleche（跑動突刺）追。
  */
 export class Duelist extends ClipBoss {
   constructor(raid, pos) {
     super(raid, 'duelist', pos, 'witch', DUELIST_PROFILE, DUELIST_CLIPS);
     this.hiddenT = 0;
     this.saluteAt = 0;     // 可以再次舉劍禮的時間
+    this.chaseAt = 0;      // 可以再次跑動突刺的時間
+    this.riposteAt = 0;
     this.wantSalute = false;
     this.circle = 1;       // 對峙時往哪一側繞
     this.warnings = Object.fromEntries(Object.entries(MOVES).map(([id, move]) => [id, makeWarning(move)]));
@@ -47,6 +51,18 @@ export class Duelist extends ClipBoss {
 
   stance(state, gait) { return duelistStance(state, gait); }
   get invuln() { return this.act?.kind === 'slip'; }
+
+  /** 收招喘氣，或最後一刺落空時，遠程才打得中。 */
+  get open() {
+    const a = this.act, M = a && MOVES[a.kind];
+    return !!a && (a.kind === 'rest' || (!!M && a.kind !== 'thrust' && a.kind !== 'fleche' && a.t >= M.hit + M.active && !a.hits.size));
+  }
+  get vulnerable() { return this.open; }
+  interceptRanged(shooter) {
+    if (this.state !== 'combat' || this.open) return null;
+    this.onAttacked(shooter, true);
+    return this.dodgeShot(shooter, DUELIST_DODGE, '萊卡看穿了槍口！等她收招或刺空再開槍');
+  }
 
   think(dt) {
     const { target, raid: { elapsed: now } } = this;
@@ -67,6 +83,11 @@ export class Duelist extends ClipBoss {
         return;
       }
     }
+    if (d >= DUELIST_CHASE.near && d <= DUELIST_CHASE.far && now >= this.chaseAt && this.straightTo(target.pos, 0.1)) {
+      this.chaseAt = now + DUELIST_CHASE.cooldown;
+      this.startCoil('fleche', DUELIST_CHASE.wait);
+      return;
+    }
     if (d > DUELIST_AI.keep + (this.gapT > 0 ? 1.4 : 0)) this.chase(dt, target.pos, d > DUELIST_AI.walk || this.healing ? this.t.run : this.t.speed);
     else {
       // 等出招時繞著對手走
@@ -78,9 +99,10 @@ export class Duelist extends ClipBoss {
   advance(dt, a) {
     switch (a.kind) {
       case 'coil': this.advanceCoil(dt, a); break;
-      case 'thrust': case 'long': case 'counter': this.advanceThrust(a); break;
+      case 'thrust': case 'long': case 'counter': case 'fleche': this.advanceThrust(a); break;
       case 'rest': if (a.t >= DUELIST_COMBO.rest) this.finish(); break;
       case 'salute': this.advanceSalute(dt, a); break;
+      case 'dash': this.advanceDash(dt, a); break;
       case 'slip': this.advanceSlip(dt, a); break;
     }
   }
@@ -123,6 +145,7 @@ export class Duelist extends ClipBoss {
     if (a.t < (a.stuck ? M.miss : M.end)) return;
     if (a.left > 1) this.startCoil('thrust', Math.random() < DUELIST_COIL.slowChance ? DUELIST_COIL.slow : DUELIST_COIL.fast, a.left - 1);
     else if (a.kind === 'thrust') this.play('rest');
+    else if (a.kind === 'fleche' && this.sees && flatDist(this.pos, this.lastKnown) <= DUELIST_CHASE.follow) this.startCoil('thrust', DUELIST_COIL.fast, DUELIST_CHASE.left);
     else this.finish();
   }
 
@@ -150,6 +173,16 @@ export class Duelist extends ClipBoss {
   onAttack(attacker) {
     const a = this.act;
     if (!this.dead && a?.kind === 'salute' && a.t >= DUELIST_SALUTE.grace && attacker === this.target) this.startSlip();
+  }
+
+  /** 連段的後幾下不會觸發 onAttack，所以命中時再判斷一次。平時也有機率側閃反刺。 */
+  evadeMelee(attacker) {
+    if (this.state !== 'combat' || attacker !== this.target) return false;
+    const a = this.act, now = this.raid.elapsed;
+    if (a?.kind === 'salute' ? a.t < DUELIST_SALUTE.grace : (a && a.kind !== 'coil') || now < this.riposteAt || Math.random() >= DUELIST_RIPOSTE.chance) return false;
+    this.riposteAt = now + DUELIST_RIPOSTE.cooldown;
+    this.startSlip();
+    return true;
   }
 
   startSlip() {

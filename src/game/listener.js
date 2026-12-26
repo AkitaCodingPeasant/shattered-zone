@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playNoise, playTone } from '../core/audio.js';
 import { rand } from '../core/util.js';
 import {
-  LISTENER_AI, LISTENER_BELLS, LISTENER_HEARING, LISTENER_POUNCE, LISTENER_PROFILE, LISTENER_SONAR, LISTENER_SWEEP, LISTENER_THROW,
+  LISTENER_AI, LISTENER_BELLS, LISTENER_DODGE, LISTENER_HEARING, LISTENER_POUNCE, LISTENER_PROFILE, LISTENER_SONAR, LISTENER_SWEEP, LISTENER_THROW, LISTENER_TRACK,
 } from '../data/listener.js';
 import { ClipBoss, flatDist, makeCircleWarning } from './clipBoss.js';
 import { bell } from './listenerModel.js';
@@ -22,12 +22,15 @@ const NEAR_BELL = 2.2; // 兩個鈴之間至少隔多遠
  *  剛聽到聲音 → pounce（撲擊）、throw／volley（投矛）；身邊有人 → sweep（橫掃）
  *  安靜的時候 → bells（撒鈴）、sonar（頓矛聽音，連續幾次沒找到人就放棄）
  *  鈴在身邊響 → stun（耳鳴）
+ * 從紅圈附近射來的遠程攻擊會被他聽見並閃開（interceptRanged），要先悄悄換位置。
  */
 export class Listener extends ClipBoss {
   constructor(raid, pos) {
     super(raid, 'listener', pos, 'raider', LISTENER_PROFILE, LISTENER_CLIPS);
     this.mark = pos.clone();
     this.heardAt = -Infinity;
+    this.known = null;     // 這一次聲音之前，他以為對手在哪（同一瞬間的槍聲不算事先知道）
+    this.drift = new THREE.Vector3(); // 從連續的聲音推算出的移動速度
     this.pulses = 0;       // 上次出招後聽到幾次聲音
     this.maskUntil = 0;    // 鈴聲蓋過其他聲音到什麼時候
     this.pollT = 0;
@@ -62,6 +65,12 @@ export class Listener extends ClipBoss {
   heard(pos, who = null) {
     const now = this.raid.elapsed;
     if (this.dead || now < this.maskUntil || this.act?.kind === 'stun') return;
+    const since = now - this.heardAt;
+    if (since > 0.02) {
+      this.known = this.state === 'combat' ? this.mark.clone() : null;
+      if (since <= LISTENER_TRACK.window) this.drift.subVectors(pos, this.mark).setY(0).divideScalar(Math.max(since, 0.2)).clampLength(0, LISTENER_TRACK.max);
+      else this.drift.set(0, 0, 0);
+    }
     this.mark.copy(pos);
     this.lastKnown.copy(pos);
     this.heardAt = now;
@@ -76,6 +85,19 @@ export class Listener extends ClipBoss {
   guess(from) {
     const off = Math.min(LISTENER_HEARING.hurtMax, flatDist(this.pos, from) * LISTENER_HEARING.hurt), a = rand(-Math.PI, Math.PI);
     return new THREE.Vector3(from.x + Math.sin(a) * off, from.y, from.z + Math.cos(a) * off);
+  }
+
+  /** 他以為對手在的位置，連續出聲時往前推 time 秒。 */
+  ahead(time) { return this.raid.elapsed - this.heardAt <= LISTENER_TRACK.window ? this.mark.clone().addScaledVector(this.drift, time) : this.mark.clone(); }
+
+  interceptRanged(shooter) {
+    const a = this.act;
+    if (this.state !== 'combat' || a?.kind === 'stun' || a?.landed) return null;
+    // 槍聲比子彈先處理，known 才是開槍前的紅圈；弩箭飛行中他也還沒更新
+    const before = this.raid.elapsed - this.heardAt <= 0.02 ? this.known : this.mark;
+    if (!before || flatDist(before, shooter.pos) > LISTENER_DODGE.known) return null;
+    if (this.hostileTo(shooter)) this.heard(shooter.pos, shooter);
+    return this.dodgeShot(shooter, LISTENER_DODGE, '索爾坎聽見你在哪了！悄悄換個位置再開槍');
   }
 
   hear(pos) { this.heard(pos); }
@@ -129,7 +151,7 @@ export class Listener extends ClipBoss {
         if (now - Math.max(this.heardAt, this.sonarAt) >= LISTENER_SONAR.silence) { this.play('sonar', { checked: new Set() }); return; }
       }
     }
-    if (d > LISTENER_AI.near) this.chase(dt, mark, fresh && d > LISTENER_POUNCE.range ? this.t.run : this.t.speed);
+    if (d > LISTENER_AI.near) this.chase(dt, mark, fresh && d > 4 ? this.t.run : this.t.speed);
     else if (this.path.length) this.path = [];
   }
 
@@ -146,6 +168,7 @@ export class Listener extends ClipBoss {
       case 'sweep': this.advanceSweep(dt, a); break;
       case 'bells': this.advanceBells(dt, a); break;
       case 'sonar': this.advanceSonar(dt, a); break;
+      case 'dash': this.advanceDash(dt, a); break;
       case 'stun': if (a.t >= LISTENER_BELLS.stun) this.idle(LISTENER_AI.gap); break;
     }
   }
@@ -155,7 +178,7 @@ export class Listener extends ClipBoss {
     const T = LISTENER_THROW, next = T.aim + a.sent * T.next;
     if (a.sent < a.count) {
       a.locked = a.spot && a.t >= next - T.lock;
-      if (!a.locked) a.spot = this.mark.clone();
+      if (!a.locked) a.spot = this.ahead(T.lock + flatDist(this.pos, this.mark) / T.shot.speed);
       this.face(this.yawTo(a.spot), dt, LISTENER_AI.turn * 1.5);
       if (a.t >= next) {
         const m = muzzleOf(this.pos, this.yaw);
@@ -176,7 +199,7 @@ export class Listener extends ClipBoss {
     const P = LISTENER_POUNCE, { raid } = this;
     if (a.t < P.windup - P.lock || !a.spot) {
       this.face(this.yawTo(this.mark), dt, LISTENER_AI.turn);
-      const to = raid.world.leapTarget(this.pos.x, this.pos.z, this.mark.x, this.mark.z, P.range, this.radius);
+      const aim = this.ahead(LISTENER_TRACK.lead), to = raid.world.leapTarget(this.pos.x, this.pos.z, aim.x, aim.z, P.range, this.radius);
       a.spot = new THREE.Vector3(to.x, raid.world.walkHeightAt(to.x, to.z, this.pos.y), to.z);
     }
     if (a.t < P.windup) return;
@@ -190,6 +213,7 @@ export class Listener extends ClipBoss {
       if (this.jumpY != null) return;
       a.leap = null;
       a.landed = a.t;
+      a.exposed = true;
       raid.groundImpact(this, this.pos, { ...P, dmgCenter: P.damage, dmgEdge: P.damage, kind: 'melee', blockWalls: true });
     } else if (a.t >= a.landed + P.end) {
       this.pounceAt = raid.elapsed + P.cooldown;

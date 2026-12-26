@@ -1,6 +1,6 @@
 import { mixPose, stride } from './bossClips.js';
 import { y } from './bossGear.js';
-import { DUELIST_COIL, DUELIST_COMBO, DUELIST_COUNTER, DUELIST_LONG, DUELIST_SALUTE, DUELIST_SLIP, DUELIST_THRUST } from '../data/duelist.js';
+import { DUELIST_COIL, DUELIST_COMBO, DUELIST_COUNTER, DUELIST_DODGE, DUELIST_FLECHE, DUELIST_LONG, DUELIST_SALUTE, DUELIST_SLIP, DUELIST_THRUST } from '../data/duelist.js';
 
 /** 決鬥者萊卡的動作，姿勢欄位見 bossClips.js。刺擊的影格時間從劍尖反光起算。 */
 // 側身對敵：劍在前，左手揚在身後。
@@ -38,12 +38,13 @@ const salute = { name: '舉劍禮', frames: [[0, guard], [0.2, upright], [S - 0.
 
 const slipping = { ...coiled, body: [0, -0.2, 0], torso: [0.3, 0.6, 0.25] };
 const slip = { name: '側閃', frames: [[0, upright], [DUELIST_SLIP.time * 0.4, slipping], [DUELIST_SLIP.time, slipping]] };
+const dash = { name: '閃過來彈', frames: [[0, guard], [DUELIST_DODGE.time * 0.4, { ...slipping, torso: [0.4, 0.2, -0.3] }], [DUELIST_DODGE.time, slipping]] };
 // 收招：垂劍喘口氣，是主要的破綻。
 const lowered = { ...guard, weapon: [0.38, y(0.6), 0.22], rot: [0.55, 0.2, 0], left: [-0.32, y(0.6), -0.1], body: [0, -0.07, -0.02], torso: [0.2, -0.2, 0], look: [0.12, 0] };
 const rest = { name: '收招', frames: [[0, back], [0.25, lowered], [DUELIST_COMBO.rest - 0.25, lowered], [DUELIST_COMBO.rest, guard]] };
 
 export const DUELIST_CLIPS = {
-  coil, thrust: stab('連刺', DUELIST_THRUST, extended), rest, salute, long: stab('長刺', L, deep), longMiss, slip, counter: stab('反刺', DUELIST_COUNTER, deep),
+  coil, thrust: stab('連刺', DUELIST_THRUST, extended), rest, salute, long: stab('長刺', L, deep), longMiss, slip, dash, fleche: stab('跑動突刺', DUELIST_FLECHE, deep), counter: stab('反刺', DUELIST_COUNTER, deep),
 };
 
 export function duelistStance({ moving, running: runs, alert = 1 }, gait) {

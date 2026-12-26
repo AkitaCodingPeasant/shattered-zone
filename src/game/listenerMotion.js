@@ -1,6 +1,6 @@
 import { mixPose, stride } from './bossClips.js';
 import { y } from './bossGear.js';
-import { LISTENER_BELLS, LISTENER_POUNCE, LISTENER_SONAR, LISTENER_SWEEP, LISTENER_THROW } from '../data/listener.js';
+import { LISTENER_BELLS, LISTENER_DODGE, LISTENER_POUNCE, LISTENER_SONAR, LISTENER_SWEEP, LISTENER_THROW } from '../data/listener.js';
 
 /** 聽風者索爾坎的動作，姿勢欄位見 bossClips.js。 */
 const TAU = Math.PI * 2;
@@ -53,9 +53,12 @@ const sonar = { name: '頓矛聽音', frames: [[0, resting], [N.plant - 0.22, ho
 // 耳鳴：雙手摀耳，左右搖晃。
 const deaf = { ...guard, weapon: [0.42, y(1.14), 0.04], rot: [-1.35, 0, 0.2], left: [-0.42, y(1.14), 0.04], body: [0, -0.16, 0], torso: [0.42, 0, 0], look: [0.3, 0] };
 const swayed = (s) => ({ ...deaf, body: [0.05 * s, -0.2, 0], torso: [0.5, 0.12 * s, 0.17 * s], look: [0.36, 0.2 * s] });
-const stun = { name: '耳鳴', frames: [[0, guard], [0.14, deaf, 'linear'], ...[1, -1, 1, -1, 1].map((s, i) => [0.45 + i * 0.4, swayed(s)]), [B.stun - 0.15, deaf], [B.stun, guard]] };
+const stun = { name: '耳鳴', frames: [[0, guard], [0.14, deaf, 'linear'], ...[1, -1, 1].map((s, i) => [0.45 + i * 0.4, swayed(s)]), [B.stun - 0.15, deaf], [B.stun, guard]] };
 
-export const LISTENER_CLIPS = { throw: { name: '投矛', frames: throwing(1) }, volley: { name: '連投三支', frames: throwing(3) }, pounce, sweep, bells, sonar, stun };
+const ducked = { ...guard, body: [0, -0.24, 0.06], torso: [0.5, 0.2, 0.3], look: [-0.2, 0] };
+const dash = { name: '聽聲閃彈', frames: [[0, guard], [LISTENER_DODGE.time * 0.4, ducked], [LISTENER_DODGE.time, ducked]] };
+
+export const LISTENER_CLIPS = { dash, throw: { name: '投矛', frames: throwing(1) }, volley: { name: '連投三支', frames: throwing(3) }, pounce, sweep, bells, sonar, stun };
 
 /** hearing 0～1：停下來側耳聽的程度 */
 export function listenerStance({ moving, running: runs, alert = 1, hearing = 0 }, gait) {

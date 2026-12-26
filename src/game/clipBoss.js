@@ -43,7 +43,9 @@ export class ClipBoss extends Enemy {
 
   makeModel() { return makeBossModel(this.typeId); }
 
-  get guard() { return this.act?.exposed ? NO_GUARD : this.t.guard; }
+  /** 破綻：護甲歸零。 */
+  get vulnerable() { return !!this.act?.exposed; }
+  get guard() { return this.vulnerable ? NO_GUARD : this.t.guard; }
   get noBackstab() { return true; }
   /** 刀槍與法術都打不斷他的動作。 */
   stagger() {}
@@ -101,6 +103,43 @@ export class ClipBoss extends Enemy {
     if (!world.clearPath(this.pos, ahead, this.radius)) return false;
     world.move(this.pos, dx * speed * dt, dz * speed * dt, this.radius);
     return true;
+  }
+
+  // ---------- 閃避來彈 ----------
+  /** 閃過 shooter 的一發：空著手就順勢朝 yaw 墊步（def：dist、time），出招中只側身讓過。給 interceptRanged 回傳用。 */
+  dodgeShot(shooter, def, hint) {
+    const now = this.raid.elapsed, kind = this.act?.kind;
+    if (now - (this.dodgedAt ?? -1) > 0.05) {
+      this.dodgedAt = now;
+      this.raid.effects.dust(this.pos);
+      this.raid.enemySound(this, 'swing');
+      this.hintOnce(shooter, hint);
+      if (!kind) this.startDash(def);
+    }
+    return 'evade';
+  }
+  /** 同一場戰鬥只提醒玩家一次。 */
+  hintOnce(shooter, text) {
+    if (this.hinted || shooter !== this.raid.player) return;
+    this.hinted = true;
+    this.raid.ui.message(text, '#ffd58a');
+  }
+  startDash({ dist, time, veer, stop }) {
+    const side = Math.random() < 0.5 ? 1 : -1, toward = this.yawTo(this.lastKnown), left = flatDist(this.pos, this.lastKnown) - stop;
+    const length = Math.min(dist, Math.max(1.2, left)), near = left < 1.2;
+    // 夠近時改成往旁邊閃，走不通就換邊
+    for (const turn of near ? [side * 1.6, -side * 1.6] : [side * veer, -side * veer, 0]) {
+      const yaw = toward + turn, to = new THREE.Vector3(this.pos.x + Math.sin(yaw) * length, this.pos.y, this.pos.z + Math.cos(yaw) * length);
+      to.y = this.raid.world.walkHeightAt(to.x, to.z, this.pos.y);
+      if (!this.straightTo(to)) continue;
+      this.play('dash', { yaw, speed: length / time, time });
+      return;
+    }
+  }
+  advanceDash(dt, a) {
+    this.raid.world.move(this.pos, Math.sin(a.yaw) * a.speed * dt, Math.cos(a.yaw) * a.speed * dt, this.radius);
+    this.yaw = this.yawTo(this.lastKnown);
+    if (a.t >= a.time) this.idle(0);
   }
 
   // ---------- 近戰 ----------
