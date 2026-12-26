@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { makeWeaponMesh, makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE, TRIPLE_MUZZLES } from './models.js';
+import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
+import { makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './weaponArt.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { ARMOR } from '../data/armor.js';
@@ -624,6 +625,16 @@ const WEAPON_HOLD = {
   warbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
   heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', cycle: 'string' },
   twinhandxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
+  militiagun: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.42] }, muzzle: [0, 0.056, 1.15] },
+  fowler: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.44] }, muzzle: [0, 0.058, 1.455] },
+  volleygun: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.4] }, muzzle: [0, 0.06, 1.02] },
+  wallgun: { hold: 'long', grip: { r: [0, -0.03, -0.04], l: [0, -0.03, 0.52] }, muzzle: [0, 0.08, 1.7] },
+  pepperbox: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.44] },
+  assassinxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
+  warhammer: { hold: 'sword', grip: { r: [0, 0, 0.05], l: [0, 0, -0.08] } },
+  rapier: { hold: 'sword', grip: { r: [0, 0, 0] } },
+  hatchet: { hold: 'dagger', grip: { r: [0, 0, 0] } },
+  pitchfork: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
   knightsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },
   gildeddouble: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, muzzle: [0, 0.056, 1.04] },
   hornbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.48], r: [-0.1, 0.012, 0.02] } },
@@ -1003,7 +1014,7 @@ function leverHandle(a) {
   return [px, py + hy * c - hz * sn, pz + hy * sn + hz * c];
 }
 
-const BOLT_KNOB = [0.145, 0.09, 0.12]; // 拉栓把手末端（武器座標，見 models.js rifle）
+const BOLT_KNOB = [0.145, 0.09, 0.12]; // 拉栓把手末端（武器座標，見 weaponArt.js 的 bolt()）
 
 /** 每發之間的動作：拉栓（右手開栓再推回）、上弦（左手把弦拉回扣上） */
 const winchAngle = (k) => Math.PI * 2 * smooth(seg(k, 0.2, 0.78));

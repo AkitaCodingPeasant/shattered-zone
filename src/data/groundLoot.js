@@ -17,10 +17,14 @@ export const GROUND_LOOT = {
   treasure: { name: '珍寶', entries: [
     ['gold', 18], ['ruby', 26], ['letter', 14],
     ['rune_quake', 4], ['rune_wall', 4], ['rune_brand', 4], ['rune_blink', 4],
-    ['armor_plate', 5], ['helm_great', 5], ['deerrifle', 4], ['lightrifle', 4], ['heavyxbow', 4], ['mod:4', 4],
+    ['armor_plate', 5], ['helm_great', 5], ['deerrifle', 4], ['lightrifle', 4], ['heavyxbow', 4], ['wallgun', 3], ['mod:4', 4],
+    // 神工：五把合計約 1%
+    ['knightsword', 0.2], ['gildeddouble', 0.2], ['hornbow', 0.2], ['royalrifle', 0.2], ['royalpistol', 0.2],
   ] },
   arms: { name: '軍械', entries: [
-    ['armor_plate', 16], ['helm_great', 16], ['deerrifle', 14], ['lightrifle', 14], ['duelpistol', 14], ['heavyxbow', 14], ['mod:4', 12],
+    ['armor_plate', 16], ['helm_great', 16], ['deerrifle', 14], ['lightrifle', 14], ['duelpistol', 14], ['heavyxbow', 14], ['wallgun', 10], ['mod:4', 12],
+    // 神工：五把合計約 2%
+    ['knightsword', 0.5], ['gildeddouble', 0.5], ['hornbow', 0.5], ['royalrifle', 0.5], ['royalpistol', 0.5],
   ] },
   relic: { name: '符文與聖物', entries: [
     ['rune_quake', 14], ['rune_wall', 14], ['rune_brand', 14], ['rune_blink', 14],

@@ -57,6 +57,26 @@ export const MELEE_STATS = {
     { name: '直刺', damage: 49, range: 2.8, width: 0.5, windup: 0.2, recover: 0.32, lunge: 0.52, knock: 0.48, stagger: 0.21 },
     { name: '下劈', damage: 78, range: 2.4, arc: 0.95, windup: 0.35, recover: 0.53, chainAt: 0.78, lunge: 0.38, knock: 0.85, stagger: 0.34, heavy: true },
   ],
+  // 短柄斧
+  hatchet: [
+    { name: '劈砍', damage: 40, range: 1.5, arc: 1.2, windup: 0.22, recover: 0.32, lunge: 0.25, knock: 0.45, stagger: 0.22 },
+    { name: '重劈', damage: 52, range: 1.5, arc: 0.9, windup: 0.3, recover: 0.42, chainAt: 0.7, lunge: 0.35, knock: 0.8, stagger: 0.32, heavy: true },
+  ],
+  // 草叉
+  pitchfork: [
+    { name: '叉刺', damage: 36, range: 3.4, width: 0.85, windup: 0.28, recover: 0.45, chainAt: 0.58, lunge: 0.68, knock: 0.7, stagger: 0.3 },
+  ],
+  // 刺劍
+  rapier: [
+    { name: '快刺', damage: 28, range: 2.9, width: 0.3, windup: 0.12, recover: 0.2, lunge: 0.4, knock: 0.2, stagger: 0.12 },
+    { name: '追刺', damage: 28, range: 2.9, width: 0.3, windup: 0.12, recover: 0.2, lunge: 0.4, knock: 0.2, stagger: 0.12 },
+    { name: '弓步刺', damage: 44, range: 3.1, width: 0.3, windup: 0.2, recover: 0.36, chainAt: 0.7, lunge: 0.7, knock: 0.35, stagger: 0.2, heavy: true },
+  ],
+  // 戰鎚
+  warhammer: [
+    { name: '橫鎚', damage: 48, range: 1.9, arc: 1.5, windup: 0.24, recover: 0.34, lunge: 0.32, knock: 0.7, stagger: 0.32 },
+    { name: '砸落', damage: 72, range: 1.9, arc: 0.95, windup: 0.36, recover: 0.5, chainAt: 0.78, lunge: 0.38, knock: 1.2, stagger: 0.54, heavy: true },
+  ],
   // 剝皮刀：每段流血
   skinner: [
     { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15, bleed: true },

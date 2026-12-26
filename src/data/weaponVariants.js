@@ -1,7 +1,7 @@
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 
 /**
- * 第二批武器：現有武器的變體（同一套機制，外觀與數值不同，不用新彈藥）。
+ * 變體武器：現有武器的變體（同一套機制，外觀與數值不同，不用新彈藥）。
  * rarity：稀有度 1～6（見 items.js 的 RARITY）
  * base：底版武器 id（握法以外沿用它的機制，例如拉栓、上弦、弓的拉弓）
  * 其餘欄位與 items.js 的 ITEMS 相同；weapon 欄位說明見 items.js 檔頭。
@@ -100,31 +100,83 @@ export const WEAPON_VARIANTS = {
     weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 36, speed: 75, spread: 0.02, range: 34, mag: 2, rpm: 150, reload: 2.4, bloom: 0, recoilV: 0.45, noise: 6, aimView: 36, aimPush: 6 },
   },
 
+  // ---------- 第三批變體 ----------
+  // 民兵火槍：便宜，丟了不心疼；不能改裝
+  militiagun: {
+    name: '民兵火槍', base: 'musket', cat: 'weapon', value: 600, stack: 1, rarity: 1,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 70, pellets: 1, spread: 0.028, range: 38, mag: 1, rpm: 60, reload: 2.8, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
+  },
+  // 長管鳥槍：打得遠的散彈；單發、瞄準慢
+  fowler: {
+    name: '長管鳥槍', base: 'blunderbuss', cat: 'weapon', value: 1900, stack: 1, rarity: 2,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 12, pellets: 9, spread: 0.09, range: 26, mag: 1, rpm: 60, reload: 2.2, bloom: 0.03, recoilV: 1.6, noise: 40, aimView: 32, aimPush: 4, aimTime: 0.35 },
+  },
+  // 四管排槍：約 1 秒打完四發，之後裝填很久
+  volleygun: {
+    name: '四管排槍', base: 'musket', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 50, pellets: 1, spread: 0.022, range: 30, mag: 4, rpm: 200, reload: 4.6, bloom: 0.02, recoilV: 1.4, noise: 40, aimView: 44, aimPush: 10, move: 0.9 },
+  },
+  // 城防重銃：單發極重；慢、吵、拿著走不快
+  wallgun: {
+    name: '城防重銃', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 4,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 170, pellets: 1, spread: 0.012, range: 60, mag: 1, rpm: 60, reload: 4.2, bloom: 0.02, recoilV: 2.6, noise: 60, aimView: 44, aimPush: 10, move: 0.8, aimTime: 0.7, aimMove: 0.35, hipSpread: 5 },
+  },
+  // 短柄斧：短武器正面打用；背刺弱、距離短
+  hatchet: {
+    name: '短柄斧', base: 'dagger', cat: 'weapon', value: 900, stack: 1, rarity: 2,
+    weapon: { kind: 'melee', slot: 'side', noise: 3, backstab: 1.5, pen: 3, combo: MELEE_ATTACKS.hatchet },
+  },
+  // 草叉：便宜，丟了不心疼；不能改裝
+  pitchfork: {
+    name: '草叉', base: 'spear', cat: 'weapon', value: 300, stack: 1, rarity: 1,
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 1, combo: MELEE_ATTACKS.pitchfork },
+  },
+  // 刺劍：快、搆得遠、可刀返；判定很窄、擊退弱
+  rapier: {
+    name: '刺劍', base: 'longsword', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3, bladeParry: true, combo: MELEE_ATTACKS.rapier },
+  },
+  // 戰鎚：破甲與硬直強；距離短、不能刀返
+  warhammer: {
+    name: '戰鎚', base: 'longsword', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 5, combo: MELEE_ATTACKS.warhammer },
+  },
+  // 轉管手槍：短武器連開五發；很散、裝填久
+  pepperbox: {
+    name: '轉管手槍', base: 'flintpistol', cat: 'weapon', value: 2000, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 26, pellets: 1, spread: 0.06, range: 16, mag: 5, rpm: 200, reload: 3.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
+  },
+  // 暗殺手弩：安靜、單發重；裝填慢、射程短
+  assassinxbow: {
+    name: '暗殺手弩', base: 'handxbow', cat: 'weapon', value: 2000, stack: 1, rarity: 3,
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 75, speed: 75, spread: 0.02, range: 22, mag: 1, rpm: 60, reload: 2.6, bloom: 0, recoilV: 0.4, noise: 4, aimView: 36, aimPush: 6 },
+  },
+
   // ---------- 神工（稀有度 5）：比同類好用的武器強三到五成，價值十倍以上；敵人不會拿 ----------
-  // noShop：外觀確認前先不上架、不掉落，只能用 Demo 的「補齊軍械庫」拿到
+  // 只能向信任 4 級的商人買，或在高價值房間極低機率撿到（groundLoot.js）
   // 騎士長劍：長劍的每段傷害 ×1.3、穿甲 5
   knightsword: {
-    name: '騎士長劍', base: 'longsword', cat: 'weapon', value: 24000, stack: 1, rarity: 5, noShop: true,
+    name: '騎士長劍', base: 'longsword', cat: 'weapon', value: 24000, stack: 1, rarity: 5,
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 5, combo: MELEE_ATTACKS.knightsword, bladeParry: true },
   },
   // 鎏金雙管：雙管獵槍，彈丸更重、裝填快、打得稍遠
   gildeddouble: {
-    name: '鎏金雙管', base: 'doublebarrel', cat: 'weapon', value: 26000, stack: 1, rarity: 5, noShop: true,
+    name: '鎏金雙管', base: 'doublebarrel', cat: 'weapon', value: 26000, stack: 1, rarity: 5,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 17, pellets: 7, spread: 0.11, range: 20, mag: 2, rpm: 200, reload: 1.4, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
   },
   // 角木長弓：長弓，滿弓傷害與箭速高，拉得還比較快
   hornbow: {
-    name: '角木長弓', base: 'longbow', cat: 'weapon', value: 22000, stack: 1, rarity: 5, noShop: true,
+    name: '角木長弓', base: 'longbow', cat: 'weapon', value: 22000, stack: 1, rarity: 5,
     weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.8, dmgMin: 22, dmgMax: 90, speedMin: 28, speedMax: 62, spreadMin: 0.01, spreadMax: 0.09, range: 50, recoilV: 0.3, noise: 8, aimView: 45, aimPush: 10 },
   },
   // 王室拉栓槍：拉栓步槍，傷害高、拉栓與換彈都快
   royalrifle: {
-    name: '王室拉栓槍', base: 'rifle', cat: 'weapon', value: 28000, stack: 1, rarity: 5, noShop: true,
+    name: '王室拉栓槍', base: 'rifle', cat: 'weapon', value: 28000, stack: 1, rarity: 5,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.008, range: 56, mag: 5, rpm: 180, cycle: 0.45, autoReload: true, reload: 2.4, bloom: 0.013, recoilV: 1.2, noise: 40, aimView: 50, aimPush: 11 },
   },
   // 王室決鬥槍：決鬥手槍的上下雙管版，2 發，不用慢慢瞄
   royalpistol: {
-    name: '王室決鬥槍', base: 'flintpistol', cat: 'weapon', value: 12000, stack: 1, rarity: 5, noShop: true,
+    name: '王室決鬥槍', base: 'flintpistol', cat: 'weapon', value: 12000, stack: 1, rarity: 5,
     weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 30, mag: 2, rpm: 120, reload: 2.2, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6 },
   },
 };

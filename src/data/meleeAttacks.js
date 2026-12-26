@@ -169,11 +169,19 @@ const poleaxe = [
   },
 ];
 
+/** 鎚、斧往下劈：把武器翻轉 90°，讓 -x 那側的鎚頭或斧刃朝下 */
+const edgeDown = (s) => ({ ...s, ...Object.fromEntries(['windupPose', 'impactPose', 'followPose']
+  .map((k) => [k, { ...s[k], blade: [s[k].blade[0], s[k].blade[1], 1.5] }])) });
+
 const POSES = {
   longsword, spear, dagger, poleaxe,
   greatsword: longsword, saber: longsword, knightsword: longsword,
   boarspear: [spear[0], spear[0]],
   stiletto: dagger, skinner: dagger,
+  warhammer: [longsword[0], edgeDown(longsword[2])],
+  rapier: [longsword[1], longsword[1], longsword[1]],
+  hatchet: [dagger[0], edgeDown(longsword[2])],
+  pitchfork: spear,
 };
 
 /** 武器 id → 連段（數值＋姿勢） */
