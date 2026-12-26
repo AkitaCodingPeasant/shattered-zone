@@ -103,6 +103,7 @@ let meleeWeaponIds = [];
 let actionTime = 0;
 
 // ---------- 場景（燈光與遊戲相同） ----------
+const FLOOR = 240; // 地板邊長，Boss 合覽拉遠時也要蓋滿畫面
 const view = $('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -137,9 +138,9 @@ scene.add(sun, sun.target);
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(20, 20);
+  tex.repeat.set(20 * FLOOR / 80, 20 * FLOOR / 80);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR, FLOOR), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -432,6 +433,37 @@ function camNear(target = center, dist = 7) {
   camera.position.copy(controls.target).add(dir);
 }
 
+/** Boss 陣容：沿 dir 方向看，把所有角色連同名字放在畫面正中央，距離剛好放得下 */
+const BOSS_TOP = 2.3, FILL_X = 0.94, FILL_Y = 0.84; // 含高舉武器的高度、左右與上下最多佔畫面多少
+function camBosses(dir, minDist) {
+  const points = actors.flatMap(({ base: b }) => [-0.6, 0.6].flatMap((x) => [new THREE.Vector3(b.x + x, BOSS_TOP, b.z - 0.3), new THREE.Vector3(b.x + x, 0, b.z + 0.4)]));
+  for (const { isMesh, position: o, geometry } of layoutGroup.children) {
+    if (!isMesh) continue;
+    const { width, height } = geometry.parameters;
+    for (const x of [-0.5, 0.5]) points.push(new THREE.Vector3(o.x + x * width, 0, o.z + height / 2));
+  }
+  dir.normalize();
+  controls.target.copy(center);
+  let dist = minDist;
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), box = new THREE.Box2(), mid = new THREE.Vector2(), size = new THREE.Vector2(), v = new THREE.Vector3();
+  const place = () => {
+    camera.position.copy(controls.target).addScaledVector(dir, dist);
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
+  };
+  // 透視會讓近的東西變大，反覆修正幾次就會收斂
+  for (let i = 0; i < 8; i++) {
+    place();
+    box.makeEmpty();
+    for (const p of points) box.expandByPoint(mid.copy(v.copy(p).project(camera)));
+    box.getCenter(mid);
+    box.getSize(size);
+    controls.target.add(v.set(mid.x * camera.aspect, mid.y, 0).multiplyScalar(dist * tan).applyQuaternion(camera.quaternion));
+    dist = Math.max(minDist, dist * Math.max(size.x / FILL_X, size.y / FILL_Y) / 2);
+  }
+  place();
+}
+
 // 雙擊角色：拉近
 const ray = new THREE.Raycaster();
 renderer.domElement.addEventListener('dblclick', (e) => {
@@ -692,12 +724,8 @@ function showLayout() {
   buildLayout();
   if (ui.mode === 'hair') camNear(center, Math.max(13.5, 17.5 / camera.aspect));
   else if (ui.mode !== 'boss') camGame();
-  else if (ui.bossLineup === 'comparison' || ui.bossLineup === 'traders') {
-    const halfWidth = (actors.length - 1) * (showsTraders() ? TRADER_SPACING : BOSS_SPACING) / 2 + 1.3;
-    const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
-    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
-  } else camNear(center, SOLO_BOSSES.includes(ui.bossLineup) ? 6 : 9.5);
+  else if (ui.bossLineup === 'comparison' || ui.bossLineup === 'traders') camBosses(new THREE.Vector3(0, 0.6, 0.8), 7);
+  else camBosses(new THREE.Vector3(0, CAMERA.height, CAMERA.back), 5);
 }
 
 buttons($('modes'), MODES, 'mode', showLayout);
@@ -736,7 +764,7 @@ const syncFreeze = () => {
 $('freeze').onchange = syncFreeze;
 $('ftime').oninput = () => { $('freeze').checked = true; syncFreeze(); };
 $('cam-game').onclick = () => camGame();
-$('cam-near').onclick = () => camNear();
+$('cam-near').onclick = () => (ui.mode === 'boss' ? showLayout() : camNear());
 
 // ---------- 主迴圈 ----------
 function resize() {
