@@ -9,6 +9,8 @@ import { playNoise, playTone } from '../core/audio.js';
 import { CameraRig } from './cameraRig.js';
 import { makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
+import { closeEyes, makeFall, poseFall } from './fallMotion.js';
+import { makeRise, riseEyes } from './riseMotion.js';
 import { makeVisClip } from './vision.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
@@ -17,7 +19,6 @@ const CUT_TIME = 0.25;     // 跳過時先淡到黑的時間
 const WALK = 2.2, RUN = 5.5;
 const TURN = 9;            // 轉身快慢
 const FACE_HEIGHT = 1;     // 鏡頭拉近時改看身體中段（公尺）
-const LIE_HEIGHT = 0.28;   // 躺著時模型離地多高；鏡頭會貼地拍，所以比陣亡姿勢低
 const LINE_TIME = [1.3, 0.15]; // 台詞沒寫 time 時停留的秒數：基本＋每個字
 const SMOKE_LIFT = 0.5;
 const BEAM_LAYERS = 28;
@@ -29,6 +30,8 @@ const smooth = (k) => k * k * (3 - 2 * k);
 const EASE = { smooth, linear: (k) => k, in: (k) => k * k * k, out: (k) => 1 - (1 - k) ** 3 };
 const SWAY = 0.012;        // 手持晃動 1 時鏡頭轉動的幅度（弧度）
 const lineTime = ({ text, time }) => time ?? LINE_TIME[0] + text.length * LINE_TIME[1];
+/** 固定亂數：每次播放的倒法都一樣，鏡頭才對得準 */
+const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
 const SOUNDS = {
@@ -52,8 +55,9 @@ class Actor {
     this.pos = pos.clone();
     this.own = own;          // true = 演員，演完移除
     this.yaw = this.wantYaw = mesh.rotation.y;
-    this.lie = this.lieTo = 0;
-    this.lieTime = 1;
+    this.fall = null;        // 倒下（fallMotion.js），倒下後一直維持倒地姿勢
+    this.rise = null;        // 爬起來（riseMotion.js）
+    this.t = 0;              // 倒下或爬起來過了幾秒
     this.goal = null;        // 移動中：{ to, speed, run, face }
     this.saved = own ? null : { pos: mesh.position.clone(), rot: mesh.rotation.clone(), visible: mesh.visible };
     if (own) {
@@ -70,18 +74,51 @@ class Actor {
     this.ride = null;
   }
 
-  act({ face, lie, hide, weapon, time }) {
+  act({ face, fall, rise, hide, weapon }) {
     if (face != null) this.wantYaw = rad(face);
-    if (lie != null) {
-      this.lieTo = lie ? 1 : 0;
-      this.lieTime = time ?? 0.8;
-      if (lie && time == null) this.lie = 1; // 沒寫時間 = 在畫面外直接換成躺著
+    if (fall) this.drop(fall);
+    if (rise && this.fall) {
+      this.rise = makeRise(this.fall, rise === true ? undefined : rise);
+      this.t = 0;
     }
     if (hide != null) this.mesh.visible = !hide;
     if (weapon !== undefined && this.own) {
       setChibiWeapon(this.mesh, weapon);
       this.clip.track(this.mesh.userData.weaponMesh);
     }
+  }
+
+  /** 倒下：push 是被推往的方向（度，相對面向；180 = 往後） */
+  drop({ kind = 'front', push = 180, side = 1, delay = 0, laid = false, seed = 7 }) {
+    this.goal = null;
+    this.rise = null;
+    this.yaw = this.wantYaw;
+    this.fall = makeFall(this.mesh, { kind, side, push: rad(push), origin: this.pos, yaw: this.yaw, random: seeded(seed) });
+    this.t = laid ? this.fall.duration : -delay;
+    this.landed = laid;
+  }
+
+  /** 倒下、躺著與爬起來。回傳 false = 已經站好了 */
+  lying(dt, state) {
+    const { fall, rise, mesh } = this;
+    if (!fall) return false;
+    this.t += dt;
+    if (rise) {
+      if (this.t >= rise.duration) {
+        this.fall = this.rise = null;
+        closeEyes(mesh, 0);
+        return false;
+      }
+      poseFall(mesh, rise, this.t, state);
+      closeEyes(mesh, riseEyes(rise, this.t));
+      return true;
+    }
+    poseFall(mesh, fall, Math.min(fall.duration, Math.max(0, this.t)), state);
+    if (!this.landed && this.t >= (fall.fly?.land ?? fall.duration * 0.7)) {
+      this.landed = true;
+      for (let k = 0; k < 3; k++) this.raid.effects.dust(mesh.position);
+    }
+    return true;
   }
 
   update(dt, time) {
@@ -103,11 +140,9 @@ class Actor {
       pos.y += (ground - pos.y) * (1 - Math.exp(-dt * 14));
     }
     this.yaw += angleDiff(this.yaw, this.wantYaw) * (1 - Math.exp(-dt * TURN));
-    const turn = dt / Math.max(0.01, this.lieTime);
-    this.lie = this.lieTo > this.lie ? Math.min(this.lieTo, this.lie + turn) : Math.max(this.lieTo, this.lie - turn);
-    const lie = smooth(this.lie);
-    mesh.rotation.set((-Math.PI / 2) * lie, this.yaw, 0, 'YXZ');
-    mesh.position.set(pos.x, pos.y + LIE_HEIGHT * lie, pos.z);
+    if (this.lying(dt, { time, calm: true })) return;
+    mesh.rotation.set(0, this.yaw, 0, 'YXZ');
+    mesh.position.copy(pos);
     poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
   }
@@ -118,6 +153,7 @@ class Actor {
       this.clip.dispose();
       return;
     }
+    if (this.fall) closeEyes(this.mesh, 0);
     const { pos, rot, visible } = this.saved;
     this.mesh.position.copy(pos);
     this.mesh.rotation.copy(rot);
@@ -258,7 +294,7 @@ export class Cutscenes {
     setChibiWeapon(mesh, def.weapon ?? null);
     mesh.rotation.y = rad(def.face ?? 0);
     const actor = new Actor(raid, mesh, this.point(def.at), true);
-    if (def.lie) actor.act({ lie: true });
+    if (def.lie) actor.act({ fall: { kind: def.lie, laid: true } });
     mesh.visible = !def.hide;
     this.actors.set(id, actor);
   }

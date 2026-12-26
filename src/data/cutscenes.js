@@ -16,7 +16,7 @@
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
  *               外觀三選一：npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）
- *               lie: true 一開始就躺著；hide: true 一開始看不到
+ *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
  *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 一段城牆
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
@@ -32,7 +32,10 @@
  *             寫成陣列 [切到的鏡頭, 接著的運鏡] 就是一個會動的鏡頭。拍某人的正面：yaw 填他的 face
  *             推軌變焦：zoom 變大的同時 fov 變小，人大小不變、背景壓過來
  *   move      { 代號: { to, run, speed 公尺／秒, face 到達後的面向 } }；填 null = 停在原地
- *   act       { 代號: { at 直接換位置, face, lie: true／false（倒下／爬起；倒下沒寫 time = 直接躺著）, hide: true／false, weapon, time 秒, ride: [道具代號, x, y, z 公尺] 搭在道具上 } }
+ *   act       { 代號: { at 直接換位置, face, hide: true／false, weapon, ride: [道具代號, x, y, z 公尺] 搭在道具上,
+ *               fall: { kind 倒下動作（fallMotion.js 的 FALLS）, push 被推往的方向（度，相對面向；180 = 往後，擊飛才有用）, side: 1／-1 倒向哪側,
+ *                       delay 幾秒後才倒, laid: true 直接躺好, seed 換一組姿勢 }，倒下後一直躺著,
+ *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
  *             道具另有 fall: { tilt 度, sink 公尺, time, delay }：倒塌
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
  *   fade      { to 0～1, color 預設黑, time }
@@ -93,12 +96,15 @@ export const CUTSCENES = [
         camera: [{ at: [112, 21], zoom: 0.4, yaw: 14, pitch: 4, lift: 2.6, fov: 50, roll: 6 }, { at: [112, 21], zoom: 0.32, yaw: 6, pitch: 4, lift: 2.6, fov: 50, roll: -5, time: 2.2, ease: 'linear' }],
         act: { w2: { fall: { tilt: 74, sink: 2.4, time: 0.9 } }, w1: { fall: { tilt: 66, sink: 2.6, time: 1, delay: 0.2 } }, w3: { fall: { tilt: 70, sink: 2.6, time: 1, delay: 0.3 } } }, smoke: [[108, 23], [112, 24], [116, 23]], wait: 1.5 },
       { speed: 1, sound: 'rumble', shake: 1, smoke: [[105, 24], [110, 26], [114, 25], [119, 24]], dust: 0x5e3a34, wait: 0.8 },
-      // 震波把人掀翻
-      { sound: 'slam', shake: 1, speed: 0.5, act: { player: { lie: true, time: 0.45 }, mate: { lie: true, time: 0.35 }, rear: { lie: true, time: 0.4 }, lead: { lie: true, time: 0.5 } },
-        camera: [{ at: 'player', zoom: 0.18, yaw: 92, pitch: 6, fov: 50, roll: 5 }, { at: 'player', zoom: 0.12, yaw: 92, pitch: 5, fov: 56, roll: 16, time: 0.8, ease: 'in' }], smoke: [['cart', 1, 1], ['cart', 2, -1]], dust: 0x8a5a50, wait: 0.5 },
+      // 震波把人掀翻：離城近的先被吹倒，慢動作一路掃到玩家
+      { sound: 'slam', shake: 1, speed: 0.55, smoke: [['player', 3, -2], ['player', 4, 0], ['player', 3, 2]], dust: 0x8a5a50,
+        act: { player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5 } }, mate: { fall: { kind: 'blown', delay: 0.12, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.24, seed: 41 } } },
+        camera: [{ at: 'cart', zoom: 0.21, yaw: -72, pitch: 6, lift: 1.3, fov: 54, roll: 3 }, { at: 'cart', zoom: 0.24, yaw: -74, pitch: 5, lift: 1.1, fov: 54, roll: -5, time: 1.2, ease: 'out' }], wait: 1 },
+      { sound: 'slam', shake: 0.6, speed: 0.5, smoke: [['player', 1.2, -2.2]], dust: 0x8a5a50,
+        camera: [{ at: ['player', -0.3, 0], zoom: 0.15, yaw: 24, pitch: 5, lift: 0.8, fov: 46, roll: 6 }, { at: ['player', -1.4, 0], zoom: 0.12, yaw: 14, pitch: 5, lift: 0.45, fov: 46, roll: 14, time: 1.1 }], wait: 1.05 },
       { fade: { to: 1, color: '#fff', time: 0.3 }, wait: 0.7 },
       // 主觀視角：側躺著睜開眼，先看到破掉的空箱，再看到隊長
-      { speed: 1, act: { cart: { hide: true }, w1: { hide: true }, w2: { hide: true }, w3: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, player: { at: [21, 61], face: 20, lie: true, hide: true } },
+      { speed: 1, act: { cart: { hide: true }, w1: { hide: true }, w2: { hide: true }, w3: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, player: { at: [21, 61], face: 20, fall: { kind: 'front', laid: true, side: -1, seed: 3 }, hide: true } },
         beam: { red: { to: 0 } }, light: { color: 0xe0a4b0, power: 0.9 }, eyes: { open: 0, blur: 14 }, fade: { to: 0 }, sound: 'ring', camera: { at: [24, 58], zoom: 0.13, yaw: -45, pitch: 5, lift: 0.5, fov: 48, roll: 72, sway: 1.6 }, wait: 0.7 },
       { eyes: { open: 0.4, blur: 9, time: 0.5 }, sound: 'heart', wait: 0.65 },
       { eyes: { open: 0, time: 0.12 }, wait: 0.25 },
@@ -108,8 +114,11 @@ export const CUTSCENES = [
       // 正上方旋轉升起，看到整個翻車現場
       { eyes: { open: 1, blur: 0 }, act: { player: { hide: false } }, smoke: [[19, 54], [22, 55]], dust: 0x5c5f66,
         camera: [{ at: 'player', zoom: 0.12, yaw: 20, pitch: 88, lift: 0.4, fov: 42, roll: 40 }, { at: [21.5, 59], zoom: 0.62, yaw: 0, pitch: 84, lift: 0, fov: 42, roll: 0, time: 2 }], light: { time: 2.6 }, wait: 1.95 },
-      // 低角度爬起來，望向空箱
-      { act: { player: { lie: false, time: 0.8 } }, camera: [{ at: 'player', zoom: 0.17, yaw: 40, pitch: 5, lift: 0.5, fov: 40 }, { at: 'player', zoom: 0.15, yaw: 28, pitch: 5, lift: 1, fov: 40, time: 1.1 }], wait: 1.1 },
+      // 貼地特寫：睜眼，雙手撐地
+      { act: { player: { rise: 3.1 } }, camera: [{ at: 'player', zoom: 0.1, yaw: 60, pitch: 6, lift: 0.3, fov: 40, roll: 8 }, { at: 'player', zoom: 0.11, yaw: 48, pitch: 5, lift: 0.5, fov: 40, roll: 0, time: 1.5 }], sound: 'heart', wait: 1.45 },
+      // 拉開，跪起身站穩
+      { camera: [{ at: 'player', zoom: 0.17, yaw: -20, pitch: 6, lift: 0.55, fov: 40 }, { at: 'player', zoom: 0.15, yaw: -8, pitch: 5, lift: 1, fov: 40, time: 1.6 }], wait: 1.65 },
+      // 望向空箱
       { act: { player: { face: 135 } }, camera: [{ at: 'player', zoom: 0.12, yaw: -25, pitch: 14, lift: 1.1, fov: 40 }, { at: ['player', 1, -1], zoom: 0.16, yaw: -30, pitch: 18, lift: 0.8, fov: 40, time: 1.2 }], wait: 1.2 },
     ],
   },
@@ -163,9 +172,9 @@ export const CUTSCENES = [
       { line: { name: '劫掠民', text: '「等一下……那是什麼聲音？」' }, act: { a: { face: 180 } } },
       { shake: 1, sound: 'rumble', wait: 0.9 },
       { fade: { to: 1, color: '#fff', time: 0.25 }, shake: 1, wait: 0.7 },
-      { act: { a: { hide: true }, b: { hide: true }, player: { lie: true } }, camera: { at: 'player', zoom: 0.4, yaw: 20, pitch: 40 }, wait: 0.3 },
+      { act: { a: { hide: true }, b: { hide: true }, player: { fall: { kind: 'front', laid: true } } }, camera: { at: 'player', zoom: 0.4, yaw: 20, pitch: 40 }, wait: 0.3 },
       { fade: { to: 0, color: '#fff', time: 1.6 }, camera: { at: 'player', zoom: 0.55, yaw: 0, pitch: 50, time: 4 }, smoke: [['player', 1, -1], ['player', -1, 1]], wait: 1.8 },
-      { act: { player: { lie: false, time: 1.2 } }, wait: 1.6 },
+      { act: { player: { rise: 2.4 } }, wait: 2.5 },
     ],
   },
 ];

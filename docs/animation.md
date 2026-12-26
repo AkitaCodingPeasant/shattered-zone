@@ -15,6 +15,7 @@
 | 沒穿胸甲時的衣服、靴子、披風 | `src/game/clothes.js` 的 `CLOTHES`，每個陣營一套，穿上胸甲就換掉。沒指定 `accent` 時腰布用 `TRIM` 的顏色。Boss 建模時傳 `plain: true`，維持素面身體 |
 | 走路與跑步動作（依武器） | `src/game/runMotion.js`。`RUN_STYLES` 是各種跑姿，`WALK_STYLES` 是平常走路時武器的變化（維持朝前，隨時能出手），`CALM_STYLES` 是巡邏與演出時的放鬆拿法（扛肩、當手杖、垂在身側）。`BY_HOLD` 依握持方式、`BY_WEAPON` 依武器指定用哪一種，欄位寫在檔案開頭 |
 | 倒下動作與倒地姿勢 | `src/game/fallMotion.js`。`CLIPS` 是七種動作的影格，`pickFall()` 依受擊方式選動作。戰局由 `src/game/falls.js`（`raid.falls`）播放：避開牆與高低差，播完才重新合併網格。屍體換過裝備後要呼叫 `raid.falls.refresh(mesh)`，姿勢才不會跑掉 |
+| 從趴倒爬起來（目前只有演出用） | `src/game/riseMotion.js`，影格格式與播放沿用 `fallMotion.js` |
 | 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`（傷害與時間在 `meleeStats.js`）、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
 
 ## 角色預覽與資源
