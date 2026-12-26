@@ -493,7 +493,7 @@ function textTexture(ch, color) {
   return (indicatorTex[key] = t);
 }
 
-/** 敵人頭上的 ! / ? 提示 */
+/** 敵人頭上的 ! / ? 提示。set 決定內容，show 決定玩家現在看不看得到，兩者都成立才顯示 */
 export function makeIndicator() {
   // 一開始就帶貼圖：之後只換貼圖，不必因「有沒有貼圖」重新編譯著色器
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('?', '#ffd34d'), depthTest: false, transparent: true }));
@@ -501,9 +501,13 @@ export function makeIndicator() {
   sp.position.y = 2.3;
   sp.renderOrder = 10;
   sp.visible = false;
+  let shown = true, active = false;
+  const refresh = () => { sp.visible = shown && active; };
+  sp.userData.show = (on) => { shown = on; refresh(); };
   sp.userData.set = (mode) => {
-    if (!mode) { sp.visible = false; return; }
-    sp.visible = true;
+    active = !!mode;
+    refresh();
+    if (!mode) return;
     const tex = mode === 'alert' ? textTexture('!', '#ffd34d') : mode === 'combat' ? textTexture('!', '#ff4d4d') : textTexture('?', '#ffd34d');
     sp.material.map = tex;
   };

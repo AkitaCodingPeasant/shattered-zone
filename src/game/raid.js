@@ -842,8 +842,9 @@ export class Raid {
   /**
    * 只顯示玩家視線內的敵人：俯視角的緊張感來源。
    * 視野距離見 Player.sight：所有方向 base 公尺，瞄準時準星方向的扇形延伸到 far。
-   * 身體只露出一部分時整隻都算「看得到」（血條、提示照常顯示），
+   * 身體只露出一部分時整隻都算「看得到」（血條照常顯示），
    * 身體本身由可視圖裁切，只畫出視野內的部分（見 makeVisClip）。
+   * 頭上的 ! / ? 不會被裁切，身體中心露出來才顯示；只露出武器或只有標記紅光時不顯示。
    */
   updateVisibility(sight = this.player.sight) {
     const p = this.player, w = this.world;
@@ -886,6 +887,7 @@ export class Raid {
       e.clip.set(p.alive && !shared);
       e.clip.hide(p.alive && !seen && !shared);
       e.clip.mark(marked);
+      e.indicator.userData.show(!p.alive || shared || (seen && this.bodySeen(e, footY, sight)));
       // 玩家死亡後整隻顯示，樓板擋住的除外
       e.mesh.visible = p.alive ? marked || seen || shared : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
     }
@@ -911,24 +913,34 @@ export class Raid {
     return true;
   }
 
-  /** 只檢查腳下平面的能見度，整個模型由相同的地面視野邊界裁切。 */
-  partlySeen(e, footY, s = this.player.sight, boundsFor = measureSeenBounds) {
+  /** 腳下平面 footY 上的某一點看不看得到，回傳檢查用的函式 (x, z) => boolean */
+  groundSight(footY, s) {
     const p = this.player, w = this.world;
-    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
-    const d = Math.hypot(dx, dz);
-    const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
-    if (d > Math.max(s.base, s.far) + 2) return false;
     const y = footY + surfaceSightLift(p.pos.y, footY) - 1;
-    const seen = (x, z) => {
+    return (x, z) => {
       const ax = x - p.pos.x, az = z - p.pos.z;
       const dd = Math.hypot(ax, az);
       const range = dd < s.base ? s.base
         : Math.abs(angleDiff(s.yaw, Math.atan2(ax, az))) < s.cone ? s.far : s.base;
       return dd < range && w.hasSightLOS(p.pos.x, p.pos.z, x, z, p.pos.y, y);
     };
-    for (const o of SEEN_OFFSETS) {
-      if (seen(e.pos.x + nx * o, e.pos.z + nz * o)) return true;
-    }
+  }
+
+  /** 身體（中心與左右兩側）看不看得到，不算伸出去的武器和肢體 */
+  bodySeen(e, footY, s = this.player.sight, seen = this.groundSight(footY, s)) {
+    const p = this.player;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 1e-4 ? -dz / d : 1, nz = d > 1e-4 ? dx / d : 0;
+    return SEEN_OFFSETS.some((o) => seen(e.pos.x + nx * o, e.pos.z + nz * o));
+  }
+
+  /** 只檢查腳下平面的能見度，整個模型由相同的地面視野邊界裁切。 */
+  partlySeen(e, footY, s = this.player.sight, boundsFor = measureSeenBounds) {
+    const p = this.player;
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > Math.max(s.base, s.far) + 2) return false;
+    const seen = this.groundSight(footY, s);
+    if (this.bodySeen(e, footY, s, seen)) return true;
     // 模型前後伸出的武器或肢體也可能先越過陰影邊界。
     const { min, max } = boundsFor(e);
     for (const x of [min.x, e.pos.x, max.x]) {

@@ -93,7 +93,10 @@ marked = 探知符文範圍內 或 探測區覆蓋（scout.covers）或 殘影�
 shared = Boss 模擬的隊友（raid.simulationAllies）正看著這名 Boss
 clip.set(!shared)；clip.hide(!seen && !shared)；clip.mark(marked)
 mesh.visible = seen || marked || shared
+indicator    = shared || (seen && bodySeen(e))   // 頭上的 ! / ?
 ```
+
+頭上的 `!`／`?` 不受 `clip` 裁切，所以另外判斷：身體中心或左右兩側露出來才顯示（`raid.bodySeen`）。只露出武器，或只靠標記看到紅光時不顯示。
 
 標記只影響紅色輪廓，隔著牆和樓板都看得到。除了隊友共享的 Boss，身體一律依視野規則顯示全部、一部分或不顯示。玩家死亡後不裁切也不標記，樓板擋住的除外都整隻顯示。
 
