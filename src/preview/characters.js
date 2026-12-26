@@ -22,6 +22,8 @@ import { applyPose, previewClips } from '../game/bossClips.js';
 import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
 import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
 import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion.js';
+import { outfitFerryKnight } from '../game/ferryKnightModel.js';
+import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from '../game/ferryKnightMotion.js';
 import { holdsSpear, LISTENER_CLIPS, listenerStance } from '../game/listenerMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
@@ -80,6 +82,20 @@ const FALL_CASES = {
   blast: { name: '爆炸與重擊', cause: 'blast' },
 };
 const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
+
+// 只有外觀、還沒登記進 bossModels.js 的 Boss
+const DRAFT_BOSSES = {
+  ferryKnight: { name: '渡口騎士（暫名）', color: '#8fd0cd', chibi: { tunic: 0x1f6468, skin: 0, hair: 0 }, outfit: outfitFerryKnight },
+};
+function makeDraftBoss(id) {
+  const { chibi, outfit } = DRAFT_BOSSES[id], char = makeChibi({ plain: true, ...chibi });
+  outfit(char);
+  char.userData.ownRun = true;
+  return char;
+}
+const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? DRAFT_BOSSES[id];
+// 可以單獨看的 Boss
+const SOLO_BOSSES = ['baron', 'founder', 'ferryKnight'];
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -170,6 +186,8 @@ function makeActor({ faction, armor, boss, trader, weaponId, hairStyle, pack = n
   let mesh;
   if (ELEMENT_TRIO[boss]) {
     mesh = makeTrioModel(boss);
+  } else if (DRAFT_BOSSES[boss]) {
+    mesh = makeDraftBoss(boss);
   } else if (trader) {
     mesh = makeTraderModel(trader);
   } else if (boss) {
@@ -303,7 +321,7 @@ function buildLayout() {
   } else if (ui.mode === 'boss') {
     rows = 1;
     const addBoss = (id, x, z = 0, labelOffset = 1.27) => {
-      const boss = BOSSES[id] ?? ELEMENT_TRIO[id];
+      const boss = bossInfo(id);
       place(makeActor({ boss: id }), x, z);
       layoutGroup.add(label(boss.name, x, z + labelOffset, 0.27, boss.color));
     };
@@ -326,11 +344,11 @@ function buildLayout() {
         place(makeActor({ trader: id, armor: [null, null] }), index * TRADER_SPACING, 0);
         layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
       });
-    } else if (['baron', 'founder'].includes(ui.bossLineup)) {
+    } else if (SOLO_BOSSES.includes(ui.bossLineup)) {
       cols = 1;
       addBoss(ui.bossLineup, 0, 0, 2.05);
     } else {
-      const lineup = [...Object.keys(BOSSES).filter((id) => id !== 'leon'), ...Object.keys(ELEMENT_TRIO)];
+      const lineup = [...Object.keys(BOSSES).filter((id) => id !== 'leon'), ...Object.keys(DRAFT_BOSSES), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
       lineup.forEach((id, index) => addBoss(id, index * BOSS_SPACING, 0, 2.05));
     }
@@ -453,6 +471,7 @@ const CLIP_BOSSES = {
   duelist: { clips: DUELIST_CLIPS, stance: duelistStance },
   apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
   listener: { clips: LISTENER_CLIPS, stance: listenerStance },
+  ferryKnight: { clips: FERRY_KNIGHT_CLIPS, stance: ferryKnightStance },
   founder: { clips: FOUNDER_CLIPS, stance: founderStance, pose: poseFounder },
 };
 function poseClipBoss(a, [selected, clip], st, t) {
@@ -652,7 +671,7 @@ function syncMeleeControls() {
   if (ui.action === 'attack' && ui.mode === 'boss') {
     for (const [boss, { clips }] of Object.entries(CLIP_BOSSES)) {
       if (!['comparison', boss].includes(ui.bossLineup)) continue;
-      individual.push(...Object.entries(clips).map(([id, { name }]) => new Option(`${BOSSES[boss].name}・${name}`, `${boss}:${id}`)));
+      individual.push(...Object.entries(clips).map(([id, { name }]) => new Option(`${bossInfo(boss).name}・${name}`, `${boss}:${id}`)));
     }
   }
   $('melee-actions').hidden = !individual.length;
@@ -678,7 +697,7 @@ function showLayout() {
     const distance = halfWidth / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     controls.target.copy(center).add(new THREE.Vector3(0, 0.65, 0.65));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0, 0.6, 0.8), Math.max(7, distance + 1.7));
-  } else camNear(center, ['baron', 'founder'].includes(ui.bossLineup) ? 6 : 9.5);
+  } else camNear(center, SOLO_BOSSES.includes(ui.bossLineup) ? 6 : 9.5);
 }
 
 buttons($('modes'), MODES, 'mode', showLayout);
