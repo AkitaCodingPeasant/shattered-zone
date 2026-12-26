@@ -8,6 +8,7 @@ import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
+import { disposeMergedChibi, mergeChibi } from '../game/chibiMerge.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
@@ -49,7 +50,7 @@ const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
-const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
+const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
@@ -176,7 +177,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
 
 function updateHairPreview() {
   for (const { mesh, old, boss, defaultHair: [style, color] } of actors) {
-    if (old) continue;
+    if (old || mesh.userData.merged) continue; // 合併後的頭髮已經烘進網格
     const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
     if (ELEMENT_TRIO[boss]) styleTrioHair(mesh, boss, hairPreview.color === '');
@@ -186,6 +187,7 @@ function updateHairPreview() {
 
 function clearLayout() {
   for (const a of actors) {
+    disposeMergedChibi(a.mesh);
     for (const shape of a.attackShapes) {
       shape.geometry.dispose();
       shape.material.dispose();
@@ -299,6 +301,21 @@ function buildLayout() {
       place(makeActor({ faction: 'player', armor: [null, null], weaponId: null, hairStyle }), x, 0);
       layoutGroup.add(label(name, x, 1.12, 0.26));
     });
+  } else if (ui.mode === 'merge') {
+    // 同一個角色上下各一：上排是遊戲目前的做法，下排合併成骨架網格（game/chibiMerge.js）
+    cols = SETS.length; rows = 2;
+    SETS.forEach((s, c) => {
+      const look = { faction: fac, armor: s.ids, weaponId: wid, seed: c };
+      const original = makeActor(look), merged = makeActor(look);
+      place(original, c * DX, 0);
+      place(merged, c * DX, DZ * 1.2);
+      const { before, after } = mergeChibi(merged.mesh);
+      layoutGroup.add(label(s.name, c * DX, -1.1, 0.26));
+      layoutGroup.add(label(`${before} 個網格`, c * DX, 1.05, 0.22));
+      layoutGroup.add(label(`${after} 個網格`, c * DX, DZ * 1.2 + 1.05, 0.22, '#9fe0a8'));
+    });
+    layoutGroup.add(label('原本', -1.9, 0));
+    layoutGroup.add(label('合併', -1.9, DZ * 1.2));
   } else if (ui.mode === 'single') {
     cols = 1; rows = 1;
     place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: wid, seed: 0 }), 0, 0);
