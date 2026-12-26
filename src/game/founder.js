@@ -91,7 +91,7 @@ export class Founder extends ClipBoss {
   advance(dt, a) {
     switch (a.kind) {
       case 'fire': this.advanceFire(dt, a); break;
-      case 'charge': case 'chargeHurt': this.advanceCharge(dt, a); break;
+      case 'charge': this.advanceCharge(dt, a); break;
       case 'stun': if (a.t >= FOUNDER_STUN.time) { this.hideT = 0; this.idle(0); } break;
     }
   }
@@ -125,9 +125,8 @@ export class Founder extends ClipBoss {
 
   // ---------- 炸彈 ----------
   startCharge() {
-    const hurt = this.hp < this.maxHp * FOUNDER_CHARGE.hurtAt, { pos } = this.target;
     this.lobs++;
-    this.play(hurt ? 'chargeHurt' : 'charge', { time: hurt ? FOUNDER_CHARGE.hurt : FOUNDER_CHARGE.time, spot: pos.clone(), hissT: 0 });
+    this.play('charge', { time: FOUNDER_CHARGE.time, spot: this.target.pos.clone(), hissT: 0 });
   }
 
   /** 舉著炸彈，這時被打中就會炸在手上。 */

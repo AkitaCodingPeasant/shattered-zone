@@ -34,6 +34,7 @@ const strain = (s) => ({ ...overhead, weapon: [0.28 + 0.015 * s, y(1.57), -0.13]
 const leanBack = { ...overhead, weapon: [0.28, y(1.5), -0.3], left: [-0.28, y(1.5), -0.3], body: [0, -0.08, -0.08], torso: [-0.28, 0, 0] };
 const tossed = { ...wide, weapon: [0.3, y(0.98), 0.62], left: [-0.3, y(0.98), 0.62], body: [0, -0.08, 0.14], torso: [0.42, 0, 0], footR: [0.07, 0, 0.2], footL: [-0.08, 0, -0.14] };
 const reloadDip = { ...reach, weapon: [0.27, y(0.55), -0.46], left: [-0.27, y(0.55), -0.46], body: [0, -0.15, 0] };
+const throwAt = FOUNDER_CHARGE.time;
 const charging = (name, time) => {
   const swell = [];
   for (let t = READY + 0.2, side = 1; t < time - 0.3; t += 0.16, side = -side) swell.push([t, strain(side)]);
@@ -43,7 +44,6 @@ const charging = (name, time) => {
       [time + EMPTY, reloadDip], [time + FOUNDER_CHARGE.end - 0.2, reach], [time + FOUNDER_CHARGE.end, guard]],
   };
 };
-const THROW_AT = { charge: FOUNDER_CHARGE.time, chargeHurt: FOUNDER_CHARGE.hurt };
 
 // 被打斷：炸彈在手上炸開，一屁股坐倒，頭晃來晃去。
 const blasted = { ...wide, weapon: [0.55, y(1.25), -0.1], left: [-0.55, y(1.25), -0.1], body: [0, -0.02, -0.14], torso: [-0.4, 0, 0], look: [-0.3, 0] };
@@ -55,7 +55,7 @@ const stun = {
 };
 
 export const FOUNDER_CLIPS = {
-  fire, charge: charging('舉彈蓄力、丟出', THROW_AT.charge), chargeHurt: charging('舉彈蓄力（半血）', THROW_AT.chargeHurt), stun,
+  fire, charge: charging('舉彈蓄力、丟出', throwAt), stun,
 };
 
 export function founderStance({ moving, running: runs, alert = 1 }, gait) {
@@ -66,8 +66,8 @@ export function founderStance({ moving, running: runs, alert = 1 }, gait) {
 /** 動作進行到 t 秒時，炸彈在哪、多熱，砲管多紅。 */
 export function founderProps(kind, t) {
   if (kind === 'fire') return { gun: Math.min(1, Math.max(0, (t - FIRE.raise) / (FIRE.shots * FIRE.every)) * 0.8 + 0.1), laugh: true };
-  if (THROW_AT[kind]) {
-    const time = THROW_AT[kind];
+  if (kind === 'charge') {
+    const time = throwAt;
     if (t < GRAB) return {};
     if (t < time) return { bomb: 'hands', heat: Math.min(1, Math.max(0, (t - UP) / (time - UP))), lit: t > UP, laugh: t > UP, slung: true };
     return { bomb: t < time + EMPTY ? null : 'back', slung: t < time + FOUNDER_CHARGE.end - 0.1, laugh: t < time + EMPTY };
