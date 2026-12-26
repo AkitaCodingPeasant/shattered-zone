@@ -262,7 +262,7 @@ export class RaidUI {
     setMarkup(el.extracts, r.extracts.map((ex) => {
       const dx = ex.pos.x - p.pos.x, dz = ex.pos.z - p.pos.z;
       const d = Math.hypot(dx, dz);
-      const a = Math.atan2(dx, -dz);
+      const a = Math.atan2(dx, -dz) + r.view.yaw; // 箭頭是畫面上的方向
       const arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
       return `<div class="ex"><span class="arrow">${arrow}</span> ${ex.name} <b>${Math.round(d)}m</b>${ex.keys && !r.world.connected(r.spawnPos, ex.pos) ? `<div class="need">需要${keyNames(ex.keys)}</div>` : ''}</div>`;
     }).join('') + (r.quests ? r.quests.lines().map((q) =>

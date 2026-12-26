@@ -16,6 +16,7 @@ import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { CameraRig, turnFlat } from './cameraRig.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { ENEMY_TYPES } from './enemy.js';
@@ -170,6 +171,7 @@ export class Raid {
     scene.background = new THREE.Color(0x202937);
     scene.fog = new THREE.Fog(0x202937, 43, 83);
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
+    this.view = new CameraRig(); // 鏡頭方向（J／K 旋轉、L 俯視）
     scene.add(new THREE.HemisphereLight(0xb8d2ff, 0x5f5450, 1.9));
     const sun = (this.sun = new THREE.DirectionalLight(0xffe0bd, 1.8));
     sun.castShadow = true;
@@ -556,6 +558,7 @@ export class Raid {
     }
 
     if (input.wasPressed('Tab') || input.wasPressed('KeyI')) this.toggleInv();
+    if (!this.invOpen) this.view.handleInput(dt, input);
 
     this.updateAimKick(dt);
     this.computeAim();
@@ -583,7 +586,7 @@ export class Raid {
     this.mergeVisible();
     this.updateCamera(dt, sight.push);
     this.vision.update(this.player.pos, dt, sight);
-    this.vision.cutaway.update(this.player.pos, dt, this.camera);
+    this.vision.cutaway.update(this.player.pos, dt, this.camera, this.view.yaw);
     for (const door of this.doors) door.update(dt);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
@@ -670,6 +673,12 @@ export class Raid {
     const p = this.player.pos;
     // 鏡頭跟隨準星指向的地形，開火震動在下方另行疊加。
     const off = _v.copy(this.rawAim).sub(p);
+    // 旋轉時偏移量跟著轉，玩家在畫面上的位置才不會晃動
+    const turn = this.view.update(dt);
+    if (turn) {
+      turnFlat(off, turn);
+      turnFlat(this.camFocus.sub(p), turn).add(p);
+    }
     off.y = 0;  // 加回 p 之後，鏡頭高度跟著角色所在的地面
     // 瞄準時鏡頭往準星方向推遠（距離依武器與瞄具），看得到更遠的地方
     const k = this.player.alive ? this.player.aimK : 0;
@@ -682,8 +691,7 @@ export class Raid {
     this.shake = Math.max(0, this.shake - dt * 3);
     const sx = (Math.random() - 0.5) * this.shake, sz = (Math.random() - 0.5) * this.shake;
     const fy = this.camFocus.y;
-    this.camera.position.set(this.camFocus.x + sx, fy + CAMERA.height, this.camFocus.z + CAMERA.back + sz);
-    this.camera.lookAt(this.camFocus.x + sx, fy, this.camFocus.z + sz);
+    this.view.place(this.camera, this.camFocus.x + sx, fy, this.camFocus.z + sz);
     const snap = (axis) => {
       const d = p.dot(axis);
       return (Math.round(d / SHADOW_TEXEL) * SHADOW_TEXEL - d);
@@ -892,7 +900,7 @@ export class Raid {
   strayDirection(pos, dx, dz) {
     const yaw = Math.atan2(-dx, -dz) + rand(...RONIN_PARRY.strayTurn) * (Math.random() < 0.5 ? -1 : 1);
     this.effects.parrySparks(pos, 2);
-    this.effects.parryRing(pos);
+    this.effects.parryRing(pos, this.view);
     return { dx: Math.sin(yaw), dz: Math.cos(yaw), slope: rand(0, 0.35) };
   }
 

@@ -47,7 +47,7 @@
 
 ## 擋住玩家的牆與山變半透明（`game/cutaway.js`）
 
-玩家身體被南側的牆、崖壁或山擋住時，`Cutaway` 在腳下平面開一個柔邊圓洞，洞裡的牆與山淡成半透明。這是純畫面效果，CPU 視線、子彈與敵人顯示都不變，所以不會提早看到牆後的敵人。
+玩家身體被靠鏡頭那一側的牆、崖壁或山擋住時，`Cutaway` 在腳下平面開一個柔邊圓洞，洞裡的牆與山淡成半透明。這是純畫面效果，CPU 視線、子彈與敵人顯示都不變，所以不會提早看到牆後的敵人。
 
 1. `raid.updateCommon` 每幀呼叫 `cutaway.update()`。`hides()` 從身體幾個點往鏡頭檢查地形與牆，任一點被擋就淡入，否則淡出。
 2. 啟動時，附近的網格換成挖洞材質。`cutOpens` 沿鏡頭方向找表面後方的空間：後面是山體內部或牆腳的部分保留原樣，不會露出空洞。
@@ -55,6 +55,12 @@
 4. 被挖掉的部分用 `CUT_LAYER` 另外畫進 `ghostRT`，alpha 記錄挖開的程度（離玩家越遠、後面空間越小就越低）。合成時從實心漸變到 `CUTAWAY.opacity`，形成羽化邊緣，並用同一套規則算陰影。
 
 範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），密林、道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
+
+## 鏡頭方向（`game/cameraRig.js`）
+
+`raid.view`（`CameraRig`）保存鏡頭的 `yaw`、`pitch`，處理 J／K／L，按鍵時間與轉速在檔案開頭。`raid.updateCamera` 用它擺放鏡頭，旋轉時跟隨偏移一起轉，玩家在畫面上不會晃動。背包打開時不接受旋轉按鍵。
+
+不要假設鏡頭在南側：螢幕方向轉世界方向用 `turnFlat(v, raid.view.yaw)`，要正對鏡頭的平面特效用 `raid.view.face(object)`。視線規則與視野遮罩不受鏡頭方向影響。
 
 ## 角色裁切與描邊（`makeVisClip`）
 

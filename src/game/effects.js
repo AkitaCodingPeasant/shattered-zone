@@ -113,14 +113,15 @@ export class Effects {
   }
 
   /** 浪人彈反：正對鏡頭、快速擴開的白圈。 */
-  parryRing(pos) {
+  parryRing(pos, view) {
     const e = this.spawn('parryRing', () => {
       const mat = new THREE.MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       return { obj: new THREE.Mesh(ringGeo, mat), mat };
     }, 0.18, 0.9, growRing);
     e.radius = 0.95;
     e.obj.position.copy(pos);
-    e.obj.rotation.x = Math.atan2(15, 26); // 圓圈平放，轉到遊戲鏡頭的俯角
+    view.face(e.obj);
+    e.obj.rotateX(Math.PI / 2); // 圓圈的幾何是平放的，立起來正對鏡頭
     growRing(e, 1);
   }
 

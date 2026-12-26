@@ -16,9 +16,10 @@ const REACH = 16;      // 玩家周圍幾公尺內的網格要換材質（最高
 const REFRESH = 1;     // 玩家移動超過這麼多公尺才重新挑選網格
 const PROBES = [[0, 0.3], [-0.4, 0.3], [0.4, 0.3], [0, 1.1]]; // 身體取樣點 [左右, 離地高度]，任一點被擋住就啟動
 
-/** 洞的濃度：0 = 不挖，1 = 完全挖開。洞是玩家腳下平面上的一個柔邊圓，只挖玩家南側（靠鏡頭）的東西 */
+/** 洞的濃度：0 = 不挖，1 = 完全挖開。洞是玩家腳下平面上的一個柔邊圓，只挖玩家靠鏡頭那一側的東西 */
 const CUT_FADE = /* glsl */ `
 uniform vec3 cutEye, cutFoot;
+uniform vec2 cutSide;
 uniform float cutStrength;
 vec3 cutGround(vec3 p) {
   vec3 ray = p - cutEye;
@@ -26,7 +27,7 @@ vec3 cutGround(vec3 p) {
 }
 float cutFade(vec3 p) {
   float r = distance(cutGround(p).xz, cutFoot.xz);
-  return cutStrength * smoothstep(0.1, 0.5, p.z - cutFoot.z)
+  return cutStrength * smoothstep(0.1, 0.5, dot(p.xz - cutFoot.xz, cutSide))
     * (1.0 - smoothstep(${CUTAWAY.inner.toFixed(2)}, ${CUTAWAY.outer.toFixed(2)}, r));
 }
 `;
@@ -70,6 +71,7 @@ export class Cutaway {
     this.uniforms = {
       cutEye: { value: new THREE.Vector3() },
       cutFoot: { value: new THREE.Vector3() },
+      cutSide: { value: new THREE.Vector2(0, 1) }, // 玩家往鏡頭的水平方向
       cutStrength: { value: 0 },
     };
     this.pass = { value: 0 };
@@ -112,15 +114,18 @@ export class Cutaway {
 
   /** 從身體往鏡頭看，有沒有牆或山擋著 */
   hides(pos, camera) {
-    const c = camera.position;
+    const c = camera.position, toward = this.uniforms.cutSide.value;
     return PROBES.some(([side, up]) => {
-      const x = pos.x + side, y = pos.y + up;
-      const dx = c.x - x, dz = c.z - pos.z, d = Math.hypot(dx, dz);
-      return this.world.terrainDist(x, y, pos.z, dx / d, (c.y - y) / d, dz / d, d) < d - 1e-6;
+      const x = pos.x + side * toward.y, y = pos.y + up, z = pos.z - side * toward.x;
+      const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
+      if (d < 1e-3) return false; // 鏡頭在正上方
+      return this.world.terrainDist(x, y, z, dx / d, (c.y - y) / d, dz / d, d) < d - 1e-6;
     });
   }
 
-  update(pos, dt, camera) {
+  /** yaw：鏡頭的水平角度（cameraRig.js） */
+  update(pos, dt, camera, yaw) {
+    this.uniforms.cutSide.value.set(Math.sin(yaw), Math.cos(yaw));
     const foot = this.uniforms.cutFoot.value;
     const on = this.hides(pos, camera);
     this.strength = on ? Math.min(1, this.strength + dt / CUTAWAY.fadeIn) : Math.max(0, this.strength - dt / CUTAWAY.fadeOut);

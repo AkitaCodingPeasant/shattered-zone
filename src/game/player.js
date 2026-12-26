@@ -9,6 +9,7 @@ import { muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
+import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
@@ -196,6 +197,8 @@ export class Player {
     if (input.isDown('KeyD')) mx += 1;
     const len = Math.hypot(mx, mz);
     if (len) { mx /= len; mz /= len; }
+    // 按鍵是畫面上的方向，轉成世界方向
+    ({ x: mx, z: mz } = turnFlat({ x: mx, z: mz }, raid.view.yaw));
     this.moveX = mx; this.moveZ = mz;
 
     if (input.wasPressed('Mouse2') && w?.def.bladeParry && this.parryCooldown === 0 &&

@@ -6,7 +6,6 @@ const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
 const GHOSTS = 3, GHOST_LIFE = 0.24;
-const CAMERA_TILT = -Math.atan2(26, 15); // 讓平面特效正對遊戲鏡頭
 const BLADE_BASE = new THREE.Vector3(-0.01, 0, 0.3), BLADE_TIP = new THREE.Vector3(-0.151, 0, 1.405);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -182,7 +181,7 @@ export class RoninEffects {
     e.size = 1;
     e.mat.color.setHex(penalty ? PENALTY : 0xdcecff);
     e.obj.position.copy(BLADE_TIP).multiplyScalar(0.8).applyAxisAngle(UP, KATANA_YAW).applyMatrix4(this.model.userData.pivot.matrixWorld);
-    e.obj.rotation.set(CAMERA_TILT, 0, 0);
+    this.raid.view.face(e.obj);
   }
 
   /** 掏槍前胸口的大閃光，往鏡頭方向移一點以免被身體擋住。 */
@@ -191,8 +190,9 @@ export class RoninEffects {
     const e = this.spawn('glint', life, 1, twinkle);
     e.size = 2.2;
     e.mat.color.setHex(0xffffff);
-    e.obj.position.set(pos.x, pos.y + 1.7, pos.z + 0.5);
-    e.obj.rotation.set(CAMERA_TILT, 0, 0);
+    const { view } = this.raid;
+    e.obj.position.set(pos.x + Math.sin(view.yaw) * 0.5, pos.y + 1.7, pos.z + Math.cos(view.yaw) * 0.5);
+    view.face(e.obj);
   }
 
   chop(pos, yaw, penalty) {
