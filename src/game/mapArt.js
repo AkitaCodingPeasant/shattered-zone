@@ -8,6 +8,7 @@ import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 import { makeWater } from './waterArt.js';
 import { makeGroundMaterial, SHADE_BASE } from './groundArt.js';
+import { makeWallMaterial } from './wallArt.js';
 
 const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
@@ -176,7 +177,7 @@ function buildGround(scene, map) {
   }
 
   // 地面頂面：平地每格一個四邊形；階梯每階一塊踏面，階與階之間補豎板（梯底、梯頂邊上的豎板由崖壁補）
-  const positions = [], uvs = [], indices = [], lips = []; // lips：踏面上離前緣幾公尺（只記踏面）
+  const positions = [], uvs = [], indices = [];
   const uvAt = (q) => [q[0] / CELL / W, 1 - q[2] / CELL / H];
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -201,7 +202,6 @@ function buildGround(scene, map) {
       for (let k = 0; k < n; k++) {
         const h = treadH(map, i, k, n);
         const q = [[k / n, 0], [k / n, 1], [(k + 1) / n, 0], [(k + 1) / n, 1]].map(([p, sv]) => P(...stairUV(d, p, sv), h));
-        lips.push([positions.length / 3, CELL / n]);
         pushQuad(positions, uvs, indices, q, uvAt, [0, 1, 0]);
         if (k > 0) {
           const hb = treadH(map, i, k - 1, n);
@@ -214,9 +214,6 @@ function buildGround(scene, map) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  const lip = new Float32Array(positions.length / 3).fill(9);
-  for (const [n, depth] of lips) { lip[n] = lip[n + 1] = 0; lip[n + 2] = lip[n + 3] = depth; }
-  geometry.setAttribute('lip', new THREE.BufferAttribute(lip, 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const floor = new THREE.Mesh(geometry, makeGroundMaterial(map, canvasTexture(canvas)));
@@ -336,7 +333,7 @@ function buildCliffs(scene, map) {
           for (const [u, v, h, w] of [[ua, va, ta, s0], [ub, vb, tb, s1], [ua, va, ba, s0], [ub, vb, bb, s1]]) {
             positions.push((x + u) * CELL, h, (y + v) * CELL);
             normals.push(...nrm);
-            uvs.push(...(rocky ? rockUV(w * CELL + along, h) : [(w * CELL + along) / 3, h / 1.5]));
+            uvs.push(...(rocky ? rockUV(w * CELL + along, h) : [(w * CELL + along) / 4, h / 2]));
             tint.setHex(hex).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.06);
             colors.push(tint.r, tint.g, tint.b);
           }
@@ -400,7 +397,7 @@ function addRiver(scene, map) {
   return time;
 }
 
-/** 磚牆：一張 4 排 × 3 塊，左右上下都能接續；缺角、受光邊、背光邊和表面斑點 */
+/** 人工地面的崖壁用的磚面：一張 4 排 × 3 塊，左右上下都能接續；缺角、受光邊、背光邊和淡斑 */
 function masonryTexture() {
   const S = 192, BW = S / 3, BH = S / 4, canvas = document.createElement('canvas');
   canvas.width = canvas.height = S;
@@ -423,7 +420,7 @@ function masonryTexture() {
       c.closePath();
       c.fillStyle = `rgb(${value + warm | 0},${value | 0},${value - warm | 0})`;
       c.fill(); c.clip();
-      for (const [x, y, w, q] of dots) { c.fillStyle = q < 0.6 ? `rgba(40,36,40,${0.06 + q * 0.14})` : `rgba(255,255,255,${(q - 0.4) * 0.3})`; c.fillRect(x, y, w, 2.5); }
+      for (const [x, y, w, q] of dots) { c.fillStyle = `rgba(255,255,255,${q * 0.1})`; c.fillRect(x, y, w, 2.5); }
       c.fillStyle = 'rgba(255,255,255,0.24)'; c.fillRect(0, t, BW, 3);
       c.fillStyle = 'rgba(28,26,34,0.24)'; c.fillRect(0, b - 4, BW, 4); c.fillRect(l, 0, 2.5, BH);
       c.restore();
@@ -553,7 +550,7 @@ function addWalls(scene, map) {
     if (type && type !== WALL_TYPE.cover && map.wallStyle[i] !== WALL_STYLE.mountain && map.wallStyle[i] !== WALL_STYLE.forest) indices.push(i);
   });
   const body = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, 1, CELL),
-    new THREE.MeshStandardMaterial({ map: masonryTexture(), roughness: 0.92 }), indices.length);
+    makeWallMaterial(map, CELL), indices.length);
   const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL - 0.025, WALL_CAP_HEIGHT, CELL - 0.025),
     new THREE.MeshStandardMaterial({ roughness: 0.82 }), indices.length);
   const matrix = new THREE.Matrix4();
@@ -564,7 +561,7 @@ function addWalls(scene, map) {
     const style = map.wallStyle[i];
     const gx = (x + 0.5) * CELL, gz = (y + 0.5) * CELL;
     const ground = cellHeight(map, x, y);
-    tint.setHex(WALL_COLORS[style]).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.075);
+    tint.setHex(WALL_COLORS[style]).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.02);
     if (map.wallType[i] === WALL_TYPE.window) {
       // 窗戶：牆上一段及腰的窗台，比牆薄，上面一條木窗台板
       const along = isWallAt(map, x - 1, y) || isWallAt(map, x + 1, y); // 牆沿東西向

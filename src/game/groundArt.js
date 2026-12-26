@@ -8,8 +8,8 @@ import { TERRAIN } from '../data/terrain.js';
  * 細節貼圖只產生一次，跨戰局共用。
  */
 const PX = 512;        // 細節貼圖邊長（像素）
-const TILE = 8;        // 一張細節貼圖涵蓋幾公尺
-const M = PX / TILE;   // 每公尺幾個像素
+export const TILE = 8;        // 一張細節貼圖涵蓋幾公尺
+export const M = PX / TILE;   // 每公尺幾個像素
 export const SHADE_BASE = '#808080'; // map 貼圖的中性色：這個顏色＝細節貼圖原色
 const SHADE_GAIN = 1 / 0.2159;       // SHADE_BASE 換成線性亮度的倒數
 
@@ -21,7 +21,7 @@ function randomFrom(seed) {
 const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 const hexRgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 /** 顏色調亮（k > 0）或調暗（k < 0） */
-const tone = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * (1 + k))));
+export const tone = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * (1 + k))));
 
 /** 超出邊緣的部分在對側再畫一次；(x, y, r) 是圖形的中心與半徑 */
 function wrap(c, x, y, r, draw) {
@@ -90,7 +90,7 @@ function tufts(c, random, color, count, size) {
   }
 }
 /** 一塊石板或磚：缺角、受光邊、背光邊、表面淡斑（不要深色斑點，看起來像髒污） */
-function stone(c, random, x, y, w, h, color, { gap = 2, chip = 5, bevel = 0.2, vary = 0.2 } = {}) {
+export function stone(c, random, x, y, w, h, color, { gap = 2, chip = 5, bevel = 0.2, vary = 0.2 } = {}) {
   const k = (random() - 0.5) * vary, warm = (random() - 0.5) * vary * 0.35;
   const fill = tone(color, k).map((v, n) => v * (1 + (n - 1) * -warm));
   const cut = [0, 1, 2, 3].map(() => 1 + random() * chip), dots = [];
@@ -110,7 +110,7 @@ function stone(c, random, x, y, w, h, color, { gap = 2, chip = 5, bevel = 0.2, v
   });
 }
 /** 錯縫排列：每排高 h，塊寬在 [w0, w1] 之間；整排剛好接回起點 */
-function courses(random, h, w0, w1, put) {
+export function courses(random, h, w0, w1, put) {
   for (let y = 0; y < PX; y += h) {
     const widths = [];
     let sum = 0;
@@ -119,7 +119,7 @@ function courses(random, h, w0, w1, put) {
     for (const w of widths) { const real = w * PX / sum; put(x % PX, y, real, h); x += real; }
   }
 }
-function planks(c, random, color, width, gap) {
+export function planks(c, random, color, width, gap) {
   c.fillStyle = rgba(tone(color, -0.62)); c.fillRect(0, 0, PX, PX);
   courses(random, width, M * 1.7, M * 3.4, (x, y, w, h) => {
     const fill = tone(color, (random() - 0.5) * 0.18), grain = [];
@@ -135,7 +135,7 @@ function planks(c, random, color, width, gap) {
 }
 
 // ---------- 各種地面 ----------
-const fillAll = (c, color) => { c.fillStyle = rgba(color); c.fillRect(0, 0, PX, PX); };
+export const fillAll = (c, color) => { c.fillStyle = rgba(color); c.fillRect(0, 0, PX, PX); };
 const COLOR = Object.fromEntries(Object.entries({
   earth: '#5c5142', street: '#7d7b78', plaza: '#877e6e', garden: '#4d5b40', timber: '#87694d', armory: '#606c77',
   dock: '#7a624e', brick: '#7a645b', ruin: '#6a6c5a', rock: '#736b62', sand: '#b5a27c',
@@ -267,26 +267,28 @@ const LAYERS = Object.keys(PAINT);
 const TERRAIN_NAME = Object.fromEntries(Object.entries(TERRAIN).map(([name, id]) => [id, name]));
 
 let shared = null;
-function sharedDetail() {
-  if (shared) return shared;
+
+/** 把一組畫法 { 名稱: (c, random) => … } 各畫成一層，做成貼圖陣列（wallArt.js 也用） */
+export function detailTexture(paint, seed) {
+  const names = Object.keys(paint);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PX;
   const c = canvas.getContext('2d', { willReadFrequently: true });
-  const data = new Uint8Array(PX * PX * 4 * LAYERS.length);
-  LAYERS.forEach((name, k) => {
-    c.clearRect(0, 0, PX, PX);
-    PAINT[name](c, randomFrom(101 + k * 977));
+  const data = new Uint8Array(PX * PX * 4 * names.length);
+  names.forEach((name, k) => {
+    c.save();
+    paint[name](c, randomFrom(seed + k * 977));
+    c.restore();
     data.set(c.getImageData(0, 0, PX, PX).data, k * PX * PX * 4);
   });
-  const detail = new THREE.DataArrayTexture(data, PX, PX, LAYERS.length);
+  const detail = new THREE.DataArrayTexture(data, PX, PX, names.length);
   detail.colorSpace = THREE.SRGBColorSpace;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   detail.magFilter = THREE.LinearFilter;
   detail.minFilter = THREE.LinearMipmapLinearFilter;
   detail.generateMipmaps = true;
   detail.needsUpdate = true;
-  shared = detail;
-  return shared;
+  return detail;
 }
 
 /** 每格一個像素：用細節貼圖的第幾張 */
@@ -298,12 +300,9 @@ function cellTexture(map) {
   return tex;
 }
 
-/**
- * shade：整張地圖的明暗貼圖（以 SHADE_BASE 為中性色）。
- * 幾何要有 lip 屬性：階梯踏面上離前緣幾公尺，其他地方填大於 1 的值。
- */
+/** shade：整張地圖的明暗貼圖（以 SHADE_BASE 為中性色） */
 export function makeGroundMaterial(map, shade) {
-  const detail = sharedDetail();
+  const detail = (shared ??= detailTexture(PAINT, 101));
   const cells = cellTexture(map);
   const material = new THREE.MeshStandardMaterial({ map: shade, roughness: 0.98 });
   material.addEventListener('dispose', () => cells.dispose());
@@ -311,17 +310,13 @@ export function makeGroundMaterial(map, shade) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `
-      attribute float lip;
-      varying float vLip;
       varying vec2 vGround, vDetail;
     ` + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vGround = position.xz;
       vDetail = abs(normal.y) < 0.3 ? vec2(position.x + position.z, position.y) : position.xz; // 階梯豎板用高度
-      vLip = lip;
     `);
     shader.fragmentShader = `
-      varying float vLip;
       varying vec2 vGround, vDetail;
       uniform highp sampler2DArray tDetail;
       uniform sampler2D tCells;
@@ -330,7 +325,6 @@ export function makeGroundMaterial(map, shade) {
       ivec2 cell = clamp(ivec2(floor(vGround / ${CELL.toFixed(1)})), ivec2(0), textureSize(tCells, 0) - 1);
       float layer = floor(texelFetch(tCells, cell, 0).r * 255.0 + 0.5);
       vec3 ground = texture(tDetail, vec3(vDetail / ${TILE.toFixed(1)}, layer)).rgb;
-      ground *= 1.0 + 0.55 * (1.0 - smoothstep(0.05, 0.075, vLip)); // 階梯前緣
       diffuseColor.rgb *= ground * ${SHADE_GAIN.toFixed(4)};
     `);
   };
