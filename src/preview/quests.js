@@ -3,6 +3,7 @@ import { QUEST_NPCS } from '../data/questNpcs.js';
 import { OPERATION } from '../data/operations.js';
 import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER } from '../data/traders.js';
 import { ITEMS, BOSS_NAMES } from '../data/items.js';
+import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { DEPLOY_MAPS, DEFAULT_MAP, mapInfo } from '../data/map.js';
 import { objText, MODE_HINT } from '../game/quests.js';
 import { iconURL } from '../ui/itemIcons.js';
@@ -12,7 +13,8 @@ import { iconURL } from '../ui/itemIcons.js';
  *  - 流程圖：一欄是一步（前置任務的層數），一條橫帶是一位商人，連線是前置關係
  *  - 清單：所有任務的目標、報酬與信任
  *  - 右側：選中任務的劇情、目標、報酬、台詞，以及沿著前置任務做到這裡的累計
- * 內容直接讀遊戲資料，改了 quests.js 會自動重新整理；選中的任務與檢視記在網址的 # 後面。
+ *  - 地點篩選：清單只留符合的任務，流程圖把其他任務變淡（保留順序）
+ * 內容直接讀遊戲資料，改了 quests.js 會自動重新整理；檢視、選中的任務與地點記在網址的 # 後面。
  */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,6 +40,33 @@ const levelOf = (trust) => TRUST_STEPS.filter((n) => trust >= n).length;
 const lineTag = (q) => `<span class="tag ${q.side ? '' : 'main'}">${q.side ? '支線' : '主線'}</span>`;
 /** 依步驟排序，同一步主線在前 */
 const ORDERED = [...QUESTS].sort((a, b) => stepOf(a) - stepOf(b) || !!a.side - !!b.side);
+
+// ---------- 地點 ----------
+const ANY = 'any', HOME = 'home'; // 地圖以外的分類：任何地圖都能做、不用出戰
+const placeName = (id) => (id === ANY ? '不限地圖' : id === HOME ? '不用出戰' : mapInfo(id).name);
+/** Boss 正式出現的地圖（只在模擬器出現的點不算） */
+const bossMaps = (boss) => [...new Set((BOSS_SPAWNS[boss] || []).filter((s) => !s.simulationOnly).map((s) => s.map))];
+/** 目標在哪些地圖進行：目標寫的地圖 → 特殊行動的地圖 → Boss 出現的地圖；上交物品沒有地點 */
+function goalMaps(o) {
+  if (o.type === 'handover') return [];
+  if (o.map) return [o.map];
+  if (o.type === 'operation') return [OPERATION[o.op].map];
+  const maps = o.target?.boss ? bossMaps(o.target.boss) : [];
+  return maps.length ? maps : [ANY];
+}
+/** 任務牽涉的地點；只有上交物品的任務是「不用出戰」 */
+export function placesOf(q) {
+  const places = [...new Set(q.objectives.flatMap(goalMaps))];
+  return places.length ? places : [HOME];
+}
+const PLACES = Object.fromEntries(QUESTS.map((q) => [q.id, placesOf(q)]));
+const matches = (q) => !state.place || PLACES[q.id].includes(state.place);
+const PLACE_IDS = [...new Set([...DEPLOY_MAPS.map((m) => m.id), ...Object.values(PLACES).flat().filter((id) => id !== ANY && id !== HOME), ANY, HOME])];
+
+function renderPlaces() {
+  $('place').innerHTML = `<option value="">全部（${QUESTS.length}）</option>${PLACE_IDS.map((id) =>
+    `<option value="${id}">${esc(placeName(id))}（${QUESTS.filter((q) => PLACES[q.id].includes(id)).length}）</option>`).join('')}`;
+}
 
 // ---------- 報酬 ----------
 const itemsValue = (list = []) => sum(list, ([id, n]) => ITEMS[id].value * n);
@@ -118,14 +147,14 @@ function drawLines() {
 
 // ---------- 清單 ----------
 function renderList() {
-  $('list').innerHTML = `<table><thead><tr><th>步驟</th><th>任務</th><th>委託人</th><th>前置</th><th>目標</th><th class="r">金錢</th><th class="r">信任</th><th>物品與開放</th></tr></thead><tbody>${
+  $('list').innerHTML = `<table><thead><tr><th>步驟</th><th>任務</th><th>委託人</th><th>前置</th><th>地點</th><th>目標</th><th class="r">金錢</th><th class="r">信任</th><th>物品與開放</th></tr></thead><tbody>${
     ORDERED.map((q) => {
       const rw = q.rewards || {};
       return `<tr data-quest="${q.id}"><td class="nw">${stepOf(q)} ${lineTag(q)}</td><td class="nw"><button class="link" data-quest="${q.id}">${esc(q.title)}</button></td><td class="nw">${TRADER[q.trader].person}</td>
-        <td class="nw">${esc(QUEST[q.requires]?.title ?? '—')}</td><td><ul>${q.objectives.map((o) => `<li>${esc(objText(o))}</li>`).join('')}</ul></td>
+        <td class="nw">${esc(QUEST[q.requires]?.title ?? '—')}</td><td class="nw">${PLACES[q.id].map((id) => esc(placeName(id))).join('<br>')}</td><td><ul>${q.objectives.map((o) => `<li>${esc(objText(o))}</li>`).join('')}</ul></td>
         <td class="r money">${rw.money ? money(rw.money) : '—'}</td><td class="r trust">${rw.trust ? `+${rw.trust}` : '—'}</td>
         <td><span class="rw">${(rw.items || []).map(itemHTML).join('')}${opensOf(rw).map((t) => `<span class="open">${esc(t)}</span>`).join('')}</span></td></tr>`;
-    }).join('')}</tbody></table>`;
+    }).join('')}</tbody></table><p id="empty" class="dim">這個地點還沒有任務。</p>`;
 }
 
 // ---------- 詳情 ----------
@@ -139,6 +168,7 @@ function goalHTML(q, o) {
   if (MODE_HINT[o.mode]) extra.push(MODE_HINT[o.mode]);
   if (o.type === 'retrieve') extra.push(`隨機出現在 ${o.spots.length} 個候選點之一：${o.spots.map(([x, y]) => mapLink(o.map, x, y, `${x},${y}`)).join(' ')}`);
   else if (o.x != null) extra.push(mapLink(o.map, o.x, o.y, '在地圖上看位置'));
+  if (o.target?.boss && !o.map) extra.push(`出現地點：${bossMaps(o.target.boss).map((id) => mapInfo(id).name).join('、') || '還沒有正式出現點'}`);
   if (o.type === 'operation') {
     const op = OPERATION[o.op];
     extra.push(op.brief, mapLink(op.map, op.trigger.x, op.trigger.y, `觸發點：${op.trigger.label}`));
@@ -184,14 +214,18 @@ function renderNotes() {
     ${rows.length ? `<b>還沒接上任務線的內容</b><ul>${rows.map(([name, list]) => `<li>${name}：${list.map(esc).join('、')}</li>`).join('')}</ul>` : ''}`;
 }
 
-// ---------- 狀態：#檢視/任務 id ----------
-const state = { view: 'flow', id: ORDERED[0].id };
+// ---------- 狀態：#檢視/任務 id/地點 ----------
+const state = { view: 'flow', id: ORDERED[0].id, place: '' };
 function readHash() {
-  const [view, id] = location.hash.slice(1).split('/');
+  const [view, id, place] = location.hash.slice(1).split('/');
   if (view === 'flow' || view === 'list') state.view = view;
   if (Object.hasOwn(QUEST, id ?? '')) state.id = id;
+  state.place = PLACE_IDS.includes(place) ? place : '';
 }
+const writeHash = () => history.replaceState(null, '', `#${state.view}/${state.id}${state.place ? `/${state.place}` : ''}`);
 function refresh() {
+  $('place').value = state.place;
+  $('empty').hidden = QUESTS.some(matches);
   $('flow').hidden = state.view !== 'flow';
   $('list').hidden = state.view !== 'list';
   for (const b of document.querySelectorAll('[data-view]')) {
@@ -202,6 +236,9 @@ function refresh() {
   for (const el of document.querySelectorAll('.card, tr[data-quest]')) {
     el.classList.toggle('sel', el.dataset.quest === state.id);
     el.classList.toggle('chain', chain.has(el.dataset.quest));
+    const hit = matches(QUEST[el.dataset.quest]);
+    if (el.matches('tr')) el.hidden = !hit;
+    else el.classList.toggle('off', !hit);
   }
   if (state.view === 'flow') drawLines();
   renderDetail(QUEST[state.id]);
@@ -212,14 +249,25 @@ document.addEventListener('click', (e) => {
   if (!view && !id) return;
   if (view) state.view = view;
   if (id) state.id = id;
-  history.replaceState(null, '', `#${state.view}/${state.id}`);
+  writeHash();
   refresh();
   $('detail').scrollTop = 0;
   // 從詳情點前置或後續任務時，把它捲進畫面
   if (id && fromDetail) document.querySelector(state.view === 'flow' ? '.card.sel' : 'tr.sel').scrollIntoView({ block: 'nearest', inline: 'center' });
 });
+$('place').addEventListener('change', (e) => {
+  state.place = e.target.value;
+  // 選中的任務被篩掉時，改選第一個符合的
+  const first = ORDERED.find(matches);
+  if (first && !matches(QUEST[state.id])) state.id = first.id;
+  writeHash();
+  refresh();
+  $('detail').scrollTop = 0;
+  document.querySelector(state.view === 'flow' ? '.card.sel' : 'tr.sel').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 window.addEventListener('hashchange', () => { readHash(); refresh(); });
 
+renderPlaces();
 readHash();
 renderFlow();
 renderList();
