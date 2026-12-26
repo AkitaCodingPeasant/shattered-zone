@@ -25,7 +25,7 @@ export const FOUNDER_FIRE = { raise: 0.45, every: 0.6, shots: 4, end: 0.3, turn:
 
 export const FOUNDER_SHOT = { damage: 60, pen: 4, speed: 120, range: 50, spread: 0.004, maxLead: 7.6 };
 
-export const FOUNDER_CHARGE = { hide: 1, range: 28, arm: 0.3, time: 0.7, flight: 0.7, arc: 5, end: 1.05 };
+export const FOUNDER_CHARGE = { hide: 1, range: 28, arm: 0.3, time: 1.2, flight: 0.7, arc: 5, end: 1.05 };
 
 export const FOUNDER_BLAST = { radius: 6, dmgCenter: 60, dmgEdge: 60, pen: 4, knock: 5, stagger: 0.4 };
 
