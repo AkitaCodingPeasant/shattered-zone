@@ -169,13 +169,14 @@ const flashGeometry = new THREE.OctahedronGeometry(1);
 const tracerGeometry = new THREE.BoxGeometry(0.03, 0.03, 1).translate(0, 0, 0.5);
 const flashMaterial = new THREE.MeshBasicMaterial({ color: 0xff7a55, toneMapped: false });
 const tracerMaterial = new THREE.MeshBasicMaterial({ color: 0xff3a35, transparent: true, opacity: 0.8, depthWrite: false });
-const magazineGeometry = new THREE.BoxGeometry(0.055, 0.15, 0.095);
+const magazineGeometry = new THREE.BoxGeometry(0.075, 0.24, 0.115);
 const magazineMaterial = new THREE.MeshStandardMaterial({ color: 0x6a1820, emissive: 0xff2a2a, emissiveIntensity: 0.55, roughness: 0.4 });
 for (const o of [barrelGlow, bladeGlow, flashGeometry, tracerGeometry, flashMaterial, tracerMaterial, magazineGeometry, magazineMaterial]) o.userData.shared = true;
 
 export const BARON_MUZZLE = [0, 0.062, 1.47];
 
-function addEffects(u) {
+function addEffects(char) {
+  const u = char.userData;
   const glow = (geometry, h, z) => {
     const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       color: 0xff3030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -199,10 +200,13 @@ function addEffects(u) {
   flash.visible = tracer.visible = false;
   u.weaponMesh.add(flash, tracer);
   const magazine = new THREE.Mesh(magazineGeometry, magazineMaterial);
-  magazine.position.set(0.02, 0.02, 0.08);
-  magazine.visible = false;
+  // 換彈時左手拿的新彈匣，與退掉落地的舊彈匣，位置由 poseBaron 更新
+  const spent = magazine.clone();
+  spent.userData.eject = {};
+  magazine.visible = spent.visible = false;
   u.hands.l.add(magazine);
-  u.baron = { flash, tracer, magazine };
+  char.add(spent);
+  u.baron = { flash, tracer, magazine, spent };
 }
 
 let parts;
@@ -225,5 +229,5 @@ export function outfitBaron(char) {
   u.head.add(parts.head.clone());
   for (const hand of Object.values(u.hands)) hand.add(parts.glove.clone());
   for (const boot of u.boots) boot.add(parts.boot.clone());
-  if (u.weaponMesh) addEffects(u);
+  if (u.weaponMesh) addEffects(char);
 }

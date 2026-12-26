@@ -167,15 +167,25 @@ const roll = {
     [rollEnd, { ...ready, spin: 1, travel: [0, rollDist] }]],
 };
 
-// 換彈：槍口抬高，左手從腰後拿出腥紅彈匣，往上推進槍身。
-const breech = { gun: [0.25, y(0.75), 0.2], rot: [-0.5, -0.32, -0.25], torso: [0.08, 0.05, 0] };
-const atWell = [0.13, y(0.62), 0.38], belowWell = [0.08, y(0.5), 0.42], atBelt = [-0.3, y(0.46), -0.06];
+// 換彈：斧槍豎起、槍口朝天，甩掉舊彈匣，左手從腰後抽出新彈匣，從前方用力拍進彈匣座，符文隨之亮起。
+const upright = { gun: [0.3, y(0.86), 0.3], rot: [-1.05, -0.12, -0.12], gripR: -0.03, torso: [-0.06, -0.1, 0] };
+const jerked = { ...upright, gun: [0.32, y(1), 0.26], rot: [-1.35, -0.12, -0.3], torso: [-0.16, -0.24, -0.06] };
+const slammed = { ...upright, gun: [0.27, y(0.92), 0.22], rot: [-1.2, -0.12, -0.05], body: [0, -0.07, 0], torso: [0.12, 0.16, 0] };
+const WELL = [0, -0.13, 0.17];     // 彈匣裝好時的中心，武器座標
+const HAND_TO_MAG = 0.15;          // 左手拿著彈匣的底部
+/** 左手把彈匣對準彈匣座、離裝好還有 away 公尺時的位置。 */
+const handAt = ({ gun, rot }, away) => new THREE.Vector3(WELL[0], WELL[1] - HAND_TO_MAG - away, WELL[2])
+  .applyEuler(new THREE.Euler(...rot)).add(new THREE.Vector3(...gun)).toArray();
+const atBelt = [-0.4, y(0.42), -0.08];
 const reload = {
   name: '換彈',
-  frames: [[0, ready], [R.grab * 0.5, { ...breech, left: belowWell, free: 1 }], [R.grab, { ...breech, left: atBelt, free: 1 }],
-    [R.insert - 0.2, { ...breech, left: belowWell, free: 1 }], [R.insert - 0.08, { ...breech, left: belowWell, free: 1 }],
-    [R.insert, { ...breech, gun: [0.25, y(0.79), 0.2], left: atWell, free: 1, glow: 0.2 }, 'in'],
-    [R.insert + 0.15, { ...breech, left: atWell, free: 1, glow: 0.9 }], [R.time - 0.3, { ...breech, glow: 0.5 }], [R.time, ready]],
+  frames: [[0, ready], [R.eject - 0.05, { ...upright, left: handAt(upright, 0.12), free: 1 }],
+    [R.eject + 0.04, { ...jerked, left: [-0.3, y(0.7), 0.3], free: 1 }, 'in'],
+    [R.grab, { ...upright, torso: [0.06, 0.34, 0.06], left: atBelt, free: 1 }],
+    [R.insert - 0.12, { ...upright, torso: [-0.08, -0.12, 0], left: handAt(upright, 0.34), free: 1 }],
+    [R.insert, { ...slammed, left: handAt(slammed, 0), free: 1, glow: 0.3 }, 'in'],
+    [R.insert + 0.05, { ...slammed, left: handAt(slammed, 0), free: 1, glow: 1 }],
+    [R.insert + 0.16, { ...upright, left: handAt(upright, 0), free: 1, glow: 1 }], [R.time, ready]],
 };
 
 export const VOLLEY_PREVIEW = [-1.05, -0.62, -0.2, 0.28, 0.66, 1.08];
@@ -225,6 +235,7 @@ export function baronMotionAt(clip, elapsed) {
   const shot = shots ? shots.findLast((time) => time <= t) : null;
   motion.shotAge = shot == null ? Infinity : t - shot;
   motion.magazine = clip === reload && t > R.grab && t < R.insert;
+  motion.ejectAge = clip === reload ? t - R.eject : -1;
   return motion;
 }
 
@@ -251,8 +262,31 @@ export function baronPreviewAt(time, id = null) {
   return null;
 }
 
+const GRAVITY = 14; // 舊彈匣落下的速度
 const X = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion(), _torso = new THREE.Quaternion(), _level = new THREE.Quaternion(), _euler = new THREE.Euler(), _v = new THREE.Vector3();
+
+const _spin = new THREE.Quaternion();
+/** 退掉的舊彈匣：從彈匣座往前彈出，落地後留到換彈結束前縮小消失。位置以退出當下的世界座標計算，人走開也不會跟著移動。 */
+function poseSpent(char, spent, age) {
+  if (age < 0) { spent.visible = false; return; }
+  const u = char.userData, { eject } = spent.userData;
+  if (!spent.visible) {
+    spent.visible = true;
+    char.updateMatrixWorld(true);
+    eject.from = u.pivot.localToWorld(new THREE.Vector3(...WELL));
+    eject.velocity = new THREE.Vector3(-0.7, 1.2, 2.2).applyQuaternion(char.quaternion);
+    eject.floor = char.getWorldPosition(_v).y + 0.07;
+  }
+  const { from, velocity, floor } = eject;
+  // 落地的時間，之後停在原地
+  const t = Math.min(age, (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * GRAVITY * Math.max(0, from.y - floor))) / GRAVITY);
+  _v.copy(from).addScaledVector(velocity, t);
+  _v.y -= GRAVITY * t * t / 2;
+  spent.position.copy(char.worldToLocal(_v));
+  spent.quaternion.copy(char.quaternion).invert().multiply(_spin.setFromEuler(_euler.set(Math.PI / 2 + t * 9, 0.6, 0)));
+  spent.scale.setScalar(THREE.MathUtils.clamp((R.time - R.eject - age) / 0.15, 0.01, 1));
+}
 
 function locomotion(st, gait) {
   if (!st.moving) return st.aimK ? mix(planted, aim, st.aimK) : mix(planted, planted, 0);
@@ -278,7 +312,7 @@ function locomotion(st, gait) {
 /**
  * 擺姿勢，接在 poseChibi 與 poseChibiFeet 之後呼叫。
  * st.motion 是 baronMotionAt() 的結果，沒有時依 moving、running、aimK 擺站立、扛槍走路、奔跑或瞄準。
- * st.walking 表示動作途中仍在走路（換彈），雙腳保留步伐。
+ * st.walking 表示動作途中仍在走路（換彈、邊走邊開槍），雙腳保留步伐。
  */
 export function poseBaron(char, st) {
   const u = char.userData;
@@ -319,8 +353,14 @@ export function poseBaron(char, st) {
   }
 
   u.setRuneGlow(Math.max(m.glow, Math.min(1, kick * 1.2)));
-  const { flash, tracer, magazine } = u.baron;
+  const { flash, tracer, magazine, spent } = u.baron;
   magazine.visible = !!m.magazine;
+  if (magazine.visible) {
+    // 彈匣和槍身同方向，才能直直推進彈匣座
+    magazine.quaternion.copy(hands.l.quaternion).invert().multiply(pivot.quaternion);
+    magazine.position.set(0, HAND_TO_MAG, 0).applyQuaternion(magazine.quaternion);
+  }
+  poseSpent(char, spent, m.ejectAge ?? -1);
   flash.visible = since < 0.06;
   tracer.visible = since < 0.05;
   if (flash.visible) {

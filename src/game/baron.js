@@ -20,11 +20,13 @@ const TWIST = 1.1;          // 齊射時腰部最多轉多少，超過就轉身
 const STRAFE_LOOK = 0.8;    // 走位前先看前方這麼遠能不能走
 const FADE = 0.09;          // 兩個動作之間的銜接時間
 const STRIKES = { sweep: BARON_SWEEP, hopSweep: BARON_HOP_SWEEP, cleave: BARON_CLEAVE, comboCleave: BARON_COMBO_CLEAVE };
-// 每招開火的段落：shots 這一段的開火時間，lock 開火前多久鎖定方向，lead 是否打移動方向前方
+// 每招開火的段落：shots 這一段的開火時間，lock 開火前多久鎖定落點，lead 是否打移動方向前方
 const GUN_ACTS = {
   burst: { ...BARON_BURST, groups: BARON_BURST.pairs.map((t, i) => ({ shots: [t, t + BARON_BURST.interval], lock: BARON_BURST.locks[i], lead: i > 0 })) },
   quick: { ...BARON_QUICK, groups: [{ shots: BARON_QUICK.shots, lock: BARON_QUICK.lock, lead: false }] },
 };
+
+const WALK_FIRE = new Set(['burst', 'quick', 'volley']); // 開槍時可以走動的招式
 
 const GROUND_STEPS = 32;    // 地面紅線分幾段貼合地形
 const GROUND_WIDTH = 0.16;
@@ -60,6 +62,7 @@ const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
  * 男爵・巴斯蒂安。act 是目前的動作，沒有動作時走位、找下一招。
+ *  burst、quick、volley 開槍途中照樣走位
  *  burst（兩輪兩發點射）→ step（側向墊步換位）
  *  sweep、cleave（近身斧刃）；hopSweep（後跳橫掃）→ quick（快速兩發）
  *  奔跑中重新看到人 → slide（滑鏟射擊）
@@ -211,17 +214,24 @@ export class Baron extends Enemy {
   /** 走位：太遠就接近，太近就後退，中間左右橫移。 */
   reposition(dt, d, speed) {
     const [near, far] = BARON_AI.keep;
-    if (d > far) { this.chase(dt, this.target.pos, this.t.speed); return; }
+    if (d > far) { this.chase(dt, this.target.pos, speed); return; }
     this.path = [];
     if ((this.strafeT -= dt) <= 0) {
       this.strafeT = rand(0.8, 1.6);
       this.strafeDir = this.strafeDir ? -this.strafeDir : Math.random() < 0.5 ? -1 : 1;
     }
-    const yaw = this.yawTo(this.target.pos) + this.strafeDir * (d < near ? 2.3 : Math.PI / 2);
-    const s = Math.sin(yaw), c = Math.cos(yaw), { world } = this.raid;
-    _v.set(this.pos.x + s * STRAFE_LOOK, this.pos.y, this.pos.z + c * STRAFE_LOOK);
-    if (!world.clearPath(this.pos, _v, this.radius)) { this.strafeDir *= -1; this.strafeT = rand(0.8, 1.6); return; }
-    world.move(this.pos, s * speed * dt, c * speed * dt, this.radius);
+    const toward = this.yawTo(this.target.pos), side = d < near ? 2.3 : Math.PI / 2, { world } = this.raid;
+    const open = (turn) => {
+      const yaw = toward + this.strafeDir * turn;
+      _v.set(this.pos.x + Math.sin(yaw) * STRAFE_LOOK, this.pos.y, this.pos.z + Math.cos(yaw) * STRAFE_LOOK);
+      return world.clearPath(this.pos, _v, this.radius);
+    };
+    // 這一側走不通就換邊，兩側都不通再試斜前、斜後與正後方
+    let turn = [side, -side, 0.8, -0.8, 2.3, -2.3, Math.PI].find(open);
+    if (turn == null) return;
+    if (turn === -side) { this.strafeDir *= -1; this.strafeT = rand(0.8, 1.6); turn = side; }
+    const yaw = toward + this.strafeDir * turn;
+    world.move(this.pos, Math.sin(yaw) * speed * dt, Math.cos(yaw) * speed * dt, this.radius);
   }
 
   advance(dt, a) {
@@ -266,8 +276,14 @@ export class Baron extends Enemy {
 
   shoot(yaw, slope) { this.raid.fireHitscan(this, false, this.muzzle(yaw), yaw, BARON_GUN.spread, BARON_GUN.shot, 1, null, slope); }
 
-  /** 點射：每一輪開火前先鎖定方向，紅線變粗，之後不再追蹤。 */
+  /** 開槍途中照樣走位，看不到目標時站定。 */
+  moveWhileFiring(dt, speed) {
+    if (this.sees && this.target?.alive) this.reposition(dt, flatDist(this.target.pos, this.pos), speed);
+  }
+
+  /** 點射：每一輪開火前先鎖定落點，紅線變粗，之後不再追蹤；自己走動時槍口仍對著那個落點。 */
   advanceGun(dt, a, gun) {
+    this.moveWhileFiring(dt, gun.move);
     const target = this.target;
     const index = Math.floor(a.fired / 2), group = gun.groups[index];
     if (group && this.mag > 0) {
@@ -280,7 +296,15 @@ export class Baron extends Enemy {
         const yaw = this.yawTo(aim);
         this.face(yaw, dt, gun.turn);
         if (target?.alive) a.slope = this.slopeAt(this.yaw, target);
-        if (a.t >= lockAt) a.group = index;
+        if (a.t >= lockAt) {
+          a.group = index;
+          const m = this.muzzle(this.yaw), d = flatDist(aim, this.pos);
+          a.point = new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * d, 0, this.pos.z + Math.cos(this.yaw) * d);
+          a.point.y = m.y + (a.slope ?? 0) * flatDist(a.point, m);
+        }
+      } else {
+        this.yaw = this.yawTo(a.point);
+        a.slope = this.raid.slopeTo(this.muzzle(this.yaw), a.point.x, a.point.y, a.point.z);
       }
       while (this.mag > 0 && a.fired < 2 * (index + 1) && a.t >= group.shots[a.fired - 2 * index]) {
         a.fired++;
@@ -288,7 +312,7 @@ export class Baron extends Enemy {
         this.shoot(this.yaw, a.slope ?? 0);
         if (this.dead) return; // 玩家可能把子彈彈回來
       }
-    }
+    } else this.face(this.yawTo(this.lastKnown), dt, gun.turn);
     if (a.t < a.duration) return;
     if (a.finisher) this.startReload();
     else if (a.kind === 'burst' && this.mag > BARON_GUN.low) this.startStep(this.sideStep());
@@ -345,13 +369,14 @@ export class Baron extends Enemy {
   }
 
   advanceVolley(dt, a) {
-    const { interval, perTarget, lock } = BARON_VOLLEY, { raise } = a.clip;
+    const { interval, perTarget, lock, move } = BARON_VOLLEY, { raise } = a.clip;
+    this.moveWhileFiring(dt, move);
     const startOf = (i) => raise + i * perTarget * interval;
     a.marks.forEach((mark, i) => {
-      if (a.t >= startOf(i) - lock || !mark.target.alive) return;
-      mark.end.copy(mark.target.pos);
-      mark.yaw = this.yawTo(mark.end);
-      mark.slope = this.slopeAt(mark.yaw, mark.target);
+      const locked = a.t >= startOf(i) - lock || !mark.target.alive;
+      if (!locked) mark.end.copy(mark.target.pos);
+      mark.yaw = this.yawTo(mark.end); // 鎖定後落點不變，自己走動時仍對著它
+      if (!locked) mark.slope = this.slopeAt(mark.yaw, mark.target);
     });
     const current = clamp(Math.floor((a.t - raise + interval / 2) / (perTarget * interval)), 0, a.marks.length - 1);
     const { yaw } = a.marks[current];
@@ -648,7 +673,7 @@ export class Baron extends Enemy {
     this.aimAnim += ((aiming ? 1 : 0) - this.aimAnim) * (1 - Math.exp(-10 * dt));
     const time = this.raid.elapsed + this.animT0;
     poseChibi(this.mesh, { time, moving: moving ? 1 : 0, running });
-    poseBaron(this.mesh, { time, motion, moving, running, aimK: this.aimAnim, walking: a?.kind === 'reload' });
+    poseBaron(this.mesh, { time, motion, moving, running, aimK: this.aimAnim, walking: a?.kind === 'reload' || (moving && WALK_FIRE.has(a?.kind)) });
     this.mesh.userData.baron.tracer.visible = false; // 曳光由 Raid 依實際彈道畫
     if (this.fade) {
       this.fade.t += dt;
