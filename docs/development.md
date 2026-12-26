@@ -8,7 +8,7 @@
 |---|---|
 | `src/main.js` | 選單、倉庫、Boss 模擬、戰局、暫停與結算的切換。主迴圈呼叫 `raid.update(dt)` |
 | `src/config.js` | 共用常數，包括格子大小、玩家速度、口袋、倉庫與相機 |
-| `src/core/` | 輸入、合成音效、格子物品欄、存檔與遷移、欄位操作、信箱 |
+| `src/core/` | 輸入、戰局中自己畫的游標、合成音效、格子物品欄、存檔與遷移、欄位操作、信箱 |
 | `src/data/` | 玩法數值、物品、裝備、符文、任務、商人、地形與地圖資料 |
 | `src/game/` | 戰局、角色與敵人行為、命中判定、3D 模型、特效與視野 |
 | `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 模擬與結算介面 |
@@ -17,6 +17,14 @@
 ## Demo 版與正式版
 
 `src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 寄到信箱；測試需要全套裝備時按「補齊軍械庫」。
+
+## 戰局中的介面與滑鼠
+
+戰局中開背包時滑鼠保持鎖定，由 `src/core/uiCursor.js` 畫游標並送出對應的滑鼠事件，切換由 `main.js` 的 `syncInputMode()` 決定。新增戰局內介面時：
+
+- 照常監聽 pointer、mouse、click、dblclick、contextmenu；不要檢查 `isTrusted`。
+- 滑過的樣式寫 `:is(:hover, .vhover)`。目前只有 `button` 和 `.cell` 會加 `.vhover`，其他元素要加進 `HOVERABLE`。
+- 不要用下拉選單、輸入框，這些需要真正的游標。
 
 ## 指令與開發頁面
 

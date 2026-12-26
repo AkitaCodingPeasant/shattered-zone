@@ -85,7 +85,7 @@ export class DragDrop {
     const [w, h] = itemSize(it);
     const ghost = p.cell.cloneNode(true);
     ghost.classList.add('drag-ghost');
-    ghost.classList.remove('active', 'revealed', 's1');
+    ghost.classList.remove('active', 'revealed', 's1', 'vhover');
     ghost.removeAttribute('title');
     ghost.style.gridColumn = ghost.style.gridRow = '';
     document.body.appendChild(ghost);

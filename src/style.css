@@ -14,9 +14,10 @@ button {
   font: inherit; color: #e6e6e0; background: #2c322c; border: 1px solid #4a524a;
   padding: 7px 14px; border-radius: 4px; cursor: pointer;
 }
-button:hover { background: #3a423a; }
+/* .vhover：戰局中用自己畫的游標（core/uiCursor.js）滑過時加的 */
+button:is(:hover, .vhover) { background: #3a423a; }
 button.primary { background: #3b6e45; border-color: #5aa26a; font-weight: 600; }
-button.primary:hover { background: #4a8556; }
+button.primary:is(:hover, .vhover) { background: #4a8556; }
 button.danger { background: #5a2a2a; border-color: #8a4040; }
 button.big { width: 100%; padding: 12px; font-size: 18px; margin-top: 8px; }
 
@@ -217,7 +218,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   width: var(--item-size); aspect-ratio: 1; background: #252a25; border: 2px solid var(--c, #3a403a);
   display: flex; flex-direction: column; padding: 4px; font-size: 12px; position: relative; cursor: pointer; overflow: hidden;
 }
-.cell:hover { background: #333a33; border-color: var(--c, #6a746a); }
+.cell:is(:hover, .vhover) { background: #333a33; border-color: var(--c, #6a746a); }
 .cell.empty { background: #1b1f1b; border-color: #2a2f2a; cursor: default; }
 .cell.active { outline: 2px solid #d9a441; outline-offset: -2px; }
 .cell.cur { box-shadow: inset 0 0 0 2px #5f8fb0; }
@@ -242,7 +243,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px);
   border-color: #4a524a; cursor: default; align-items: center; justify-content: center;
 }
-.cell.unknown:hover { background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px); border-color: #4a524a; }
+.cell.unknown:is(:hover, .vhover) { background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px); border-color: #4a524a; }
 .cell.unknown span { font-size: 22px; font-weight: 700; color: #5d665d; }
 .cell.searching { background: #1f231f; border-color: #6a746a; cursor: default; color: #9aa39a; }
 .cell.searching .nm { font-weight: 400; animation: search-pulse 0.9s ease-in-out infinite alternate; }
@@ -480,6 +481,18 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 }
 #stash-toast.show { animation: toast 1.8s ease; }
 @keyframes toast { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ===== 戰局中自己畫的游標（core/uiCursor.js） ===== */
+#ui-cursor { position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none; will-change: transform; }
+#ui-cursor svg { position: absolute; left: -1.5px; top: -1.5px; fill: #ece6d2; stroke: #14170f; stroke-width: 1.5; stroke-linejoin: round; }
+#ui-cursor .move { display: none; left: -13px; top: -13px; }
+#ui-cursor[data-kind="pointer"] svg { fill: #e8c470; }
+#ui-cursor[data-kind="move"] .move { display: block; }
+#ui-cursor[data-kind="move"] .arrow { display: none; }
+#ui-tip {
+  position: fixed; z-index: 1999; pointer-events: none; max-width: 320px; padding: 4px 8px; font-size: 12px; line-height: 1.4;
+  background: #20261f; border: 1px solid #5a5040; border-radius: 3px; white-space: pre-line;
+}
 
 /* ===== 拖曳 ===== */
 .drag-ghost {

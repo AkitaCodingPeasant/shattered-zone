@@ -136,7 +136,7 @@ async function deploy(bossTest = null, { opening = false, button = document.getE
     raid = nextRaid;
     paused = false;
     state = 'raid';
-    input.setAimActive(true);
+    input.setMode(true);
     showScreen(null);
     return true;
   } catch (error) {
@@ -162,7 +162,7 @@ async function deploy(bossTest = null, { opening = false, button = document.getE
 function closeRaid() {
   const old = raid;
   raid = null;
-  input.setAimActive(false);
+  input.setMode(false);
   requestAnimationFrame(() => old.dispose());
 }
 
@@ -216,9 +216,15 @@ function onRaidEnd(res) {
   showScreen('result');
 }
 
+/** 依戰局狀態決定滑鼠用來瞄準、操作背包，還是交還給系統 */
+function syncInputMode() {
+  const live = !paused && !!raid?.player.alive;
+  input.setMode(live && !raid.invOpen, live && raid.invOpen);
+}
+
 function setPaused(v) {
   paused = v;
-  input.setAimActive(!v && !!raid?.player.alive && !raid.invOpen);
+  syncInputMode();
   if (v) document.getElementById('btn-abandon').textContent = raid?.bossTest ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
@@ -306,7 +312,8 @@ function frame(now) {
     const frozen = import.meta.env.DEV && window.__freeze;
     if (!paused && !frozen) raid.update(dt);
     if (raid) {
-      input.setAimActive(!paused && raid.player.alive && !raid.invOpen);
+      syncInputMode();
+      input.uiCursor.update();
       if (!frozen) adjustRenderScale(now, frameMs);
       raid.render();
     }
