@@ -12,7 +12,7 @@
 | `src/data/` | 玩法數值、物品、裝備、符文、任務、商人、地形與地圖資料 |
 | `src/game/` | 戰局、角色與敵人行為、命中判定、3D 模型、特效與視野 |
 | `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 與特殊事件模擬、結算介面 |
-| `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽、武器調整工具與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` 與 `tools/weaponTunerServer.js` |
+| `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽、武器調整工具、任務線檢視與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` 與 `tools/weaponTunerServer.js` |
 
 ## Demo 版與正式版
 
@@ -37,6 +37,7 @@
 | `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點。此頁也會打包進正式建置 |
 | `/editor.html` | 開發模式的地圖編輯器 |
 | `/weapons.html` | 開發模式的武器調整工具，見[武器調整工具](#武器調整工具) |
+| `/quests.html` | 開發模式的任務線檢視（唯讀）：任務順序、目標、報酬與累計，並列出還沒接上任務的商人、地圖與貨品 |
 | `/?test=<地圖>&x=<格>&y=<格>` | 開發模式指定出生格直接進戰局，包含試玩用的[特殊行動](special-operations.md#開發入口)與[演出](cutscenes.md#試玩)。結束時不寫存檔 |
 
 ## 武器調整工具

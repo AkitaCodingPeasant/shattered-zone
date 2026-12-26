@@ -1,0 +1,230 @@
+import { QUESTS, QUEST } from '../data/quests.js';
+import { QUEST_NPCS } from '../data/questNpcs.js';
+import { OPERATION } from '../data/operations.js';
+import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER } from '../data/traders.js';
+import { ITEMS, BOSS_NAMES } from '../data/items.js';
+import { DEPLOY_MAPS, DEFAULT_MAP, mapInfo } from '../data/map.js';
+import { objText, MODE_HINT } from '../game/quests.js';
+import { iconURL } from '../ui/itemIcons.js';
+
+/**
+ * 任務線檢視（/quests.html，只在開發時用，唯讀）：
+ *  - 流程圖：一欄是一步（前置任務的層數），一條橫帶是一位商人，連線是前置關係
+ *  - 清單：所有任務的目標、報酬與信任
+ *  - 右側：選中任務的劇情、目標、報酬、台詞，以及沿著前置任務做到這裡的累計
+ * 內容直接讀遊戲資料，改了 quests.js 會自動重新整理；選中的任務與檢視記在網址的 # 後面。
+ */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => `$${n.toLocaleString()}`;
+const sum = (list, f) => list.reduce((n, x) => n + (f(x) || 0), 0);
+
+// ---------- 任務關係 ----------
+const problems = [];
+/** 從第一個任務到 q 的前置任務（含 q） */
+function chainOf(q) {
+  const chain = [];
+  for (let x = q; x; x = QUEST[x.requires]) {
+    if (chain.includes(x)) { problems.push(`「${q.title}」的前置任務繞成一圈`); break; }
+    chain.unshift(x);
+    if (x.requires && !QUEST[x.requires]) problems.push(`「${x.title}」的前置任務 ${x.requires} 不存在`);
+  }
+  return chain;
+}
+const CHAIN = Object.fromEntries(QUESTS.map((q) => [q.id, chainOf(q)]));
+const stepOf = (q) => CHAIN[q.id].length;
+const nextOf = (q) => QUESTS.filter((x) => x.requires === q.id);
+const levelOf = (trust) => TRUST_STEPS.filter((n) => trust >= n).length;
+const lineTag = (q) => `<span class="tag ${q.side ? '' : 'main'}">${q.side ? '支線' : '主線'}</span>`;
+/** 依步驟排序，同一步主線在前 */
+const ORDERED = [...QUESTS].sort((a, b) => stepOf(a) - stepOf(b) || !!a.side - !!b.side);
+
+// ---------- 報酬 ----------
+const itemsValue = (list = []) => sum(list, ([id, n]) => ITEMS[id].value * n);
+function itemHTML([id, n]) {
+  const url = iconURL(id);
+  return `<span class="it">${url ? `<img src="${url}" alt="">` : ''}${esc(ITEMS[id].name)} ×${n}</span>`;
+}
+const opensOf = ({ meets = [], maps = [], goods = [] }) => [
+  ...meets.map((id) => `認識商人：${TRADER[id].person}`),
+  ...maps.map((id) => `開放地圖：${mapInfo(id).name}`),
+  ...goods.map((id) => `開放購買：${ITEMS[id].name}`),
+];
+function rewardHTML(q) {
+  const rw = q.rewards || {};
+  return `<span class="rw">${[
+    rw.money && `<span class="money">${money(rw.money)}</span>`,
+    rw.trust && `<span class="trust">${TRADER[q.trader].person}信任 +${rw.trust}</span>`,
+    ...(rw.items || []).map(itemHTML),
+    ...opensOf(rw).map((t) => `<span class="open">${esc(t)}</span>`),
+  ].filter(Boolean).join('')}</span>`;
+}
+
+// ---------- 流程圖 ----------
+const lanes = TRADERS.map((t) => ({ t, list: ORDERED.filter((q) => q.trader === t.id) })).filter((l) => l.list.length);
+
+function renderFlow() {
+  const steps = Math.max(...QUESTS.map(stepOf));
+  let html = '<svg id="lines"></svg><div class="corner"></div>';
+  for (let i = 1; i <= steps; i++) html += `<div class="step" style="grid-column:${i + 1}">第 ${i} 步</div>`;
+  let row = 2;
+  lanes.forEach(({ t, list }, n) => {
+    const used = {}; // 步驟 → 這條橫帶裡已經放了幾張
+    const cards = list.map((q) => {
+      const step = stepOf(q);
+      const at = (used[step] = (used[step] ?? -1) + 1);
+      return `<button class="card ${q.side ? '' : 'main'}" data-quest="${q.id}" style="grid-column:${step + 1};grid-row:${row + at}">
+        ${lineTag(q)}<h2>${esc(q.title)}</h2>
+        <span class="goals">${q.objectives.map(shortGoal).join('、')}</span>${rewardHTML(q)}</button>`;
+    }).join('');
+    const span = Math.max(...Object.values(used)) + 1;
+    const trust = sum(list, (q) => q.rewards?.trust);
+    html += `<div class="lane ${n % 2 ? 'alt' : ''}" style="grid-row:${row}/span ${span}"></div>
+      <div class="who" style="grid-row:${row}/span ${span}"><b>${t.person}</b><span class="dim">${t.name}<br>${list.length} 個任務<br>全做完信任 ${trust}<br>（${levelOf(trust)} 級）</span></div>${cards}`;
+    row += span;
+  });
+  $('flow').style.gridTemplateColumns = `118px repeat(${steps}, 196px)`;
+  $('flow').innerHTML = html;
+}
+
+/** 卡片上的目標短句 */
+function shortGoal(o) {
+  switch (o.type) {
+    case 'handover': return `上交${ITEMS[o.item].name} ×${o.count}`;
+    case 'retrieve': return `帶出${ITEMS[o.item].name}`;
+    case 'talk': return `和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
+    case 'visit': return `到${o.label}`;
+    case 'plant': return `${o.verb ?? '安裝'}${ITEMS[o.item].name}`;
+    case 'operation': return `特殊行動「${OPERATION[o.op].name}」`;
+    default: return objText(o);
+  }
+}
+
+/** 前置關係的連線；選中任務的前置鏈畫亮 */
+function drawLines() {
+  const flow = $('flow'), svg = $('lines');
+  svg.setAttribute('width', flow.scrollWidth);
+  svg.setAttribute('height', flow.scrollHeight);
+  const card = (id) => flow.querySelector(`[data-quest="${id}"]`);
+  const hot = new Set(CHAIN[state.id].map((q) => q.id));
+  svg.innerHTML = QUESTS.filter((q) => QUEST[q.requires])
+    .sort((a, b) => hot.has(a.id) - hot.has(b.id) || !!b.side - !!a.side) // 亮的、主線畫在上面
+    .map((q) => {
+      const a = card(q.requires), b = card(q.id);
+      const x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + 22, x2 = b.offsetLeft, y2 = b.offsetTop + 22, mid = (x1 + x2) / 2;
+      return `<path class="${q.side ? '' : 'main'} ${hot.has(q.id) ? 'hot' : ''}" d="M${x1} ${y1}H${mid}V${y2}H${x2}M${x2 - 6} ${y2 - 5}L${x2 - 1} ${y2}L${x2 - 6} ${y2 + 5}"/>`;
+    }).join('');
+}
+
+// ---------- 清單 ----------
+function renderList() {
+  $('list').innerHTML = `<table><thead><tr><th>步驟</th><th>任務</th><th>委託人</th><th>前置</th><th>目標</th><th class="r">金錢</th><th class="r">信任</th><th>物品與開放</th></tr></thead><tbody>${
+    ORDERED.map((q) => {
+      const rw = q.rewards || {};
+      return `<tr data-quest="${q.id}"><td class="nw">${stepOf(q)} ${lineTag(q)}</td><td class="nw"><button class="link" data-quest="${q.id}">${esc(q.title)}</button></td><td class="nw">${TRADER[q.trader].person}</td>
+        <td class="nw">${esc(QUEST[q.requires]?.title ?? '—')}</td><td><ul>${q.objectives.map((o) => `<li>${esc(objText(o))}</li>`).join('')}</ul></td>
+        <td class="r money">${rw.money ? money(rw.money) : '—'}</td><td class="r trust">${rw.trust ? `+${rw.trust}` : '—'}</td>
+        <td><span class="rw">${(rw.items || []).map(itemHTML).join('')}${opensOf(rw).map((t) => `<span class="open">${esc(t)}</span>`).join('')}</span></td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+// ---------- 詳情 ----------
+const mapLink = (map, x, y, text) => `<a href="/maps.html?map=${map}&at=${Math.round(x)},${Math.round(y)}" target="_blank">${esc(text)}</a>`;
+const questLinks = (list) => list.map((q) => `<button class="link" data-quest="${q.id}">${esc(q.title)}</button>`).join('、');
+const lines = (list) => list.map((l) => `<p>${esc(l)}</p>`).join('');
+
+function goalHTML(q, o) {
+  const extra = [];
+  if (o.after != null) extra.push(`完成「${esc(shortGoal(q.objectives[o.after]))}」後開放`);
+  if (MODE_HINT[o.mode]) extra.push(MODE_HINT[o.mode]);
+  if (o.type === 'retrieve') extra.push(`隨機出現在 ${o.spots.length} 個候選點之一：${o.spots.map(([x, y]) => mapLink(o.map, x, y, `${x},${y}`)).join(' ')}`);
+  else if (o.x != null) extra.push(mapLink(o.map, o.x, o.y, '在地圖上看位置'));
+  if (o.type === 'operation') {
+    const op = OPERATION[o.op];
+    extra.push(op.brief, mapLink(op.map, op.trigger.x, op.trigger.y, `觸發點：${op.trigger.label}`));
+    for (const s of op.stages) if (s.boss) extra.push(`Boss：${BOSS_NAMES[s.boss]}`);
+  }
+  const talk = o.lines ? `<details><summary>${esc(QUEST_NPCS[o.npc].name)}的台詞</summary>${lines(o.lines)}</details>` : '';
+  return `<li>${esc(objText(o))}${extra.map((t) => `<div class="dim">${t}</div>`).join('')}${talk}</li>`;
+}
+
+function renderDetail(q) {
+  const t = TRADER[q.trader], chain = CHAIN[q.id], rw = q.rewards || {}, next = nextOf(q);
+  const people = TRADERS.map((p) => [p.person, sum(chain.filter((x) => x.trader === p.id), (x) => x.rewards?.trust)]).filter(([, n]) => n);
+  $('detail').innerHTML = `
+    ${lineTag(q)} <span class="dim">第 ${stepOf(q)} 步・${t.person}（${t.name}）</span>
+    <h2>${esc(q.title)}</h2>
+    <h3>順序</h3>
+    <p>前置：${q.requires ? QUEST[q.requires] ? questLinks([QUEST[q.requires]]) : `<span class="bad">${esc(q.requires)}（不存在）</span>` : '無，一開始就能接'}</p>
+    <p>接著開放：${next.length ? questLinks(next) : '沒有後續任務'}</p>
+    <h3>目標</h3><ul>${q.objectives.map((o) => goalHTML(q, o)).join('')}</ul>
+    ${q.give ? `<h3>接受時寄出的任務物品</h3><div class="rw">${q.give.map(itemHTML).join('')}</div>` : ''}
+    <h3>報酬</h3>${rewardHTML(q)}
+    ${rw.items ? `<p class="dim">物品價值共 ${money(itemsValue(rw.items))}</p>` : ''}
+    <h3>做到這裡的累計（只算必經的 ${chain.length} 個任務）</h3>
+    <p><span class="money">${money(sum(chain, (x) => x.rewards?.money))}</span>，物品價值 ${money(sum(chain, (x) => itemsValue(x.rewards?.items)))}</p>
+    <p class="trust">${people.map(([name, n]) => `${name}信任 ${n}（${levelOf(n)} 級）`).join('<br>')}</p>
+    <h3>劇情</h3>${lines(q.story)}
+    <h3>接受時</h3>${lines(q.accept)}
+    <h3>交付時</h3>${lines(q.complete)}
+    <p class="dim">任務 id：${q.id}</p>`;
+}
+
+// ---------- 還沒接上任務的內容 ----------
+function renderNotes() {
+  const given = (key) => new Set(QUESTS.flatMap((q) => q.rewards?.[key] || []));
+  const met = given('meets'), maps = given('maps'), goods = given('goods');
+  const rows = [
+    ['還沒有任務的商人', TRADERS.filter((t) => !QUESTS.some((q) => q.trader === t.id)).map((t) => t.person)],
+    ['沒有任務會介紹的商人', TRADERS.filter((t) => t.id !== FIRST_TRADER && !met.has(t.id)).map((t) => t.person)],
+    ['沒有任務會開放的地圖', DEPLOY_MAPS.filter((m) => m.id !== DEFAULT_MAP && !maps.has(m.id)).map((m) => m.name)],
+    ['沒有任務會開放的任務限定貨品', QUEST_GOODS.filter((id) => !goods.has(id)).map((id) => ITEMS[id].name)],
+  ].filter(([, list]) => list.length);
+  $('notes').innerHTML = `${problems.length ? `<b class="bad">資料錯誤</b><ul class="bad">${[...new Set(problems)].map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+    ${rows.length ? `<b>還沒接上任務線的內容</b><ul>${rows.map(([name, list]) => `<li>${name}：${list.map(esc).join('、')}</li>`).join('')}</ul>` : ''}`;
+}
+
+// ---------- 狀態：#檢視/任務 id ----------
+const state = { view: 'flow', id: ORDERED[0].id };
+function readHash() {
+  const [view, id] = location.hash.slice(1).split('/');
+  if (view === 'flow' || view === 'list') state.view = view;
+  if (Object.hasOwn(QUEST, id ?? '')) state.id = id;
+}
+function refresh() {
+  $('flow').hidden = state.view !== 'flow';
+  $('list').hidden = state.view !== 'list';
+  for (const b of document.querySelectorAll('[data-view]')) {
+    b.classList.toggle('on', b.dataset.view === state.view);
+    b.setAttribute('aria-pressed', b.dataset.view === state.view);
+  }
+  const chain = new Set(CHAIN[state.id].map((q) => q.id));
+  for (const el of document.querySelectorAll('.card, tr[data-quest]')) {
+    el.classList.toggle('sel', el.dataset.quest === state.id);
+    el.classList.toggle('chain', chain.has(el.dataset.quest));
+  }
+  if (state.view === 'flow') drawLines();
+  renderDetail(QUEST[state.id]);
+}
+document.addEventListener('click', (e) => {
+  const view = e.target.closest('[data-view]')?.dataset.view, id = e.target.closest('[data-quest]')?.dataset.quest;
+  const fromDetail = !!e.target.closest('#detail'); // refresh() 會重畫詳情，要先記下來
+  if (!view && !id) return;
+  if (view) state.view = view;
+  if (id) state.id = id;
+  history.replaceState(null, '', `#${state.view}/${state.id}`);
+  refresh();
+  $('detail').scrollTop = 0;
+  // 從詳情點前置或後續任務時，把它捲進畫面
+  if (id && fromDetail) document.querySelector(state.view === 'flow' ? '.card.sel' : 'tr.sel').scrollIntoView({ block: 'nearest', inline: 'center' });
+});
+window.addEventListener('hashchange', () => { readHash(); refresh(); });
+
+readHash();
+renderFlow();
+renderList();
+renderNotes();
+const mains = QUESTS.filter((q) => !q.side).length;
+$('total').textContent = `主線 ${mains}、支線 ${QUESTS.length - mains}；全部做完 ${money(sum(QUESTS, (q) => q.rewards?.money))}，物品價值 ${money(sum(QUESTS, (q) => itemsValue(q.rewards?.items)))}`;
+refresh();
+new ResizeObserver(() => { if (state.view === 'flow') drawLines(); }).observe($('flow')); // 圖示載入後卡片會變高

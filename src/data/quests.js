@@ -7,6 +7,7 @@ import { TRUST_REWARD } from './traders.js';
  * 欄位：
  *   trader    委託的商人 id（traders.js）
  *   requires  前置任務 id（完成後才能接；null = 一開始就能接）
+ *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落
  *   accept / complete  接受、交付時商人說的話（兩三句）
  *   give      接受時寄到信箱的任務物品 [[物品 id, 數量]]（遺失了可以在委託頁面重寄）
@@ -178,7 +179,7 @@ export const QUESTS = [
 
   // ---------- 支線 ----------
   {
-    id: 'otto_medicine', trader: 'otto', requires: 'otto_register', title: '常備藥',
+    id: 'otto_medicine', trader: 'otto', side: true, requires: 'otto_register', title: '常備藥',
     story: ['公會後面有間小房間，專門收容走得回來、卻站不住的人。藥櫃快空了。', '奧托從不提這間房間，只在登記簿最後一頁記著用掉幾卷繃帶。'],
     accept: ['「繃帶和治療藥劑。不急，但也別太久。」'],
     complete: ['「夠用一陣子了。」', '「這筆不記在公會帳上。你也別說出去。」'],
@@ -186,7 +187,7 @@ export const QUESTS = [
     rewards: { money: 1200, trust: TRUST_REWARD.quest },
   },
   {
-    id: 'margot_cleanup', trader: 'margot', requires: 'otto_circle', title: '清理門戶',
+    id: 'margot_cleanup', trader: 'margot', side: true, requires: 'otto_circle', title: '清理門戶',
     story: ['柳渡村裡穿著獵巫者衣服的人，瑪歌一個也叫不出名字。', '她不能公開承認公會管不住自己人，所以這份委託沒有寫在紙上。'],
     accept: ['「穿這身衣服，就要守這身衣服的規矩。他們沒有。」', '「四個。不必留話。」'],
     complete: ['「我會在編制表上寫：無此人。」', '「弩矢你留著。之後還用得到。」'],
@@ -194,7 +195,7 @@ export const QUESTS = [
     rewards: { money: 2500, items: [['bolt', 40]], trust: TRUST_REWARD.quest },
   },
   {
-    id: 'margot_collector', trader: 'margot', requires: 'otto_circle', title: '紅圈裡的名字',
+    id: 'margot_collector', trader: 'margot', side: true, requires: 'otto_circle', title: '紅圈裡的名字',
     story: [
       '名冊上每個紅圈都有人來收。收人的叫歐德，自稱徵收官，瑪歌查遍公會名錄，沒有這個人。',
       '他只在名冊添了新名字、禮拜堂敲過鐘之後才離開關卡。村裡某處還留著一枚稅印，瑪歌要你用自己的名字把他引出來。',
@@ -206,7 +207,7 @@ export const QUESTS = [
     rewards: { money: 4000, items: [['medkit', 2]], trust: TRUST_REWARD.major },
   },
   {
-    id: 'merrick_demo', trader: 'merrick', requires: 'margot_consignee', title: '現場示範',
+    id: 'merrick_demo', trader: 'merrick', side: true, requires: 'margot_consignee', title: '現場示範',
     story: ['港城的買家還在觀望，嫌火器又吵又慢，不如一把好弩。', '梅瑞克說，與其跟他們講道理，不如讓他們親耳聽見。但示範的人要是死了，生意也就跟著死了。'],
     accept: ['「六聲，六個，然後走著離開港城。」', '「一定要走著離開！客人會盯著看。」'],
     complete: ['「你聽見了嗎？今天早上門口排了隊！」', '「鐵芯丸本來不賣外人的。你算自己人。」'],
