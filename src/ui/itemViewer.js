@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { renderModel } from './itemIcons.js';
-import { openModel } from '../game/itemModel.js';
+import { modelOf, openModel } from '../game/itemModel.js';
 
 /**
  * 詳情視窗的 3D 檢視：左鍵拖曳旋轉，連點兩下轉回原本的角度。
@@ -16,10 +16,10 @@ const _v = new THREE.Vector3();
 
 export class ItemViewer {
   /** 這件物品沒有模型時 el 是 null */
-  constructor(id) {
-    this.id = id;
+  constructor(item) {
+    this.key = modelOf(item)?.key;
     this.el = null;
-    this.model = openModel(id);
+    this.model = openModel(item);
     if (!this.model) return;
     // 繞著外框中心轉：root（轉動）→ 模型往回移到中心
     const { obj, dir } = this.model;

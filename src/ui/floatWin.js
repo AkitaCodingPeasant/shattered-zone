@@ -1,4 +1,5 @@
 import { ItemViewer } from './itemViewer.js';
+import { modelOf } from '../game/itemModel.js';
 
 /**
  * 浮動視窗（物品詳情）：最多同時開 max 個，可以拖標題列移動，最後互動的在最上層；
@@ -77,9 +78,11 @@ export class FloatWins {
     win.el.innerHTML = html;
     const img = win.el.querySelector('img.dt-icon');
     if (!img) return;
-    if (win.viewer?.id !== win.item.id) {
-      win.viewer?.dispose();
-      win.viewer = new ItemViewer(win.item.id);
+    if (!win.viewer || win.viewer.key !== modelOf(win.item)?.key) {
+      const old = win.viewer;
+      win.viewer = new ItemViewer(win.item);
+      if (old?.root && win.viewer.root) win.viewer.root.quaternion.copy(old.root.quaternion); // 換配件時保持目前的角度
+      old?.dispose();
     }
     if (!win.viewer.el) return;
     img.replaceWith(win.viewer.el);

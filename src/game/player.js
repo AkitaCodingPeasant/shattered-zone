@@ -145,7 +145,7 @@ export class Player {
   }
 
   refreshModel() {
-    if (this.mesh) setChibiWeapon(this.mesh, this.weapon ? this.weapon.id : null);
+    if (this.mesh) setChibiWeapon(this.mesh, this.weapon?.item ?? null);
   }
 
   carriedValue() {
@@ -545,12 +545,12 @@ export class Player {
     return fits.includes(this.cur) ? this.cur : fits[0];
   }
 
-  /** 第 slot 把出戰武器的配件變了：重新計算數值 */
+  /** 出戰武器的配件變了：重新計算數值、更新手上的模型 */
   onModsChanged(item) {
     const i = this.weapons.indexOf(item);
     if (i < 0 || !this.states[i]) return;
     this.states[i].refresh();
-    if (i === this.cur) { this.spell = null; this.engravePending = 0; }
+    if (i === this.cur) { this.spell = null; this.engravePending = 0; this.refreshModel(); }
   }
 
   /**

@@ -9,6 +9,7 @@ import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFF
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex, darkenChibi } from './chibi.js';
+import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
@@ -241,10 +242,10 @@ export class Enemy {
     this.weapon = new Weapon(item);
     this.aimT = null;
     this.refreshEquipmentStats();
-    if (u.weaponId !== item.id) {
+    if (u.weaponKey !== weaponLook(item).key) {
       unmergeChibi(this.mesh); // 先拆回零件，裁切清單才找得到舊武器
       this.clip.untrack(u.weaponMesh, u.arrow);
-      setChibiWeapon(this.mesh, item.id);
+      setChibiWeapon(this.mesh, item);
       this.clip.track(u.weaponMesh, u.arrow);
     }
     for (const warning of [...(this.telegraphs || []), this.aimLine].filter(Boolean)) {
@@ -274,7 +275,7 @@ export class Enemy {
   makeModel() {
     const mesh = makeChibi({ tunic: this.f.color, faction: this.faction, captain: this.typeId === 'captain' });
     setChibiArmor(mesh, this.armor);
-    setChibiWeapon(mesh, this.weapon?.id ?? null);
+    setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
   }
 

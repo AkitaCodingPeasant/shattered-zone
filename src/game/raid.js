@@ -1783,7 +1783,7 @@ export class Raid {
       }
       for (const part of e.mesh.userData.bossArmorParts ?? []) part.removeFromParent();
       this.refreshBodyArmor(e.mesh, armor);
-      setChibiWeapon(e.mesh, weapons[heldSlot]?.id ?? null);
+      setChibiWeapon(e.mesh, weapons[heldSlot] ?? null);
       poseChibi(e.mesh, {});
       darkenChibi(e.mesh);
     } else if (heldSlot != null) {
@@ -1827,7 +1827,7 @@ export class Raid {
   setBodyWeapon(c, slot, item) {
     c.body.weapons[slot] = item;
     if (slot !== c.body.heldSlot) return;
-    setChibiWeapon(c.mesh, item?.id ?? null);
+    setChibiWeapon(c.mesh, item ?? null);
     poseChibi(c.mesh, {});
     darkenChibi(c.mesh);
   }
@@ -2134,6 +2134,9 @@ export class Raid {
       }
     }
     this.player.onModsChanged(w);
+    // 屍體手上那把的配件被拆走
+    const body = this.containers.find((c) => c.body && c.body.heldSlot != null && c.body.weapons[c.body.heldSlot] === w);
+    if (body) this.setBodyWeapon(body, body.body.heldSlot, w);
     this.ui.invDirty = true;
   }
 

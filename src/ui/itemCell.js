@@ -127,7 +127,7 @@ export const rarityPrefix = (d) => (rarityOf(d) ? `${RARITY[rarityOf(d)].name}�
  * rot：物品轉了 90°，cells 是不轉時的 [寬, 高] 格數（圖片照原方向的大小畫，再用 CSS 轉過來）
  */
 export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
-  const url = iconURL(item.id);
+  const url = iconURL(item);
   if (!url) return '';
   if (!rot) return `<img class="${cls}" src="${url}" alt="" draggable="false">`;
   const [w, h] = ITEMS[item.id].size;

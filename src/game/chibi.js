@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
+import { weaponLook } from './weaponModArt.js';
 import { makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './weaponArt.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
@@ -153,7 +154,7 @@ export function makeChibi(opts = {}) {
   root.userData = {
     chibi: true, inner, head, faceParts, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, skin, accent, faction: opts.faction ?? 'player',
-    weaponId: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
+    weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
   };
   addGear(root, opts.faction ?? 'player');
   if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
@@ -645,9 +646,12 @@ const WEAPON_HOLD = {
   royalpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.08, 0.57] },
 };
 
-export function setChibiWeapon(char, id) {
+/** 換手上的武器。ref 是武器物品（配件會改外觀）、武器 id，或 null（空手） */
+export function setChibiWeapon(char, ref) {
   const u = char.userData;
-  if (u.weaponId === id) return;
+  const id = typeof ref === 'string' ? ref : ref?.id ?? null;
+  const key = ref ? weaponLook(ref).key : null;
+  if (u.weaponKey === key) return;
   unmergeChibi(char);
   if (u.weaponMesh) u.pivot.remove(u.weaponMesh);
   if (u.arrow) { u.pivot.remove(u.arrow); u.arrow = null; }
@@ -655,13 +659,14 @@ export function setChibiWeapon(char, id) {
   const look = id && BOSS_WEAPON_LOOKS[id];
   const base = look ? look.base : id;
   // 連弩：拉桿另外掛上去，動作時會轉
-  u.weaponMesh = base ? makeWeaponMesh(base === 'repeater' ? 'repeater:body' : id) : null;
+  u.weaponMesh = base ? (base === 'repeater' ? makeWeaponMesh(look ? base : ref, ':body') : makeWeaponMesh(ref)) : null;
   u.lever = null;
   if (base === 'repeater') { u.lever = makeRepeaterLever(); u.weaponMesh.add(u.lever); }
   if (base === 'repeater' && look?.deco) u.weaponMesh.add(look.deco());
   if (u.weaponMesh) u.pivot.add(u.weaponMesh);
   u.weaponMechanism = look?.mechanism ? u.weaponMesh.getObjectByName('武器活動零件') : null;
   u.weaponId = id;
+  u.weaponKey = key;
   u.matsDirty = true;
   const wh = base && WEAPON_HOLD[base];
   u.hold = wh ? { ...HOLDS[wh.hold], ...wh, ...look?.hold } : HOLDS.none;

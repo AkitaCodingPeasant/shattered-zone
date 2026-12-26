@@ -6,6 +6,7 @@
 |---|---|
 | 角色的身體、盔甲與握法 | `src/game/chibi.js` 的 `BODY_LOOKS`、`HEAD_LOOKS`、`WEAPON_HOLD` |
 | 武器模型 | `src/game/weaponArt.js` 的 `WEAPON_BUILDERS`（一把一組零件）。材質、造型工具、各稀有度的外觀風格與不能改的位置寫在同檔開頭 |
+| 配件的外觀 | `src/game/weaponModArt.js`。`LOOKS` 是配件造型，`MOUNTS` 是每把武器的安裝位置；新武器有瞄具、槍口、劍首或弩匣槽時要加一筆，原廠零件用 `weaponArt.js` 的 `stock()` 包起來才會被換掉。角色預覽的武器選單下方可選配件 |
 | 合併武器網格與舊版角色模型 | `src/game/models.js` 的 `makeWeaponMesh()` 等模型函式 |
 | Boss 模型與專屬裝備外觀 | `src/game/bossModels.js`、`src/game/bossGear.js`、`src/game/windpassBossModels.js`。欄位見 [Boss 裝備說明](boss-gear.md) |
 | 物品圖示模型與角色背包 | `src/game/itemModels.js`，醫療、物資、任務物品與配件在 `src/game/miscItemModels.js`。離屏渲染由 `src/ui/itemIcons.js` 處理 |

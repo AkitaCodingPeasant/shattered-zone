@@ -31,8 +31,8 @@ function glowMap() {
 }
 
 /** 平放的物品模型：圖示的視線方向朝上、圖示的上方朝北，底部貼著 y = 0 */
-function layFlat(id) {
-  const { obj, dir, dispose } = openModel(id);
+function layFlat(item) {
+  const { obj, dir, dispose } = openModel(item);
   const d = new THREE.Vector3(...dir).normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
   const up = d.clone().cross(right);
@@ -47,7 +47,7 @@ function layFlat(id) {
   obj.quaternion.setFromRotationMatrix(turn);
   holder.add(obj);
   const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
-  const cells = Math.max(...ITEMS[id].size);
+  const cells = Math.max(...ITEMS[item.id].size);
   const k = LENGTH[Math.min(cells, LENGTH.length - 1)] / Math.max(size.x, size.z);
   obj.scale.setScalar(k);
   obj.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2).multiplyScalar(k);
@@ -60,7 +60,7 @@ export class GroundView {
   constructor(items, vision, { glow = false } = {}) {
     this.root = new THREE.Group();
     this.parts = items.slice(0, MAX_SHOWN).map((it, i) => {
-      const part = layFlat(it.id);
+      const part = layFlat(it);
       const a = i * 2.4, r = SPREAD * Math.sqrt(i);
       part.holder.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r);
       part.holder.rotation.y = (Math.random() - 0.5) * 2 * TURN;

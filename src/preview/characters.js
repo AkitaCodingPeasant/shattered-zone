@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
-import { ITEMS, makeItem, WEAPON_IDS } from '../data/items.js';
+import { ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
+import { VISIBLE_MODS } from '../game/weaponModArt.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
 import { mergeChibi, unmergeChibi } from '../game/chibiMerge.js';
@@ -53,7 +54,7 @@ const FACTION_LIST = [
 const MODES = { armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾' };
 
-const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
 let meleeWeaponIds = [];
 let actionTime = 0;
@@ -156,7 +157,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
       hair: faction === 'player' ? 1 : (seed * 7) % HAIR_COLORS.length, hairStyle,
     });
     setChibiArmor(mesh, armorItems(armor));
-    setChibiWeapon(mesh, weaponId);
+    setChibiWeapon(mesh, withMod(weaponId));
     setChibiPack(mesh, pack);
   }
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -220,6 +221,8 @@ const PREVIEW_MODELS = {
   triple_gun: { name: '三管火槍', base: 'musket' },
 };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
+/** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
+const withMod = (id) => (ui.mod && ITEMS[id] && modFits(ui.mod, id) ? { id, mods: { [modSlotOf(ui.mod)]: { id: ui.mod } } } : id);
 const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手';
 function buildLayout() {
   clearLayout();
@@ -550,6 +553,8 @@ $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.na
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
 $('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
+$('weapon-mod').replaceChildren(new Option('不裝配件', ''), ...VISIBLE_MODS.map((k) => new Option(ITEMS[`mod_${k}`].name, `mod_${k}`)));
+$('weapon-mod').onchange = (e) => { ui.mod = e.target.value; buildLayout(); };
 $('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
 $('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
 $('hair-style').replaceChildren(new Option('依角色設定', ''), ...Object.entries(HAIR_STYLES).map(([id, name]) => new Option(name, id)));

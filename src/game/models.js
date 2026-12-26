@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOR as ARMOR_DEFS } from '../data/armor.js';
 import { BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { M, box, buildWeapon, rod, sideProfile, WEAPON_BUILDERS } from './weaponArt.js';
+import { applyModLooks, weaponLook } from './weaponModArt.js';
 
 const CENTER_Y = 0.8; // 翻滾時繞著這個高度旋轉
 
@@ -114,12 +115,18 @@ WEAPON_BUILDERS.triple_gun = () => [makeTripleGun()];
 // 武器零件一起移動。同材質合成一個網格，戰局和角色共用其幾何。
 const weaponModels = new Map();
 
-export function makeWeaponMesh(id) {
+/**
+ * 武器模型。ref 是武器物品（裝著的配件會改外觀）或武器 id。
+ * part 是 ':body' 時用 WEAPON_BUILDERS 裡沒有活動零件的版本（連弩）。
+ */
+export function makeWeaponMesh(ref, part = '') {
+  const worn = weaponLook(ref), { id } = worn;
+  const cacheKey = worn.key + part;
   // Boss 武器：原型武器加上專屬外裝
   const look = BOSS_WEAPON_LOOKS[id];
   if (look?.deco) return makeWeaponMesh(look.base).add(look.deco());
-  if (!weaponModels.has(id)) {
-    const parts = look?.build ? look.build() : buildWeapon(id);
+  if (!weaponModels.has(cacheKey)) {
+    const parts = look?.build ? look.build() : applyModLooks(buildWeapon(id + part), worn);
     parts.updateMatrixWorld(true);
     const groups = new Map();
     parts.traverse((part) => {
@@ -139,9 +146,9 @@ export function makeWeaponMesh(id) {
       mesh.castShadow = true;
       model.add(mesh);
     }
-    weaponModels.set(id, model);
+    weaponModels.set(cacheKey, model);
   }
-  const model = weaponModels.get(id).clone();
+  const model = weaponModels.get(cacheKey).clone();
   if (look?.mechanism) {
     const mechanism = look.mechanism();
     mechanism.name = '武器活動零件';

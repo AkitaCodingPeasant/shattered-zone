@@ -3,6 +3,7 @@ import { ITEMS, weaponBase } from '../data/items.js';
 import { MODS } from '../data/mods.js';
 import { RUNES } from '../data/runes.js';
 import { makeWeaponMesh } from './models.js';
+import { weaponLook } from './weaponModArt.js';
 import { makeArmorModel } from './chibi.js';
 import { PLATE_GLOW, makeRunePlate, makeAmmoModel, makePackModel } from './itemModels.js';
 import { hasMiscModel, makeMiscModel } from './miscItemModels.js';
@@ -29,10 +30,11 @@ const POSE = {
   },
 };
 
-/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示） */
-export function modelOf(id) {
+/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示）。ref 是物品（武器的配件會改外觀）或物品 id */
+export function modelOf(ref) {
+  const id = ref.id ?? ref;
   const d = ITEMS[id];
-  if (d.weapon) return { key: id, kind: 'weapon', make: () => makeWeaponMesh(id) };
+  if (d.weapon) return { key: weaponLook(ref).key, kind: 'weapon', make: () => makeWeaponMesh(ref) };
   if (d.armor) return { key: id, kind: 'armor', make: () => makeArmorModel(id) };
   if (d.cat === 'rune' || d.cat === 'engrave') {
     const glow = d.engrave ? PLATE_GLOW.engrave : RUNES[d.rune].bossSummon ? PLATE_GLOW.summon : PLATE_GLOW.rune;
@@ -46,9 +48,10 @@ export function modelOf(id) {
   return null;
 }
 
-/** 這件物品的模型：{ key, obj 擺好姿勢的模型, dir 鏡頭方向, dispose() }；沒有模型回傳 null */
-export function openModel(id) {
-  const m = modelOf(id);
+/** 這件物品的模型：{ key, obj 擺好姿勢的模型, dir 鏡頭方向, dispose() }；沒有模型回傳 null。ref 同 modelOf */
+export function openModel(ref) {
+  const id = ref.id ?? ref;
+  const m = modelOf(ref);
   if (!m) return null;
   const obj = new THREE.Group().add(m.make());
   (POSE[id] ?? POSE[weaponBase(id)])?.(obj.children[0]);

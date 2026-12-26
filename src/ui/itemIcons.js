@@ -72,14 +72,14 @@ export function renderModel(obj, cam, canvas, w, h) {
   g.drawImage(renderer.domElement, 0, 0);
 }
 
-/** 物品圖示的網址（data URL）；沒有圖示回傳 null。w、h 是物品不旋轉時的格數 */
-export function iconURL(id) {
-  const key = modelOf(id)?.key;
+/** 物品圖示的網址（data URL）；沒有圖示回傳 null。ref 是物品（武器的配件會改外觀）或物品 id；w、h 是物品不旋轉時的格數 */
+export function iconURL(ref) {
+  const key = modelOf(ref)?.key;
   if (!key) return null;
   if (cache.has(key)) return cache.get(key);
   if (!renderer) setup();
-  const [w, h] = ITEMS[id].size;
-  const { obj, dir, dispose } = openModel(id);
+  const [w, h] = ITEMS[ref.id ?? ref].size;
+  const { obj, dir, dispose } = openModel(ref);
   scene.add(obj);
   obj.updateMatrixWorld(true);
   renderer.setSize(w * PX, h * PX, false);
