@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
-import { ARMOR } from '../data/armor.js';
+import { ARMOR, isLightArmor } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -191,7 +191,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
     return shape;
   });
   const defaultHair = [mesh.userData.hairStyle, mesh.userData.hairColor];
-  return { mesh, old, boss, defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  return { mesh, old, boss, light: !boss && isLightArmor(armorItems(armor)[0]), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function updateHairPreview() {
@@ -342,7 +342,7 @@ function buildLayout() {
         a.fallKind = kind;
         place(a, c * FX, r * FZ);
       });
-      layoutGroup.add(label(name, c * FX, -1.7, 0.36));
+      layoutGroup.add(label(name, c * FX, -3.1, 0.36));
     });
   } else if (ui.mode === 'merge') {
     // 同一個角色上下各一：上排是零件，下排合併成骨架網格（game/chibiMerge.js，戰局的一般敵人與傭兵使用）
@@ -557,7 +557,7 @@ function previewFall(a, index, yaw) {
     const kind = a.fallKind ?? (choice.startsWith('kind:') ? choice.slice(5) : null);
     const cases = Object.values(FALL_CASES);
     const { cause, push = random() * Math.PI * 2 } = FALL_CASES[choice] ?? cases[Math.floor(random() * cases.length)];
-    a.fall = makeFall(a.mesh, { ...(kind ? { kind } : pickFall({ cause, push, boss, random })), origin: a.base, yaw, boss, random });
+    a.fall = makeFall(a.mesh, { ...(kind ? { kind } : pickFall({ cause, push, light: a.light, boss, random })), origin: a.base, yaw, boss, random });
   }
   const t = Math.max(0, time % FALL_CYCLE - FALL_START);
   poseFall(a.mesh, a.fall, t);

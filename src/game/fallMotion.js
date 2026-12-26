@@ -14,6 +14,7 @@ import { CENTER_Y, HEAD_Y, Y } from './chibiParts.js';
  *  arm     手離開武器、放到 handR / handL 的程度（inner 座標）；flat 手貼到地面的程度
  *  drop    武器離手、平放到右手邊的程度
  *  footR / footL   [x, 世界高度, z, 腳尖仰角]
+ * fly（擊飛才有）：{ land 落地秒數, stop 停下秒數, dist 總距離 }，由它決定 tilt 與 travel，影格裡不用寫
  * 身體高度不用寫：poseFall 依身體各部位最低點貼地。
  */
 const PI = Math.PI, FLAT = PI / 2 - 0.04;
@@ -31,7 +32,7 @@ const settle = (at, rest, hop = 0.05) => [
   [at + 0.2, 'in', { hop: 0, drop: 1, ...rest }],
 ];
 
-/** r(a, b)：a～b 的亂數；s：左右（±1） */
+/** r(a, b)：a～b 的亂數；s：左右（±1）；push：被推往的方向（見 pickFall） */
 const CLIPS = {
   back: (r, s) => ({
     dir: PI + r(-0.35, 0.35),
@@ -116,6 +117,39 @@ const CLIPS = {
     ],
   }),
 };
+/**
+ * 擊飛倒：被推離地面，手腳落在身體後頭，落地彈一下再滑一小段。
+ * 永遠沿著 push 飛；從背後中彈時往前飛、趴著落地，其他方向會轉身面對來處、仰躺落地
+ */
+CLIPS.blown = (r, s, push) => {
+  const prone = Math.cos(push) > 0.4, f = prone ? -1 : 1;
+  const whirl = Math.atan2(Math.sin(prone ? push : push - PI), Math.cos(prone ? push : push - PI));
+  const height = r(0.26, 0.38);
+  return {
+    dir: prone ? 0 : PI,
+    fly: { land: 0.42, stop: 0.85, dist: r(1.3, 1.8) },
+    keys: [
+      [0.07, 'out', {
+        hop: height * 0.5, whirl: whirl * 0.5, bend: 0.3 * f, nod: 0.3 * f, arm: 0.6,
+        handR: [0.36, Y(0.85), 0.4 * f], handL: [-0.36, Y(0.85), 0.4 * f],
+        footR: [0.14, 0.14, 0.2 * f, -0.5 * f], footL: [-0.14, 0.2, 0.26 * f, -0.5 * f],
+      }],
+      [0.2, 'out', { hop: height, whirl, arm: 0.9, drop: 0.2 }],
+      [0.42, 'in', {
+        hop: 0, bend: 0, spin: r(-0.25, 0.25), arm: 1, flat: 0.8, drop: 0.7,
+        ...(prone ? {
+          nod: -0.1, turn: s * r(0.9, 1.25), handR: [r(0.42, 0.52), Y(r(0.9, 1.25)), 0.15], handL: [r(-0.52, -0.4), Y(r(0.9, 1.25)), 0.15],
+          footR: [r(0.13, 0.22), 0.06, -0.02, 0.9], footL: [r(-0.22, -0.13), 0.06, -0.02, 0.9],
+        } : {
+          nod: 0, ...spread(r), footR: [r(0.14, 0.26), 0.1, 0.03, -0.3], footL: [r(-0.26, -0.14), 0.1, 0.03, -0.3],
+        }),
+      }],
+      [0.51, 'out', { hop: 0.09 }],
+      [0.61, 'in', { hop: 0, flat: 1, drop: 0.9 }],
+      [0.85, 'out', prone ? { drop: 1 } : { drop: 1, nod: r(0, 0.12), turn: s * r(0.1, 0.7) }],
+    ],
+  };
+};
 /** 仰躺：雙手攤開，高低各自不同 */
 function spread(r) {
   return { handR: [r(0.42, 0.56), Y(r(0.4, 1)), -0.1], handL: [r(-0.56, -0.42), Y(r(0.4, 1.1)), -0.1] };
@@ -132,17 +166,20 @@ function curled(r, s) {
   };
 }
 
-export const FALLS = { back: '後仰倒', front: '前撲倒', side: '側倒', kneel: '跪下再倒', sit: '坐倒', tumble: '翻滾倒' };
+export const FALLS = { back: '後仰倒', front: '前撲倒', side: '側倒', kneel: '跪下再倒', sit: '坐倒', tumble: '翻滾倒', blown: '擊飛倒' };
 const SIT_CHANCE = 0.07;
+const BLOWN_CHANCE = 0.75; // 輕裝被遠程武器擊倒時擊飛的機率
 const BOSS_TEMPO = 0.7; // Boss 倒下的速度倍率
 
 /**
  * 選倒下動作。cause：'shot' 射擊、'melee' 近戰、'dot' 持續傷害、'blast' 爆炸與重擊；
- * push：被推往的方向（弧度，相對面向；0 往前、π 往後）。回傳 { kind, side }，直接交給 makeFall
+ * push：被推往的方向（弧度，相對面向；0 往前、π 往後）；light：輕裝或沒穿胸甲（data/armor.js 的 isLightArmor）。
+ * 回傳 { kind, side, push }，直接交給 makeFall
  */
-export function pickFall({ cause = 'shot', push = PI, boss = false, random = Math.random }) {
+export function pickFall({ cause = 'shot', push = PI, light = false, boss = false, random = Math.random }) {
   const side = Math.sin(push) >= 0 ? 1 : -1;
   if (boss) return { kind: 'kneel', side };
+  if (cause === 'shot' && light && random() < BLOWN_CHANCE) return { kind: 'blown', side, push };
   if (random() < SIT_CHANCE) return { kind: 'sit', side };
   if (cause === 'blast') return { kind: 'tumble', side };
   if (cause === 'dot') return { kind: 'kneel', side };
@@ -161,14 +198,14 @@ const BODY_MID = 0.62; // 身體中心高度，倒下時水平位置以這裡為
  * 抽一次倒下姿勢。origin 是腳底位置，yaw 是面向；random 可換成固定亂數。
  * 會把角色擺成最後的姿勢來計算武器落點，同一幀要再呼叫 poseFall()。
  */
-export function makeFall(char, { kind, side = null, origin, yaw, boss = false, random = Math.random }) {
+export function makeFall(char, { kind, side = null, push = PI, origin, yaw, boss = false, random = Math.random }) {
   const r = (a, b) => a + (b - a) * random();
   const s = side ?? (random() < 0.5 ? -1 : 1);
-  const clip = CLIPS[kind](r, s);
+  const clip = CLIPS[kind](r, s, push);
   const frames = [[0, 'in', STAND]];
   for (const [t, ease, change] of clip.keys) frames.push([t, ease, { ...frames.at(-1)[2], ...change }]);
   const tempo = boss ? BOSS_TEMPO : 1;
-  const fall = { kind, dir: clip.dir, frames, tempo, duration: frames.at(-1)[0] / tempo, origin: origin.clone(), yaw, weapon: null };
+  const fall = { kind, dir: clip.dir, fly: clip.fly, frames, tempo, duration: frames.at(-1)[0] / tempo, origin: origin.clone(), yaw, weapon: null };
   if (char.userData.weaponMesh) {
     poseFall(char, fall, fall.duration);
     fall.weapon = restWeapon(char, fall, clip.sits, r);
@@ -205,8 +242,9 @@ function weaponBox(u) {
   };
   u.pivot.updateWorldMatrix(true, true);
   inverse.copy(u.pivot.matrixWorld).invert();
-  u.weaponMesh.traverse((o) => { if (o.isMesh) add(o, m.multiplyMatrices(inverse, o.matrixWorld)); });
-  for (const { mesh, bone, offset } of u.merge?.detached ?? []) if (bone === u.pivot) add(mesh, offset);
+  // 只算看得見的零件：有些武器藏著平常不顯示的槍口火光與彈道
+  u.weaponMesh.traverseVisible((o) => { if (o.isMesh) add(o, m.multiplyMatrices(inverse, o.matrixWorld)); });
+  for (const { mesh, bone, offset } of u.merge?.detached ?? []) if (bone === u.pivot && mesh.visible) add(mesh, offset);
   return box;
 }
 
@@ -237,6 +275,12 @@ function supports(u) {
 export function poseFall(char, fall, time, state = {}) {
   const u = char.userData;
   const f = frameAt(fall.frames, time * fall.tempo);
+  if (fall.fly) {
+    // 一開始最快，之後平順減速，不受影格切換影響
+    const { land, stop, dist } = fall.fly, t = time * fall.tempo;
+    f.tilt = FLAT * Math.min(1, t / land);
+    f.travel = dist * EASE.out(Math.min(1, t / stop));
+  }
   poseChibiFeet(char);
   poseChibi(char, state);
   updateChibiProps(char, {});

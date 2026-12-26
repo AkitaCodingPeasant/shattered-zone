@@ -68,6 +68,10 @@ export function penMul(pen, cls) {
   return gap <= 0 ? 1 : gap === 1 ? 0.5 : 0.2;
 }
 
+/** 胸甲（物品或 null）算不算輕裝：沒穿，或移速倍率不低於 LIGHT_MOVE。目前只影響被射倒時會不會擊飛 */
+const LIGHT_MOVE = 0.95;
+export const isLightArmor = (item) => !item || ARMOR[item.id].move >= LIGHT_MOVE;
+
 /** 盔甲物品 id 該穿在第幾格（0 胸甲、1 頭盔） */
 export const armorIndex = (id) => ARMOR_SLOTS.indexOf(ARMOR[id].slot);
 /** 物品 id 能不能穿在第 i 格 */
