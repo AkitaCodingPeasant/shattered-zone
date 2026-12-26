@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeChibi } from './chibi.js';
-import { brightSilver, darkSilver, leather, leatherEdge, material, mesh, plate, silver, slab, stud, y } from './bossGear.js';
+import { brightSilver, cord, cylinder, darkSilver, dome, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, wrap, y } from './bossGear.js';
 
 const gold = material(0xffc54b, 0.35, 0.48);
 const paleGold = material(0xffe497, 0.33, 0.36);
@@ -10,11 +10,21 @@ const frost = material(0xd4f8ff, 0.24, 0.1);
 const ruby = material(0xe34b20, 0.32);
 const white = material(0xfffaf0, 0.94);
 const goldTrim = material(0xf6a91e, 0.46, 0.25);
+const flameRed = material(0xb5361f, 0.94);
+const storm = material(0x54479a, 0.94);
+const frostBlue = material(0x2f6fb4, 0.94);
+const emberGlow = material(0xff8a3c, 0.45);
+emberGlow.emissive.setHex(0xd24408);
+const sparkGlow = material(0xffe36b, 0.4);
+sparkGlow.emissive.setHex(0xa87a08);
+const frostGlow = material(0xa9ecff, 0.3);
+frostGlow.emissive.setHex(0x1f7fa8);
+const TAU = Math.PI * 2;
 const sides = [-1, 1];
 const looks = {
-  rain: { hairStyle: 'parted', hair: 3, tint: material(0xffd471, 0.83), eyes: material(0xd51c23, 0.4), gem: ruby },
-  light: { hairStyle: 'hoodTousled', hair: 2, eyes: material(0xffbd17, 0.4), gem: gold },
-  roland: { hairStyle: 'sidePart', hair: 4, tint: material(0xf4faff, 0.84), eyes: material(0x2189da, 0.4), gem: ice },
+  rain: { hairStyle: 'parted', hair: 3, tint: material(0xffd471, 0.83), eyes: material(0xd51c23, 0.4), gem: ruby, tunic: 0x6b2417, accent: flameRed, glow: emberGlow },
+  light: { hairStyle: 'hoodTousled', hair: 2, eyes: material(0xffbd17, 0.4), gem: gold, tunic: 0x352d63, accent: storm, glow: sparkGlow },
+  roland: { hairStyle: 'sidePart', hair: 4, tint: material(0xf4faff, 0.84), eyes: material(0x2189da, 0.4), gem: ice, tunic: 0x1e456f, accent: frostBlue, glow: frostGlow },
 };
 
 // 把一圈圈截面縫合，讓金邊沿著布料的褶線走。
@@ -32,9 +42,7 @@ function fabric(rows, segments, point, mat) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(faces);
   geo.computeVertexNormals();
-  const cloth = mat.clone();
-  cloth.side = THREE.DoubleSide;
-  return mesh(geo, cloth, 0, 0, 0);
+  return mesh(geo, sheet(mat), 0, 0, 0);
 }
 
 function longRobe() {
@@ -67,21 +75,86 @@ function longRobe() {
   return robe;
 }
 
-function armor({ gem }) {
+/** 肩甲上的元素飾件：火焰、閃電、冰晶。local +y 朝上 */
+function shoulderCrest(id, s, glow) {
   const g = new THREE.Group();
-  g.add(longRobe());
+  g.position.set(s * 0.34, y(0.955), -0.01);
+  g.rotation.set(0, s * Math.PI / 2, 0);
+  if (id === 'rain') {
+    for (const [z, k, mat] of [[0, 1, gold], [0.02, 0.62, glow]]) {
+      g.add(plate([[-0.12, -0.03], [-0.13, 0.05], [-0.07, 0.03], [-0.055, 0.13], [0, 0.06], [0.03, 0.18], [0.07, 0.05], [0.115, 0.1], [0.12, -0.03]].map(([x, h]) => [x * k, h * k]), 0.014, 0.004, mat, 0, 0, z));
+    }
+  } else if (id === 'light') {
+    for (const [x, tilt, k] of [[-0.075, 0.5, 0.8], [0, 0, 1.15], [0.075, -0.5, 0.8]]) {
+      const bolt = plate([[-0.028, -0.03], [0.012, 0.055], [-0.012, 0.06], [0.02, 0.16], [0.03, 0.04], [0.008, 0.036], [0.026, -0.03]].map(([a, h]) => [a * k, h * k]), 0.014, 0.004, x ? gold : glow, x, 0, 0);
+      bolt.rotation.z = tilt;
+      g.add(bolt);
+    }
+  } else {
+    for (const [x, tilt, len, mat] of [[-0.08, 0.55, 0.085, ice], [-0.03, 0.18, 0.13, frost], [0.035, -0.16, 0.11, glow], [0.085, -0.55, 0.075, ice]]) g.add(crystal(mat, x, 0.035, 0, 0.03, len, tilt));
+  }
+  return g;
+}
+
+/** 背後的鳳凰徽：中央寶石，兩側各三根金羽 */
+function backCrest(glow) {
+  const g = new THREE.Group();
+  g.position.set(0, y(0.775), -0.41);
+  g.rotation.set(-0.3, Math.PI, 0, 'YXZ');
+  for (const s of sides) {
+    [[0.95, 0.15], [0.45, 0.14], [-0.05, 0.11]].forEach(([tilt, len], i) => {
+      const feather = plate([[0, -0.014], [len * 0.6, -0.022], [len, 0.012], [len * 0.55, 0.02], [0, 0.012]].map(([x, h]) => [x * s, h]), 0.01, 0.003, i % 2 ? paleGold : gold, s * 0.022, 0.012 - i * 0.02, 0);
+      feather.rotation.z = s * tilt;
+      g.add(feather);
+    });
+  }
+  g.add(crystal(gold, 0, -0.045, 0, 0.026, 0.085), crystal(glow, 0, 0.01, 0.014, 0.03, 0.042));
+  return g;
+}
+
+/** 腰後垂下的三片尾羽：元素色布料包金邊 */
+function tailFeathers(accent) {
+  const g = new THREE.Group();
+  const rows = [0, 0.2, 0.4, 0.6, 0.8, 0.92, 1];
+  for (const [mid, w, end] of [[-0.52, 0.34, 0.2], [0, 0.42, 0.09], [0.52, 0.34, 0.2]]) {
+    for (const [k, out, mat] of [[1, 0, goldTrim], [0.78, 0.007, accent]]) {
+      g.add(fabric(rows, 4, (t, u) => {
+        const a = Math.PI + mid + (u - 0.5) * w * k * (t < 0.6 ? 0.75 + t * 0.42 : 1 - ((t - 0.6) / 0.4) ** 1.6 * 0.97);
+        return [Math.sin(a) * (0.41 + 0.055 * t + out), y(0.66 - (0.66 - end) * t * (k < 1 ? 0.955 : 1)), Math.cos(a) * (0.385 + 0.055 * t + out)];
+      }, mat));
+    }
+  }
+  return g;
+}
+
+/** 前襟：元素色布料、金邊與一顆寶石 */
+function tabard(accent, glow) {
+  const g = new THREE.Group();
+  const cut = [[0.338, 0.13], [0.322, 0.28], [0.306, 0.42]];
+  g.add(wrap(cut, 0, 0.86, accent, 6), wrap([[0.343, 0.122], [0.339, 0.158]], 0, 0.88, goldTrim, 6),
+    ...sides.map((s) => cord(cut.map(([r, h]) => onBody(s * 0.43, r + 0.003, h)), 0.0095, goldTrim, 10)),
+    wrap([[0.308, 0.385], [0.316, 0.41]], 0, TAU, accent, 24), crystal(gold, 0, y(0.27), 0.316, 0.036, 0.062), crystal(glow, 0, y(0.27), 0.33, 0.022, 0.04));
+  return g;
+}
+
+function armor(id) {
+  const { gem, accent, glow } = looks[id];
+  const g = new THREE.Group();
+  g.add(longRobe(), tabard(accent, glow), tailFeathers(accent), backCrest(glow));
   const belt = mesh(new THREE.CylinderGeometry(0.304, 0.299, 0.091, 24), leather, 0, y(0.435), 0);
   belt.scale.z = 0.83;
   g.add(belt, slab(0.105, 0.067, 0.025, 0.006, gold, 0, y(0.435), 0.252),
     slab(0.063, 0.032, 0.012, 0.003, leatherEdge, 0, y(0.435), 0.271));
   const breast = [[-0.207, 0.1], [-0.174, -0.043], [0, -0.135], [0.174, -0.043], [0.207, 0.1]];
   g.add(plate(breast, 0.073, 0.014, darkSilver, 0, y(0.652), 0.17),
-    plate(breast, 0.065, 0.012, silver, 0, y(0.68), 0.2));
+    plate(breast, 0.065, 0.012, silver, 0, y(0.68), 0.2),
+    plate(breast.map(([x, h]) => [x * 0.72, h * 0.72]), 0.03, 0.006, gold, 0, y(0.68), 0.228), plate(breast.map(([x, h]) => [x * 0.6, h * 0.6]), 0.03, 0.006, brightSilver, 0, y(0.68), 0.236));
   for (const s of sides) {
     const strap = slab(0.06, 0.31, 0.055, 0.007, leatherEdge, s * 0.202, y(0.623), 0.175);
     strap.rotation.z = -s * 0.23;
     const shoulder = stud(0.15, silver, 0.29 * s, y(0.746), 0);
     shoulder.scale.set(0.83, 0.66, 1.09);
+    g.add(dome(0.142, silver, s * 0.33, 0.845, -0.005, 0.36, gold), shoulderCrest(id, s, glow));
     g.add(strap, shoulder, stud(0.017, gold, s * 0.192, y(0.583), 0.209));
   }
   const fold = (t, u) => {
@@ -98,7 +171,7 @@ function armor({ gem }) {
   };
   g.add(fabric([0, 0.28, 0.58, 0.9], 48, fold, white), fabric([0.9, 1], 48, fold, goldTrim),
     stud(0.055, gold, 0, y(0.809), 0.277), stud(0.035, gem, 0, y(0.809), 0.306));
-  return g;
+  return fuse(g);
 }
 
 function laurel() {
@@ -121,9 +194,10 @@ function laurel() {
       g.add(sprig);
     }
   }
-  g.position.y = 0.102;
-  g.rotation.x = -0.158;
-  return g;
+  const wreath = fuse(g);
+  wreath.position.y = 0.102;
+  wreath.rotation.x = -0.158;
+  return wreath;
 }
 
 function hood() {
@@ -160,11 +234,12 @@ function flameSword() {
     const wing = plate([[0, -0.025], [0.081, -0.012], [0.158, 0.058], [0.097, 0.033],
       [0.103, 0.067], [0.051, 0.025], [0, 0.032]], 0.035, 0.005, gold, 0, 0.156, 0);
     wing.scale.x = s;
-    g.add(wing, crystal(silver, 0, 0.626, s * 0.013, 0.014, 0.422),
+    g.add(wing, crystal(emberGlow, 0, 0.626, s * 0.013, 0.014, 0.422),
+      plate([[0.03, 0.2], [0.062, 0.3], [0.036, 0.36], [0.058, 0.47], [0.03, 0.52]].map(([x, h]) => [x * s, h]), 0.01, 0.003, gold, 0, 0, 0),
       crystal(ruby, 0, 0.166, s * 0.034, 0.025, 0.047));
   }
   g.add(crystal(paleGold, 0, 0.179, 0, 0.063, 0.118));
-  return g;
+  return fuse(g);
 }
 
 function thunderSpear() {
@@ -172,13 +247,16 @@ function thunderSpear() {
   g.add(rod(0.025, -0.65, 1.02, gold), rod(0.029, -0.218, 0.225, leather),
     crystal(gold, 0, -0.655, 0, 0.044, 0.098), crystal(gold, 0, 1.216, 0, 0.095, 0.342));
   for (const h of [-0.58, -0.221, 0.224, 0.879, 0.94]) g.add(rod(0.037, h, h + 0.038, paleGold));
+  // 槍桿纏著一圈圈電紋，尾端接紫色飄帶
+  g.add(cord(Array.from({ length: 41 }, (_, i) => [Math.cos(i * 0.63) * 0.032, 0.26 + i * 0.0148, Math.sin(i * 0.63) * 0.032]), 0.0065, sparkGlow, 80),
+    slab(0.045, 0.2, 0.006, 0.002, storm, 0.045, 0.79, 0), slab(0.04, 0.15, 0.006, 0.002, storm, -0.04, 0.81, 0));
   for (const s of sides) {
     const bolt = plate([[0, 0], [0.116, 0.125], [0.081, 0.125], [0.121, 0.239],
       [0.036, 0.098], [0.067, 0.098]], 0.021, 0.003, gold, 0, 0.95, 0);
     bolt.scale.x = s;
-    g.add(bolt, crystal(paleGold, 0, 1.176, s * 0.043, 0.028, 0.175));
+    g.add(bolt, crystal(sparkGlow, 0, 1.176, s * 0.043, 0.028, 0.175));
   }
-  return g;
+  return fuse(g);
 }
 
 function frostSword() {
@@ -189,19 +267,19 @@ function frostSword() {
     plate([[-0.249, 0.265], [-0.188, 0.139], [0, 0.103], [0.188, 0.139], [0.249, 0.265],
       [0.151, 0.211], [0, 0.236], [-0.151, 0.211]], 0.069, 0.009, azure, 0, 0, 0));
   for (const s of sides) {
-    g.add(crystal(silver, 0, 0.77, s * 0.024, 0.046, 0.47),
+    g.add(crystal(frostGlow, 0, 0.77, s * 0.024, 0.04, 0.47),
       crystal(ice, 0, 0.271, s * 0.05, 0.06, 0.172),
       crystal(frost, -0.068, 0.295, s * 0.041, 0.032, 0.096, 0.43),
       crystal(ice, 0.077, 0.254, s * 0.045, 0.041, 0.102, -0.68),
       crystal(ice, -0.041, 0.47, s * 0.026, 0.019, 0.049, -0.22),
       crystal(frost, 0.032, 0.566, s * 0.034, 0.022, 0.071, 0.32));
   }
-  return g;
+  return fuse(g);
 }
 
 // 武器以握把為原點，局部 +Y 指向尖端，握點跟著武器一起旋轉。
 function equipment(id) {
-  const body = armor(looks[id]), head = new THREE.Group(), weapon = new THREE.Group();
+  const body = armor(id), head = new THREE.Group(), weapon = new THREE.Group();
   const crown = laurel();
   head.add(crown);
   if (id === 'rain') {
@@ -229,6 +307,15 @@ function equipment(id) {
     grip: spear ? { r: at(-0.152), l: at(0.158) } : { r: at(0.026), l: at(-0.169) } };
 }
 
+/** 護腕與脛甲：銀底金邊，正面一顆元素寶石 */
+function limbs({ glow }) {
+  const bracer = new THREE.Group(), greave = new THREE.Group();
+  bracer.add(mesh(new THREE.CylinderGeometry(0.078, 0.098, 0.12, 12).rotateX(Math.PI / 2), silver, 0, 0, -0.105),
+    mesh(new THREE.TorusGeometry(0.099, 0.011, 6, 16), gold, 0, 0, -0.163), mesh(new THREE.SphereGeometry(0.094, 12, 6).scale(1, 1, 0.3), leather, 0, 0, -0.16), mesh(new THREE.TorusGeometry(0.08, 0.009, 6, 16), gold, 0, 0, -0.05), crystal(glow, 0, 0.09, -0.105, 0.02, 0.026));
+  greave.add(cylinder(0.082, 0.13, silver, 0, 0.12, -0.02, 12), cylinder(0.09, 0.022, gold, 0, 0.18, -0.02, 12), slab(0.05, 0.1, 0.02, 0.008, gold, 0, 0.12, 0.062), crystal(glow, 0, 0.13, 0.082, 0.016, 0.026));
+  return { bracer: fuse(bracer), greave: fuse(greave) };
+}
+
 const templates = new Map();
 const originalHair = new WeakMap();
 
@@ -243,14 +330,16 @@ export function styleTrioHair(model, id, defaultColor) {
 }
 
 export function makeTrioModel(id) {
-  const { hair, hairStyle, eyes } = looks[id];
-  const model = makeChibi({ tunic: 0x72452c, skin: 1, hair, hairStyle });
+  const { hair, hairStyle, eyes, tunic } = looks[id];
+  const model = makeChibi({ tunic, skin: 1, hair, hairStyle });
   const u = model.userData;
-  if (!templates.has(id)) templates.set(id, equipment(id));
-  const { body, head, weapon, ready, grip } = templates.get(id);
+  if (!templates.has(id)) templates.set(id, { ...equipment(id), ...limbs(looks[id]) });
+  const { body, head, weapon, ready, grip, bracer, greave } = templates.get(id);
   u.armorGroup.visible = false;
   u.inner.add(body.clone());
   u.head.add(head.clone());
+  for (const hand of Object.values(u.hands)) hand.add(bracer.clone());
+  for (const boot of u.boots) boot.add(greave.clone());
   styleTrioHair(model, id, true);
   if (eyes) {
     eyes.userData.shared = true;

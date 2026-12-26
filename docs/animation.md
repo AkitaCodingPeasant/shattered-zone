@@ -17,17 +17,18 @@
 ## 角色預覽與資源
 
 - 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、浪人利西昂、狂怒費里、男爵巴斯蒂安與鳳凰騎士三人。雙擊角色可拉近檢視。焚風里昂與小隊另列一組。
-- 狂怒費里的獨眼重盔、重甲、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
+- 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
-- 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
+- 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、白鼬毛領披肩（背後繡鐵柵家徽）和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
 
+- 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定前襟、尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。「攻擊」會播放快速連射，槍身水平後退再回位，雙手跟隨握點移動。
 
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
 - 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
 - 「合併樣本」上下比對同一個角色：上排是目前的多零件模型，下排由 `src/game/chibiMerge.js` 合成骨架網格，用來減少繪製次數。髮型與髮色選單對下排無效。
 - 戰局的一般敵人與傭兵（`mergesModel` 為 `true`）看得到時會合併，由 `raid.mergeVisible()` 一幀處理一個。玩家與 Boss 維持零件。`setChibiArmor()`、`setChibiWeapon()`、`setChibiPack()`、`setChibiHair()` 會先呼叫 `unmergeChibi()` 拆回零件，之後再重新合併。直接增減或隱藏身上零件的新程式，也要先呼叫它。新增會動的零件時，加進 `mergeChibi()` 的 `bones`；會單獨出現的加進 `separate`。
-- 浪人利西昂的灰色大衣、外翻領與背掛刀鞘在 `src/game/roninModel.js`，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
+- 浪人利西昂的灰色大衣、交領短衣、淡藍圍巾、左肩漆甲與背掛刀鞘在 `src/game/roninModel.js`。大衣的輪廓共用 `seams`，滾邊與補片都從它計算，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
 - 浪人的反握跑姿與四段連擊在 `src/game/roninMotion.js`。在「Boss 合覽」選「攻擊」可連續播放直劈、突刺、橫砍與副手三管連射，也可單選招式。三管火槍在 `src/game/models.js` 的 `makeTripleGun()`，槍管與火光共用 `TRIPLE_MUZZLES`。
 - 選「刀返」時，浪人甩刀後會把刀移向身側，副手抬起長槍型三管火槍連射三發。這段與攻擊連段共用架槍、連射及收槍動作。
 - 戰局中的刀招由 `roninStrikeAt()` 依 `src/data/ronin.js` 的時間重排，從待機起手並在蓄力時停住。換動作時用 `blendRoninPose()` 銜接。刀光、星芒、裂痕與前衝殘影在 `src/game/roninEffects.js`，只影響畫面。

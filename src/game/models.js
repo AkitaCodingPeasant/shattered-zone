@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOR as ARMOR_DEFS } from '../data/armor.js';
 import { BOSS_WEAPON_LOOKS } from './bossGear.js';
-import { M, box, buildWeapon, rod, sideProfile, WEAPON_BUILDERS } from './weaponArt.js';
+import { M, ball, box, buildWeapon, rod, sideProfile, WEAPON_BUILDERS } from './weaponArt.js';
 import { applyModLooks, weaponLook } from './weaponModArt.js';
 
 const CENTER_Y = 0.8; // 翻滾時繞著這個高度旋轉
@@ -71,6 +71,14 @@ function makeRuneGun() {
       }
     }
   }
+  // 側板銅飾、護木下的導管、槍口的銅箍與托底鉚釘
+  for (const side of [-1, 1]) {
+    gun.add(box(0.008, 0.02, 0.2, M.brass, side * 0.079, 0.135, 0.1), box(0.008, 0.02, 0.2, M.brass, side * 0.079, -0.018, 0.12));
+    for (const z of [0.32, 0.4, 0.48]) gun.add(box(0.01, 0.12, 0.022, M.brass, side * 0.06, 0.088, z));
+    gun.add(ball(0.013, M.brass, side * 0.055, 0.0, -0.386), ball(0.013, M.brass, side * 0.055, -0.15, -0.386));
+  }
+  gun.add(rod(0.024, 0.62, M.brass, 0.86, -0.045), rod(0.032, 0.05, M.blackSteel, 0.56, -0.045), rod(0.032, 0.05, M.blackSteel, 1.15, -0.045),
+    box(0.15, 0.03, 0.02, M.brass, 0, -0.032, 1.215), box(0.15, 0.022, 0.05, M.brass, 0, -0.03, 0.26));
   return gun;
 }
 
@@ -105,6 +113,11 @@ function makeTripleGun() {
       rod(0.047, 0.026, M.brass, end - 0.094),
       rod(0.046, 0.032, M.steel, end - 0.016), rod(0.032, 0.004, M.recess, end));
     gun.add(barrel);
+  }
+  // 槍機側板的銀飾與槍托嵌片
+  for (const side of [-1, 1]) {
+    gun.add(box(0.008, 0.11, 0.12, M.silver, side * 0.095, 0.07, 0.042), box(0.01, 0.045, 0.045, M.brass, side * 0.099, 0.07, 0.042).rotateX(Math.PI / 4),
+      box(0.006, 0.05, 0.12, M.silver, side * 0.078, -0.055, -0.27));
   }
   return gun;
 }

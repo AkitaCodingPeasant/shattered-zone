@@ -104,6 +104,44 @@ export function dome(r, mat, x, h, z, tilt, rim, long = 1.15) {
 /** 沿著幾個點的圓條 */
 export const cord = (points, r, mat, seg = 16) => mesh(new THREE.TubeGeometry(
   new THREE.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p)))), seg, r, 6, false), mat, 0, 0, 0);
+/** 越來越細的彎條（角、爪） */
+export function tapered(points, r, mat, seg = 14, sides = 7) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, r, sides, false), pos = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.floor(i / (sides + 1)) / seg;
+    curve.getPointAt(t, c);
+    v.fromBufferAttribute(pos, i).sub(c).multiplyScalar(1 - 0.94 * t).add(c);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return mesh(g, mat, 0, 0, 0);
+}
+/** 飄帶：沿著幾個點的布條，寬度由 w0 到 w1（沿左右方向攤開） */
+export function streamer(points, w0, w1, mat, seg = 14) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), pos = [], index = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, c = curve.getPoint(t), w = (w0 + (w1 - w0) * t) / 2;
+    pos.push(c.x - w, c.y, c.z, c.x + w, c.y - 0.01 * Math.sin(t * 9), c.z + 0.012 * Math.sin(t * 7));
+    if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return mesh(g, sheet(mat), 0, 0, 0);
+}
+/** 一段鎖鏈：每一環輪流轉 90 度 */
+export function chain(points, links, mat, r = 0.021) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  return Array.from({ length: links }, (_, i) => {
+    const t = i / (links - 1), c = curve.getPointAt(t);
+    const link = mesh(new THREE.TorusGeometry(r, r * 0.32, 5, 10).scale(1, 1.35, 1), mat, c.x, c.y, c.z);
+    link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(t));
+    link.rotateY(i % 2 ? Math.PI / 2 : 0);
+    return link;
+  });
+}
 export const cylinder = (r, len, mat, x, height, z, sides = 10) => mesh(new THREE.CylinderGeometry(r, r, len, sides), mat, x, height, z);
 
 /** 同材質的零件合成一個網格，減少繪製次數（零件本身不能再單獨活動） */
@@ -115,6 +153,12 @@ export function fuse(source) {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     g.applyMatrix4(o.matrixWorld);
+    // 鏡射的零件要把三角形翻回來，不然正面會被剔除
+    if (o.matrixWorld.determinant() < 0) {
+      for (const { array } of Object.values(g.attributes)) {
+        for (let i = 0; i < array.length; i += 9) for (let k = 0; k < 3; k++) [array[i + 3 + k], array[i + 6 + k]] = [array[i + 6 + k], array[i + 3 + k]];
+      }
+    }
     if (!byMat.has(o.material)) byMat.set(o.material, []);
     byMat.get(o.material).push(g);
   });
@@ -395,6 +439,9 @@ function roninKatana() {
       sword.add(diamond);
     }
   }
+  // 柄尾的繩結與垂穗
+  const tie = material(0x6f93ab, 0.95);
+  sword.add(slab(0.03, 0.082, 0.02, 0.004, tie, 0, 0, -0.205), slab(0.02, 0.012, 0.13, 0.004, tie, 0.028, -0.02, -0.29), slab(0.02, 0.012, 0.1, 0.004, tie, -0.02, -0.024, -0.275));
   sword.rotation.y = KATANA_YAW;
   return sword;
 }
