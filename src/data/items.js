@@ -13,9 +13,11 @@ export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrav
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
- * 稀有度 1～5：所有物品都依這個分級（rarity 欄位；彈藥依穿甲等級），任務物品除外（維持金色）。
+ * 稀有度 1～6：所有物品都依這個分級（rarity 欄位；彈藥依穿甲等級），任務物品除外（維持金色）。
+ * 1～5 越高越強、越貴；6 傳世（紅）代表特殊（Boss 遺物、召喚護符），不表示比 5 強。
+ * 武器價值的基準：制式是「好用」（主武器約 2000、短武器約 1000），精工約 2 倍、名匠約 4 倍、神工 10 倍以上。
  * 只有配件的稀有度會影響數值（見 mods.js 的 MOD_GRADES）。
- * 顏色沿用彈藥穿甲等級的灰、綠、藍、紫、紅。商人賣哪些見 traders.js
+ * 商人賣哪些見 traders.js
  */
 export const RARITY = [
   null,
@@ -23,6 +25,7 @@ export const RARITY = [
   { name: '制式', color: '#5fbf6a' },
   { name: '精工', color: '#4f8fe8' },
   { name: '名匠', color: '#a86fe8' },
+  { name: '神工', color: '#f59a32' },
   { name: '傳世', color: '#e85a50' },
 ];
 /** 物品定義的稀有度（沒有分級的回傳 null） */
@@ -39,7 +42,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）、bladeParry 是否能用右鍵刀返
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
  *         recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
- * 物品：rarity 稀有度 1～5（見 RARITY）
+ * 物品：rarity 稀有度 1～6（見 RARITY）
  * 共通：slot（main 主武器 / side 短武器）、ammo（彈藥種類 = 預設彈藥的 id，見 AMMO_GROUPS）、noise（聲音傳播距離，公尺）
  * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
@@ -51,11 +54,11 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
 export const ITEMS = {
   // ---------- 主武器：火器 ----------
   musket: {
-    name: '燧發長槍', cat: 'weapon', value: 2400, stack: 1, rarity: 2,
+    name: '燧發長槍', cat: 'weapon', value: 2000, stack: 1, rarity: 2,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 48, mag: 1, rpm: 60, reload: 2.13, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
   },
   rifle: {
-    name: '拉栓步槍', cat: 'weapon', value: 3200, stack: 1, rarity: 3,
+    name: '拉栓步槍', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
     // 5 發彈匣；每發之間拉栓 cycle 0.5 秒，打空自動換彈（autoReload）
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, noise: 40, aimView: 46, aimPush: 10 },
   },
@@ -78,23 +81,23 @@ export const ITEMS = {
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 45, speed: 90, spread: 0.01, range: 50, mag: 8, rpm: 100, cycle: 0.6, reload: 3.0, bloom: 0.004, recoilV: 0.5, noise: 8, aimView: 42, aimPush: 9 },
   },
   repeater: {
-    name: '連弩', cat: 'weapon', value: 2200, stack: 1, rarity: 3,
+    name: '連弩', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
     // 18 發彈匣、一次三連發（發與發間隔 burstGap），每串之間扳拉桿上弦 cycle 0.5 秒
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 18, speed: 68, spread: 0.04, range: 36, mag: 18, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.5, reload: 3.4, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7 },
   },
   // Boss 遺物：賈許的三連發。上弦更快、第三發穿甲 +1；彈匣小、換彈慢，沒有連發機構槽
   josh_repeater: {
-    name: '賈許的連弩', cat: 'weapon', value: 7000, stack: 1, rarity: 5, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
+    name: '賈許的連弩', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'josh', presetMods: { sight: 'mod_peepsight' },
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
   },
   // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠、極準（腰射和瞄準一樣準），準心固定是黃銅望遠瞄具（沒有瞄具槽）
   hunter_musket: {
-    name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'hunter',
+    name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'hunter',
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.0015, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 0.34, reticle: 'scope' },
   },
   // Boss 遺物：焚風的弩。重弩數值，內建探測箭（Q，見 runes.js 的 ENGRAVES.scout，拆不下來）
   leon_crossbow: {
-    name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 8000, stack: 1, rarity: 5, boss: 'leon', fixedEngrave: 'scout',
+    name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'leon', fixedEngrave: 'scout',
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
   // ---------- 主武器：近戰 ----------
@@ -148,7 +151,7 @@ export const ITEMS = {
   rune_brand:  { name: '烙印符文',   cat: 'rune', value: 1700, stack: 1, rarity: 3, rune: 'brand' },
   rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rarity: 2, rune: 'mend' },
   rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rarity: 3, rune: 'blink' },
-  rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rarity: 5, rune: 'charge', boss: 'ironFist' },
+  rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rarity: 6, rune: 'charge', boss: 'ironFist' },
 
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
   eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, rarity: 3, engrave: 'wave' },
@@ -209,6 +212,7 @@ const SIZES = {
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
+  knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
@@ -241,7 +245,7 @@ for (const [id, k] of Object.entries(KEYS)) {
 // ---------- Demo 召喚護符 ----------
 export const DEMO_SUMMON_IDS = Object.keys(SUMMON_RUNES);
 for (const id of DEMO_SUMMON_IDS) {
-  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rarity: 5, rune: id, demoOnly: true, noShop: true };
+  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rarity: 6, rune: id, demoOnly: true, noShop: true };
 }
 
 // ---------- 尺寸 ----------

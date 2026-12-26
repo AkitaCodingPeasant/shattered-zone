@@ -20,6 +20,12 @@ const M = {
   leather: new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.9 }),
   fuller: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.35, metalness: 0.8 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd6c9a8, roughness: 0.7 }),
+  // 神工武器
+  gold: new THREE.MeshStandardMaterial({ color: 0xe8b23c, roughness: 0.28, metalness: 0.75 }),
+  redwood: new THREE.MeshStandardMaterial({ color: 0x7c2320, roughness: 0.55 }),
+  horn: new THREE.MeshStandardMaterial({ color: 0x2b211c, roughness: 0.4 }),
+  blued: new THREE.MeshStandardMaterial({ color: 0x2c3f66, roughness: 0.35, metalness: 0.65 }),
+  sapphire: new THREE.MeshStandardMaterial({ color: 0x2f74ff, roughness: 0.15, emissive: 0x0d2f80 }),
 };
 // 共用材質不要在戰局結束時被釋放
 for (const m of Object.values(M)) m.userData.shared = true;
@@ -111,6 +117,30 @@ function makeLongsword() {
   // 血槽：劍身中央一道較暗的細線，兩面都看得到
   g.add(blade, box(0.015, 0.026, 0.63, M.fuller, 0, 0, 0.53),
     box(0.066, 0.039, 0.048, M.iron, 0, 0, 0.155));
+  return g;
+}
+
+/** 騎士長劍：藍寶石配重、金絲握柄、展翼形金護手、寬劍身配金色血槽 */
+function makeKnightsword() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), M.sapphire);
+  gem.position.z = -0.145;
+  g.add(gem, rod(0.036, 0.028, M.gold, -0.108), rod(0.023, 0.18, M.blued, -0.005));
+  for (const z of [-0.06, -0.01, 0.04]) g.add(rod(0.026, 0.012, M.gold, z));
+  // 護手：兩側各三根往劍尖張開的羽毛
+  for (const side of [-1, 1]) {
+    for (const [x, z, w] of [[0.27, 0.27, 0], [0.225, 0.19, -0.028], [0.17, 0.12, -0.052]]) {
+      g.add(flatProfile([[0, 0.085 + w * 0.3], [x * 0.55, 0.075 + w * 0.3], [x, z], [x * 0.6, 0.125 + w * 0.3], [0, 0.135]]
+        .map(([px, pz]) => [px * side, pz]), 0.034 + w * 0.2, 0.007, M.gold));
+    }
+  }
+  const blade = flatProfile([
+    [-0.06, 0], [-0.082, 0.12], [-0.066, 0.78], [0, 1.06], [0.066, 0.78], [0.082, 0.12], [0.06, 0],
+  ], 0.01, 0.009, M.steel);
+  blade.position.z = 0.13;
+  const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), M.sapphire);
+  boss.position.set(0, 0.02, 0.112);
+  g.add(blade, box(0.02, 0.031, 0.56, M.gold, 0, 0, 0.47), boss);
   return g;
 }
 
@@ -695,6 +725,83 @@ function buildWeaponMesh(id) {
         [-0.031, 0.438], [-0.058, 0.245], [-0.07, 0.094], [-0.173, -0.055],
       ], 0.105, 0.016, M.darkWood), crossbowLimbs(0.322, 0.365, 0.112, 0.19, M.gunmetal), upper,
       box(0.14, 0.13, 0.17, M.brass, 0, 0.09, 0.17));
+      break;
+    }
+    // ---------- 神工武器 ----------
+    case 'knightsword':
+      g.add(makeKnightsword());
+      break;
+    case 'gildeddouble': {
+      // 鎏金雙管：深紅木托、整塊金機匣、烤藍雙管配金箍、金托底板
+      g.add(sideProfile([
+        [0.026, -0.33], [0.058, -0.24], [0.049, -0.07], [0.078, 0.13], [0.045, 0.62],
+        [-0.025, 0.66], [-0.105, 0.23], [-0.078, -0.025], [-0.142, -0.13], [-0.16, -0.33],
+      ], 0.163, 0.016, M.redwood), box(0.24, 0.115, 0.24, M.gold, 0, 0.018, 0.22),
+      box(0.185, 0.2, 0.03, M.gold, 0, -0.066, -0.345), box(0.19, 0.07, 0.05, M.gold, 0, 0.0, 0.64),
+      box(0.022, 0.03, 0.62, M.gold, 0, 0.108, 0.66));
+      for (const x of [-0.068, 0.068]) {
+        const cock = box(0.028, 0.075, 0.03, M.steel, x, 0.105, 0.13);
+        cock.rotation.x = -0.4;
+        g.add(cock);
+        for (const p of [rod(0.051, 0.79, M.blued, 0.64, 0.056), rod(0.057, 0.03, M.gold, 0.42, 0.056),
+          rod(0.057, 0.04, M.gold, 1.02, 0.056), rod(0.037, 0.013, M.recess, 1.037, 0.056)]) {
+          p.position.x = x;
+          g.add(p);
+        }
+      }
+      break;
+    }
+    case 'hornbow': {
+      // 角木長弓：黑角弓身、內側貼白骨、弓梢大幅反翹並套金
+      const part = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const at = (pts) => pts.map(([x, z]) => [x * side, z]);
+        part.add(flatProfile(at([
+          [0, 0.44], [0.18, 0.45], [0.36, 0.36], [0.5, 0.19], [0.6, 0.04], [0.68, 0.03], [0.79, 0.19],
+          [0.755, 0.215], [0.67, 0.115], [0.63, 0.12], [0.555, 0.26], [0.4, 0.45], [0.19, 0.54], [0, 0.52],
+        ]), 0.046, 0.009, M.horn),
+        flatProfile(at([[0.1, 0.452], [0.19, 0.446], [0.36, 0.356], [0.5, 0.186], [0.585, 0.055],
+          [0.6, 0.085], [0.515, 0.222], [0.37, 0.395], [0.19, 0.485], [0.1, 0.485]]), 0.06, 0.006, M.bone),
+        box(0.07, 0.066, 0.05, M.gold, 0.755 * side, 0, 0.18), box(0.035, 0.075, 0.115, M.gold, 0.13 * side, 0, 0.495));
+      }
+      part.add(box(0.2, 0.07, 0.112, M.redwood, 0, 0, 0.485), box(1.3, 0.018, 0.018, M.string, 0, 0.01, 0.022));
+      part.rotation.z = 0.28;
+      g.add(part);
+      g.position.x = -0.1;
+      break;
+    }
+    case 'royalrifle': {
+      // 王室拉栓槍：黑檀木托鑲金線、金機匣、烤藍長槍管、金拉栓球與槍口環
+      g.add(sideProfile([
+        [0.018, -0.36], [0.052, -0.27], [0.036, -0.06], [0.06, 0.12], [0.032, 0.74],
+        [-0.03, 0.78], [-0.058, 0.14], [-0.07, 0.02], [-0.125, -0.15], [-0.19, -0.36],
+      ], 0.11, 0.014, M.blackStock),
+      rod(0.031, 1.2, M.blued, 0.68, 0.06), box(0.112, 0.095, 0.28, M.gold, 0, 0.066, 0.18),
+      rod(0.024, 0.24, M.steel, 0.3, 0.138), box(0.132, 0.19, 0.028, M.gold, 0, -0.085, -0.37),
+      box(0.13, 0.1, 0.035, M.gold, 0, 0.03, 0.5), box(0.13, 0.09, 0.035, M.gold, 0, 0.03, 0.75),
+      rod(0.041, 0.05, M.gold, 1.26, 0.06), rod(0.022, 0.012, M.recess, 1.285, 0.06),
+      box(0.02, 0.05, 0.03, M.gold, 0, 0.11, 1.22), box(0.142, 0.014, 0.2, M.gold, 0, -0.03, -0.2),
+      box(0.06, 0.07, 0.12, M.gold, 0, -0.07, 0.2));
+      const handle = box(0.12, 0.02, 0.02, M.steel, 0.08, 0.09, 0.12);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), M.gold);
+      knob.position.set(0.15, 0.09, 0.12);
+      g.add(handle, knob);
+      break;
+    }
+    case 'royalpistol': {
+      // 王室決鬥槍：白骨握把、上下兩根烤藍長槍管、金槍機與藍寶石握把底
+      g.add(sideProfile([
+        [-0.22, -0.24], [-0.14, -0.21], [-0.07, -0.13], [0.04, 0.01], [0.05, 0.3],
+        [0.005, 0.34], [-0.05, 0.3], [-0.06, 0.08], [-0.12, 0.015], [-0.2, -0.11], [-0.24, -0.19],
+      ], 0.095, 0.016, M.bone),
+      box(0.13, 0.12, 0.15, M.gold, 0, 0.065, 0.12),
+      rod(0.036, 0.48, M.blued, 0.32, 0.045), rod(0.036, 0.48, M.blued, 0.32, 0.12),
+      box(0.095, 0.16, 0.03, M.gold, 0, 0.082, 0.55), box(0.09, 0.15, 0.025, M.gold, 0, 0.075, 0.33),
+      rod(0.023, 0.012, M.recess, 0.566, 0.045), rod(0.023, 0.012, M.recess, 0.566, 0.12),
+      box(0.105, 0.05, 0.075, M.gold, 0, -0.225, -0.21));
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), M.sapphire);
+      gem.position.set(0, -0.262, -0.225);
+      g.add(gem);
       break;
     }
     default:

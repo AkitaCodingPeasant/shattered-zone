@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, weaponBase } from '../data/items.js';
 import { MODS } from '../data/mods.js';
 import { RUNES } from '../data/runes.js';
 import { makeWeaponMesh } from './models.js';
@@ -20,7 +20,7 @@ const VIEW = {
   misc: [0.3, 0.3, 1],
 };
 
-// 個別物品的擺法（模型原本的方向不適合放進格子時）
+// 個別物品的擺法，變體武器沿用底版（模型原本的方向不適合放進格子時）
 const POSE = {
   // 長弓平放在 x–z 平面（側面看只是一條線）：轉成弓身朝鏡頭、橫向展開
   longbow: (o) => {
@@ -51,7 +51,7 @@ export function openModel(id) {
   const m = modelOf(id);
   if (!m) return null;
   const obj = new THREE.Group().add(m.make());
-  POSE[id]?.(obj.children[0]);
+  (POSE[id] ?? POSE[weaponBase(id)])?.(obj.children[0]);
   // 武器、盔甲、背包的幾何與材質和戰局共用，不能釋放；其他是這裡自己建的（標了 shared 的材質留著重用）
   const dispose = () => {
     if (m.kind !== 'plate' && m.kind !== 'ammo' && m.kind !== 'misc') return;

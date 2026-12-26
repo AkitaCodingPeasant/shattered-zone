@@ -687,7 +687,7 @@ export class StashScreen {
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), offer: (it) => this.offer(c, it) });
     const loot = c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot').reduce((sum, it) => sum + sellValue(t.id, it), 0);
     $('btn-sell-loot').textContent = `出售倉庫裡全部雜物（不含容器內） $${fmt(loot)}`;
-    $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折`;
+    $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折；名匠以上的武器再打對折`;
   }
 
   /** 商人的任務：上面是列表，下面是選中任務的委託內容 */

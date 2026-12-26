@@ -171,7 +171,7 @@ const poleaxe = [
 
 const POSES = {
   longsword, spear, dagger, poleaxe,
-  greatsword: longsword, saber: longsword,
+  greatsword: longsword, saber: longsword, knightsword: longsword,
   boarspear: [spear[0], spear[0]],
   stiletto: dagger, skinner: dagger,
 };

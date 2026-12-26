@@ -1,30 +1,32 @@
 /**
  * 商人：每個商人賣自己類別的貨，收購什麼都收。
  *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
+ *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
  *   買價 = 物品價值 × BUY_MUL。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。
- * 不上架：Boss 遺物、5 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外（可以是 5 級彈藥）。
+ * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外。
  *
  * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：精工 2、名匠 1、高穿甲彈藥 AP_PACKS 份，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：精工 2、名匠與神工 1、高穿甲彈藥 AP_PACKS 份，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
+export const SELL_FINE = 0.5; // 名匠以上（稀有度 4+）的武器收購倍率
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
 const AP_PEN = 4;
 const AP_PACKS = 3;                    // 高穿甲彈藥每局幾份
-const RARITY_STOCK = { 3: 2, 4: 1 };   // 稀有度 → 每局幾件（沒列的無限）
+const RARITY_STOCK = { 3: 2, 4: 1, 5: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
 export const TRUST_STEPS = [0, 100, 300, 600]; // 信任等級 1～4 需要的信任
 /** 給任務與特殊行動用的標準信任獎勵 */
 export const TRUST_REWARD = { quest: 50, major: 100, repeat: 20 };
 
-const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4 };
+const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
@@ -93,7 +95,8 @@ export const isFilledBox = (it) => !!ITEMS[it.id].box && !!it.contents?.length;
 export const canSell = (it) => !isFilledBox(it) && !ITEMS[it.id].quest && !ITEMS[it.id].demoOnly && !(it.contents || []).some((c) => !canSell(c));
 
 /** 商人 traderId 收購 id 的倍率 */
-export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF);
+export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF) *
+  (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : 1);
 
 /** 賣給商人的價格（武器配件、背包內容物各自依類別算） */
 export function sellValue(traderId, it) {
@@ -110,7 +113,7 @@ export function sellValue(traderId, it) {
 function onShelf(id) {
   const d = ITEMS[id], rarity = rarityOf(d);
   if (d.boss || d.noShop || d.quest || d.cat === 'loot') return false;
-  return QUEST_GOODS.includes(id) || (rarity !== 5 && !(d.mod && rarity >= 4));
+  return QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
 }
 
 /** 需要的信任等級；完成任務才開放的貨回傳 null */

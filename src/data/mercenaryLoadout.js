@@ -9,7 +9,7 @@ export const MERCENARY_EVASION_CHANCE = 0.7;
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
 const EVASION_SKILLS = ['roll', 'dash', 'step', 'sprint'];
-// 武器依稀有度加權抽：4 級約 5%
+// 武器依稀有度加權抽：4 級約 5%，沒列的（神工）不會拿
 const RARITY_WEIGHT = { 1: 5, 2: 4, 3: 3, 4: 1.5 };
 function pickWeapon(ids) {
   let r = Math.random() * ids.reduce((s, id) => s + RARITY_WEIGHT[rarityOf(ITEMS[id])], 0);
@@ -18,7 +18,7 @@ function pickWeapon(ids) {
 }
 
 const ordinary = (id) => !ITEMS[id].boss;
-const weapons = WEAPON_IDS.filter(ordinary);
+const weapons = WEAPON_IDS.filter((id) => ordinary(id) && RARITY_WEIGHT[rarityOf(ITEMS[id])]);
 const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
 const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && armorIndex(id) === i));
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));

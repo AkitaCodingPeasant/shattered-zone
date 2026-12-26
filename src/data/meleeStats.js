@@ -51,6 +51,12 @@ export const MELEE_STATS = {
     { name: '反手回切', damage: 18, range: 1.65, arc: 0.98, windup: 0.09, recover: 0.17, lunge: 0.24, knock: 0.28, stagger: 0.16 },
     { name: '跨步突刺', damage: 26, range: 1.8, width: 0.39, windup: 0.16, recover: 0.32, chainAt: 0.62, lunge: 0.46, knock: 0.6, stagger: 0.26, heavy: true },
   ],
+  // 騎士長劍：長劍的每段傷害 ×1.3
+  knightsword: [
+    { name: '橫斬', damage: 44, range: 2.3, arc: 1.9, windup: 0.16, recover: 0.24, lunge: 0.32, knock: 0.42, stagger: 0.19 },
+    { name: '直刺', damage: 49, range: 2.8, width: 0.5, windup: 0.2, recover: 0.32, lunge: 0.52, knock: 0.48, stagger: 0.21 },
+    { name: '下劈', damage: 78, range: 2.4, arc: 0.95, windup: 0.35, recover: 0.53, chainAt: 0.78, lunge: 0.38, knock: 0.85, stagger: 0.34, heavy: true },
+  ],
   // 剝皮刀：每段流血
   skinner: [
     { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15, bleed: true },

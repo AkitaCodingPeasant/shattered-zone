@@ -18,7 +18,7 @@
  *  poise：被擊退距離與踉蹌時間的倍率
  *  reload：換彈時間倍率（杭特的大衣）
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
- *  rarity：稀有度 1～5（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
+ *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
  */
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
@@ -35,10 +35,10 @@ export const ARMOR = {
   armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, rarity: 4, look: 'plate' },
   armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, rarity: 3, look: 'robe' },
   // ---------- Boss 遺物 ----------
-  josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 5, look: 'joshCloak', boss: 'josh' },
-  ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 5, look: 'ironPlate', boss: 'ironFist' },
-  leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 5, look: 'leonCloak', boss: 'leon' },
-  hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 5, look: 'hunterCoat', boss: 'hunter' },
+  josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 6, look: 'joshCloak', boss: 'josh' },
+  ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 6, look: 'ironPlate', boss: 'ironFist' },
+  leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 6, look: 'leonCloak', boss: 'leon' },
+  hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 6, look: 'hunterCoat', boss: 'hunter' },
   // ---------- 頭盔 ----------
   helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300, rarity: 1,  look: 'cap' },
   helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, rarity: 2, look: 'iron' },
@@ -46,7 +46,7 @@ export const ARMOR = {
   helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, rarity: 3, look: 'circlet' },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
-  leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 5, look: 'leonMask', boss: 'leon' },
+  leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },
 };
 
 // 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
