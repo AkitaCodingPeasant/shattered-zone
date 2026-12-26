@@ -67,6 +67,7 @@ class Mercenary extends Enemy {
   }
 
   get alive() { return !this.dead && !this.extracted; }
+  get mergesModel() { return true; }
   get aimDuration() { return super.aimDuration * (this.firstShot ? MERCENARY_FIRST_AIM : 1); }
 
   onAttack() {} // 共用的攻擊事件不含命中時間，傭兵由各種攻擊的預警排定閃避。

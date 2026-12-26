@@ -6,6 +6,7 @@ import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
+import { unmergeChibi } from './chibiMerge.js';
 
 /**
  * 大頭玩具兵風角色（玩家與敵人都用這個；舊的 models.js makeCharacter 只留給預覽頁的新舊對照）。
@@ -171,6 +172,7 @@ export function setChibiHair(char, style = 'cropped', color = 0) {
   if (!Object.hasOwn(HAIR_STYLES, style)) style = 'cropped';
   if (!Number.isInteger(color) || !HAIR_COLORS[color]) color = 0;
   if (u.hairStyle === style && u.hairColor === color) return;
+  unmergeChibi(char);
   const hair = makeChibiHair(style, color);
   if (u.hairMesh) {
     hair.visible = u.hairMesh.visible;
@@ -240,7 +242,7 @@ export function darkenChibi(char, k = 0.45) {
   for (const m of ownMats(char)) {
     if (m.userData.darkened) continue;
     m.color.multiplyScalar(k);
-    m.userData.darkened = true;
+    m.userData.darkened = k; // 記下倍率，合併網格時要還原原本的顏色
   }
 }
 
@@ -514,6 +516,7 @@ const PACK_MOUNT = { default: [0.66, -0.27], bag_pouch: [0.42, -0.25] };
 export function setChibiPack(char, id) {
   const u = char.userData;
   if ((u.packId ?? null) === (id ?? null)) return;
+  unmergeChibi(char);
   if (u.packMesh) u.inner.remove(u.packMesh);
   u.packMesh = null;
   if (id) {
@@ -539,6 +542,7 @@ export function makeArmorModel(id) {
 
 /** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環以外也藏頭髮），手套跟著胸甲換 */
 export function setChibiArmor(char, armor) {
+  unmergeChibi(char);
   const u = char.userData;
   if (u.armorGroup) u.inner.remove(u.armorGroup);
   const g = new THREE.Group();
@@ -625,6 +629,7 @@ const WEAPON_HOLD = {
 export function setChibiWeapon(char, id) {
   const u = char.userData;
   if (u.weaponId === id) return;
+  unmergeChibi(char);
   if (u.weaponMesh) u.pivot.remove(u.weaponMesh);
   if (u.arrow) { u.pivot.remove(u.arrow); u.arrow = null; }
   // Boss 武器：沿用原型武器的模型與握法，再加上專屬外裝

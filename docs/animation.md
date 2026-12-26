@@ -22,7 +22,8 @@
 
 - 戰局中的 `Player` 和 `Enemy` 將遊戲狀態轉成姿勢，角色預覽的 `src/preview/characters.js` 也呼叫同一套姿勢函式。刀返的預覽與戰局共用 `bladeParryPose()`。
 - 到 `/characters.html` 檢查武器握法、盔甲、陣營、Boss、髮型和姿勢。可用慢速播放、定格或「新舊對照」。新增盔甲外觀時同步檢查預覽排列，新 Boss 遺物組合使用 `BOSS_GEAR_SETS`。
-- 「合併樣本」上下比對同一個角色：上排是目前的多零件模型，下排由 `src/game/chibiMerge.js` 合成骨架網格，用來減少繪製次數。這是測試用樣本，戰局還沒採用。髮型與髮色選單對下排無效。
+- 「合併樣本」上下比對同一個角色：上排是目前的多零件模型，下排由 `src/game/chibiMerge.js` 合成骨架網格，用來減少繪製次數。髮型與髮色選單對下排無效。
+- 戰局的一般敵人與傭兵（`mergesModel` 為 `true`）看得到時會合併，由 `raid.mergeVisible()` 一幀處理一個。玩家與 Boss 維持零件。`setChibiArmor()`、`setChibiWeapon()`、`setChibiPack()`、`setChibiHair()` 會先呼叫 `unmergeChibi()` 拆回零件，之後再重新合併。直接增減或隱藏身上零件的新程式，也要先呼叫它。新增會動的零件時，加進 `mergeChibi()` 的 `bones`；會單獨出現的加進 `separate`。
 - 浪人利西昂的灰色大衣、外翻領與背掛刀鞘在 `src/game/roninModel.js`，武士刀在 `bossGear.js`，露額的後梳馬尾與三道髮流在 `chibiHair.js`。
 - 浪人的反握跑姿與四段連擊在 `src/game/roninMotion.js`。在「Boss 合覽」選「攻擊」可連續播放直劈、突刺、橫砍與副手三管連射，也可單選招式。三管火槍在 `src/game/models.js` 的 `makeTripleGun()`，槍管與火光共用 `TRIPLE_MUZZLES`。
 - 選「刀返」時，浪人甩刀後會把刀移向身側，副手抬起長槍型三管火槍連射三發。這段與攻擊連段共用架槍、連射及收槍動作。

@@ -2,18 +2,23 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
- * 角色合併（測試中，目前只有角色預覽的「合併樣本」使用）：
- * 把角色身上幾十個零件合成一兩個骨架網格，減少繪製次數。
+ * 角色合併：把角色身上幾十個零件合成一兩個骨架網格，減少繪製次數。
+ * 戰局的一般敵人與傭兵使用（raid.mergeVisible），玩家和 Boss 維持零件。
  *
  * 每個零件只跟著一根骨頭（最近的活動節點），不會彎曲變形。骨頭就是原本的活動節點，
  * poseChibi() 等動作函式照舊移動它們。顏色、粗糙度、金屬感與自發光逐頂點保存，
- * 單面與雙面材質分成兩個網格。換盔甲、武器或髮型後要重新合併。
+ * 單面與雙面材質分成兩個網格。
+ *
+ * 原本的零件會留著：換盔甲、武器、髮型或背包時，chibi.js 先呼叫 unmergeChibi() 拆回零件，改完再合併。
  */
 const IDENTITY = new THREE.Matrix4();
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4();
 const _n = new THREE.Vector3(), _s = new THREE.Vector3();
 
+const templates = new Map();
+/** 合併網格的材質樣板。裁切或上色都用它的複製品 */
 function mergedMaterial(side) {
+  if (templates.has(side)) return templates.get(side);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute vec2 surf;\nattribute vec3 glow;\nvarying vec2 vSurf;\nvarying vec3 vGlow;\n${shader.vertexShader}`
@@ -25,6 +30,8 @@ function mergedMaterial(side) {
       .replace('#include <emissivemap_fragment>', 'if (emissive == vec3(0.0)) totalEmissiveRadiance += vGlow;');
   };
   material.customProgramCacheKey = () => 'chibi-merge';
+  material.userData.shared = true;
+  templates.set(side, material);
   return material;
 }
 
@@ -52,9 +59,11 @@ function bake(mesh, bone, index) {
     for (let i = 0; i < count; i++) array.set(values, i * values.length);
     g.setAttribute(name, new THREE.BufferAttribute(array, values.length));
   };
-  fill('color', mat.color.toArray());
+  // 存原本的顏色與自發光。變暗與閃光由合併後的材質整隻套用（見 chibi.js 的 darkenChibi、tintChibi）
+  const { baseEm, darkened } = mat.userData;
+  fill('color', mat.color.clone().multiplyScalar(1 / (darkened || 1)).toArray());
   fill('surf', [mat.roughness, mat.metalness]);
-  fill('glow', mat.emissive.clone().multiplyScalar(mat.emissiveIntensity).toArray());
+  fill('glow', (baseEm?.isColor ? baseEm : mat.emissive).clone().multiplyScalar(mat.emissiveIntensity).toArray());
   fill('skinIndex', [index, 0, 0, 0], Uint16Array);
   fill('skinWeight', [1, 0, 0, 0]);
   return g;
@@ -63,35 +72,44 @@ function bake(mesh, bone, index) {
 const mergeable = ({ isMesh, isSkinnedMesh, isInstancedMesh, material: m }) => isMesh && !isSkinnedMesh && !isInstancedMesh
   && m.isMeshStandardMaterial && !m.transparent && !m.map && !m.vertexColors && !m.flatShading;
 
-/** 合併 char 目前看得到的零件。回傳 { before, after } 網格數（不含平常隱藏的道具） */
-export function mergeChibi(char) {
+/**
+ * 合併 char 目前看得到的零件。clip 是角色的視野裁切（makeVisClip），合併後的網格一起裁切、描邊。
+ * 回傳 { before, after } 網格數（不含平常隱藏的道具）
+ */
+export function mergeChibi(char, clip = null) {
+  unmergeChibi(char);
   const u = char.userData;
   char.updateWorldMatrix(true, true);
   const bones = [u.inner, u.head, u.hands.r, u.hands.l, ...u.boots, u.pivot, u.lever, u.weaponMechanism].filter(Boolean);
   // 會單獨出現或移動的道具維持原樣
   const separate = new Set([u.glow, u.ramrod, u.arrow]);
-  const groups = new Map(), used = [], hidden = [];
-  let before = 0, left = 0;
-  const visit = (o, bone) => {
+  const groups = new Map(), replaced = [];
+  let before = 0, left = 0, dark = 0;
+  const visit = (o, bone, shown) => {
     if (separate.has(o)) return;
-    if (!o.visible) { hidden.push(o); return; }
     if (bones.includes(o)) bone = o;
-    if (o.isMesh) {
-      before++;
-      if (bone && mergeable(o)) {
+    shown &&= o.visible;
+    if (o.isMesh && bone) {
+      const merges = shown && mergeable(o);
+      if (merges) {
         const { side } = o.material;
         if (!groups.has(side)) groups.set(side, []);
         groups.get(side).push(bake(o, bone, bones.indexOf(bone)));
-        used.push(o);
-      } else left++;
+        dark = o.material.userData.darkened || dark;
+      }
+      if (merges || !shown) replaced.push({ mesh: o, bone });
+      if (shown) {
+        before++;
+        if (!merges) left++;
+      }
     }
-    for (const child of o.children) visit(child, bone);
+    for (const child of o.children) visit(child, bone, shown);
   };
-  visit(u.inner, null);
-  visit(u.feet, null);
+  visit(u.inner, null, true);
+  visit(u.feet, null, true);
 
   const skeleton = new THREE.Skeleton(bones, bones.map(() => IDENTITY.clone()));
-  u.merged = [...groups].map(([side, parts]) => {
+  const meshes = [...groups].map(([side, parts]) => {
     const geometry = mergeGeometries(parts);
     for (const part of parts) part.dispose();
     const mesh = new THREE.SkinnedMesh(geometry, mergedMaterial(side));
@@ -100,24 +118,65 @@ export function mergeChibi(char) {
     // 自動計算要逐頂點套骨架，而且不會隨動作更新，直接給一個涵蓋全身與長武器的範圍
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.6);
     mesh.bind(skeleton, IDENTITY);
-    u.inner.add(mesh);
     return mesh;
   });
-  // 原本的零件拿掉；自己是活動節點、或底下還掛著東西的要留在原位，只是不畫
-  for (const o of [...used, ...hidden]) {
-    if (bones.includes(o) || o.children.length) o.layers.disableAll();
-    else o.removeFromParent();
+  if (clip) clip.cover(meshes);
+  else for (const mesh of meshes) mesh.material = cloneMergedMaterial(mesh.material);
+  for (const { material } of meshes) {
+    material.color.setScalar(dark || 1);
+    material.emissive.setScalar(0);
+    material.userData.darkened = dark;
   }
+  u.inner.add(...meshes);
+
+  // 原本的零件離開場景。自己是活動節點、或底下還掛著東西的留在原位，只是不畫
+  const detached = [];
+  for (const { mesh, bone } of replaced) {
+    if (bones.includes(mesh) || mesh.children.length) {
+      mesh.userData.mergedOut = true;
+      mesh.layers.disableAll();
+    } else {
+      const offset = new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(mesh.matrixWorld);
+      detached.push({ mesh, bone, offset, parent: mesh.parent });
+    }
+  }
+  for (const { mesh } of detached) mesh.removeFromParent();
+  u.merge = { meshes, skeleton, detached, replaced, clip };
   u.matsDirty = true;
-  return { before, after: left + u.merged.length };
+  return { before, after: left + meshes.length };
 }
 
-export function disposeMergedChibi(char) {
-  const { merged } = char.userData;
-  if (!merged) return;
-  merged[0]?.skeleton.dispose();
-  for (const mesh of merged) {
-    mesh.geometry.dispose();
-    mesh.material.dispose();
+function cloneMergedMaterial(source) {
+  const material = source.clone();
+  delete material.userData.shared;
+  material.onBeforeCompile = source.onBeforeCompile;
+  material.customProgramCacheKey = source.customProgramCacheKey;
+  return material;
+}
+
+/** 離開場景的零件跟上骨頭的位置，視野判定才能照原本的零件量範圍（makeVisClip 的 modelBounds） */
+export function placeMergedParts(char) {
+  const { merge } = char.userData;
+  if (merge) for (const { mesh, bone, offset } of merge.detached) mesh.matrixWorld.multiplyMatrices(bone.matrixWorld, offset);
+}
+
+/** 拆回原本的零件。沒有合併過就不做事 */
+export function unmergeChibi(char) {
+  const u = char.userData, { merge } = u;
+  if (!merge) return;
+  for (const { mesh, parent } of merge.detached) parent.add(mesh);
+  for (const { mesh } of merge.replaced) {
+    if (!mesh.userData.mergedOut) continue;
+    delete mesh.userData.mergedOut;
+    mesh.layers.set(0);
   }
+  merge.clip?.uncover(merge.meshes);
+  merge.skeleton.dispose();
+  for (const mesh of merge.meshes) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    if (!merge.clip) mesh.material.dispose(); // 有裁切的由 clip 保管，下次合併沿用
+  }
+  u.merge = null;
+  u.matsDirty = true;
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CELL, CUTAWAY } from '../config.js';
 import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
 import { Cutaway, CUT_LAYER } from './cutaway.js';
+import { placeMergedParts } from './chibiMerge.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
@@ -159,9 +160,12 @@ const CLIP_TEST = /* glsl */ `
 const CLIP_TAIL = '  if (outlinePass > 0.5) gl_FragColor = vec4(clipMark, 0.0, 0.0, 1.0);\n';
 
 /** 在材質的著色器裡加上可視圖裁切；uniforms 需含 clipOn */
-function injectClip(mat, clipShared, uniforms) {
+function injectClip(mat, clipShared, uniforms, source = null) {
+  // 合併角色的材質自己也改過著色器，先套用它的再加裁切
+  const own = source && Object.hasOwn(source, 'onBeforeCompile') ? source : null;
   mat.defines = { ...mat.defines, SIGHT_SLABS: clipShared.slabMin.value.length };
   mat.onBeforeCompile = (shader) => {
+    own?.onBeforeCompile(shader);
     Object.assign(shader.uniforms, clipShared, uniforms);
     shader.vertexShader = 'varying vec3 vClipW;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
@@ -171,7 +175,8 @@ function injectClip(mat, clipShared, uniforms) {
     const end = body.lastIndexOf('}');
     shader.fragmentShader = CLIP_HEAD + body.slice(0, end) + CLIP_TAIL + body.slice(end);
   };
-  mat.customProgramCacheKey = () => 'visclip';
+  const key = own ? `visclip ${own.customProgramCacheKey()}` : 'visclip';
+  mat.customProgramCacheKey = () => key;
   return mat;
 }
 
@@ -187,23 +192,30 @@ export function makeVisClip(root, vision) {
   const { clipOn, clipFootY, clipOnDeck, clipHide, clipMark } = uniforms;
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
+  const skinDepth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms); // 骨架網格分開用，同一個材質輪流畫兩種網格會一直重新檢查
   const meshes = new Map();
+  const covers = new Set(); // 合併後的骨架網格（chibiMerge.js）
   let outlined = false;
   const setLayers = () => {
-    for (const o of meshes.keys()) {
+    for (const o of [...meshes.keys(), ...covers]) {
+      if (o.userData.mergedOut) continue; // 已經由合併後的網格代替
       if (outlined) o.layers.enable(OUTLINE_LAYER);
       else o.layers.disable(OUTLINE_LAYER);
     }
   };
+  const clipped = (source) => {
+    let m = mats.get(source);
+    if (!m) {
+      m = injectClip(source.clone(), shared, uniforms, source);
+      delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
+      mats.set(source, m);
+    }
+    return m;
+  };
   const track = (...parts) => {
     for (const part of parts) part?.traverse((o) => {
       if (!o.isMesh || meshes.get(o) === o.material) return;
-      let m = mats.get(o.material);
-      if (!m) {
-        m = injectClip(o.material.clone(), shared, uniforms);
-        delete m.userData.shared; // 複製品是這個 root 自己的，戰局結束要釋放
-        mats.set(o.material, m);
-      }
+      const m = clipped(o.material);
       o.material = m;
       o.customDepthMaterial = depth;
       meshes.set(o, m);
@@ -218,12 +230,26 @@ export function makeVisClip(root, vision) {
     mats,
     track,
     untrack,
+    /** 合併後的網格代替原本的零件來畫。零件仍留在清單裡，modelBounds 照零件量範圍 */
+    cover(parts) {
+      for (const o of parts) {
+        o.material = clipped(o.material);
+        o.customDepthMaterial = skinDepth;
+        covers.add(o);
+      }
+      setLayers();
+    },
+    uncover(parts) {
+      for (const o of parts) covers.delete(o);
+      setLayers();
+    },
     setFootHeight(y, onDeck) {
       clipFootY.value = y;
       clipOnDeck.value = onDeck ? 1 : 0;
     },
     modelBounds(out) {
       root.updateWorldMatrix(true, true);
+      placeMergedParts(root);
       out.makeEmpty();
       for (const o of meshes.keys()) {
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
@@ -239,7 +265,7 @@ export function makeVisClip(root, vision) {
     /** 被標記（探知、探測箭、殘影）：不管看不看得到，整個剪影都描紅光 */
     mark(on) { clipMark.value = on ? 1 : 0; },
     get marked() { return clipMark.value === 1; },
-    dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); },
+    dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); skinDepth.dispose(); },
   };
 }
 

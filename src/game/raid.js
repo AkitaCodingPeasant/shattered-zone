@@ -36,9 +36,10 @@ import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
 import { Effects } from './effects.js';
 import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
-import { OUTLINE_LAYER, Vision } from './vision.js';
+import { makeVisClip, OUTLINE_LAYER, Vision } from './vision.js';
 import { CUT_LAYER } from './cutaway.js';
 import { freezeMatrices } from './matrices.js';
+import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
 import { Interactions } from './interactions.js';
@@ -46,7 +47,7 @@ import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
 import { spendKey, keyNames } from './keyUse.js';
 import { makeWeaponMesh } from './models.js';
-import { darkenChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
+import { darkenChibi, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
@@ -579,6 +580,7 @@ export class Raid {
     this.soundCues.update(dt, this.player.pos);
     const sight = this.player.sight;
     this.updateVisibility(sight);
+    this.mergeVisible();
     this.updateCamera(dt, sight.push);
     this.vision.update(this.player.pos, dt, sight);
     this.vision.cutaway.update(this.player.pos, dt, this.camera);
@@ -740,6 +742,12 @@ export class Raid {
       // 玩家死亡後整隻顯示，樓板擋住的除外
       e.mesh.visible = p.alive ? marked || seen || shared : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
     }
+  }
+
+  /** 看得到的敵人和傭兵合併成骨架網格。剛出現或換過裝備的先用零件畫，一幀只合併一個，避免卡頓 */
+  mergeVisible() {
+    const e = this.enemies.find(({ mergesModel, mesh }) => mergesModel && mesh.visible && !mesh.userData.merge);
+    if (e) mergeChibi(e.mesh, e.clip);
   }
 
   /** 只有整個模型的水平範圍都被遮住才隱藏角色，其餘交給著色器沿橋面視野邊界裁切。 */
@@ -2407,6 +2415,13 @@ export class Raid {
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
     for (const id of weaponIds) samples.add(makeWeaponMesh(id));
+    // 合併後的角色：板甲同時有單面與雙面材質。整場保留，著色器才不會在沒有合併角色時被釋放
+    const chibi = makeChibi({ faction: 'raider' });
+    setChibiArmor(chibi, [makeItem('armor_plate'), makeItem('helm_iron')]);
+    this.mergeSample = { mesh: chibi, clip: makeVisClip(chibi, this.vision) };
+    this.mergeSample.clip.outline(true);
+    mergeChibi(chibi, this.mergeSample.clip);
+    samples.add(chibi);
     // 符文、刻印的網格（材質一樣就共用同一組著色器）
     samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
@@ -2466,7 +2481,11 @@ export class Raid {
     this.ground.dispose();
     this.vision.dispose();
     this.scout.dispose();
-    for (const e of [...this.enemies, ...this.extractedMercenaries]) e.clip.dispose();
+    for (const e of [...this.enemies, ...this.extractedMercenaries, this.mergeSample]) {
+      if (!e) continue; // 載入失敗時還沒有樣本
+      unmergeChibi(e.mesh);
+      e.clip.dispose();
+    }
     this.effects.dispose();
     this.soundCues.dispose();
     this.sun.shadow.dispose();

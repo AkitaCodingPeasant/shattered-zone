@@ -51,6 +51,7 @@ export class Grunt extends Enemy {
     this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
 
+  get mergesModel() { return true; }
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }

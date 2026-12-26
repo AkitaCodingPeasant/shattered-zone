@@ -8,7 +8,7 @@ import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
 import { makeCharacter, setArmorModel, setWeaponModel, poseFeet, poseWeapon, makeMeleeShape } from '../game/models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiHair, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps } from '../game/chibi.js';
-import { disposeMergedChibi, mergeChibi } from '../game/chibiMerge.js';
+import { mergeChibi, unmergeChibi } from '../game/chibiMerge.js';
 import { HAIR_COLORS, HAIR_STYLES } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
@@ -177,7 +177,7 @@ function makeActor({ faction, armor, boss, weaponId, hairStyle, pack = null, old
 
 function updateHairPreview() {
   for (const { mesh, old, boss, defaultHair: [style, color] } of actors) {
-    if (old || mesh.userData.merged) continue; // 合併後的頭髮已經烘進網格
+    if (old || mesh.userData.merge) continue; // 換髮型會拆回零件
     const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
     if (ELEMENT_TRIO[boss]) styleTrioHair(mesh, boss, hairPreview.color === '');
@@ -187,7 +187,7 @@ function updateHairPreview() {
 
 function clearLayout() {
   for (const a of actors) {
-    disposeMergedChibi(a.mesh);
+    unmergeChibi(a.mesh);
     for (const shape of a.attackShapes) {
       shape.geometry.dispose();
       shape.material.dispose();
@@ -302,7 +302,7 @@ function buildLayout() {
       layoutGroup.add(label(name, x, 1.12, 0.26));
     });
   } else if (ui.mode === 'merge') {
-    // 同一個角色上下各一：上排是遊戲目前的做法，下排合併成骨架網格（game/chibiMerge.js）
+    // 同一個角色上下各一：上排是零件，下排合併成骨架網格（game/chibiMerge.js，戰局的一般敵人與傭兵使用）
     cols = SETS.length; rows = 2;
     SETS.forEach((s, c) => {
       const look = { faction: fac, armor: s.ids, weaponId: wid, seed: c };

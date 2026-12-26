@@ -13,6 +13,7 @@ import { Weapon } from './weapon.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
 import { skipHiddenMatrices } from './matrices.js';
+import { unmergeChibi } from './chibiMerge.js';
 import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
@@ -230,6 +231,7 @@ export class Enemy {
     this.aimT = null;
     this.refreshEquipmentStats();
     if (u.weaponId !== item.id) {
+      unmergeChibi(this.mesh); // 先拆回零件，裁切清單才找得到舊武器
       this.clip.untrack(u.weaponMesh, u.arrow);
       setChibiWeapon(this.mesh, item.id);
       this.clip.track(u.weaponMesh, u.arrow);
@@ -245,12 +247,16 @@ export class Enemy {
 
   setLootArmor(armor) {
     const u = this.mesh.userData;
+    unmergeChibi(this.mesh);
     this.clip.untrack(u.armorGroup);
     this.armor = armor;
     setChibiArmor(this.mesh, armor);
     this.clip.track(u.armorGroup, u.hands.l.userData.fist, u.hands.r.userData.fist);
     this.refreshEquipmentStats();
   }
+
+  /** 外觀要不要合併成骨架網格（chibiMerge.js）。Boss 有自己的活動零件，不合併 */
+  get mergesModel() { return false; }
 
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 

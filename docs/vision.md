@@ -66,7 +66,8 @@
 | `outline(on)` | 加入 `OUTLINE_LAYER`：被物體擋住的部分描紅色輪廓 |
 | `hide(on)` | 身體完全不畫，只留描邊。用在「被標記但看不到」的敵人 |
 | `mark(on)` | 描邊那一輪不裁切，**整個剪影**都描紅光，不管有沒有被擋住 |
-| `track`／`untrack` | 換裝時加入或移除網格 |
+| `track`／`untrack` | 換裝時加入或移除網格。角色已合併時，先呼叫 `unmergeChibi()` |
+| `cover`／`uncover` | 合併後的骨架網格（`chibiMerge.js`）代替零件來畫。`modelBounds` 仍照原本的零件量範圍，視野判定不受合併影響 |
 
 描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），顏色的紅色通道記錄是不是被標記。合成時，被標記的像素一律算進輪廓，其他像素比較敵人深度和場景深度。輪廓畫在半透明的牆之後。
 
