@@ -259,7 +259,11 @@ export class RaidUI {
     }
 
     // 撤離點方向（畫面上方 = -Z）
-    setMarkup(el.extracts, r.extracts.map((ex) => {
+    const op = r.operations?.hud();
+    setMarkup(el.extracts, (op ? `<div class="op"><b>特殊行動・${op.name}</b> <small>${op.step}</small>
+      <div>${op.text} ${op.count}${op.left != null ? ` <b>${Math.floor(op.left / 60)}:${String(op.left % 60).padStart(2, '0')}</b>` : ''}</div></div>` : '')
+      + r.extracts.map((ex) => {
+      if (ex.closed) return `<div class="ex closed">${ex.name} 關閉中</div>`;
       const dx = ex.pos.x - p.pos.x, dz = ex.pos.z - p.pos.z;
       const d = Math.hypot(dx, dz);
       const a = Math.atan2(dx, -dz) + r.view.yaw; // 箭頭是畫面上的方向
@@ -283,7 +287,7 @@ export class RaidUI {
     }
 
     this.updateActions(!!prompt);
-    const speech = !r.invOpen && r.quests?.speech();
+    const speech = !r.invOpen && r.dialogue.speech();
     el.speech.classList.toggle('hidden', !speech);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
 
@@ -370,18 +374,19 @@ export class RaidUI {
     c.drawImage(this.mmBase, 0, 0);
     c.fillStyle = '#5dff8a';
     for (const ex of r.extracts) {
+      if (ex.closed) continue;
       c.beginPath(); c.arc(ex.pos.x * k, ex.pos.z * k, 8, 0, Math.PI * 2); c.fill();
     }
-    // 任務地點：金色虛線圈
-    if (r.quests) {
-      c.strokeStyle = '#ffd27a';
-      c.lineWidth = 2;
-      c.setLineDash([5, 4]);
-      for (const z of r.quests.zones()) {
+    // 任務地點：金色虛線圈；特殊行動：橘色虛線圈
+    c.lineWidth = 2;
+    c.setLineDash([5, 4]);
+    for (const [color, zones] of [['#ffd27a', r.quests?.zones()], ['#ff8a3c', r.operations?.zones()]]) {
+      c.strokeStyle = color;
+      for (const z of zones ?? []) {
         c.beginPath(); c.arc(z.pos.x * k, z.pos.z * k, Math.max(10, z.r * k * 2), 0, Math.PI * 2); c.stroke();
       }
-      c.setLineDash([]);
     }
+    c.setLineDash([]);
     // 敵人用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {
       if (e.dead || !e.mesh.visible) continue;

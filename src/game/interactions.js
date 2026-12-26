@@ -4,7 +4,7 @@ import { playTone } from '../core/audio.js';
 import { findKey, keyNames } from './keyUse.js';
 
 /**
- * 玩家的互動：搜索箱子與屍體、撿起擺在地上的物品、開鎖、開門、安裝任務物品、和任務 NPC 說話，全部用 E。
+ * 玩家的互動：搜索箱子與屍體、撿起擺在地上的物品、開鎖、開門、安裝任務物品、和任務 NPC 說話、特殊行動，全部用 E。
  * 同時有好幾項可以做時列成清單，用滑鼠滾輪選。
  *
  * 每一項（action）：
@@ -71,8 +71,8 @@ export class Interactions {
 
   collect() {
     const { raid } = this, p = raid.player, out = [];
+    if (raid.dialogue.active) return [raid.dialogue.next()]; // 說話途中 E 只用來往下一句
     const talk = raid.quests?.talkAction();
-    if (raid.quests?.talk) return [talk]; // 說話途中 E 只用來往下一句
     if (talk) out.push(talk);
     for (const c of raid.containers) {
       if (c.kind === 'pile' && c.grid.isEmpty()) continue;
@@ -91,6 +91,7 @@ export class Interactions {
     }
     const plant = raid.quests?.plantAction();
     if (plant) out.push(plant);
+    if (raid.operations) out.push(...raid.operations.actions());
     return out;
   }
 
@@ -103,7 +104,8 @@ export class Interactions {
 
   /** 玩家受到直接傷害 */
   interrupt() {
-    this.raid.quests?.endTalk();
+    const { dialogue } = this.raid;
+    if (dialogue.active) { dialogue.end(); this.holding = null; return; }
     if (!this.holding || !this.sel?.fragile) return;
     this.holding = null;
     this.raid.ui.message('開鎖被打斷！', '#ff8a6a');

@@ -856,6 +856,7 @@ export function renderResult(res, bossTest = false) {
   $('result-body').innerHTML = `
     <div class="row"><span>存活時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
     <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>
+    ${res.operations.map((op) => `<div class="row"><span>特殊行動・${op.name}</span><b class="${op.ok ? 'pos' : 'neg'}">${op.ok ? '成功' : '失敗'}</b></div>`).join('')}
     <div class="row"><span>帶入價值</span><b>$${fmt(res.startValue)}</b></div>
     ${ok
       ? `<div class="row"><span>帶出價值</span><b>$${fmt(res.endValue)}</b></div>

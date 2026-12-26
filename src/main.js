@@ -120,7 +120,8 @@ async function deploy(bossTest = null) {
       mapId: bossTest?.site.map ?? (TEST ? TEST.map : save.map), spawnAt: TEST?.spawn,
       quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
       questStash: bossTest || TEST ? null : stashGrid(save),
-      questOwned: (id) => ownedCount(save, id),
+      questOwned: (id) => (TEST ? 0 : ownedCount(save, id)),
+      testOperations: !!TEST,
     });
     await nextRaid.prewarm();
     nextRaid.render();

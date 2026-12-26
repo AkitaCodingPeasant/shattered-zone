@@ -45,6 +45,9 @@ import { freezeMatrices } from './matrices.js';
 import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { ScoutField } from './scout.js';
 import { QuestTracker } from './quests.js';
+import { OperationTracker } from './operations.js';
+import { Dialogue } from './dialogue.js';
+import { placeSpots } from '../data/footprints.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
@@ -142,7 +145,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned, testOperations = false }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -159,6 +162,7 @@ export class Raid {
     this.invOpen = false;
     this.lootTarget = null;
     this.interactions = new Interactions(this);
+    this.dialogue = new Dialogue(this);
     this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
     this.revealedItem = null; // 剛揭示的物品（UI 播放出現動畫用）
     this.extractT = 0;
@@ -356,6 +360,9 @@ export class Raid {
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
     this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash, questOwned) : null;
 
+    // 特殊行動（data/operations.js）：Boss 模擬沒有
+    this.operations = bossTest ? null : new OperationTracker(this, { test: testOperations, owned: questOwned });
+
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
       : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
@@ -468,7 +475,42 @@ export class Raid {
     g.add(ring, disc, post, flag);
     g.position.copy(pos);
     this.scene.add(g);
-    return { name: e.name, keys: e.keys ?? null, pos, group: g, ring };
+    return { name: e.name, keys: e.keys ?? null, pos, group: g, ring, closed: false };
+  }
+
+  /** 關閉目前所有撤離點，回傳恢復原狀的函式 */
+  closeExtracts() {
+    const exits = this.extracts.filter((ex) => !ex.closed);
+    for (const ex of exits) this.setExtractClosed(ex, true);
+    return () => { for (const ex of exits) this.setExtractClosed(ex, false); };
+  }
+
+  setExtractClosed(ex, closed) { ex.closed = closed; ex.group.visible = !closed; }
+
+  /** 開放特殊撤離點 { name, x, y }，或地圖上原有的 { name }；undo 恢復原狀（原本沒有的移除） */
+  openExtract({ name, x, y }) {
+    const old = x == null && this.extracts.find((ex) => ex.name === name);
+    if (old) {
+      const { closed } = old;
+      this.setExtractClosed(old, false);
+      return { exit: old, undo: () => this.setExtractClosed(old, closed) };
+    }
+    const exit = this.makeExtract(x == null ? this.world.map.extracts.find((e) => e.name === name) : { name, x, y });
+    this.extracts.push(exit);
+    return { exit, undo: () => {
+      this.extracts = this.extracts.filter((ex) => ex !== exit);
+      this.scene.remove(exit.group);
+      this.disposeModel(exit.group);
+    } };
+  }
+
+  /** 在隨機一個候選點 [x, y] 擺出任務道具 */
+  placeQuestItem(id, cells) {
+    const { map } = this.world;
+    const spot = pick(placeSpots(map, cells.map(([x, y]) => ({ x, y })), map.props));
+    const c = this.addContainer('pile', this.world.cellCenter(spot.x, spot.y), [makeItem(id)]);
+    c.pickup = true;
+    c.lift = spot.lift;
   }
 
   addContainer(kind, pos, items, label, mesh, { bossBody = false } = {}) {
@@ -567,8 +609,10 @@ export class Raid {
     for (const e of this.enemies) e.update(dt);
     this.paths.update(dt);
     this.updateSpells(dt);
+    this.dialogue.update();
     this.updateInteraction(dt, input);
     this.quests?.update(dt, input);
+    this.operations?.update(dt);
     this.updateExtraction(dt);
     this.updateCommon(dt);
     if (this.bossTest && this.boss?.dead && this.player.alive && (this.boss.members?.every((member) => member.dead) ?? true)) {
@@ -723,6 +767,7 @@ export class Raid {
     w.updatePlatformCutaway(p.pos);
     this.ground.update(sight);
     this.quests?.updateVisibility(sight);
+    this.operations?.updateVisibility(sight);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const footY = deck?.height ?? e.pos.y;
@@ -1762,6 +1807,7 @@ export class Raid {
     if (byPlayer) {
       this.kills++;
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
+      this.operations?.onKill(e);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
@@ -1855,6 +1901,7 @@ export class Raid {
     this.closeInv();
     this.deathT = 2;
     this.deathOutcome = outcome;
+    this.operations?.settle(outcome);
     if (outcome === 'kia') this.ui.message('你陣亡了', '#ff5a5a');
   }
 
@@ -1895,7 +1942,7 @@ export class Raid {
     if (door.boss) this.releaseBoss(door.boss);
   }
 
-  /** 開門觸發的 Boss：在門後出現並立刻察覺玩家 */
+  /** 開門或特殊行動叫出的 Boss：出現後立刻察覺玩家。回傳 [Boss, ...隨從] */
   releaseBoss({ id, cell }) {
     const units = this.spawnBoss(id, { boss: cell }, true);
     this.actors.push(...units);
@@ -1904,6 +1951,7 @@ export class Raid {
       unit.reactToShot(this.player.pos);
     }
     this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
+    return units;
   }
 
   inLootReach(pos, c, distance = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z)) {
@@ -1959,14 +2007,14 @@ export class Raid {
     const p = this.player;
     let zone = null;
     for (const ex of this.extracts) {
-      if (this.inExtractZone(p.pos, ex)) zone = ex;
+      if (!ex.closed && this.inExtractZone(p.pos, ex)) zone = ex;
     }
     if (zone && p.alive) {
       if (!this.extractZone) playTone(440, 0.1, 0.08, 'sine');
       this.extractT += dt;
       if (this.extractT >= EXTRACT_TIME) {
         playTone(990, 0.3, 0.1, 'sine');
-        this.finish('extracted');
+        this.finish('extracted', zone);
       }
     } else {
       this.extractT = 0;
@@ -2392,9 +2440,10 @@ export class Raid {
   // =========================================================
   //  結束
   // =========================================================
-  finish(outcome) {
+  finish(outcome, exit = null) {
     if (this.ended) return;
     this.ended = true;
+    this.operations?.settle(outcome, exit); // 要在算任務進度之前
     const p = this.player;
     this.onEnd({
       outcome,
@@ -2411,6 +2460,7 @@ export class Raid {
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
       quests: this.quests?.result(outcome) ?? null,
+      operations: this.operations?.results ?? [],
     });
   }
 
@@ -2492,6 +2542,7 @@ export class Raid {
     this.player.runes.dispose();
     this.ground.dispose();
     this.quests?.dispose();
+    this.operations?.dispose();
     this.vision.dispose();
     this.scout.dispose();
     for (const e of [...this.enemies, ...this.extractedMercenaries, this.mergeSample]) {

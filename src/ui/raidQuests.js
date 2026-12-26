@@ -8,6 +8,7 @@ const TYPES = [
   ['visit', '到達地點'],
   ['plant', '安裝物品'],
   ['kill', '擊殺'],
+  ['operation', '特殊行動'],
 ];
 
 const completed = ({ o, cur, need }) => cur >= need && o.mode !== 'raid';

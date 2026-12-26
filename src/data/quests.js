@@ -24,11 +24,12 @@ import { TRUST_REWARD } from './traders.js';
  *                 NPC 只有玩家看得到，不會受傷、不擋路也不擋子彈，目標開放時才出現
  *     visit     到達地點 { map, x, y, r 半徑（格）, label, mark }
  *     plant     到地點安裝物品 { map, x, y, r, label, mark, item, time 按住 E 幾秒, verb 動詞（不填 = 安裝） }：安裝後物品消耗掉
+ *     operation 完成特殊行動 { op 行動 id（operations.js）}：接了任務行動才開放，任務完成後永久開放
  *     kill      擊殺 { count, target, weapon, map, mode }
  *                 target：{ faction 陣營 id（factions.js）} 或 { boss Boss id }；不填 = 任何敵人
  *                 weapon：{ kind 武器種類 gun／bow／xbow／melee } 或 { id 武器 id }；不填 = 任何武器（符文、刻印的魔法傷害不算武器）
  *                 map：只算這張地圖（不填 = 任何地圖）
- *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk 用）
+ *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation 用）
  *   進度模式 mode（kill 用，預設 normal）：
  *     normal  一般：死了也算
  *     raid    單局並撤離：同一局達成並成功撤離才算，否則下一局從 0 開始
