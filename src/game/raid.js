@@ -143,7 +143,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, quests = null, questStash = null, questOwned }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -355,7 +355,7 @@ export class Raid {
     this.updateVisibility(sight);
     this.vision.update(this.player.pos, 1 / 60, sight);
     // 任務追蹤（Boss 模擬、試玩不算）：quests 是存檔裡任務進度的副本
-    this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash) : null;
+    this.quests = quests && !bossTest ? new QuestTracker(this, quests, info.id, questStash, questOwned) : null;
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
@@ -723,6 +723,7 @@ export class Raid {
     };
     w.updatePlatformCutaway(p.pos);
     this.ground.update(sight);
+    this.quests?.updateVisibility(sight);
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const footY = deck?.height ?? e.pos.y;
@@ -2488,6 +2489,7 @@ export class Raid {
     this.ui.unbind();
     this.player.runes.dispose();
     this.ground.dispose();
+    this.quests?.dispose();
     this.vision.dispose();
     this.scout.dispose();
     for (const e of [...this.enemies, ...this.extractedMercenaries, this.mergeSample]) {

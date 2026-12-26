@@ -3,7 +3,7 @@ import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_ID
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { traderMet, mapOpen, mapUnlockText, trustOf, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
-import { QUEST, objNeed } from '../data/quests.js';
+import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, MODE_HINT } from '../game/quests.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
 import { STASH_W, DEMO } from '../config.js';
@@ -705,8 +705,8 @@ export class StashScreen {
     const { q, status } = sel;
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
-      const cur = status === 'done' ? need : status === 'active' || o.type === 'handover' ? objProgress(save, q, i, stash) : 0;
-      const hint = [o.type === 'handover' && status !== 'done' ? `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個）` : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
+      const cur = status === 'done' ? need : status === 'active' || fromStash(o) ? objProgress(save, q, i, stash) : 0;
+      const hint = [fromStash(o) && status !== 'done' ? `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個）` : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
         <b>${cur >= need ? '✔' : `${cur}/${need}`}</b></li>`;
     }).join('');

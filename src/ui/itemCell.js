@@ -104,7 +104,7 @@ export function describeItem(item) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? '，可以止血' : ''}`);
   if (d.desc) lines.push(d.desc);
-  if (d.quest) lines.push('任務物品：不能賣給商人；遺失了可以找委託人重寄');
+  if (d.quest) lines.push(d.noVault ? '任務物品：不能賣給商人，也不能放進貼身鐵匣；弄丟了，下次進戰局可以再找到' : '任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const [sw, sh] = itemSize(item, false);
   lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot]

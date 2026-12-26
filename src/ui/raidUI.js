@@ -50,7 +50,7 @@ export class RaidUI {
   constructor() {
     this.el = {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
-      actions: $('actions'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      actions: $('actions'), speech: $('speech'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'), minimap: $('minimap'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
@@ -283,6 +283,9 @@ export class RaidUI {
     }
 
     this.updateActions(!!prompt);
+    const speech = !r.invOpen && r.quests?.speech();
+    el.speech.classList.toggle('hidden', !speech);
+    if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
 
     // 受傷暗角
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);

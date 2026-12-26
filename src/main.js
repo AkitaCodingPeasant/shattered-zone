@@ -7,7 +7,7 @@ import { restock } from './core/progress.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
-import { applyQuestResult } from './game/quests.js';
+import { applyQuestResult, ownedCount } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
@@ -120,6 +120,7 @@ async function deploy(bossTest = null) {
       mapId: bossTest?.site.map ?? (TEST ? TEST.map : save.map), spawnAt: TEST?.spawn,
       quests: bossTest || TEST ? null : deepClone(save.quests || {}), // 試玩、Boss 模擬不算任務
       questStash: bossTest || TEST ? null : stashGrid(save),
+      questOwned: (id) => ownedCount(save, id),
     });
     await nextRaid.prewarm();
     nextRaid.render();

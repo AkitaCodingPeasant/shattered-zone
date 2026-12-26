@@ -4,7 +4,7 @@ import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
 import { parseTerrain, heightText, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, placeDoors, footprintCells } from '../data/footprints.js';
 import * as initialMapData from '../data/map.js';
-import { QUESTS, objNeed } from '../data/quests.js';
+import { QUESTS, objNeed, objOpen } from '../data/quests.js';
 import { loadSave } from '../core/save.js';
 import { buildMapArt } from '../game/mapArt.js';
 import { buildPlatformMeshes, platformDecks } from '../game/platforms.js';
@@ -292,7 +292,8 @@ function show(m) {
       const progress = quests?.[q.id];
       if (progress?.state !== 'active') continue;
       for (const [i, o] of q.objectives.entries()) {
-        if (o.map !== ui.map || o.mark !== 'show' || (progress.prog?.[i] ?? 0) >= objNeed(o)) continue;
+        if (o.map !== ui.map || o.mark !== 'show' || (progress.prog?.[i] ?? 0) >= objNeed(o)
+          || !objOpen(o, (j) => (progress.prog?.[j] ?? 0) >= objNeed(q.objectives[j]))) continue;
         const x = (o.x + 0.5) * CELL, z = (o.y + 0.5) * CELL;
         const label = spriteLabel(`◆ 任務・${o.label}`, x, heightAt(x, z) + 4.6, z, 0.035, '#ffd27a');
         label.renderOrder = 11;

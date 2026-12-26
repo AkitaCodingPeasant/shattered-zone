@@ -170,6 +170,11 @@ export const ITEMS = {
   gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1, rarity: 4 },
 
   // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
+  // noVault：接了任務才會在戰局裡出現、要帶出來的道具，不能放進貼身鐵匣；弄丟了下一局會再出現（見 data/quests.js 的 retrieve）
+  q_ledger:  { name: '徵稅名冊', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '柳渡村的戶口與稅額。有些名字旁邊畫了紅圈。' },
+  q_waybill: { name: '押運單', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '渡口關卡開出的單子，貨物欄只寫了件數與重量。' },
+  q_tag:     { name: '掉包的貨箱標籤', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '兩張標籤疊在一起，上面那張蓋著梅瑞克商會的假印。' },
+  q_token:   { name: '沒有署名的銀片', cat: 'quest', quest: true, value: 0, stack: 1, desc: '符文工匠都會在背面刻上名號，這一片被磨平了。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 2] },

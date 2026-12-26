@@ -48,6 +48,12 @@ button.big { width: 100%; padding: 12px; font-size: 18px; margin-top: 8px; }
 #prompt-bar { height: 100%; background: #e0b040; width: 0; }
 #actions { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); min-width: 260px; font-size: 14px; white-space: nowrap; }
 #actions.raised { bottom: 176px; }
+#speech {
+  position: absolute; left: 50%; bottom: 212px; transform: translateX(-50%); width: min(560px, 80vw); box-sizing: border-box;
+  background: rgba(0,0,0,.78); border-left: 3px solid #e8c470; padding: 10px 18px 12px; font-size: 16px; line-height: 1.6; color: #eee8d8;
+}
+#speech b { color: #e8c470; font-size: 14px; }
+#speech p { margin: 2px 0 0; }
 #actions .act {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; margin-top: 2px;
   background: rgba(0,0,0,.45); border-left: 3px solid transparent; color: #a9aca2; overflow: hidden;

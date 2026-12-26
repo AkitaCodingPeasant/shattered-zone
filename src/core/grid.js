@@ -11,7 +11,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   only1x1  只放得下 1×1 的物品，不能放容器（口袋）
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
- *   vault    貼身鐵匣內部：不能放武器、盔甲、背包和其他鐵匣，可以放一般容器
+ *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣和要帶出來的任務道具（noVault），可以放一般容器
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -30,7 +30,7 @@ export class Grid {
     if (this.opts.emptyPacksOnly && (boxOf(it) || (packOf(it) && it.contents?.length))) return false;
     const d = ITEMS[it.id];
     if (this.opts.cats && !this.opts.cats.includes(d.cat) && !this.opts.cats.includes(d.holdAs)) return false;
-    if (this.opts.vault && (VAULT_BANS.includes(d.cat) || isVault(it))) return false;
+    if (this.opts.vault && (VAULT_BANS.includes(d.cat) || d.noVault || isVault(it))) return false;
     return true;
   }
 

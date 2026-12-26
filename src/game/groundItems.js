@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, RARITY, rarityOf } from '../data/items.js';
+import { CAT_COLOR, ITEMS, RARITY, rarityOf } from '../data/items.js';
 import { openModel } from './itemModel.js';
 import { makeVisClip } from './vision.js';
 
@@ -71,7 +71,7 @@ export class GroundView {
     this.originals = [];
     this.root.traverse((o) => { if (o.isMesh) this.originals.push([o, o.material]); });
     if (glow && items.length) {
-      const color = RARITY[rarityOf(ITEMS[items[0].id])]?.color ?? '#d8d2c4';
+      const def = ITEMS[items[0].id], color = RARITY[rarityOf(def)]?.color ?? CAT_COLOR[def.cat];
       this.glow = new THREE.Mesh(new THREE.CircleGeometry(GLOW_R, 32), new THREE.MeshBasicMaterial({ color, map: glowMap(), transparent: true, depthWrite: false }));
       this.glow.rotation.x = -Math.PI / 2;
       this.glow.position.y = 0.02;

@@ -1,11 +1,14 @@
 import { CELL } from '../config.js';
-import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, MODE_NAME, objNeed } from '../data/quests.js';
+import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, TALK_RANGE, MODE_NAME, objNeed, fromStash, objOpen } from '../data/quests.js';
+import { QUEST_NPCS } from '../data/questNpcs.js';
+import { placeSpots } from '../data/footprints.js';
 import { ITEMS, KIND_NAME, BOSS_NAMES, makeItem } from '../data/items.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
 import { grantProgress } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
+import { QuestNpc } from './questNpc.js';
 
 /**
  * 任務的存檔操作（接受、交付、重寄任務物品）與戰局中的進度追蹤（QuestTracker）。
@@ -27,8 +30,10 @@ function targetText(t) {
 export function objText(o) {
   switch (o.type) {
     case 'handover': return `上交 ${itemName(o.item)} ×${o.count}`;
+    case 'retrieve': return `在${mapName(o.map)}找到${itemName(o.item)}並帶出來（${o.area}）`;
+    case 'talk': return `在${mapName(o.map)}的${o.label}和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
     case 'visit': return `在${mapName(o.map)}找到：${o.label}`;
-    case 'plant': return `在${mapName(o.map)}的${o.label}安裝${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
+    case 'plant': return `在${mapName(o.map)}的${o.label}${o.verb ?? '安裝'}${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
     case 'kill': {
       const w = o.weapon ? `用${o.weapon.id ? itemName(o.weapon.id) : KIND_NAME[o.weapon.kind]}` : '';
       const boss = o.target?.boss;
@@ -65,10 +70,10 @@ export function traderQuests(save, traderId) {
     .sort((a, b) => order[a.status] - order[b.status]);
 }
 
-/** 目標目前的進度（上交物品看倉庫裡有幾個） */
+/** 目標目前的進度（上交物品、帶出道具看倉庫裡有幾個） */
 export function objProgress(save, q, i, stash) {
   const o = q.objectives[i];
-  if (o.type === 'handover') return Math.min(o.count, stash.count(o.item));
+  if (fromStash(o)) return Math.min(objNeed(o), stash.count(o.item));
   return Math.min(objNeed(o), rec(save, q.id)?.prog?.[i] || 0);
 }
 
@@ -90,7 +95,7 @@ export function acceptQuest(save, q) {
 /** 交付：扣掉上交的物品、錢直接入帳、物品寄到信箱，並給信任與解鎖 */
 export function completeQuest(save, q, stash) {
   if (!canComplete(save, q, stash)) return false;
-  for (const o of q.objectives) if (o.type === 'handover') stash.consume(o.item, o.count);
+  for (const o of q.objectives) if (fromStash(o)) stash.consume(o.item, objNeed(o));
   save.quests[q.id].state = 'done';
   const rw = q.rewards || {};
   save.money += rw.money || 0;
@@ -129,34 +134,64 @@ export function resendQuestItems(save, q) {
 
 // ---------- 戰局中的追蹤 ----------
 /**
- * 戰局中追蹤進行中任務的目標：擊殺、到達地點、安裝物品，以及「接近提示」的地點。
+ * 戰局中追蹤進行中任務的目標：擊殺、到達地點、安裝物品、和任務 NPC 說話，以及「接近提示」的地點。
+ * 建立時把要帶出來的道具擺進場景。owned(id) 回傳玩家總共有幾件（倉庫、身上、信箱），有了就不再出現。
  * 結束時 result(outcome) 依進度模式算出要寫回存檔的進度。
  */
 export class QuestTracker {
-  constructor(raid, quests, mapId, stash = null) {
+  constructor(raid, quests, mapId, stash = null, owned = () => 0) {
     this.raid = raid;
     this.mapId = mapId;
     this.stash = stash;
     this.active = [];
     this.objs = [];
     this.plantAt = null; // 目前站在哪個安裝地點：{ t, hasItem }
+    this.npcs = new Map(); // 對話目標 → QuestNpc
+    this.talk = null;      // 說到一半的對話：{ t, line }
     for (const [qid, st] of Object.entries(quests || {})) {
       const q = QUEST[qid];
       if (!q || st.state !== 'active') continue;
       const objectives = q.objectives.map((o, i) => {
         const need = objNeed(o);
-        if (o.type === 'handover') return { o, need };
+        if (fromStash(o)) {
+          const here = !o.map || o.map === mapId;
+          if (o.type === 'retrieve' && here && owned(o.item) < need) this.placeItem(o);
+          return { o, need, here };
+        }
         const start = o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
         const t = { q, i, o, need, start, cur: start, done: start >= need, here: !o.map || o.map === mapId };
-        if ((o.type === 'visit' || o.type === 'plant') && t.here) {
+        if (o.x != null && t.here) {
           t.pos = raid.world.cellCenter(o.x, o.y);
-          t.r = o.r * CELL;
+          t.r = o.type === 'talk' ? TALK_RANGE : o.r * CELL;
           t.revealed = o.mark === 'show';
         }
         this.objs.push(t);
         return t;
       });
       this.active.push({ q, objectives });
+    }
+    this.placeNpcs();
+  }
+
+  /** 在隨機一個候選點擺出要帶走的道具 */
+  placeItem(o) {
+    const { raid } = this, { map } = raid.world;
+    const spots = placeSpots(map, o.spots.map(([x, y]) => ({ x, y })), map.props);
+    const spot = spots[Math.floor(Math.random() * spots.length)];
+    const c = raid.addContainer('pile', raid.world.cellCenter(spot.x, spot.y), [makeItem(o.item)]);
+    c.pickup = true;
+    c.lift = spot.lift;
+  }
+
+  /** 開放條件（after）達成了沒 */
+  isOpen(t) { return objOpen(t.o, (i) => this.objs.some((x) => x.q === t.q && x.i === i && x.done)); }
+
+  /** 讓開放中的對話目標的 NPC 出現；appear：局內才出現的加一陣煙 */
+  placeNpcs(appear = false) {
+    for (const t of this.objs) {
+      if (t.o.type !== 'talk' || !t.here || t.done || this.npcs.has(t) || !this.isOpen(t)) continue;
+      this.npcs.set(t, new QuestNpc(this.raid, t.o.npc, t.pos, t.o.face));
+      if (appear) this.raid.effects.smoke(t.pos.clone().setY(t.pos.y + 0.8), t.o.face);
     }
   }
 
@@ -172,6 +207,7 @@ export class QuestTracker {
     if (t.cur >= t.need) {
       t.done = true;
       this.msg(`任務「${t.q.title}」目標達成${t.o.mode === 'raid' ? '（記得撤離）' : ''}`, '#ffd27a');
+      this.placeNpcs(true);
     } else this.msg(`任務「${t.q.title}」${t.cur}/${t.need}`);
   }
 
@@ -192,18 +228,20 @@ export class QuestTracker {
     }
   }
 
-  update() {
+  update(dt) {
     const p = this.raid.player;
     this.plantAt = null;
+    for (const npc of this.npcs.values()) npc.update(dt, p.pos);
+    if (this.talk && (!p.alive || !this.canTalk(this.talk.t))) this.endTalk();
     if (!p.alive) return;
     for (const t of this.objs) {
-      if (t.done || !t.pos) continue;
+      if (t.done || !t.pos || !this.isOpen(t)) continue;
       const d = Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z);
       if (!t.revealed && d <= QUEST_NEAR) {
         t.revealed = true;
         this.msg(`任務「${t.q.title}」：附近就是${t.o.label}，已標在小地圖上`);
       }
-      if (d > t.r) continue;
+      if (d > t.r || t.o.type === 'talk') continue;
       if (t.o.type === 'visit') { this.progress(t, 1); continue; }
       // 安裝物品：身上有那件物品才能安裝
       const hasItem = p.bag.count(t.o.item) > 0;
@@ -217,7 +255,7 @@ export class QuestTracker {
     const { t, hasItem } = this.plantAt, { player } = this.raid, id = t.o.item;
     const inVault = player.vault?.contents?.some((it) => it.id === id);
     return {
-      ref: t, text: `安裝 ${itemName(id)}`, note: hasItem ? '' : inVault ? '在貼身鐵匣裡，要先拿出來' : '身上沒有這件物品',
+      ref: t, text: `${t.o.verb ?? '安裝'} ${itemName(id)}`, note: hasItem ? '' : inVault ? '在貼身鐵匣裡，要先拿出來' : '身上沒有這件物品',
       d: Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z), ok: hasItem, hold: t.o.time ?? PLANT_TIME,
       run: () => {
         if (t.done || player.bag.count(id) < 1) return;
@@ -228,24 +266,65 @@ export class QuestTracker {
     };
   }
 
+  canTalk(t) {
+    const p = this.raid.player.pos;
+    return Math.hypot(t.pos.x - p.x, t.pos.z - p.z) < TALK_RANGE && Math.abs(t.pos.y - p.y) < 1.2;
+  }
+
+  /** 和任務 NPC 說話的互動項目：每按一次 E 往下一句，說完才算達成 */
+  talkAction() {
+    const t = this.talk?.t ?? [...this.npcs.keys()].find((x) => !x.done && this.canTalk(x));
+    if (!t) return null;
+    const { lines } = t.o, p = this.raid.player.pos, last = this.talk?.line === lines.length - 1;
+    return {
+      ref: t, text: !this.talk ? `和${this.npcs.get(t).name}說話` : last ? '結束對話' : '繼續',
+      note: this.talk ? `${this.talk.line + 1}/${lines.length}` : '',
+      d: Math.hypot(t.pos.x - p.x, t.pos.z - p.z), ok: true, hold: 0,
+      run: () => {
+        if (!this.talk) this.talk = { t, line: 0 };
+        else if (!last) this.talk.line++;
+        else {
+          this.talk = null;
+          this.progress(t, 1);
+        }
+      },
+    };
+  }
+
+  endTalk() { this.talk = null; }
+
+  /** 畫面上要顯示的對話 { name, text }，沒有在說話回傳 null */
+  speech() { return this.talk && { name: this.npcs.get(this.talk.t).name, text: this.talk.t.o.lines[this.talk.line] }; }
+
+  /** 依玩家的視野顯示 NPC */
+  updateVisibility(sight) { for (const npc of this.npcs.values()) npc.updateVisibility(sight); }
+
+  dispose() { for (const npc of this.npcs.values()) npc.dispose(); }
+
   /** 小地圖要標的地點 */
-  zones() { return this.objs.filter((t) => t.pos && t.revealed && !t.done); }
+  zones() { return this.objs.filter((t) => t.pos && t.revealed && !t.done && this.isOpen(t)); }
 
   /** HUD 的任務清單：這張地圖相關、還沒完成的目標 */
   lines() {
-    return this.objs.filter((t) => t.here && (!t.done || t.o.mode === 'raid'))
-      .map((t) => ({ title: t.q.title, text: objText(t.o), cur: t.cur, need: t.need, done: t.done }));
+    const finds = this.active.flatMap(({ q, objectives }) => objectives
+      .filter(({ o, need, here }) => o.type === 'retrieve' && here && (this.stash?.count(o.item) ?? 0) < need)
+      .map(({ o, need }) => {
+        const carried = Math.min(need, this.raid.player.bag.count(o.item));
+        return { title: q.title, text: carried >= need ? `帶著${itemName(o.item)}撤離` : objText(o), cur: carried, need, done: carried >= need };
+      }));
+    return this.objs.filter((t) => t.here && (!t.done || t.o.mode === 'raid') && this.isOpen(t))
+      .map((t) => ({ title: t.q.title, text: objText(t.o), cur: t.cur, need: t.need, done: t.done })).concat(finds);
   }
 
-  /** 背包任務頁包含所有已接任務的目標，上交進度以倉庫為準 */
+  /** 背包任務頁包含所有已接任務的目標，上交與帶出道具的進度以倉庫為準 */
   inventoryGroups() {
     return this.active.map(({ q, objectives }) => ({
       q,
       objectives: objectives.map(({ o, cur, need, here }) => {
-        if (o.type !== 'handover') return { o, cur, need, here };
+        if (!fromStash(o)) return { o, cur, need, here };
         const stored = this.stash?.count(o.item) ?? 0;
         const carried = this.raid.player.bag.count(o.item);
-        return { o, cur: Math.min(stored, need), need, stored, carried };
+        return { o, cur: Math.min(stored, need), need, here, stored, carried };
       }),
     }));
   }
