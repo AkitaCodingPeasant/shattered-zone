@@ -45,6 +45,8 @@ const COLS = [
 const common = (list) => [...list].sort((a, b) => b[1] - a[1])[0][0];
 const TARGETS = [
   { name: '無甲 100 HP', hp: 100, body: null, head: null },
+  { name: '全裝傭兵 抗射 6', hp: 110, body: 'armor_rampart', head: 'helm_rampart' },
+  { name: '全裝傭兵 抗刃 6', hp: 110, body: 'armor_bladebreak', head: 'helm_great' },
   ...Object.keys(ENEMY_ARMOR).map((k) => ({
     name: ENEMY_TYPES[k].name, hp: ENEMY_TYPES[k].hp, body: common(ENEMY_ARMOR[k].body), head: common(ENEMY_ARMOR[k].head),
   })),
@@ -92,11 +94,13 @@ function edited(w) {
 const originals = () => [...WEAPON_IDS.map(fromItem), ...drafts.map(fromDraft)];
 const situation = () => ({ target: TARGETS[st.target] ?? TARGETS[0], dist: st.dist, aim: st.aim, moving: st.moving, crit: st.crit });
 
-/** 情境選的彈藥：基本是預設彈藥，穿甲是同類中穿甲最高的 */
+/** 情境選的彈藥：基本是預設彈藥，穿甲、破甲是同類中穿甲不超過 5、6 的最高一種 */
 function ammoFor(def) {
   if (!def.ammo) return null;
   const list = AMMO_GROUPS[ITEMS[def.ammo].ammo.group];
-  return st.ammo === 'ap' ? [...list].sort((a, b) => ITEMS[b].ammo.pen - ITEMS[a].ammo.pen)[0] : def.ammo;
+  const cap = { ap: 5, breach: 6 }[st.ammo];
+  if (!cap) return def.ammo;
+  return list.filter((id) => ITEMS[id].ammo.pen <= cap).reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
 }
 const toRow = (w) => ({ ...w, slot: w.def.slot, melee: w.def.kind === 'melee', m: metrics(w, situation(), ammoFor(w.def)) });
 const cell = (r, key) => (key === 'value' ? r.value : key === 'chance' ? r.m.chance * 100 : r.m[key]);

@@ -41,7 +41,7 @@ export function modelOf(ref) {
     return { key: id, kind: 'plate', make: () => makeRunePlate(id, glow) };
   }
   if (d.pack) return { key: id, kind: 'pack', make: () => makePackModel(id) };
-  if (d.ammo) return { key: `ammo:${d.ammo.group}`, kind: 'ammo', make: () => makeAmmoModel(d.ammo.group) };
+  if (d.ammo) return { key: `ammo:${id}`, kind: 'ammo', make: () => makeAmmoModel(id, d.ammo.group) };
   // 配件：同一種的各個稀有度共用圖示
   const model = d.mod ? `mod_${MODS[d.mod].base}` : id;
   if (hasMiscModel(model)) return { key: model, kind: 'misc', make: () => makeMiscModel(model) };

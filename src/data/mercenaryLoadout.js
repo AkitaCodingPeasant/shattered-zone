@@ -1,5 +1,5 @@
 import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem, rarityOf } from './items.js';
-import { armorIndex } from './armor.js';
+import { MASTER_ARMOR, armorIndex } from './armor.js';
 import { pick } from '../core/util.js';
 
 // 傭兵出戰裝備。輕裝、一般、全裝的比例依地圖強度（difficulty.js 的 mercenaries）。
@@ -20,7 +20,18 @@ function pickWeapon(ids) {
 const ordinary = (id) => !ITEMS[id].boss;
 const weapons = WEAPON_IDS.filter((id) => ordinary(id) && RARITY_WEIGHT[rarityOf(ITEMS[id])]);
 const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
-const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && armorIndex(id) === i));
+// 全裝傭兵有機會把其中一件換成神工盔甲
+const MASTER_ARMOR_CHANCE = 0.1;
+// 全裝傭兵的彈藥隨機抽一種，穿甲 6 的權重較低
+const BREACH_WEIGHT = 0.25;
+function pickAmmo(group) {
+  const w = (id) => (ITEMS[id].ammo.pen >= 6 ? BREACH_WEIGHT : 1);
+  let r = Math.random() * group.reduce((s, id) => s + w(id), 0);
+  return group.find((id) => (r -= w(id)) <= 0) ?? group[0];
+}
+// 身上帶的備彈總價上限：貴的彈藥帶得少
+const AMMO_WORTH = 640;
+const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && !MASTER_ARMOR.includes(id) && armorIndex(id) === i));
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
 const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 
@@ -34,13 +45,18 @@ export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
   const spare = full ? pickWeapon(sidearms.filter((id) => id !== weapon)) : null;
   const packId = pick(light ? [null, 'bag_pouch'] : packs);
   const ammoGroup = ITEMS[weapon].weapon.ammo;
-  const ammo = ammoGroup && (full ? pick(AMMO_GROUPS[ammoGroup]) : ammoGroup);
-  const supplies = ammo ? [makeItem(ammo, ITEMS[ammo].stack)] : [];
+  const ammo = ammoGroup && (full ? pickAmmo(AMMO_GROUPS[ammoGroup]) : ammoGroup);
+  const supplies = ammo ? [makeItem(ammo, Math.min(ITEMS[ammo].stack, Math.round(AMMO_WORTH / ITEMS[ammo].value)))] : [];
   if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
+  const worn = light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])];
+  if (full && Math.random() < MASTER_ARMOR_CHANCE) {
+    const id = pick(MASTER_ARMOR);
+    worn[armorIndex(id)] = id;
+  }
   return {
     tier, weapon, ammo, supplies, evasion: pick(EVASION_SKILLS),
-    armor: light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])],
+    armor: worn,
     mods: light ? null : full ? 'all' : [0, 1], modGrades: 'elite',
     pack: packId ? makeItem(packId) : null,
   };

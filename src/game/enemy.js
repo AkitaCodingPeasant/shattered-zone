@@ -4,7 +4,7 @@ import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHei
 import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_MOD_GRADES } from '../data/mods.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
-import { ENEMY_ARMOR, ARMOR, armorMove, armorView } from '../data/armor.js';
+import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
@@ -91,12 +91,12 @@ export const ENEMY_TYPES = {
 const _flee = new THREE.Vector3();
 
 /** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js） */
-export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction } = DEFAULT_DIFFICULTY) {
+export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor } = DEFAULT_DIFFICULTY) {
   const t = ENEMY_TYPES[typeId];
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
     weapons: t.weapons.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
-    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction,
+    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, masterArmor: typeId === 'captain' ? masterArmor : 0,
   };
 }
 
@@ -128,13 +128,22 @@ function pickW(list) {
 // 獵巫者：有機會穿抗魔的法袍、頭環（隊長除外）
 const WITCH_GEAR = { body: 0.25, head: 0.2 };
 
+/** 指定裝備的盔甲：耐久是滿的，神工盔甲例外，隨機 50%～100% */
+function wornArmor(id) {
+  const it = makeItem(id);
+  if (MASTER_ARMOR.includes(id)) it.dur = Math.round(ARMOR[id].dur * rand(0.5, 1));
+  return it;
+}
+
 /** 敵人的盔甲 [胸甲, 頭盔]：依兵種抽，耐久隨機 50%～100% */
-function rollArmor(typeId, faction) {
+function rollArmor(typeId, faction, masterChance = 0) {
   const table = ENEMY_ARMOR[typeId];
   if (!table) return [null, null];
+  const master = Math.random() < masterChance ? pick(MASTER_ARMOR) : null;
   return ['body', 'head'].map((slot) => {
     let id = pickW(table[slot]);
     if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
+    if (master && ARMOR[master].slot === slot) id = master;
     if (!id) return null;
     const it = makeItem(id);
     it.dur = Math.round(ARMOR[id].dur * rand(0.5, 1));
@@ -187,12 +196,11 @@ export class Enemy {
     const weaponId = this.t.weapon ?? (this.t.weapons ? pickW(this.t.weapons) : null);
     const weakWeapon = faction === 'wanderer' && weaponId ? SCAVENGER_WEAPON[ITEMS[weaponId].weapon.kind] : null;
     this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods, this.t.modGrades)) : null;
-    // 穿甲彈：這一類裡穿甲最高的
+    // 穿甲彈：這一類裡穿甲 4～5 的隨機一種（穿甲 6 只有傭兵會帶）
     if (!weakWeapon && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
-      const group = AMMO_GROUPS[this.weapon.def.ammo];
-      this.weapon.ammoId = group.reduce((a, b) => (ITEMS[b].ammo.pen > ITEMS[a].ammo.pen ? b : a));
+      this.weapon.ammoId = pick(AMMO_GROUPS[this.weapon.def.ammo].filter((id) => ITEMS[id].ammo.pen === 4 || ITEMS[id].ammo.pen === 5));
     }
-    this.armor = this.t.armor ? this.t.armor.map((id) => id ? makeItem(id) : null) : rollArmor(typeId, faction);
+    this.armor = this.t.armor ? this.t.armor.map((id) => id ? wornArmor(id) : null) : rollArmor(typeId, faction, this.t.masterArmor);
     this.refreshEquipmentStats();
     this.status = new StatusEffects(this);
     // 敵人冷卻 ×2（維持原本的難度）

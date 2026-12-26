@@ -9,7 +9,7 @@
  * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：精工 2、名匠與神工 1、高穿甲彈藥 AP_PACKS 份，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
@@ -20,6 +20,7 @@ export const SELL_FINE = 0.5; // 名匠以上（稀有度 4+）的武器收購�
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
 const AP_PEN = 4;
 const AP_PACKS = 3;                    // 高穿甲彈藥每局幾份
+const BREACH_PEN = 6, BREACH_PACKS = 1; // 穿甲 6 的彈藥
 const RARITY_STOCK = { 3: 2, 4: 1, 5: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
 export const TRUST_STEPS = [0, 100, 300, 600]; // 信任等級 1～4 需要的信任
@@ -35,6 +36,7 @@ const GOODS_LEVEL = {
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
+  ball_steel: 3, arrow_steel: 3,
 };
 /** 完成任務才開放的貨 */
 export const QUEST_GOODS = ['vault_silver', 'bolt_ap', 'ball_ap', 'rune_blink', 'arrow_bodkin'];
@@ -122,7 +124,7 @@ export const goodsLevel = (id) => (QUEST_GOODS.includes(id) ? null : GOODS_LEVEL
 /** 每局最多買幾份（無限回傳 Infinity） */
 export function stockLimit(id) {
   const { ammo } = ITEMS[id];
-  if (ammo) return ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
+  if (ammo) return ammo.pen >= BREACH_PEN ? BREACH_PACKS : ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
   return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;
 }
 

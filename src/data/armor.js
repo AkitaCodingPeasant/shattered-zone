@@ -2,8 +2,9 @@
  * 盔甲：胸甲（body）＋頭盔（head）。
  *
  * 三種抗性分開計算：
- *  ranged 抗射：對火器、弓弩，等級 0～5，和彈藥的穿甲等級比較
- *  melee  抗刃：對近戰，等級 0～5，和近戰武器的穿甲等級比較（頭盔沒有，近戰沒有爆擊）
+ *  ranged 抗射：對火器、弓弩，等級 0～6，和彈藥的穿甲等級比較
+ *  melee  抗刃：對近戰，等級 0～6，和近戰武器的穿甲等級比較（頭盔沒有，近戰沒有爆擊）
+ *         6 級只有神工盔甲有，而且抗射、抗刃只有一項到 6
  *  magic  抗魔：對符文、刻印，百分比，胸甲＋頭盔相加（上限 MAGIC_CAP）；不扣耐久，壞了也有效
  *
  * 一般命中看胸甲，爆擊看頭盔；近戰只看胸甲。
@@ -34,6 +35,12 @@ export const ARMOR = {
   armor_chain:   { name: '鎖子甲',   slot: 'body', ranged: 2, melee: 4, magic: 0,    dur: 70,  move: 0.94, value: 1500, rarity: 2, look: 'chain' },
   armor_plate:   { name: '板甲',     slot: 'body', ranged: 4, melee: 4, magic: 0,    dur: 110, move: 0.88, value: 4200, rarity: 4, look: 'plate' },
   armor_robe:    { name: '銀線法袍', slot: 'body', ranged: 1, melee: 1, magic: 0.40, dur: 35,  move: 1.0,  value: 2600, rarity: 3, look: 'robe' },
+  armor_vest:       { name: '鋼片背心',   slot: 'body', ranged: 4, melee: 2, magic: 0,    dur: 65,  move: 0.94, value: 3000,  rarity: 3, look: 'vest' },
+  armor_scale:      { name: '鱗甲',       slot: 'body', ranged: 3, melee: 4, magic: 0,    dur: 85,  move: 0.92, value: 3200,  rarity: 3, look: 'scale' },
+  armor_cuirass:    { name: '胸甲騎兵甲', slot: 'body', ranged: 5, melee: 3, magic: 0,    dur: 100, move: 0.89, value: 5500,  rarity: 4, look: 'cuirass' },
+  armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
+  armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
+  armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
   // ---------- Boss 遺物 ----------
   josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 6, look: 'joshCloak', boss: 'josh' },
   ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 6, look: 'ironPlate', boss: 'ironFist' },
@@ -44,6 +51,9 @@ export const ARMOR = {
   helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, rarity: 2, look: 'iron' },
   helm_great:    { name: '巨盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 80, move: 0.96, value: 3200, rarity: 4, look: 'great', view: -6 },
   helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, rarity: 3, look: 'circlet' },
+  helm_visor:    { name: '護面盔',   slot: 'head', ranged: 4, melee: 0, magic: 0,    dur: 60, move: 0.97, value: 2200, rarity: 3, look: 'visor', view: -3 },
+  helm_silver:   { name: '銀紋盔',   slot: 'head', ranged: 3, melee: 0, magic: 0.20, dur: 55, move: 0.99, value: 4000, rarity: 4, look: 'silver' },
+  helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },
@@ -131,6 +141,9 @@ export function repair(item) {
   item.maxDur = Math.round(max);
   item.dur = item.maxDur;
 }
+
+/** 神工盔甲。敵人拿不到神工武器，但衛兵隊長與全裝傭兵有小機率換上其中一件（機率在 difficulty.js、mercenaryLoadout.js） */
+export const MASTER_ARMOR = Object.keys(ARMOR).filter((id) => ARMOR[id].rarity === 5);
 
 /**
  * 敵人的盔甲：每個兵種一張表，[物品 id 或 null, 權重]

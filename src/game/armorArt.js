@@ -4,7 +4,8 @@ import { BODY_SCALE, HEAD_Y, Y, geo, lathe, mat, part, shell, sphere, torus } fr
 
 /**
  * 一般胸甲與頭盔的外觀（Boss 遺物在 bossGear.js、windpassBossModels.js）。
- * 風格跟武器一樣看稀有度：粗製＝補丁與麻繩，制式＝黃銅鉚釘，精工＝深色底配亮銀，名匠＝磨亮的鋼與銀飾。
+ * 風格跟武器一樣看稀有度：粗製＝補丁與麻繩，制式＝黃銅鉚釘，精工＝深色底配亮銀，名匠＝磨亮的鋼與銀飾，
+ * 神工＝烤藍鋼、金飾與寶石。
  *
  * 胸甲格式：build() 回傳網格、glove 手套、waist 腰帶半徑（省略＝不加陣營腰帶）、tabZ 前襬位置。
  * 頭盔格式：(u) => 網格陣列，u.accent 是陣營色。
@@ -31,6 +32,12 @@ const M = {
   robe: () => mat('aRobe', 0x5b6f9e, { r: 0.92, side: D }),
   robeDark: () => mat('aRobeDark', 0x42547f, { r: 0.92, side: D }),
   gem: () => mat('hGem', 0x6fb0ff, { r: 0.2, m: 0.3, e: 0x2050a0 }),
+  blued: () => mat('aBlued', 0x647dac, { r: 0.4, m: 0.32, side: D }),
+  bluedDark: () => mat('aBluedDark', 0x475a80, { r: 0.48, m: 0.3, side: D }),
+  gold: () => mat('aGold', 0xe6b550, { r: 0.32, m: 0.42, side: D }),
+  ruby: () => mat('aRuby', 0xe0454f, { r: 0.22, m: 0.2, e: 0x70101a }),
+  buff: () => mat('aBuff', 0xb8935c, { r: 0.92, side: D }),
+  sash: () => mat('aSash', 0xe4ddc8, { r: 0.95, side: D }),
   black: () => mat('visor', 0x111216, { r: 0.9 }),
 };
 
@@ -102,6 +109,47 @@ function pauldron(s, layers, tilt = 0.4) {
     return g;
   });
 }
+/** 中稜的形狀 0～1：角度 a、高度 y */
+const chestRidge = (a, y, peak) => Math.max(0, 1 - Math.abs(a) / 0.6) * Math.max(0, 1 - Math.abs(y - peak) / 0.3);
+/** 正面往前推出中稜的胸甲：最突出的高度 peak、推出 push 公尺 */
+function ridgedChest(pts, peak, push) {
+  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i));
+    p.setZ(i, p.getZ(i) + push * chestRidge(a, y, peak));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+/** 繞身體放一塊朝外的方塊：角度 a、半徑 r、高度 y */
+const block = (w, h, d, a, r, y) => new THREE.BoxGeometry(w, h, d).rotateY(a).translate(Math.sin(a) * r, y, Math.cos(a) * r);
+/** 一圈城垛 */
+const merlons = (n, r, y, w, h, d, from = 0, to = TAU * (n - 1) / n) => row(n, from, to).map((a) => block(w, h, d, a, r, y));
+/** 一列圓頭鱗片：n 片，每片下緣是半圓，法線一律朝外（flat 越大越朝上） */
+function scaleRow([rTop, yTop, rLow, yLow], n, phase = 0, flat = 0.25) {
+  const STEPS = 4, pos = [], nor = [], uv = [], index = [];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k <= STEPS; k++) {
+      const t = k / STEPS * 2 - 1, a = phase + (i + 0.5 + t * 0.49) / n * TAU, s = Math.sin(a), c = Math.cos(a);
+      const drop = 0.45 + 0.55 * Math.sqrt(1 - t * t); // 中間最長
+      const r = rTop + (rLow - rTop) * drop, y = yTop + (yLow - yTop) * drop;
+      const tilt = a + t * 0.3; // 每片微微隆起
+      pos.push(s * rTop, yTop, c * rTop, s * r, y, c * r);
+      for (let j = 0; j < 2; j++) { nor.push(Math.sin(tilt), flat, Math.cos(tilt)); uv.push(0, 0); }
+      if (k) { const b = pos.length / 3; index.push(b - 4, b - 3, b - 2, b - 3, b - 1, b - 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.normalizeNormals();
+  return g;
+}
+/** 一列列往下蓋的鱗片，odd 選單數或雙數列（兩列錯開半片） */
+const scales = (rows, odd) => rows.filter((_, i) => i % 2 === (odd ? 1 : 0)).map((r) => scaleRow(r, 13, odd ? TAU / 26 : 0));
 const both = (fn) => [-1, 1].flatMap(fn);
 
 // =========================================================
@@ -112,6 +160,7 @@ const STUDDED = [[0.295, 0.36], [0.308, 0.44], [0.313, 0.6], [0.298, 0.76], [0.2
 const MAIL = [[0.338, 0.2], [0.325, 0.28], [0.304, 0.4], [0.308, 0.6], [0.293, 0.77], [0.245, 0.87], [0.19, 0.92]];
 const MAIL_COLLAR = [[0.325, 0.755], [0.285, 0.83], [0.215, 0.92]];
 const CUIRASS = [[0.305, 0.42], [0.318, 0.48], [0.338, 0.62], [0.325, 0.74], [0.275, 0.84], [0.2, 0.91]];
+const CAVALRY = [[0.32, 0.43], [0.336, 0.49], [0.353, 0.62], [0.337, 0.75], [0.285, 0.85], [0.205, 0.91]];
 const GOWN = [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]];
 const MANTLE = [[0.375, 0.64], [0.36, 0.73], [0.305, 0.84], [0.2, 0.93]];
 
@@ -199,18 +248,7 @@ export const ARMOR_BODY_LOOKS = {
   plate: {
     glove: 'gauntlet', waist: 0.335, tabZ: 0.345,
     build: () => [
-      worn(geo('armor:cuirass', () => {
-        // 正面往前推出一道中稜
-        const g = lathe('cuirassShell', CUIRASS, 32).clone();
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i));
-          const push = Math.max(0, 1 - Math.abs(a) / 0.6) * Math.max(0, 1 - Math.abs(y - 0.62) / 0.3);
-          p.setZ(i, p.getZ(i) + push * 0.05);
-        }
-        g.computeVertexNormals();
-        return g;
-      }), M.steel()),
+      worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), M.steel()),
       worn(merged('plateFaulds', () => [
         sector([[0.342, 0.345], [0.338, 0.39], [0.318, 0.44]], 0, TAU, 24),
         sector([[0.372, 0.225], [0.364, 0.27], [0.346, 0.32]], 0, TAU, 24),
@@ -270,6 +308,204 @@ export const ARMOR_BODY_LOOKS = {
       ];
     },
   },
+  // 精工：深色皮背心外面一排排亮鋼片，沒有肩甲
+  vest: {
+    glove: 'leather', waist: 0.33, tabZ: 0.3,
+    build: () => {
+      const plates = (y0, y1, r0, r1, n) => row(n, TAU / n / 2, TAU - TAU / n / 2).map((a) =>
+        sector([[r0 - 0.012, y0], [r0 + 0.012, y0 + 0.006], [r1 + 0.012, y1 - 0.006], [r1 - 0.012, y1]], a, TAU / n * 0.84, 2));
+      return [
+        shell('vest', STUDDED, M.oak()),
+        worn(merged('vestPlates', () => [
+          ...plates(0.465, 0.575, 0.32, 0.324, 10), ...plates(0.59, 0.7, 0.324, 0.312, 10), ...plates(0.715, 0.805, 0.31, 0.283, 10),
+        ]), M.steel()),
+        worn(merged('vestSkirt', () => [
+          sector([[0.345, 0.25], [0.333, 0.34], [0.308, 0.44]], 0, TAU, 20), flatRing(0.208, 0.036, 0.91),
+          // 寬肩帶
+          ...[-1, 1].map((s) => new THREE.TorusGeometry(0.15, 0.03, 6, 12, Math.PI).rotateY(Math.PI / 2).scale(1.7, 0.7, 1.45).translate(s * 0.205, 0.81, 0)),
+        ]), M.oakLight()),
+        worn(rivets('vestRivets', [0.52, 0.645, 0.76].flatMap((y, i) => row(10, TAU / 20, TAU * 19 / 20).map((a) => [a, [0.335, 0.33, 0.308][i], y])), 0.013), M.silver()),
+        worn(merged('vestBuckles', () => [-0.2, 0.2].map((x) => new THREE.BoxGeometry(0.07, 0.06, 0.03).translate(x, 0.845, 0.212))), M.silver()),
+      ];
+    },
+  },
+  // 精工：從領口蓋到大腿的鋼鱗，肩頭也是鱗片
+  scale: {
+    glove: 'mail', waist: 0.335, tabZ: 0.345,
+    build: () => {
+      const rows = [[0.215, 0.92, 0.285, 0.85], [0.265, 0.86, 0.314, 0.78], [0.295, 0.79, 0.33, 0.7], [0.308, 0.71, 0.335, 0.62],
+        [0.31, 0.63, 0.335, 0.54], [0.31, 0.55, 0.338, 0.46], [0.312, 0.47, 0.347, 0.38], [0.322, 0.39, 0.36, 0.3], [0.338, 0.31, 0.375, 0.225]];
+      const shoulder = [[0.01, 0.135, 0.105, 0.1], [0.08, 0.118, 0.158, 0.045], [0.13, 0.072, 0.178, -0.03]];
+      return [
+        shell('scaleBase', MAIL, M.oak()),
+        worn(merged('scales', () => scales(rows, false)), M.steel()),
+        worn(merged('scalesOdd', () => scales(rows, true)), M.steelDark()),
+        worn(merged('scaleCollar', () => [flatRing(0.208, 0.036, 0.925)]), M.oakLight()),
+        ...both((s) => {
+          const g = new THREE.Group();
+          g.position.set(s * 0.33, Y(0.79), 0);
+          g.rotation.z = -s * 0.42;
+          g.add(part(geo('armor:scaleShoulder', () => mergeGeometries([shoulder[0], shoulder[2]].map((r) => scaleRow(r, 9, 0, 0.8)))), M.steel()),
+            part(geo('armor:scaleShoulderOdd', () => scaleRow(shoulder[1], 9, TAU / 18, 0.8)), M.steelDark()),
+            part(sphere(0.036, 8, 6), M.silver(), 0, 0.13, 0));
+          g.scale.z = 1.15;
+          return [g];
+        }),
+      ];
+    },
+  },
+  // 名匠：厚實的黑鋼胸甲穿在鞣皮長衣外，銀邊、白色斜肩帶
+  cuirass: {
+    glove: 'leather', waist: 0.345, tabZ: 0.36,
+    build: () => [
+      shell('buffCoat', [[0.4, 0.13], [0.372, 0.26], [0.33, 0.4], [0.3, 0.5]], M.buff(), 0.34),
+      worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), M.steelDark()),
+      worn(merged('cavalryTrim', () => [
+        flatRing(0.33, 0.016, 0.44, 28), flatRing(0.222, 0.024, 0.905),
+        // 肩帶上的銀鱗片
+        ...[-1, 1].flatMap((s) => row(5, -0.75, 0.75).map((t) =>
+          new THREE.BoxGeometry(0.1, 0.018, 0.062).rotateX(t * 0.9).translate(s * 0.205, 0.915 - Math.abs(t) ** 2 * 0.1, t * 0.2))),
+      ]), M.silver()),
+      worn(rivets('cavalryRivets', [...row(9, 0.7, TAU - 0.7).map((a) => [a, 0.348, 0.51]), [-0.62, 0.325, 0.79], [0.62, 0.325, 0.79]], 0.018), M.silver()),
+      // 斜肩帶：沿著胸前背後繞一圈
+      worn(geo('armor:cavalrySash', () => {
+        const n = 60, pos = [], uv = [], index = [];
+        for (let i = 0; i <= n; i++) {
+          const a = i / n * TAU, h = 0.67 + 0.17 * Math.sin(a);
+          for (const dy of [-0.035, 0.035]) {
+            // 貼著胸甲表面，再往外一點
+            const at = h + dy, j = Math.min(CAVALRY.length - 1, Math.max(1, CAVALRY.findIndex(([, y]) => y >= at)));
+            const [[r0, y0], [r1, y1]] = [CAVALRY[j - 1], CAVALRY[j]];
+            const r = r0 + (r1 - r0) * (at - y0) / (y1 - y0) + 0.03;
+            pos.push(Math.sin(a) * r, at, Math.cos(a) * r + 0.085 * chestRidge(a, at, 0.58));
+            uv.push(0, 0);
+          }
+          if (i) index.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(index);
+        g.computeVertexNormals();
+        return g;
+      }), M.sash()),
+      ...both((s) => pauldron(s, [{ r: 0.14, x: 0.355, y: 0.75, m: M.buff(), rim: M.silver(), rimT: 0.01 }], 0.6)),
+    ],
+  },
+  // 名匠：細密的亮銀鎖甲，藍色前襟與符文寶石
+  silvermail: {
+    glove: 'cloth', waist: 0.325, tabZ: 0.36,
+    build: () => [
+      worn(merged('fineMail', () => mailRows(MAIL, 0.034, false)), M.silver()),
+      worn(merged('fineMailOdd', () => mailRows(MAIL, 0.034, true)), M.steel()),
+      worn(geo('armor:fineMailHem', () => dagged(0.337, 0.21, 0.352, 0.15, 18, 0.04)), M.silver()),
+      // 前後的長襟
+      worn(merged('fineTabard', () => [0, Math.PI].map((a) =>
+        sector([[0.362, 0.16], [0.35, 0.28], [0.325, 0.42], [0.328, 0.6], [0.314, 0.76], [0.272, 0.855]], a, 0.72, 6))), M.robe()),
+      worn(merged('fineTrim', () => [
+        ...[0, Math.PI].flatMap((c) => [-0.36, 0.36].map((d) =>
+          rib([[0.366, 0.16], [0.354, 0.28], [0.329, 0.42], [0.332, 0.6], [0.318, 0.76], [0.276, 0.855]], c + d, 0.009))),
+        ...[0, Math.PI].map((c) => sector([[0.368, 0.155], [0.366, 0.18]], c, 0.74, 6)),
+        flatRing(0.212, 0.026, 0.92),
+        new THREE.TorusGeometry(0.05, 0.011, 6, 16).translate(0, 0.67, 0.335),
+      ]), M.silver()),
+      worn(merged('fineCollar', () => [sector([[0.31, 0.79], [0.27, 0.86], [0.215, 0.92]], 0, TAU, 20)]), M.robeDark()),
+      part(geo('fineGem', () => new THREE.OctahedronGeometry(0.042)), M.gem(), 0, Y(0.67), 0.3),
+      // 羽翼狀的小肩片
+      ...both((s) => [0, 1, 2].map((i) => {
+        const o = part(sphere(0.115 - i * 0.012, 10, 5, 0, TAU, 0, Math.PI / 2), i % 2 ? M.steel() : M.silver(), s * (0.3 + i * 0.045), Y(0.8 - i * 0.03), -0.035 * i, 0, 0, -s * (0.35 + i * 0.22));
+        o.scale.set(1, 0.6, 1.25);
+        return o;
+      })),
+    ],
+  },
+  // 神工：像一座塔樓，領口與肩甲立著金色城垛，胸前是城門形的厚板
+  rampart: {
+    glove: 'blued', waist: 0.36, tabZ: 0.385,
+    build: () => [
+      worn(merged('rampartShell', () => [
+        sector([[0.325, 0.42], [0.345, 0.5], [0.36, 0.64], [0.345, 0.76], [0.29, 0.86], [0.215, 0.92]], 0, TAU, 28),
+        sector([[0.4, 0.14], [0.394, 0.21], [0.372, 0.27]], 0, TAU, 28),
+        sector([[0.363, 0.335], [0.358, 0.39], [0.335, 0.45]], 0, TAU, 28),
+      ]), M.blued()),
+      worn(merged('rampartDark', () => [
+        sector([[0.382, 0.235], [0.376, 0.3], [0.35, 0.36]], 0, TAU, 28),
+        sector([[0.255, 0.88], [0.262, 0.95]], Math.PI, 4.5, 18),
+      ]), M.bluedDark()),
+      worn(merged('rampartGold', () => [
+        flatRing(0.401, 0.013, 0.142, 32), flatRing(0.383, 0.009, 0.236, 32), flatRing(0.364, 0.009, 0.337, 32),
+        flatRing(0.24, 0.026, 0.9),
+        ...merlons(9, 0.262, 0.965, 0.075, 0.055, 0.03, 0.98, TAU - 0.98),
+      ]), M.gold()),
+      // 胸前的門板
+      part(geo('armor:rampartGate', () => {
+        const s = new THREE.Shape();
+        s.moveTo(-0.14, -0.16); s.lineTo(0.14, -0.16); s.lineTo(0.14, 0.05);
+        s.quadraticCurveTo(0.13, 0.15, 0, 0.18); s.quadraticCurveTo(-0.13, 0.15, -0.14, 0.05);
+        return new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 6 });
+      }), M.bluedDark(), 0, Y(0.65), 0.29, -0.06),
+      part(merged('rampartGateBars', () => [
+        ...[-0.08, 0, 0.08].map((x) => new THREE.BoxGeometry(0.018, 0.29, 0.018).translate(x, -0.01, 0)),
+        ...[-0.1, 0.02].map((y) => new THREE.BoxGeometry(0.27, 0.018, 0.02).translate(0, y, 0)),
+      ]), M.gold(), 0, Y(0.65), 0.337, -0.06),
+      part(geo('rampartGem', () => new THREE.OctahedronGeometry(0.045)), M.gem(), 0, Y(0.67), 0.35),
+      ...both((s) => {
+        const layers = pauldron(s, [
+          { r: 0.185, x: 0.45, y: 0.66, m: M.bluedDark(), rim: M.gold(), rimT: 0.01 },
+          { r: 0.235, x: 0.37, y: 0.77, m: M.blued(), rim: M.gold(), rimT: 0.016 },
+        ], 0.32);
+        const top = new THREE.Group();
+        top.position.set(s * 0.44, Y(0.94), 0);
+        top.rotation.z = -s * 0.32;
+        top.add(part(geo('armor:rampartTurret', () => new THREE.CylinderGeometry(0.098, 0.12, 0.06, 12)), M.bluedDark()),
+          part(merged('rampartMerlons', () => merlons(6, 0.082, 0.048, 0.05, 0.045, 0.03)), M.gold()));
+        return [...layers, top];
+      }),
+    ],
+  },
+  // 神工：層層橫稜的甲片讓刀刃滑開，肩上立著擋刀的高翼
+  bladebreak: {
+    glove: 'blued', waist: 0.35, tabZ: 0.375,
+    build: () => {
+      const lames = [[0.395, 0.17, 0.35, 0.28], [0.376, 0.25, 0.336, 0.36], [0.36, 0.33, 0.32, 0.44], [0.362, 0.5, 0.322, 0.6],
+        [0.366, 0.58, 0.32, 0.69], [0.354, 0.67, 0.29, 0.79], [0.324, 0.77, 0.225, 0.9]];
+      const lame = ([r0, y0, r1, y1]) => sector([[r0 - 0.028, y0 + 0.004], [r0, y0], [r0 - 0.004, y0 + 0.018], [r1, y1]], 0, TAU, 28);
+      return [
+        shell('bladebreakBase', CUIRASS, M.bluedDark()),
+        worn(merged('breakLames', () => lames.filter((_, i) => i % 2 === 0).map(lame)), M.blued()),
+        worn(merged('breakLamesOdd', () => lames.filter((_, i) => i % 2).map(lame)), M.bluedDark()),
+        worn(merged('breakGold', () => [
+          ...lames.map(([r, y]) => flatRing(r, 0.0075, y + 0.002, 32)), flatRing(0.23, 0.024, 0.9),
+        ]), M.gold()),
+        // 胸前的金色劍稜與紅寶石
+        part(geo('armor:breakKeel', () => {
+          const s = new THREE.Shape();
+          s.moveTo(0, 0.17); s.lineTo(0.06, 0.09); s.lineTo(0.026, -0.02); s.lineTo(0, -0.2); s.lineTo(-0.026, -0.02); s.lineTo(-0.06, 0.09);
+          return new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.012, bevelSegments: 1 });
+        }), M.gold(), 0, Y(0.68), 0.318, -0.08),
+        part(geo('breakGem', () => new THREE.OctahedronGeometry(0.038)), M.ruby(), 0, Y(0.76), 0.35),
+        ...both((s) => {
+          const layers = pauldron(s, [
+            { r: 0.15, x: 0.445, y: 0.655, m: M.bluedDark(), rim: M.gold(), rimT: 0.009 },
+            { r: 0.18, x: 0.405, y: 0.725, m: M.blued(), rim: M.gold(), rimT: 0.009 },
+            { r: 0.2, x: 0.345, y: 0.795, m: M.bluedDark(), rim: M.gold(), rimT: 0.013 },
+          ], 0.42);
+          // 立在肩上的擋刀翼：前後延伸，往外傾
+          const wing = new THREE.Group();
+          wing.position.set(s * 0.425, Y(0.93), 0);
+          wing.rotation.set(0, s * Math.PI / 2, 0);
+          const make = (k, depth) => {
+            const h = new THREE.Shape();
+            h.moveTo(-0.17 * k, -0.03); h.quadraticCurveTo(-0.17 * k, 0.09 * k, -0.06, 0.12 * k); h.lineTo(0.1, 0.135 * k); h.lineTo(0.2 * k, 0.17 * k);
+            h.quadraticCurveTo(0.19 * k, 0.03, 0.15 * k, -0.03);
+            return new THREE.ExtrudeGeometry(h, { depth, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 5 }).translate(0, 0, -depth / 2);
+          };
+          wing.add(part(geo('armor:breakWingEdge', () => make(1.08, 0.014)), M.gold()), part(geo('armor:breakWing', () => make(0.96, 0.034)), M.blued()));
+          return [...layers, wing];
+        }),
+      ];
+    },
+  },
 };
 
 // =========================================================
@@ -278,6 +514,8 @@ export const ARMOR_BODY_LOOKS = {
 const IRON = [[0.332, -0.02], [0.332, 0.05], [0.31, 0.15], [0.25, 0.25], [0.14, 0.34], [0.04, 0.385], [0, 0.39]];
 const AVENTAIL = [[0.335, -0.24], [0.33, -0.1], [0.328, 0]];
 const GREAT = [[0.33, -0.29], [0.343, -0.1], [0.345, 0.1], [0.328, 0.2], [0.255, 0.285], [0.12, 0.325], [0, 0.33]];
+/** 面甲尖嘴往前推出的距離：角度 a、相對頭中心的高度 y */
+const snout = (a, y) => Math.max(0, 1 - Math.abs(a) / 0.95) ** 1.4 * Math.max(0, 1 - Math.abs(y + 0.09) / 0.2) * 0.15;
 const onHead = (g, m) => part(g, m, 0, HEAD_Y);
 
 export const ARMOR_HEAD_LOOKS = {
@@ -367,4 +605,65 @@ export const ARMOR_HEAD_LOOKS = {
       ...both((s) => [part(small, M.gem(), s * 0.2, HEAD_Y + 0.085, 0.262)]),
     ];
   },
+  // 精工：圓盔加上可掀的尖嘴面甲
+  visor: () => [
+    onHead(lathe('visorDome', [[0.335, -0.2], [0.345, -0.05], [0.342, 0.08], [0.31, 0.19], [0.23, 0.28], [0.11, 0.34], [0, 0.37]], 24), M.steelDark()),
+    onHead(geo('armor:visorSnout', () => {
+      // 面甲：正面往前收成一個尖嘴
+      const g = sector([[0.33, -0.24], [0.352, -0.15], [0.358, -0.04], [0.356, 0.06], [0.345, 0.13]], 0, 2.5, 20);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        p.setZ(i, p.getZ(i) + snout(Math.atan2(p.getX(i), p.getZ(i)), p.getY(i)));
+      }
+      g.computeVertexNormals();
+      return g;
+    }), M.steel()),
+    onHead(merged('visorSlit', () => [
+      ...row(9, -0.6, 0.6).filter((a) => a).map((a) => block(0.058, 0.03, 0.02, a, 0.357, 0.062).translate(0, 0, snout(a, 0.062))),
+      ...[-1, 1].flatMap((s) => [0.3, 0.42].flatMap((a) => [-0.08, -0.13].map((y) =>
+        new THREE.SphereGeometry(0.0125, 6, 5).translate(Math.sin(a * s) * 0.358, y, Math.cos(a) * 0.358 + snout(a, y))))),
+    ]), M.black()),
+    onHead(merged('visorTrim', () => [
+      sector([[0.352, 0.115], [0.35, 0.14]], 0, 2.5, 18), flatRing(0.337, 0.017, -0.2, 28),
+      rib([[0.345, 0.1], [0.313, 0.19], [0.233, 0.28], [0.112, 0.342], [0.002, 0.374]], 0, 0.014),
+      rib([[0.345, 0.0], [0.313, 0.19], [0.233, 0.28], [0.112, 0.342], [0.002, 0.374]], Math.PI, 0.014),
+      ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.048, 0.048, 0.03, 12).rotateZ(Math.PI / 2).translate(s * 0.352, 0.05, 0)),
+    ]), M.silver()),
+  ],
+  // 名匠：露臉的銀盔，額前藍寶石、兩側小翼
+  silver: () => [
+    onHead(lathe('silverDome', [[0.33, 0.03], [0.332, 0.08], [0.305, 0.17], [0.235, 0.26], [0.12, 0.325], [0, 0.345]], 24), M.steel()),
+    onHead(merged('silverCheeks', () => [
+      ...[-1.35, 1.35].map((a) => sector([[0.28, -0.19], [0.318, -0.1], [0.334, 0.04]], a, 0.62, 5)),
+      sector([[0.345, -0.2], [0.328, -0.08], [0.332, 0.04]], Math.PI, 2, 12),
+    ]), M.steel()),
+    onHead(merged('silverTrim', () => [
+      flatRing(0.335, 0.019, 0.045, 28), sector([[0.349, -0.205], [0.345, -0.18]], Math.PI, 2, 12),
+      ...[-0.55, 0, 0.55, Math.PI].map((a) => rib([[0.337, 0.07], [0.31, 0.17], [0.24, 0.26], [0.124, 0.328], [0.002, 0.35]], a, a ? 0.0085 : 0.015)),
+      new THREE.TorusGeometry(0.052, 0.012, 6, 16).translate(0, 0.095, 0.338),
+    ]), M.silver()),
+    part(geo('silverHelmGem', () => new THREE.OctahedronGeometry(0.045)), M.gem(), 0, HEAD_Y + 0.095, 0.34),
+    ...both((s) => [0, 1, 2].map((i) => part(geo(`armor:silverFeather${i}`, () => {
+      const k = 1 - i * 0.2, f = new THREE.Shape();
+      f.moveTo(0.05, -0.02); f.quadraticCurveTo(0.03, 0.1 * k, -0.14 * k, 0.2 * k); f.quadraticCurveTo(-0.1 * k, 0.05, -0.05, -0.03);
+      return new THREE.ExtrudeGeometry(f, { depth: 0.012, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 6 }).rotateY(-Math.PI / 2);
+    }), i % 2 ? M.steel() : M.silver(), s * (0.345 + (2 - i) * 0.014), HEAD_Y + 0.07 - i * 0.03, -0.02 - i * 0.015, -i * 0.3, -s * 0.25, 0))),
+  ],
+  // 神工：塔樓形的覆面盔，頂上一圈金色城垛
+  rampart: (u) => [
+    onHead(lathe('rampartHelm', [[0.345, -0.3], [0.36, -0.1], [0.36, 0.12], [0.35, 0.22], [0.365, 0.235], [0.365, 0.28]], 26), M.blued()),
+    onHead(lathe('rampartRoof', [[0.35, 0.235], [0.24, 0.3], [0.1, 0.34], [0, 0.345]], 22), M.bluedDark()),
+    onHead(merged('rampartSlit', () => [
+      sector([[0.367, 0.035], [0.368, 0.078]], 0, 1.25, 10), sector([[0.36, -0.2], [0.367, 0.04]], 0, 0.1, 2),
+    ]), M.black()),
+    onHead(merged('rampartHelmGold', () => [
+      ...merlons(10, 0.352, 0.3, 0.1, 0.075, 0.036, TAU / 20, TAU * 19 / 20),
+      flatRing(0.362, 0.018, 0.228, 30), flatRing(0.347, 0.022, -0.295, 30),
+      sector([[0.37, 0.09], [0.371, 0.118]], 0, 1.45, 12),
+      ...[-1, 1].flatMap((s) => [rib([[0.352, -0.27], [0.367, -0.1], [0.369, 0.03]], s * 0.13, 0.012),
+        sector([[0.37, 0.0], [0.371, 0.024]], s * 0.43, 0.6, 5)]),
+    ]), M.gold()),
+    part(geo('rampartHelmGem', () => new THREE.OctahedronGeometry(0.04)), M.gem(), 0, HEAD_Y + 0.165, 0.365),
+    ...(!u.mercenaryFeather ? [part(geo('armor:rampartFlag', () => new THREE.ConeGeometry(0.055, 0.2, 8)), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.42, 0)] : []),
+  ],
 };

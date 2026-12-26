@@ -213,6 +213,7 @@ const GLOVES = {
   leather: { m: () => mat('gloveLeather', 0xc09060, { r: 0.8 }), s: 1.0 },
   mail: { m: () => mat('gloveMail', 0x868c94, { r: 0.65, m: 0.3 }), s: 1.04 },
   gauntlet: { m: () => mat('gauntlet', 0xd6dae0, { r: 0.35, m: 0.4 }), s: 1.12 },
+  blued: { m: () => mat('gloveBlued', 0x647dac, { r: 0.4, m: 0.36 }), s: 1.14 },
   cloth: { m: () => mat('gloveCloth', 0xdfe3ee, { r: 0.8 }), s: 1.0 },
 };
 function setGloves(char, type) {

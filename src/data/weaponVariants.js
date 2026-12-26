@@ -27,12 +27,12 @@ export const WEAPON_VARIANTS = {
   // 獵豬矛：短一點的長槍，兩段快速連刺
   boarspear: {
     name: '獵豬矛', base: 'spear', cat: 'weapon', value: 1200, stack: 1, rarity: 2,
-    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.boarspear },
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3, combo: MELEE_ATTACKS.boarspear },
   },
   // 破甲錐：短刀，傷害低、範圍窄，但穿甲高
   stiletto: {
     name: '破甲錐', base: 'dagger', cat: 'weapon', value: 700, stack: 1, rarity: 2,
-    weapon: { kind: 'melee', slot: 'side', noise: 2, backstab: 3, pen: 4, backstabPierce: true, combo: MELEE_ATTACKS.stiletto },
+    weapon: { kind: 'melee', slot: 'side', noise: 2, backstab: 3, pen: 5, backstabPierce: true, combo: MELEE_ATTACKS.stiletto },
   },
   // 剝皮刀：短刀，每段流血，但完全不穿甲
   skinner: {
@@ -149,12 +149,12 @@ export const WEAPON_VARIANTS = {
   // 刺劍：快、搆得遠、可刀返；判定很窄、擊退弱
   rapier: {
     name: '刺劍', base: 'longsword', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
-    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 3, bladeParry: true, combo: MELEE_ATTACKS.rapier },
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, bladeParry: true, combo: MELEE_ATTACKS.rapier },
   },
   // 戰鎚：破甲與硬直強；距離短、不能刀返
   warhammer: {
     name: '戰鎚', base: 'longsword', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
-    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 5, combo: MELEE_ATTACKS.warhammer },
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 6, combo: MELEE_ATTACKS.warhammer },
   },
   // 轉管手槍：短武器連開五發；很散、裝填久
   pepperbox: {

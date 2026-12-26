@@ -123,7 +123,7 @@ export function makeRunePlate(id, glow = PLATE_GLOW.rune) {
   return g;
 }
 
-// ---------- 彈藥：每一類一個造型（鉛丸火藥、箭矢、弩矢） ----------
+// ---------- 彈藥：每一類一個造型（鉛丸火藥、箭矢、弩矢），同類的彈藥換彈頭與紙包顏色 ----------
 const std = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function diagonal(g) {
@@ -134,12 +134,18 @@ function diagonal(g) {
 }
 
 /** 箭或弩矢：沿 +y，頭在上 */
-function shaftModel({ len, r, head, headLen, headR, headSegs, vanes, vaneLen, vaneW, wood, feather }) {
+function shaftModel({ len, r, head, headLen, headR, headSegs, broad = false, collar = null, vanes, vaneLen, vaneW, wood, feather }) {
   const g = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), std(wood, 0.8));
   g.add(shaft);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(headR, headLen, headSegs), std(head, 0.35, 0.8));
   tip.position.y = len / 2 + headLen / 2;
+  if (broad) tip.scale.z = 0.3; // 寬刃：壓扁的箭頭
+  if (collar) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.9, r * 1.9, 0.05, 10), std(collar, 0.35, 0.5));
+    band.position.y = len / 2 - 0.03;
+    g.add(band);
+  }
   g.add(tip);
   const fm = new THREE.MeshStandardMaterial({ color: feather, roughness: 0.9, side: THREE.DoubleSide });
   for (let i = 0; i < vanes; i++) {
@@ -157,10 +163,10 @@ function shaftModel({ len, r, head, headLen, headR, headSegs, vanes, vaneLen, va
 
 const AMMO_MODELS = {
   // 鉛丸火藥：三顆鉛丸，後面躺一支短胖的紙包火藥（兩端用繩子紮起）
-  ball: () => {
+  ball: ({ wrap = 0xc8b48a, metal = 0x6f747b, size = 0.085, tip = 0, spots = [[-0.12, -0.08, 0.06], [0.1, -0.1, 0.08], [-0.01, -0.2, 0.12]] }) => {
     const g = new THREE.Group();
-    const paper = std(0xc8b48a, 0.95);
-    const lead = std(0x6f747b, 0.3, 0.85);
+    const paper = std(wrap, 0.95);
+    const lead = std(metal, 0.3, 0.6);
     const cart = new THREE.Group();
     cart.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 16), paper));
     for (const s of [-1, 1]) {
@@ -175,19 +181,39 @@ const AMMO_MODELS = {
     cart.rotation.z = Math.PI / 2 - 0.35;
     cart.position.set(0.02, 0.1, -0.12);
     g.add(cart);
-    for (const [x, y, z] of [[-0.12, -0.08, 0.06], [0.1, -0.1, 0.08], [-0.01, -0.2, 0.12]]) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), lead);
+    for (const [x, y, z] of spots) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(size, 18, 14), lead);
       b.position.set(x, y, z);
       g.add(b);
+      if (!tip) continue; // 穿甲彈：前端露出尖錐鋼芯
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(size * 0.72, size * 1.9, 14), std(tip, 0.3, 0.55));
+      cone.position.set(x, y + size * 1.25, z);
+      g.add(cone);
     }
     return g;
   },
-  arrow: () => diagonal(shaftModel({ len: 1.1, r: 0.016, head: 0xa0a6ad, headLen: 0.12, headR: 0.04, headSegs: 4, vanes: 3, vaneLen: 0.2, vaneW: 0.06, wood: 0xa57a4a, feather: 0xd8d2c4 })),
-  bolt: () => diagonal(shaftModel({ len: 0.62, r: 0.026, head: 0x8c9299, headLen: 0.12, headR: 0.05, headSegs: 4, vanes: 2, vaneLen: 0.16, vaneW: 0.07, wood: 0x6f4d2e, feather: 0x5e4a34 })),
+  arrow: (look) => diagonal(shaftModel({ len: 1.1, r: 0.016, head: 0xa0a6ad, headLen: 0.12, headR: 0.04, headSegs: 4, vanes: 3, vaneLen: 0.2, vaneW: 0.06, wood: 0xa57a4a, feather: 0xd8d2c4, ...look })),
+  bolt: (look) => diagonal(shaftModel({ len: 0.62, r: 0.026, head: 0x8c9299, headLen: 0.12, headR: 0.05, headSegs: 4, vanes: 2, vaneLen: 0.16, vaneW: 0.07, wood: 0x6f4d2e, feather: 0x5e4a34, ...look })),
 };
 
-export function makeAmmoModel(group) {
-  return (AMMO_MODELS[group] || AMMO_MODELS.ball)();
+const PAIR = [[-0.13, -0.16, 0.08], [0.11, -0.18, 0.1]];
+/** 同類彈藥的差異，沒列的用該類的基本造型。紙包與羽毛的顏色跟著穿甲：1 灰、4 紫、5 橘、6 紅 */
+const AMMO_LOOKS = {
+  ball_ap: { wrap: 0x8a72b8, metal: 0x565d66, size: 0.075, tip: 0x9aa3ae, spots: PAIR },
+  ball_steel: { wrap: 0xc98236, metal: 0x8b95a3, size: 0.075, tip: 0xe6ecf4, spots: PAIR },
+  ball_breach: { wrap: 0x9c3a30, metal: 0x3a3f48, size: 0.09, tip: 0xe6b550, spots: [[0, -0.17, 0.1]] },
+  ball_heavy: { wrap: 0x9a9ea5, metal: 0x5c6067, size: 0.14, spots: [[0, -0.14, 0.1]] },
+  ball_shot: { wrap: 0x8f9298, size: 0.045, spots: [[-0.16, -0.08, 0.08], [-0.06, -0.07, 0.12], [0.06, -0.09, 0.12], [0.16, -0.08, 0.08], [-0.11, -0.17, 0.12], [0, -0.18, 0.14], [0.11, -0.17, 0.12], [-0.05, -0.26, 0.12], [0.06, -0.26, 0.12]] },
+  arrow_broad: { headR: 0.1, headLen: 0.2, broad: true, feather: 0x9a9ea5 },
+  arrow_bodkin: { headR: 0.032, headLen: 0.24, head: 0x6e757f, feather: 0x8a72b8 },
+  arrow_steel: { headR: 0.036, headLen: 0.28, head: 0xe6ecf4, collar: 0x8b95a3, feather: 0xc98236 },
+  bolt_ap: { headR: 0.042, headLen: 0.24, head: 0xc3cad4, feather: 0xc98236 },
+  bolt_broad: { headR: 0.11, headLen: 0.18, broad: true, feather: 0x9a9ea5 },
+  bolt_breach: { headR: 0.055, headLen: 0.26, head: 0x3a3f48, collar: 0xe6b550, feather: 0x9c3a30 },
+};
+
+export function makeAmmoModel(id, group) {
+  return (AMMO_MODELS[group] || AMMO_MODELS.ball)(AMMO_LOOKS[id] ?? {});
 }
 
 // ---------- 背包：小行囊（皮革）、旅行背包（帆布＋皮蓋）、遠征背包（木框大背包＋鋪蓋捲） ----------

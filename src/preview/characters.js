@@ -27,8 +27,9 @@ import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, p
 const $ = (id) => document.getElementById(id);
 
 // ---------- 選項 ----------
-const BODIES = [null, 'armor_leather', 'armor_studded', 'armor_chain', 'armor_plate', 'armor_robe'];
-const HEADS = [null, 'helm_leather', 'helm_iron', 'helm_great', 'helm_circlet'];
+const BODIES = [null, 'armor_leather', 'armor_studded', 'armor_chain', 'armor_plate', 'armor_robe',
+  'armor_vest', 'armor_scale', 'armor_cuirass', 'armor_silvermail', 'armor_rampart', 'armor_bladebreak'];
+const HEADS = [null, 'helm_leather', 'helm_iron', 'helm_great', 'helm_circlet', 'helm_visor', 'helm_silver', 'helm_rampart'];
 const SETS = [
   { name: '無盔甲', ids: [null, null] },
   { name: '皮甲＋皮帽', ids: ['armor_leather', 'helm_leather'] },
@@ -36,6 +37,12 @@ const SETS = [
   { name: '鎖子甲＋鐵盔', ids: ['armor_chain', 'helm_iron'] },
   { name: '板甲＋巨盔', ids: ['armor_plate', 'helm_great'] },
   { name: '法袍＋頭環', ids: ['armor_robe', 'helm_circlet'] },
+  { name: '鋼片背心＋護面盔', ids: ['armor_vest', 'helm_visor'] },
+  { name: '鱗甲＋鐵盔', ids: ['armor_scale', 'helm_iron'] },
+  { name: '胸甲騎兵甲＋護面盔', ids: ['armor_cuirass', 'helm_visor'] },
+  { name: '銀環鎖甲＋銀紋盔', ids: ['armor_silvermail', 'helm_silver'] },
+  { name: '城壁重甲＋城壁重盔', ids: ['armor_rampart', 'helm_rampart'] },
+  { name: '斷刃重甲＋巨盔', ids: ['armor_bladebreak', 'helm_great'] },
 ];
 // 盔甲組合旁邊的 Boss 裝備（weaponId 沒填 = 用目前選的武器）
 const BOSS_GEAR_SETS = [
