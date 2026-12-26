@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { CHASE, HOLD, OUTNUMBERED, SEARCH, SPACING } from '../data/enemyAI.js';
+import { CHASE, GUNNER, HOLD, OUTNUMBERED, SEARCH, SPACING } from '../data/enemyAI.js';
 import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
 import { doIdle } from './enemyGroup.js';
+import { holdPost } from './coverGunner.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
 
@@ -111,7 +112,7 @@ function stepBack(e, dt, from, rate) {
 }
 
 const idle = {
-  enter(e) { e.origin.copy(e.pos); e.leashed = false; e.idleT = rand(1, 3); },
+  enter(e) { e.post = null; e.origin.copy(e.pos); e.leashed = false; e.idleT = rand(1, 3); },
   update: doIdle,
   exit(e) { e.field?.stop(); e.regrouping = false; e.activity = null; e.origin.copy(e.pos); },
 };
@@ -179,6 +180,7 @@ const combat = {
       if (e.blocked && !close) { e.unreachableUntil = e.raid.elapsed + CHASE.retryDelay; e.coverAt = 0; }
       return;
     }
+    if (e.posts && !close && holdPost(e, dt, p.pos)) return;
     e.holding = (e.outnumbered || e.leashed) && !close;
     // 退守：先進掩體，之後看得到才開火
     if (e.outnumbered && !close && e.aimT == null && (e.path.length || e.raid.elapsed >= e.coverAt)) {
@@ -256,6 +258,8 @@ const track = {
   update(e, dt) {
     const f = e.foe;
     const lose = () => { f.lost = true; e.thinkSoon(); };
+    // 據點槍手：視線斷了先守在掩體，不急著追
+    if (e.posts && !f.blind && e.raid.elapsed - f.infoAt < GUNNER.memory && holdPost(e, dt, f.pos)) return;
     if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
       if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();

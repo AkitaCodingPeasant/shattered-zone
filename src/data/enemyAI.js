@@ -149,6 +149,12 @@ export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
 
 export const SHOTGUN = { near: 2, far: 0.6 };
 
+/**
+ * 據點槍手（coverGunner.js）：back、side 躲與探頭離掩體中心幾公尺；hide 縮回去多久；shots 打幾發換掩體；
+ * range 偏好的距離；leave 對手離掩體多近就放棄；apart 兩人的掩體至少隔多遠；track 瞄準時轉向的快慢；aim 瞄準時間倍率；patience 探頭等多久沒射線就換；retry 多久重算一次；memory 看不到人後還守多久
+ */
+export const GUNNER = { back: 1.8, side: 1.9, hide: [0.4, 1], shots: [2, 4], range: 18, leave: 6, apart: 5, track: 5, aim: 0.75, patience: 1.2, retry: 0.4, memory: 6 };
+
 export const GROUP = {
   spread: 6, looseSpread: 10, slack: 2, settle: 0.6, pace: 0.55,
   roam: 25, lootReach: 12, crateGap: 3,

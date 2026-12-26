@@ -116,21 +116,21 @@ export const CUTSCENES = [
   {
     // 渡船離岸，回望燒紅的城
     id: 'opening_end', on: { type: 'extract', map: 'opening', exit: '河邊渡口' },
-    props: { boat: { kind: 'boat', at: [130, 88, -0.35], face: -100 } },
-    beams: { red: { at: [112, 11], radius: 4, height: 45, color: 0xff2838 } },
-    actors: { ferryman: { look: { faction: 'wanderer', tunic: 0x4c4a40, accent: 0x7a6648, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, at: [130, 88], face: -100 } },
+    props: { boat: { kind: 'boat', at: [200, 88, -0.35], face: -100 } },
+    beams: { red: { at: [180, 42], radius: 3.4, height: 70, color: 0xff2838 } },
+    actors: { ferryman: { look: { faction: 'wanderer', tunic: 0x4c4a40, accent: 0x7a6648, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, at: [200, 88], face: -100 } },
     steps: [
       { fade: { to: 1, time: 0.35 }, wait: 0.4 },
       // 貼著水面，船從鏡頭前划過
-      { act: { ferryman: { ride: ['boat', 1.2, 0.1, 0.2], face: -100 }, player: { ride: ['boat', -0.7, 0.1, -0.1], face: -100 } }, move: { boat: { to: [104, 92], speed: 1.6 } }, sound: 'water',
-        fade: { to: 0, time: 0.7 }, camera: [{ at: [127, 88.6, 0.9], zoom: 0.24, yaw: -52, pitch: 4, lift: 0, fov: 38 }, { at: [124.5, 89, 0.9], zoom: 0.2, yaw: -30, pitch: 5, lift: 0, fov: 38, time: 2.4, ease: 'linear' }], wait: 1.1 },
+      { act: { ferryman: { ride: ['boat', 1.2, 0.1, 0.2], face: -100 }, player: { ride: ['boat', -0.7, 0.1, -0.1], face: -100 } }, move: { boat: { to: [174, 92], speed: 1.6 } }, sound: 'water',
+        fade: { to: 0, time: 0.7 }, camera: [{ at: [197, 88.6, 0.9], zoom: 0.24, yaw: -52, pitch: 4, lift: 0, fov: 38 }, { at: [194.5, 89, 0.9], zoom: 0.2, yaw: -30, pitch: 5, lift: 0, fov: 38, time: 2.4, ease: 'linear' }], wait: 1.1 },
       { line: { name: '船夫', text: '「整條河都看得到那道紅光。」', time: 1.8, over: true }, wait: 1 },
       { camera: { at: 'ferryman', follow: true, zoom: 0.11, yaw: -70, pitch: 6, lift: 1.1, fov: 30, sway: 0.8 }, wait: 1 },
       // 船夫看他，玩家不說話
       { line: { name: '船夫', text: '「……就你一個？」', time: 1.4, over: true }, camera: [{ at: 'player', follow: true, zoom: 0.085, yaw: -75, pitch: 4, lift: 1.1, fov: 34, sway: 0.8 }, { at: 'player', follow: true, zoom: 0.065, yaw: -80, pitch: 4, lift: 1.1, fov: 34, time: 2, ease: 'linear', sway: 0.8 }], wait: 1.7 },
       { act: { player: { face: 176 } }, light: { color: 0xff8a78, power: 0.9, time: 0.5 }, sound: 'rumble', wait: 0.6 },
       // 越過肩膀仰望紅光，再切到正上方，小船漂在紅色的河上
-      { beam: { red: { to: 0.22 } }, camera: [{ at: 'player', follow: true, zoom: 0.13, yaw: 6, pitch: 2, lift: 1.7, fov: 50 }, { at: 'player', follow: true, zoom: 0.17, yaw: 4, pitch: -5, lift: 2.6, fov: 58, time: 2.2, ease: 'linear' }],
+      { beam: { red: { to: 0.22 } }, camera: [{ at: 'player', follow: true, zoom: 0.13, yaw: 2, pitch: -4, lift: 1.9, fov: 54 }, { at: 'player', follow: true, zoom: 0.15, yaw: -2, pitch: -15, lift: 2.8, fov: 62, time: 2, ease: 'linear' }],
         line: { name: '船夫', text: '「冒險者公會的燈還亮著。去那裡吧，他們會記得你的名字。」', time: 4, over: true }, wait: 2.2 },
       { camera: [{ at: 'boat', follow: true, zoom: 0.4, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 14 }, { at: 'boat', follow: true, zoom: 0.85, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 0, time: 3.4, ease: 'linear' }], sound: 'water', wait: 2.1 },
       { fade: { to: 1, time: 0.9 }, wait: 1.1 },

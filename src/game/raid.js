@@ -412,10 +412,12 @@ export class Raid {
   /** 劇情地圖：固定站位的敵人與一開始就在場上的屍體（data/scriptedMaps.js） */
   placeScripted({ squads = [], bodies = [] }) {
     for (const { faction, style, wake, members: list } of squads) {
-      const members = list.map(({ type, at, face, weapon }) => {
+      const members = list.map(({ type, at, face, weapon, armor, posts }) => {
         const profile = enemyProfile(type, this.difficulty);
         const e = new Grunt(this, type, this.world.cellCenter(...at), faction, weapon ? { ...profile, weapon } : profile);
         e.yaw = (face * Math.PI) / 180;
+        if (armor) e.setLootArmor(armor.map((id) => id && makeItem(id)));
+        if (posts) e.posts = posts.map(([x, y]) => new THREE.Vector3(x * CELL, e.pos.y, y * CELL));
         this.enemies.push(e);
         this.scene.add(e.mesh);
         return e;

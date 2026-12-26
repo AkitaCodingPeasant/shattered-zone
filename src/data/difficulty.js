@@ -19,6 +19,8 @@ export const DEFAULT_DIFFICULTY = {
 const LEVELS = {
   // 新手圖（柳渡村）：強盜為主、武器普通、反應慢
   1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2 },
+  // 新手關（城外夜路）：武器同柳渡村，反應和一般地圖一樣快；裝備與站位寫在 scriptedMaps.js
+  opening: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0 },
   // 海崖港城：一般敵人照預設，傭兵較常全裝
   2: { masterArmor: 0.05, mercenaries: { light: 15, regular: 50, full: 35 } },
   // 斷風山驛：照預設，隊長偶爾穿神工盔甲

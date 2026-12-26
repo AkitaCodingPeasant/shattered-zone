@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHASE, HOLD, OUTNUMBERED, SHOTGUN, SPACING } from '../data/enemyAI.js';
+import { CHASE, GUNNER, HOLD, OUTNUMBERED, SHOTGUN, SPACING } from '../data/enemyAI.js';
 import { rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
@@ -44,6 +44,8 @@ export class Grunt extends Enemy {
     this.allies = [];             // 現在聯絡得到的同伴
     this.task = null;             // 參與中的搜索任務
     this.lastHit = null;
+    this.posts = null;            // 據點槍手可用的掩體中心（coverGunner.js）
+    this.post = null;             // 正在用的那一處
     this.spot = null;
     this.spots = null;
     this.searchFoe = null;
@@ -52,6 +54,7 @@ export class Grunt extends Enemy {
   }
 
   get mergesModel() { return true; }
+  get aimDuration() { return super.aimDuration * (this.posts ? GUNNER.aim : 1); }
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }

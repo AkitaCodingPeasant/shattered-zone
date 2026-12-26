@@ -82,7 +82,8 @@
 | 來彈警戒、同伴遭擊殺及找掩體 | `src/data/enemyField.js` 的 `NEAR_SHOT_RANGE`，`Raid.warnNearbyOfShot()` 與 `onEnemyKilled()`，`Enemy.reactToShot()`、`Enemy.update()` 和 `World.findCoverPath()` |
 | 搜刮、療傷與撿裝 | `src/game/enemyField.js` 管理戰局中的活動，聽覺與視野倍率在 `src/data/enemyField.js` |
 | 傭兵小隊的裝備、隊伍行為和撤離 | `src/data/mercenaryLoadout.js`、`src/game/mercenaries.js` 和 `Raid.withdrawMercenary()` |
-| 劇情地圖的固定站位 | `src/data/scriptedMaps.js` 寫隊伍、朝向與甦醒範圍 `wake`，`Raid.placeScripted()` 擺放。玩家走進範圍前，隊伍留在原地，也不理會聲音 |
+| 劇情地圖的固定站位 | `src/data/scriptedMaps.js` 寫隊伍、朝向、盔甲與甦醒範圍 `wake`，`Raid.placeScripted()` 擺放。玩家走進範圍前，隊伍留在原地，也不理會聲音 |
+| 據點槍手：躲掩體裝填、探頭射擊、換位夾擊 | `src/game/coverGunner.js`，數值在 `src/data/enemyAI.js` 的 `GUNNER`。目前只有 `scriptedMaps.js` 寫了 `posts` 的敵人會用 |
 | 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理 |
 
 普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`warden.js`、`windpassBosses.js`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。

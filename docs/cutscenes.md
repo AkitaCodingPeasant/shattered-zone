@@ -35,6 +35,6 @@
 
 結束後都不寫存檔：
 
-- `/?test=opening`：新手關，從開場演出開始。加上 `&x=&y=` 指定位置就不播開場；`&x=100&y=77&scene=opening_end` 直接看結尾。
+- `/?test=opening`：新手關，從開場演出開始。加上 `&x=&y=` 指定位置就不播開場；`&x=204&y=74&scene=opening_end` 直接看結尾。
 - `/?test=ferry&x=29&y=105&scene=test_blockade`：進場就播開場手法的樣本。加上 `&scene=<id>` 可以直接播任何不需要 Boss 或 NPC 本人的演出。
 - `/?test=ferry&x=36&y=98`：完成試玩用的特殊行動「測試・信使」，走到最後會播 Boss 登場；開始「測試・封鎖」會播開場樣本。
