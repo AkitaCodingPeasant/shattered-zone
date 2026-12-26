@@ -101,6 +101,11 @@ export const ITEMS = {
     name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'leon', fixedEngrave: 'scout',
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
+  // Boss 遺物：歐德的弩。放短武器欄的三發弩，短武器裡最強的一級，持續火力仍比不上主武器的弩
+  collector_xbow: {
+    name: '歐德的弩', base: 'handxbow', cat: 'weapon', value: 12000, stack: 1, rarity: 6, boss: 'collector',
+    weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 48, speed: 80, spread: 0.018, range: 36, mag: 3, rpm: 170, reload: 2.4, bloom: 0.006, recoilV: 0.45, noise: 7, aimView: 38, aimPush: 6 },
+  },
   // ---------- 主武器：近戰 ----------
   longsword: {
     name: '長劍', cat: 'weapon', value: 1600, stack: 1, rarity: 2,
@@ -184,6 +189,7 @@ export const ITEMS = {
   q_ledger:  { name: '徵稅名冊', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '柳渡村的戶口與稅額。有些名字旁邊畫了紅圈。' },
   q_waybill: { name: '押運單', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '渡口關卡開出的單子，貨物欄只寫了件數與重量。' },
   q_tag:     { name: '掉包的貨箱標籤', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '兩張標籤疊在一起，上面那張蓋著梅瑞克商會的假印。' },
+  q_seal:    { name: '稅務所的印', cat: 'quest', quest: true, value: 0, stack: 1, desc: '蓋下去是一個紅圈。印泥還沒乾。' },
   q_token:   { name: '沒有署名的銀片', cat: 'quest', quest: true, value: 0, stack: 1, desc: '符文工匠都會在背面刻上名號，這一片被磨平了。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
@@ -213,7 +219,7 @@ export const ITEMS = {
 const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
-  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
+  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
   hunter_musket: [4, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
@@ -389,7 +395,7 @@ export function makeItem(id, qty = 1) {
  * 沒列的 Boss：50% 一件、50% 全部（兩件）。
  */
 export const BOSS_NAMES = {
-  warden: '狂怒費里', baron: '男爵巴斯蒂安',
+  warden: '狂怒費里', baron: '男爵巴斯蒂安', collector: '徵收官歐德',
   josh: '賞金獵人賈許', ironFist: '鐵拳克西桑特', hunter: '狙擊手杭特', leon: '焚風里昂', ronin: '浪人利西昂',
 };
 export const BOSS_DROPS = {
@@ -397,6 +403,7 @@ export const BOSS_DROPS = {
   ironFist: ['ironfist_plate', 'rune_charge'],
   hunter: ['hunter_musket', 'hunter_coat'],
   leon: ['leon_crossbow', 'leon_cloak', 'leon_mask'],
+  collector: ['collector_xbow'], // 只有一件，必掉
 };
 export const BOSS_DROP_COUNTS = {
   leon: [[1, 0.5], [2, 0.25], [3, 0.25]],

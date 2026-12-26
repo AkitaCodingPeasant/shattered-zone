@@ -20,7 +20,8 @@ import { QUEST, objOpen } from './quests.js';
  *               reach     走到 { x, y, r（格）, label }
  *               interact  按住 E { x, y, r（格）, label, verb 動作文字, time 秒 }
  *               kill      玩家擊殺 { count, target（格式同任務的 kill 目標）}；剩下的敵人不夠時立刻失敗
- *               boss      讓 Boss 出現並擊敗 { boss Boss id, cell: [x, y] }；不管被誰打倒都算
+ *               boss      讓 Boss 出現並擊敗 { boss Boss id, cell: [x, y], escort 手下 [{ type 兵種, cell, difficulty 強度等級 }] }；不管被誰打倒都算。
+ *                         填了 { x, y, r（格）, label } 就在小地圖標出戰場，他和手下追丟人後也回到這裡
  *               survive   撐過 { time 秒 }
  *               extract   從指定撤離點離開，只能放最後 { exit }：{ name, x, y } 開一個特殊撤離點，或 { name } 指定地圖上原有的
  *             有 extract 的行動，進行中會關閉其他撤離點
@@ -28,6 +29,21 @@ import { QUEST, objOpen } from './quests.js';
 export const CONFIRM_TIME = 1; // 看完說明後，按住 E 幾秒才開始
 
 export const OPERATIONS = [
+  // ---------- 柳渡村：把自己寫進名冊，引徵收官歐德來收人 ----------
+  {
+    id: 'ferry_collector', name: '紅圈裡的名字', map: 'ferry', quest: 'margot_collector',
+    items: [{ item: 'q_seal', spots: [[136, 75], [142, 82], [152, 73], [114, 115], [159, 119]] }],
+    needs: [{ item: 'q_seal', use: true }],
+    trigger: { x: 176, y: 77, label: '村長家的徵稅名冊', text: '翻開徵稅名冊', mark: 'show' },
+    brief: '在名冊寫下自己的名字，蓋上紅圈，再到禮拜堂敲鐘。徵收官歐德會帶兩名手下從渡口關卡過來收人，擊敗他。<br>敲鐘前還有時間準備。',
+    stages: [
+      { type: 'interact', x: 172, y: 120, r: 2, label: '禮拜堂的鐘', verb: '敲響', time: 1.5 },
+      {
+        type: 'boss', boss: 'collector', cell: [207, 101], x: 157, y: 100, r: 14, label: '村莊廣場',
+        escort: [{ type: 'swordsman', cell: [209, 99], difficulty: 1 }, { type: 'crossbowman', cell: [209, 103], difficulty: 1 }],
+      },
+    ],
+  },
   // ---------- 試玩用：檢查觸發、階段與結局（/?test=ferry）----------
   {
     id: 'test_messenger', name: '測試・信使', map: 'ferry', testOnly: true,

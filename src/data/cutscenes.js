@@ -47,7 +47,7 @@
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
  *   sound     'rumble' 崩塌低鳴、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
- *             'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳。可以寫成陣列
+ *             'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳。可以寫成陣列
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
  *   wait      秒數，或 'move' 等所有人走到定位。有 line 時兩者都要滿足
  */
@@ -145,6 +145,27 @@ export const CUTSCENES = [
         line: { name: '船夫', text: '「冒險者公會的燈還亮著。去那裡吧，他們會記得你的名字。」', time: 4, over: true }, wait: 2.2 },
       { camera: [{ at: 'boat', follow: true, zoom: 0.4, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 14 }, { at: 'boat', follow: true, zoom: 0.85, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 0, time: 3.4, ease: 'linear' }], sound: 'water', wait: 2.1 },
       { fade: { to: 1, time: 0.9 }, wait: 1.1 },
+    ],
+  },
+  // ---------- 柳渡村：特殊行動「紅圈裡的名字」----------
+  {
+    id: 'collector_sign', name: '紅圈裡的名字・寫進名冊', on: { type: 'operation', op: 'ferry_collector', at: 'start' }, sim: { player: [176, 77] },
+    steps: [
+      { act: { player: { at: [176, 76], face: 180 } }, camera: [{ at: 'player', zoom: 0.095, yaw: 135, pitch: 34, lift: 1, fov: 46 }, { at: 'player', zoom: 0.085, yaw: 160, pitch: 26, lift: 1.05, fov: 42, time: 2.4 }],
+        line: { name: '', text: '（名冊最後一行，寫下自己的名字。）', time: 2 } },
+      { sound: 'slam', shake: 0.15, camera: { at: 'player', zoom: 0.07, yaw: 178, pitch: 12, lift: 1.1, fov: 40 }, line: { name: '', text: '（蓋上一個紅圈。）', time: 1.6 } },
+    ],
+  },
+  {
+    // 鐘聲傳到關卡，歐德帶手下走出來
+    id: 'collector_arrive', name: '徵收官歐德登場', on: { type: 'boss', boss: 'collector' }, sim: { map: 'ferry', player: [172, 120], boss: [207, 101] },
+    steps: [
+      { sound: 'bell', shake: 0.1, camera: [{ at: [172.5, 119], zoom: 0.13, yaw: -42, pitch: 4, lift: 1.4, fov: 38 }, { at: [172.5, 119], zoom: 0.17, yaw: -34, pitch: 8, lift: 1.35, fov: 38, time: 2 }], wait: 1.9 },
+      { act: { boss: { at: [213, 101], face: -90 } }, move: { boss: { to: [207, 101], speed: 1.9 } },
+        camera: [{ at: 'boss', follow: true, zoom: 0.24, yaw: -62, pitch: 6, lift: 1, fov: 34, sway: 0.6 }, { at: 'boss', follow: true, zoom: 0.19, yaw: -80, pitch: 7, lift: 1.1, fov: 34, time: 3, sway: 0.6 }],
+        line: { name: '徵收官歐德', text: '「名冊多了一行。……還是自己寫的。」', time: 2.8 } },
+      { move: { boss: null }, sound: 'sting', shake: 0.3, camera: [{ at: 'boss', zoom: 0.16, yaw: -98, pitch: 3, lift: 1.15, fov: 34 }, { at: 'boss', zoom: 0.13, yaw: -96, pitch: 3, lift: 1.25, fov: 32, time: 1.8 }],
+        line: { name: '徵收官歐德', text: '「那就照規矩，去收。」', time: 1.9 } },
     ],
   },
   // ---------- 試玩用（/?test=ferry，或加上 &scene=<id> 進場就播）----------

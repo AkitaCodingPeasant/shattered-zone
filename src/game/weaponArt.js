@@ -750,5 +750,14 @@ WEAPON_BUILDERS.leon_crossbow = () => {
   return [g];
 };
 
+// 歐德的弩：黑鐵弩身、三發的上方弩匣、暗紅封蠟
+WEAPON_BUILDERS.collector_xbow = () => [
+  sideProfile(HAND_XBOW, 0.112, 0.016, M.blackStock), crossbowLimbs(0.37, 0.38, 0.15, 0.2, M.blackSteel, { cap: M.brass, lash: M.leather, inlay: M.steel }),
+  box(0.125, 0.045, 0.2, M.blackSteel, 0, 0.082, 0.17), box(0.088, 0.13, 0.17, M.darkWood, 0, 0.165, 0.18),
+  box(0.1, 0.026, 0.182, M.brass, 0, 0.115, 0.18), box(0.1, 0.026, 0.182, M.brass, 0, 0.226, 0.18), boltOn(0.26, 0.43, 0.108),
+  ...both((s) => ball(0.026, M.redCloth, s * 0.05, 0.17, 0.18)), ...[0, 1, 2].map((i) => at(box(0.136, 0.026, 0.148, M.leather), 0, -0.05 - i * 0.04, -0.008 - i * 0.034, 0.7)),
+  guard(-0.06, 0.03, M.brass, 0.11),
+];
+
 /** 一把武器的模型（沒有合併）；沒有這把就是空的 */
 export const buildWeapon = (id) => group(WEAPON_BUILDERS[id]?.() ?? []);

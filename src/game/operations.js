@@ -37,7 +37,7 @@ const STAGES = {
   },
   boss: {
     text: (d) => `擊敗${BOSS_NAMES[d.boss]}`,
-    enter: (raid, c) => { [c.unit] = raid.releaseBoss({ id: c.d.boss, cell: c.d.cell }); },
+    enter: (raid, c) => { [c.unit] = raid.releaseBoss({ id: c.d.boss, cell: c.d.cell, escort: c.d.escort, home: c.pos }); },
     check: (raid, c) => c.unit.dead,
   },
   survive: {

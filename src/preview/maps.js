@@ -36,7 +36,7 @@ const PROP_NAMES = {
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
   bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
   stake: '刑柱', blanks: '空白武器架', furnace: '大熔爐', mold: '鑄模台', engraver: '腥紅刻印台',
-  pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯',
+  pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯', bell: '鐘架',
 };
 // 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
 const CRATE_LOOK = {

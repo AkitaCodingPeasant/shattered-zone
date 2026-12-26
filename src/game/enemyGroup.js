@@ -16,6 +16,7 @@ export const groupStyle = (members) => (members.some((e) => e.typeId === 'captai
  *  crates  在箱子之間移動，一人翻、其餘把風
  *  loose   各自散開，各翻各的
  *  sentry  站在原地看著同一個方向（劇情地圖指定）
+ *  escort  跟著 leader（Boss）走，他開打就一起上（用 escortGroup 建立）
  */
 export class EnemyGroup {
   constructor(raid, center, members, style) {
@@ -36,7 +37,7 @@ export class EnemyGroup {
   }
 
   get alive() { return this.members.filter((e) => e.alive); }
-  get spread() { return this.style === 'loose' ? GROUP.looseSpread : GROUP.spread; }
+  get spread() { return this.style === 'escort' ? GROUP.escortSpread : this.style === 'loose' ? GROUP.looseSpread : GROUP.spread; }
   /** 正在翻東西、或翻完還沒歸隊的人；同時只能有一個（loose 除外） */
   get looter() { return this.members.find((e) => e.alive && (e.field?.target || e.regrouping)); }
 
@@ -56,6 +57,7 @@ export class EnemyGroup {
 
   /** 全隊都離玩家很遠、沒事才一起暫停，免得隊伍被扯散 */
   get dormant() {
+    if (this.leader?.alive) return false; // Boss 從遠處走過來時，手下要一起走
     if (this.wake) {
       const p = this.raid.player.pos, { x, z, r } = this.wake;
       if (Math.hypot(p.x - x, p.z - z) > r && this.members.every((e) => e.hp === e.maxHp)) return true;
@@ -118,6 +120,15 @@ export class EnemyGroup {
   }
 }
 
+/** 讓 members 當 leader 的手下：集合點就是他的位置 */
+export function escortGroup(raid, leader, members) {
+  const group = new EnemyGroup(raid, leader.pos, members, 'escort');
+  group.leader = leader;
+  group.rally = leader.pos;
+  for (const e of members) e.home = group.rally;
+  return group;
+}
+
 // ---------- 待機活動：回傳 true = 正在做這件事 ----------
 function heal(e, dt) { return !!e.field?.updateHeal(dt); }
 
@@ -137,7 +148,7 @@ function regroup(e, dt) {
   if (d > group.spread + GROUP.slack) e.regrouping = true;
   if (!e.regrouping) return false;
   if (d < group.spread * GROUP.settle) { e.regrouping = false; e.stopMoving(); return false; }
-  if (e.chase(dt, group.rally, e.t.speed * GROUP.pace) && e.blocked) group.split(e);
+  if (e.chase(dt, group.rally, e.t.speed * (group.style === 'escort' ? 1 : GROUP.pace)) && e.blocked) group.split(e);
   return true;
 }
 
@@ -172,6 +183,14 @@ function stroll(e, dt, rest, look) {
 }
 
 function standPost(e, dt) { stroll(e, dt, GROUP.postRest, watchSector); return true; }
+/** Boss 開打了，手下過去支援 */
+function support(e) {
+  const { leader } = e.group;
+  if (!leader.alive || leader.state !== 'combat' || !leader.target) return false;
+  e.notice('ally', leader.lastKnown);
+  return true;
+}
+
 function sentry(e, dt) { sway(e, dt); return true; }
 function loiter(e, dt) { stroll(e, dt, GROUP.loiterRest, sway); return true; }
 
@@ -179,6 +198,7 @@ function loiter(e, dt) { stroll(e, dt, GROUP.loiterRest, sway); return true; }
 const ACTIVITIES = {
   post: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['把風', lookout], ['駐守', standPost]],
   sentry: [['治療', heal], ['歸隊', regroup], ['站哨', sentry]],
+  escort: [['支援', support], ['治療', heal], ['歸隊', regroup], ['閒晃', loiter]],
   route: [['治療', heal], ['歸隊', regroup], ['閒晃', loiter]],
   crates: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['把風', lookout], ['閒晃', loiter]],
   loose: [['治療', heal], ['翻找', loot], ['歸隊', regroup], ['閒晃', loiter]],

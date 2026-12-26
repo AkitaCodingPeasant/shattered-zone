@@ -511,12 +511,24 @@ function tentGeometry() {
   ]);
 }
 
+/** 鐘架：木架吊著一口黃銅鐘，鐘身是下寬上窄的喇叭口 */
+function bellGeometry() {
+  const profile = [[0.42, 0], [0.36, 0.08], [0.27, 0.26], [0.23, 0.48], [0.13, 0.6], [0, 0.62]].map(([r, h]) => new THREE.Vector2(r, h));
+  return merge([
+    ...[-0.8, 0.8].flatMap((x) => [box('beam', [0.16, 1.9, 0.16], [x, 0.95, 0]), box('beam', [0.2, 0.12, 0.86], [x, 0.06, 0])]),
+    box('beam', [1.95, 0.17, 0.2], [0, 1.92, 0]),
+    box('beam', [0.1, 0.16, 0.1], [0, 1.78, 0]),
+    mapTo(new THREE.LatheGeometry(profile, 14).translate(0, 1.1, 0), 'gold'),
+    box('gold', [0.09, 0.2, 0.09], [0, 1.07, 0]),
+  ]);
+}
+
 const MODELS = {
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
-  pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry,
+  pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry, bell: bellGeometry,
 };
 
 /** 只在演出裡出現的東西，不能擺在地圖上 */

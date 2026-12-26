@@ -17,6 +17,7 @@ import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../g
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
+import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } from '../game/collectorMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
 import { IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, ironFistMotionAt, ironFistStunMotionAt } from '../game/ironFistMotion.js';
@@ -434,6 +435,14 @@ function baronMotionFor([selected, clip]) {
   if (ui.action === 'attack') return !selected || selected === 'baron' ? baronPreviewAt(time, selected ? clip : null) : null;
   return ui.action === 'roll' || ui.action === 'reload' ? baronPreviewAt(time, ui.action) : null;
 }
+// 歐德的攻擊鈕同樣可播單招或全部，裝填鈕播裝填。
+function collectorMotionFor([selected, clip], st, gait) {
+  const time = ui.fixedTime ?? actionTime;
+  if (ui.action === 'attack' && (!selected || selected === 'collector')) return collectorPreviewAt(time, selected ? clip : null);
+  if (ui.action === 'reload') return collectorPreviewAt(time, 'reload');
+  return collectorStance({ moving: st.moving, running: st.running, alert: ui.action === 'calm' ? 0 : 1 }, gait);
+}
+
 const BARON_POSES = new Set(['idle', 'walk', 'calm', 'run', 'aim', 'attack', 'reload', 'roll']);
 
 const canPreviewParry = (a) => !a.old && (a.boss === 'ronin' || (!a.boss && a.weapon?.def.bladeParry));
@@ -617,6 +626,9 @@ function syncMeleeControls() {
   if (ui.action === 'attack' && showsBaron()) {
     individual.push(...Object.entries(BARON_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.baron.name}・${name}`, `baron:${id}`)));
   }
+  if (ui.action === 'attack' && showsIronFist()) {
+    individual.push(...Object.entries(COLLECTOR_CLIPS).map(([id, { name }]) => new Option(`${BOSSES.collector.name}・${name}`, `collector:${id}`)));
+  }
   $('melee-actions').hidden = !individual.length;
   $('fall-options').hidden = ui.action !== 'fall';
   select.replaceChildren(new Option('完整播放', ''), ...individual);
@@ -766,6 +778,10 @@ function frame(now) {
         st.motion = baronMotionFor([selectedWeapon, selectedStep]);
         poseBaron(a.mesh, st);
         if (ui.bossLineup === 'baron') followTravel(a, st.motion?.travel ?? [0, 0], yaw);
+      }
+      if (a.boss === 'collector' && BARON_POSES.has(ui.action)) {
+        const motion = collectorMotionFor([selectedWeapon, selectedStep], st, u.gait);
+        poseCollector(a.mesh, motion, { time: t, stepping: !!st.moving });
       }
       if (a.boss === 'ironFist' && !st.search) poseIronFists(a.mesh, st);
       updateChibiProps(a.mesh, st);

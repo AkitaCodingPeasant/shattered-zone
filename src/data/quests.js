@@ -194,6 +194,18 @@ export const QUESTS = [
     rewards: { money: 2500, items: [['bolt', 40]], trust: TRUST_REWARD.quest },
   },
   {
+    id: 'margot_collector', trader: 'margot', requires: 'otto_circle', title: '紅圈裡的名字',
+    story: [
+      '名冊上每個紅圈都有人來收。收人的叫歐德，自稱徵收官，瑪歌查遍公會名錄，沒有這個人。',
+      '他只在名冊添了新名字、禮拜堂敲過鐘之後才離開關卡。村裡某處還留著一枚稅印，瑪歌要你用自己的名字把他引出來。',
+    ],
+    accept: ['「印在酒館、雜貨鋪或禮拜堂。名冊在村長家。寫你自己的名字，不要寫別人的。」',
+      '「他的盾釘滿了稅單，正面打不穿。讓他先出手，再繞過去。」'],
+    complete: ['「歐德。至少這個名字是真的。」', '「你的名字我從名冊上撕掉了。其他人的，我一個一個查。」'],
+    objectives: [{ type: 'operation', op: 'ferry_collector' }],
+    rewards: { money: 4000, items: [['medkit', 2]], trust: TRUST_REWARD.major },
+  },
+  {
     id: 'merrick_demo', trader: 'merrick', requires: 'margot_consignee', title: '現場示範',
     story: ['港城的買家還在觀望，嫌火器又吵又慢，不如一把好弩。', '梅瑞克說，與其跟他們講道理，不如讓他們親耳聽見。但示範的人要是死了，生意也就跟著死了。'],
     accept: ['「六聲，六個，然後走著離開港城。」', '「一定要走著離開！客人會盯著看。」'],

@@ -78,6 +78,7 @@
   - 杭特的大衣：抗射 3、抗刃 1、抗魔 10%，換彈時間 ×0.75。
 - **焚風里昂**：焚風的弩、焚風的披風、焚風的面具，一次決定掉幾件：50% 一件、25% 兩件、25% 三件全掉。掉了面具時屍體戴面具，原本的鐵盔收進口袋。另外必掉一把里昂的鑰匙，不佔遺物件數。
   - 焚風的披風（抗射 2、抗刃 2、抗魔 20%）、焚風的面具（頭盔欄，抗射 2、抗魔 50%）都有**殘影 0.5 秒**：敵人離開你的視線後，紅色輪廓繼續顯示 0.5 秒，兩件一起穿是 1 秒。
+- **徵收官歐德**：歐德的弩，必掉。三發弩匣的短武器，單發 48 傷害，在短武器裡偏強，火力不如主武器。
 - **焚風小隊面具**（稀有度 3，商人不賣）：焚風小隊的隊員死亡時 25% 掉落；同一場戰局前三名都沒掉，第四名必掉。頭盔欄，抗射 2、抗魔 50%。
 
 ## 衣甲造型工具
@@ -103,4 +104,4 @@
 
 在角色預覽的 Boss 合覽選擇「奔跑」時，`poseTrioRun()` 讓雷恩雙手持劍在身側交替擺動，羅蘭則單手向後拖劍，劍尖沿地面移動。
 
-在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。要彈開或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。不靠盔甲物品的減傷用 `guard`，發射特殊飛行物用 `fireProjectile()` 的 `kind`、`fizzle` 等選項（例：`warden.js`，數值在 `src/data/warden.js`）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，把代號加進 `src/data/bossSites.js` 的 `PLACEABLE_BOSSES`，再用地圖編輯器放 Boss 點（至少一個，可設為只在模擬出現），並更新 `bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。
+在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。要彈開、擋下（回傳 `'block'`，例：`collector.js` 的大盾）或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。不靠盔甲物品的減傷用 `guard`，發射特殊飛行物用 `fireProjectile()` 的 `kind`、`fizzle` 等選項（例：`warden.js`，數值在 `src/data/warden.js`）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，把代號加進 `src/data/bossSites.js` 的 `PLACEABLE_BOSSES`，再用地圖編輯器放 Boss 點（至少一個，可設為只在模擬出現），並更新 `bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。

@@ -156,7 +156,7 @@ export const SHOTGUN = { near: 2, far: 0.6 };
 export const GUNNER = { back: 1.8, side: 1.9, hide: [0.4, 1], shots: [2, 4], range: 18, leave: 6, apart: 5, track: 5, aim: 0.75, patience: 1.2, retry: 0.4, memory: 6 };
 
 export const GROUP = {
-  spread: 6, looseSpread: 10, slack: 2, settle: 0.6, pace: 0.55,
+  spread: 6, looseSpread: 10, escortSpread: 4, slack: 2, settle: 0.6, pace: 0.55,
   roam: 25, lootReach: 12, crateGap: 3,
   stops: 4, minLeg: 8, detour: 2,
   rest: { route: [6, 12], crates: [10, 18] },

@@ -25,7 +25,7 @@ import { ENEMY_TYPES, enemyProfile } from './enemy.js';
 import { Grunt } from './grunt.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
-import { EnemyGroup, groupStyle } from './enemyGroup.js';
+import { EnemyGroup, escortGroup, groupStyle } from './enemyGroup.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { makeTrioModel } from './elementTrio.js';
@@ -33,6 +33,7 @@ import { IronFist } from './ironFist.js';
 import { Ronin } from './ronin.js';
 import { Warden } from './warden.js';
 import { Baron } from './baron.js';
+import { Collector } from './collector.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon, FlameSquadMember } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
@@ -99,7 +100,7 @@ const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map(
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
-const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron };
+const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector };
 
 // 箭矢、弩矢與費里的能量砲（共用幾何與材質）
 const PROJ = {
@@ -334,17 +335,18 @@ export class Raid {
       }
       const [boss] = this.spawnBoss(id, site, !!bossTest);
       if (bossTest) {
+        const guards = [];
         for (const spawn of site.enemies) {
           if (!(spawn.faction === boss.faction ? bossTest.allied : bossTest.hostile)) continue;
-          const enemy = new Grunt(this, spawn.type, this.world.cellCenter(...spawn.cell), spawn.faction);
+          const enemy = this.spawnEscort(spawn, spawn.faction);
+          if (site.escort && spawn.faction === boss.faction) guards.push(enemy);
           if (spawn.faction === site.allyFaction) {
             enemy.playerAlly = true;
             enemy.clip.outline(false);
             this.simulationAllies.push(enemy);
           }
-          this.enemies.push(enemy);
-          scene.add(enemy.mesh);
         }
+        if (guards.length) escortGroup(this, boss, guards);
       }
     }
     const pickEnemyType = () => pickWeighted(this.difficulty.types);
@@ -439,6 +441,14 @@ export class Raid {
       unit.syncMesh(0, 0, 0);
     }
     return units;
+  }
+
+  /** 跟著 Boss 出現的一般敵人。difficulty 是強度等級，省略時用預設強度 */
+  spawnEscort({ type, cell, difficulty }, faction) {
+    const enemy = new Grunt(this, type, this.world.cellCenter(...cell), faction, enemyProfile(type, difficultyOf(difficulty)));
+    this.enemies.push(enemy);
+    this.scene.add(enemy.mesh);
+    return enemy;
   }
 
   /** 劇情地圖：固定站位的敵人與一開始就在場上的屍體（data/scriptedMaps.js） */
@@ -1211,6 +1221,12 @@ export class Raid {
       this.traceBullet({ ...shot, targets: (shot.targets ?? this.targetsFor(shooter, null)).filter((t) => t !== hit) }, info);
       return;
     }
+    if (guard === 'block') {
+      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+      this.effects.impact(end, ARMOR_COLOR);
+      this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
+      return;
+    }
     if (guard) {
       this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
       const stray = this.strayDirection(end, dx, dz);
@@ -1306,6 +1322,13 @@ export class Raid {
       }
       const guard = hit?.interceptRanged?.(p.shooter, p.from);
       if (guard === 'evade') { p.evadedBy = hit; continue; }
+      if (guard === 'block') {
+        this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
+        this.effects.impact(new THREE.Vector3(p.x + p.dx * best, p.y + p.slope * best, p.z + p.dz * best), ARMOR_COLOR);
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
       if (guard) {
         this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
         const x = p.x + p.dx * best, y = p.y + p.slope * best, z = p.z + p.dz * best;
@@ -2073,14 +2096,26 @@ export class Raid {
     if (door.boss) this.releaseBoss(door.boss);
   }
 
-  /** 開門或特殊行動叫出的 Boss：出現後立刻察覺玩家。回傳 [Boss, ...隨從] */
-  releaseBoss({ id, cell }) {
+  /**
+   * 開門或特殊行動叫出的 Boss：出現後立刻察覺玩家。回傳 [Boss, ...隨從]。
+   * escort：一起出現的一般敵人（格式見 spawnEscort），home：追丟玩家後回到哪裡，不填 = 出現的地方
+   */
+  releaseBoss({ id, cell, escort = [], home = null }) {
     const units = this.spawnBoss(id, { boss: cell }, true);
+    if (home) for (const unit of units) unit.home = home.clone();
+    const guards = escort.map((spawn) => this.spawnEscort(spawn, units[0].faction));
+    for (const unit of guards) {
+      unit.yaw = units[0].yaw;
+      unit.syncMesh(0, 0, 0);
+    }
+    if (guards.length) escortGroup(this, units[0], guards);
     this.actors.push(...units);
     for (const unit of units) {
       this.packEnemyLoot(unit);
       unit.reactToShot(this.player.pos);
     }
+    this.actors.push(...guards);
+    for (const unit of guards) this.packEnemyLoot(unit);
     this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
     this.cutscenes.emit('boss', { boss: id }, { boss: units[0] });
     return units;

@@ -31,6 +31,11 @@ export const ENEMY_SPAWNS = [
   [228,101,"guard"], [242,92], [240,110], [246,100],
 ];
 
+// Boss 點：欄位說明見 src/data/bossSites.js
+export const BOSS_SPAWNS = [
+  {"boss":"collector","name":"村莊廣場","x":157,"y":100,"simulationOnly":true,"escort":true,"player":[127,100],"enemies":[{"faction":"witch","type":"swordsman","cell":[159,96],"difficulty":1},{"faction":"witch","type":"crossbowman","cell":[160,103],"difficulty":1}]},
+];
+
 // [種類, x, y, 轉向（×90°）]
 export const PROPS = [
   ["tree",105,18,0], ["tree",81,20,0], ["tree",108,23,0], ["tree",176,21,0], ["tree",16,26,0], ["tree",137,27,0],
@@ -62,7 +67,7 @@ export const PROPS = [
   ["stove",107,73,0], ["rack",110,73,0], ["stack",118,73,0], ["barrels",117,82,0], ["bunk",167,73,0], ["shelf",171,73,0],
   ["table",175,75,0], ["table",170,82,0], ["shelf",178,84,0], ["shelf",105,113,0], ["shelf",113,120,0], ["shelf",116,120,0],
   ["stack",105,121,0], ["table",114,115,0], ["bunk",137,115,0], ["stove",146,115,0], ["table",140,122,0], ["banner",165,125,0],
-  ["table",159,119,0], ["table",159,122,0], ["table",169,119,0], ["table",169,122,0], ["monument",169,125,0], ["stack",84,62,0],
+  ["table",159,119,0], ["table",159,122,0], ["table",169,119,0], ["table",169,122,0], ["monument",169,125,0], ["bell",172,119,0], ["stack",84,62,0],
   ["stack",98,62,0], ["stack",98,69,0], ["wagon",87,69,0], ["bunk",51,125,0], ["stove",62,125,0], ["table",52,130,0],
   ["wagon",70,103,0], ["stack",58,92,0], ["bunk",67,35,0], ["table",72,36,0], ["logs",80,46,0], ["stump",63,46,0],
   ["logs",81,40,0], ["bunk",157,28,0], ["table",150,29,0], ["log",142,45,0], ["stump",162,40,0], ["logs",201,34,0],

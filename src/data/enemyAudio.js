@@ -7,6 +7,7 @@ export const ENEMY_AUDIO = {
   parry: { range: 34, volume: 0.24 },
   swing: { range: 20, volume: 0.35, noise: { from: 2600, to: 500, dur: 0.14, type: 'bandpass' } },
   melee: { range: 20, volume: 0.35 },
+  block: { range: 26, volume: 0.3, tone: [310, 0.09, 'triangle'] },
   slam: { range: 25, volume: 1 },
   impact: { range: 24, volume: 0.28, tone: [94, 0.18, 'triangle'] },
   rush: { range: 24, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },

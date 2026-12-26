@@ -39,6 +39,9 @@ const SOUNDS = {
   sting: () => { playTone(98, 0.9, 0.22, 'sawtooth'); playNoise({ vol: 0.5, from: 500, to: 80, dur: 0.5, type: 'lowpass' }); },
   cart: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.16 + (k % 3) * 0.05, from: 260 - (k % 2) * 70, to: 90, dur: 0.16, q: 2 }), k * 330 + (k % 3) * 40); },
   hoof: () => { for (let k = 0; k < 5; k++) setTimeout(() => playNoise({ vol: 0.14, from: 900, to: 200, dur: 0.06, q: 2 }), k * 260); },
+  bell: () => {
+    for (const d of [0, 1100]) for (const [f, dur, vol] of [[196, 2.6, 0.2], [392, 1.9, 0.12], [470, 1.5, 0.09], [588, 1.1, 0.06]]) setTimeout(() => playTone(f, dur, vol, 'sine'), d);
+  },
   slam: () => { playNoise({ vol: 1, from: 300, to: 60, dur: 0.35, type: 'lowpass' }); playTone(60, 0.5, 0.35, 'sine'); },
   riser: () => { playNoise({ vol: 0.35, from: 90, to: 1600, dur: 1.4, type: 'bandpass', q: 1.5 }); for (let k = 0; k < 6; k++) setTimeout(() => playTone(70 + k * 9, 0.5, 0.06 + k * 0.02, 'sawtooth'), k * 220); },
   ring: () => { playTone(3100, 3.2, 0.05, 'sine'); playTone(3135, 2.6, 0.03, 'sine'); },
@@ -145,6 +148,7 @@ class Actor {
     mesh.position.copy(pos);
     poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
+    mesh.userData.ownPose?.({ time, moving: !!goal, running: !!goal?.run }); // 有專屬姿勢的 Boss
   }
 
   dispose() {

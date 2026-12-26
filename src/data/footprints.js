@@ -26,6 +26,7 @@ export const FOOTPRINTS = {
   table: ['ooo'],
   rack: ['oo'],
   shelf: ['##'],
+  bell: ['oo'],
   barrels: ['oo'],
   stove: ['##', '##'],
   // 黑礁監獄島：行刑場與腥紅工坊

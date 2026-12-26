@@ -512,6 +512,7 @@ export const BOSS_WEAPON_LOOKS = {
     hold: { cycle: 'winch' },
     pose: (part, st, angle) => { part.rotation.x = angle; },
   },
+  collector_xbow: { base: 'handxbow' },
   baron_halberd: {
     base: 'musket', build: baronHalberdGun,
     hold: { muzzle: [0, 0.062, 1.47] },

@@ -66,6 +66,7 @@ export function bindBossSimulator(onStart, onBack) {
       toggle.closest('label').classList.toggle('hidden', !available);
       toggle.disabled = !available;
     }
+    allied.checked = !!setup.escort; // 平時就帶手下的 Boss 預設勾選
     hostile.nextSibling.textContent = setup.allyFaction
       ? ` ${FACTIONS[setup.allyFaction].name}隊友（與 Boss 敵對，和你共享視野）` : ' 與 Boss 敵對的附近雜兵';
   };

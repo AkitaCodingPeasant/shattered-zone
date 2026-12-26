@@ -5,6 +5,7 @@ import { outfitWindpassBoss } from './windpassBossModels.js';
 import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import { outfitBaron } from './baronModel.js';
+import { outfitCollector } from './collectorModel.js';
 import {
   brightSilver, cylinder, darkSilver, fuse, ironArmor, joshArmor, joshRepeater, material, mesh, navySteel, plate, rune, runeBlue, silver, slab, y,
 } from './bossGear.js';
@@ -17,6 +18,7 @@ export const BOSSES = {
   ronin: { name: BOSS_NAMES.ronin, weaponLook: 'ronin_katana', color: '#d6d9e3' },
   warden: { name: BOSS_NAMES.warden, weaponId: 'rune_gun', weaponLook: 'rune_gun', color: '#91e4fe' },
   baron: { name: BOSS_NAMES.baron, weaponId: 'musket', weaponLook: 'baron_halberd', color: '#f08a80' },
+  collector: { name: BOSS_NAMES.collector, weaponId: 'handxbow', weaponLook: 'collector_xbow', color: '#d8b46a' },
 };
 
 const WINDPASS_APPEARANCES = {
@@ -151,6 +153,13 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     const char = makeChibi({ plain: true, tunic: 0x363741, skin: 0, hair: 4, hairStyle: 'slickback' });
     setChibiWeapon(char, weaponId);
     outfitBaron(char);
+    char.userData.ownRun = true;
+    return char;
+  }
+  if (id === 'collector') {
+    const char = makeChibi({ plain: true, tunic: 0x3a3f46, accent: 0x7c2630, skin: 0, hair: 4 });
+    setChibiWeapon(char, weaponId ?? null);
+    outfitCollector(char);
     char.userData.ownRun = true;
     return char;
   }
