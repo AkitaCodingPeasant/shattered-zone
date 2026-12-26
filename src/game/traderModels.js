@@ -157,7 +157,7 @@ function margot() {
     held: { r: { writ: [writ, [0, 0.05, 0.02], [0.45, 0, -0.25]] } } };
 }
 
-// ---------- 梅瑞克：蒸氣龐克紳士火藥商，燕尾服、單片目鏡、懷錶、手杖、背上的黃銅壓力桶 ----------
+// ---------- 梅瑞克：蒸氣龐克紳士火藥商，燕尾服、單片目鏡、懷錶、手杖 ----------
 /** 齒輪：正面朝 +z */
 function gear(r, teeth, mat, depth = 0.014) {
   const points = Array.from({ length: teeth * 4 }, (_, i) => {
@@ -165,12 +165,6 @@ function gear(r, teeth, mat, depth = 0.014) {
     return [Math.sin(a) * k, Math.cos(a) * k];
   });
   return plate(points, depth, 0.003, mat, 0, 0, 0);
-}
-/** 壓力表：正面朝 +z */
-function gauge(r, face, needle) {
-  const disc = (radius, depth, mat, z) => mesh(new THREE.CylinderGeometry(radius, radius, depth, 20).rotateX(Math.PI / 2), mat, 0, 0, z);
-  return group(disc(r, 0.03, brass, 0), disc(r * 0.8, 0.032, face, 0.002), placed(slab(r * 0.13, r * 0.75, 0.004, 0.001, needle, 0, 0, 0), [r * 0.16, r * 0.14, 0.021], [0, 0, -0.85]),
-    ...[-1.2, -0.6, 0, 0.6, 1.2].map((a) => placed(slab(r * 0.08, r * 0.18, 0.003, 0.0005, ink, 0, 0, 0), [Math.sin(a) * r * 0.62, Math.cos(a) * r * 0.62, 0.019], [0, 0, -a])));
 }
 function merrick() {
   const coatCloth = cloth(0x5a3426), lapel = cloth(0x3a211b), vestCloth = cloth(0xb98a3c), teal = cloth(0x2c6b74), pants = cloth(0x4b4643), copper = material(0xb86a3c, 0.42, 0.45);
@@ -205,20 +199,6 @@ function merrick() {
     const at = onBody(a, 0.352, 0.4);
     body.add(cylinder(0.02, 0.085, parchment, at.x, at.y, at.z, 10), cylinder(0.022, 0.022, red, at.x, at.y + 0.02, at.z, 10));
   }
-  // 背上的壓力桶：黃銅筒身、銅箍、壓力表、閥門與接到肩上的管線
-  const tank = group(cylinder(0.142, 0.3, brass, 0, 0, 0, 22));
-  for (const h of [-0.15, 0.15]) { const cap = mesh(new THREE.SphereGeometry(0.142, 22, 8), copper, 0, h, 0); cap.scale.y = 0.5; tank.add(cap); }
-  for (const h of [-0.145, 0, 0.145]) tank.add(cylinder(0.151, 0.024, copper, 0, h, 0, 22));
-  for (const h of [-0.145, 0.145]) for (let i = 0; i < 10; i++) tank.add(stud(0.009, gold, Math.sin(i / 10 * TAU) * 0.152, h, Math.cos(i / 10 * TAU) * 0.152));
-  tank.add(placed(gauge(0.06, parchment, red), [0, 0.072, -0.148], [0, Math.PI, 0]),
-    placed(plate([[0, -0.045], [0.032, -0.026], [0.034, 0.004], [0.016, 0.022], [0.009, 0.05], [-0.011, 0.022], [-0.023, 0.03], [-0.034, -0.008], [-0.026, -0.034]], 0.01, 0.003, red, 0, 0, 0), [0, -0.074, -0.148], [0, Math.PI, 0]),
-    cylinder(0.024, 0.07, brass, 0, 0.245, 0, 12), placed(mesh(new THREE.TorusGeometry(0.044, 0.009, 6, 20).rotateX(Math.PI / 2), red, 0, 0, 0), [0, 0.285, 0]), slab(0.084, 0.01, 0.01, 0.002, red, 0, 0.285, 0), slab(0.01, 0.01, 0.084, 0.002, red, 0, 0.285, 0));
-  // 兩側的小鋼瓶
-  for (const s of sides) tank.add(cylinder(0.048, 0.22, copper, s * 0.185, -0.03, 0.015, 14), stud(0.048, copper, s * 0.185, 0.08, 0.015), cylinder(0.053, 0.018, brass, s * 0.185, 0.02, 0.015, 14), cylinder(0.053, 0.018, brass, s * 0.185, -0.09, 0.015, 14),
-    cord([[s * 0.185, 0.12, 0.015], [s * 0.18, 0.2, 0.0], [s * 0.1, 0.215, 0], [s * 0.02, 0.235, 0]], 0.013, brass));
-  body.add(placed(tank, [0, y(0.66), -0.465]));
-  for (const s of sides) body.add(cord([[s * 0.17, y(0.5), -0.36], [s * 0.21, y(0.82), -0.25], [s * 0.2, y(0.905), -0.05], [s * 0.225, y(0.83), 0.2], [s * 0.262, y(0.7), 0.24], [s * 0.3, y(0.56), 0.18]], 0.017, leather, 28));
-
   // 上翹八字鬍、小山羊鬍；左眼戴黃銅單片目鏡
   const head = group(tapered([[0, -0.2, 0.235], [0, -0.255, 0.25], [0, -0.32, 0.262]], 0.044, gildedHair), stud(0.03, material(0xe5b48e, 0.75), 0, -0.045, 0.306));
   for (const s of sides) head.add(tapered([[s * 0.002, -0.092, 0.307], [s * 0.06, -0.108, 0.305], [s * 0.13, -0.1, 0.284], [s * 0.178, -0.055, 0.272], [s * 0.172, -0.02, 0.285]], 0.027, gildedHair),
