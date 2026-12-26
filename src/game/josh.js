@@ -151,7 +151,7 @@ export class Josh extends Enemy {
     for (const { dx, dz, end } of options) {
       if (!w.clearPath(this.pos, end, this.radius)) continue;
       if (!this.skill.start(dx, dz)) return false;
-      this.weapon.cancel();
+      this.weapon.burstLeft = 0; // 只中斷連射；換彈不取消，翻滾途中繼續裝填
       this.aimT = null;
       this.path = [];
       this.route = null;
