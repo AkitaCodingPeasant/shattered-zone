@@ -7,7 +7,8 @@
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
  * difficulty：敵人強度等級（data/difficulty.js），省略時用預設強度
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
- * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營
+ * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營；
+ *   改填 factions（格式同上一項）就在範圍內用另一組比例。範圍重疊時用排在前面的
  * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
  *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
  * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
@@ -20,7 +21,9 @@
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
-  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 60, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [318, 118, 128, 69] }],
+  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
+    // 渡口關卡；下村石橋西側的收稅隊（會和劫掠民打起來）；溪西岸劫掠民較多
+    garrisons: [{ faction: 'witch', area: [318, 118, 128, 69] }, { faction: 'witch', area: [176, 144, 20, 18] }, { factions: { raider: 75, wanderer: 25 }, area: [0, 0, 206, 300] }],
     crateFinds: [{ id: 'key_fisher', chance: 0.03, areas: [[28, 224, 54, 40], [112, 218, 24, 14], [120, 110, 66, 70]] }] }, // 濕地、漁屋、柳渡下村
   { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },

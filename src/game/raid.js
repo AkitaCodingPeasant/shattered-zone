@@ -321,7 +321,8 @@ export class Raid {
     const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
     for (const [x, y, fixed] of anchors) {
       if (this.enemies.length >= ENEMY_COUNT) break;
-      const faction = garrisonAt(x, y)?.faction ?? pickWeighted(factionWeights);
+      const zone = garrisonAt(x, y);
+      const faction = zone?.faction ?? pickWeighted(zone?.factions ? Object.entries(zone.factions) : factionWeights);
       const center = this.world.cellCenter(x, y);
       const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
       const members = [];
