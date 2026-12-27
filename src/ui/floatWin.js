@@ -1,5 +1,6 @@
 import { ItemViewer } from './itemViewer.js';
 import { modelOf } from '../game/itemModel.js';
+import { FIXED_ENGRAVE } from './modPanel.js';
 
 /**
  * 浮動視窗（物品詳情）：最多同時開 max 個，可以拖標題列移動，最後互動的在最上層；
@@ -14,12 +15,12 @@ let seq = 0;
 export class FloatWins {
   /**
    * layer：放視窗的容器（全螢幕、本身不吃滑鼠）
-   * onUserClose：玩家從標題列關掉視窗後呼叫，讓呼叫端重畫
+   * onChange：玩家從標題列關掉視窗、點內建刻印後呼叫，讓呼叫端重畫
    */
-  constructor(layer, { max = 3, onUserClose = null } = {}) {
+  constructor(layer, { max = 3, onChange = null } = {}) {
     this.layer = layer;
     this.max = max;
-    this.onUserClose = onUserClose;
+    this.onChange = onChange;
     this.wins = [];
     this.clock = 0;
     this.lastPointer = null; // 最後一次按下滑鼠的位置：新視窗開在這附近
@@ -37,8 +38,15 @@ export class FloatWins {
       if (!win || !e.target.closest('.mp-head') || (e.type === 'dblclick' && e.target.closest('button'))) return;
       e.preventDefault();
       this.close(win);
-      this.onUserClose?.(win);
+      this.onChange?.(win);
     };
+    // 武器內建刻印的格子（modPanel.js）：不能拆換，點了只看效果
+    layer.addEventListener('click', (e) => {
+      const win = this.winOf(e.target);
+      if (!win || !e.target.closest('[data-fixed-engrave]')) return;
+      win.modSel = FIXED_ENGRAVE;
+      this.onChange?.(win);
+    });
     layer.addEventListener('dblclick', closeFromHead);
     layer.addEventListener('contextmenu', closeFromHead);
   }

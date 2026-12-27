@@ -19,7 +19,7 @@ import { fmt } from '../core/util.js';
 import { itemCell, iconHTML, rarityColor } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
-import { modPanelHTML, statsHTML } from './modPanel.js';
+import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +62,7 @@ export class StashScreen {
     this.setSave = setSave;
     this.onDeploy = onDeploy;
     this.onHideout = onHideout;
-    this.fw = new FloatWins($('stash-wins'), { onUserClose: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
+    this.fw = new FloatWins($('stash-wins'), { onChange: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
     this.tab = 'stash';   // 'stash' 倉庫、'mail' 信箱、'craft' 製作，或商人 id
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     this.sub = 'shop';    // 商人分頁左邊：'shop' 交易 / 'quest' 任務
@@ -880,7 +880,7 @@ export class StashScreen {
       const openable = !!boxOf(it) && this.canOpen(c, it);
       if (ITEMS[it.id].weapon) {
         const slots = weaponSlots(it.id);
-        win.modSel = Math.min(win.modSel, Math.max(0, slots.length - 1));
+        win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
         const candidates = [];
         const editable = base !== 'shop' && base !== 'mail';

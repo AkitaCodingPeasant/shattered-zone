@@ -610,6 +610,9 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mslot .sname { display: block; font-size: 11px; color: #9aa39a; margin-bottom: 2px; }
 .mslot .cell.empty[data-src] { cursor: pointer; }
 .mslot.sel .cell { outline: 2px solid #d98a5a; }
+.cell.fixed-engrave { background: linear-gradient(160deg, #2c2540, #20232a 65%); border-color: #6a5a90; cursor: pointer; }
+.cell.fixed-engrave .badge { color: #c9a0e8; }
+.mp-desc { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
 .mp-effects { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 

@@ -30,8 +30,9 @@ const POSE = {
   },
 };
 
-/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示）。ref 是物品（武器的配件會改外觀）或物品 id */
+/** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示）。ref 是物品（武器的配件會改外觀）、物品 id，或 { fixedEngrave }（武器內建刻印，沒有對應的物品） */
 export function modelOf(ref) {
+  if (ref.fixedEngrave) return { key: `fixed:${ref.fixedEngrave}`, kind: 'plate', make: () => makeRunePlate(ref.fixedEngrave, PLATE_GLOW.engrave) };
   const id = ref.id ?? ref;
   const d = ITEMS[id];
   if (d.weapon) return { key: weaponLook(ref).key, kind: 'weapon', make: () => makeWeaponMesh(ref) };

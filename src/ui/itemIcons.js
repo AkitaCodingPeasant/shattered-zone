@@ -72,13 +72,13 @@ export function renderModel(obj, cam, canvas, w, h) {
   g.drawImage(renderer.domElement, 0, 0);
 }
 
-/** 物品圖示的網址（data URL）；沒有圖示回傳 null。ref 是物品（武器的配件會改外觀）或物品 id；w、h 是物品不旋轉時的格數 */
+/** 物品圖示的網址（data URL）；沒有圖示回傳 null。ref 同 modelOf；w、h 是物品不旋轉時的格數 */
 export function iconURL(ref) {
   const key = modelOf(ref)?.key;
   if (!key) return null;
   if (cache.has(key)) return cache.get(key);
   if (!renderer) setup();
-  const [w, h] = ITEMS[ref.id ?? ref].size;
+  const [w, h] = ref.fixedEngrave ? [1, 1] : ITEMS[ref.id ?? ref].size;
   const { obj, dir, dispose } = openModel(ref);
   scene.add(obj);
   obj.updateMatrixWorld(true);

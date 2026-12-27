@@ -4,7 +4,7 @@ import { EXTRACT_TIME } from '../config.js';
 import { mapInfo } from '../data/map.js';
 import { itemCell } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
-import { modPanelHTML, statsHTML } from './modPanel.js';
+import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
@@ -71,7 +71,7 @@ export class RaidUI {
     this.cinema = new Cinema();
     this.map = new RaidMap();
     this.infoT = 0; // 右上角資訊還要顯示幾秒
-    this.fw = new FloatWins(this.el.invWins, { onUserClose: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
+    this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
     // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
     const live = () => this.raid && this.raid.invOpen;
@@ -462,7 +462,7 @@ export class RaidUI {
         const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
         const detachable = !r.modList(it).readonly;
         const slots = weaponSlots(it.id);
-        win.modSel = Math.min(win.modSel, Math.max(0, slots.length - 1));
+        win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
         const candidates = [];
         if (editable && key) {

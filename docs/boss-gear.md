@@ -62,7 +62,7 @@
 - 施放：`player.updateEngrave` 檢查魔力等條件，然後 `castEngrave` 依 def 分派。探測箭呼叫 `raid.scout.fire(owner, raid.aimPoint, def)`。
 - 效果：`game/scout.js` 的 `ScoutField` 管理飛行中的箭和探測區，`covers(pos)` 只看水平距離。顯示規則見 [vision.md](vision.md)。
 - 武器自己的招式：刻印填 `strike: true`，武器的 `cast` 欄位放一段近戰招式，不用另寫施放程式（例：`thrust`、`smash`）。同時在 `data/mods.js` 的 `WEAPON_SLOTS` 列出沒有 `engrave` 的配件槽。
-- 說明文字：`describeItem`（物品格詳情）、`modPanel.js`（改裝面板）會自動讀 `fixedEngraveOf` 顯示。
+- 說明文字：`describeItem`（物品格詳情）、`modPanel.js`（改裝面板）會自動讀 `fixedEngraveOf` 顯示。改裝面板把它畫成一格固定的刻印欄，不能拆換或拖曳，點擊就列出效果與數值。
 
 ## Demo 召喚護符
 

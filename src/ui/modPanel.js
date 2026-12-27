@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
@@ -7,7 +7,13 @@ import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
  * 配件槽的格子 data-src="mod" data-idx=槽位序號；候選配件是它們原本所在的格子（背包／倉庫），
  * 另外帶 data-install=槽位序號，點擊就裝進該槽，也可以直接拖曳。
+ * 武器內建的刻印也佔一格，但不是物品：沒有 data-src，所以拖不動、拆不掉，點擊（floatWin.js）只切換到它的效果說明。
  */
+
+/** 選中的是內建刻印那一格（win.modSel 平常是槽位序號） */
+export const FIXED_ENGRAVE = 'engrave';
+/** 槽位變少時，把選中的槽位拉回範圍內 */
+export const clampModSel = (sel, weaponId) => (sel === FIXED_ENGRAVE ? sel : Math.min(sel, Math.max(0, weaponSlots(weaponId).length - 1)));
 
 const DEG = 180 / Math.PI;
 const n1 = (v) => (Math.round(v * 10) / 10).toString();
@@ -88,16 +94,37 @@ export function statsHTML(item, preview = null) {
   return ammo + rows + flags.join('') + lost.join('');
 }
 
+/** 內建刻印的格子 */
+function fixedCell(d, eng, selected) {
+  return `<div class="mslot ${selected ? 'sel' : ''}"><span class="sname">${MOD_SLOTS.engrave}（Q）</span>
+    <div class="cell has-ic fixed-engrave" data-fixed-engrave style="--c:${CAT_COLOR.engrave}" title="${eng.name}">
+      ${iconHTML({ fixedEngrave: d.fixedEngrave })}<div class="nm">${eng.name}</div><div class="badge">固定</div>
+    </div></div>`;
+}
+
+/** 內建刻印的效果；武器自己的招式（strike）附上套用配件後的數值 */
+function fixedEffects(item, eng) {
+  const s = eng.strike && effectiveDef(item).cast;
+  const stats = [['魔力', eng.mana], ...(s ? [
+    ['傷害', n0(s.damage)], ['擊退', `${n1(s.knock)}m`], ['前搖', `${s.windup.toFixed(2)}s`],
+    ['收招', `${s.recover.toFixed(2)}s${s.missRecover ? `（刺空 ${s.missRecover.toFixed(2)}s）` : ''}`],
+  ] : [])];
+  return `<h4>${eng.name} <span class="dim small">內建刻印，按 Q 施放，不能拆換</span></h4>
+    <p class="mp-desc">${eng.desc}</p>
+    <div class="mp-stats">${stats.map(([k, v]) => `<div class="st"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
+}
+
 /**
  * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
- * sel：選中的槽位序號；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
+ * sel：選中的槽位序號或 FIXED_ENGRAVE；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
  * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
 export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod' }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
-  const slotCells = slots.map((k, i) => {
+  const fixed = fixedEngraveOf(item.id);
+  const slotCells = (fixed ? fixedCell(d, fixed, sel === FIXED_ENGRAVE) : '') + slots.map((k, i) => {
     const m = item.mods && item.mods[k];
     return `<div class="mslot ${i === sel ? 'sel' : ''}"><span class="sname">${MOD_SLOTS[k]}${k === 'engrave' ? '（Q）' : ''}</span>`
       + itemCell(m, modSrc, i, { emptyLabel: '空' }) + '</div>';
@@ -105,7 +132,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
   const selKey = slots[sel];
   const selMod = selKey && item.mods && item.mods[selKey];
   const effects = selMod ? modEffects(selMod.id) : [];
-  const slotHint = editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : detachable ? '右鍵拆到背包 · 也可拖曳' : '查看已裝配件';
+  const slotHint = !slots.length ? '左鍵看刻印效果' : editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : detachable ? '右鍵拆到背包 · 也可拖曳' : '查看已裝配件';
   let cands = '';
   if (editable && selKey) {
     cands = candidates.length
@@ -121,9 +148,9 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
     <div class="mp-stats">${statsHTML(item)}</div>
-    ${fixedEngraveOf(item.id) ? `<div class="mp-effects"><span class="up">內建「${fixedEngraveOf(item.id).name}」（Q，魔力 ${fixedEngraveOf(item.id).mana}，不可拆）：${fixedEngraveOf(item.id).desc}</span></div>` : ''}
-    ${slots.length ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
+    ${slotCells ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}
+    ${fixed && sel === FIXED_ENGRAVE ? fixedEffects(item, fixed) : ''}
     ${selMod ? `<div class="mp-effects">${modEffects(selMod.id).length ? effects.map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.text}</span>`).join('') : ''}</div>` : ''}
     ${editable && selKey ? `<h4>可用配件・${MOD_SLOTS[selKey]} <span class="dim small">滑鼠移上去預覽數值，左鍵裝上</span></h4>${cands}` : ''}
     <div class="mp-btns">${buttons.map((b) => `<button data-act="${b.act}">${b.label}</button>`).join('')}</div>`;
