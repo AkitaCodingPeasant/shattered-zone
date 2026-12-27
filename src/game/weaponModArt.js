@@ -125,8 +125,10 @@ export function applyModLooks(weapon, { id, mods }) {
   for (const [slot, base] of Object.entries(mods)) {
     const old = [];
     weapon.traverse((o) => { if (o.name === `mod:${slot}`) old.push(o); });
+    // 原廠零件在活動零件裡（弩匣）就裝在同一個零件上；折開式的瞄具跟著槍管走
+    const holder = old[0]?.parent ?? (slot === 'sight' ? weapon.getObjectByName('joint:barrel')?.children[0] : null) ?? weapon;
     for (const o of old) o.removeFromParent();
-    weapon.add(LOOKS[base](base, MOUNTS[id][slot]));
+    holder.add(LOOKS[base](base, MOUNTS[id][slot]));
   }
   return weapon;
 }

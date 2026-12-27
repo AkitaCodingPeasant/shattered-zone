@@ -259,7 +259,11 @@ function weaponBox(u) {
   inverse.copy(u.pivot.matrixWorld).invert();
   // 只算看得見的零件：有些武器藏著平常不顯示的槍口火光與彈道
   u.weaponMesh.traverseVisible((o) => { if (o.isMesh) add(o, m.multiplyMatrices(inverse, o.matrixWorld)); });
-  for (const { mesh, bone, offset } of u.merge?.detached ?? []) if (bone === u.pivot && mesh.visible) add(mesh, offset);
+  for (const { mesh, bone, offset } of u.merge?.detached ?? []) {
+    if (!mesh.visible) continue;
+    if (bone === u.pivot) add(mesh, offset);
+    else if (bone.userData.joint) add(mesh, m.multiplyMatrices(inverse, bone.matrixWorld).multiply(offset)); // 武器的活動零件
+  }
   return box;
 }
 

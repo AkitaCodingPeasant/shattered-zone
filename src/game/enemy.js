@@ -252,9 +252,9 @@ export class Enemy {
     this.refreshEquipmentStats();
     if (u.weaponKey !== weaponLook(item).key) {
       unmergeChibi(this.mesh); // 先拆回零件，裁切清單才找得到舊武器
-      this.clip.untrack(u.weaponMesh, u.arrow);
+      this.clip.untrack(u.weaponMesh, u.arrow, ...Object.values(u.reloadProps ?? {}));
       setChibiWeapon(this.mesh, item);
-      this.clip.track(u.weaponMesh, u.arrow);
+      this.clip.track(u.weaponMesh, u.arrow, ...Object.values(u.reloadProps));
     }
     for (const warning of [...(this.telegraphs || []), this.aimLine].filter(Boolean)) {
       warning.removeFromParent();

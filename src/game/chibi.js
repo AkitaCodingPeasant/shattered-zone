@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
 import { weaponLook } from './weaponModArt.js';
-import { makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './weaponArt.js';
-import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
+import { makeRepeaterLever } from './weaponArt.js';
+import { collectJoints, cyclePose, makeReloadProps, reloadContext, reloadPose, restJoints, showReloadProps, winchAngle } from './reloadMotion.js';
+import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
@@ -101,7 +102,7 @@ export function makeChibi(opts = {}) {
   glow.visible = false;
   hands.l.add(glow);
   // 填裝通條（裝填時拿在左手）
-  const ramrod = part(cyl(0.012, 0.012, 0.55, 6), mat('ramrod', 0x6b4a2b), 0, 0, -0.2, Math.PI / 2);
+  const ramrod = part(geo('ramrod', () => new THREE.CylinderGeometry(0.017, 0.017, 0.6, 6).translate(0, -0.2, 0)), mat('ramrod', 0xc99a5e), 0, 0, 0, Math.PI / 2);
   ramrod.visible = false;
   hands.l.add(ramrod);
 
@@ -436,7 +437,9 @@ export function setChibiArmor(char, armor) {
 // =========================================================
 /**
  * 握持方式。ready / aim：[x, y, z, 俯仰 rx]（pivot 在 inner 座標的位置）；
- * grip：武器座標的握點（r 主手、l 副手，null = 單手）；muzzle：槍口（裝填用）
+ * grip：武器座標的握點（r 主手、l 副手，null = 單手）；
+ * 裝填方式見 reloadMotion.js：填 muzzle（槍口）是前裝槍，其他用 reload 指定；
+ * breech：折開式的槍管尾端 [x, y, z, 上下雙管填 1]；nose：弩頭到握把的距離（弩頭抵地用）
  */
 const HOLDS = {
   none: { ready: [0.22, Y(0.7), 0.1, 0], aim: [0.22, Y(0.7), 0.1, 0], grip: {} },
@@ -453,9 +456,9 @@ const WEAPON_HOLD = {
   rune_gun: { ...MUSKET_HOLD, muzzle: [0, 0.143, 1.265] },
   rifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.4] }, reload: 'clip', cycle: 'bolt' },
   blunderbuss: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.3] }, muzzle: [0, 0, 0.88] },
-  doublebarrel: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, muzzle: [0, 0.056, 0.96] },
+  doublebarrel: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, reload: 'break', breech: [0, 0.056, 0.26] },
   crossbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.36] }, reload: 'crank', cycle: 'string' },
-  repeater: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.02, 0.3] }, reload: 'lever', cycle: 'lever' },
+  repeater: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.02, 0.3] }, reload: 'magazine', cycle: 'lever' },
   flintpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.43] },
   triple_gun: { ...MUSKET_HOLD, muzzle: TRIPLE_MUZZLES[0] },
   handxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
@@ -474,12 +477,12 @@ const WEAPON_HOLD = {
   deerrifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.45] }, reload: 'clip', cycle: 'bolt' },
   lightrifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.36] }, reload: 'clip', cycle: 'bolt' },
   boatgun: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.36] }, muzzle: [0, 0, 1.08] },
-  sawnoff: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.056, 0.6] },
+  sawnoff: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, reload: 'break', breech: [0, 0.056, 0.23] },
   twinpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.085, 0.43] },
   duelpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.59] },
   recurve: { hold: 'bow', grip: { l: [-0.1, 0, 0.47], r: [-0.1, 0.012, 0.045] } },
   warbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
-  heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', cycle: 'string' },
+  heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', nose: 1.02, cycle: 'string' },
   twinhandxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
   gate_musket: { ...MUSKET_HOLD, muzzle: [0, 0.055, 1.23] },
   militiagun: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.42] }, muzzle: [0, 0.056, 1.15] },
@@ -494,9 +497,9 @@ const WEAPON_HOLD = {
   pitchfork: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
   revolverrifle: { hold: 'long', grip: { r: [0, -0.04, -0.04], l: [0, -0.02, 0.52] }, reload: 'cylinder' },
   tuberifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'feed', cycle: 'bolt' },
-  overunder: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, muzzle: [0, 0.085, 1.16] },
+  overunder: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'break', breech: [0, 0.085, 0.3, 1] },
   knightsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },
-  gildeddouble: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, muzzle: [0, 0.056, 1.04] },
+  gildeddouble: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, reload: 'break', breech: [0, 0.056, 0.26] },
   hornbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.48], r: [-0.1, 0.012, 0.02] } },
   royalrifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'clip', cycle: 'bolt' },
   royalpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.08, 0.57] },
@@ -510,6 +513,7 @@ export function setChibiWeapon(char, ref) {
   if (u.weaponKey === key) return;
   unmergeChibi(char);
   if (u.weaponMesh) u.pivot.remove(u.weaponMesh);
+  for (const o of Object.values(u.reloadProps ?? {})) o.removeFromParent();
   if (u.arrow) { u.pivot.remove(u.arrow); u.arrow = null; }
   // Boss 武器：沿用原型武器的模型與握法，再加上專屬外裝
   const look = id && BOSS_WEAPON_LOOKS[id];
@@ -526,6 +530,10 @@ export function setChibiWeapon(char, ref) {
   u.matsDirty = true;
   const wh = base && WEAPON_HOLD[base];
   u.hold = wh ? { ...HOLDS[wh.hold], ...wh, ...look?.hold } : HOLDS.none;
+  u.joints = collectJoints(u.weaponMesh);
+  u.reloadProps = makeReloadProps(u);
+  u.hands.l.add(u.reloadProps.held);
+  u.inner.add(u.reloadProps.spent);
   Object.assign(u.run, gaitStyles(base, wh?.hold));
   // 弓：搭在弦上的箭（拉弓時顯示）
   if (wh && wh.hold === 'bow') {
@@ -553,6 +561,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _qId = new THREE.Quaternion();
+const _e = new THREE.Euler();
 
 /** 刀返起手後經過的時間。contact 是彈開飛行物的時刻，以起手為零點。 */
 export function bladeParryPose(time, contact = null) {
@@ -601,7 +610,8 @@ export function poseChibi(char, st = {}) {
   rx -= (0.42 + 0.06 * Math.cos(stride * 2)) * run;
   rz += 0.08 * sway * run;
   const hands = { r: null, l: null }; // 覆寫：{ p: inner 座標, w 權重, onWeapon 轉向跟武器 }
-  let lateHands = null;               // 需要 pivot 擺好之後才算得出來的手
+  let work = null;                    // 裝填、拉栓、上弦（reloadMotion.js）
+  restJoints(u.joints);
 
   if (st.parry) {
     busy = 1;
@@ -626,21 +636,16 @@ export function poseChibi(char, st = {}) {
     const m = meleePivot(st.melee);
     pos.z += m.dz; ry += m.ry; rz += m.rz; twist = m.twist;
   } else if (st.reload != null && st.reload < 1) {
-    const r = reloadPose(H, st.reload, st.feed);
-    if (r) {
-      busy = Math.max(busy, r.w);
-      pos.lerp(_v.set(...r.pos), r.w);
-      rx += r.rx * r.w;
-      lateHands = r.hands;
-    }
+    work = reloadPose(st.reload, reloadContext(u, st.feed));
   } else if (st.cycle != null && st.cycle < 1) {
-    const c = cyclePose(H, st.cycle);
-    if (c) {
-      busy = Math.max(busy, c.w);
-      pos.lerp(_v.set(...c.pos), c.w);
-      rx += c.rx * c.w;
-      lateHands = c.hands;
-    }
+    work = cyclePose(st.cycle, reloadContext(u));
+  }
+  if (work) {
+    busy = Math.max(busy, work.w);
+    pos.lerp(_v.set(...work.pos), work.w);
+    rx += (work.rot[0] - rx) * work.w;
+    ry += (work.rot[1] - ry) * work.w;
+    rz += (work.rot[2] - rz) * work.w;
   }
   // 治療：右手把武器往上抬（槍口朝上），左手在身體前面繞圈
   let healW = 0;
@@ -689,8 +694,16 @@ export function poseChibi(char, st = {}) {
     u.inner.position.y += move.height * k;
     u.inner.position.z += move.front * k;
   }
+  if (work?.body) {
+    const [pitch, turn, tilt, drop] = work.body;
+    u.inner.rotation.x += pitch * work.w;
+    u.inner.rotation.y += turn * work.w;
+    u.inner.rotation.z += tilt * work.w;
+    u.inner.position.y -= drop * work.w;
+  }
   // 身體前傾、扭動時，頭大致維持看著前方
   if (step || body) u.head.quaternion.slerp(_q.copy(u.inner.quaternion).invert(), 0.8 * Math.min(1, walkK + runK));
+  if (work?.look) u.head.quaternion.multiply(_q.setFromEuler(_e.set(work.look[0] * work.w, work.look[1] * work.w, 0, 'YXZ')));
   if (st.search) {
     const body = st.search === 'body';
     u.inner.rotation.x = body ? 0.66 : 0.36;
@@ -699,7 +712,8 @@ export function poseChibi(char, st = {}) {
 
   // 武器座標 → inner 座標
   const W = (p, out = new THREE.Vector3()) => out.set(...p).applyMatrix4(u.pivot.matrix);
-  if (lateHands) lateHands(W, hands);
+  if (work) work.act(hands); // 要等 pivot 擺好才算得出手的位置
+  showReloadProps(u, hands);
   if (u.lever) u.lever.rotation.x = hands.lever || 0;
   if (H.bow && !st.melee) {
     // 弓：右手拉弦到臉旁，箭跟著
@@ -801,237 +815,13 @@ function meleePivot(pose) {
   return out;
 }
 
-/**
- * 換彈動作，k = 進度 0～1。回傳 { pos 武器移到哪, rx 俯仰, w 權重, hands(W, out) 擺手 }
- *  前裝槍：槍口朝上 → 左手到腰包拿彈藥 → 回到槍口用通條推兩下 → 回正
- *  弩（搖柄）：弩頭朝下 → 左手拉弦到扳機 → 放上弩矢
- *  連弩（拉桿）：左手來回拉桿三次
- *  手弩：左手拉弦、放上弩矢
- *  轉輪：左手把轉輪推出 → 到腰包拿六發 → 一次裝進去 → 推回
- *  管匣（逐發，feed 見 Weapon）：左手在腰包和裝彈口之間來回，一趟一發
- */
-function reloadPose(H, k, feed) {
-  // 逐發裝填的中間幾發不把槍放回去
-  const w = (feed && !feed.first ? 1 : smooth(seg(k, 0, 0.12))) * (feed && !feed.last ? 1 : 1 - smooth(seg(k, 0.88, 1)));
-  const hand = (fn) => (W, out) => { out.l = fn(W); };
-  const pouch = new THREE.Vector3(-0.16, Y(0.46), 0.24);
-  const lerpV = (a, b, x) => a.clone().lerp(b, smooth(clamp01(x)));
-  if (H.muzzle) {
-    const two = H.twoHand;
-    return {
-      pos: two ? [0.16, Y(0.62), 0.24] : [0.2, Y(0.66), 0.3], rx: -1.05, w,
-      hands: (W, out) => {
-        const muzzle = W(H.muzzle);
-        const above = W([H.muzzle[0], H.muzzle[1], H.muzzle[2] + 0.2]);
-        const rest = H.grip.l ? W(H.grip.l) : new THREE.Vector3(-0.33, Y(0.6), 0.05);
-        let p, onWeapon = false;
-        if (k < 0.12) p = rest;
-        else if (k < 0.26) p = lerpV(rest, pouch, seg(k, 0.12, 0.26));
-        else if (k < 0.4) p = lerpV(pouch, above, seg(k, 0.26, 0.4));
-        else if (k < 0.8) {
-          const ph = seg(k, 0.4, 0.8) * 2; // 兩下
-          p = above.clone().lerp(muzzle, Math.sin((ph % 1) * Math.PI));
-          onWeapon = true;
-        } else p = lerpV(above, rest, seg(k, 0.8, 0.92));
-        out.l = { p, w: k > 0.95 ? 0 : 1, onWeapon, ramrod: k > 0.3 && k < 0.85 };
-      },
-    };
-  }
-  if (H.reload === 'crank') {
-    return {
-      pos: [0.18, Y(0.68), 0.22], rx: 0.45, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l);
-        const string = W([0, 0.12, 0.66]), latch = W([0, 0.12, 0.2]), rail = W([0, 0.15, 0.5]);
-        let p;
-        if (k < 0.15) p = lerpV(rest, string, seg(k, 0.05, 0.15));
-        else if (k < 0.45) p = lerpV(string, latch, seg(k, 0.15, 0.45));
-        else if (k < 0.6) p = lerpV(latch, pouch, seg(k, 0.45, 0.6));
-        else if (k < 0.75) p = lerpV(pouch, rail, seg(k, 0.6, 0.75));
-        else p = lerpV(rail, rest, seg(k, 0.75, 0.9));
-        out.l = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  if (H.reload === 'lever') {
-    // 連弩換彈：左手握拉桿，來回扳三下
-    return {
-      pos: [0.2, Y(0.74), 0.16], rx: 0.15, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l);
-        const a = k > 0.15 && k < 0.8 ? LEVER_PUSH * Math.sin(seg(k, 0.15, 0.8) * 3 * Math.PI) ** 2 : 0;
-        const handle = W(leverHandle(0)), p0 = W(leverHandle(a));
-        let p;
-        if (k < 0.15) p = lerpV(rest, handle, seg(k, 0.05, 0.15));
-        else if (k < 0.8) p = p0;
-        else p = lerpV(handle, rest, seg(k, 0.8, 0.92));
-        out.l = { p, w: 1, onWeapon: true };
-        out.lever = a;
-      },
-    };
-  }
-  if (H.reload === 'pull') {
-    return {
-      pos: [0.14, Y(0.7), 0.32], rx: 0.3, w,
-      hands: (W, out) => {
-        const rest = new THREE.Vector3(-0.33, Y(0.6), 0.05);
-        const string = W([0, 0.07, 0.34]), latch = W([0, 0.07, 0.06]), rail = W([0, 0.08, 0.22]);
-        let p;
-        if (k < 0.15) p = lerpV(rest, string, seg(k, 0, 0.15));
-        else if (k < 0.4) p = lerpV(string, latch, seg(k, 0.15, 0.4));
-        else if (k < 0.55) p = lerpV(latch, pouch, seg(k, 0.4, 0.55));
-        else if (k < 0.72) p = lerpV(pouch, rail, seg(k, 0.55, 0.72));
-        else p = lerpV(rail, rest, seg(k, 0.72, 0.9));
-        out.l = { p, w: 1 };
-      },
-    };
-  }
-  if (H.reload === 'cylinder') {
-    return {
-      pos: [0.17, Y(0.72), 0.2], rx: -0.3, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l), cyl = W([-0.1, 0.04, 0.27]), side = W([-0.2, 0.02, 0.22]);
-        let p;
-        if (k < 0.12) p = lerpV(rest, cyl, seg(k, 0.02, 0.12));
-        else if (k < 0.22) p = lerpV(cyl, side, seg(k, 0.12, 0.22));
-        else if (k < 0.4) p = lerpV(side, pouch, seg(k, 0.22, 0.4));
-        else if (k < 0.55) p = lerpV(pouch, side, seg(k, 0.4, 0.55));
-        else if (k < 0.7) p = side;
-        else if (k < 0.8) p = lerpV(side, cyl, seg(k, 0.7, 0.8));
-        else p = lerpV(cyl, rest, seg(k, 0.8, 0.94));
-        out.l = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  if (H.reload === 'feed') {
-    return {
-      pos: [0.17, Y(0.76), 0.18], rx: -0.25, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l), gate = W([-0.03, -0.11, 0.22]);
-        let p;
-        if (k < 0.4) p = lerpV(!feed || feed.first ? rest : gate, pouch, seg(k, 0.02, 0.4));
-        else if (k < 0.75) p = lerpV(pouch, gate, seg(k, 0.4, 0.75));
-        else p = !feed || feed.last ? lerpV(gate, rest, seg(k, 0.8, 0.98)) : gate;
-        out.l = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  if (H.reload === 'clip') {
-    // 拉栓步槍：拉開槍栓 → 左手從腰包拿彈夾 → 壓進機匣 → 推回槍栓
-    return {
-      pos: [0.17, Y(0.7), 0.2], rx: 0.35, w,
-      hands: (W, out) => {
-        const restL = W(H.grip.l), restR = W(H.grip.r);
-        const knob = W(BOLT_KNOB), knobBack = W([BOLT_KNOB[0], BOLT_KNOB[1], BOLT_KNOB[2] - 0.13]);
-        const top = W([0, 0.2, 0.17]), well = W([0, 0.11, 0.17]);
-        // 右手：開栓、最後關栓
-        let r;
-        if (k < 0.12) r = lerpV(restR, knob, seg(k, 0.02, 0.12));
-        else if (k < 0.2) r = lerpV(knob, knobBack, seg(k, 0.12, 0.2));
-        else if (k < 0.78) r = knobBack;
-        else if (k < 0.86) r = lerpV(knobBack, knob, seg(k, 0.78, 0.86));
-        else r = lerpV(knob, restR, seg(k, 0.86, 0.95));
-        out.r = { p: r, w: 1, onWeapon: true };
-        let l;
-        if (k < 0.2) l = restL;
-        else if (k < 0.34) l = lerpV(restL, pouch, seg(k, 0.2, 0.34));
-        else if (k < 0.48) l = lerpV(pouch, top, seg(k, 0.34, 0.48));
-        else if (k < 0.66) l = lerpV(top, well, seg(k, 0.48, 0.66));
-        else l = lerpV(well, restL, seg(k, 0.66, 0.85));
-        out.l = { p: l, w: 1, onWeapon: true };
-      },
-    };
-  }
-  return null;
-}
-
-const LEVER_PUSH = 0.75; // 連弩拉桿往前推的角度
-/** 拉桿轉 a 弧度時把手的位置（武器座標） */
-function leverHandle(a) {
-  const [px, py, pz] = REPEATER_LEVER_PIVOT, [, hy, hz] = REPEATER_LEVER_HANDLE;
-  const c = Math.cos(a), sn = Math.sin(a);
-  return [px, py + hy * c - hz * sn, pz + hy * sn + hz * c];
-}
-
-const BOLT_KNOB = [0.145, 0.09, 0.12]; // 拉栓把手末端（武器座標，見 weaponArt.js 的 bolt()）
-
-/** 每發之間的動作：拉栓（右手開栓再推回）、上弦（左手把弦拉回扣上） */
-const winchAngle = (k) => Math.PI * 2 * smooth(seg(k, 0.2, 0.78));
-
-function cyclePose(H, k) {
-  const w = smooth(seg(k, 0, 0.15)) * (1 - smooth(seg(k, 0.85, 1)));
-  const lerpV = (a, b, x) => a.clone().lerp(b, smooth(clamp01(x)));
-  if (H.cycle === 'bolt') {
-    return {
-      pos: [0.2, Y(0.92), 0.04], rx: 0.04, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.r), knob = W(BOLT_KNOB);
-        const up = W([BOLT_KNOB[0], BOLT_KNOB[1] + 0.06, BOLT_KNOB[2]]);
-        const back = W([BOLT_KNOB[0], BOLT_KNOB[1] + 0.06, BOLT_KNOB[2] - 0.16]);
-        let p;
-        if (k < 0.18) p = lerpV(rest, knob, seg(k, 0, 0.18));
-        else if (k < 0.3) p = lerpV(knob, up, seg(k, 0.18, 0.3));
-        else if (k < 0.48) p = lerpV(up, back, seg(k, 0.3, 0.48));
-        else if (k < 0.66) p = lerpV(back, up, seg(k, 0.48, 0.66));
-        else if (k < 0.76) p = lerpV(up, knob, seg(k, 0.66, 0.76));
-        else p = lerpV(knob, rest, seg(k, 0.76, 0.95));
-        out.r = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  if (H.cycle === 'lever') {
-    // 連弩：左手把拉桿往前推到底再扳回來（上弦＋下一支矢落進弩槽）
-    return {
-      pos: [0.2, Y(0.84), 0.1], rx: 0.1, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l);
-        let a = 0, p;
-        if (k < 0.18) p = lerpV(rest, W(leverHandle(0)), seg(k, 0, 0.18));
-        else if (k < 0.78) {
-          a = LEVER_PUSH * Math.sin(seg(k, 0.18, 0.78) * Math.PI);
-          p = W(leverHandle(a));
-        } else p = lerpV(W(leverHandle(0)), rest, seg(k, 0.78, 0.95));
-        out.l = { p, w: 1, onWeapon: true };
-        out.lever = a;
-      },
-    };
-  }
-  if (H.cycle === 'winch') {
-    return {
-      pos: [0.19, Y(0.72), 0.27], rx: 0.36, w,
-      hands: (W, out) => {
-        const [, y, z] = LEON_CRANK_CENTER;
-        const handle = (a) => W([-0.173, y + LEON_CRANK_RADIUS * Math.cos(a), z + LEON_CRANK_RADIUS * Math.sin(a)]);
-        const rest = W(H.grip.l);
-        const p = k < 0.2 ? lerpV(rest, handle(0), seg(k, 0.02, 0.2))
-          : k < 0.78 ? handle(winchAngle(k)) : lerpV(handle(0), rest, seg(k, 0.78, 0.96));
-        out.l = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  if (H.cycle === 'string') {
-    return {
-      pos: [0.18, Y(0.72), 0.2], rx: 0.4, w,
-      hands: (W, out) => {
-        const rest = W(H.grip.l);
-        const string = W([0, 0.12, 0.66]), latch = W([0, 0.12, 0.2]);
-        let p;
-        if (k < 0.22) p = lerpV(rest, string, seg(k, 0.02, 0.22));
-        else if (k < 0.62) p = lerpV(string, latch, seg(k, 0.22, 0.62));
-        else p = lerpV(latch, rest, seg(k, 0.66, 0.92));
-        out.l = { p, w: 1, onWeapon: true };
-      },
-    };
-  }
-  return null;
-}
-
-/** 更新通條與武器活動零件（poseChibi 之後呼叫）。 */
+/** 更新 Boss 武器的活動零件；沒在裝填時把彈藥、通條與武器零件收回原位（poseChibi 之後呼叫）。 */
 export function updateChibiProps(char, st) {
   const u = char.userData;
-  const H = u.hold;
-  const k = st.reload;
-  u.ramrod.visible = !!H.muzzle && k != null && k > 0.3 && k < 0.85;
+  if (st.reload == null) {
+    showReloadProps(u);
+    if (st.cycle == null) restJoints(u.joints);
+  }
   if (u.weaponMechanism) BOSS_WEAPON_LOOKS[u.weaponId].pose(u.weaponMechanism, st, winchAngle(st.cycle ?? 0));
 }
 

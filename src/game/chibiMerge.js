@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { jointNodes, restJoints } from './reloadMotion.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
@@ -79,10 +80,11 @@ const mergeable = ({ isMesh, isSkinnedMesh, isInstancedMesh, material: m }) => i
 export function mergeChibi(char, clip = null) {
   unmergeChibi(char);
   const u = char.userData;
+  restJoints(u.joints); // 裝填到一半可能縮小或移開了零件
   char.updateWorldMatrix(true, true);
-  const bones = [u.inner, u.head, u.hands.r, u.hands.l, ...u.boots, u.pivot, u.lever, u.weaponMechanism].filter(Boolean);
+  const bones = [u.inner, u.head, u.hands.r, u.hands.l, ...u.boots, u.pivot, u.lever, u.weaponMechanism, ...jointNodes(u.joints)].filter(Boolean);
   // 會單獨出現或移動的道具維持原樣
-  const separate = new Set([u.glow, u.ramrod, u.arrow]);
+  const separate = new Set([u.glow, u.ramrod, u.arrow, u.reloadProps?.held, u.reloadProps?.spent]);
   const groups = new Map(), replaced = [];
   let before = 0, left = 0, dark = 0;
   const visit = (o, bone, shown) => {

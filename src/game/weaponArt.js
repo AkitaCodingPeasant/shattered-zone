@@ -7,7 +7,7 @@ import * as THREE from 'three';
  *   粗製 鐵件、麻繩、舊木頭／制式 暖色木頭配黃銅／精工 深色木頭、雕飾、亮鋼／名匠 銀飾／神工 金飾、烤藍、寶石
  *
  * 動作會用到的位置不要改：握把與槍口在 chibi.js 的 WEAPON_HOLD，拉栓把手末端 [0.145, 0.09, 0.12]，
- * 弩弦高度約 0.1，連弩拉桿 REPEATER_LEVER_PIVOT。賈許的連弩的外裝（bossGear.js）疊在連弩上，連弩的弩身與弩匣大小也不要改。
+ * 弩弦高度約 0.1，連弩拉桿 REPEATER_LEVER_PIVOT。裝填時會動的零件用 joint() 包起來（動作在 reloadMotion.js）。賈許的連弩的外裝（bossGear.js）疊在連弩上，連弩的弩身與弩匣大小也不要改。
  */
 const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
 // 戰局裡沒有環境反光，金屬度太高會發黑，所以金屬都壓在 0.45 以下
@@ -73,13 +73,37 @@ const at = (obj, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
   obj.rotation.x += rx; obj.rotation.y += ry; obj.rotation.z += rz;
   return obj;
 };
-export const group = (...parts) => new THREE.Group().add(...parts.flat());
+export const group = (...parts) => {
+  const g = new THREE.Group();
+  for (const part of parts.flat(Infinity)) g.add(part);
+  return g;
+};
 /** 原廠零件：裝了同槽位、有造型的配件時會被換掉（見 weaponModArt.js） */
 const stock = (slot, ...parts) => {
   const g = group(...parts);
   g.name = `mod:${slot}`;
   return g;
 };
+/**
+ * 裝填時會動的零件（動作在 reloadMotion.js），[x, y, z] 是轉軸位置，零件照樣用武器座標畫。
+ * 合併模型時會獨立成一個節點，名稱與 data 放在節點的 userData。
+ */
+const joint = (name, [x, y, z], parts, { ry = 0, ...data } = {}) => {
+  const offset = group(parts), g = group(offset);
+  g.name = `joint:${name}`;
+  g.userData = { joint: name, ...data };
+  g.position.set(x, y, z);
+  g.rotation.y = ry;
+  offset.rotation.y = -ry;
+  offset.position.set(-x, -y, -z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -ry);
+  return g;
+};
+/** 折開式的槍身在 z 切成兩半（輪廓是 [y, z]）：後半是槍托，前半護木跟著槍管轉 */
+const splitStock = (points, z, ...rest) => [(p) => p[1] <= z, (p) => p[1] >= z].map((keep) => sideProfile(points.flatMap((p, i) => {
+  const next = points[(i + 1) % points.length], out = keep(p) ? [p] : [];
+  if (p[1] !== z && next[1] !== z && keep(p) !== keep(next)) out.push([p[0] + (next[0] - p[0]) * (z - p[1]) / (next[1] - p[1]), z]);
+  return out;
+}), ...rest));
 const mirror = (points, side) => points.map(([x, z]) => [x * side, z]);
 
 /** 以俯視輪廓繪製有倒角的薄片，輪廓的第二軸對應 +z。 */
@@ -139,10 +163,10 @@ const band = (z, mat, w = 0.115, h = 0.1, y = 0.035, d = 0.032) => box(w, h, d, 
 /** 纏在 z 軸上的繩或皮條 */
 export const wrap = (r, z0, z1, mat, n, y = 0) => group(Array.from({ length: n }, (_, i) => rod(r, (z1 - z0) / n * 0.72, mat, z0 + (z1 - z0) * (i + 0.5) / n, y)));
 /** 拉栓槍的槍機；把手末端固定在 [0.145, 0.09, 0.12] */
-const bolt = (mat, knob, len = 0.24, y = 0.135) => group(
+const bolt = (mat, knob, len = 0.24, y = 0.135) => joint('bolt', [0, y, 0], [
   rod(0.023, len, mat, 0.17 + len / 2, y), rod(0.03, 0.05, mat, 0.15, y),
   box(0.12, 0.02, 0.02, mat, 0.08, 0.09, 0.12), ball(0.03, knob, 0.145, 0.09, 0.12),
-);
+]);
 /** 望遠瞄具 */
 const scope = (y, z0, z1, mat, ring) => group(
   rod(0.026, z1 - z0, mat, (z0 + z1) / 2, y), tube(0.026, 0.04, z1 - 0.02, z1 + 0.05, mat, y), rod(0.042, 0.03, ring, z1 + 0.06, y),
@@ -163,7 +187,8 @@ function bowstring(x, tipZ, centerZ, y, material = M.string) {
   for (const side of [-1, 1]) {
     const segment = box(0.018, 0.018, length, material, x * side / 2, y, (tipZ + centerZ) / 2);
     segment.rotation.y = Math.atan2(x * side, reach);
-    segments.add(segment);
+    // 以弩臂末端為轉軸，z 軸沿著弦指向中央
+    segments.add(joint('string', [x * side, y, tipZ], [segment], { ry: Math.atan2(-x * side, -reach), x: x * side, y, tip: tipZ, reach: -reach, length }));
   }
   return segments;
 }
@@ -188,11 +213,11 @@ function crossbowLimbs(span, centerZ, sweep, draw, material, { cap = M.brass, la
   return limbs;
 }
 /** 搭在弩上的矢：木桿、鋼矢頭、尾羽 */
-const boltOn = (z0, z1, y, fletch = M.redCloth) => group(
+const boltOn = (z0, z1, y, fletch = M.redCloth) => joint('quarrel', [0, y, z0], [
   rod(0.011, z1 - z0, M.oak, (z0 + z1) / 2, y),
   at(flatProfile([[-0.034, z1 - 0.02], [0, z1 + 0.075], [0.034, z1 - 0.02]], 0.014, 0.005, M.steel), 0, y),
   box(0.052, 0.008, 0.085, fletch, 0, y + 0.004, z0 + 0.05),
-);
+]);
 
 /** 弓：limb 是右半邊的弓臂輪廓 [x, z]；整把稍微斜拿，偏到左手 */
 function bow(limb, thick, mat, stringX, stringZ, extra = []) {
@@ -225,10 +250,16 @@ export function makeRepeaterLever() {
 //  常用的槍托外形（[y, z]）
 // =========================================================
 /** 長槍托：butt 托底 z、fore 前護木前端 z */
-const longStock = (back, fore, mat, width = 0.112) => sideProfile([
+const longStockShape = (back, fore) => [
   [0.014, back], [0.046, back + 0.08], [0.036, -0.08], [0.062, 0.12], [0.034, 0.36], [0.01, fore - 0.03],
   [-0.036, fore], [-0.058, 0.38], [-0.08, 0.12], [-0.066, -0.02], [-0.118, -0.15], [-0.176, back],
-], width, 0.014, mat);
+];
+const longStock = (back, fore, mat, width = 0.112) => sideProfile(longStockShape(back, fore), width, 0.014, mat);
+/** 折開式：shape 是整支槍身的輪廓，barrels 連同前護木繞 pivot 往下折 */
+const breakAction = (pivot, shape, width, mat, barrels) => {
+  const [rear, fore] = splitStock(shape, 0.22, width, 0.014, mat);
+  return [rear, joint('barrel', pivot, [fore, ...barrels])];
+};
 const PISTOL = [
   [-0.218, -0.23], [-0.136, -0.20], [-0.07, -0.13], [0.046, 0.015], [0.06, 0.25],
   [0.005, 0.29], [-0.057, 0.25], [-0.067, 0.08], [-0.122, 0.018], [-0.204, -0.105], [-0.238, -0.18],
@@ -329,11 +360,11 @@ export const WEAPON_BUILDERS = {
     box(0.09, 0.2, 0.05, M.steel, 0, 0.045, 0.15), box(0.05, 0.026, 0.32, M.steel, 0, 0.162, 0.29), box(0.09, 0.2, 0.05, M.steel, 0, 0.045, 0.43),
     box(0.05, 0.026, 0.32, M.steel, 0, -0.072, 0.29),
     // 轉輪：六個彈巢圍著中軸
-    rod(0.07, 0.2, M.blackSteel, 0.29, 0.045), rod(0.098, 0.025, M.brass, 0.195, 0.045),
+    joint('cylinder', [0, 0.045, 0.29], [rod(0.07, 0.2, M.blackSteel, 0.29, 0.045), rod(0.098, 0.025, M.brass, 0.195, 0.045),
     ...Array.from({ length: 6 }, (_, i) => {
       const a = i * Math.PI / 3, x = Math.cos(a) * 0.066, y = 0.045 + Math.sin(a) * 0.066;
       return group(rod(0.034, 0.2, M.gunmetal, 0.295, y, x), rod(0.02, 0.006, M.recess, 0.397, y, x));
-    }),
+    })]),
     barrel(0.03, 0.44, 1.06, 0.1, M.gunmetal, { ring: M.steel }),
     sideProfile([[0.066, 0.46], [0.066, 0.74], [0.02, 0.78], [-0.05, 0.72], [-0.06, 0.46]], 0.075, 0.012, M.cherry), band(0.72, M.brass, 0.106, 0.11, 0.04),
     at(sideProfile([[0, 0], [0.08, -0.045], [0.105, -0.015], [0.055, 0.004], [0, 0.03]], 0.028, 0.004, M.steel), 0, 0.12, 0.1),
@@ -351,9 +382,10 @@ export const WEAPON_BUILDERS = {
   ],
   // 雙管步槍：上下兩根長槍管、鋼機匣鑲銅、兩支外露擊錘
   overunder: () => [
-    longStock(-0.34, 0.66, M.cherry, 0.11), box(0.134, 0.17, 0.22, M.steel, 0, 0.055, 0.2), box(0.142, 0.06, 0.12, M.brass, 0, 0.045, 0.2),
-    ...[0.045, 0.125].map((y) => barrel(0.034, 0.3, 1.16, y, M.gunmetal, { ring: M.steel, breech: 0.16 })),
-    ...[0.62, 0.92].map((z) => box(0.088, 0.17, 0.03, M.brass, 0, 0.085, z)), box(0.016, 0.02, 0.74, M.steel, 0, 0.166, 0.72), ball(0.014, M.brass, 0, 0.184, 1.12),
+    ...breakAction([0, -0.02, 0.3], longStockShape(-0.34, 0.66), 0.11, M.cherry, [
+      ...[0.045, 0.125].map((y) => barrel(0.034, 0.3, 1.16, y, M.gunmetal, { ring: M.steel, breech: 0.16 })),
+      ...[0.62, 0.92].map((z) => box(0.088, 0.17, 0.03, M.brass, 0, 0.085, z)), box(0.016, 0.02, 0.74, M.steel, 0, 0.166, 0.72), ball(0.014, M.brass, 0, 0.184, 1.12),
+    ]), box(0.134, 0.17, 0.22, M.steel, 0, 0.055, 0.2), box(0.142, 0.06, 0.12, M.brass, 0, 0.045, 0.2),
     ...both((s) => at(sideProfile([[0, 0], [0.075, -0.045], [0.1, -0.012], [0.05, 0.004], [0, 0.03]], 0.024, 0.004, M.gunmetal), s * 0.045, 0.12, 0.1)),
     butt(-0.345, M.brass, 0.2, -0.08, 0.146), guard(-0.08, -0.02, M.steel, 0.16),
   ],
@@ -397,25 +429,27 @@ export const WEAPON_BUILDERS = {
   ],
   // 雙管獵槍：橡木托、並排雙管配肋條、兩支外露擊錘
   doublebarrel: () => [
-    sideProfile([
+    ...breakAction([0, -0.02, 0.29], [
       [0.026, -0.31], [0.055, -0.23], [0.049, -0.07], [0.078, 0.13], [0.045, 0.59],
       [-0.025, 0.63], [-0.105, 0.23], [-0.078, -0.025], [-0.139, -0.12], [-0.154, -0.31],
-    ], 0.16, 0.016, M.walnut), box(0.226, 0.105, 0.2, M.steel, 0, 0.015, 0.21), box(0.232, 0.05, 0.11, M.brass, 0, 0.005, 0.21),
-    ...both((s) => group(barrel(0.048, 0.26, 0.958, 0.056, M.gunmetal, { x: s * 0.066, ring: M.gunmetal, breech: 0.12 }),
-      at(sideProfile([[0, 0], [0.07, -0.04], [0.095, -0.012], [0.05, 0.004], [0, 0.03]], 0.024, 0.004, M.iron), s * 0.062, 0.06, 0.14))),
-    box(0.018, 0.022, 0.66, M.steel, 0, 0.1, 0.62), ball(0.012, M.brass, 0, 0.118, 0.93), box(0.18, 0.09, 0.03, M.brass, 0, 0.0, 0.6),
+    ], 0.16, M.walnut, [
+      both((s) => barrel(0.048, 0.26, 0.958, 0.056, M.gunmetal, { x: s * 0.066, ring: M.gunmetal, breech: 0.12 })),
+      box(0.018, 0.022, 0.66, M.steel, 0, 0.1, 0.62), ball(0.012, M.brass, 0, 0.118, 0.93), box(0.18, 0.09, 0.03, M.brass, 0, 0.0, 0.6),
+    ]), box(0.226, 0.105, 0.2, M.steel, 0, 0.015, 0.21), box(0.232, 0.05, 0.11, M.brass, 0, 0.005, 0.21),
+    ...both((s) => group(at(sideProfile([[0, 0], [0.07, -0.04], [0.095, -0.012], [0.05, 0.004], [0, 0.03]], 0.024, 0.004, M.iron), s * 0.062, 0.06, 0.14))),
     butt(-0.315, M.brass, 0.19, -0.065, 0.195), guard(-0.09, -0.01, M.steel, 0.16),
   ],
   // 鎏金雙管：深紅木托、整塊金機匣、烤藍雙管
   gildeddouble: () => [
-    sideProfile([
+    ...breakAction([0, -0.02, 0.29], [
       [0.026, -0.33], [0.058, -0.24], [0.049, -0.07], [0.078, 0.13], [0.045, 0.62],
       [-0.025, 0.66], [-0.105, 0.23], [-0.078, -0.025], [-0.142, -0.13], [-0.16, -0.33],
-    ], 0.163, 0.016, M.redwood), box(0.24, 0.115, 0.24, M.gold, 0, 0.018, 0.22),
-    ...both((s) => group(barrel(0.049, 0.26, 1.036, 0.056, M.blued, { x: s * 0.068, ring: M.gold, breech: 0.2 }),
-      at(sideProfile([[0, 0], [0.07, -0.04], [0.1, -0.012], [0.05, 0.004], [0, 0.03]], 0.026, 0.004, M.steel), s * 0.064, 0.07, 0.14),
+    ], 0.163, M.redwood, [
+      both((s) => barrel(0.049, 0.26, 1.036, 0.056, M.blued, { x: s * 0.068, ring: M.gold, breech: 0.2 })),
+      box(0.022, 0.03, 0.62, M.gold, 0, 0.108, 0.68), box(0.19, 0.07, 0.05, M.gold, 0, 0, 0.64),
+    ]), box(0.24, 0.115, 0.24, M.gold, 0, 0.018, 0.22),
+    ...both((s) => group(at(sideProfile([[0, 0], [0.07, -0.04], [0.1, -0.012], [0.05, 0.004], [0, 0.03]], 0.026, 0.004, M.steel), s * 0.064, 0.07, 0.14),
       gem(0.026, M.sapphire, s * 0.12, 0.018, 0.22))),
-    box(0.022, 0.03, 0.62, M.gold, 0, 0.108, 0.68), box(0.19, 0.07, 0.05, M.gold, 0, 0, 0.64),
     butt(-0.345, M.gold, 0.2, -0.066, 0.195), guard(-0.095, -0.01, M.gold, 0.16),
   ],
   // 短管雙管槍：鋸短的雙管、纏皮握把
@@ -424,9 +458,9 @@ export const WEAPON_BUILDERS = {
       [-0.2, -0.2], [-0.12, -0.18], [-0.06, -0.1], [0.05, 0.02], [0.075, 0.18],
       [-0.03, 0.2], [-0.09, 0.09], [-0.13, 0.0], [-0.21, -0.09], [-0.24, -0.16],
     ], 0.145, 0.016, M.walnut), box(0.2, 0.1, 0.16, M.steel, 0, 0.02, 0.17), box(0.206, 0.045, 0.09, M.brass, 0, 0.01, 0.17),
-    ...both((s) => group(barrel(0.046, 0.23, 0.598, 0.056, M.gunmetal, { x: s * 0.062, ring: M.gunmetal, breech: 0.18 }),
-      at(sideProfile([[0, 0], [0.065, -0.036], [0.088, -0.01], [0.046, 0.004], [0, 0.028]], 0.022, 0.004, M.iron), s * 0.056, 0.058, 0.11))),
-    box(0.016, 0.02, 0.32, M.steel, 0, 0.098, 0.42), at(box(0.186, 0.17, 0.05, M.leather), 0, -0.11, -0.085, 0.5), at(box(0.186, 0.16, 0.05, M.leather), 0, -0.155, -0.125, 0.5),
+    ...both((s) => group(at(sideProfile([[0, 0], [0.065, -0.036], [0.088, -0.01], [0.046, 0.004], [0, 0.028]], 0.022, 0.004, M.iron), s * 0.056, 0.058, 0.11))),
+    joint('barrel', [0, -0.02, 0.25], [both((s) => barrel(0.046, 0.23, 0.598, 0.056, M.gunmetal, { x: s * 0.062, ring: M.gunmetal, breech: 0.18 })), box(0.016, 0.02, 0.32, M.steel, 0, 0.098, 0.42)]),
+    at(box(0.186, 0.17, 0.05, M.leather), 0, -0.11, -0.085, 0.5), at(box(0.186, 0.16, 0.05, M.leather), 0, -0.155, -0.125, 0.5),
     guard(-0.085, 0.0, M.steel, 0.12),
   ],
   // 燧發手槍：舊木握把、鐵槍管、麻繩箍
@@ -544,8 +578,8 @@ export const WEAPON_BUILDERS = {
     ], 0.13, 0.017, M.darkWood),
     at(flatProfile([[-0.04, 0.17], [-0.043, 0.6], [-0.024, 0.69], [0.024, 0.69], [0.043, 0.6], [0.04, 0.17]], 0.019, 0.008, M.steel), 0, 0.105),
     crossbowLimbs(0.52, 0.62, 0.21, 0.24, M.gunmetal), box(0.16, 0.08, 0.1, M.brass, 0, 0.075, 0.61),
-    stock('magazine', box(0.1, 0.13, 0.34, M.cherry, 0, 0.19, 0.4), box(0.112, 0.142, 0.03, M.brass, 0, 0.19, 0.28), box(0.112, 0.142, 0.03, M.brass, 0, 0.19, 0.52),
-      box(0.06, 0.016, 0.16, M.brass, 0, 0.258, 0.4)), ...[0.15, 0.19, 0.23].map((y) => box(0.022, 0.022, 0.05, M.steel, 0, y, 0.585)),
+    joint('magazine', [0, 0.19, 0.4], [stock('magazine', box(0.1, 0.13, 0.34, M.cherry, 0, 0.19, 0.4), box(0.112, 0.142, 0.03, M.brass, 0, 0.19, 0.28), box(0.112, 0.142, 0.03, M.brass, 0, 0.19, 0.52),
+      box(0.06, 0.016, 0.16, M.brass, 0, 0.258, 0.4))]), ...[0.15, 0.19, 0.23].map((y) => box(0.022, 0.022, 0.05, M.steel, 0, y, 0.585)),
     box(0.14, 0.15, 0.024, M.brass, 0, -0.045, -0.265), guard(-0.075, 0.03, M.iron, 0.14),
   ],
   // 手弩：舊木握把、鐵弩臂、麻繩

@@ -501,7 +501,7 @@ let sight, crank;
  * Boss 武器外觀：base 提供握法與基本動作。build 自製整把模型，deco 疊加外裝，mechanism 是活動零件。
  */
 export const BOSS_WEAPON_LOOKS = {
-  josh_repeater: { base: 'repeater', deco: () => gearParts().joshRepeater.clone() },
+  josh_repeater: { base: 'repeater', hold: { reload: 'topLoad' }, deco: () => gearParts().joshRepeater.clone() },
   hunter_musket: {
     base: 'musket', mechanism: () => (sight ??= hunterSight()).clone(),
     hold: { muzzle: [0, 0.055, 1.653] },
@@ -509,7 +509,7 @@ export const BOSS_WEAPON_LOOKS = {
   },
   leon_crossbow: {
     base: 'heavyxbow', mechanism: () => (crank ??= leonCrank()).clone(),
-    hold: { cycle: 'winch' },
+    hold: { cycle: 'winch', nose: 1.4, crank: { center: LEON_CRANK_CENTER, radius: LEON_CRANK_RADIUS } },
     pose: (part, st, angle) => { part.rotation.x = angle; },
   },
   collector_xbow: { base: 'handxbow' },

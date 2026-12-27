@@ -127,6 +127,7 @@ WEAPON_BUILDERS.triple_gun = () => [makeTripleGun()];
 
 // 武器零件一起移動。同材質合成一個網格，戰局和角色共用其幾何。
 const weaponModels = new Map();
+const partMatrix = new THREE.Matrix4();
 
 /**
  * 武器模型。ref 是武器物品（裝著的配件會改外觀）或武器 id。
@@ -141,23 +142,38 @@ export function makeWeaponMesh(ref, part = '') {
   if (!weaponModels.has(cacheKey)) {
     const parts = look?.build ? look.build() : applyModLooks(buildWeapon(id + part), worn);
     parts.updateMatrixWorld(true);
-    const groups = new Map();
+    const owners = new Map([[null, new Map()]]);
     parts.traverse((part) => {
       if (!part.isMesh) return;
       const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
-      geometry.applyMatrix4(part.matrixWorld);
+      // 活動零件（weaponArt.js 的 joint）各自合併，幾何存成相對於轉軸的座標
+      let owner = part;
+      while (owner && !owner.userData.joint) owner = owner.parent;
+      geometry.applyMatrix4(owner ? partMatrix.copy(owner.matrixWorld).invert().multiply(part.matrixWorld) : part.matrixWorld);
+      if (!owners.has(owner)) owners.set(owner, new Map());
+      const groups = owners.get(owner);
       if (geometry !== part.geometry) part.geometry.dispose();
       if (!groups.has(part.material)) groups.set(part.material, []);
       groups.get(part.material).push(geometry);
     });
-    const model = new THREE.Group();
-    for (const [material, geometries] of groups) {
+    const model = new THREE.Group(), holders = new Map([[null, model]]);
+    const holderOf = (owner) => {
+      if (!holders.has(owner)) {
+        const node = new THREE.Group();
+        owner.matrixWorld.decompose(node.position, node.quaternion, node.scale);
+        node.userData = { ...owner.userData };
+        model.add(node);
+        holders.set(owner, node);
+      }
+      return holders.get(owner);
+    };
+    for (const [owner, groups] of owners) for (const [material, geometries] of groups) {
       const geometry = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries);
       if (geometries.length > 1) for (const part of geometries) part.dispose();
       geometry.userData.shared = true;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = true;
-      model.add(mesh);
+      holderOf(owner).add(mesh);
     }
     weaponModels.set(cacheKey, model);
   }
