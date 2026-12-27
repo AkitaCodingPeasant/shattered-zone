@@ -5,9 +5,9 @@ import { QUEST_NPCS } from '../data/questNpcs.js';
 import { makeItem } from '../data/items.js';
 import { angleDiff } from '../core/util.js';
 import { buildProp } from './propArt.js';
-import { playLayers, playNoise, playSyllable, playTone } from '../core/audio.js';
+import { playBlip, playLayers, playNoise, playTone } from '../core/audio.js';
 import { RUN_STEP, WALK_STEP } from '../data/bodySounds.js';
-import { syllables, voiceOf, VOICE_VOLUME } from '../data/voices.js';
+import { blips, voiceOf, VOICE_VOLUME } from '../data/voices.js';
 import { CameraRig } from './cameraRig.js';
 import { footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
@@ -505,7 +505,7 @@ export class Cutscenes {
     const { voice } = this.cur;
     if (!voice) return;
     voice.t += dt;
-    for (; voice.list[voice.i]?.at <= voice.t; voice.i++) playSyllable(voice.list[voice.i], VOICE_VOLUME);
+    for (; voice.list[voice.i]?.at <= voice.t; voice.i++) playBlip(voice.list[voice.i], VOICE_VOLUME);
   }
 
   setFov(fov) {
@@ -585,7 +585,7 @@ export class Cutscenes {
 
   say(line) {
     const voice = line && voiceOf(line.name);
-    this.cur.voice = voice ? { list: syllables(line.text, line.left, voice), t: 0, i: 0 } : null;
+    this.cur.voice = voice ? { list: blips(line.text, line.left, voice), t: 0, i: 0 } : null;
     this.cur.line = line;
     this.raid.ui.cinema.line(line);
   }
