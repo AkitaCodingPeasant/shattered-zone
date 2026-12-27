@@ -5,9 +5,11 @@ import { QUEST_NPCS } from '../data/questNpcs.js';
 import { makeItem } from '../data/items.js';
 import { angleDiff } from '../core/util.js';
 import { buildProp } from './propArt.js';
-import { playNoise, playTone } from '../core/audio.js';
+import { playLayers, playNoise, playSyllable, playTone } from '../core/audio.js';
+import { RUN_STEP, WALK_STEP } from '../data/bodySounds.js';
+import { syllables, voiceOf, VOICE_VOLUME } from '../data/voices.js';
 import { CameraRig } from './cameraRig.js';
-import { makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
+import { footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
 import { closeEyes, makeFall, poseFall } from './fallMotion.js';
 import { makeRise, riseEyes } from './riseMotion.js';
@@ -23,6 +25,9 @@ const TURN = 9;            // 轉身快慢
 const FACE_HEIGHT = 1;     // 鏡頭拉近時改看身體中段（公尺）
 const LINE_TIME = [1.3, 0.15]; // 台詞沒寫 time 時停留的秒數：基本＋每個字
 const SMOKE_LIFT = 0.5;
+const STEP_VOLUME = 0.2;   // 演員走在鏡頭前的腳步聲，越遠越小，STEP_RANGE 公尺外聽不到
+const STEP_RANGE = 26;
+const KNOCK_GAP = 0.22;    // 'knock' 每一下隔幾秒，馬車的 jolt 要對上
 const BEAM_LAYERS = 28;
 
 const BEAM_SHARE = 10 / BEAM_LAYERS; // 層數越多越柔和，每層按比例變淡
@@ -53,7 +58,6 @@ const SOUNDS = {
   rumble: () => { playNoise({ vol: 0.9, from: 220, to: 40, dur: 2.2, type: 'lowpass' }); playTone(46, 1.8, 0.3, 'sine'); },
   sting: () => { playTone(98, 0.9, 0.22, 'sawtooth'); playNoise({ vol: 0.5, from: 500, to: 80, dur: 0.5, type: 'lowpass' }); },
   cart: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.16 + (k % 3) * 0.05, from: 260 - (k % 2) * 70, to: 90, dur: 0.16, q: 2 }), k * 330 + (k % 3) * 40); },
-  hoof: () => { for (let k = 0; k < 5; k++) setTimeout(() => playNoise({ vol: 0.14, from: 900, to: 200, dur: 0.06, q: 2 }), k * 260); },
   bell: () => {
     for (const d of [0, 1100]) for (const [f, dur, vol] of [[196, 2.6, 0.2], [392, 1.9, 0.12], [470, 1.5, 0.09], [588, 1.1, 0.06]]) setTimeout(() => playTone(f, dur, vol, 'sine'), d);
   },
@@ -67,14 +71,13 @@ const SOUNDS = {
   water: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.12, from: 700, to: 240, dur: 0.7, type: 'lowpass' }), k * 1100); },
   latch: () => { for (const [d, f] of [[0, 1500], [140, 900]]) setTimeout(() => playNoise({ vol: 0.3, from: f, to: f / 3, dur: 0.07, q: 3 }), d); },
   creak: () => { for (let k = 0; k < 6; k++) setTimeout(() => playTone(150 + (k % 3) * 28 + k * 9, 0.16, 0.035, 'sawtooth'), k * 130); playNoise({ vol: 0.16, from: 300, to: 120, dur: 0.8, type: 'lowpass' }); },
-  steps: () => { for (let k = 0; k < 5; k++) setTimeout(() => playNoise({ vol: 0.16, from: 380 - (k % 2) * 90, to: 100, dur: 0.1, type: 'lowpass' }), k * 430); },
   drag: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.26, from: 320, to: 150, dur: 0.3, q: 1.4 }), k * 230); },
   cloth: () => { playNoise({ vol: 0.3, from: 1900, to: 500, dur: 0.22, q: 0.8 }); },
   buckle: () => { playNoise({ vol: 0.3, from: 2600, to: 900, dur: 0.06, q: 4 }); playTone(70, 0.16, 0.22, 'sine'); },
   lamp: () => { playNoise({ vol: 0.22, from: 500, to: 1500, dur: 0.2, q: 1 }); playTone(520, 0.12, 0.03, 'sine'); },
   quill: () => { for (let k = 0; k < 7; k++) setTimeout(() => playNoise({ vol: 0.09, from: 3400 - (k % 2) * 900, to: 2300, dur: 0.08, q: 2 }), k * 125); },
   book: () => { playNoise({ vol: 0.5, from: 480, to: 90, dur: 0.16, type: 'lowpass' }); },
-  knock: () => { for (const d of [0, 220, 440]) setTimeout(() => playNoise({ vol: 0.5, from: 420, to: 160, dur: 0.09, q: 3 }), d); },
+  knock: () => { for (const k of [0, 1, 2]) setTimeout(() => playNoise({ vol: 0.5, from: 420, to: 160, dur: 0.09, q: 3 }), k * KNOCK_GAP * 1000); },
 };
 
 /** 演出中的一個角色：另外擺的演員，或借用場上本人的模型（演完放回原位） */
@@ -192,6 +195,7 @@ class Actor {
     mesh.rotation.set(0, this.yaw, 0, 'YXZ');
     mesh.position.copy(pos);
     poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
+    if (!ride && footfall(mesh)) this.raid.cutscenes.step(pos, !!goal?.run);
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
     this.aimK += (this.aimTo - this.aimK) * (1 - Math.exp(-dt * 8));
     if (this.motion) this.motion.t += dt;
@@ -223,13 +227,16 @@ class PropActor {
     this.goal = null;
     this.turn = null; // 慢慢轉向：{ from, to, time, t }，門板用
     this.fall = null; // 倒塌：{ tilt 弧度, sink 公尺, time, t }
+    this.shake = null; // 裡面的東西在撞：{ power, hits, t }
+    this.rolled = 0;  // 馬車一共走了幾公尺
     this.mesh.visible = !hide;
     raid.scene.add(this.mesh);
   }
 
   jump(pos) { this.pos.copy(pos); this.goal = null; }
 
-  act({ face, time = 0, hide, fall }) {
+  act({ face, time = 0, hide, fall, jolt }) {
+    if (jolt) this.shake = { power: jolt.power ?? 1, hits: jolt.hits ?? 1, t: 0 };
     if (face != null && time) this.turn = { from: this.yaw, to: rad(face), time, t: 0 };
     else if (face != null) { this.yaw = rad(face); this.turn = null; }
     if (hide != null) this.mesh.visible = !hide;
@@ -243,6 +250,7 @@ class PropActor {
       const k = d <= step ? 1 : step / d;
       pos.x += dx * k;
       pos.z += dz * k;
+      this.rolled += (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) * k; // 往車頭方向走是正的
       if (k === 1) this.goal = null;
       const ground = this.raid.world.heightAt(pos.x, pos.z) + this.lift;
       pos.y += (ground - pos.y) * (1 - Math.exp(-dt * 14));
@@ -262,6 +270,29 @@ class PropActor {
     }
     mesh.position.set(pos.x, pos.y - sink, pos.z);
     mesh.rotation.set(tilt, this.yaw, 0, 'YXZ');
+    if (mesh.userData.wheels) this.rattle(dt);
+  }
+
+  /** 馬車：輪子依走過的距離滾動，車身在石板路上顛簸，箱子被撞時整台跳一下再晃幾下 */
+  rattle(dt) {
+    const { body, wheels, radius } = this.mesh.userData, { rolled, shake } = this;
+    for (const w of wheels) w.rotation.x = rolled / radius;
+    let hop = 0, sway = Math.sin(rolled * 5.3) * 0.024 + Math.sin(rolled * 8.9) * 0.014, nod = Math.sin(rolled * 6.7 + 1) * 0.015;
+    if (shake) {
+      shake.t += dt;
+      for (let n = 0; n < shake.hits; n++) {
+        const t = shake.t - n * KNOCK_GAP;
+        if (t <= 0) continue;
+        const side = n % 2 ? -1 : 1, fade = shake.power * Math.exp(-t * 8);
+        hop += Math.max(0, Math.sin(Math.min(t / 0.13, 1) * Math.PI)) * 0.07 * shake.power;
+        sway += side * Math.sin(t * 42) * 0.075 * fade;
+        nod += Math.sin(t * 35) * 0.035 * fade;
+      }
+      if (shake.t > shake.hits * KNOCK_GAP + 0.9) this.shake = null;
+    }
+    body.position.y = hop + Math.abs(Math.sin(rolled * 7.1)) * 0.022;
+    body.rotation.set(nod, 0, sway);
+    this.mesh.position.y += Math.max(0, hop - 0.05); // 撞得夠大力時連輪子一起離地
   }
 
   dispose() {
@@ -461,6 +492,22 @@ export class Cutscenes {
     raid.ui.cinema.close();
   }
 
+  /** 演員的一步。畫面還全黑、沒有鏡頭時當作就在旁邊 */
+  step(pos, run) {
+    const { cur, raid } = this;
+    if (cur.stomp) return;
+    const near = cur.cam ? clamp01(1.2 - raid.camera.position.distanceTo(pos) / STEP_RANGE) : 1;
+    playLayers(run ? RUN_STEP : WALK_STEP, STEP_VOLUME * near);
+  }
+
+  /** 照台詞的進度發出講話聲 */
+  talk(dt) {
+    const { voice } = this.cur;
+    if (!voice) return;
+    voice.t += dt;
+    for (; voice.list[voice.i]?.at <= voice.t; voice.i++) playSyllable(voice.list[voice.i], VOICE_VOLUME);
+  }
+
   setFov(fov) {
     const { camera } = this.raid;
     this.fov = fov;
@@ -528,13 +575,17 @@ export class Cutscenes {
       Object.assign(b, { from: b.mesh.material.opacity, to: to * BEAM_SHARE, time, t: 0 });
     }
     if (step.shake) cur.shake = Math.max(cur.shake, step.shake);
-    for (const id of [step.sound ?? []].flat()) SOUNDS[id]();
+    const sounds = [step.sound ?? []].flat();
+    cur.stomp = sounds.includes('march') || sounds.includes('boots'); // 這兩種已經是整段的腳步聲
+    for (const id of sounds) SOUNDS[id]();
     for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).add(new THREE.Vector3(0, SMOKE_LIFT, 0)), Math.random() * Math.PI * 2, step.dust);
     // 沒有新台詞的步驟讓上一句繼續（跨鏡頭的台詞）
     if (step.line) this.say({ ...step.line, left: lineTime(step.line) });
   }
 
   say(line) {
+    const voice = line && voiceOf(line.name);
+    this.cur.voice = voice ? { list: syllables(line.text, line.left, voice), t: 0, i: 0 } : null;
     this.cur.line = line;
     this.raid.ui.cinema.line(line);
   }
@@ -620,6 +671,7 @@ export class Cutscenes {
     raid.placeSun(focus);
     raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw, !cur.scene.solid);
     raid.effects.update(slow);
+    this.talk(dt);
     if (cur.line && (cur.line.left -= dt) <= 0) this.say(null);
     if (cur.eyes) {
       const { from, to, time } = cur.eyes;

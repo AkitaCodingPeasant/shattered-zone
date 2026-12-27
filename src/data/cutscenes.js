@@ -46,6 +46,7 @@
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
  *               gesture: 商人的手勢，null = 恢復平常的待機
  *             citywall 與 gust 另有 blast: true 引爆（每段演出一次）；citywall 可以先用 charge: 秒數，讓石縫慢慢撐開透光（game/wallBlast.js）
+ *             wagon 的輪子會自己滾；jolt: { power 力道, hits 撞幾下 } 讓車身跟著箱子裡的敲打聲震動（'knock' 是三下）
  *             其他道具另有 { face, time }：慢慢轉過去（開門）、fall: { tilt 度, sink 公尺, time, delay }：倒塌
  *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
  *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
@@ -56,9 +57,10 @@
  *   eyes      { open 0 閉眼～1 全開, blur 失焦像素, time }：主觀視角的眨眼與模糊
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
- *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
+ *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'water' 划水、
  *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
- *             'latch' 門閂、'creak' 開門、'steps' 走路、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
+ *             'latch' 門閂、'creak' 開門、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
+ *             走路與跑步的腳步聲會自動配上，不用寫；'march'、'boots' 的那一步改用它們。講話聲也是自動的，嗓音見 data/voices.js
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
  *   wait      秒數，或 'move' 等所有人走到定位。有 line 時兩者都要滿足
  */
@@ -79,25 +81,25 @@ export const CUTSCENES = [
     },
     steps: [
       // 黑畫面先聽到車聲與隊長的話，台詞跨進第一個鏡頭
-      { fade: { to: 1 }, act: { player: { at: [76, 11], face: -62 } }, sound: ['cart', 'hoof'], line: { name: '隊長', text: '「送到城外就結束了。別問箱子裡是什麼。」', time: 3, over: true },
+      { fade: { to: 1 }, act: { player: { at: [76, 11], face: -62 } }, sound: 'cart', line: { name: '隊長', text: '「送到城外就結束了。別問箱子裡是什麼。」', time: 3, over: true },
         move: { cart: { to: [58, 18.6], speed: 1.7 }, lead: { to: [55, 20.2], speed: 1.7 }, mate: { to: [59.6, 20.4], speed: 1.7 }, rear: { to: [60.4, 16.4], speed: 1.7 }, player: { to: [63, 17], speed: 1.7 } }, wait: 1.1 },
       // 貼地跟著車輪
       { fade: { to: 0, time: 0.4 }, sound: 'cart', wait: 1.8,
         camera: [{ at: 'cart', follow: true, zoom: 0.17, yaw: -30, pitch: 5, lift: 0.7, fov: 50, roll: -4, sway: 1 }, { at: 'cart', follow: true, zoom: 0.14, yaw: 0, pitch: 7, lift: 0.8, fov: 50, roll: 0, time: 2.4, ease: 'linear', sway: 1 }] },
       // 側面跟拍
-      { line: { name: '隊友', text: '「半夜出城，連守衛都沒問一句。」', time: 2, over: true }, sound: 'hoof', wait: 1.6,
+      { line: { name: '隊友', text: '「半夜出城，連守衛都沒問一句。」', time: 2, over: true }, wait: 1.6,
         camera: [{ at: 'mate', follow: true, zoom: 0.13, yaw: -15, pitch: 9, fov: 34, sway: 1 }, { at: 'mate', follow: true, zoom: 0.11, yaw: -35, pitch: 8, fov: 34, time: 2, ease: 'linear', sway: 1 }] },
       // 隊長正面，望遠壓縮
       { line: { name: '隊長', text: '「少說話，看路。」', time: 1.3, over: true }, wait: 1.3,
         camera: { at: 'lead', follow: true, zoom: 0.24, yaw: -66, pitch: 7, lift: 1.1, fov: 16, sway: 1.4 } },
       // 正上方：敲打聲，全隊停住
       { camera: [{ at: 'cart', follow: true, zoom: 0.5, yaw: -62, pitch: 88, roll: 10, fov: 36 }, { at: 'cart', follow: true, zoom: 0.36, yaw: -62, pitch: 88, roll: 0, fov: 36, time: 1.4, ease: 'linear' }], wait: 0.8 },
-      { sound: 'knock', move: { cart: null, lead: null, mate: null, rear: null, player: null }, wait: 0.6 },
+      { sound: 'knock', act: { cart: { jolt: { power: 0.7, hits: 3 } } }, move: { cart: null, lead: null, mate: null, rear: null, player: null }, wait: 0.6 },
       // 敲打聲接三個快切
-      { sound: 'knock', camera: [{ at: 'cart', zoom: 0.19, yaw: 112, pitch: 6, lift: 1.5, fov: 36, roll: 6 }, { at: 'cart', zoom: 0.14, yaw: 114, pitch: 6, lift: 1.5, fov: 36, roll: 6, time: 0.5, ease: 'out' }], shake: 0.12, act: { mate: { face: 170 }, rear: { face: 215 }, lead: { face: 118 }, player: { face: -65 } }, wait: 0.6 },
+      { sound: 'knock', camera: [{ at: 'cart', zoom: 0.19, yaw: 112, pitch: 6, lift: 1.5, fov: 36, roll: 6 }, { at: 'cart', zoom: 0.14, yaw: 114, pitch: 6, lift: 1.5, fov: 36, roll: 6, time: 0.5, ease: 'out' }], shake: 0.12, act: { cart: { jolt: { power: 1, hits: 3 } }, mate: { face: 170 }, rear: { face: 215 }, lead: { face: 118 }, player: { face: -65 } }, wait: 0.6 },
       { line: { name: '隊友', text: '「……箱子裡有聲音。」', time: 1.5, over: true }, camera: [{ at: 'mate', zoom: 0.085, yaw: 150, pitch: 6, lift: 1.15, fov: 34, sway: 1 }, { at: 'mate', zoom: 0.07, yaw: 158, pitch: 6, lift: 1.15, fov: 34, time: 1.4, sway: 1 }], wait: 1.3 },
       { line: { name: '隊長', text: '「別碰它。」', time: 1, over: true }, camera: { at: 'lead', zoom: 0.075, yaw: 100, pitch: -4, lift: 1.1, fov: 38, roll: -8, sway: 0.6 }, wait: 0.9 },
-      { sound: ['knock', 'slam'], shake: 0.4, camera: [{ at: 'cart', zoom: 0.13, yaw: 117, pitch: 4, lift: 1.5, fov: 32, roll: -8 }, { at: 'cart', zoom: 0.095, yaw: 117, pitch: 4, lift: 1.5, fov: 28, roll: -8, time: 0.3, ease: 'out' }], wait: 0.5 },
+      { sound: ['knock', 'slam'], shake: 0.4, act: { cart: { jolt: { power: 1.9, hits: 3 } } }, camera: [{ at: 'cart', zoom: 0.13, yaw: 117, pitch: 4, lift: 1.5, fov: 32, roll: -8 }, { at: 'cart', zoom: 0.095, yaw: 117, pitch: 4, lift: 1.5, fov: 28, roll: -8, time: 0.3, ease: 'out' }], wait: 0.5 },
       // 紅光掃過玩家的臉：推軌變焦
       { sound: ['sting', 'riser'], light: { color: 0xff6a5c, power: 1.05, time: 0.25 }, act: { lead: { face: 98 }, mate: { face: 98 }, rear: { face: 98 }, player: { face: 98 } },
         camera: [{ at: 'player', zoom: 0.07, yaw: 88, pitch: 3, lift: 1.1, fov: 60, roll: 0 }, { at: 'player', zoom: 0.24, yaw: 88, pitch: 3, lift: 1.1, fov: 17, time: 1.2, ease: 'in' }], wait: 1.25 },
@@ -119,7 +121,7 @@ export const CUTSCENES = [
       { sound: ['slam', 'debris'], shake: 1.3, speed: 1, wait: 0.6 },
       // 塵浪夾著碎石掃過來，把人掀翻：離城近的先被吹倒，慢動作一路掃到玩家
       { sound: ['gust', 'slam'], shake: 1, speed: 0.55,
-        act: { gust: { blast: true }, player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5, delay: 0.1 } }, mate: { fall: { kind: 'blown', delay: 0.2, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.3, seed: 41 } } },
+        act: { gust: { blast: true }, cart: { jolt: { power: 1.6 } }, player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5, delay: 0.1 } }, mate: { fall: { kind: 'blown', delay: 0.2, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.3, seed: 41 } } },
         camera: [{ at: 'cart', zoom: 0.21, yaw: -72, pitch: 6, lift: 1.3, fov: 54, roll: 3 }, { at: 'cart', zoom: 0.24, yaw: -74, pitch: 5, lift: 1.1, fov: 54, roll: -5, time: 1.2, ease: 'out' }], wait: 1 },
       { sound: 'slam', shake: 0.6, speed: 0.5,
         camera: [{ at: ['player', -0.3, 0], zoom: 0.15, yaw: 24, pitch: 5, lift: 0.8, fov: 46, roll: 6 }, { at: ['player', -1.4, 0], zoom: 0.12, yaw: 14, pitch: 5, lift: 0.45, fov: 46, roll: 14, time: 1.1 }], wait: 1.05 },
@@ -176,9 +178,9 @@ export const CUTSCENES = [
       { fade: { to: 1 }, wear: { armor: false, helm: false, pack: false, weapon: false }, light: { color: 0xffc890, power: 0.34 }, act: { player: { at: [4.6, 12.2], face: 0 } }, sound: 'knock', wait: 0.9 },
       { sound: ['latch', 'creak'], line: { name: '奧托', text: '「……就你一個？進來吧。」', time: 1.9, over: true }, wait: 1.5 },
       // 貼地跟拍：提燈走下階梯
-      { fade: { to: 0, time: 0.5 }, sound: 'steps', move: { otto: { to: [12.6, 14.2], speed: 1.9 }, player: { to: [4.6, 13.5], speed: 1.9 } }, wait: 0.75,
+      { fade: { to: 0, time: 0.5 }, move: { otto: { to: [12.6, 14.2], speed: 1.9 }, player: { to: [4.6, 13.5], speed: 1.9 } }, wait: 0.75,
         camera: [{ at: 'otto', follow: true, zoom: 0.15, yaw: 62, pitch: 3, lift: 0.75, fov: 44, sway: 0.8 }, { at: 'otto', follow: true, zoom: 0.13, yaw: 78, pitch: 4, lift: 0.85, fov: 44, time: 2.6, ease: 'linear', sway: 0.8 }] },
-      { move: { player: { to: [11, 13.9], speed: 1.9 } }, sound: 'steps', wait: 1.5 },
+      { move: { player: { to: [11, 13.9], speed: 1.9 } }, wait: 1.5 },
       // 越過玩家的肩膀：燈一盞一盞亮起
       { act: { player: { at: [11.4, 14.3], face: 85 }, otto: { at: [14.6, 14.2], face: 90 } }, move: { otto: { to: [18.4, 14.6], speed: 1.7 }, player: { to: [13, 14.6], speed: 1.1 } }, line: { name: '奧托', text: '「以前是公會的倉庫，現在沒人用了。」', time: 2.4, over: true },
         sound: 'lamp', light: { color: 0xffc890, power: 0.55, time: 0.25 }, camera: [{ at: 'player', follow: true, zoom: 0.16, yaw: -112, pitch: 9, lift: 1.25, fov: 52, sway: 0.7 }, { at: 'player', follow: true, zoom: 0.2, yaw: -100, pitch: 11, lift: 1.3, fov: 52, time: 2.4, ease: 'linear', sway: 0.7 }], wait: 0.7 },
@@ -211,7 +213,7 @@ export const CUTSCENES = [
       { line: { name: '奧托', text: '「……其他的，不急。」', time: 1.7, over: true }, camera: [{ at: 'otto', zoom: 0.075, yaw: -78, pitch: 4, lift: 1.05, fov: 30, sway: 0.5 }, { at: 'otto', zoom: 0.066, yaw: -78, pitch: 4, lift: 1.05, fov: 30, time: 1.6, ease: 'linear', sway: 0.5 }], wait: 1.5 },
       { act: { otto: { gesture: 'shut' } }, sound: 'book', shake: 0.1, wait: 0.6 },
       // 奧托上樓，地下室只剩一個人
-      { wear: { weapon: true }, act: { otto: { at: [11.6, 14], gesture: 'lantern' }, player: { at: [17, 23], face: -50 } }, move: { otto: { to: [4.6, 13.5], speed: 1.8 } }, sound: 'steps',
+      { wear: { weapon: true }, act: { otto: { at: [11.6, 14], gesture: 'lantern' }, player: { at: [17, 23], face: -50 } }, move: { otto: { to: [4.6, 13.5], speed: 1.8 } },
         camera: [{ at: [15.4, 21.6], zoom: 0.24, yaw: 34, pitch: 32, lift: 1, fov: 50 }, { at: [16.4, 22.2], zoom: 0.42, yaw: 24, pitch: 38, lift: 0.8, fov: 46, time: 2.6 }], wait: 2.4 },
       { act: { otto: { hide: true } }, sound: ['creak', 'latch'], camera: { zoom: 0.8, yaw: 0, pitch: 46, time: 1.5 }, wait: 1.5 },
     ],
@@ -223,10 +225,10 @@ export const CUTSCENES = [
     actors: { otto: { trader: 'otto', at: [5, 11.3], face: -30, gesture: 'read' } },
     steps: [
       // 走上階梯
-      { wear: { weapon: false }, act: { player: { at: [9.4, 13.6], face: -90 } }, move: { player: { to: [4.6, 13.5], speed: 2 } }, sound: 'steps',
+      { wear: { weapon: false }, act: { player: { at: [9.4, 13.6], face: -90 } }, move: { player: { to: [4.6, 13.5], speed: 2 } },
         camera: [{ at: 'player', follow: true, zoom: 0.15, yaw: 34, pitch: 3, lift: 0.7, fov: 46, sway: 0.8 }, { at: 'player', follow: true, zoom: 0.14, yaw: 14, pitch: 2, lift: 1, fov: 46, time: 2.2, ease: 'linear', sway: 0.8 }], wait: 1.7 },
       // 奧托沒有抬頭
-      { act: { player: { hide: true } }, line: { name: '奧托', text: '「要出門？順路幫我帶點東西。」', time: 2.2, over: true }, sound: 'steps', camera: [{ at: 'otto', zoom: 0.1, yaw: -14, pitch: 4, lift: 1, fov: 36, sway: 0.6 }, { at: 'otto', zoom: 0.082, yaw: -20, pitch: 4, lift: 1.02, fov: 36, time: 2, ease: 'linear', sway: 0.6 }], wait: 1.9 },
+      { act: { player: { hide: true } }, line: { name: '奧托', text: '「要出門？順路幫我帶點東西。」', time: 2.2, over: true }, camera: [{ at: 'otto', zoom: 0.1, yaw: -14, pitch: 4, lift: 1, fov: 36, sway: 0.6 }, { at: 'otto', zoom: 0.082, yaw: -20, pitch: 4, lift: 1.02, fov: 36, time: 2, ease: 'linear', sway: 0.6 }], wait: 1.9 },
       // 遞出委託單
       { act: { player: { hide: false, at: [3.98, 11.5], face: 82 }, otto: { at: [5.02, 11.5], face: -84, gesture: 'give' } }, move: { player: null }, sound: 'cloth',
         camera: [{ at: [4.55, 11.5], zoom: 0.082, yaw: 6, pitch: 12, lift: 0.85, fov: 40, roll: 4 }, { at: [4.55, 11.5], zoom: 0.07, yaw: 2, pitch: 14, lift: 0.85, fov: 40, roll: 0, time: 0.9, ease: 'out' }], line: { name: '奧托', text: '「鐵釘和皮革，補門板用的。柳渡村撿得到。」', time: 2.6, over: true }, wait: 1.1 },
@@ -235,7 +237,7 @@ export const CUTSCENES = [
       // 推開門，光照進來
       { act: { player: { at: [4.35, 11.2], face: 180 }, otto: { at: [5.05, 12.4], face: -150 }, day: { hide: false }, door: { face: -91, time: 1.3 } }, sound: ['latch', 'creak'], light: { color: 0xffe9c0, power: 1.55, time: 1.3 },
         camera: [{ at: [4.5, 10.8], zoom: 0.17, yaw: -9, pitch: 7, lift: 1, fov: 48 }, { at: [4.5, 10.8], zoom: 0.145, yaw: -7, pitch: 5, lift: 1.05, fov: 48, time: 1.6 }], wait: 1.3 },
-      { move: { player: { to: [4.5, 9.9], speed: 0.9 } }, sound: 'steps', wait: 0.5 },
+      { move: { player: { to: [4.5, 9.9], speed: 0.9 } }, wait: 0.5 },
       // 奧托看著他的背影
       { act: { player: { hide: true }, otto: { face: -165 } }, line: { name: '奧托', text: '「……活著回來比較重要。」', time: 2.2, over: true }, camera: [{ at: 'otto', zoom: 0.085, yaw: -150, pitch: 3, lift: 1.05, fov: 32, sway: 0.5 }, { at: 'otto', zoom: 0.075, yaw: -156, pitch: 3, lift: 1.05, fov: 32, time: 1.8, ease: 'linear', sway: 0.5 }], wait: 1.5 },
       { fade: { to: 1, color: '#fff6e0', time: 0.8 }, wait: 1 },

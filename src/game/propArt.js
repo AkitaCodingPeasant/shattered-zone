@@ -155,7 +155,9 @@ function cover() {
   return [mapTo(cloth, 'cloth'), mapTo(arch(0.4, 1.42), 'hole')];
 }
 
-function wagonGeometry() {
+const WAGON_WHEEL = { radius: 0.4, x: 0.74, z: 0.5 };
+
+function wagonGeometry(wheels = true) {
   const parts = [
     ...cover(),
     box('planks', [1.14, 0.42, 1.76], [0, 0.78, 0]),
@@ -166,7 +168,7 @@ function wagonGeometry() {
   ];
   for (const s of [-1, 1]) {
     parts.push(box('beam', [0.08, 0.08, 0.62], [s * 0.26, 0.33, -1.02], -0.85)); // 車轅
-    parts.push(...wheel(0.4, s * 0.74, -0.5), ...wheel(0.4, s * 0.74, 0.5));
+    if (wheels) for (const z of [-1, 1]) parts.push(...wheel(WAGON_WHEEL.radius, s * WAGON_WHEEL.x, z * WAGON_WHEEL.z));
   }
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
@@ -843,13 +845,30 @@ function buildLedger() {
   return root;
 }
 
-const STAGE_BUILDS = { daylight: buildDaylight, ledger: buildLedger };
+/** 會動的馬車：車身和四個輪子分開，車頭朝 +z。userData.wheels 由演出轉動，userData.body 用來顛簸 */
+function buildWagon() {
+  const root = new THREE.Group(), { radius, x, z } = WAGON_WHEEL;
+  const part = (geometry) => {
+    const mesh = new THREE.Mesh(geometry, propMaterial());
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+    return mesh;
+  };
+  const wheels = [-1, 1].flatMap((a) => [-1, 1].map((b) => {
+    const mesh = part(merge(wheel(radius, 0, 0)).translate(0, -radius, 0));
+    mesh.position.set(a * x, radius, b * z);
+    return mesh;
+  }));
+  root.userData = { body: part(wagonGeometry(false).rotateY(Math.PI)), wheels, radius };
+  return root;
+}
+
+const STAGE_BUILDS = { daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {
   if (STAGE_BUILDS[kind]) return STAGE_BUILDS[kind]();
   const geometry = (STAGE_MODELS[kind] ?? MODELS[kind])();
-  if (kind === 'wagon') geometry.rotateY(Math.PI);
   const mesh = new THREE.Mesh(geometry, propMaterial());
   mesh.castShadow = mesh.receiveShadow = true;
   const root = new THREE.Group();

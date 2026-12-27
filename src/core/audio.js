@@ -302,3 +302,57 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
   }
   return () => out.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
 }
+
+/** 講話的一個音節（內容見 data/voices.js）：鋸齒波當聲帶，經過三個跟著嘴型移動的共鳴。at 是幾秒後開始 */
+export function playSyllable({ dur, pitch, to, from, mouth, onset, size, rough, vol }, volume = 0.3, at = 0) {
+  if (!ctx) return;
+  const t = ctx.currentTime + at, end = t + dur, out = ctx.createGain(), soft = ctx.createBiquadFilter(), throat = ctx.createGain();
+  const attack = onset === 'b' || onset === 'g' ? 0.008 : 0.02;
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime(vol * volume, t + attack);
+  out.gain.setValueAtTime(vol * volume, t + dur * 0.55);
+  out.gain.linearRampToValueAtTime(0, end);
+  soft.type = 'lowpass';
+  soft.frequency.value = 3600;
+  soft.connect(out).connect(master);
+
+  const voice = ctx.createOscillator();
+  voice.type = 'sawtooth';
+  voice.frequency.setValueAtTime(pitch, t);
+  voice.frequency.linearRampToValueAtTime(to, end);
+  voice.connect(throat);
+  if (rough) { // 沙啞：音量快速抖動
+    const shake = ctx.createOscillator(), depth = ctx.createGain();
+    shake.frequency.value = pitch * 0.5;
+    depth.gain.value = rough * 0.45;
+    shake.connect(depth).connect(throat.gain);
+    shake.start(t);
+    shake.stop(end);
+  }
+  // 雙唇與鼻音從閉著的嘴型張開，喉音從中間開始
+  const start = onset === 'b' ? [220, 700, 2200] : onset === 'm' ? [250, 1000, 2100] : onset === 'g' ? [280, 1700, 2100] : from;
+  mouth.forEach((hz, k) => {
+    const f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass';
+    f.Q.value = [5, 9, 11][k];
+    f.frequency.setValueAtTime(start[k] * size, t);
+    f.frequency.linearRampToValueAtTime(from[k] * size, t + Math.min(0.045, dur * 0.4));
+    f.frequency.linearRampToValueAtTime(hz * size, end);
+    g.gain.value = [1.2, 2.3, 1.7][k];
+    throat.connect(f).connect(g).connect(soft);
+  });
+  voice.start(t);
+  voice.stop(end);
+  if (onset === 's' || onset === 'g') { // 氣音與喉音前面的一點氣流
+    const breath = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), len = onset === 's' ? 0.05 : 0.018;
+    breath.buffer = noise;
+    f.type = 'bandpass';
+    f.frequency.value = onset === 's' ? 3800 : 1700;
+    f.Q.value = 1.2;
+    g.gain.setValueAtTime(vol * volume * 0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    breath.connect(f).connect(g).connect(master);
+    breath.start(t, (pitch * 7 % 40) / 100);
+    breath.stop(t + len + 0.01);
+  }
+}
