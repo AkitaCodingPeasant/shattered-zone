@@ -166,12 +166,12 @@ export class Cutaway {
     });
   }
 
-  /** yaw：鏡頭的水平角度（cameraRig.js） */
-  update(pos, dt, camera, yaw) {
+  /** yaw：鏡頭的水平角度（cameraRig.js）；allow：false = 牆一律維持實心（局內演出的 solid） */
+  update(pos, dt, camera, yaw, allow = true) {
     this.uniforms.cutSide.value.set(Math.sin(yaw), Math.cos(yaw));
     const foot = this.uniforms.cutFoot.value;
-    const on = this.hides(pos, camera);
-    this.strength = on ? Math.min(1, this.strength + dt / CUTAWAY.fadeIn) : Math.max(0, this.strength - dt / CUTAWAY.fadeOut);
+    const on = allow && this.hides(pos, camera);
+    this.strength = !allow ? 0 : on ? Math.min(1, this.strength + dt / CUTAWAY.fadeIn) : Math.max(0, this.strength - dt / CUTAWAY.fadeOut);
     this.uniforms.cutStrength.value = this.strength;
     // 高度平滑跟上，翻越或走樓梯時洞的邊緣才不會跳
     const y = this.footReady ? foot.y + (pos.y - foot.y) * (1 - Math.exp(-dt * 12)) : pos.y;

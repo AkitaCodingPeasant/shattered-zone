@@ -604,7 +604,7 @@ export class Cutscenes {
       raid.camera.rotation.z += a * Math.sin(t * 1.1 + 2);
     }
     raid.placeSun(focus);
-    raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw);
+    raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw, !cur.scene.solid);
     raid.effects.update(slow);
     if (cur.line && (cur.line.left -= dt) <= 0) this.say(null);
     if (cur.eyes) {

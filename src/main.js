@@ -223,6 +223,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
     const practice = !!sim || !!TEST || opening || hideout; // 試玩、模擬、新手關、藏身處不算任務
     const useTestKit = !event && ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test', OPENING_MAP].includes(TEST?.map) || (TEST && save.opening);
     const loadout = kit ? kit.loadout : event?.map === OPENING_MAP ? mapTestLoadout(OPENING_MAP)
+      : event?.kind === 'scene' ? { ...deepClone(save.loadout), skill: save.skill } // 單看演出：穿自己目前的裝備
       : sim ? simulatorLoadout((bossTest ?? event).loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !hideout && !loadout.weapons.some(Boolean);
