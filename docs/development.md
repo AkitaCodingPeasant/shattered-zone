@@ -61,6 +61,7 @@
 自動化瀏覽器使用以下設定。
 
 - Chrome 加 `--mute-audio`。用獨立的 `--user-data-dir` 保護使用者存檔。
+- 一律用 `--headless=new`。遊戲會鎖定滑鼠，連測試瀏覽器也會抓走使用者真正的游標；`src/core/input.js` 看到無頭 Chrome 就不鎖。有視窗的測試瀏覽器擋不到，要先把 `Element.prototype.requestPointerLock` 換成空函式再載入頁面。
 - 遠端除錯用 9444，9333 已有其他程式使用。只關閉自己啟動的 Chrome。
 - 若 5173 已有此專案的 Vite，直接共用。若瀏覽器仍取得舊版檔案，更新該檔的修改時間觸發監看。
 - 無頭 Chrome 的軟體繪圖可能跑得較慢。進戰局時輪詢 `__game.raid`，等待遊戲內事件時看 `raid.elapsed`。

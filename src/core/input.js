@@ -1,5 +1,8 @@
 import { UiCursor } from './uiCursor.js';
 
+// 自動測試用的無頭 Chrome 在 Windows 上鎖定滑鼠時，會把使用者真正的游標一起抓走，所以一律不鎖
+const CAN_LOCK = !/HeadlessChrome/.test(navigator.userAgent);
+
 export class Input {
   constructor(canvas) {
     this.keys = new Set();
@@ -77,7 +80,7 @@ export class Input {
    */
   lock(tries = 5) {
     clearTimeout(this.lockRetry);
-    if (this.locked || !this.wantsLock || !this.canvas.requestPointerLock) return;
+    if (!CAN_LOCK || this.locked || !this.wantsLock || !this.canvas.requestPointerLock) return;
     const retry = () => { if (tries > 1) this.lockRetry = setTimeout(() => this.lock(tries - 1), 350); };
     try { this.canvas.requestPointerLock()?.catch(retry); } catch { retry(); }
   }
