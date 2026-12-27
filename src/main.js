@@ -10,8 +10,9 @@ import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
-import { applyQuestResult, ownedCount, openQuests } from './game/quests.js';
+import { acceptQuest, applyQuestResult, ownedCount, openQuests, questStatus } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
+import { QUEST } from './data/quests.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
@@ -80,7 +81,7 @@ let resultFromOpening = false;
 // 開發時讓測試腳本看得到戰局（量效能用）
 if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer };
 
-const stash = new StashScreen(() => save, (s) => { save = s; }, () => deploy(), () => goHideout());
+const stash = new StashScreen(() => save, (s) => { save = s; }, () => departHideout(), () => goHideout());
 
 function goStash() {
   state = 'stash';
@@ -99,6 +100,36 @@ function hideoutKit() {
   return { loadout: { ...deepClone(lo), skill: save.skill }, ammo };
 }
 
+// ---- 序章（save.intro，見 core/save.js）----
+const FIRST_QUEST = 'otto_register', FIRST_MAP = 'ferry';
+
+/** 第一次進藏身處：奧托交還裝備。中途離開的話下次再播 */
+function playArrival(hideoutRaid) {
+  if (save.intro?.next !== 'arrival') return;
+  const target = save;
+  hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn }, () => {
+    target.intro = { next: 'departure' };
+    if (save === target) writeSave(save);
+  });
+}
+
+/** 從選地圖畫面出發。第一次去柳渡村先播奧托在門邊交代委託，播完自動接下任務 */
+async function departHideout() {
+  if (save.intro?.next !== 'departure' || save.map !== FIRST_MAP || TEST) return deploy();
+  const quest = QUEST[FIRST_QUEST];
+  if (raid?.hideout && questStatus(save, quest) !== 'done') {
+    await goHideout();
+    await new Promise((resolve) => raid.cutscenes.play('hideout_departure', {}, resolve));
+    raidUI.cinema.hold('#fff6e0');
+  }
+  acceptQuest(save, quest);
+  delete save.intro;
+  writeSave(save);
+  const ok = await deploy();
+  if (!ok) goStash();
+  return ok;
+}
+
 /** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。載入失敗時改開倉庫 */
 async function goHideout(button = document.getElementById('btn-hideout')) {
   if (state === 'raid' || button.disabled) return;
@@ -106,6 +137,7 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
   stash.leave();
   if (raid?.hideout) {
     raid.hideout.equip(hideoutKit());
+    playArrival(raid);
     paused = false;
     state = 'raid';
     input.pressed.clear(); // 關倉庫的 Tab、Esc 不要再被戰局讀到
@@ -207,6 +239,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
       hideout: kit && { ammo: kit.ammo, onUse: useHideout, craftNote },
     });
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
+    if (hideout) playArrival(nextRaid);
     await nextRaid.prewarm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
@@ -231,6 +264,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
   } finally {
     input.setCapturing(false);
     button.disabled = false;
+    raidUI.cinema.release();
     if (button.textContent === busy) button.textContent = label;
     if (sim) document.getElementById(`${sim}-back`).disabled = false;
   }
@@ -262,7 +296,7 @@ function onOpeningEnd(res) {
   writeSave(save);
   closeRaid();
   state = 'result';
-  if (!resultFromOpening) { stash.reset(); goHideout(); return; }
+  if (!resultFromOpening) { raidUI.cinema.hold('#000'); stash.reset(); goHideout(); return; }
   renderResult(res, false, true);
   showScreen('result');
 }

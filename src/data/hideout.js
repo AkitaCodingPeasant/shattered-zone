@@ -12,6 +12,9 @@
  */
 export const HIDEOUT_MAP = 'hideout';
 
+/** 出口的門，貼著樓梯頂的北牆。frame 是門框中央、hinge 是鉸鏈（格子，和演出的 at 同一種座標） */
+export const EXIT_DOOR = { frame: [4.5, 9.52], hinge: [3.74, 9.62] };
+
 export const STATIONS = [
   { id: 'stash', name: '倉庫', x: 12, y: 7.5, reach: 3.6, use: 'stash', text: '打開倉庫', note: '也可以隨時按 Tab' },
   { id: 'map', name: '地圖桌', x: 17, y: 19, reach: 3, use: 'deploy', text: '查看地圖，準備出發' },

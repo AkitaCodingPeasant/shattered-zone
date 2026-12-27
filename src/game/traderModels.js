@@ -5,7 +5,7 @@ import { fabric, hood } from './elementTrio.js';
 import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
- * 五位商人的模型與站姿（目前只有角色預覽使用）。商人不拿武器，手上是各自的隨身物。
+ * 五位商人的模型與站姿（角色預覽與局內演出使用）。商人不拿武器，手上是各自的隨身物。
  * 每人一個 build 函式，回傳：
  *   body 身上的衣物（inner 座標，高度用 y() 換算）、head 頭部（以頭心為原點）
  *   hand 兩手共用的手套袖口、boot 靴筒、held { r, l } 手上的隨身物（可再分成會動的零件）
@@ -118,8 +118,16 @@ function otto() {
   const closed = group(slab(0.055, 0.25, 0.19, 0.006, wine, 0, 0, 0), slab(0.042, 0.236, 0.186, 0.002, parchment, 0, 0, 0.012), slab(0.066, 0.025, 0.196, 0.003, gold, 0, 0.07, 0), slab(0.066, 0.025, 0.196, 0.003, gold, 0, -0.07, 0));
   const quill = group(cord([[0, -0.1, 0], [0, 0.06, 0.004], [0.022, 0.26, 0.012]], 0.0075, bone),
     plate([[0.002, 0.05], [-0.034, 0.11], [-0.03, 0.2], [0.018, 0.3], [0.05, 0.21], [0.038, 0.1]], 0.004, 0.002, linen, 0, 0, 0.006));
+  // 演出用：提燈與委託單，平常藏著
+  const flame = material(0xffd890, 0.5);
+  flame.emissive.setHex(0xffa640);
+  flame.emissiveIntensity = 1.6;
+  const lantern = group(mesh(new THREE.TorusGeometry(0.06, 0.008, 6, 18), brass, 0, 0, 0), slab(0.15, 0.03, 0.15, 0.006, brass, 0, -0.08, 0), slab(0.15, 0.03, 0.15, 0.006, brass, 0, -0.3, 0),
+    slab(0.1, 0.18, 0.1, 0.004, flame, 0, -0.19, 0), ...sides.flatMap((a) => sides.map((b) => slab(0.014, 0.21, 0.014, 0.002, brass, a * 0.062, -0.19, b * 0.062))));
+  const order = group(slab(0.2, 0.006, 0.27, 0.002, parchment, 0, 0, 0), slab(0.045, 0.012, 0.045, 0.004, wine, 0.055, 0.004, 0.09),
+    ...[0, 1, 2, 3].map((i) => slab(i === 3 ? 0.07 : 0.14, 0.002, 0.01, 0.0005, ink, i === 3 ? -0.035 : 0, 0.004, -0.09 + i * 0.036)));
   return { body, head, hand: cuff(linen, wine), boot: boot(leather, leatherEdge),
-    held: { l: { open: [open, [0.14, 0.07, 0.05], [-0.3, 0, 0]], closed: [closed, [0.035, 0.05, 0.02], [0.1, 0.1, 0]] }, r: { quill: [quill, [-0.012, 0.03, 0.045], [-0.35, 0, -0.38]] } } };
+    held: { l: { order: [order, [0.02, 0.05, 0.1], [-0.9, 0, 0]], open: [open, [0.14, 0.07, 0.05], [-0.3, 0, 0]], closed: [closed, [0.035, 0.05, 0.02], [0.1, 0.1, 0]] }, r: { quill: [quill, [-0.012, 0.03, 0.045], [-0.35, 0, -0.38]], lantern: [lantern, [0, -0.05, 0.03], [0, 0, 0]] } } };
 }
 
 // ---------- 瑪歌：獵巫審判官，寬簷帽、黑長外套紅滾邊、銀徽、封蠟令狀 ----------
@@ -417,6 +425,7 @@ export function makeTraderModel(id) {
       u.hands[side].add(copy);
     }
   }
+  for (const name of STAGE_ITEMS) if (u.trader.items[name]) u.trader.items[name].visible = false;
   styleTraderHair(model, true);
   setLedger(u.trader.items, false);
   return model;
@@ -480,9 +489,68 @@ const GESTURES = {
   },
 };
 
-/** 接在 poseChibi 之後。待機與走路有專屬拿法，跑步沿用共用的空手跑姿 */
+/** 只在演出裡拿出來的東西 */
+const STAGE_ITEMS = ['lantern', 'order'];
+/** 演出指定的姿勢（步驟 act 的 gesture）：show 是手上拿的東西，pose 走路時也照用 */
+const STAGE_POSES = {
+  otto: {
+    // 右手提燈照路
+    lantern: { show: ['lantern'], pose(t, { hands }) { setHand(hands.r, 0.33, 0.78 + 0.01 * Math.sin(t * 2), 0.3); } },
+    // 一直低頭寫字
+    write: { show: ['open', 'quill'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.2, 0.7, 0.36, 0, 0.12, 0);
+      setHand(hands.r, 0.02 + 0.05 * ((t * 0.45) % 1) + 0.008 * Math.sin(t * 24), 0.84 + 0.007 * Math.cos(t * 24), 0.4);
+      head.rotation.set(0.26, 0.08, 0);
+    } },
+    // 停筆，看著攤開的簿子
+    pause: { show: ['open', 'quill'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.2, 0.7, 0.36, 0, 0.12, 0);
+      setHand(hands.r, 0.2, 0.86, 0.38);
+      head.rotation.set(0.2, -0.05, 0);
+    } },
+    // 簿子闔上夾在身側
+    shut: { show: ['closed'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.35, 0.62, 0.13, 0, 0.15, 0);
+      setHand(hands.r, 0.33, 0.5, 0.08);
+      head.rotation.set(0.05, 0, 0);
+    } },
+    // 雙手往前推
+    push: { show: [], pose(t, { hands, head, inner }) {
+      setHand(hands.l, -0.2, 0.52, 0.42);
+      setHand(hands.r, 0.2, 0.52, 0.42);
+      inner.rotation.x += 0.34;
+      head.rotation.set(-0.2, 0, 0);
+    } },
+    // 低頭看委託單
+    read: { show: ['order'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.1, 0.74, 0.36, 0, 0.1, 0);
+      setHand(hands.r, 0.33, 0.5, 0.08);
+      head.rotation.set(0.3, 0.06, 0);
+    } },
+    // 把委託單遞出去
+    give: { show: ['order'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.08, 0.82, 0.5, 0.25, 0, 0);
+      setHand(hands.r, 0.33, 0.5, 0.08);
+      head.rotation.set(0.02, 0, 0);
+    } },
+    // 空著手站
+    rest: { show: [], pose(t, { hands, head }) {
+      setHand(hands.l, -0.33, 0.5, 0.08);
+      setHand(hands.r, 0.33, 0.5, 0.08);
+      head.rotation.set(0.04, 0, 0);
+    } },
+  },
+};
+
+/** 接在 poseChibi 之後。待機與走路有專屬拿法，跑步沿用共用的空手跑姿；st.gesture 是演出指定的姿勢 */
 export function poseTrader(model, st) {
   const { trader: { id, items }, hands, head, inner, gait } = model.userData;
+  const stage = STAGE_POSES[id]?.[st.gesture];
+  if (stage) {
+    for (const [name, item] of Object.entries(items)) item.visible = stage.show.includes(name);
+    stage.pose(st.time, { hands, head, inner });
+    return;
+  }
   setLedger(items, !st.moving);
   // 跑步時把長杖橫提在身側
   for (const pole of [items.cane, items.staff]) if (pole) pole.rotation.x = st.running && st.moving ? 1.3 : 0;

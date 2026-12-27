@@ -1,4 +1,5 @@
-import { STATIONS, DUMMIES } from '../data/hideout.js';
+import { STATIONS, DUMMIES, EXIT_DOOR } from '../data/hideout.js';
+import { CELL } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
@@ -6,6 +7,7 @@ import { DamageNumbers } from '../ui/damageNumbers.js';
 import { RuneBracelet } from './runes.js';
 import { Skill } from './skills.js';
 import { TrainingDummy } from './trainingDummy.js';
+import { buildProp } from './propArt.js';
 
 /** 藏身處的背包：彈藥無限（只限玩家擁有的種類），其他東西也不會真的用掉 */
 class TrainingBag extends Carry {
@@ -31,9 +33,18 @@ export class Hideout {
     this.craftNote = craftNote;
     this.dummies = DUMMIES.map(({ x, y, yaw }) => new TrainingDummy(raid, raid.world.cellCenter(x, y), yaw));
     for (const dummy of this.dummies) raid.scene.add(dummy.mesh);
+    this.exit = ['doorframe', 'door'].map((kind) => {
+      const mesh = buildProp(kind), [x, y] = kind === 'door' ? EXIT_DOOR.hinge : EXIT_DOOR.frame;
+      mesh.position.set((x + 0.5) * CELL, raid.world.heightAt((x + 0.5) * CELL, (EXIT_DOOR.frame[1] + 1) * CELL), (y + 0.5) * CELL);
+      raid.scene.add(mesh);
+      return mesh;
+    });
     this.numbers = new DamageNumbers();
     this.setAmmo(ammo);
   }
+
+  /** 有自己的門要開的演出先把這扇藏起來 */
+  showDoor(on) { for (const mesh of this.exit) mesh.visible = on; }
 
   setAmmo(ammo) {
     const p = this.raid.player;

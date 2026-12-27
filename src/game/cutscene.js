@@ -7,10 +7,11 @@ import { angleDiff } from '../core/util.js';
 import { buildProp } from './propArt.js';
 import { playNoise, playTone } from '../core/audio.js';
 import { CameraRig } from './cameraRig.js';
-import { makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiWeapon } from './chibi.js';
+import { makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
 import { closeEyes, makeFall, poseFall } from './fallMotion.js';
 import { makeRise, riseEyes } from './riseMotion.js';
+import { makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
@@ -50,6 +51,15 @@ const SOUNDS = {
   ring: () => { playTone(3100, 3.2, 0.05, 'sine'); playTone(3135, 2.6, 0.03, 'sine'); },
   heart: () => { for (const d of [0, 190, 950, 1140]) setTimeout(() => playTone(d % 950 ? 44 : 54, 0.22, 0.4, 'sine'), d); },
   water: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.12, from: 700, to: 240, dur: 0.7, type: 'lowpass' }), k * 1100); },
+  latch: () => { for (const [d, f] of [[0, 1500], [140, 900]]) setTimeout(() => playNoise({ vol: 0.3, from: f, to: f / 3, dur: 0.07, q: 3 }), d); },
+  creak: () => { for (let k = 0; k < 6; k++) setTimeout(() => playTone(150 + (k % 3) * 28 + k * 9, 0.16, 0.035, 'sawtooth'), k * 130); playNoise({ vol: 0.16, from: 300, to: 120, dur: 0.8, type: 'lowpass' }); },
+  steps: () => { for (let k = 0; k < 5; k++) setTimeout(() => playNoise({ vol: 0.16, from: 380 - (k % 2) * 90, to: 100, dur: 0.1, type: 'lowpass' }), k * 430); },
+  drag: () => { for (let k = 0; k < 4; k++) setTimeout(() => playNoise({ vol: 0.26, from: 320, to: 150, dur: 0.3, q: 1.4 }), k * 230); },
+  cloth: () => { playNoise({ vol: 0.3, from: 1900, to: 500, dur: 0.22, q: 0.8 }); },
+  buckle: () => { playNoise({ vol: 0.3, from: 2600, to: 900, dur: 0.06, q: 4 }); playTone(70, 0.16, 0.22, 'sine'); },
+  lamp: () => { playNoise({ vol: 0.22, from: 500, to: 1500, dur: 0.2, q: 1 }); playTone(520, 0.12, 0.03, 'sine'); },
+  quill: () => { for (let k = 0; k < 7; k++) setTimeout(() => playNoise({ vol: 0.09, from: 3400 - (k % 2) * 900, to: 2300, dur: 0.08, q: 2 }), k * 125); },
+  book: () => { playNoise({ vol: 0.5, from: 480, to: 90, dur: 0.16, type: 'lowpass' }); },
   knock: () => { for (const d of [0, 220, 440]) setTimeout(() => playNoise({ vol: 0.5, from: 420, to: 160, dur: 0.09, q: 3 }), d); },
 };
 
@@ -67,6 +77,7 @@ class Actor {
     this.goal = null;        // 移動中：{ to, speed, run, face }
     this.motion = null;      // 正在播的招式影格 { id, t }，只有用影格動作的 Boss 有；播完停在最後一格
     this.aimK = this.aimTo = 0; // 舉槍程度
+    this.gesture = null;     // 商人的手勢（traderModels.js 的 STAGE_POSES）
     this.saved = own ? null : { pos: mesh.position.clone(), rot: mesh.rotation.clone(), visible: mesh.visible };
     if (own) {
       this.clip = makeVisClip(mesh, raid.vision);
@@ -90,7 +101,8 @@ class Actor {
     this.ride = null;
   }
 
-  act({ face, fall, rise, hide, weapon, clip, aim }) {
+  act({ face, fall, rise, hide, weapon, clip, aim, gesture }) {
+    if (gesture !== undefined) this.gesture = gesture;
     if (face != null) this.wantYaw = rad(face);
     if (clip !== undefined) this.motion = clip && { id: clip, t: 0 };
     if (aim != null) this.aimTo = aim ? 1 : 0;
@@ -169,7 +181,7 @@ class Actor {
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
     this.aimK += (this.aimTo - this.aimK) * (1 - Math.exp(-dt * 8));
     if (this.motion) this.motion.t += dt;
-    mesh.userData.ownPose?.({ time, moving: !!goal, running: !!goal?.run, clip: this.motion?.id, t: this.motion?.t, aimK: this.aimK }); // 有專屬姿勢的 Boss 與手下
+    mesh.userData.ownPose?.({ time, moving: !!goal, running: !!goal?.run, clip: this.motion?.id, t: this.motion?.t, aimK: this.aimK, gesture: this.gesture }); // 有專屬姿勢的 Boss 與手下
   }
 
   dispose() {
@@ -195,6 +207,7 @@ class PropActor {
     this.lift = at[2] ?? 0;
     this.yaw = rad(face);
     this.goal = null;
+    this.turn = null; // 慢慢轉向：{ from, to, time, t }，門板用
     this.fall = null; // 倒塌：{ tilt 弧度, sink 公尺, time, t }
     this.mesh.visible = !hide;
     raid.scene.add(this.mesh);
@@ -202,8 +215,9 @@ class PropActor {
 
   jump(pos) { this.pos.copy(pos); this.goal = null; }
 
-  act({ face, hide, fall }) {
-    if (face != null) this.yaw = rad(face);
+  act({ face, time = 0, hide, fall }) {
+    if (face != null && time) this.turn = { from: this.yaw, to: rad(face), time, t: 0 };
+    else if (face != null) { this.yaw = rad(face); this.turn = null; }
     if (hide != null) this.mesh.visible = !hide;
     if (fall) this.fall = { tilt: rad(fall.tilt ?? 0), sink: fall.sink ?? 0, time: fall.time ?? 1, t: -(fall.delay ?? 0) };
   }
@@ -219,6 +233,12 @@ class PropActor {
       const ground = this.raid.world.heightAt(pos.x, pos.z) + this.lift;
       pos.y += (ground - pos.y) * (1 - Math.exp(-dt * 14));
     }
+    if (this.turn) {
+      const { from, to, time } = this.turn;
+      const k = clamp01((this.turn.t += dt) / time);
+      this.yaw = from + (to - from) * smooth(k);
+      if (k === 1) this.turn = null;
+    }
     let tilt = 0, sink = 0;
     if (fall) {
       fall.t += dt;
@@ -232,7 +252,7 @@ class PropActor {
 
   dispose() {
     this.raid.scene.remove(this.mesh);
-    this.mesh.traverse((o) => o.geometry?.dispose()); // 材質是全部道具共用的
+    this.mesh.traverse((o) => { o.geometry?.dispose(); if (o.userData.ownMaterial) { o.material.map?.dispose(); o.material.dispose(); } }); // 其他材質是全部道具共用的
   }
 }
 
@@ -257,12 +277,12 @@ export class Cutscenes {
   // ---------- 觸發 ----------
   /**
    * 發生了某件事：播放符合的演出。live 是可以入鏡的本人 { 代號: 有 mesh、pos 的角色 }，
-   * done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
+   * live.worn 是步驟 wear 會動到的裝備（見 data/cutscenes.js）。done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
    */
   emit(type, data = {}, live = {}, done = null) {
     if (!this.raid.player.alive || this.raid.ended) return false;
     const event = { type, map: this.raid.mapInfo.id, ...data };
-    const hits = this.list.filter(({ on }) => on.type === type && Object.keys(on).every((k) => on[k] === event[k]));
+    const hits = this.list.filter(({ on }) => on?.type === type && Object.keys(on).every((k) => on[k] === event[k]));
     this.launch(hits, live, done);
     return hits.length > 0;
   }
@@ -275,7 +295,7 @@ export class Cutscenes {
   /** 走到地點觸發的演出，每幀檢查 */
   checkAreas() {
     const { raid } = this, p = raid.player.pos;
-    const hits = this.list.filter(({ on }) => on.type === 'area' && on.map === raid.mapInfo.id
+    const hits = this.list.filter(({ on }) => on?.type === 'area' && on.map === raid.mapInfo.id
       && Math.hypot((on.x + 0.5) * CELL - p.x, (on.y + 0.5) * CELL - p.z) <= on.r * CELL);
     if (hits.length) this.launch(hits, {}, null);
   }
@@ -301,6 +321,7 @@ export class Cutscenes {
     this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null };
     this.actors = new Map();
     this.beams = new Map();
+    raid.hideout?.showDoor(!scene.props?.door);
     for (const [id, def] of Object.entries(scene.props ?? {})) this.actors.set(id, new PropActor(raid, def, this.point(def.at)));
     for (const [id, def] of Object.entries(scene.actors ?? {})) this.addActor(id, def);
     for (const [id, def] of Object.entries(scene.beams ?? {})) this.addBeam(id, def);
@@ -312,7 +333,17 @@ export class Cutscenes {
   }
 
   addActor(id, def) {
-    const { raid } = this, npc = def.npc && QUEST_NPCS[def.npc];
+    const { raid } = this;
+    if (def.trader) { // 商人有自己的模型與隨身物，不穿盔甲也不拿武器
+      const mesh = makeTraderModel(def.trader);
+      mesh.userData.ownPose = (st) => poseTrader(mesh, st);
+      mesh.rotation.y = rad(def.face ?? 0);
+      const actor = new Actor(raid, mesh, this.point(def.at), true);
+      actor.act({ hide: !!def.hide, gesture: def.gesture ?? null });
+      this.actors.set(id, actor);
+      return;
+    }
+    const npc = def.npc && QUEST_NPCS[def.npc];
     const look = npc?.look ?? def.look ?? { tunic: FACTIONS[def.faction].color, faction: def.faction };
     const mesh = makeChibi(look);
     setChibiArmor(mesh, (def.armor ?? npc?.armor ?? [null, null]).map((it) => it && makeItem(it)));
@@ -322,6 +353,17 @@ export class Cutscenes {
     if (def.lie) actor.act({ fall: { kind: def.lie, laid: true } });
     mesh.visible = !def.hide;
     this.actors.set(id, actor);
+  }
+
+  /** 玩家身上的裝備逐件藏起來或穿上，只換外觀，不動真正的裝備 */
+  wear(parts) {
+    const { player } = this.raid, { cur } = this, only = cur.live.worn;
+    cur.bare ??= {};
+    for (const [part, on] of Object.entries(parts)) if (on || !only || part === 'weapon' || only.includes(part)) cur.bare[part] = !on;
+    const { armor, helm, pack, weapon } = cur.bare;
+    setChibiArmor(player.mesh, [armor ? null : player.armor[0], helm ? null : player.armor[1]]);
+    setChibiPack(player.mesh, pack ? null : player.backpack?.id);
+    setChibiWeapon(player.mesh, weapon ? null : player.weapon?.item ?? null);
   }
 
   /** 沖天的光柱：一開始看不到，由步驟的 beam 調亮 */
@@ -385,6 +427,8 @@ export class Cutscenes {
   /** 收掉畫面與演員，不執行 done */
   clear() {
     const { raid } = this;
+    if (this.cur.bare) this.wear({ armor: true, helm: true, pack: true, weapon: true });
+    raid.hideout?.showDoor(true);
     for (const actor of this.actors.values()) actor.dispose();
     this.actors.clear();
     for (const { mesh } of this.beams.values()) {
@@ -452,6 +496,7 @@ export class Cutscenes {
       if (a.ride) actor.ride = { on: this.actor(a.ride[0]), offset: new THREE.Vector3(...a.ride.slice(1)) };
       actor.act(a);
     }
+    if (step.wear) this.wear(step.wear);
     for (const [id, m] of Object.entries(step.move ?? {})) {
       if (!m) { this.actor(id).goal = null; continue; }
       this.actor(id).goal = { to: this.point(m.to), speed: m.speed ?? (m.run ? RUN : WALK), run: m.run, face: m.face };

@@ -16,7 +16,7 @@
 
 ## Demo 版與正式版
 
-`src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 寄到信箱；測試需要全套裝備時按「補齊軍械庫」。
+`src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
 
 ## 藏身處
 
@@ -25,6 +25,7 @@
 - 互動地點與假人位置在 `src/data/hideout.js`，搬動地圖上的家具時要一起改。`use` 沒填的地點是還沒擴建的空位。製作配方見 [物品與存檔開發](items-dev.md#常見改動)。
 - 和戰局不同的行為在 `src/game/hideout.js`，假人在 `src/game/trainingDummy.js`，傷害數字在 `src/ui/damageNumbers.js`。
 - 開倉庫時藏身處留著、暫停更新，回來時由 `Hideout.equip()` 換上裝備。身上的東西是存檔的複製品，不寫回存檔。
+- 序章兩段演出 `hideout_arrival`、`hideout_departure` 由 `main.js` 的 `playArrival()`、`departHideout()` 播放，進度在 `save.intro`。倉庫的「重置」會重播，方便試玩。搬動倉庫、地圖桌或樓梯時要重看這兩段。
 - 進入戰局前要先釋放藏身處，因為 HUD 同時只能接一場戰局（見 `deploy()`）。
 
 ## 戰局中的介面與滑鼠

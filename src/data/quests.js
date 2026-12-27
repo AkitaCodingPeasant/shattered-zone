@@ -48,13 +48,13 @@ export const TALK_RANGE = 2.6;         // 離任務 NPC 多近才能說話（公
 export const QUESTS = [
   // ---------- 主線：柳渡村 → 海崖港城 ----------
   {
-    id: 'otto_register', trader: 'otto', requires: null, title: '補登記',
+    id: 'otto_register', trader: 'otto', requires: null, title: '順路的東西',
     story: [
-      '城牆崩毀的那一夜之後，公會的登記簿上，你那支隊伍只剩一個名字還沒劃掉。',
-      '奧托說重新登記要繳點東西，證明你還做得了事：修門板的鐵釘，補皮甲的皮革。都是破碎地帶隨處撿得到的東西。',
+      '第一次出門，奧托在門邊塞給你一張委託單：修門板的鐵釘，補皮甲的皮革。都是柳渡村隨處撿得到的東西。',
+      '登記簿上你的名字已經寫回去了。同一頁還有三個名字，他沒有劃掉。',
     ],
-    accept: ['「規矩是規矩，誰來都一樣。」', '「鐵釘和皮革，放進倉庫再跟我說。……活著回來比較重要。」'],
-    complete: ['「數量對。名字我重新寫上去了。」', '「你隊上其他人的那幾行，我先留著。等你想劃的時候再說。」'],
+    accept: ['「順路就好，不急。」', '「鐵釘和皮革，放進倉庫再跟我說。……活著回來比較重要。」'],
+    complete: ['「數量對。門板今天就能修好。」', '「你隊上其他人的那幾行，我還留著。等你想劃的時候再說。」'],
     objectives: [{ type: 'handover', item: 'nails', count: 3 }, { type: 'handover', item: 'leather', count: 2 }],
     rewards: { money: 1000, items: [['bandage', 3]], trust: TRUST_REWARD.quest },
   },

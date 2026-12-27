@@ -701,11 +701,119 @@ const MODELS = {
   pew: pewGeometry, altar: altarGeometry, notice: noticeGeometry, scale: scaleGeometry, cage: cageGeometry, barricade: barricadeGeometry, sentry: sentryGeometry,
 };
 
+/** 藏身處出口的門框，貼在牆面上（牆在 -z 側），原點在門檻中央 */
+function doorframeGeometry() {
+  return merge([
+    ...[-0.86, 0.86].map((x) => box('beam', [0.2, 2.1, 0.24], [x, 1.05, 0.06])),
+    box('beam', [2.1, 0.22, 0.3], [0, 2.18, 0.08]),
+    box('stone', [1.7, 0.06, 0.4], [0, 0.03, 0.1]),
+  ]);
+}
+
+/** 門板：原點在鉸鏈，往 +x 伸出 1.5 公尺 */
+function doorGeometry() {
+  return merge([
+    box('planks', [1.5, 2, 0.08], [0.76, 1.06, 0]),
+    ...[0.5, 1.6].flatMap((h) => [0.05, -0.05].map((z) => box('iron', [1.42, 0.1, 0.03], [0.74, h, z]))),
+    box('iron', [0.07, 0.24, 0.16], [1.36, 1.05, 0]),
+  ]);
+}
+
+/** 裝備箱：掀開的木箱，露出襯布、皮帶與鐵盔 */
+function trunkGeometry() {
+  return merge([
+    box('planks', [1.3, 0.08, 0.72], [0, 0.06, 0]),
+    ...[-0.33, 0.33].map((z) => box('planks', [1.3, 0.5, 0.07], [0, 0.3, z])),
+    ...[-0.62, 0.62].map((x) => box('planks', [0.07, 0.5, 0.7], [x, 0.3, 0])),
+    ...[-0.42, 0.42].flatMap((x) => [-0.37, 0.37].map((z) => box('iron', [0.09, 0.52, 0.03], [x, 0.3, z]))),
+    box('linen', [1.18, 0.05, 0.6], [0, 0.42, 0]),
+    box('beam', [0.5, 0.1, 0.36], [-0.3, 0.48, 0.02]), box('gold', [0.08, 0.02, 0.37], [-0.3, 0.54, 0.02]),
+    mapTo(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.28, 0.44, 0.06), 'steel'),
+    box('beam', [0.62, 0.05, 0.06], [0.05, 0.49, -0.22]), box('steel', [0.34, 0.03, 0.05], [0.46, 0.5, -0.22]),
+    mapTo(new THREE.BoxGeometry(1.3, 0.07, 0.72).translate(0, 0, -0.36).rotateX(1.95).translate(0, 0.56, -0.36), 'planks'),
+  ]);
+}
+
 /** 只在演出裡出現的東西，不能擺在地圖上 */
-const STAGE_MODELS = { boat: boatGeometry, citywall: citywallGeometry };
+const STAGE_MODELS = { boat: boatGeometry, citywall: citywallGeometry, doorframe: doorframeGeometry, door: doorGeometry, trunk: trunkGeometry };
+
+const ownMesh = (geometry, material) => {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.userData.ownMaterial = true; // 這件道具自己的材質，演完要釋放
+  return mesh;
+};
+
+/** 門外的日光：門洞一片白，加上照進室內的光帶（往 +z，愈遠愈淡） */
+function buildDaylight() {
+  const root = new THREE.Group();
+  root.add(ownMesh(new THREE.PlaneGeometry(1.54, 2.04).translate(0, 1.06, 0.02), new THREE.MeshBasicMaterial({ color: 0xfff3d2, fog: false, toneMapped: false })));
+  const far = 3.4;
+  for (const [a, b, alpha] of [[[-0.76, 0.05, 0.1, 0.76, 0.05, 0.1], [-1, 0.05, far, 1, 0.05, far], 0.5], [[-0.76, 0.05, 0.1, -0.76, 2, 0.1], [-1, 0.05, far, -1, 0.3, far], 0.16], [[0.76, 0.05, 0.1, 0.76, 2, 0.1], [1, 0.05, far, 1, 0.3, far], 0.16]]) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b], 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute([1, 0.9, 0.68, alpha, 1, 0.9, 0.68, alpha, 1, 0.9, 0.68, 0, 1, 0.9, 0.68, 0], 4));
+    geometry.setIndex([0, 2, 1, 1, 2, 3]);
+    root.add(ownMesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })));
+  }
+  return root;
+}
+
+/** 登記簿的特寫：攤開的兩頁，字跡只是潦草的筆畫。左頁都劃掉了，右頁有剛寫上的一行與三行還沒劃掉的 */
+function buildLedger() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 680;
+  const c = canvas.getContext('2d');
+  let seed = 9;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  c.fillStyle = '#e9d9b0';
+  c.fillRect(0, 0, 1024, 680);
+  for (const [x, w] of [[512, 90], [512, -90]]) {
+    const shade = c.createLinearGradient(x, 0, x + w, 0);
+    shade.addColorStop(0, 'rgba(70,45,20,.55)');
+    shade.addColorStop(1, 'rgba(70,45,20,0)');
+    c.fillStyle = shade;
+    c.fillRect(Math.min(x, x + w), 0, 90, 680);
+  }
+  const row = (x, y, w, color, struck) => {
+    c.strokeStyle = 'rgba(120,90,50,.35)';
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x - 14, y + 24); c.lineTo(x + 370, y + 24); c.stroke();
+    c.strokeStyle = color;
+    c.lineWidth = 4.5;
+    c.lineJoin = c.lineCap = 'round';
+    c.beginPath();
+    for (let k = 0; k <= w / 9; k++) {
+      if (k && k % 9 === 0) { c.moveTo(x + k * 9, y); continue; }
+      const px = x + k * 9 + rnd() * 6, py = y - 15 + rnd() * 30;
+      if (k) c.lineTo(px, py); else c.moveTo(px, py);
+    }
+    c.stroke();
+    if (!struck) return;
+    c.strokeStyle = '#8b2f38';
+    c.lineWidth = 6;
+    c.beginPath(); c.moveTo(x - 8, y + 4 - rnd() * 8); c.lineTo(x + w + 14, y - 4 + rnd() * 8); c.stroke();
+  };
+  for (let k = 0; k < 8; k++) row(76, 80 + k * 74, 200 + rnd() * 120, '#6b5a45', true);
+  for (let k = 0; k < 3; k++) row(588, 80 + k * 74, 210 + rnd() * 110, '#6b5a45', true);
+  for (let k = 3; k < 6; k++) row(588, 80 + k * 74, 210 + rnd() * 110, '#4a3b2c', false);
+  row(588, 80 + 6 * 74, 270, '#16100c', false);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const root = new THREE.Group();
+  const cover = ownMesh(new THREE.BoxGeometry(0.98, 0.03, 0.68).translate(0, 0.015, 0), new THREE.MeshStandardMaterial({ color: 0x5e2028, roughness: 0.9 }));
+  const page = ownMesh(new THREE.PlaneGeometry(0.94, 0.625).rotateX(-Math.PI / 2).translate(0, 0.036, 0), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
+  page.receiveShadow = true;
+  root.add(cover, page);
+  return root;
+}
+
+const STAGE_BUILDS = { daylight: buildDaylight, ledger: buildLedger };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {
+  if (STAGE_BUILDS[kind]) return STAGE_BUILDS[kind]();
   const geometry = (STAGE_MODELS[kind] ?? MODELS[kind])();
   if (kind === 'wagon') geometry.rotateY(Math.PI);
   const mesh = new THREE.Mesh(geometry, propMaterial());

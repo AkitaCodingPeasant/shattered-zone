@@ -35,6 +35,19 @@ export class Cinema {
     if (color) this.fadeEl.style.backgroundColor = color;
   }
 
+  /** 演出之間要載入場景：先用一片純色蓋住畫面，載好後 release() 淡掉 */
+  hold(color) {
+    this.fadeEl.style.transition = 'none';
+    this.fade(1, color);
+  }
+
+  /** 已經接著播下一段演出就交給它控制 */
+  release() {
+    if (document.body.classList.contains('cinema')) return;
+    this.fadeEl.style.transition = '';
+    this.fade(0);
+  }
+
   /** 主觀視角的眼睛：open 0 = 閉上、1 = 全開；blur 失焦的模糊（像素） */
   eyes(open, blur) {
     const { style } = this.eyesEl;

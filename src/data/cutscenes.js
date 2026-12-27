@@ -19,10 +19,12 @@
  *   again     另一段演出的 id：那一段看過之後才會播這一段（完整版只播一次，之後改播短版）
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
- *               外觀三選一：npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）
+ *               外觀四選一：npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）、
+ *               trader（商人 id，有自己的模型；gesture 是一開始的手勢，見 traderModels.js 的 STAGE_POSES）
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
- *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 一段城牆
+ *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 一段城牆、
+ *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
  *   steps     依序進行的步驟。同一步的動作同時開始，移動與鏡頭會延續到後面的步驟
  *
@@ -41,7 +43,10 @@
  *                       delay 幾秒後才倒, laid: true 直接躺好, seed 換一組姿勢 }，倒下後一直躺著,
  *               clip: 播放 Boss 的招式影格（bossModels.js 有列 clips 的 Boss），停在最後一格；null = 回到站姿, aim: true 舉起手上的槍,
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
- *             道具另有 fall: { tilt 度, sink 公尺, time, delay }：倒塌
+ *               gesture: 商人的手勢，null = 恢復平常的待機
+ *             道具另有 { face, time }：慢慢轉過去（開門）、fall: { tilt 度, sink 公尺, time, delay }：倒塌
+ *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
+ *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
  *   fade      { to 0～1, color 預設黑, time }
  *   light     { color, power 亮度倍率, time }：把整個場景的光線染色；{ time } 恢復原狀。演完自動恢復
@@ -50,7 +55,8 @@
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
  *   sound     'rumble' 崩塌低鳴、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
- *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳。可以寫成陣列
+ *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
+ *             'latch' 門閂、'creak' 開門、'steps' 走路、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
  *   wait      秒數，或 'move' 等所有人走到定位。有 line 時兩者都要滿足
  */
@@ -148,6 +154,81 @@ export const CUTSCENES = [
         line: { name: '船夫', text: '「冒險者公會的燈還亮著。去那裡吧，他們會記得你的名字。」', time: 4, over: true }, wait: 2.2 },
       { camera: [{ at: 'boat', follow: true, zoom: 0.4, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 14 }, { at: 'boat', follow: true, zoom: 0.85, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 0, time: 3.4, ease: 'linear' }], sound: 'water', wait: 2.1 },
       { fade: { to: 1, time: 0.9 }, wait: 1.1 },
+    ],
+  },
+  // ---------- 藏身處：序章（由 main.js 播放，看過或跳過後記在 save.intro）----------
+  {
+    // 奧托帶玩家進公會地下室，交還裝備，把名字寫回登記簿。演完玩家站在出生點
+    id: 'hideout_arrival', name: '序章・公會的地下室', sim: { map: 'hideout', player: [17, 23] },
+    props: { trunk: { kind: 'trunk', at: [13, 9.4], face: -90 }, ledger: { kind: 'ledger', at: [16.5, 18.6, 0.9], hide: true } },
+    actors: { otto: { trader: 'otto', at: [6.4, 13.4], face: 90, gesture: 'lantern' } },
+    steps: [
+      { fade: { to: 1 }, wear: { armor: false, helm: false, pack: false, weapon: false }, light: { color: 0xffc890, power: 0.34 }, act: { player: { at: [4.6, 12.2], face: 0 } }, sound: 'knock', wait: 0.9 },
+      { sound: ['latch', 'creak'], line: { name: '奧托', text: '「……就你一個？進來吧。」', time: 1.9, over: true }, wait: 1.5 },
+      // 貼地跟拍：提燈走下階梯
+      { fade: { to: 0, time: 0.5 }, sound: 'steps', move: { otto: { to: [12.6, 14.2], speed: 1.9 }, player: { to: [4.6, 13.5], speed: 1.9 } }, wait: 0.75,
+        camera: [{ at: 'otto', follow: true, zoom: 0.15, yaw: 62, pitch: 3, lift: 0.75, fov: 44, sway: 0.8 }, { at: 'otto', follow: true, zoom: 0.13, yaw: 78, pitch: 4, lift: 0.85, fov: 44, time: 2.6, ease: 'linear', sway: 0.8 }] },
+      { move: { player: { to: [11, 13.9], speed: 1.9 } }, sound: 'steps', wait: 1.5 },
+      // 越過玩家的肩膀：燈一盞一盞亮起
+      { act: { player: { at: [11.4, 14.3], face: 85 }, otto: { at: [14.6, 14.2], face: 90 } }, move: { otto: { to: [18.4, 14.6], speed: 1.7 }, player: { to: [13, 14.6], speed: 1.1 } }, line: { name: '奧托', text: '「以前是公會的倉庫，現在沒人用了。」', time: 2.4, over: true },
+        sound: 'lamp', light: { color: 0xffc890, power: 0.55, time: 0.25 }, camera: [{ at: 'player', follow: true, zoom: 0.16, yaw: -112, pitch: 9, lift: 1.25, fov: 52, sway: 0.7 }, { at: 'player', follow: true, zoom: 0.2, yaw: -100, pitch: 11, lift: 1.3, fov: 52, time: 2.4, ease: 'linear', sway: 0.7 }], wait: 0.7 },
+      { sound: 'lamp', light: { color: 0xffd8a8, power: 0.78, time: 0.25 }, wait: 0.7 },
+      { sound: 'lamp', light: { time: 0.35 }, wait: 0.8 },
+      // 玩家抬頭看，奧托回頭
+      { act: { player: { face: 60 } }, camera: [{ at: 'player', zoom: 0.075, yaw: 42, pitch: 2, lift: 1.1, fov: 36, sway: 0.8 }, { at: 'player', zoom: 0.066, yaw: 54, pitch: 2, lift: 1.12, fov: 36, time: 1.1, ease: 'linear', sway: 0.8 }], wait: 1 },
+      { move: { otto: null }, act: { otto: { face: -80 } }, line: { name: '奧托', text: '「你先住下。」', time: 1.3, over: true }, camera: [{ at: 'otto', zoom: 0.1, yaw: -70, pitch: 2, lift: 1.05, fov: 34, sway: 0.6 }, { at: 'otto', zoom: 0.085, yaw: -62, pitch: 2, lift: 1.05, fov: 34, time: 1.4, ease: 'linear', sway: 0.6 }], wait: 1.25 },
+      // 倉庫：裝備箱被推過來
+      { act: { otto: { at: [14.1, 9.4], face: -90, gesture: 'push' }, player: { at: [10.2, 9.6], face: 90 } }, move: { trunk: { to: [11.5, 9.4], speed: 1.1 }, otto: { to: [12.6, 9.4], speed: 1.1 } }, sound: 'drag',
+        camera: [{ at: 'trunk', follow: true, zoom: 0.13, yaw: -14, pitch: 5, lift: 0.45, fov: 46, roll: -3 }, { at: 'trunk', follow: true, zoom: 0.115, yaw: -4, pitch: 6, lift: 0.55, fov: 46, roll: 0, time: 1.5, ease: 'linear' }], wait: 1.35 },
+      { act: { otto: { gesture: 'rest' } }, sound: 'book', shake: 0.08, line: { name: '奧托', text: '「你們寄放的東西，我沒有動過。」', time: 2.1, over: true },
+        camera: [{ at: 'trunk', zoom: 0.075, yaw: -90, pitch: 52, lift: 0.45, fov: 40 }, { at: 'trunk', zoom: 0.062, yaw: -90, pitch: 46, lift: 0.45, fov: 40, time: 1.4 }], wait: 1.3 },
+      { camera: [{ at: 'player', zoom: 0.08, yaw: 34, pitch: 0, lift: 1.05, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.068, yaw: 40, pitch: 0, lift: 1.08, fov: 34, time: 1.2, ease: 'linear', sway: 0.7 }], wait: 1.1 },
+      // 穿裝備：一下一剪
+      { wear: { armor: true }, sound: ['cloth', 'buckle'], shake: 0.06, line: { name: '奧托', text: '「照規矩，該給還活著的人。」', time: 2.1, over: true }, camera: [{ at: 'player', zoom: 0.062, yaw: 108, pitch: 8, lift: 0.7, fov: 38, roll: 7 }, { at: 'player', zoom: 0.052, yaw: 104, pitch: 8, lift: 0.7, fov: 38, roll: 4, time: 0.6, ease: 'out' }], wait: 0.6 },
+      { wear: { helm: true }, sound: 'buckle', shake: 0.08, camera: [{ at: 'player', zoom: 0.075, yaw: 84, pitch: -6, lift: 1.2, fov: 36, roll: -5 }, { at: 'player', zoom: 0.06, yaw: 86, pitch: -4, lift: 1.2, fov: 36, roll: 0, time: 0.6, ease: 'out' }], wait: 0.6 },
+      { wear: { pack: true }, sound: ['cloth', 'buckle'], shake: 0.08, camera: [{ at: 'player', zoom: 0.075, yaw: -112, pitch: 10, lift: 0.75, fov: 38, roll: 6 }, { at: 'player', zoom: 0.062, yaw: -106, pitch: 10, lift: 0.75, fov: 38, roll: 3, time: 0.6, ease: 'out' }], wait: 0.6 },
+      { wear: { weapon: true }, sound: ['cock', 'buckle'], shake: 0.1, camera: [{ at: 'player', zoom: 0.085, yaw: 128, pitch: 4, lift: 0.75, fov: 34, roll: -6 }, { at: 'player', zoom: 0.068, yaw: 122, pitch: 4, lift: 0.75, fov: 34, roll: -2, time: 0.7, ease: 'out' }], wait: 0.7 },
+      // 全身：由下往上
+      { act: { player: { face: 30 }, otto: { hide: true } }, sound: 'slam', camera: [{ at: 'player', zoom: 0.115, yaw: 28, pitch: 1, lift: 0.5, fov: 40, roll: 0 }, { at: 'player', zoom: 0.13, yaw: 20, pitch: 3, lift: 0.9, fov: 40, time: 1.3 }], wait: 1.2 },
+      // 地圖桌：登記簿
+      { wear: { weapon: false }, act: { trunk: { hide: true }, otto: { hide: false, at: [18.2, 16.6], face: -90, gesture: 'write' }, player: { at: [15.4, 16.7], face: 90 } }, sound: 'quill', line: { name: '奧托', text: '「名字，我重新寫上去。」', time: 1.9, over: true },
+        camera: [{ at: 'otto', zoom: 0.09, yaw: -56, pitch: 7, lift: 0.95, fov: 36, sway: 0.5 }, { at: 'otto', zoom: 0.08, yaw: -46, pitch: 9, lift: 0.95, fov: 36, time: 1.4, ease: 'linear', sway: 0.5 }], wait: 1.2 },
+      // 簿子特寫：剛寫好的一行，再往上移到沒有劃掉的三行
+      { act: { ledger: { hide: false } }, sound: 'quill', camera: [{ at: [16.76, 18.78, 0.9], zoom: 0.03, yaw: 0, pitch: 74, lift: 0, fov: 34 }, { at: [16.74, 18.72, 0.9], zoom: 0.026, yaw: 0, pitch: 76, lift: 0, fov: 34, time: 1 }], wait: 1.05 },
+      { camera: { at: [16.72, 18.56, 0.9], zoom: 0.026, yaw: 0, pitch: 80, lift: 0, fov: 34, time: 1.1 }, wait: 1.4 },
+      // 玩家看著，奧托停筆
+      { act: { ledger: { hide: true }, otto: { gesture: 'pause' } }, camera: [{ at: 'player', zoom: 0.07, yaw: 72, pitch: 2, lift: 1.08, fov: 32, sway: 0.7 }, { at: 'player', zoom: 0.06, yaw: 76, pitch: 2, lift: 1.08, fov: 32, time: 1.4, ease: 'linear', sway: 0.7 }], wait: 1.2 },
+      { line: { name: '奧托', text: '「……其他的，不急。」', time: 1.7, over: true }, camera: [{ at: 'otto', zoom: 0.075, yaw: -78, pitch: 4, lift: 1.05, fov: 30, sway: 0.5 }, { at: 'otto', zoom: 0.066, yaw: -78, pitch: 4, lift: 1.05, fov: 30, time: 1.6, ease: 'linear', sway: 0.5 }], wait: 1.5 },
+      { act: { otto: { gesture: 'shut' } }, sound: 'book', shake: 0.1, wait: 0.6 },
+      // 奧托上樓，地下室只剩一個人
+      { wear: { weapon: true }, act: { otto: { at: [11.6, 14], gesture: 'lantern' }, player: { at: [17, 23], face: -50 } }, move: { otto: { to: [4.6, 13.5], speed: 1.8 } }, sound: 'steps',
+        camera: [{ at: [15.4, 21.6], zoom: 0.24, yaw: 34, pitch: 32, lift: 1, fov: 50 }, { at: [16.4, 22.2], zoom: 0.42, yaw: 24, pitch: 38, lift: 0.8, fov: 46, time: 2.6 }], wait: 2.4 },
+      { act: { otto: { hide: true } }, sound: ['creak', 'latch'], camera: { zoom: 0.8, yaw: 0, pitch: 46, time: 1.5 }, wait: 1.5 },
+    ],
+  },
+  {
+    // 第一次出發：奧托在門邊遞委託單。結束時是一片白，接著載入戰局
+    id: 'hideout_departure', name: '序章・第一次出門', sim: { map: 'hideout', player: [9, 14] },
+    props: { frame: { kind: 'doorframe', at: [4.5, 9.52] }, door: { kind: 'door', at: [3.74, 9.62] }, day: { kind: 'daylight', at: [4.5, 9.52], hide: true } },
+    actors: { otto: { trader: 'otto', at: [5.35, 11.3], face: -100, gesture: 'read' } },
+    steps: [
+      // 走上階梯
+      { wear: { weapon: false }, act: { player: { at: [9.4, 13.6], face: -90 } }, move: { player: { to: [4.6, 13.5], speed: 2 } }, sound: 'steps',
+        camera: [{ at: 'player', follow: true, zoom: 0.15, yaw: 34, pitch: 3, lift: 0.7, fov: 46, sway: 0.8 }, { at: 'player', follow: true, zoom: 0.14, yaw: 14, pitch: 2, lift: 1, fov: 46, time: 2.2, ease: 'linear', sway: 0.8 }], wait: 1.7 },
+      // 奧托沒有抬頭
+      { line: { name: '奧托', text: '「要出門？順路幫我帶點東西。」', time: 2.2, over: true }, sound: 'steps', camera: [{ at: 'otto', zoom: 0.1, yaw: -128, pitch: 4, lift: 1, fov: 36, sway: 0.6 }, { at: 'otto', zoom: 0.082, yaw: -118, pitch: 4, lift: 1.02, fov: 36, time: 2, ease: 'linear', sway: 0.6 }], wait: 1.9 },
+      // 遞出委託單
+      { act: { player: { at: [4.05, 11.45], face: 80 }, otto: { face: -98, gesture: 'give' } }, move: { player: null }, sound: 'cloth',
+        camera: [{ at: 'otto', zoom: 0.062, yaw: -52, pitch: 24, lift: 0.72, fov: 38, roll: 5 }, { at: 'otto', zoom: 0.054, yaw: -46, pitch: 28, lift: 0.72, fov: 38, roll: 0, time: 0.9, ease: 'out' }], line: { name: '奧托', text: '「鐵釘和皮革，補門板用的。柳渡村撿得到。」', time: 2.6, over: true }, wait: 1.1 },
+      { camera: [{ at: 'player', zoom: 0.08, yaw: 58, pitch: 2, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.07, yaw: 64, pitch: 2, lift: 1.08, fov: 34, time: 1.5, ease: 'linear', sway: 0.7 }], wait: 0.9 },
+      { act: { otto: { gesture: 'rest' } }, sound: 'cloth', wait: 0.6 },
+      // 推開門，光照進來
+      { wear: { weapon: true }, act: { player: { at: [4.5, 11.3], face: 180 }, otto: { at: [5.4, 12.3], face: -120 }, day: { hide: false }, door: { face: -98, time: 1.3 } }, sound: ['latch', 'creak'], light: { color: 0xffe9c0, power: 1.55, time: 1.3 },
+        camera: [{ at: [4.5, 10.8], zoom: 0.17, yaw: 6, pitch: 7, lift: 1, fov: 48 }, { at: [4.5, 10.8], zoom: 0.145, yaw: 0, pitch: 5, lift: 1.05, fov: 48, time: 1.6 }], wait: 1.3 },
+      { move: { player: { to: [4.5, 9.9], speed: 0.9 } }, sound: 'steps', wait: 0.5 },
+      // 奧托看著他的背影
+      { act: { player: { hide: true }, otto: { face: -165 } }, line: { name: '奧托', text: '「……活著回來比較重要。」', time: 2.2, over: true }, camera: [{ at: 'otto', zoom: 0.085, yaw: -150, pitch: 3, lift: 1.05, fov: 32, sway: 0.5 }, { at: 'otto', zoom: 0.075, yaw: -156, pitch: 3, lift: 1.05, fov: 32, time: 1.8, ease: 'linear', sway: 0.5 }], wait: 1.5 },
+      { fade: { to: 1, color: '#fff6e0', time: 0.8 }, wait: 1 },
     ],
   },
   // ---------- 柳渡村：特殊行動「紅圈裡的名字」----------

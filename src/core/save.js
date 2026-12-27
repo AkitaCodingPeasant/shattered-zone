@@ -1,8 +1,7 @@
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
-import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, weaponSlots } from '../data/items.js';
+import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, weaponSlots, slotsFor } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
-import { sendMail } from './mail.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -118,7 +117,7 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
-/** 起始物資：[物品 id, 數量]。離開新手關後由奧托寄到信箱 */
+/** 起始物資：[物品 id, 數量]。離開新手關後由奧托當面交還（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
   ['longsword', 1], ['spear', 1], ['hatchet', 1], ['pitchfork', 1], ['dagger', 2],
@@ -133,16 +132,39 @@ const OPENING_KEY = 'grayzone_opening_done';
 export const openingSeen = () => !!localStorage.getItem(OPENING_KEY);
 export const markOpeningSeen = () => localStorage.setItem(OPENING_KEY, '1');
 
-/** 新手關結束（撤離或跳過）：寄出起始物資，之後照平常從倉庫開始 */
+/** 起始裝備穿到空的欄位，弩矢和繃帶各帶一疊。回傳 [穿上的部位（演出步驟 wear 的名稱）, 放不下的] */
+function wearStartGear(lo, items) {
+  const worn = [], left = [];
+  const slots = { crossbow: [lo.weapons, slotsFor('crossbow')], armor_leather: [lo.armor, [0], 'armor'], helm_leather: [lo.armor, [1], 'helm'] };
+  for (const it of items) {
+    const [list, places, part] = slots[it.id] ?? [];
+    delete slots[it.id]; // 同一種只穿一件，其他進倉庫
+    const at = places?.find((i) => !list[i]);
+    if (it.id === 'bag_small' && !lo.backpack) { lo.backpack = it; worn.push('pack'); }
+    else if (at != null) {
+      list[at] = it;
+      if (part) worn.push(part);
+    } else left.push(it);
+  }
+  for (const id of ['bolt', 'bandage']) {
+    const supply = left.find((it) => it.id === id), n = Math.min(supply.qty, ITEMS[id].stack);
+    supply.qty -= n - [pocketGrid(lo.pockets), packGrid(lo.backpack)].filter(Boolean).reduce((rest, g) => (rest ? g.add(makeItem(id, rest)) : 0), n);
+  }
+  return [worn, left.filter((it) => it.qty !== 0)];
+}
+
+/**
+ * 新手關結束（撤離或跳過）：奧托交還起始物資，之後照平常從藏身處開始。
+ * save.intro 是還沒播的序章：{ next: 'arrival' 進藏身處 → 'departure' 第一次出發, worn 演出裡要逐件穿上的部位 }，播完刪掉，舊存檔沒有。
+ */
 export function finishOpening(save) {
   delete save.opening;
   delete save.tips; // 新手引導的進度
   // 不能堆疊的一件一件做，能堆疊的由格子拆成多疊
   const items = START_GEAR.flatMap(([id, n]) => (ITEMS[id].stack > 1 ? [makeItem(id, n)] : Array.from({ length: n }, () => makeItem(id))));
-  sendMail(save, {
-    from: 'otto', title: '你隊上的東西', items,
-    text: '聽說你一個人回來了。\n你們寄放在公會的裝備都在這裡，我沒有動過。照規矩，該歸還活著的人。\n有空過來櫃檯一趟，登記簿上的名字要重寫。',
-  });
+  const [worn, left] = wearStartGear(save.loadout, items);
+  stashAll(save, left);
+  save.intro = { next: 'arrival', worn };
   return save;
 }
 
