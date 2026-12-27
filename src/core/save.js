@@ -121,6 +121,7 @@ function dropRemovedItems(save) {
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
   ['musket', 1], ['militiagun', 2], ['handxbow', 2],
+  ['longsword', 2], ['spear', 2],
   ['ball', 200], ['bolt', 200], ['bandage', 25],
   ['armor_studded', 1], ['helm_iron', 1], ['bag_pouch', 2],
 ];
