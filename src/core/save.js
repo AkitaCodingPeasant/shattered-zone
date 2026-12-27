@@ -120,11 +120,9 @@ function dropRemovedItems(save) {
 /** 起始物資：[物品 id, 數量]。離開新手關後由奧托當面交還（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
-  ['longsword', 1], ['spear', 1], ['hatchet', 1], ['pitchfork', 1], ['dagger', 2],
-  ['militiagun', 3], ['musket', 1], ['carbine', 1], ['crossbow', 1], ['handxbow', 3], ['flintpistol', 3],
-  ['ball', 200], ['bolt', 200], ['bandage', 50],
-  ['armor_leather', 5], ['helm_leather', 5], ['armor_studded', 1], ['helm_iron', 1],
-  ['bag_pouch', 3], ['bag_mid', 1],
+  ['musket', 1], ['militiagun', 2], ['handxbow', 2],
+  ['ball', 200], ['bolt', 200], ['bandage', 25],
+  ['armor_studded', 1], ['helm_iron', 1], ['bag_pouch', 2],
 ];
 
 const OPENING_KEY = 'grayzone_opening_done';
