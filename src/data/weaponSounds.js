@@ -5,50 +5,58 @@
  *   at 延後幾秒、dur 長度、vol 音量（和其他層的比例）
  *   噪音層：from → to 濾波頻率（Hz）、q 越大越像單一音高、type 濾波種類（預設 bandpass）
  *   音調層：tone 頻率（Hz）、wave 波形（預設 sine）
- *   金屬層：metal 最低泛音的頻率（Hz），由 core/audio.js 的 metalBuffer() 合成
+ *   金屬層：metal 音色下緣（Hz）、hits 每下碰撞、decay 每下幾毫秒衰減 20dB、ring 鈴聲頻率，由 core/audio.js 的 metalBuffer() 合成
  * RELOAD_CUES、CYCLE_CUES：[動作進度 0～1, 聲音]，依進度由小到大排。時間點對著 game/reloadMotion.js 的動作，改動作時要一起改。
  *   鍵是握法的 reload／cycle 名稱；default 給沒有專屬動作的武器。
  */
-export const PLAYER_HANDLING_VOLUME = 0.45;
+export const PLAYER_HANDLING_VOLUME = 0.55;
 
 const noise = (from, to, dur, vol, at = 0, q = 1.5, type = 'bandpass') => ({ from, to, dur, vol, at, q, type });
 const ticks = (n, gap, make) => Array.from({ length: n }, (_, i) => make(i * gap, i)).flat();
-/** 金屬敲擊「鏗」：hz 是最低的泛音，越高越小件；dur 是餘音長度 */
-const clang = (hz, vol, at = 0, dur = 0.3) => [{ metal: hz, dur, vol, at }];
-/** 小零件的「喀」：同樣是金屬，但馬上被按住，餘音很短 */
-const click = (hz, vol, at = 0) => [{ metal: hz * 1.2, dur: 0.05, vol, at }];
+// 一聲「鏗」由哪幾下碰撞組成：[第幾毫秒, 力道 dB]
+const ONE = [[0, 0]];
+const DOUBLE = [[0, -5], [13, 0]];                                         // 先碰到再撞實
+const PULL = [[0, -22], [9, -15], [18, 0]];                               // 滑到底撞上
+const SLAM = [[0, -9], [28, -3], [36, -4], [46, 0], [56, -3], [68, -1]]; // 推到底，閉鎖零件連續碰撞
+/** 金屬撞擊：low 是音色下緣（Hz），越低越厚重 */
+const clang = (low, vol, at = 0, hits = DOUBLE, decay = 20) => [{ metal: low, hits, decay, vol, at }];
+/** 小零件的「喀」 */
+const click = (low, vol, at = 0) => clang(low, vol, at, ONE, 9);
+/** 彈殼落地：小而亮，帶一點鈴聲 */
+const tinkle = (hz, vol, at) => [{ metal: 2600, hits: ONE, decay: 7, ring: hz, vol, at }];
 /** 金屬滑動的短促「唰」 */
-const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 3);
+const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 1.2);
 
+// 音色與節奏參考真實步槍的拉栓錄音量測
 export const SOUNDS = {
-  // 槍機：後拉、前推各一聲
-  boltBack: clang(1750, 1),
-  boltForward: [...clang(1350, 1.15), ...click(2600, 0.4, 0.022)],
-  clipPress: [...ticks(4, 0.026, (at) => click(2900, 0.4, at)), ...clang(1600, 0.85, 0.11, 0.18)],
-  round: [...click(2700, 0.5), ...clang(1900, 0.8, 0.055, 0.18)],
+  // 槍機：後拉、前推各一聲，前推較亮較重
+  boltBack: clang(1000, 0.95, 0, PULL),
+  boltForward: clang(1300, 1, 0, SLAM, 13),
+  clipPress: [...ticks(4, 0.03, (at) => click(1500, 0.35, at)), ...clang(950, 0.75, 0.125)],
+  round: [...click(1500, 0.45), ...clang(1100, 0.65, 0.055)],
   // 前裝槍的通條與擊錘
-  latch: click(2300, 0.8),
-  rod: [slide(3200, 5600, 0.08, 0.8), ...clang(2500, 0.45, 0.07, 0.32)],
-  ram: [slide(4200, 3000, 0.05, 0.5), ...clang(1500, 0.9, 0.05, 0.2)],
-  cock: [...click(2500, 0.7), ...clang(1800, 0.95, 0.075, 0.15)],
+  latch: click(1200, 0.6),
+  rod: [slide(2600, 5200, 0.1, 0.6), ...clang(1700, 0.35, 0.08)],
+  ram: [slide(3600, 2600, 0.06, 0.4), ...clang(900, 0.75, 0.05)],
+  cock: [...click(1300, 0.5), ...clang(1100, 0.8, 0.07, DOUBLE, 13)],
   // 折開式
-  breakOpen: [...click(2400, 0.7), ...clang(1450, 0.8, 0.045, 0.24)],
-  breakShut: [...clang(1200, 1.25, 0, 0.3), ...click(2500, 0.5, 0.03)],
-  shells: ticks(4, 0.065, (at, i) => clang([3100, 3700, 2800, 3400][i], 0.36 - i * 0.05, 0.12 + at, 0.24)),
-  shellsIn: [...clang(2000, 0.7, 0, 0.15), ...clang(1750, 0.8, 0.065, 0.15)],
+  breakOpen: [...click(1300, 0.5), ...clang(850, 0.7, 0.045)],
+  breakShut: clang(950, 1, 0, [[0, -7], [11, 0], [24, -6]], 18),
+  shells: ticks(4, 0.065, (at, i) => tinkle([5200, 6100, 4700, 5600][i], 0.4 - i * 0.06, 0.12 + at)),
+  shellsIn: [...clang(1200, 0.55, 0, ONE, 14), ...clang(1000, 0.65, 0.065, ONE, 14)],
   // 轉輪
-  drumOpen: [...click(2700, 0.6), ...clang(1700, 0.8, 0.04, 0.2)],
-  drumSpin: ticks(9, 0.028, (at, i) => click(3000 - i * 60, 0.5 - i * 0.03, at)),
-  drumShut: clang(1400, 1.2, 0, 0.28),
+  drumOpen: [...click(1400, 0.5), ...clang(1000, 0.65, 0.04)],
+  drumSpin: ticks(9, 0.028, (at, i) => click(1700, 0.42 - i * 0.03, at)),
+  drumShut: clang(950, 0.95, 0, DOUBLE, 16),
   // 弓弩的棘輪、扣弦與弩匣
-  ratchet: ticks(6, 0.042, (at, i) => click(2100 + i * 90, 0.45, at)),
-  stringLock: clang(1500, 1.05, 0, 0.24),
-  quarrel: click(2400, 0.8),
-  magOut: [...click(2500, 0.7), slide(3000, 4800, 0.06, 0.6, 0.02)],
-  magIn: [...clang(1300, 1.15, 0, 0.28), ...click(2600, 0.5, 0.04)],
-  leverPush: clang(1850, 0.75, 0, 0.18),
-  leverPull: clang(1450, 1, 0, 0.24),
-  winchTick: click(2300, 0.6),
+  ratchet: ticks(6, 0.042, (at, i) => click(1300 + i * 40, 0.4, at)),
+  stringLock: clang(950, 0.85, 0, DOUBLE, 16),
+  quarrel: click(1100, 0.55),
+  magOut: [...click(1300, 0.55), slide(2400, 4200, 0.07, 0.5, 0.02)],
+  magIn: clang(850, 0.95, 0, [[0, -8], [10, 0], [30, -7]], 18),
+  leverPush: clang(1200, 0.6, 0, ONE, 14),
+  leverPull: clang(950, 0.85, 0, DOUBLE, 16),
+  winchTick: click(1300, 0.45),
 };
 
 const LEVER_TWICE = [[0.72, 'leverPush'], [0.78, 'leverPull'], [0.83, 'leverPush'], [0.89, 'leverPull']];

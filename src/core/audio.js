@@ -151,45 +151,44 @@ export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
 }
 
 /**
- * 金屬敲擊的波形，算好後留著重複使用。只用幾個純音會像水滴或木魚，金屬聲要靠：
- * 很多個密集、不成整數倍的高頻泛音，沒有哪一個特別突出（最低音反而要弱）；
- * 每個泛音旁邊再放一個差一點點的，產生金屬的顫音；開頭有寬頻的撞擊聲，零件隨後再輕碰兩下。
+ * 金屬零件碰撞的波形，算好後留著重複使用。
+ * 真的槍機聲幾乎沒有音高（只用幾個純音會像水滴或木魚）：是寬頻的撞擊噪音，很快就衰減，而且一聲由好幾下緊接的碰撞組成。
+ * 做法是每下碰撞放一小段噪音，通過一排密集的共鳴；low 是共鳴的下緣，往上約兩個八度大小相近，再高就漸弱。
  */
 const metalCache = new Map();
-function metalBuffer(hz, dur) {
-  const key = `${hz}|${dur}`;
+function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
+  const key = `${low}|${decay}|${ring}|${hits}`;
   let buffer = metalCache.get(key);
   if (buffer) return buffer;
-  const rate = ctx.sampleRate, len = Math.ceil(rate * (dur + 0.03));
+  const rate = ctx.sampleRate, last = Math.max(...hits.map(([ms]) => ms));
+  const len = Math.ceil(rate * ((last + decay * 3.5) / 1000 + (ring ? 0.16 : 0.01)));
   buffer = ctx.createBuffer(1, len, rate);
-  const d = buffer.getChannelData(0);
-  const one = new Float32Array(len); // 敲一下的聲音
-  for (let ratio = 1; hz * ratio < Math.min(13000, rate * 0.45); ratio *= 1.1 + Math.random() * 0.09) {
-    const f = hz * ratio;
-    const amp = (0.6 + Math.random() * 0.6) * Math.min(1, 0.3 + (ratio - 1) * 0.5) / (1 + (f / 8000) ** 2);
-    const life = dur * (0.65 + Math.random() * 0.5) / (1 + f / 14000);
-    for (const [mul, share] of [[1, 1], [1.004 + Math.random() * 0.005, 0.7]]) {
-      // 衰減的正弦波用遞迴算，比逐點呼叫 Math.sin 快很多
-      const w = 2 * Math.PI * f * mul / rate, decay = Math.exp(-6.9 / (life * rate)), phase = Math.random() * 2 * Math.PI;
-      const c1 = 2 * decay * Math.cos(w), c2 = decay * decay;
-      let y1 = amp * share * Math.sin(phase - w) / decay, y2 = amp * share * Math.sin(phase - 2 * w) / c2;
-      for (let i = 0, end = Math.min(len, Math.ceil(life * rate)); i < end; i++) {
-        const y = c1 * y1 - c2 * y2;
-        one[i] += y;
-        y2 = y1;
-        y1 = y;
-      }
+  const d = buffer.getChannelData(0), input = new Float32Array(len);
+  for (const [ms, dB] of hits) {
+    const start = Math.floor(ms * rate / 1000), rise = rate * 0.0012, fall = Math.LN10 / (decay * rate / 1000);
+    const force = 10 ** (dB / 20);
+    for (let i = start, n = 0; i < len && n < rate * decay * 0.0035; i++, n++) {
+      input[i] += (Math.random() * 2 - 1) * force * Math.min(1, n / rise) * Math.exp(-n * fall);
     }
   }
-  // 撞擊的一瞬間：只留高頻的噪音
-  for (let i = 0, prev = 0; i < rate * 0.02; i++) {
-    const x = Math.random() * 2 - 1;
-    one[i] += (x - prev) * 2.2 * Math.exp(-i / (rate * 0.0028));
-    prev = x;
+  // 兩極共鳴：w 頻率、width 頻寬（Hz）
+  const resonate = (f, width, gain) => {
+    const r = Math.exp(-Math.PI * width / rate), c1 = 2 * r * Math.cos(2 * Math.PI * f / rate), c2 = r * r;
+    let y1 = 0, y2 = 0, x1 = 0, x2 = 0;
+    for (let i = 0; i < len; i++) {
+      const y = input[i] - x2 + c1 * y1 - c2 * y2;
+      x2 = x1; x1 = input[i]; y2 = y1; y1 = y;
+      d[i] += y * gain;
+    }
+  };
+  const top = low * 4.5;
+  for (let f = low * 0.6; f < Math.min(17000, rate * 0.45); f *= 1.07 + Math.random() * 0.06) {
+    const level = f < low ? (f / low) ** 5 : f > top ? (top / f) ** 2.2 : 1;
+    const width = f * 0.07;
+    resonate(f, width, level * (0.6 + Math.random() * 0.8) * (Math.random() < 0.5 ? -1 : 1) * width / rate);
   }
-  for (const [at, force] of [[0, 1], [0.009, 0.4], [0.021, 0.22]]) { // [秒, 力道]
-    for (let i = Math.floor(at * rate), n = 0; i < len; i++, n++) d[i] += one[n] * force;
-  }
+  // 小件金屬（彈殼）落下時才有的鈴聲
+  if (ring) for (const mul of [1, 1.47, 2.09]) resonate(ring * mul, 14, 0.006);
   let peak = 0;
   for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
   for (let i = 0; i < len; i++) d[i] *= Math.min(1, (len - i) / (rate * 0.005)) / peak;
@@ -209,10 +208,10 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
     out.connect(panner).connect(master);
   } else out.connect(master);
   for (const l of layers) {
-    const t = now + l.at, end = t + l.dur, g = ctx.createGain();
+    const t = now + l.at, end = t + (l.dur ?? 0), g = ctx.createGain();
     if (l.metal) {
       const hit = ctx.createBufferSource();
-      hit.buffer = metalBuffer(l.metal, l.dur);
+      hit.buffer = metalBuffer(l);
       hit.playbackRate.value = pitch;
       g.gain.value = l.vol;
       hit.connect(g).connect(out);
