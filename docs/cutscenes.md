@@ -18,7 +18,7 @@
 | 由程式直接播放 | `raid.cutscenes.play(id, live, done)`，正在播就排隊 |
 | 新的音效、演員動作 | `src/game/cutscene.js` 的 `SOUNDS`、`Actor.act()` |
 | 演員倒下與爬起來 | 步驟 `act` 的 `fall` 與 `rise`。倒下共用 `src/game/fallMotion.js`，爬起來的影格在 `src/game/riseMotion.js` |
-| 城牆爆破、塵浪與碎石 | 道具 `citywall`、`gust`，步驟 `act` 用 `charge`（石縫撐開透光）與 `blast`（引爆）。石塊、火與煙的模擬在 `src/game/wallBlast.js`，尺寸、爆心與城樓倒塌時間在檔案開頭 |
+| 城牆爆破、塵浪與碎石 | 道具 `citywall`、`gust`，步驟 `act` 用 `charge`（石縫撐開透光）與 `blast`（引爆）。石塊、火與煙的模擬在 `src/game/wallBlast.js`，尺寸、爆心與城樓倒塌時間在檔案開頭。沒炸之前是完整的一面牆，由 `src/game/fracture.js` 先切成拼得起來的不規則碎塊 |
 | 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前只有奧托 |
 | 逐件穿裝備 | 步驟 `wear`，只換玩家的外觀，演完恢復 |
 | 演出接著載入場景 | `raidUI.cinema.hold(顏色)` 蓋住畫面，`deploy()` 載好後會 `release()` |

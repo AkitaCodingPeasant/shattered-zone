@@ -11,7 +11,7 @@ import { addWaterfalls } from './waterfallArt.js';
 import { makeGroundMaterial, SHADE_BASE } from './groundArt.js';
 import { makeWallMaterial } from './wallArt.js';
 
-const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
+export const WALL_COLORS = [0x666d76, 0x8d8a84, 0xaaa39b, 0xaf9a80, 0x8c9bab, 0x928e7f, 0xb6aa97];
 const RIVER_DEPTH = 1.1;   // 河床比岸低多少
 const WATER_DROP = 0.6;    // 水面比岸低多少
 const DECK_DEPTH = 0.45;   // 深淵上的橋面厚度

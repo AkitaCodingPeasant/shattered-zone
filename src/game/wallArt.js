@@ -67,3 +67,19 @@ export function makeWallMaterial(map, cell) {
   material.customProgramCacheKey = () => 'wall';
   return material;
 }
+
+/** 演出裡會炸開的城牆：和地圖上的堡壘牆同一張石面，貼圖座標寫在 skin 屬性（見 fracture.js）；敲開的斷面是素色 */
+export function makeBreakableMaterial(color) {
+  shared ??= detailTexture(PAINT, 5003, (name) => AVERAGES[name]);
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.tWall = { value: shared };
+    shader.vertexShader = 'attribute vec3 skin;\nvarying vec3 vSkin;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = skin;');
+    shader.fragmentShader = 'varying vec3 vSkin;\nuniform highp sampler2DArray tWall;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      vec3 face = texture(tWall, vec3(vSkin.xy / ${TILE.toFixed(1)}, ${LAYERS.indexOf('fort').toFixed(1)})).rgb;
+      diffuseColor.rgb *= vSkin.z > 0.5 ? face : vec3(0.62, 0.55, 0.5);
+    `);
+  };
+  material.customProgramCacheKey = () => 'breakable-wall';
+  return material;
+}

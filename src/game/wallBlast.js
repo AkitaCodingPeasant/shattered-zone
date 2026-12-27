@@ -1,19 +1,26 @@
 // 演出專用的爆破場面：炸開的城牆（citywall）與掃過馬車隊的塵浪（gust）。用法見 data/cutscenes.js 的 props 與 act。
+// 城牆平常是完整的一面，由 fracture.js 先切成拼得起來的不規則碎塊，炸開才散掉。
 // 石塊逐塊模擬：受重力、落地彈跳、停下後墊高那一格，後來的石塊就會堆上去。石塊之間不互撞，數量才能多。
 // 亂數固定，每次播放都一樣，鏡頭才對得準。火是不透明的低面數圓球、煙是半透明的圓球，靠縮放出現與消失，全部用 InstancedMesh。
 import * as THREE from 'three';
-import { stoneBlock, stoneChunk, stoneMaterial } from './propArt.js';
+import { WALL_STYLE } from '../data/terrain.js';
+import { fracture } from './fracture.js';
+import { WALL_COLORS } from './mapArt.js';
+import { stoneChunk, stoneMaterial } from './propArt.js';
+import { makeBreakableMaterial } from './wallArt.js';
 
 const GRAVITY = 12;
 const FLASH = { power: 1500, range: 50, fade: 0.95 }; // 爆炸的火光：亮度、照多遠（公尺）、幾秒退掉
-const WALL = { half: 6.9, rows: 9, row: 0.62, depth: 1.45 };              // 城牆本體：半寬、層數、層高、內外兩層石塊各多厚
-const TOWER = { x: 8.6, half: 1.95, rows: 14, stump: 3, topple: 0.55, crumble: 1.25 }; // 兩座城樓：離中心多遠、半寬、層數、留下幾層殘基、左樓幾秒後傾倒、右樓幾秒後垮下
+const ROW = 0.62; // 判斷殘牆與倒塌順序用的一層高度（公尺）
+const WALL = { half: 6.9, height: 5.6, depth: 1.45 }; // 城牆本體：半寬、高、內外兩半各多厚
+const TOWER = { x: 8.6, half: 1.95, height: 8.2, thick: 0.95, stump: 3, topple: 0.55, crumble: 1.25 }; // 兩座城樓：離中心多遠、半寬、高、牆厚、留下幾層殘基、左樓幾秒後傾倒、右樓幾秒後垮下
 const CORE = new THREE.Vector3(0, 1.7, -2.2);                             // 爆心，在牆內側，石塊才會往外（+z）噴
 const CORE_R = 4.4;                                                       // 離爆心多近的石塊直接炸飛
 const FIRE = [[0, 0xfff6d8], [0.18, 0xffc04a], [0.45, 0xf0601e], [0.75, 0x8e2418], [1, 0x2c1a1c]].map(([k, c]) => [k, new THREE.Color(c)]);
 
 const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
+const ONE = new THREE.Vector3(1, 1, 1);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function instanced(geometry, material, count, shadow) {
@@ -96,9 +103,9 @@ class BlastProp {
 
   range(a, b) { return a + (b - a) * this.rnd(); }
 
-  /** 一塊石頭。mesh：'block' 方石、'chunk' 碎石 */
-  stone(kind, p, size) {
-    const s = { kind, home: p.clone(), p: p.clone(), v: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Vector3(), size, r: (size.x + size.y + size.z) / 6.6, state: 'held' };
+  /** 一塊石頭。kind：'chunk' 碎石、'piece' 牆的碎塊（要附 geometry） */
+  stone(kind, p, size, geometry) {
+    const s = { kind, geometry, home: p.clone(), p: p.clone(), v: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Vector3(), size, r: (size.x + size.y + size.z) / 6.6, state: 'held' };
     this.stones.push(s);
     return s;
   }
@@ -106,15 +113,24 @@ class BlastProp {
   /** 石頭都排好之後建立網格 */
   build() {
     this.meshes = {};
-    for (const [kind, geometry] of [['block', stoneBlock()], ['chunk', stoneChunk()]]) {
-      const list = this.stones.filter((s) => s.kind === kind);
-      const mesh = this.meshes[kind] = instanced(geometry, stoneMaterial(), Math.max(1, list.length), true);
-      list.forEach((s, i) => { s.i = i; mesh.setColorAt(i, _c.setScalar(this.range(0.78, 1.16))); this.place(s); });
-      this.root.add(mesh);
+    const chunks = this.stones.filter((s) => s.kind === 'chunk'), pieces = this.stones.filter((s) => s.kind === 'piece');
+    const mesh = this.meshes.chunk = instanced(stoneChunk(), stoneMaterial(), chunks.length, true);
+    chunks.forEach((s, i) => { s.i = i; mesh.setColorAt(i, _c.setScalar(this.range(0.78, 1.16))); });
+    if (pieces.length) {
+      const batch = this.meshes.piece = new THREE.BatchedMesh(pieces.length, pieces.reduce((n, s) => n + s.geometry.attributes.position.count, 0), 0, makeBreakableMaterial(WALL_COLORS[WALL_STYLE.fort]));
+      batch.frustumCulled = batch.perObjectFrustumCulled = batch.sortObjects = false;
+      batch.castShadow = batch.receiveShadow = true;
+      for (const s of pieces) {
+        s.i = batch.addInstance(batch.addGeometry(s.geometry));
+        s.geometry.dispose();
+        s.geometry = null;
+      }
     }
+    for (const s of this.stones) this.place(s);
+    this.root.add(...Object.values(this.meshes));
   }
 
-  place(s) { this.meshes[s.kind].setMatrixAt(s.i, s.hidden ? ZERO : _m.compose(s.p, s.q, s.size)); }
+  place(s) { this.meshes[s.kind].setMatrixAt(s.i, s.hidden ? ZERO : _m.compose(s.p, s.q, s.kind === 'piece' ? ONE : s.size)); }
 
   /** 開始飛：v 是速度，spin 是翻滾快慢 */
   loose(s, v, spin) {
@@ -136,7 +152,7 @@ class BlastProp {
     if (p.y < ground - 1.2) { v.x *= -0.2; v.z *= -0.2; } // 撞上高起來的地形：彈回去
     p.y = Math.max(p.y, Math.min(ground, p.y + 1.2));
     const hit = -v.y;
-    if (hit > 5 && s.kind === 'block' && this.rnd() < 0.5) {
+    if (hit > 5 && s.r > 0.25 && this.rnd() < 0.5) {
       this.smoke.add(p, _v.set(this.range(-2, 2), this.range(0.3, 1.4), this.range(-1, 3)), { size: this.range(0.5, 1.2), life: this.range(0.8, 1.6), color: 0xb09c90 }, this.rnd);
     }
     v.set(v.x * 0.6, hit * 0.26, v.z * 0.6);
@@ -163,7 +179,7 @@ class BlastProp {
       if (s.state !== 'rest' || !s.done) this.place(s);
       s.done = s.state === 'rest';
     }
-    for (const mesh of Object.values(this.meshes)) mesh.instanceMatrix.needsUpdate = true;
+    this.meshes.chunk.instanceMatrix.needsUpdate = true;
     this.fire.update(dt);
     this.smoke.update(dt);
   }
@@ -185,35 +201,30 @@ export class CityWall extends BlastProp {
     super(raid, def, pos, { seed: 77, smoke: 420, fire: 380 });
     const y0 = pos.y - 0.3;
     this.core = CORE.clone().add(pos);
-    const add = (x, y, z, w, h, d) => this.stone('block', new THREE.Vector3(pos.x + x, y0 + y, pos.z + z), new THREE.Vector3(w - 0.035, h - 0.035, d));
-    // 本體：每層石塊寬窄不一，接縫自然錯開
-    for (let r = 0; r < WALL.rows; r++) for (const side of [-1, 1]) {
-      for (let x = -WALL.half; x < WALL.half - 0.01;) {
-        let w = Math.min(this.range(0.75, 1.35), WALL.half - x);
-        if (WALL.half - x - w < 0.45) w = WALL.half - x;
-        const s = add(x + w / 2, (r + 0.5) * WALL.row, side * WALL.depth / 2, w, WALL.row, WALL.depth + this.range(-0.06, 0.1));
-        s.row = r;
-        x += w;
-      }
-    }
-    const top = WALL.rows * WALL.row;
-    for (let x = -WALL.half + 0.6; x < WALL.half; x += 1.4) add(x, top + 0.38, WALL.depth - 0.25, 0.8, 0.76, 0.5).row = WALL.rows;
-    // 城樓：四面石塊圍起來，頂上一圈城垛
+    // 切一片牆板。side：外表面朝哪邊（'z' 或 'x' 加正負號）；at 是外表面的位置，u、v 是相對中心與牆腳的公尺數
+    const slab = (axis, sign, at, rect, depth, spacing) => fracture({ rect, depth, spacing,
+      place: (u, v, w) => (axis === 'z' ? new THREE.Vector3(pos.x + u, y0 + v, pos.z + at - sign * w) : axis === 'x' ? new THREE.Vector3(pos.x + at - sign * w, y0 + v, pos.z + u) : new THREE.Vector3(pos.x + u, y0 + at - w, pos.z + v)),
+    }, this.rnd).map(({ center, size, geometry }) => {
+      const s = this.stone('piece', center, size, geometry);
+      s.row = Math.floor((center.y - y0) / ROW);
+      return s;
+    });
+    // 本體：內外兩半各自龜裂，靠近爆心的碎塊比較小
+    const near = (u, v) => 0.5 + Math.min(0.75, Math.hypot(u, v - CORE.y) * 0.11);
+    for (const sign of [1, -1]) slab('z', sign, sign * WALL.depth, [-WALL.half, 0, WALL.half, WALL.height], WALL.depth, near);
+    const merlon = (x, y, z, w, d) => slab('z', 1, z + d / 2, [x - w / 2, y, x + w / 2, y + 0.75], d, () => 0.6);
+    for (let x = -WALL.half + 0.9; x < WALL.half - 0.4; x += 1.7) merlon(x, WALL.height, WALL.depth - 0.27, 0.95, 0.54);
+    // 城樓：四面牆、樓頂與一圈外挑的垛口
     this.towers = [-1, 1].map((side) => {
-      const tower = { side, stones: [], angle: 0.05, speed: 0.3 };
-      const n = 4, w = (TOWER.half * 2) / n;
-      const ring = (y, h, pick, out = 0) => {
-        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
-          if ((a % (n - 1) && b % (n - 1)) || !pick(a, b)) continue;
-          const u = (a - (n - 1) / 2) * (w + out), v = (b - (n - 1) / 2) * (w + out);
-          const s = add(side * TOWER.x + u, y, v, w + out, h, w + out - 0.03);
-          s.tower = tower;
-          tower.stones.push(s);
-          s.row = Math.floor(y / WALL.row);
-        }
-      };
-      for (let r = 0; r < TOWER.rows; r++) ring((r + 0.5) * WALL.row, WALL.row, () => true, r === TOWER.rows - 1 ? 0.14 : (r % 2) * 0.03);
-      ring(TOWER.rows * WALL.row + 0.35, 0.7, (a, b) => (a + b) % 2 === 0, 0.1);
+      const { half, height, thick } = TOWER, x = side * TOWER.x, size = () => 0.95, lip = half + 0.2, top = height + 0.7;
+      const stones = [1, -1].flatMap((sign) => [
+        ...slab('z', sign, sign * half, [x - half, 0, x + half, height], thick, size),
+        ...slab('x', sign, x + sign * half, [thick - half, 0, half - thick, height], thick, size),
+      ]);
+      stones.push(...slab('y', 1, top, [x - lip, -lip, x + lip, lip], 0.7, size));
+      for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) stones.push(...merlon(x + a * (lip - 0.4), top, b * (lip - 0.27), 0.8, 0.54));
+      const tower = { side, stones, angle: 0.05, speed: 0.3 };
+      for (const s of stones) s.tower = tower;
       return tower;
     });
     // 碎石先藏在牆裡，炸開才出現
@@ -224,8 +235,8 @@ export class CityWall extends BlastProp {
     }
     this.build();
     // 牆心的紅光，從石縫透出來
-    this.glow = new THREE.Mesh(new THREE.BoxGeometry(WALL.half * 1.7, top - 0.5, 0.9), new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false }));
-    this.glow.position.set(pos.x, y0 + top / 2 - 0.2, pos.z);
+    this.glow = new THREE.Mesh(new THREE.BoxGeometry(WALL.half * 1.8, WALL.height - 0.4, WALL.depth * 2 - 0.36), new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false }));
+    this.glow.position.set(pos.x, y0 + WALL.height / 2, pos.z);
     this.root.add(this.glow);
   }
 
@@ -269,15 +280,15 @@ export class CityWall extends BlastProp {
 
   tick(dt) {
     const { charge, rnd, pos } = this;
-    if (charge) { // 石塊從爆心往外撐開並抖動，縫越來越大
+    if (charge) { // 裂縫從爆心往外蔓延，碎塊慢慢被撐開並抖動
       charge.t += dt;
-      const k = Math.min(1, charge.t / charge.time) ** 2;
+      const k = Math.min(1, charge.t / charge.time), reach = k * 10;
       for (const s of this.stones) {
-        if (s.kind !== 'block' || s.tower) continue;
-        const near = Math.max(0, 1 - s.home.distanceTo(this.core) / 7.5) * k;
-        s.p.copy(s.home).addScaledVector(_v.subVectors(s.home, this.core), near * 0.16);
-        s.p.x += (rnd() - 0.5) * near * 0.06;
-        s.p.y += (rnd() - 0.5) * near * 0.06;
+        if (s.kind !== 'piece' || s.tower) continue;
+        const near = Math.min(1, Math.max(0, reach - s.home.distanceTo(this.core)) / 6);
+        s.p.copy(s.home).addScaledVector(_v.subVectors(s.home, this.core), near * 0.1);
+        s.p.x += (rnd() - 0.5) * near * 0.04;
+        s.p.y += (rnd() - 0.5) * near * 0.04;
       }
       this.glow.material.color.set(0xff5a32).multiplyScalar(k * 1.5);
       if (rnd() < dt * 22 * k) this.smoke.add(_axis.set(pos.x + this.range(-5, 5), pos.y + this.range(2, 5.5), pos.z + 1.7), _v.set(0, -0.5, 0.6), { size: this.range(0.15, 0.4), life: 0.9, lift: -3, color: 0x8a7468 }, rnd);
@@ -325,7 +336,7 @@ export class CityWall extends BlastProp {
     tower.speed += Math.sin(tower.angle) * 4.6 * dt;
     tower.angle += tower.speed * dt;
     const axis = tower.axis ??= new THREE.Vector3(1, 0, -0.42).normalize(); // 往 +z 偏缺口（+x）倒
-    const hinge = tower.hinge ??= new THREE.Vector3(this.pos.x + tower.side * TOWER.x + 0.8, this.pos.y - 0.3 + TOWER.stump * WALL.row, this.pos.z + TOWER.half);
+    const hinge = tower.hinge ??= new THREE.Vector3(this.pos.x + tower.side * TOWER.x + 0.8, this.pos.y - 0.3 + TOWER.stump * ROW, this.pos.z + TOWER.half);
     _q.setFromAxisAngle(axis, tower.angle);
     const turn = _q.clone(), arm = new THREE.Vector3();
     for (const s of tower.stones) {
@@ -356,7 +367,7 @@ export class Gust extends BlastProp {
     super(raid, def, pos, { seed: 31, smoke: 130, fire: 60 });
     for (let k = 0; k < 46; k++) {
       const big = k < 9, size = big ? this.range(0.35, 0.6) : this.range(0.08, 0.22);
-      this.stone(big ? 'block' : 'chunk', pos, new THREE.Vector3(size, size * this.range(0.7, 1), size)).hidden = true;
+      this.stone('chunk', pos, new THREE.Vector3(size, size * this.range(0.7, 1), size)).hidden = true;
     }
     this.build();
   }
@@ -372,7 +383,7 @@ export class Gust extends BlastProp {
     for (const s of this.stones) {
       s.p.copy(from(this.range(7, 17), this.range(-5, 5), this.range(0.6, 3.4)));
       this.loose(s, blow(this.range(11, 18), this.range(1, 5)), 9);
-      if (s.kind === 'block') s.trail = 1.5;
+      if (s.r > 0.2) s.trail = 1.5;
     }
     for (let k = 0; k < 110; k++) {
       this.smoke.add(from(this.range(6, 17), this.range(-7, 7), this.range(0, 0.7)), blow(this.range(12, 21), this.range(0, 1.6)),

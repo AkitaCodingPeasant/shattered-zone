@@ -229,8 +229,7 @@ function boatGeometry() {
   return merged;
 }
 
-/** 演出用的石塊：邊長 1 的方石，和表面不平的碎石（wallBlast.js 逐塊縮放） */
-export const stoneBlock = () => box('stone', [1, 1, 1], [0, 0, 0]);
+/** 演出用的碎石：表面不平，大小約 1 公尺（wallBlast.js 逐塊縮放） */
 export const stoneChunk = () => mapTo(new THREE.DodecahedronGeometry(0.62, 0), 'stone');
 export const stoneMaterial = () => propMaterial();
 
