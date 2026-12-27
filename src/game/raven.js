@@ -10,6 +10,7 @@ import { Skill, SKILLS } from './skills.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ROLL_DIST = SKILLS.roll.dist;
+const BLINK_SPEED = 40;  // 對手一格內移動得比這更快（公尺／秒）就當成瞬移，不拿來預判
 const COVER_LIMIT = 600; // 找掩體時單次尋路的格數上限
 
 function pickW(list) {
@@ -28,7 +29,7 @@ function passes(from, to, p) {
  * 渡鴉：獵巫者的祕密精銳，每人一把弩、一把劍。
  * 記憶、選目標、搜索與傳訊沿用 Grunt，交戰與追蹤（combat、track）改用 fight()：
  *  弩  不停繞到對手側面與背後，邊走邊射；沒箭就躲到掩體後裝填
- *  劍  對手靠近、或聽到他換彈時拔劍；對手逃跑就換回弩
+ *  劍  對手靠近、或躲到掩體後時拔劍；對手逃跑就換回弩
  * 閃箭先用跑的，來不及才翻滾。閃避優先於一切動作：揮砍、瞄準會被打斷，裝填則邊滾邊繼續。數值在 data/raven.js。
  */
 export class Raven extends Grunt {
@@ -43,7 +44,8 @@ export class Raven extends Grunt {
     this.swapAt = 0;               // 這之前不能再換武器
     this.intent = 'flank';         // 翻滾方向：chase 往前、retreat 往後、flank 往側面
     this.charge = null;            // 衝鋒到什麼時候
-    this.reloadHeard = null;       // 聽到換彈後，幾秒時會反應過來
+    this.coveredAt = null;         // 對手躲到掩體後，幾秒時會反應過來
+    this.openT = 0;                // 看到對手待在空地多久了
     this.foeVel = new THREE.Vector3();
     this.foeAt = null;             // 上一格看到對手的位置
     this.foeYaw = 0;               // 最後看到對手面向哪裡
@@ -109,7 +111,7 @@ export class Raven extends Grunt {
   act(dt) {
     this.swapT = Math.max(0, this.swapT - dt);
     this.watchFoe(dt);
-    if (this.foe) this.listen();
+    if (this.foe) this.watchCover(dt);
     if (this.evade(dt)) return;
     if ((this.state === 'combat' && this.alertT <= 0) || this.state === 'track') { this.fight(dt); return; }
     // 沒在交戰：收劍，順便把弩裝滿
@@ -133,28 +135,51 @@ export class Raven extends Grunt {
     }
     const { pos, yaw } = foe.actor;
     if (this.foeAt?.actor === foe.actor) {
-      const k = 1 - Math.exp(-12 * dt);
-      this.foeVel.x += ((pos.x - this.foeAt.x) / dt - this.foeVel.x) * k;
-      this.foeVel.z += ((pos.z - this.foeAt.z) / dt - this.foeVel.z) * k;
-    } else this.foeVel.set(0, 0, 0);
-    this.foeAt = { actor: foe.actor, x: pos.x, z: pos.z };
+      const k = this.foeAt.fresh ? 1 : 1 - Math.exp(-12 * dt); // 剛看到時直接採用，不用慢慢估
+      const vx = (pos.x - this.foeAt.x) / dt, vz = (pos.z - this.foeAt.z) / dt;
+      if (Math.hypot(vx, vz) < BLINK_SPEED) { // 閃現之類的瞬移不算移動
+        this.foeVel.x += (vx - this.foeVel.x) * k;
+        this.foeVel.z += (vz - this.foeVel.z) * k;
+      }
+    } else {
+      // 剛看到人：不等反應與出手間隔，補到一半的弩匣也先放下，立刻瞄準
+      this.foeVel.set(0, 0, 0);
+      this.alertT = 0;
+      if (!this.isMelee) {
+        this.attackGap = 0;
+        if (this.weapon.reloading && this.weapon.mag > 0) this.weapon.cancel(); // 只是在補滿，先射再說
+      }
+    }
+    this.foeAt = { actor: foe.actor, x: pos.x, z: pos.z, fresh: this.foeAt?.actor !== foe.actor };
     this.foeYaw = yaw;
     this.seenT += dt;
     this.unseenT = 0;
   }
 
-  /** 聽到對手換彈：反應過來後拔劍衝鋒，每次換彈只反應一次 */
-  listen() {
+  /** 對手是不是躲在掩體或牆後：從他那邊往我看，近處就有東西擋著（擋在我這邊的不算） */
+  foeCovered() {
+    const { world } = this.raid, { actor } = this.foe;
+    // 剛躲進去時知道他往哪裡躲，久了就只記得最後看到的位置
+    const at = this.sees || this.unseenT < RAVEN_CHARGE.track ? actor.pos : this.foe.pos;
+    const d = flat(this.pos, at);
+    if (d < 0.01 || d > RAVEN_CHARGE.range) return false;
+    const dx = (this.pos.x - at.x) / d, dz = (this.pos.z - at.z) / d, near = Math.min(d, RAVEN_CHARGE.hug);
+    return world._dda(world.map.shotBlock, at.x, at.z, dx, dz, near) < near ||
+      world.coverDist(at.x, at.z, dx, dz, near, this.pos.x, this.pos.z) < near;
+  }
+
+  /** 對手躲到掩體後：反應過來就拔劍衝鋒，不跟他隔著掩體耗 */
+  watchCover(dt) {
     const { actor } = this.foe, now = this.raid.elapsed;
-    if (!actor.alive || !actor.weapon?.reloading) { this.reloadHeard = null; return; }
-    if (this.reloadHeard == null) {
-      if (this.pos.distanceTo(actor.pos) <= RAVEN_CHARGE.hear) this.reloadHeard = now + rand(...RAVEN_CHARGE.reaction);
+    if (!actor.alive || !this.foeCovered()) {
+      this.coveredAt = null;
+      if (this.sees) this.openT += dt; // 繞路時暫時看不到不算
       return;
     }
-    if (now < this.reloadHeard || this.charge || (!this.isMelee && now < this.swapAt)) return;
-    this.reloadHeard = Infinity;
-    if (this.mateFencing()) return;
-    this.memory.locate(this.foe, actor.pos);
+    this.openT = 0;
+    this.coveredAt ??= now + rand(...RAVEN_CHARGE.reaction);
+    if (now < this.coveredAt || this.charge || this.weapon.melee || (!this.isMelee && now < this.swapAt) || this.mateFencing()) return;
+    if (this.unseenT < RAVEN_CHARGE.track) this.memory.locate(this.foe, actor.pos);
     this.charge = now + RAVEN_CHARGE.time;
     this.aimT = null;
     this.weapon.burstLeft = 0;
@@ -286,7 +311,7 @@ export class Raven extends Grunt {
     this.fleeT = away > RAVEN_SWAP.fleeSpeed && d > RAVEN_SWAP.fleeMin ? this.fleeT + dt : 0;
     this.attackGap -= dt;
 
-    if (this.charge && (now > this.charge || (!foe.actor.weapon?.reloading && d > RAVEN_CHARGE.giveUp))) this.charge = null;
+    if (this.charge && (now > this.charge || (this.openT > RAVEN_CHARGE.open && d > RAVEN_CHARGE.giveUp))) this.charge = null;
     if (this.charge) this.swapTo(true);
     else if (!this.isMelee) {
       const reach = this.mateFencing() ? RAVEN_SWAP.mateGap : this.weapon.mag > 0 && !this.weapon.reloading ? RAVEN_SWAP.draw : RAVEN_SWAP.drawEmpty;

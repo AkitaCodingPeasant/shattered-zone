@@ -4,7 +4,7 @@
  * RAVEN 沿用 enemy.js 的 ENEMY_TYPES 欄位，另外：
  *  guns、blades   武器池 [[武器 id, 權重]]，每人各抽一把
  *
- * RAVEN_ARMS：每把武器的傷害倍率 dmgMul，弩另有瞄準時間 aimTime（秒）與彈藥 ammo（省略＝預設彈藥）
+ * RAVEN_ARMS：每把武器的傷害倍率 dmgMul，弩另有瞄準時間 aimTime（秒，不超過 enemy.js 的 AIM_LINE_LEAD，紅線就全程顯示）與彈藥 ammo（省略＝預設彈藥）
  *
  * RAVEN_SWAP（切換武器，距離公尺、時間秒）：
  *  draw           對手進到這個距離內就拔劍；drawEmpty 是弩沒箭時的距離
@@ -14,9 +14,10 @@
  *  unseen         拿劍時看不到對手多久換回弩
  *  mateGap        一次只有最近的一人拿劍，其他人要被貼到這個距離內才拔劍
  *
- * RAVEN_CHARGE（聽到換彈就拔劍衝鋒）：
- *  hear           聽得到換彈的距離；reaction 反應時間；time 最多衝多久
- *  giveUp         對手換完彈後，還離這麼遠就放棄衝鋒
+ * RAVEN_CHARGE（對手躲到掩體或牆後就拔劍衝鋒）：
+ *  range          多遠內會衝；hug 掩體離對手多近才算他躲在後面；reaction 躲進去多久後反應；time 最多衝多久
+ *  track          看不到他之後，多久內還知道他往哪裡躲
+ *  open、giveUp   看到對手待在空地這麼久、又還離這麼遠，就放棄衝鋒
  *  roll、rollChance  追擊時前滾拉近的距離範圍，與每秒機率
  *
  * RAVEN_EVADE（閃避）：
@@ -51,15 +52,15 @@ export const RAVEN = {
 };
 
 export const RAVEN_ARMS = {
-  crossbow: { dmgMul: 1, aimTime: 0.5, ammo: 'bolt_ap' },
-  repeater: { dmgMul: 0.9, aimTime: 0.4, ammo: 'bolt_ap' },
+  crossbow: { dmgMul: 1, aimTime: 0.25, ammo: 'bolt_ap' },
+  repeater: { dmgMul: 0.9, aimTime: 0.25, ammo: 'bolt_ap' },
   longsword: { dmgMul: 0.9 },
   greatsword: { dmgMul: 0.8 },
 };
 
 export const RAVEN_SWAP = { draw: 5, drawEmpty: 9, sheath: 11, time: 0.35, lock: 0.8, fleeSpeed: 3, fleeTime: 0.35, fleeMin: 4, unseen: 1.2, mateGap: 2 };
 
-export const RAVEN_CHARGE = { hear: 20, reaction: [0.15, 0.3], time: 3.5, giveUp: 6, roll: [5, 9], rollChance: 0.9 };
+export const RAVEN_CHARGE = { range: 20, hug: 2.5, reaction: [0.15, 0.3], time: 5, track: 0.5, open: 0.6, giveUp: 6, roll: [5, 9], rollChance: 0.9 };
 
 export const RAVEN_EVADE = {
   reaction: [0.07, 0.13], margin: 0.15, rollEta: 0.2, rollCd: 2.5, arc: Math.PI * 1.2,
