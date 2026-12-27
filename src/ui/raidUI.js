@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { ITEMS, weaponSlots, modFits, packOf, boxOf } from '../data/items.js';
+import { ITEMS, weaponSlots, packOf, boxOf } from '../data/items.js';
 import { EXTRACT_TIME } from '../config.js';
 import { mapInfo } from '../data/map.js';
 import { itemCell, ammoTip } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
+import { modCandidates } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
@@ -491,13 +492,7 @@ export class RaidUI {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
-        const candidates = [];
-        if (editable && key) {
-          for (const [src, g] of [['pocket', p.pockets], ['pack', p.bag.pack]]) {
-            if (!g) continue;
-            for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
-          }
-        }
+        const candidates = editable && key ? modCandidates(it.id, key, [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }));
       } else if (box && !win.info) {

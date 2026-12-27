@@ -334,6 +334,37 @@ const BUILDERS = {
     add(g, rbox(0.42, 0.065, 0.05, 0.015), M.brass, [0.12, -0.18, 0.23]);
     for (const [x, h] of [[0.2, 0.15], [0.3, 0.19]]) add(g, rbox(0.055, h, 0.05, 0.01), M.brass, [x, -0.18 - h / 2, 0.23]);
   },
+  // 改裝配件箱：掀蓋的橫長工具箱，絨布襯裡嵌著瞄具、槍管和準星環
+  box_mods: (g, M) => {
+    add(g, rbox(1.7, 0.4, 0.9, 0.05), M.walnut, [0, -0.36, 0]);
+    add(g, rbox(1.56, 0.04, 0.76, 0.01), M.darkLeather, [0, -0.15, 0]);
+    add(g, rbox(1.7, 0.86, 0.12, 0.05), M.walnut, [0, 0.26, -0.5], [-0.16]);
+    add(g, rbox(1.54, 0.7, 0.04, 0.01), M.darkLeather, [0, 0.27, -0.43], [-0.16]);
+    for (const x of [-0.79, 0.79]) for (const z of [-0.39, 0.39]) add(g, rbox(0.18, 0.44, 0.18, 0.03), M.iron, [x, -0.36, z]);
+    add(g, cyl(0.1, 0.78), M.brass, [-0.3, 0.42, -0.36], [0, 0, HALF]);
+    for (const x of [-0.7, 0.1]) add(g, cyl(0.14, 0.12), M.brass, [x, 0.42, -0.36], [0, 0, HALF]);
+    add(g, ring(0.15, 0.035), M.steel, [0.5, 0.34, -0.36]);
+    add(g, ball(0.035), M.ruby, [0.5, 0.34, -0.36]);
+    add(g, cyl(0.07, 1), M.steel, [-0.1, 0.1, -0.36], [0, 0, HALF]);
+    add(g, rbox(0.5, 0.16, 0.2, 0.05), M.oak, [-0.42, -0.06, 0.08]);
+    add(g, cyl(0.13, 0.4), M.iron, [0.35, -0.04, 0.08], [0, 0, HALF]);
+    for (const x of [-0.45, 0.45]) add(g, rbox(0.16, 0.18, 0.05, 0.02), M.brass, [x, -0.24, 0.46]);
+  },
+  // 彈藥箱：包鐵條的敞口木箱，一邊堆鉛丸、一邊插弩矢
+  box_ammo: (g, M) => {
+    add(g, rbox(1.2, 0.72, 0.84, 0.04), M.oak, [0, -0.2, 0]);
+    add(g, rbox(1.06, 0.03, 0.7, 0.01), M.hole, [0, 0.165, 0]);
+    for (const x of [-0.42, 0.42]) add(g, rbox(0.14, 0.76, 0.88, 0.02), M.iron, [x, -0.2, 0]);
+    for (const z of [-0.4, 0.4]) add(g, rbox(1.24, 0.09, 0.08, 0.02), M.iron, [0, 0.16, z]);
+    for (const x of [-0.42, -0.21, 0]) for (const z of [-0.2, 0, 0.2]) add(g, ball(0.115), M.steel, [x, 0.2, z]);
+    for (const x of [-0.31, -0.1]) for (const z of [-0.1, 0.1]) add(g, ball(0.115), M.steel, [x, 0.35, z]);
+    for (const x of [0.2, 0.33, 0.46]) for (const z of [-0.18, 0.12]) {
+      add(g, cyl(0.03, 0.5), M.pale, [x, 0.36, z]);
+      add(g, cyl(0.001, 0.2, 0.07), M.dark, [x, 0.7, z]);
+    }
+    add(g, rbox(0.36, 0.26, 0.03, 0.02), M.brass, [0, -0.22, 0.43]);
+    for (const x of [-0.09, 0, 0.09]) add(g, ball(0.035), M.hole, [x, -0.22, 0.45]);
+  },
   // 貼身鐵匣：同一個匣型，材質依等級不同；錫匣較窄、沒有包帶，黃銅匣較長
   vault_tin: (g, M) => vaultBox(g, M, { body: M.tin, trim: M.dark, lock: M.iron, w: 0.8, straps: [] }),
   vault_brass: (g, M) => vaultBox(g, M, { body: M.brass, trim: M.darkLeather, lock: M.dark, w: 1.7, straps: [-0.55, 0.55] }),

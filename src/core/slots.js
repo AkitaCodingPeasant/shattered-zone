@@ -20,6 +20,29 @@ export function gridList(grid, opts = {}) {
   return { grid, get: (i) => grid.get(i), ...opts };
 }
 
+/**
+ * 把來源 [[欄位名稱, Grid]] 展開成連同裡面的背包、容器（一層層往下）：[[欄位名稱, Grid, 所在的背包或容器]]。
+ * 容器內部的欄位名稱是 `in.外層欄位/格子序號/…`，不必打開視窗也能取用，用 nestedList() 換回欄位。
+ */
+export function nestedSources(sources) {
+  return sources.flatMap(([src, g, holder]) => (g ? [[src, g, holder], ...nestedSources(g.items.filter((it) => innerGrid(it))
+    .map((it) => [`${src.startsWith('in.') ? src : `in.${src}`}/${g.indexOf(it)}`, innerGrid(it), it]))] : []));
+}
+
+/** `in.…` 欄位名稱換回欄位；getList(src) 取得最外層的欄位。東西已經不在回傳 null */
+export function nestedList(src, getList) {
+  const [base, ...path] = src.slice(3).split('/');
+  const outer = getList(base);
+  let grid = outer?.grid;
+  for (const i of path) grid = grid && innerGrid(grid.get(+i));
+  return grid ? gridList(grid, { swapFallback: outer.swapFallback }) : null;
+}
+
+/** 能裝進武器配件槽 key 的配件：[{ src, idx, item, note }]，包含背包與容器裡面的 */
+export const modCandidates = (weaponId, key, sources) => nestedSources(sources).flatMap(([src, g, holder]) => g.items
+  .filter((m) => modFits(m.id, weaponId, key))
+  .map((item) => ({ src, idx: g.indexOf(item), item, note: holder ? `在${ITEMS[holder.id].name}裡` : '' })));
+
 /** 從欄位拿掉物品 */
 function takeOut(list, idx, it) {
   if (list.grid) list.grid.remove(it);

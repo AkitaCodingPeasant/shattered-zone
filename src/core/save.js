@@ -66,18 +66,18 @@ export function stashGrid(save) {
 /** 口袋格子（直接包住 loadout.pockets） */
 export const pocketGrid = (items) => new Grid(POCKETS, 1, items, { only1x1: true });
 
-/** 從 1×1 變大的頭部裝備（皮帽除外） */
-const grownHelm = (it) => ITEMS[it.id].armor?.slot === 'head' && ITEMS[it.id].size[1] > 1;
+/** 頭部裝備（尺寸都改過） */
+const isHelm = (it) => ITEMS[it.id].armor?.slot === 'head';
 
 /**
  * 格子或物品的尺寸改過時：超出邊界或互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
- * 變大的頭盔最後才放，讓其他物品留在原位。
+ * 頭盔最後才放，讓其他物品留在原位。
  */
 function refitGrid(g) {
   if (!g) return [];
   const all = g.items.splice(0);
   const bad = [];
-  for (const it of [...all.filter((o) => !grownHelm(o)), ...all.filter(grownHelm)]) {
+  for (const it of [...all.filter((o) => !isHelm(o)), ...all.filter(isHelm)]) {
     if (it.x != null && g.fits(it, it.x, it.y, !!it.r, it)) g.place(it, it.x, it.y, !!it.r);
     else bad.push(it);
   }
@@ -91,12 +91,12 @@ function stashAll(save, items) {
   g.sort();
 }
 
-/** 頭盔從 1×1 改成 2×2、面具改成 1×2：原位放不下的先找同一個格子的空位，再不行移到倉庫（信件附件留在信裡往下長） */
-function refitHelms(save) {
+/** 頭盔從 1×1 改成 2×2、面具 1×2、皮帽與頭環 2×1（resized 挑出這次改過尺寸的）：原位放不下的先找同一個格子的空位，再不行移到倉庫（信件附件留在信裡往下長） */
+function refitHelms(save, resized) {
   const rest = [];
   const refit = (g) => {
-    if (!g.items.some(grownHelm)) return [];
-    for (const it of g.items) if (grownHelm(it)) delete it.r;
+    if (!g.items.some(resized)) return [];
+    for (const it of g.items) if (resized(it)) delete it.r;
     return refitGrid(g);
   };
   const visit = (items) => {
@@ -221,6 +221,7 @@ export function defaultSave() {
     gridV1: true,          // 格子背包
     packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
     helmSizeV1: true,      // 頭盔 2×2、面具 1×2
+    helmSizeV2: true,      // 皮帽、頭環 2×1
     gotVaultV1: true,      // 貼身鐵匣
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
     quests: {},  // 任務進度（game/quests.js）
@@ -329,9 +330,10 @@ export function loadSave() {
         s.gotVaultV1 = true;
         s.loadout.vault ||= makeItem('vault_iron');
       }
-      if (!s.helmSizeV1) {
-        s.helmSizeV1 = true;
-        refitHelms(s);
+      if (!s.helmSizeV2) {
+        const all = !s.helmSizeV1;
+        s.helmSizeV1 = s.helmSizeV2 = true;
+        refitHelms(s, all ? isHelm : (it) => it.id === 'helm_leather' || it.id === 'helm_circlet');
       }
       returnEngraves(s);
       s.quests ||= {};

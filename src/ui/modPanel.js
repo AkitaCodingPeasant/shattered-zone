@@ -6,7 +6,7 @@ import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix } from './itemCe
 
 /**
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
- * 配件槽的格子 data-src="mod" data-idx=槽位序號；候選配件是它們原本所在的格子（背包／倉庫），
+ * 配件槽的格子 data-src="mod" data-idx=槽位序號；候選配件是它們原本所在的格子（背包／倉庫，或裡面的容器），
  * 另外帶 data-install=槽位序號，點擊就裝進該槽，也可以直接拖曳。
  * 武器內建的刻印也佔一格，但不是物品：沒有 data-src，所以拖不動、拆不掉，點擊（floatWin.js）只切換到它的效果說明。
  */
@@ -138,7 +138,7 @@ function ammoDetail(ammo, { editable, loadable, loadHint, choices }) {
 /**
  * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
  * loadable：能否在這裡裝填，不能時顯示 loadHint；ammoChoices：能裝填的彈藥（core/loadedAmmo.js）
- * sel：選中的槽位序號、FIXED_ENGRAVE 或 AMMO_SLOT；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
+ * sel：選中的槽位序號、FIXED_ENGRAVE 或 AMMO_SLOT；candidates：能裝進選中槽的配件（core/slots.js 的 modCandidates）；buttons：[{ act, label }]
  * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
 export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [] }) {
@@ -159,7 +159,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
   let cands = '';
   if (editable && selKey) {
     cands = candidates.length
-      ? `<div class="grid g3">${candidates.map((c) => itemCell(c.item, c.src, c.idx, { attrs: `data-install="${sel}"` })).join('')}</div>`
+      ? `<div class="grid g3">${candidates.map((c) => itemCell(c.item, c.src, c.idx, { note: c.note, attrs: `data-install="${sel}"` })).join('')}</div>`
       : `<p class="dim small">沒有能裝在「${MOD_SLOTS[selKey]}」的配件</p>`;
   }
   return `

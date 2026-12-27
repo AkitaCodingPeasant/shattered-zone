@@ -12,7 +12,7 @@ import { STASH_W, DEMO } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
-import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
 import { shipGrid } from '../core/shipment.js';
 import { fmt } from '../core/util.js';
@@ -28,7 +28,6 @@ const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'stash', 'deploy', 'r
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
-const KEY_CASE = 'box_keycase';
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還沒開放就選清單中最後一張開放的）
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
@@ -159,30 +158,41 @@ export class StashScreen {
     });
     // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、製作材料與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
-      const { stash } = c;
+      const { stash } = c, { vault } = c.save.loadout;
       const all = this.allItems(c);
       const owned = new Set([...all, ...all.flatMap((it) => Object.values(it.mods || {}))].filter(Boolean).map((it) => it.id));
       let added = 0;
       const put = (it) => stash.addGrow(it, 9999) === 0;
       for (const id of WEAPON_IDS) if (!owned.has(id) && put(makeItem(id))) added++;
-      for (const id of [...RUNE_ITEM_IDS, ...ENGRAVE_ITEM_IDS, ...MOD_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
+      // 鑰匙、配件、彈藥裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
+      const store = {};
+      for (const [boxId, boxes] of [['box_keycase', all], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))]]) {
+        const own = boxes.filter((b) => b.id === boxId);
+        store[boxId] = (it) => {
+          if (own.some((b) => boxGrid(b).add(it) === 0)) return true;
+          const b = makeItem(boxId);
+          if (!put(b)) return put(it);
+          own.push(b);
+          return boxGrid(b).add(it) === 0 || put(it);
+        };
+        const { cats } = ITEMS[boxId].box;
+        for (const it of stash.items.filter((o) => cats.includes(ITEMS[o.id].cat))) { stash.remove(it); store[boxId](it); }
+      }
+      for (const id of [...MOD_ITEM_IDS, ...ENGRAVE_ITEM_IDS]) if (!owned.has(id)) store.box_mods(makeItem(id));
+      for (const id of [...RUNE_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
       for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
       for (const r of RECIPES) for (const [id, n] of r.needs) if (stash.count(id) < n) put(makeItem(id, n - stash.count(id)));
-      // 鑰匙：沒有就發一把，有但用過了，把剩最多次的那把補滿。都收進鑰匙手提箱（沒有就發一個），散放在倉庫的也一起收
+      // 鑰匙：沒有就發一把，有但用過了，把剩最多次的那把補滿
       let keys = 0;
-      let keyCase = all.find((it) => it.id === KEY_CASE);
-      if (!keyCase && !put(keyCase = makeItem(KEY_CASE))) keyCase = null;
-      const caseGrid = boxGrid(keyCase);
-      for (const it of stash.items.filter((o) => ITEMS[o.id].key)) if (caseGrid?.findSpot(it)) { stash.remove(it); caseGrid.add(it); }
       for (const id of KEY_ITEM_IDS) {
         const max = ITEMS[id].key.uses, mine = all.filter((it) => it?.id === id);
-        if (!mine.length) { const it = makeItem(id); if (caseGrid?.add(it) === 0 || put(it)) keys++; continue; }
+        if (!mine.length) { if (store.box_keycase(makeItem(id))) keys++; continue; }
         const best = max && mine.reduce((a, b) => (b.uses > a.uses ? b : a));
         if (best && best.uses < max) { best.uses = max; keys++; }
       }
       for (const id of AMMO_IDS) {
         const need = RESTOCK_AMMO - stash.count(id);
-        if (need > 0) put(makeItem(id, need));
+        if (need > 0) store.box_ammo(makeItem(id, need));
       }
       c.save.money += RESTOCK_MONEY;
       const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
@@ -368,6 +378,7 @@ export class StashScreen {
       case 'pack': return c.carry.pack ? gridList(c.carry.pack, { swapFallback: c.stash }) : null;
       case 'packslot': return packSlotList(() => c.save.loadout.backpack, (it) => { c.save.loadout.backpack = it; });
       case 'vault': return c.save.loadout.vault ? gridList(boxGrid(c.save.loadout.vault), { swapFallback: c.stash }) : null;
+      case 'in': return nestedList(src, (s) => this.list(c, s));
       case 'vaultslot': return vaultSlotList(() => c.save.loadout.vault, (it) => { c.save.loadout.vault = it; });
       case 'open': return win && innerGrid(win.item) && this.canOpen(c, win.item) ? gridList(innerGrid(win.item)) : null;
       case 'weapon': return {
@@ -523,9 +534,12 @@ export class StashScreen {
     else if (win) moveItem(this.list(c, src), idx, this.list(c, `mod.${win.id}`), slotIdx);
   }
 
-  /** 裝填武器：先用倉庫的彈藥，不夠再用身上的；換下來的收進倉庫 */
+  /** 裝填用的彈藥來源：先用倉庫的，不夠再用身上的，都包含裡面的背包與容器 */
+  ammoSources(c) { return nestedSources([['stash', c.stash], ['pocket', c.pockets], ['pack', c.carry.pack]]); }
+
+  /** 裝填武器；換下來的收進倉庫 */
   loadAmmo(c, w, id) {
-    loadNow(w, id, (a, n) => { const got = c.stash.consume(a, n); return got + c.carry.consume(a, n - got); },
+    loadNow(w, id, (a, n) => this.ammoSources(c).reduce((got, [, g]) => got + g.consume(a, n - got), 0),
       (a, n) => { const left = c.stash.addGrow(makeItem(a, n), 9999); if (left) c.carry.add(makeItem(a, left)); });
   }
 
@@ -537,7 +551,7 @@ export class StashScreen {
 
   /** 彈藥拖到出戰武器的武器欄或彈匣格：回傳那把武器，不是這種情況回傳 null */
   ammoDropWeapon(c, src, idx, dst, didx) {
-    const it = ['stash', 'pocket', 'pack'].includes(src) ? this.list(c, src)?.get(idx) : null;
+    const it = ['stash', 'pocket', 'pack', 'open', 'in'].includes(src.split('.')[0]) ? this.list(c, src)?.get(idx) : null;
     const w = dst === 'weapon' ? c.weapons[didx] : dst.startsWith(`${AMMO_SLOT}.`) ? this.fw.get(dst.slice(5))?.item : null;
     return it && w && ammoFits(w, it.id) && !STOCK_OF.has(w) && !this.inMail(c, w) ? w : null;
   }
@@ -587,7 +601,7 @@ export class StashScreen {
     if (src === 'shop') { this.buy(c, it); return; } // 右鍵：直接買進倉庫
     if (l.readonly) return;
     // 容器打開著：裝得下的東西右鍵直接收進去，從容器裡右鍵則拿回倉庫
-    const box = src.startsWith('open.') ? null : this.openBox(it);
+    const box = src.startsWith('open.') || src.startsWith('in.') ? null : this.openBox(it);
     if (box && transfer(l, idx, box)) return;
     if (src === 'mail') { l.grid.remove(it); c.stash.addGrow(it, 9999); this.flash(`領取 ${ITEMS[it.id].name}，放進倉庫`); return; }
     if (boxOf(it)) {
@@ -914,16 +928,10 @@ export class StashScreen {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
-        const candidates = [];
         const editable = base !== 'shop' && base !== 'mail';
-        if (key && editable) {
-          for (const [src, g] of [['pocket', c.pockets], ['pack', c.carry.pack], ['stash', c.stash]]) {
-            if (!g) continue;
-            for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
-          }
-        }
+        const candidates = key && editable ? modCandidates(it.id, key, [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
-          ammoChoices: ammoChoices(it, [['pocket', c.pockets], ['pack', c.carry.pack], ['stash', c.stash]]) }));
+          ammoChoices: ammoChoices(it, this.ammoSources(c)) }));
       } else if (openable && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x), keep: (x) => kept.has(x.id) }));
       } else {
