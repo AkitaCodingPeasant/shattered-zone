@@ -155,7 +155,7 @@ export class ClipBoss extends Enemy {
   /** 判定持續期間每幀檢查，每名目標只會中一次。a.anchor 是判定原點，a.hits 是打中的人。 */
   strike(a, move) {
     const { raid } = this, { world } = raid, from = a.anchor;
-    if (a.t < move.hit) { raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a); return; }
+    if (a.t < move.hit) { raid.warnOfMelee(this, move, move.hit - a.t, a); return; }
     if (!a.struck) {
       a.struck = true;
       raid.effects.slash(from, this.yaw, move, 0xffd8c8, 1);

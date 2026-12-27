@@ -1452,16 +1452,26 @@ export class Raid {
     return d < step.range + 0.45 && (d < 0.7 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) < step.arc / 2);
   }
 
-  warnMercenariesOfMelee(attacker, step, timeToImpact, attack) {
+  /** 近戰前搖中，這一擊照現在的位置會不會打中 target */
+  meleeThreatens(attacker, target, step) {
+    const { x, y, z } = attacker.pos;
+    return target.alive && !target.invuln && !target.airborne && target !== attacker &&
+      !sameCombatSide(attacker, target) && attacker.canHit?.(target) !== false &&
+      this.meleeReach(attacker, target, step, attacker.yaw) &&
+      !this.world.floorBlocks(attacker.pos, target.pos) && !this.world.bigGap(y, target.pos.y) &&
+      this.world.hasLOS(x, z, target.pos.x, target.pos.z, y);
+  }
+
+  /** 近戰前搖每幀呼叫：通知會閃避的 Boss（賈許）與傭兵。玩家的揮砍由 onPlayerAttack 通知 Boss */
+  warnOfMelee(attacker, step, timeToImpact, attack) {
+    if (attacker !== this.player) for (const boss of this.bosses) {
+      if (boss.onMeleeThreat && this.meleeThreatens(attacker, boss, step)) boss.onMeleeThreat(attacker, timeToImpact);
+    }
     if (!this.mercenaries.length) return;
     const checked = attack.evasionChecks ??= new Set();
-    const { x, y, z } = attacker.pos;
+    const { x, z } = attacker.pos;
     for (const member of this.mercenaries) {
-      if (!member.alive || member.invuln || member.airborne || checked.has(member) || member === attacker ||
-          sameCombatSide(attacker, member) || attacker.canHit?.(member) === false ||
-          !this.meleeReach(attacker, member, step, attacker.yaw) ||
-          this.world.floorBlocks(attacker.pos, member.pos) || this.world.bigGap(y, member.pos.y) ||
-          !this.world.hasLOS(x, z, member.pos.x, member.pos.z, y)) continue;
+      if (checked.has(member) || !this.meleeThreatens(attacker, member, step)) continue;
       checked.add(member);
       const distance = Math.hypot(member.pos.x - x, member.pos.z - z);
       member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance));

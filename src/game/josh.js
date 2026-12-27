@@ -15,6 +15,8 @@ const PREFERRED = 16;
 const CLOSE = 6;
 const RETREAT_END = 9;
 const HEARING = 9;
+const MELEE_ROLL_LEAD = 0.25; // 近戰命中前幾秒翻滾，要短於翻滾的無敵時間
+const ROLL_ANGLES = [1.87, 1.35, 0.7]; // 翻滾方向和對手的夾角：先往側後方，背後是牆才沿牆或從對手身旁翻過去
 const RELATIVE_DIRECTIONS = Array.from({ length: 12 }, (_, i) => i * Math.PI / 6);
 
 export class Josh extends Enemy {
@@ -141,13 +143,13 @@ export class Josh extends Enemy {
     if (!this.skill.ready || this.staggerT > 0) return false;
     const a = this.yawTo(threat);
     const w = this.raid.world;
-    const options = [-1, 1].map((side) => {
-      const angle = a + side * 1.87;
+    const options = ROLL_ANGLES.flatMap((turn) => [-1, 1].map((side) => {
+      const angle = a + side * turn;
       const dx = Math.sin(angle), dz = Math.cos(angle);
       const end = this.pos.clone().add(new THREE.Vector3(dx, 0, dz).multiplyScalar(this.skill.def.dist));
       end.y = w.walkHeightAt(end.x, end.z, this.pos.y);
       return { dx, dz, end, exposed: this.shotClear(threat, end) };
-    }).sort((a, b) => Number(a.exposed) - Number(b.exposed));
+    }).sort((a, b) => Number(a.exposed) - Number(b.exposed)));
     for (const { dx, dz, end } of options) {
       if (!w.clearPath(this.pos, end, this.radius)) continue;
       if (!this.skill.start(dx, dz)) return false;
@@ -161,8 +163,19 @@ export class Josh extends Enemy {
     return false;
   }
 
+  /** 閃不閃得了 attacker 的攻擊：目前的目標，或其他看得到的敵人 */
+  noticesAttack(attacker) {
+    if (this.dead || this.state !== 'combat' || !this.skill.ready) return false;
+    return this.target === attacker ? this.sees : this.hostileTo(attacker) && this.canSee(attacker);
+  }
+
+  /** 其他角色的近戰快打中時由 Raid 通知，eta 是離命中還有幾秒。玩家的揮砍走 onAttack */
+  onMeleeThreat(attacker, eta) {
+    if (eta <= MELEE_ROLL_LEAD && this.noticesAttack(attacker)) this.dodgeFrom(attacker.pos);
+  }
+
   onAttack(attacker, origin, yaw) {
-    if (this.dead || this.state !== 'combat' || this.target !== attacker || !this.sees) return;
+    if (!this.noticesAttack(attacker)) return;
     const d = this.pos.distanceTo(origin);
     const toward = Math.atan2(this.pos.x - origin.x, this.pos.z - origin.z);
     if (d <= 21 && Math.abs(angleDiff(yaw, toward)) < 0.28) this.dodgeFrom(origin);

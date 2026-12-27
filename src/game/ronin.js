@@ -521,7 +521,7 @@ export class Ronin extends Enemy {
       if (move.charge) this.charge(before, a, target, move.charge);
       if (move.hop) this.hop(before, a, move);
       if (before < move.ready && a.t >= move.ready) this.fx.glint(move.penalty);
-      raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
+      raid.warnOfMelee(this, move, move.hit - a.t, a);
       return;
     }
     if (!a.anchor) {

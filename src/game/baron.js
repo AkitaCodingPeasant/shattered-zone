@@ -444,7 +444,7 @@ export class Baron extends Enemy {
       a.moveYaw = this.yaw;
       if (a.t >= move.lock) a.anchor = this.pos.clone(); // 前踏與後跳都以這裡為判定原點
     }
-    if (a.t < move.hit) raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a);
+    if (a.t < move.hit) raid.warnOfMelee(this, move, move.hit - a.t, a);
     else {
       if (!a.struck) {
         a.struck = true;

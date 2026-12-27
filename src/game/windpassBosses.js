@@ -222,7 +222,7 @@ export class Hunter extends Enemy {
   advanceButtstroke(dt) {
     const step = HUNTER_BUTTSTROKE;
     const before = this.buttstroke;
-    if (before < step.windup) this.raid.warnMercenariesOfMelee(this, step, step.windup - before, this.buttstrokeThreat);
+    if (before < step.windup) this.raid.warnOfMelee(this, step, step.windup - before, this.buttstrokeThreat);
     this.buttstroke += dt;
     if (before < step.windup && this.buttstroke >= step.windup) {
       this.raid.meleeStrike(this, false, step, this.yaw, ENEMY_TYPES.bandit.dmgMul, 1, 5);

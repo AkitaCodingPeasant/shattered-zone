@@ -752,7 +752,7 @@ export class Enemy {
     // 前搖時慢慢轉向，玩家可以繞開或翻滾
     if (pose?.phase === 'windup') {
       if (this.target) this.face(this.yawTo(this.target.pos), dt, 2.5);
-      this.raid.warnMercenariesOfMelee(this, pose.s, pose.windup - w.melee.t, w.melee);
+      this.raid.warnOfMelee(this, pose.s, pose.windup - w.melee.t, w.melee);
       this.raid.meleeSwing(this, pose.s, pose.windup - w.melee.t);
     }
     // 敵人收刀要整段做完才接下一段，留給玩家反擊的空檔

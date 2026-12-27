@@ -318,7 +318,7 @@ export class Collector extends Enemy {
   /** 判定持續期間每幀檢查，每名目標只會中一次。 */
   advanceStrike(dt, a, move) {
     const { raid } = this, { world } = raid;
-    if (a.t < move.hit) { raid.warnMercenariesOfMelee(this, move, move.hit - a.t, a); return; }
+    if (a.t < move.hit) { raid.warnOfMelee(this, move, move.hit - a.t, a); return; }
     if (!a.struck) {
       a.struck = true;
       if (move.arc) raid.effects.slash(a.anchor, this.yaw, move, 0xe8c890, 1);

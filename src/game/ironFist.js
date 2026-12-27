@@ -148,7 +148,7 @@ export class IronFist extends Enemy {
     const previousTime = ironFistAttackTime(a.kind, oldT);
     if (a.kind === 'punch' && previousTime < clip.hitAt) {
       const rate = ironFistAttackTime(a.kind, 1);
-      this.raid.warnMercenariesOfMelee(this, PUNCHES[a.index], (clip.hitAt - previousTime) / rate, a);
+      this.raid.warnOfMelee(this, PUNCHES[a.index], (clip.hitAt - previousTime) / rate, a);
     }
     if (a.kind === 'leap') {
       const takeoff = IRON_FIST_TAKEOFF;
