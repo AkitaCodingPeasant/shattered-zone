@@ -46,30 +46,30 @@ const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'h
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';
 
-/** 商人清單（分頁順序）。name 身分、person 名字、greetings 每次拜訪隨機說一句。任務在 quests.js（依 trader 欄位對應） */
+/** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、greetings 每次拜訪隨機說一句。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
   {
-    id: 'otto', name: '冒險者公會', person: '奧托', desc: '醫療用品、容器與公會備品；雜物在這裡賣最好',
+    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', desc: '醫療用品、容器與公會備品；雜物在這裡賣最好',
     greetings: ['「登記簿在這裡，名字寫清楚一點。」', '「公會不選邊。我也一樣。」',
       '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」'],
   },
   {
-    id: 'margot', name: '獵巫審判官', person: '瑪歌', desc: '盔甲、頭盔、弩與弩矢',
+    id: 'margot', name: '獵巫審判官', person: '瑪歌', icon: 'helm_great', desc: '盔甲、頭盔、弩與弩矢',
     greetings: ['「把門關上。隔牆有耳，這裡的牆尤其薄。」', '「你看到什麼就說什麼，別替我下結論。」',
       '「公會有公會的規矩。破壞規矩的人，也包括穿這身衣服的。」', '「站直。甲要合身才擋得住東西。」'],
   },
   {
-    id: 'merrick', name: '島嶼火藥商', person: '梅瑞克', desc: '火器與鉛丸類彈藥',
+    id: 'merrick', name: '島嶼火藥商', person: '梅瑞克', icon: 'powder_keg', desc: '火器與鉛丸類彈藥',
     greetings: ['「來得正好！別靠那桶太近，剛到的貨。」', '「魔術師練十年，我的客人練一個下午。」',
       '「聽見沒有？遠處那一聲，八成是我賣的。」', '「價錢好談，火種先放門外。」'],
   },
   {
-    id: 'sai', name: '黑市符文商', person: '賽伊', desc: '符文、刻印與所有武器配件',
+    id: 'sai', name: '黑市符文商', person: '賽伊', icon: 'rune_quake', desc: '符文、刻印與所有武器配件',
     greetings: ['「先看錢，再看貨。」', '「別問來源，我也不問你的。」',
       '「有人跟著你嗎？……那就好。」', '「銀片擦乾淨再還我，指紋會說話。」'],
   },
   {
-    id: 'urga', name: '格森斯獵團', person: '烏爾加', desc: '弓、箭、近戰武器與背包',
+    id: 'urga', name: '格森斯獵團', person: '烏爾加', icon: 'longbow', desc: '弓、箭、近戰武器與背包',
     greetings: ['「你走路太大聲，獵物早跑了。」', '「坐。火邊還有位子。」',
       '「刀要自己磨。交給別人磨的刀，認不得你。」', '「帝國人說這裡是他們的地。風可不這麼說。」'],
   },

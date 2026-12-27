@@ -412,23 +412,36 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 
 /* ===== 倉庫 ===== */
 /* 倉庫畫面整頁不捲動：只有倉庫（貨架）格子和出戰裝備欄各自捲動 */
-#stash { flex-direction: column; justify-content: flex-start; padding: 20px 28px 16px; overflow: hidden; }
+#stash { flex-direction: column; justify-content: flex-start; padding: 0 28px 16px; overflow: clip; }
 /* 商人分頁左右各 12 格寬：螢幕較窄時縮小格子 */
 @media (max-width: 1500px) { #stash { --cs: 45px; } }
-/* 左：戰績統計　中：倉庫／商人分頁　右：金錢 */
-/* 分頁列固定靠左：換組、按鈕變多變少時，前面的按鈕都不移動 */
-#stash header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; width: 100%; max-width: 1560px; align-self: center; }
-#stash header h2 { margin: 0; }
-@media (max-width: 1500px) { #stash-tabs button { font-size: 16px; padding: 5px 11px; } }
-#stash .stash-info button { white-space: nowrap; }
-/* 倉庫／商人分頁 */
+/* 頂條：藏身處、商人／設施切換、方牌分頁、金錢、≡。底色（::before）延伸到整個畫面寬 */
+/* 分頁固定靠左、方牌固定大小：換組、認識新商人、紅點出現時，前面的按鈕都不移動 */
+#stash header { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: 1560px; height: 80px; align-self: center; margin-bottom: 10px; }
+#stash header::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: #0c0f0c; border-bottom: 1px solid #5c4f2c; }
+#stash header button { white-space: nowrap; }
+#stash-tabs { display: flex; align-items: center; gap: 4px; margin-right: auto; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: 76px; height: 64px; padding: 4px 2px 3px; background: #1a1f1a; border: 1px solid #343a34; border-bottom: 3px solid #343a34; color: #9aa39a; }
+.tile .ic { width: 66px; height: 36px; object-fit: contain; filter: brightness(.75); pointer-events: none; }
+.tile .ic.wide { transform: rotate(-25deg) scale(1.35); } /* 長武器斜放，才不會太小 */
+.tile span:not(.badge-n) { font-size: 13px; font-weight: 700; line-height: 16px; }
+.tile:is(:hover, .vhover):not(:disabled) .ic { filter: brightness(.9); }
+.tile.on { background: #2b2a1c; border-color: #5c5236; border-bottom-color: #d9a441; color: #ffd27a; }
+.tile.on .ic, .tile.on:is(:hover, .vhover) .ic { filter: brightness(1.15); }
+.tile:disabled { background: #232923; color: #7a837a; }
+.tile:disabled .ic { filter: brightness(0); opacity: .8; }
+#stash-tabs .sep { width: 1px; height: 48px; margin: 0 6px; background: #3a403a; }
+/* 右上角 ≡ 選單 */
+.more { position: relative; }
+#btn-more { width: 40px; padding: 4px 0; font-size: 20px; line-height: 26px; }
+#more-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; padding: 6px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
 .tabs { display: flex; gap: 4px; }
 .tabs button { font-size: 18px; font-weight: 700; padding: 6px 16px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
 .tabs button.on { background: #2f3a2f; border-color: #d9a441; color: #f0e6c8; }
 /* 分頁列最前面的分組切換（商人／設施） */
-.tab-groups { display: flex; align-self: center; margin-right: 14px; padding: 3px; gap: 2px; background: #141814; border: 1px solid #3a403a; border-radius: 6px; }
-.tabs .tab-groups button { font-size: 14px; padding: 4px 12px; background: none; border-color: transparent; }
-.tabs .tab-groups button.on { background: #4a3d1c; color: #ffd27a; }
+.tab-groups { display: flex; margin-right: 10px; padding: 3px; gap: 2px; background: #141814; border: 1px solid #3a403a; border-radius: 6px; }
+.tab-groups > span { position: relative; padding: 5px 12px; border-radius: 4px; color: #9aa39a; font-size: 14px; font-weight: 700; }
+.tab-groups > .on { background: #4a3d1c; color: #ffd27a; }
 .side-tabs { display: inline-flex; gap: 4px; margin-left: 12px; vertical-align: middle; }
 .side-tabs button { font-size: 12px; padding: 2px 10px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
 .side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
@@ -436,7 +449,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
 #sec-trader { width: min-content; }
 /* 託運：同一個畫面只留託運格與身上裝備 */
-#stash.shipping :is(#stash-tabs, #stash-money, #sec-stash .btns, .h3-btn) { display: none; }
+#stash.shipping :is(#stash-tabs, #stash-money, #btn-more, #sec-stash .btns, .h3-btn) { display: none; }
+#stash.shipping #more-pop { display: block !important; position: static; padding: 0; background: none; border: 0; box-shadow: none; } /* 「不前往」直接看得到 */
 #stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
 #stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
@@ -450,7 +464,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .sub-tabs button.on { border-color: #d9a441; color: #f0e6c8; background: #2f3a2f; }
 .tabs button, .sub-tabs button { position: relative; }
 /* 數量紅點疊在按鈕右上角，不佔寬度，出現或消失時按鈕不位移 */
-.sub-tabs .badge-n, .tabs .badge-n { display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; position: absolute; top: -8px; right: -7px; z-index: 1; pointer-events: none; border-radius: 9px; background: #c8503c; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.sub-tabs .badge-n, #stash-tabs .badge-n { display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; position: absolute; top: -8px; right: -7px; z-index: 1; pointer-events: none; border-radius: 9px; background: #c8503c; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
 .side-pane { width: calc(var(--cs) * 12 + 32px); box-sizing: border-box; overflow: auto; min-height: 0; }
 #quest-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .q-list { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
@@ -534,7 +548,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #shop-grid .offer-tag { position: absolute; left: 3px; top: 18px; z-index: 1; padding: 0 4px; border-radius: 3px; background: rgba(12,15,12,.85); color: #cfe0c8; font-size: 10px; line-height: 14px; }
 #shop-grid .locked > :not(.offer-tag) { opacity: .3; }
 #shop-grid .locked .offer-tag { color: #e8b070; }
-#stash-tabs button:disabled { opacity: .45; cursor: default; }
+#stash-tabs button:disabled { cursor: default; }
 .skill-card.locked { opacity: .55; cursor: not-allowed; }
 .skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
 #stash .money { justify-self: end; font-size: 26px; color: #8fdf7a; font-weight: 700; }
@@ -702,7 +716,6 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .cell.broken { opacity: .75; }
 #w-ammo .ammo-name { display: block; font-size: 12px; color: #c8c08a; }
 /* 選擇存檔 */
-.stash-info { display: flex; align-items: center; gap: 12px; }
 #save-list { display: flex; flex-direction: column; gap: 10px; width: min(560px, 80vw); margin: 14px 0; text-align: left; }
 .save-slot { display: flex; align-items: center; gap: 8px; min-height: 84px; padding: 10px 14px; background: #1f241f; border: 1px solid #3a403a; border-radius: 4px; }
 .save-slot.on { border-color: #6fb3ff; }

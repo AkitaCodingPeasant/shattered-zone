@@ -79,10 +79,8 @@ export class StashScreen {
     this.leaving = false; // 託運完正在載入下一局：不再接受操作
     const root = $('stash');
     root.addEventListener('click', (e) => {
-      const gr = e.target.closest('[data-group]');
-      if (gr) {
-        if (this.group === gr.dataset.group) return;
-        this.group = gr.dataset.group;
+      if (e.target.closest('[data-group]')) { // 整顆都能按，每按一次換到另一組
+        this.group = this.group === 'trade' ? 'home' : 'trade';
         this.tab = 'stash';
         this.greetFor = null;
         this.render();
@@ -157,6 +155,11 @@ export class StashScreen {
       const pop = $('skill-pop');
       if (e.target.closest('[data-skillpick]')) { this.openSkillPop(e.target.closest('[data-skillpick]')); return; }
       if (!pop.classList.contains('hidden') && !pop.contains(e.target)) pop.classList.add('hidden');
+    });
+    // 右上角 ≡：再按一次、點其他地方或按 Esc 都會關掉
+    root.addEventListener('click', (e) => {
+      const more = $('more-pop').classList;
+      more.toggle('hidden', !e.target.closest('#btn-more') || !more.contains('hidden'));
     });
     $('skill-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-skill]');
@@ -327,8 +330,9 @@ export class StashScreen {
 
   /** Esc：由主迴圈呼叫，滑鼠鎖定時瀏覽器不會送出這個按鍵 */
   escape() {
-    const pop = $('skill-pop');
+    const pop = $('skill-pop'), more = $('more-pop').classList;
     if (this.choosingMap) this.closeDeploy();
+    else if (!more.contains('hidden')) more.add('hidden');
     else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
     else if (!this.shipTo) this.onHideout();
   }
@@ -341,6 +345,7 @@ export class StashScreen {
     this.dd.cancel();
     this.fw.closeAll();
     $('skill-pop').classList.add('hidden');
+    $('more-pop').classList.add('hidden');
     $('map-frame').src = 'about:blank';
   }
 
@@ -847,14 +852,15 @@ export class StashScreen {
     const ready = (tid) => traderQuests(c.save, tid).filter((x) => canComplete(c.save, x.q, c.stash)).length;
     this.group = groupOf(this.tab) ?? this.group;
     const tabs = {
-      trade: [{ id: 'mail', name: '信箱', n: unreadMail(c.save) },
-        ...TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, n: ready(x.id) } : { name: '？？？' }))],
-      home: [{ id: 'craft', name: '製作', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳' }],
+      trade: [{ id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
+        ...TRADERS.map((x, i) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id), sep: !i } : { name: '？？？', icon: x.icon, sep: !i }))],
+      home: [{ id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }],
     };
     // 沒打開的那一組有事要處理時，切換鈕上標總數
     const waiting = (g) => (g === this.group ? 0 : tabs[g].reduce((n, x) => n + (x.n || 0), 0));
-    $('stash-tabs').innerHTML = `<div class="tab-groups">${TAB_GROUPS.map(([g, name]) => `<button data-group="${g}" class="${this.group === g ? 'on' : ''}">${name}${badge(waiting(g))}</button>`).join('')}</div>`
-      + [{ id: 'stash', name: '倉庫' }, ...tabs[this.group]].map((x) => !x.id ? `<button disabled title="還不認識的商人">${x.name}</button>` : `<button data-tab="${x.id}" title="${x.title || ''}" class="${this.tab === x.id ? 'on' : ''}">${x.name}${badge(x.n)}</button>`).join('');
+    const tile = (x) => `${x.sep ? '<i class="sep"></i>' : ''}<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
+    $('stash-tabs').innerHTML = `<button class="tab-groups" data-group title="切換商人／設施">${TAB_GROUPS.map(([g, name]) => `<span class="${this.group === g ? 'on' : ''}">${name}${badge(waiting(g))}</span>`).join('')}</button>`
+      + [{ id: 'stash', name: '倉庫', icon: 'box_junk' }, ...tabs[this.group]].map(tile).join('');
     for (const el of root.querySelectorAll('.side-tabs')) {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');

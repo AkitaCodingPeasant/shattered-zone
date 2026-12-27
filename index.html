@@ -181,9 +181,13 @@
   <!-- ===== 倉庫 ===== -->
   <div id="stash" class="screen hidden">
     <header>
-      <div class="stash-info"><button id="btn-hideout">藏身處</button><button id="btn-menu">主選單</button></div>
-      <nav id="stash-tabs" class="tabs"></nav>
+      <button id="btn-hideout">← 藏身處</button>
+      <nav id="stash-tabs"></nav>
       <div class="money" id="stash-money"></div>
+      <div class="more">
+        <button id="btn-more" title="選單">≡</button>
+        <div id="more-pop" class="hidden"><button id="btn-menu">主選單</button></div>
+      </div>
     </header>
     <div class="stash-cols">
       <!-- 商人分頁：交易（貨架）／任務（倉庫分頁時隱藏） -->
