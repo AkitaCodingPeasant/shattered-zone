@@ -308,6 +308,79 @@ const PACK_BUILDERS = {
     // 肩帶（越過肩膀往前）
     for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.04, 0.012, 0.22), M.darkLeather, s * 0.1, 0.17, -0.06);
   },
+  // 斜背布袋：軟布袋配大翻蓋，一條寬背帶斜過整個背
+  bag_satchel: (g, M) => {
+    const d = 0.12;
+    put(g, box(0.36, 0.26, d, 0.05), M.canvas, 0, -0.03, d / 2);
+    put(g, box(0.37, 0.15, 0.03, 0.02), M.olive, 0, 0.04, d + 0.006, -0.08);
+    put(g, new THREE.BoxGeometry(0.05, 0.05, 0.016), M.brass, 0, -0.03, d + 0.024);
+    put(g, new THREE.BoxGeometry(0.05, 0.5, 0.012), M.darkLeather, 0.02, 0.17, 0.012, 0, 0, -0.62);
+    put(g, box(0.09, 0.08, 0.02, 0.01), M.leather, -0.1, -0.1, d + 0.004); // 補丁
+  },
+  // 流浪者背心：貼身皮背板，四個並排的直袋，下面一個方袋
+  bag_vest: (g, M) => {
+    put(g, box(0.4, 0.42, 0.04, 0.02), M.darkLeather, 0, 0, 0.02);
+    for (let i = 0; i < 4; i++) {
+      const x = -0.144 + i * 0.096, m = i % 2 ? M.canvas : M.leather;
+      put(g, box(0.085, 0.18, 0.08, 0.025), m, x, 0.08, 0.075);
+      put(g, box(0.09, 0.06, 0.03, 0.012), M.darkLeather, x, 0.155, 0.11, -0.1);
+      put(g, new THREE.BoxGeometry(0.02, 0.025, 0.014), M.brass, x, 0.125, 0.124);
+    }
+    put(g, box(0.22, 0.17, 0.1, 0.035), M.olive, 0, -0.125, 0.085);
+    put(g, box(0.23, 0.07, 0.03, 0.015), M.leather, 0, -0.065, 0.135, -0.1);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.BoxGeometry(0.06, 0.014, 0.22), M.darkLeather, s * 0.13, 0.215, -0.07);
+      put(g, new THREE.BoxGeometry(0.014, 0.05, 0.22), M.darkLeather, s * 0.2, -0.12, -0.08);
+    }
+  },
+  // 雙袋行囊：上面左右兩個皮袋，下面一個帆布大袋，用舊皮帶綁在一起
+  bag_twin: (g, M) => {
+    const d = 0.13;
+    put(g, box(0.36, 0.17, d, 0.05), M.canvas, 0, -0.1, d / 2);
+    for (const s of [-1, 1]) {
+      put(g, box(0.17, 0.17, d, 0.045), s < 0 ? M.leather : M.olive, s * 0.093, 0.085, d / 2);
+      put(g, box(0.17, 0.07, 0.03, 0.015), M.darkLeather, s * 0.093, 0.135, d + 0.006, -0.1);
+      strap(g, M, s * 0.093, -0.08, 0.16, d + 0.008);
+      put(g, new THREE.BoxGeometry(0.04, 0.012, 0.22), M.darkLeather, s * 0.1, 0.17, -0.06);
+    }
+  },
+  // 郵差背包：方正的硬皮包身，頂上另外一個扁長的信件匣，兩條長扣帶
+  bag_courier: (g, M) => {
+    const d = 0.17;
+    put(g, box(0.38, 0.34, d, 0.03), M.leather, 0, -0.04, d / 2);
+    put(g, box(0.39, 0.16, 0.035, 0.02), M.darkLeather, 0, 0.055, d + 0.008, -0.08);
+    put(g, box(0.4, 0.1, d - 0.02, 0.03), M.canvas, 0, 0.19, d / 2);
+    put(g, new THREE.BoxGeometry(0.1, 0.07, 0.014), M.brass, 0, 0.04, d + 0.032, -0.08);
+    for (const s of [-1, 1]) {
+      strap(g, M, s * 0.13, 0.03, 0.34, d + 0.03);
+      put(g, new THREE.BoxGeometry(0.045, 0.012, 0.24), M.darkLeather, s * 0.12, 0.22, -0.07);
+    }
+  },
+  // 獵人行囊：上下兩個包，右側一根高出頭的皮槍套，掛一小捲毛氈
+  bag_hunter: (g, M) => {
+    const d = 0.16;
+    put(g, box(0.3, 0.16, d - 0.02, 0.04), M.olive, -0.05, 0.14, d / 2);
+    put(g, box(0.31, 0.07, 0.03, 0.015), M.darkLeather, -0.05, 0.19, d - 0.01, -0.1);
+    put(g, box(0.31, 0.26, d, 0.05), M.canvas, -0.05, -0.08, d / 2);
+    strap(g, M, -0.05, -0.06, 0.24, d + 0.008);
+    put(g, new THREE.CylinderGeometry(0.052, 0.042, 0.62, 12), M.leather, 0.17, 0.04, 0.085);
+    for (const y of [0.33, 0.06, -0.22]) put(g, new THREE.CylinderGeometry(0.058, 0.058, 0.028, 12), M.darkLeather, 0.17, y, 0.085);
+    put(g, new THREE.CylinderGeometry(0.05, 0.05, 0.3, 12), M.wool, -0.05, -0.24, 0.09, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.045, 0.012, 0.24), M.darkLeather, s * 0.12, 0.23, -0.07);
+  },
+  // 獵團馱包：上下兩層的大皮包，側面綁毛氈捲與木架，頂蓋鑲毛皮
+  bag_hauler: (g, M) => {
+    const d = 0.21;
+    put(g, box(0.44, 0.36, d, 0.05), M.leather, 0, -0.08, d / 2 + 0.01);
+    put(g, box(0.42, 0.2, d - 0.03, 0.05), M.olive, 0, 0.21, d / 2);
+    put(g, box(0.44, 0.08, d, 0.035), M.wool, 0, 0.32, d / 2);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.CylinderGeometry(0.017, 0.017, 0.74, 8), M.wood, s * 0.235, 0.04, 0.03);
+      put(g, new THREE.CylinderGeometry(0.05, 0.05, 0.3, 12), M.canvas, s * 0.26, -0.08, 0.12);
+      strap(g, M, s * 0.12, 0.02, 0.44, d + 0.018);
+      put(g, new THREE.BoxGeometry(0.05, 0.012, 0.26), M.darkLeather, s * 0.13, 0.3, -0.06);
+    }
+  },
   // 旅行背包：帆布包身、皮革上蓋、兩條扣帶、前面一個小口袋
   bag_mid: (g, M) => {
     const d = 0.18;

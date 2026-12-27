@@ -1,4 +1,4 @@
-import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, boxOf, isVault } from '../data/items.js';
+import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, packSections, boxOf, isVault } from '../data/items.js';
 
 const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
 
@@ -12,6 +12,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
  *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣和要帶出來的任務道具（noVault），可以放一般容器
+ *   sections 隔間 [[x, y, 寬, 高]]（有分隔的背包）：物品要整件在同一個隔間裡，隔間以外的格子不能用
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -60,6 +61,7 @@ export class Grid {
     if (!this.accepts(it)) return false;
     const [w, h] = itemSize(it, r);
     if (x < 0 || y < 0 || x + w > this.w || y + h > this.h) return false;
+    if (this.opts.sections && !this.opts.sections.some(([sx, sy, sw, sh]) => x >= sx && y >= sy && x + w <= sx + sw && y + h <= sy + sh)) return false;
     for (const o of this.items) {
       if (o === ignore) continue;
       const [ow, oh] = itemSize(o);
@@ -68,11 +70,16 @@ export class Grid {
     return true;
   }
 
-  /** 找一個放得下的位置（先不轉、再轉），回傳 { x, y, r } 或 null */
+  /** 找一個放得下的位置（先找大小剛好的隔間；先不轉、再轉），回傳 { x, y, r } 或 null */
   findSpot(it, ignore = it) {
     if (!this.accepts(it)) return null;
     const [w, h] = itemSize(it, false);
     const rots = w === h ? [false] : [false, true];
+    // 有隔間的背包：先用大小剛好的隔間（例如手弩放進 1×2 的直袋，不佔大袋子）
+    for (const [x, y, sw, sh] of this.opts.sections ?? []) {
+      const r = rots.find((q) => (q ? sw === h && sh === w : sw === w && sh === h));
+      if (r != null && this.fits(it, x, y, r, ignore)) return { x, y, r };
+    }
     for (const r of rots) {
       for (let y = 0; y < this.h; y++) {
         for (let x = 0; x < this.w; x++) if (this.fits(it, x, y, r, ignore)) return { x, y, r };
@@ -157,6 +164,8 @@ export class Grid {
   }
 
   isEmpty() { return this.items.length === 0; }
+  /** 能用的格數 */
+  get cells() { return this.opts.sections ? this.opts.sections.reduce((s, [, , w, h]) => s + w * h, 0) : this.w * this.h; }
   usedCells() { return this.items.reduce((s, it) => { const [w, h] = itemSize(it); return s + w * h; }, 0); }
   totalValue() { return this.items.reduce((s, it) => s + itemValue(it), 0); }
 
@@ -180,7 +189,7 @@ export function packGrid(item) {
   const p = packOf(item);
   if (!p) return null;
   item.contents ||= [];
-  return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true });
+  return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true, sections: packSections(item) });
 }
 
 /** 容器物品的內部格子（直接操作 item.contents）；不是容器回傳 null */

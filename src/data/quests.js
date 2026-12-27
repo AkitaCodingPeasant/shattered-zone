@@ -85,7 +85,7 @@ export const QUESTS = [
         [165, 125], [170, 125], [177, 129], [254, 161], [241, 165], [126, 165], [129, 165], [236, 96], [236, 99],
       ] },
     ],
-    rewards: { money: 2000, items: [['bag_small', 1]], trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, items: [['bag_hunter', 1]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_circle', trader: 'otto', requires: 'otto_chairs', title: '名冊上的紅圈',

@@ -4,6 +4,7 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 
 /**
  * 格子欄位的 HTML（倉庫、口袋、背包、容器）。
+ * 有隔間的背包（grid.opts.sections）：每個隔間加外框，隔間以外的格子留白、不能放。
  * 先鋪 w×h 個空格（拖放的目標，data-idx = 格子序號），物品再蓋在上面（data-idx = 左上角的格子序號）。
  * opts：
  *   active      要加外框的物品（詳情視窗打開的；可以是物品或判斷函式）
@@ -16,10 +17,14 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
   const isActive = typeof opts.active === 'function' ? opts.active : (it) => it === opts.active;
+  const { sections } = grid.opts;
+  const usable = (x, y) => !sections || sections.some(([sx, sy, sw, sh]) => x >= sx && x < sx + sw && y >= sy && y < sy + sh);
   let html = '';
   for (let i = 0; i < w * h; i++) {
+    if (!usable(i % w, Math.floor(i / w))) { html += `<div class="void" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`; continue; }
     html += `<div class="cell empty gbg" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
   }
+  for (const [x, y, sw, sh] of sections ?? []) html += `<div class="sect" style="grid-column:${x + 1}/span ${sw};grid-row:${y + 1}/span ${sh}"></div>`;
   for (const it of grid.items) {
     const [iw, ih] = itemSize(it);
     const idx = it.y * w + it.x;
@@ -71,7 +76,7 @@ export function boxHTML(item, grid, src, opts) {
 
 /** 背包、容器詳情裡的內容格子 */
 export function packInnerHTML(item, grid, src) {
-  return `<h4>內容物 <span class="dim small">${grid.w}×${grid.h}</span></h4>${gridHTML(grid, src)}`;
+  return `<h4>內容物 <span class="dim small">${grid.opts.sections ? `${grid.cells} 格` : `${grid.w}×${grid.h}`}</span></h4>${gridHTML(grid, src)}`;
 }
 
 export const isPack = (it) => !!(it && packOf(it));

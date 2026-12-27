@@ -169,7 +169,7 @@ export class DragDrop {
     if (INTERACT.has(kind) && t.cell) { this.mark(t.cell, 'drop-hover'); return; }
     if (kind === 'swapPos' && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-fit'); return; }
     for (let y = t.ay; y < Math.min(t.H, t.ay + d.h); y++) {
-      for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad');
+      for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad'); // 前 W×H 個子元素是空格
     }
   }
 

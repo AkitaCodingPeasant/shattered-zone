@@ -376,7 +376,7 @@ const FACE_COVER = new Set(['leonMask', 'flameMask', 'heronHelm']);
 
 /** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
 /** 背包掛在身上的位置 [世界高度, 往後的 z]：腰包掛在後腰 */
-const PACK_MOUNT = { default: [0.66, -0.27], bag_pouch: [0.42, -0.25] };
+const PACK_MOUNT = { default: [0.66, -0.27], bag_pouch: [0.42, -0.25], bag_satchel: [0.52, -0.26], bag_vest: [0.62, -0.26] };
 export function setChibiPack(char, id) {
   const u = char.userData;
   if ((u.packId ?? null) === (id ?? null)) return;

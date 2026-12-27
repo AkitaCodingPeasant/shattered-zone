@@ -41,7 +41,7 @@ const GOODS_LEVEL = {
 /** 完成任務才開放的貨 */
 export const QUEST_GOODS = ['vault_silver', 'bolt_ap', 'ball_ap', 'rune_blink', 'arrow_bodkin'];
 /** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
-const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'ball', 'bolt', 'arrow'];
+const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', 'ball', 'bolt', 'arrow'];
 
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';

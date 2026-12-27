@@ -551,7 +551,7 @@ export class Raid {
     const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
     const gear = e.spawnGear;
     const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
-    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot);
+    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs);
     e.bag = new Carry(pockets, () => e.pack);
     e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
     if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);

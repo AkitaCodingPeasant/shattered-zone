@@ -962,7 +962,7 @@ export class StashScreen {
     const vault = boxGrid(save.loadout.vault);
     $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     $('load-vault-count').textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
-    $('load-count').textContent = pack ? `${pack.usedCells()}/${pack.w * pack.h}` : '';
+    $('load-count').textContent = pack ? `${pack.usedCells()}/${pack.cells}` : '';
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `
       <div class="skill-card ${save.skill === id ? 'on' : ''}" data-skill="${id}">
         <b>${SKILLS[id].name}</b><span>${SKILLS[id].desc}</span>

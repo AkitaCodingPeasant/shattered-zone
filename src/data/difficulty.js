@@ -7,6 +7,7 @@
  *   reaction         反應時間倍率（越大越慢）
  *   armorTiers       敵人甲級的權重 [[甲級, 權重]]（armor.js 的 ARMOR_TIERS）：和兵種無關，隊長除外；省略時依兵種的 ENEMY_ARMOR
  *   captainArmor     衛兵隊長的盔甲 { body, head }，各是 [[物品 id, 權重]]；省略時用 ENEMY_ARMOR 的 captain（板甲＋巨盔）
+ *   packs            敵人背的背包機率表 { 掉落表 id: [[背包 id, 機率]] }，省略時用 items.js 的 ENEMY_PACKS
  *   crateSwap        箱子開出的物品換成別的 { 原物品 id: 換成的 id }，用來避免前期地圖開出太強的裝備
  *   masterArmor      衛兵隊長的胸甲或頭盔換成神工盔甲的機率（armor.js 的 MASTER_ARMOR，掉落時耐久已受損）
  *   mercenaries      傭兵的裝備權重 { light 輕裝, regular 一般, full 全裝 }；三種都抽得到，只改比例
@@ -19,15 +20,23 @@ export const DEFAULT_DIFFICULTY = {
   mercenaries: { light: 25, regular: 50, full: 25 },
 };
 
+/** 前期（柳渡村、新手關）的背包：最大到 20 格，旅行背包以上不出現 */
+const EARLY_PACKS = {
+  bandit: [['bag_pouch', 0.15], ['bag_satchel', 0.08], ['bag_vest', 0.08], ['bag_twin', 0.05]],
+  merc: [['bag_vest', 0.1], ['bag_twin', 0.1], ['bag_small', 0.08], ['bag_courier', 0.03], ['bag_hunter', 0.03]],
+  captain: [['bag_courier', 0.2], ['bag_hunter', 0.2]],
+};
+
 const LEVELS = {
   // 新手圖（柳渡村）：強盜為主、武器普通、反應慢，甲級 0～3
   1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
     armorTiers: [[0, 50], [1, 20], [2, 20], [3, 10]],
+    packs: EARLY_PACKS,
     captainArmor: { body: [['armor_studded', 1]], head: [['helm_iron', 1]] },
     // 保險箱的名匠盔甲換成精工
     crateSwap: { armor_plate: 'armor_vest', armor_cuirass: 'armor_scale', armor_silvermail: 'armor_scale', helm_great: 'helm_visor', helm_silver: 'helm_visor' } },
   // 新手關（城外夜路）：武器同柳渡村，反應和一般地圖一樣快；裝備與站位寫在 scriptedMaps.js
-  opening: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0 },
+  opening: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, packs: EARLY_PACKS },
   // 海崖港城：一般敵人照預設，傭兵較常全裝；隊長多半穿精工，整套板甲＋巨盔約 5%
   2: { masterArmor: 0.05, mercenaries: { light: 15, regular: 50, full: 35 },
     captainArmor: {

@@ -206,9 +206,17 @@ export const ITEMS = {
   q_token:   { name: '沒有署名的銀片', cat: 'quest', quest: true, value: 0, stack: 1, desc: '符文工匠都會在背面刻上名號，這一片被磨平了。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
+  // sections：有分隔的背包，每個隔間 [x, y, 寬, 高]。物品要整件放在同一個隔間，沒被隔間蓋到的格子不能用；省略 = 整塊不分隔
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 2] },
+  bag_satchel: { name: '斜背布袋', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [3, 4], sections: [[0, 0, 3, 1], [0, 1, 3, 3]] },
+  bag_vest: { name: '流浪者背心', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [4, 4], sections: [[0, 0, 1, 2], [1, 0, 1, 2], [2, 0, 1, 2], [3, 0, 1, 2], [1, 2, 2, 2]] },
+  bag_twin: { name: '雙袋行囊', cat: 'pack', value: 520, stack: 1, rarity: 1, pack: [4, 4], sections: [[0, 0, 2, 2], [2, 0, 2, 2], [0, 2, 4, 2]] },
   bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [4, 4] },
+  // 柳渡村最強的兩個：完整的 4×4，或右邊直放一把長槍
+  bag_courier: { name: '郵差背包', cat: 'pack', value: 1100, stack: 1, rarity: 2, pack: [4, 5], sections: [[0, 0, 4, 1], [0, 1, 4, 4]] },
+  bag_hunter: { name: '獵人行囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, pack: [4, 5], sections: [[0, 0, 3, 2], [0, 2, 3, 3], [3, 0, 1, 5]] },
   bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [5, 5] },
+  bag_hauler: { name: '獵團馱包', cat: 'pack', value: 2900, stack: 1, rarity: 3, pack: [5, 6], sections: [[0, 0, 5, 2], [0, 2, 5, 4]] },
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
@@ -245,7 +253,8 @@ const SIZES = {
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
   helm_leather: [1, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽可以摺，面具窄長；其他頭盔都是 2×2
-  bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
+  bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
+  bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
@@ -289,6 +298,11 @@ export const itemSize = (it, r = it.r) => {
 };
 /** 背包的內部格子 [寬, 高]（不是背包回傳 null） */
 export const packOf = (it) => (it && ITEMS[it.id].pack) || null;
+
+/** 背包的隔間 [[x, y, 寬, 高]]（沒分隔的回傳 null） */
+export const packSections = (it) => (it && ITEMS[it.id].sections) || null;
+/** 背包能用的格數 */
+export const packCells = (it) => (packSections(it) ?? [[0, 0, ...packOf(it)]]).reduce((s, [, , w, h]) => s + w * h, 0);
 
 /** 容器的定義 { size, cats, vault }（不是容器回傳 null） */
 export const boxOf = (it) => (it && ITEMS[it.id].box) || null;
@@ -420,22 +434,23 @@ export const SQUAD_DROPS = {
 };
 
 /**
- * 敵人背的背包（依掉落表 LOOT 的 id）：[背包, 機率]，依序判定、只背一個。
+ * 敵人背的背包（依掉落表 LOOT 的 id）：[背包, 機率]，只背一個，剩下的機率是沒背。
  * 背包裡再多骰一次同一張掉落表，死亡時連同內容物一起掉落。
  */
 export const ENEMY_PACKS = {
   bandit: [['bag_small', 0.15], ['bag_pouch', 0.25]],
-  merc: [['bag_mid', 0.1], ['bag_small', 0.2], ['bag_pouch', 0.15]],
-  captain: [['bag_large', 0.1], ['bag_mid', 0.25]],
+  merc: [['bag_mid', 0.1], ['bag_courier', 0.1], ['bag_small', 0.15], ['bag_pouch', 0.1]],
+  captain: [['bag_large', 0.1], ['bag_hauler', 0.1], ['bag_mid', 0.15]],
 };
 
 /** Boss 不背背包，但口袋比較大：死亡時掉落表骰幾次 */
 export const BOSS_LOOT_ROLLS = 2;
 
-/** 骰敵人的背包（沒背回傳 null） */
-export function rollEnemyPack(tableId) {
-  for (const [id, p] of ENEMY_PACKS[tableId] || []) {
-    if (Math.random() < p) {
+/** 骰敵人的背包（沒背回傳 null）。packs：地圖自己的機率表（difficulty.js 的 packs） */
+export function rollEnemyPack(tableId, packs = ENEMY_PACKS) {
+  let r = Math.random();
+  for (const [id, p] of packs[tableId] || []) {
+    if ((r -= p) < 0) {
       const it = makeItem(id);
       it.contents = rollLoot(tableId);
       return it;

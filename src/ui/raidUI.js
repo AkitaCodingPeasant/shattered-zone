@@ -433,7 +433,7 @@ export class RaidUI {
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
     const pack = p.bag.pack;
     el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
-    el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.w * pack.h}` : '';
+    el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}` : '';
     const vault = boxGrid(p.vault);
     el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     el.invVaultInfo.textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
@@ -456,7 +456,7 @@ export class RaidUI {
         <div class="grid eslots">${armorCells(body.armor, body.backpack, 'bodyArmor', 'bodyPackSlot', act)}</div>
         </div><div class="gear-r"><h3>口袋</h3>
         ${contents}
-        ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.w * bodyPack.h}</span></h3>
+        ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.cells}</span></h3>
         ${gridHTML(bodyPack, 'bodyPack', { active: open })}` : ''}
         ${loot.overflow && !loot.overflow.isEmpty() ? `<h3>散落物品</h3>${gridHTML(loot.overflow, 'bodyOverflow', searchOpts)}` : ''}
       </div></div>` : contents;

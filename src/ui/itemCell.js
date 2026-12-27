@@ -1,4 +1,4 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, packSections, packCells, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText } from '../data/items.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { STATUS } from '../data/status.js';
@@ -93,8 +93,10 @@ export function describeItem(item) {
     lines.push(ammoTip(d.ammo), '戰局中按 B 選擇，或在武器詳情的彈匣格更換');
   } else if (pack) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
-    meta = `${pack[0]}×${pack[1]}<span class="dur">${used}/${pack[0] * pack[1]}</span>`;
-    lines.push(`容量 ${pack[0]}×${pack[1]} 格，已用 ${used} 格`, '空背包可以收進背包裡；裝了東西的不行');
+    const cells = packCells(item), sects = packSections(item);
+    meta = `${sects ? `${cells} 格` : `${pack[0]}×${pack[1]}`}<span class="dur">${used}/${cells}</span>`;
+    lines.push(`容量 ${sects ? `${cells} 格（${sects.map(([, , w, h]) => `${w}×${h}`).join('＋')}）` : `${pack[0]}×${pack[1]} 格`}，已用 ${used} 格`,
+      ...(sects ? ['有分隔：物品要整件放在同一個隔間裡'] : []), '空背包可以收進背包裡；裝了東西的不行');
   } else if (box) {
     const [bw, bh] = box.size;
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
