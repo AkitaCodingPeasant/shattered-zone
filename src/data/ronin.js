@@ -81,7 +81,7 @@ export const RONIN_SNIPE = {
 
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
-const blade = { damage: 35, pen: 3, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.1 };
+const blade = { damage: 35, pen: 5, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.1 };
 export const RONIN_MOVES = {
   slash: { ...blade, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, chain: { id: 'double', chance: 0.5, delay: 0.06 } },
   double: { ...blade, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0, end: 1.05,
