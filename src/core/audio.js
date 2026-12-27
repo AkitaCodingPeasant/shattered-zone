@@ -3,10 +3,14 @@ let ctx = null;
 let noise = null;
 let master = null;
 let gunBus = null;
-let echoBus = null;
+let echoLong = null;  // 重火力的長回音
+let echoShort = null; // 一般槍的短回音
+let indoor = false;
 
 const GUN_GAIN = 2.4;  // 槍聲比其他音效大聲的倍率
-const ECHO_GAIN = 0.17; // 回音的最大送出量
+const ECHO_GAIN = 0.17; // 回音的最大送出量（室外）
+const INDOOR_ECHO = 2.6; // 玩家在室內時回音放大的倍率
+const LIGHT_ECHO = 0.4; // echo 低於這個值的槍用短回音
 
 export function initAudio() {
   if (!ctx) {
@@ -23,7 +27,7 @@ export function initAudio() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
-/** 槍聲專用的輸出：先經過限幅器，多把槍同時開火也不會爆音；echoBus 是遠處反射回來的殘響 */
+/** 槍聲專用的輸出：先經過限幅器，多把槍同時開火也不會爆音 */
 function initGunBus() {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6;
@@ -34,8 +38,13 @@ function initGunBus() {
   gunBus = ctx.createGain();
   gunBus.connect(limiter).connect(master);
 
-  // 殘響：越來越悶、越來越小的噪音，開頭留一小段空白才像回音，而不是把槍聲拉長
-  const len = Math.floor(ctx.sampleRate * 1.7);
+  echoLong = createEcho(1.7);
+  echoShort = createEcho(0.9);
+}
+
+/** 殘響：越來越悶、越來越小的噪音，開頭留一小段空白才像回音，而不是把槍聲拉長。回傳送入點 */
+function createEcho(seconds) {
+  const len = Math.floor(ctx.sampleRate * seconds);
   const ir = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = ir.getChannelData(0);
   let low = 0;
@@ -48,21 +57,30 @@ function initGunBus() {
   delay.delayTime.value = 0.04;
   const reverb = ctx.createConvolver();
   reverb.buffer = ir;
-  echoBus = ctx.createGain();
-  echoBus.connect(delay).connect(reverb).connect(gunBus);
+  delay.connect(reverb).connect(gunBus);
+  return delay;
 }
 
-/** 槍聲。tone 越小越低沉；echo 是回音量 0～1，只給單發強火力的槍 */
-export function playShot(vol = 1, tone = 1, echo = 0) {
+/** 玩家在室內還是室外：室內的槍聲回音更響 */
+export function setListenerIndoor(value) { indoor = value; }
+
+/** 槍聲。tone 越小越低沉；echo 是回音量 0～1，重火力的槍較大聲也較久；pan 是方向，-1 左～1 右 */
+export function playShot(vol = 1, tone = 1, echo = 0.2, pan = 0) {
   if (!ctx || vol < 0.02) return;
   const t = ctx.currentTime;
   const out = ctx.createGain();
   out.gain.value = vol * GUN_GAIN;
-  out.connect(gunBus);
+  if (pan) {
+    // 置中時兩耳各少 3dB，先補回來，總響度才不會隨方向改變
+    const panner = ctx.createStereoPanner(), makeup = ctx.createGain();
+    panner.pan.value = pan;
+    makeup.gain.value = Math.SQRT2;
+    out.connect(makeup).connect(panner).connect(gunBus);
+  } else out.connect(gunBus);
   if (echo > 0) {
     const send = ctx.createGain();
-    send.gain.value = echo * ECHO_GAIN;
-    out.connect(send).connect(echoBus);
+    send.gain.value = echo * ECHO_GAIN * (indoor ? INDOOR_ECHO : 1);
+    out.connect(send).connect(echo < LIGHT_ECHO ? echoShort : echoLong); // 回音不分方向
   }
 
   // 火藥爆開的噪音
@@ -70,8 +88,8 @@ export function playShot(vol = 1, tone = 1, echo = 0) {
   src.buffer = noise;
   const f = ctx.createBiquadFilter();
   f.type = 'lowpass';
-  f.frequency.setValueAtTime(2400 * tone, t);
-  f.frequency.exponentialRampToValueAtTime(140, t + 0.22);
+  f.frequency.setValueAtTime(2800 * tone, t);
+  f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
   const g = ctx.createGain();
   g.gain.setValueAtTime(1.1, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
@@ -83,8 +101,8 @@ export function playShot(vol = 1, tone = 1, echo = 0) {
   const o = ctx.createOscillator();
   const og = ctx.createGain();
   o.type = 'triangle';
-  o.frequency.setValueAtTime(115 * tone, t);
-  o.frequency.exponentialRampToValueAtTime(34, t + 0.2);
+  o.frequency.setValueAtTime(140 * tone, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.2);
   og.gain.setValueAtTime(1.1, t);
   og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
   o.connect(og).connect(out);

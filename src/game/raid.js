@@ -5,7 +5,7 @@ import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { rollBossSite, simulationStart } from '../data/bossSites.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
-import { ENEMY_AUDIO, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
+import { ENEMY_AUDIO, MAX_PAN, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
@@ -15,9 +15,10 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
-import { playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
+import { setListenerIndoor, playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
@@ -228,6 +229,7 @@ export class Raid {
     // ---- 地圖 ----
     const map = buildMap(info.id);
     this.world = new World(map);
+    this.indoorCells = info.indoor ? new Uint8Array(map.W * map.H).fill(1) : indoorCells(map); // 槍聲回音用
     this.falls = new Falls(this.world);
     this.paths = new PathQueue(this.world);
     this.riverTime = this.world.buildMeshes(scene);
@@ -765,6 +767,7 @@ export class Raid {
     this.falls.update(dt);
     this.effects.update(dt);
     this.soundCues.update(dt, this.player.pos);
+    setListenerIndoor(this.indoorCells[this.world.cellIndex(this.player.pos.x, this.player.pos.z)] === 1);
     const sight = this.player.sight;
     this.updateVisibility(sight);
     this.mergeVisible();
@@ -1188,15 +1191,15 @@ export class Raid {
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
-    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍沒有回音
+    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
     const power = def.damage * (def.pellets || 1);
-    const echo = power < 80 ? 0 : Math.min(1, 0.4 + (power - 80) / 100);
+    const echo = power < 80 ? 0.25 : Math.min(1, 0.4 + (power - 80) / 100);
     if (isPlayer) {
       playShot(0.75, tone, echo);
       this.shake = Math.min(this.shake + 0.55, 1);
       this.ui.flashGun();
       this.makeNoise(origin, def.noise);
-    } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone, echo));
+    } else this.enemySound(shooter, 'gun', origin, (vol, pan) => playShot(vol, tone, echo, pan));
   }
 
   /** 彈丸或飛行物從 origin 往 (dx, dz) 飛了 distance 公尺：通知場上有東西可以射的 Boss（索爾坎的銅鈴）。 */
@@ -1788,7 +1791,7 @@ export class Raid {
       damage: def.damage, pen: def.pen, critTarget: null, checked: new Set(), targets: this.targetsFor(owner, null), parried: false, color: PHANTOM_COLOR, weaponId: 'rune_volley' }, info);
     if (info.hit) this.hitSound(info.armor);
     this.effects.muzzle(origin, isPlayer);
-    if (isPlayer) { playShot(0.4, 1.15); this.shake = Math.min(this.shake + 0.15, 1); } else this.enemySound(owner, 'gun', origin, (vol) => playShot(vol, 1.15));
+    if (isPlayer) { playShot(0.4, 1.15); this.shake = Math.min(this.shake + 0.15, 1); } else this.enemySound(owner, 'gun', origin, (vol, pan) => playShot(vol, 1.15, undefined, pan));
   }
 
   /** 蠻牛衝撞撞牆：自己暈眩 */
@@ -1979,14 +1982,20 @@ export class Raid {
     playTone(2600, 0.05, 0.08, 'square');
   }
 
-  /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。 */
+  /** 聲音在畫面上的左右方向，-1 左～1 右（跟著鏡頭旋轉）；貼身時收回中間，才不會在兩耳間跳動 */
+  soundPan(origin) {
+    const dx = origin.x - this.player.pos.x, dz = origin.z - this.player.pos.z, yaw = this.view.yaw;
+    return MAX_PAN * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(Math.hypot(dx, dz), 4);
+  }
+
+  /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。play 收到音量與左右方向 */
   enemySound(source, kind, origin = source.pos, play = null) {
     if (!this.player.alive || source === this.player) return 0;
     const def = ENEMY_AUDIO[kind];
     const strength = 1 - origin.distanceTo(this.player.pos) / def.range;
     const vol = strength * def.volume;
     if (vol < MIN_AUDIBLE_GAIN) return 0;
-    if (play) play(vol);
+    if (play) play(vol, this.soundPan(origin));
     else if (def.noise) playNoise({ ...def.noise, vol });
     else if (def.tone) {
       const [frequency, duration, wave] = def.tone;

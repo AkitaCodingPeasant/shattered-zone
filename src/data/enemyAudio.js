@@ -21,3 +21,5 @@ export const ENEMY_AUDIO = {
 };
 
 export const MIN_AUDIBLE_GAIN = 0.02;
+/** 敵人槍聲在正左、正右時偏向那一耳的程度（1 = 另一耳完全聽不到） */
+export const MAX_PAN = 0.85;

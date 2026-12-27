@@ -14,6 +14,8 @@
 | `src/ui/` | HUD、背包、倉庫、商人、信箱、Boss 與特殊事件模擬、結算介面 |
 | `src/preview/`、`src/editor/` | 開發用角色預覽、地圖預覽、武器調整工具、任務線檢視與地圖編輯器。存檔 API 位於 `tools/mapEditorServer.js` 與 `tools/weaponTunerServer.js` |
 
+槍聲在 `src/core/audio.js` 的 `playShot()`，音量與回音的倍率集中在檔案開頭。室內範圍由 `src/data/rooms.js` 在載入地圖時從牆和地板推算，地圖不必另外標記；木地板與軍械庫地板一律算室內。
+
 ## Demo 版與正式版
 
 `src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
