@@ -2431,7 +2431,7 @@ export class Raid {
       case 'vault': return p.vault ? gridList(boxGrid(p.vault), { swapFallback: p.bag }) : null;
       case 'vaultslot': return vaultSlotList(() => p.vault, () => {}, true); // 戰局中不能卸下、更換
       case 'loot': return loot ? gridList(loot.grid) : null;
-      case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true }) : null;
+      case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true, swapFallback: p.bag }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
       case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
         loot.body.backpack = it;

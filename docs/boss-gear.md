@@ -54,7 +54,7 @@
    - 武器放進手上的武器欄；胸甲放胸甲欄（原本的胸甲不掉）。
    - 頭部遺物放頭盔欄，原本的頭盔收進口袋；其他物品（例：符文）放口袋。
    - 拆掉 `mesh.userData.bossArmorParts`（Boss 模型原本的外觀），再用 `refreshBodyArmor` 換成實際掉落的外觀。新 Boss 的模型要設定 `bossArmorParts`（參考 `outfitWindpassBoss`），否則屍體會同時有兩套外觀。
-3. `SQUAD_DROPS[e.typeId]`：`{ id, chance, pity }`。每場戰局用 `raid.squadDropMisses[typeId]` 計數，連續 `pity - 1` 隻沒掉，下一隻必掉，掉了就歸零。物品放進屍體口袋（一般敵人的口袋只收 1×1）。
+3. `SQUAD_DROPS[e.typeId]`：`{ id, chance, pity }`。每場戰局用 `raid.squadDropMisses[typeId]` 計數，連續 `pity - 1` 隻沒掉，下一隻必掉，掉了就歸零。物品放進屍體口袋；一般敵人的口袋只收 1×1，放不下的（面具是 1×2）由 `addContainer()` 放到屍體的「散落物品」。
 
 ## 武器內建刻印（以探測箭為例）
 
@@ -101,7 +101,7 @@
 ## 新增一件 Boss 遺物的清單
 
 1. 數值：武器加在 `items.js`（`boss`、`rarity: 5`，必要時加 `base`），盔甲加在 `armor.js`（`boss`、`rarity`、`look`）。
-2. 尺寸：武器在 `items.js` 的 `SIZES` 補上（弩類 2 格、長槍 4 格…）。胸甲預設 2×2，頭部 1×1。
+2. 尺寸：武器在 `items.js` 的 `SIZES` 補上（弩類 2 格、長槍 4 格…）。胸甲與頭部預設 2×2，皮帽 1×1 與面具 1×2 也列在 `SIZES`。
 3. 掉落：加進 `BOSS_DROPS[bossId]`，件數規則不同就加 `BOSS_DROP_COUNTS`。
 4. 外觀：武器在 `BOSS_WEAPON_LOOKS` 用物品 id 當鍵（`base` 決定模型與握法，`deco` 加外裝，`mechanism`／`pose` 加活動零件）。盔甲在 `*_BODY_LOOKS`／`*_HEAD_LOOKS` 加外觀，遮臉的頭部外觀加進 `FACE_COVER`。
 5. 特殊效果：照上面「盔甲」的方式加欄位與彙總函式，並在使用的地方讀取。

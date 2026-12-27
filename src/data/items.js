@@ -230,7 +230,7 @@ export const ITEMS = {
 };
 
 /**
- * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。雜物的大小寫在 junk.js。沒列的都是 1×1。
+ * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。雜物的大小寫在 junk.js。沒列的：胸甲與頭部裝備 2×2，其他 1×1。
  */
 const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
@@ -244,6 +244,7 @@ const SIZES = {
   militiagun: [4, 1], gate_musket: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
+  helm_leather: [1, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽可以摺，面具窄長；其他頭盔都是 2×2
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
@@ -280,7 +281,7 @@ for (const id of DEMO_SUMMON_IDS) {
 }
 
 // ---------- 尺寸 ----------
-for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
+for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || (d.armor ? [2, 2] : [1, 1]);
 /** 物品實例目前佔的格數 [寬, 高]（r = 轉 90°） */
 export const itemSize = (it, r = it.r) => {
   const [w, h] = ITEMS[it.id].size;
