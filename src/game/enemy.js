@@ -495,7 +495,7 @@ export class Enemy {
     if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
     const blocked = stepKnock(this, this.raid.world, dt);
-    // 破門戰鎚：被打退的途中撞上東西就暈眩
+    // 破門重砸：被打退的途中撞上東西就暈眩
     if (this.slam && blocked) this.raid.slamStun(this, this.slam.stun);
     if (this.slam && (blocked || (this.slam.t -= dt) <= 0)) this.slam = null;
   }

@@ -249,7 +249,7 @@ export class Player {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
     this.moving = len > 0 && !this.skill.moving;
-    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.dash);
+    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
       if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
@@ -389,8 +389,7 @@ export class Player {
         break;
 
       case 'melee': {
-        if (down && free && this.sprinting && w.def.dash && this.triggerReady) this.startDash(w);
-        else if (down && can) {
+        if (down && can) {
           const fresh = !w.melee;
           if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
           else if (!w.melee) w.startMelee();                                     // 按住：自動繼續
@@ -401,21 +400,6 @@ export class Player {
         break;
       }
     }
-  }
-
-  /** 奔跑中點擊：往準星方向突進貫刺，扣體力 */
-  startDash(w) {
-    const cost = w.def.dash.stamina / this.runTime;
-    if (this.stamina < cost) {
-      this.triggerReady = false;
-      this.raid.ui.message('體力不足，無法突進', '#ff8a6a');
-      return;
-    }
-    if (!w.startDash(this.yaw)) return;
-    this.triggerReady = false;
-    this.sprinting = false;
-    this.stamina -= cost;
-    this.raid.onPlayerAttack(this.pos, this.yaw);
   }
 
   /** 推進目前的近戰揮砍（不讀攻擊輸入） */
@@ -490,7 +474,7 @@ export class Player {
   }
 
   // ---------- 刻印（Q）----------
-  /** 目前武器上的刻印定義（沒有回傳 null）：近戰武器刻印槽裡的，或武器內建的（焚風的弩） */
+  /** 目前武器上的刻印定義（沒有回傳 null）：近戰武器刻印槽裡的，或武器內建的（Boss 遺物） */
   get engrave() {
     const w = this.weapon;
     if (!w) return null;
@@ -553,6 +537,11 @@ export class Player {
       playTone(660, 0.12, 0.08, 'sine');
       playTone(990, 0.18, 0.06, 'sine');
       raid.ui.message(`${def.name}：${def.dur} 秒`, '#e0c0ff');
+    } else if (def.strike) {
+      // 武器自己的招式（長矛突進、戰鎚重砸）：往準星方向出手，之後和一般揮砍一樣推進
+      w.startCast(this.yaw);
+      this.sprinting = false;
+      raid.onPlayerAttack(this.pos, this.yaw);
     }
   }
 

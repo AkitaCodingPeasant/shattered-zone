@@ -41,7 +41,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
  *  melee（近戰）：combo 連段，每段 { damage, range, arc 扇形角度 或 width 直線寬度, pierce, windup 前搖, recover 收招, lunge 突進,
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
- *                 dash 奔跑中攻擊改用的突進招式（單獨一段，見 meleeStats.js）
+ *                 cast 內建刻印（strike）按 Q 施放的招式（單獨一段，見 meleeStats.js）
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）、bladeParry 是否能用右鍵刀返
  * 裝填：reload 秒數；reloadEach 為 true 時一次裝一發，reload 是每一發的秒數，裝到一半可以停下來開槍
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
@@ -95,11 +95,10 @@ export const ITEMS = {
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
   },
   // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠、極準（腰射和瞄準一樣準），準心固定是黃銅望遠瞄具（沒有瞄具槽）
-  // 鐵閘・奧德溫的戰鎚：砸落把人打退，撞上牆就暈眩（meleeStats.js 的 slam）
+  // 鐵閘・奧德溫的戰鎚：內建破門重砸（Q），把人打退，撞上牆就暈眩（meleeStats.js 的 gate_smash）
   gate_hammer: {
-    name: '破門戰鎚', base: 'longsword', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'gatekeeper',
-    desc: '砸落會把敵人打退約 3 公尺，撞上牆、柱子或掩體就暈眩 1.2 秒。Boss 不會被打退那麼遠，也不會撞暈。',
-    weapon: { kind: 'melee', slot: 'main', noise: 7, backstab: 1.5, pen: 6, move: 0.9, combo: MELEE_ATTACKS.gate_hammer },
+    name: '破門戰鎚', base: 'longsword', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'gatekeeper', fixedEngrave: 'smash',
+    weapon: { kind: 'melee', slot: 'main', noise: 7, backstab: 1.5, pen: 6, move: 0.9, combo: MELEE_ATTACKS.gate_hammer, cast: MELEE_ATTACKS.gate_smash[0] },
   },
   hunter_musket: {
     name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'hunter',
@@ -121,11 +120,10 @@ export const ITEMS = {
     name: '歐德的弩', base: 'handxbow', cat: 'weapon', value: 12000, stack: 1, rarity: 6, boss: 'collector',
     weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 48, speed: 80, spread: 0.018, range: 36, mag: 3, rpm: 170, reload: 2.4, bloom: 0.006, recoilV: 0.45, noise: 7, aimView: 38, aimPush: 6 },
   },
-  // Boss 遺物：艾德蒙的長矛。dash 奔跑中攻擊改用的招式（meleeStats.js 的 heron_dash）
+  // Boss 遺物：艾德蒙的長矛。內建突進貫刺（Q，meleeStats.js 的 heron_dash）
   heron_spear: {
-    name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight',
-    desc: '奔跑中攻擊會往前突進約 4.5 公尺，貫穿路上所有敵人並擊退。消耗奔跑 1 秒的體力，刺空的收招很長，體力不夠或力竭時不能用。',
-    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, dash: MELEE_ATTACKS.heron_dash[0] },
+    name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight', fixedEngrave: 'thrust',
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, cast: MELEE_ATTACKS.heron_dash[0] },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
@@ -342,7 +340,7 @@ export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engr
 export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);
 /** 物品對應的刻印定義（不是刻印銀片回傳 null） */
 export const engraveOf = (id) => (ITEMS[id] && ITEMS[id].engrave ? ENGRAVES[ITEMS[id].engrave] : null);
-/** 武器內建、拆不下來的刻印（焚風的弩的探測箭）；沒有回傳 null */
+/** 武器內建、拆不下來的刻印（例：焚風的弩的探測箭）；沒有回傳 null */
 export const fixedEngraveOf = (weaponId) => (ITEMS[weaponId]?.fixedEngrave ? ENGRAVES[ITEMS[weaponId].fixedEngrave] : null);
 /** 刻印 engId 能不能刻在武器 weaponId 上 */
 export const engraveFits = (engId, weaponId) => {
@@ -504,7 +502,7 @@ const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: '
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
 /** 近戰武器的所有招式：連段，加上奔跑中的突進 */
-const stepsOf = (d) => (d.dash ? [...d.combo, d.dash] : d.combo);
+const stepsOf = (d) => (d.cast ? [...d.combo, d.cast] : d.combo);
 
 function applyMod(d, m) {
   const step = (k, fn) => {
@@ -545,7 +543,7 @@ export function effectiveDef(item, preview = null) {
   let d = DEF_CACHE.get(key);
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
-  if (base.dash) d.dash = { ...base.dash };
+  if (base.cast) d.cast = { ...base.cast };
   for (const m of mods) applyMod(d, m);
   if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
   DEF_CACHE.set(key, d);

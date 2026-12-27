@@ -180,7 +180,7 @@ const POSES = {
   heron_spear: spear, heron_dash: spear,
   stiletto: dagger, skinner: dagger,
   warhammer: [longsword[0], edgeDown(longsword[2])],
-  gate_hammer: [longsword[0], edgeDown(longsword[2])],
+  gate_hammer: [longsword[0], edgeDown(longsword[2])], gate_smash: [edgeDown(longsword[2])],
   rapier: [longsword[1], longsword[1], longsword[1]],
   hatchet: [dagger[0], edgeDown(longsword[2])],
   pitchfork: spear,

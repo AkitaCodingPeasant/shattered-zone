@@ -22,7 +22,7 @@ export class Weapon {
     this.fed = 0;       // 逐發裝填（def.reloadEach）：這一輪已經裝了幾發
     this.bloom = 0;
     this.draw = 0;      // 弓的拉弓秒數
-    this.melee = null;  // { step, t, hit, queued, windupBonus, dash }，dash 是奔跑突進，額外前搖在起手時固定
+    this.melee = null;  // { step, t, hit, queued, windupBonus, cast, dash }，cast 是內建刻印的招式，dash 是其中的突進，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
@@ -136,20 +136,21 @@ export class Weapon {
     this.melee = { step, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0 };
   }
 
-  /** 奔跑中的突進（def.dash）。dir 是鎖定的方向；struck 記錄這一趟已經打過誰，landed 有沒有打中 */
-  startDash(dir) {
-    if (this.melee || this.cool > 0) return false;
-    this.melee = { step: 0, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0, dash: { dir, struck: new Set(), landed: false } };
-    return true;
+  /** 內建刻印的招式（def.cast），打完連段從頭開始。突進招式鎖定方向 dir；struck 記錄這一趟已經打過誰，landed 有沒有打中 */
+  startCast(dir) {
+    this.melee = {
+      step: this.def.combo.length - 1, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0, cast: true,
+      dash: this.def.cast.dash ? { dir, struck: new Set(), landed: false } : null,
+    };
   }
 
   /** 目前這一段的招式 */
-  get meleeStep() { return this.melee.dash ? this.def.dash : this.def.combo[this.melee.step]; }
+  get meleeStep() { return this.melee.cast ? this.def.cast : this.def.combo[this.melee.step]; }
   /** 這一段從起手到開始收招的秒數（突進要等衝完） */
   _strikeEnd(s) { return this._windup(s) + (s.dash ?? 0); }
   _recover(s) { return this.melee.dash && !this.melee.dash.landed ? s.missRecover : s.recover; }
   /** 突進起手或衝刺中：方向鎖定 */
-  get dashing() { return !!this.melee?.dash && this.melee.t < this._strikeEnd(this.def.dash); }
+  get dashing() { return !!this.melee?.dash && this.melee.t < this._strikeEnd(this.def.cast); }
 
   /** 結束目前揮砍，保留連段記憶 */
   endMelee() {

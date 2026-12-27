@@ -13,7 +13,7 @@ const r1 = (v) => +v.toFixed(1);
 function weaponStats(w, item) {
   if (w.kind === 'melee') {
     const c = w.combo;
-    return `傷害 ${c.map((s) => Math.round(s.damage)).join('/')}｜${c[0].width ? '直線貫穿' : '扇形橫掃'} ${r1(c[0].range)}m${w.dash ? `｜奔跑中突進 ${Math.round(w.dash.damage)}` : ''}｜穿甲 ${w.pen ?? 0}｜背刺 ×${r1(w.backstab)}${w.backstabPierce ? '（無視盔甲）' : ''}`;
+    return `傷害 ${c.map((s) => Math.round(s.damage)).join('/')}｜${c[0].width ? '直線貫穿' : '扇形橫掃'} ${r1(c[0].range)}m${w.cast ? `｜${w.cast.name} ${Math.round(w.cast.damage)}` : ''}｜穿甲 ${w.pen ?? 0}｜背刺 ×${r1(w.backstab)}${w.backstabPierce ? '（無視盔甲）' : ''}`;
   }
   const ammo = ammoText(item.ammo || w.ammo);
   if (w.kind === 'bow') return `傷害 ${Math.round(w.dmgMin)}～${Math.round(w.dmgMax)}（依拉弓程度）｜射程 ${r1(w.range)}m｜用${ammo}`;

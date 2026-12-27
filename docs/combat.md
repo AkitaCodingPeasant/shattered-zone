@@ -55,6 +55,8 @@
 
 焚風的弩內建「探測箭」（Q，魔力 75，拆不下來，也沒有單獨的銀片）：朝準星射出一支箭（最遠 40m，撞牆提早落地），落點周圍 20 公尺成為探測區 5 秒。期間區內的敵人會描紅色輪廓，隔著牆和橋面也看得到，走出區域就消失；身體仍依視野顯示。
 
+蒼鷺長矛內建「突進貫刺」、破門戰鎚內建「破門重砸」（Q，魔力各 30，同樣拆不下來，這兩把沒有刻印槽）。它們是武器自己的招式，算近戰傷害，受武器穿甲與配件影響，也能背刺。效果見 [Boss 裝備說明](boss-gear.md#各-boss-與手下的掉落)。
+
 ## 穿甲與盔甲
 
 穿甲等級和盔甲的抗射（火器、弓弩）或抗刃（近戰）等級比較，都是 0～6。穿甲夠高就是全額傷害，差 1 級剩 50%，差 2 級以上剩 20%。一般命中看胸甲，爆擊看頭盔，近戰只看胸甲。6 級只有神工盔甲有，抗射與抗刃只有一項到 6。
@@ -83,10 +85,10 @@
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 
-武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法。持續傷害由狀態效果更新直接扣血。
+武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法（`strike` 刻印是武器招式，算 `melee`）。持續傷害由狀態效果更新直接扣血。
 
-武器填 `dash`（一段招式）時，奔跑中點擊改用它突進：`Player.startDash()` 扣體力，`Weapon.startDash()` 鎖定方向，衝刺期間每一幀都用 `meleeStrike()` 判定，同一趟每人只中一次（例：蒼鷺長矛）。
+武器填 `cast`（一段招式）並用 `fixedEngrave` 指向 `strike: true` 的刻印時，按 Q 施放那一段：`Player.castEngrave()` 呼叫 `Weapon.startCast()`。招式有 `dash`（秒）就是突進，會鎖定方向，衝刺期間每一幀都用 `meleeStrike()` 判定，同一趟每人只中一次（例：蒼鷺長矛）。
 
-近戰招式填 `slam`（秒）時，被打退的敵人在途中撞上東西會暈眩，判定在 `Enemy.tickBody()` 與 `raid.slamStun()`（例：破門戰鎚）。
+近戰招式填 `slam`（秒）時，被打退的敵人在途中撞上東西會暈眩，判定在 `Enemy.tickBody()` 與 `raid.slamStun()`（例：破門重砸）。
 
 敵人擊退走 `addKnock()` 並以 `stagger()` 中斷動作。對玩家用 `raid.knockPlayer()`，由它乘上玩家的護甲減震倍率。動作與模型見 [角色模型與動作](animation.md)。

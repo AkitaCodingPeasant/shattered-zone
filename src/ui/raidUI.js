@@ -204,7 +204,7 @@ export class RaidUI {
       if (!eng) slots.push('<div class="rune engrave empty"><span class="key">Q</span><span class="nm">無刻印</span></div>');
       else {
         const flow = p.flow && p.flow.def === eng ? p.flow.t : 0;
-        const cls = flow > 0 || p.spell ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
+        const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
         slots.push(`<div class="rune engrave ${cls}"><span class="key">Q</span><span class="nm">${eng.name}</span>`
           + `<span class="mp">${eng.mana}</span>${flow > 0 ? `<span class="cd">${flow.toFixed(1)}</span>` : ''}</div>`);
       }

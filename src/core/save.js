@@ -1,5 +1,5 @@
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
-import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS } from '../data/items.js';
+import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, weaponSlots } from '../data/items.js';
 import { Grid, boxGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { sendMail } from './mail.js';
@@ -86,6 +86,23 @@ function stashAll(save, items) {
   const g = stashGrid(save);
   for (const it of packItems(g, items)) g.addGrow(it, 9999);
   g.sort();
+}
+
+/** 武器改成內建刻印後沒有刻印槽：裝著的銀片退回倉庫 */
+function returnEngraves(save) {
+  const out = [];
+  const visit = (list) => {
+    for (const it of list || []) {
+      if (!it) continue;
+      if (it.mods?.engrave && !weaponSlots(it.id).includes('engrave')) { out.push(it.mods.engrave); delete it.mods.engrave; }
+      visit(it.contents);
+    }
+  };
+  const lo = save.loadout;
+  for (const list of [save.stash, lo.weapons, lo.pockets, [lo.backpack, lo.vault], ...(save.mail || []).map((m) => m.items)]) visit(list);
+  if (!out.length) return;
+  const g = stashGrid(save); // 不整理倉庫，只找空位補進去
+  for (const it of out) g.addGrow(it, 9999);
 }
 
 /** 舊任務的信號燈籠已經不存在：從所有格子、容器與信件附件移除 */
@@ -259,6 +276,7 @@ export function loadSave() {
         s.gotVaultV1 = true;
         s.loadout.vault ||= makeItem('vault_iron');
       }
+      returnEngraves(s);
       s.quests ||= {};
       // 「收件人」多了搭貨船的目標：港城早就開放的舊存檔不用補搭
       const consignee = s.quests.margot_consignee;

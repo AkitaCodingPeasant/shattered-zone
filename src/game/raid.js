@@ -127,8 +127,8 @@ const CRIT_COLOR = 0xffd34d;
 const ENERGY_COLOR = 0x7fe9ff; // 能量砲打中牆面、被刀返抵銷
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
-const BOSS_KNOCK = 1.2;         // 破門戰鎚、長矛突進對 Boss 的擊退距離上限（和一般戰鎚相同）
-const SLAM_TIME = 0.35;         // 被破門戰鎚打退後，多久內撞上東西才會暈眩
+const BOSS_KNOCK = 1.2;         // 戰鎚重砸、長矛突進對 Boss 的擊退距離上限（和一般戰鎚相同）
+const SLAM_TIME = 0.35;         // 被破門重砸打退後，多久內撞上東西才會暈眩
 const PHANTOM_COLOR = 0x9fd9ff; // 守將號角的幻影槍彈
 // 敵人的近戰若已進入命中結算，高低差不會另外抵銷傷害。
 const ENEMY_GAP_DAMAGE = true;
@@ -2768,7 +2768,7 @@ export class Raid {
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');
-    this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.dash ?? []].flat()));
+    this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.cast ?? []].flat()));
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
     for (const id of weaponIds) samples.add(makeWeaponMesh(id));

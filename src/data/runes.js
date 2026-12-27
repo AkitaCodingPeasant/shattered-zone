@@ -111,6 +111,7 @@ export const RUNES = {
  *
  * wave 劍氣：前搖後朝滑鼠方向揮出一道貫穿的斬波。牆擋得住、掩體擋不住，只打同一高度（差不到兩層）。
  * flow 連舞：一段時間內揮砍加快，第三段重擊的傷害、範圍、擊退加大。
+ * fixed：武器內建（物品的 fixedEngrave），沒有對應的銀片，拆不下來也拿不到。
  */
 export const ENGRAVES = {
   wave: {
@@ -137,6 +138,17 @@ export const ENGRAVES = {
     radius: 20, dur: 5,
     range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地
     speed: 45,     // 公尺／秒
+  },
+  // 以下兩個是武器自己的招式（strike：施放武器 cast 欄位那一段，傷害等數值在 meleeStats.js）
+  thrust: {
+    name: '突進貫刺', weapons: ['heron_spear'], fixed: true, strike: true,
+    desc: '往前突進約 4.5 公尺，貫穿路上所有敵人並擊退。出手後不能轉向，刺空的收招很長。',
+    mana: 30,
+  },
+  smash: {
+    name: '破門重砸', weapons: ['gate_hammer'], fixed: true, strike: true,
+    desc: '重砸把敵人打退約 3 公尺，撞上牆、柱子或掩體就暈眩 1.2 秒。Boss 不會被打退那麼遠，也不會撞暈。',
+    mana: 30,
   },
 };
 
