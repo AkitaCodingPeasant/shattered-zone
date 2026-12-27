@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
 import { weaponLook } from './weaponModArt.js';
 import { makeRepeaterLever } from './weaponArt.js';
+import { aimBow, bowBody, poseBow, updateBow } from './bowMotion.js';
 import { collectJoints, cyclePose, makeReloadProps, reloadContext, reloadPose, restJoints, showReloadProps, winchAngle } from './reloadMotion.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { FERRY_HEAD_LOOKS } from './ferryKnightModel.js';
@@ -446,7 +447,7 @@ const HOLDS = {
   none: { ready: [0.22, Y(0.7), 0.1, 0], aim: [0.22, Y(0.7), 0.1, 0], grip: {} },
   long: { ready: [0.22, Y(0.78), 0.12, 0], aim: [0.21, Y(0.95), 0.02, 0], twoHand: true },
   pistol: { ready: [0.27, Y(0.74), 0.24, 0.15], aim: [0.12, Y(0.92), 0.45, 0] },
-  bow: { ready: [0.2, Y(0.82), 0.12, 0], aim: [0.17, Y(0.95), 0.16, 0], bow: true },
+  bow: { ready: [0.2, Y(0.76), 0.34, 0.1], aim: [0.17, Y(0.92), 0.36, 0], bow: true }, // 弦要在身體前面，太近會穿過肚子
   sword: { ready: [0.24, Y(0.72), 0.16, -0.45], aim: [0.24, Y(0.72), 0.16, -0.45], melee: true },
   spear: { ready: [0.22, Y(0.72), -0.05, -0.1], aim: [0.22, Y(0.72), -0.05, -0.1], melee: true },
   dagger: { ready: [0.27, Y(0.7), 0.22, -0.25], aim: [0.27, Y(0.7), 0.22, -0.25], melee: true, guard: true },
@@ -516,6 +517,7 @@ export function setChibiWeapon(char, ref) {
   if (u.weaponMesh) u.pivot.remove(u.weaponMesh);
   for (const o of Object.values(u.reloadProps ?? {})) o.removeFromParent();
   if (u.arrow) { u.pivot.remove(u.arrow); u.arrow = null; }
+  u.bow = null;
   // Boss 武器：沿用原型武器的模型與握法，再加上專屬外裝
   const look = id && BOSS_WEAPON_LOOKS[id];
   const base = look ? look.base : id;
@@ -555,7 +557,6 @@ const seg = (k, a, b) => clamp01((k - a) / (b - a));
 const smooth = (x) => x * x * (3 - 2 * x);
 const easeOut = (x) => 1 - (1 - x) ** 3;
 const SWEEP_TIME = 0.07;
-const BOW_DRAW = 0.42; // 拉滿時右手往後拉多遠（到臉頰旁）
 
 const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
@@ -595,7 +596,8 @@ export function poseChibi(char, st = {}) {
   updateRun(u, st, st.melee || attack || st.parry || st.recoil > 0.3);
   const { k: runK, walk: walkK, calm: calmK } = u.run;
   const body = runK ? runBody(u) : null, step = walkK ? walkBody(u) : null;
-  let busy = clamp01(st.draw ?? 0); // 裝填、治療等動作蓋過跑步時的拿法
+  const bow = H.bow && !st.melee ? updateBow(u, st) : null;
+  let busy = bow?.k ?? 0; // 拉弓、裝填、治療等動作蓋過跑步時的拿法
   const stride = u.gait.phase;
   const bounce = Math.abs(Math.sin(stride));
   const sway = Math.sin(stride);
@@ -668,13 +670,25 @@ export function poseChibi(char, st = {}) {
     const [dip, turn, roll] = walkSway(u, step, walkK * free * (1 - 0.75 * aimK), pos);
     rx += dip; ry += turn; rz += roll;
   }
+  const archer = bow?.k ? bowBody(bow) : null;
+  if (archer) {
+    aimBow(bow, pos, _e.set(rx, ry, rz));
+    rx = _e.x; ry = _e.y; rz = _e.z;
+  }
   u.pivot.position.copy(pos);
   u.pivot.rotation.set(rx, ry, rz);
   const relaxed = step ? calmK * walkK * free * (1 - aimK) : 0, carry = runK * free;
   if (relaxed) carryWeapon(u, u.run.calmStyle, step, relaxed);
   if (carry) carryWeapon(u, u.run.style, body, carry);
+  if (archer) {
+    // 身體側過去，弓仍然朝前
+    _q.setFromAxisAngle(_v.set(0, 1, 0), -archer.turn);
+    u.pivot.position.applyQuaternion(_q);
+    u.pivot.quaternion.premultiply(_q);
+    twist += archer.turn;
+  }
   u.pivot.updateMatrix();
-  u.inner.rotation.x = -0.26 * bodyRecoil;
+  u.inner.rotation.x = -0.26 * bodyRecoil + (archer?.pitch ?? 0);
   u.inner.rotation.y = twist;
   u.inner.rotation.z = 0.11 * sway * run;
   u.inner.position.x = 0.045 * sway * run;
@@ -702,6 +716,7 @@ export function poseChibi(char, st = {}) {
     u.inner.rotation.z += tilt * work.w;
     u.inner.position.y -= drop * work.w;
   }
+  if (archer) u.head.quaternion.premultiply(_q.setFromAxisAngle(_v.set(0, 1, 0), -archer.turn));
   // 身體前傾、扭動時，頭大致維持看著前方
   if (step || body) u.head.quaternion.slerp(_q.copy(u.inner.quaternion).invert(), 0.8 * Math.min(1, walkK + runK));
   if (work?.look) u.head.quaternion.multiply(_q.setFromEuler(_e.set(work.look[0] * work.w, work.look[1] * work.w, 0, 'YXZ')));
@@ -716,11 +731,8 @@ export function poseChibi(char, st = {}) {
   if (work) work.act(hands); // 要等 pivot 擺好才算得出手的位置
   showReloadProps(u, hands);
   if (u.lever) u.lever.rotation.x = hands.lever || 0;
-  if (H.bow && !st.melee) {
-    // 弓：右手拉弦到臉旁，箭跟著
-    const d = clamp01(st.draw ?? 0);
-    hands.r = { p: W([-0.1, 0.03, -BOW_DRAW * d]), w: 1, onWeapon: true };
-    if (u.arrow) { u.arrow.visible = d > 0.02; u.arrow.position.z = -BOW_DRAW * d; }
+  if (bow) {
+    hands.r = { p: poseBow(u, bow, W), w: 1, onWeapon: true };
   }
   if (healW > 0) {
     const a = st.heal * Math.PI * 6;
@@ -821,7 +833,7 @@ export function updateChibiProps(char, st) {
   const u = char.userData;
   if (st.reload == null) {
     showReloadProps(u);
-    if (st.cycle == null) restJoints(u.joints);
+    if (st.cycle == null && !(u.hold.bow && st.draw != null)) restJoints(u.joints); // 弓由 poseChibi 擺好，不要蓋掉
   }
   if (u.weaponMechanism) BOSS_WEAPON_LOOKS[u.weaponId].pose(u.weaponMechanism, st, winchAngle(st.cycle ?? 0));
 }

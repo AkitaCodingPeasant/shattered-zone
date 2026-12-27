@@ -36,8 +36,8 @@ export const RUN_STYLES = {
   lead: style({ lean: 0.36, cadence: 1.05, at: [0.42, Y(0.62), 0.1], rot: [-0.3, -0.12, 0], pump: 0.12, tilt: 0.08 }),
   // 長矛：右手提在矛身中段，與地面平行
   spear: style({ lean: 0.3, at: [0.47, Y(0.58), 0.02], grip: [0, 0, 0.36], rot: [-0.3, 0.05, 0], pump: 0.09, tilt: 0.06 }),
-  // 弓：左手提弓，弓身橫放在身側，右手擺動
-  bow: style({ lean: 0.34, hold: 'l', at: [-0.5, Y(0.58), 0.04], rot: [1.22, 0, 0.12], pump: 0.13, tilt: 0.09 }),
+  // 弓：左手提弓，弓身順著身側前後擺放、前端微抬，弦朝外上方才不會碰到身體，右手擺動
+  bow: style({ lean: 0.34, hold: 'l', at: [-0.52, Y(0.6), 0.04], rot: [1.251, 0.582, 1.291], pump: 0.1, tilt: 0.09 }),
   // 手槍：槍口朝上收在肩旁
   pistol: style({ lean: 0.33, cadence: 1.03, at: [0.39, Y(0.8), 0.2], rot: [-1.12, 0.1, 0], pump: 0.07, tilt: 0.1, freePump: 0.26 }),
   // 匕首：壓低身體，雙手甩在身後，步子又快又碎
@@ -73,7 +73,7 @@ const CALM_STYLES = {
   low: style({ at: [0.31, Y(0.62), 0.16], rot: [0.32, -0.42, 0], both: true, tilt: 0.03, drag: 0.05 }),
   // 長矛當手杖，矛尖朝上
   spear: style({ at: [0.45, Y(0.66), 0.16], grip: [0, 0, 0.1], rot: [-1.42, 0, 0], pump: 0.05, tilt: 0.06, freePump: 0.15 }),
-  bow: style({ hold: 'l', at: [-0.46, Y(0.56), 0.04], rot: [1.22, 0, 0.12], pump: 0.08, tilt: 0.05, freePump: 0.15 }),
+  bow: style({ hold: 'l', at: [-0.5, Y(0.58), 0.04], rot: [1.451, 0.524, 1.291], pump: 0.08, tilt: 0.05, freePump: 0.15 }),
 };
 // 單手武器垂在身側，刀尖或槍口斜向下
 CALM_STYLES.trail = CALM_STYLES.lead = style({ at: [0.42, Y(0.58), 0.05], rot: [0.27, 0.12, 0], pump: 0.09, tilt: 0.08, freePump: 0.15 });

@@ -219,12 +219,54 @@ const boltOn = (z0, z1, y, fletch = M.redCloth) => joint('quarrel', [0, y, z0], 
   box(0.052, 0.008, 0.085, fletch, 0, y + 0.004, z0 + 0.05),
 ]);
 
-/** 弓：limb 是右半邊的弓臂輪廓 [x, z]；整把稍微斜拿，偏到左手 */
-function bow(limb, thick, mat, stringX, stringZ, extra = []) {
-  const part = group(...[-1, 1].map((side) => flatProfile(mirror(limb, side), thick, 0.008, mat)),
-    box(stringX * 2, 0.018, 0.018, M.string, 0, 0.01, stringZ), box(0.12, 0.024, 0.024, M.redCloth, 0, 0.01, stringZ), extra);
-  part.rotation.z = 0.28;
-  part.position.x = -0.1;
+/** 弓身斜拿的角度與偏到左手的距離；弓的零件都畫在沒斜之前的平面上，動作在 bowMotion.js */
+export const BOW_TILT = 0.28, BOW_X = -0.1;
+const GRIP_X = 0.1; // 握把半寬，這裡面不會彎
+
+/** 取輪廓 [x, z] 在 x0～x1 之間的部分 */
+function sliceX(points, x0, x1) {
+  const cut = (list, inside, x) => list.flatMap((p, i) => {
+    const next = list[(i + 1) % list.length], out = inside(p[0]) ? [p] : [];
+    if (inside(p[0]) !== inside(next[0])) out.push([x, p[1] + (next[1] - p[1]) * (x - p[0]) / (next[0] - p[0])]);
+    return out;
+  });
+  return cut(cut(points, (x) => x >= x0, x0), (x) => x <= x1, x1);
+}
+/** 輪廓在 x 這個位置的中心 z */
+const middleZ = (points, x) => {
+  const zs = sliceX(points, x - 0.001, x + 0.001).map((p) => p[1]);
+  return (Math.min(...zs) + Math.max(...zs)) / 2;
+};
+
+/**
+ * 弓：limb 是右半邊的弓臂輪廓 [x, z]，strips 是貼在弓臂上的薄片 [輪廓, 厚度, 倒角, 材質]，extra 是握把與箍（依位置跟著各節弓臂動）。
+ * 弓臂每邊切成兩節，弓弦分左右兩段，拉弓時才彎得起來。
+ */
+function bow(limb, thick, mat, stringX, stringZ, extra = [], strips = []) {
+  const midX = GRIP_X + (stringX - GRIP_X) * 0.45, over = 0.012; // 兩節重疊一點，彎的時候不露縫
+  const root = [GRIP_X, middleZ(limb, GRIP_X)], mid = [midX, middleZ(limb, midX)], tip = [stringX, stringZ];
+  const pieces = group(extra).children.flatMap((o) => (o.isMesh ? [o] : [...o.children]));
+  const center = (o) => { o.updateMatrix(); return new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).getCenter(new THREE.Vector3()).applyMatrix4(o.matrix).x; };
+  const placed = pieces.map((o) => ({ o, x: center(o) }));
+  const slice = (x0, x1, side) => [[limb, thick, 0.008, mat], ...strips]
+    .map(([points, ...look]) => [sliceX(points, x0, x1), ...look]).filter(([points]) => points.length > 2)
+    .map(([points, ...look]) => flatProfile(mirror(points, side), ...look));
+  const part = group(
+    [-1, 1].map((side) => slice(0, GRIP_X + over, side)), placed.filter(({ x }) => Math.abs(x) <= GRIP_X + 0.06).map(({ o }) => o),
+    [-1, 1].map((side) => {
+      const on = (from, to) => placed.filter(({ x }) => Math.abs(x) > GRIP_X + 0.06 && x * side > from && x * side <= to).map(({ o }) => o);
+      const data = { side, root, mid, tip };
+      return [
+        joint('limb', [root[0] * side, 0, root[1]], [slice(GRIP_X, midX + over, side), on(0, midX)], { ...data, part: 0 }),
+        joint('limb', [mid[0] * side, 0, mid[1]], [slice(midX, 9, side), on(midX, 9)], { ...data, part: 1 }),
+        // 弦的 z 軸由弓梢指向中央
+        joint('bowstring', [stringX * side, 0.01, stringZ], [box(stringX, 0.018, 0.018, M.string, stringX / 2 * side, 0.01, stringZ),
+          box(0.06, 0.024, 0.024, M.redCloth, 0.03 * side, 0.01, stringZ)], { ry: -Math.PI / 2 * side, side, y: 0.01, length: stringX }),
+      ];
+    }),
+  );
+  part.rotation.z = BOW_TILT;
+  part.position.x = BOW_X;
   return part;
 }
 const both = (make) => [-1, 1].map(make);
@@ -540,10 +582,9 @@ export const WEAPON_BUILDERS = {
     [0.755, 0.215], [0.67, 0.115], [0.63, 0.12], [0.555, 0.26], [0.4, 0.45], [0.19, 0.54], [0, 0.52],
   ], 0.046, M.horn, 0.65, 0.022, [
     box(0.2, 0.07, 0.112, M.redwood, 0, 0, 0.485), ...both((s) => group(
-      flatProfile(mirror([[0.1, 0.452], [0.19, 0.446], [0.36, 0.356], [0.5, 0.186], [0.585, 0.055], [0.6, 0.085], [0.515, 0.222], [0.37, 0.395], [0.19, 0.485], [0.1, 0.485]], s), 0.06, 0.006, M.bone),
       box(0.07, 0.066, 0.05, M.gold, 0.755 * s, 0, 0.18), box(0.035, 0.075, 0.115, M.gold, 0.13 * s, 0, 0.495),
       at(box(0.03, 0.07, 0.11, M.gold), s * 0.465, 0, 0.3, 0, s * 0.9))),
-  ])],
+  ], [[[[0.1, 0.452], [0.19, 0.446], [0.36, 0.356], [0.5, 0.186], [0.585, 0.055], [0.6, 0.085], [0.515, 0.222], [0.37, 0.395], [0.19, 0.485], [0.1, 0.485]], 0.06, 0.006, M.bone]])],
 
   // ---------- 弩 ----------
   // 十字弩：核桃木弩身、鋼弩臂、麻繩綁臂、腳鐙
