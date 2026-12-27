@@ -473,7 +473,7 @@ export function spawnMercenarySquads(raid, map, playerSpawn, bossSites, pickType
     const cell = world.cellIndex(at.x, at.z);
     if (used.has(cell)) continue;
     used.add(cell);
-    const open = map.extracts.filter((e) => !e.keys && !e.quest); // 傭兵沒有鑰匙，也不搭轉移撤離點
+    const open = map.extracts.filter((e) => !e.keys && !e.to); // 傭兵沒有鑰匙，也不搭轉移撤離點
     const far = open.filter((e) => Math.hypot(e.x - x, e.y - z) * CELL > EXTRACT_MIN_TRAVEL);
     const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
       .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))

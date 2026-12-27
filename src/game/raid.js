@@ -235,15 +235,15 @@ export class Raid {
     const spawn = bossSite ? bossSite.player ?? simulationStart(map, bossSite.boss) : spawnAt || pick(map.playerSpawns);
     // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
     const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
-    // 轉移撤離點（EXTRACTS 的 quest）：接了任務才開放，之後每局都有，不佔名額
-    const transits = map.extracts.filter((e) => e.quest && (testContent || quests?.[e.quest]));
-    const open = map.extracts.filter((e) => !e.keys && !e.quest);
+    // 轉移撤離點（EXTRACTS 的 to）：每局都有，不佔名額；有填 quest 的要接了任務才開放
+    const transits = map.extracts.filter((e) => e.to && (!e.quest || testContent || quests?.[e.quest]));
+    const open = map.extracts.filter((e) => !e.keys && !e.to);
     const far = shuffle(open.filter((e) => travel(e) > EXTRACT_MIN_TRAVEL));
     const close = open.filter((e) => !far.includes(e)).sort((a, b) => travel(b) - travel(a));
     this.extracts = bossTest ? [] : [
       ...[...far, ...close].slice(0, Math.ceil(open.length * EXTRACT_SHARE)),
       ...transits,
-      ...map.extracts.filter((e) => e.keys && !e.quest), // 上鎖的門後面的撤離點固定開放，不佔名額
+      ...map.extracts.filter((e) => e.keys && !e.to), // 上鎖的門後面的撤離點固定開放，不佔名額
     ].map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----

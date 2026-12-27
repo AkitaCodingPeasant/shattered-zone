@@ -69,7 +69,8 @@ const rec = (save, id) => (save.quests ||= {})[id] || null;
 export function questStatus(save, q) {
   const r = rec(save, q.id);
   if (r) return r.state;
-  return !q.requires || rec(save, q.requires)?.state === 'done' ? 'available' : 'locked';
+  const ready = (!q.requires || rec(save, q.requires)?.state === 'done') && (!q.needsMap || mapOpen(save, q.needsMap));
+  return ready ? 'available' : 'locked';
 }
 
 /** 現在可以接的任務 */

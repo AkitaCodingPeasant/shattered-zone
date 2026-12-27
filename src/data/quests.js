@@ -7,6 +7,7 @@ import { TRUST_REWARD } from './traders.js';
  * 欄位：
  *   trader    委託的商人 id（traders.js）
  *   requires  前置任務 id（完成後才能接；null = 一開始就能接）
+ *   needsMap  這張地圖開放後才能接（地圖 id，可和 requires 並用；不填 = 不限）
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落
  *   accept / complete  接受、交付時商人說的話（兩三句）
@@ -207,6 +208,17 @@ export const QUESTS = [
     complete: ['「歐德。至少這個名字是真的。」', '「你的名字我從名冊上撕掉了。其他人的，我一個一個查。」'],
     objectives: [{ type: 'operation', op: 'ferry_collector' }],
     rewards: { money: 4000, items: [['medkit', 2]], trust: TRUST_REWARD.major },
+  },
+  {
+    id: 'otto_minecart', trader: 'otto', side: true, requires: 'margot_ledger', needsMap: 'harbor', title: '礦車從哪裡來',
+    story: [
+      '海崖港城的碼頭堆著礦石，公會的帳上卻沒有一車是從陸路進城的。跑港城的車夫說，城外礦場有條礦車道一直通進山裡，另一頭是斷風山驛。',
+      '山驛的公會驛站很久沒有回信了。奧托想知道那條路還通不通，也想知道是誰在用。',
+    ],
+    accept: ['「礦車道在港城西北邊，礦場的山口。車夫會在那裡等，你上車就好。」', '「山驛不比港城。裝備不夠，就先別去。」'],
+    complete: ['「路是通的。……那就是有人一直在用，只是沒告訴公會。」', '「車夫說他還願意跑。以後你要進山，去那裡找他。」'],
+    objectives: [{ type: 'transit', map: 'harbor', exit: '往山驛的礦車道', to: 'windpass' }],
+    rewards: { money: 3000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_demo', trader: 'merrick', side: true, requires: 'margot_consignee', title: '現場示範',
