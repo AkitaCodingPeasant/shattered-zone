@@ -2484,9 +2484,10 @@ export class Raid {
     return null;
   }
 
-  /** 口袋尺寸固定，其他容器（含地面）放不下時往下長 */
+  /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器（含地面）放不下時往下長 */
   lootStore(c = this.lootTarget) {
-    return { add: (it) => c.kind === 'body' ? c.grid.add(it) : c.grid.addGrow(it), grids: () => [c.grid] };
+    if (c.kind === 'body') return new Carry(c.grid, () => c.body?.backpack);
+    return { add: (it) => c.grid.addGrow(it), grids: () => [c.grid] };
   }
 
   /** 身上的武器可改裝，屍體上搜出的武器可拆配件 */
@@ -2637,7 +2638,7 @@ export class Raid {
   /** 身上的東西放到容器（開著時）或背包 */
   stow(list, idx) {
     if (this.lootTarget) {
-      if (!transfer(list, idx, this.lootStore())) this.ui.message(this.lootTarget.body ? '屍體口袋放不下' : '容器已滿', '#ff8a6a');
+      if (!transfer(list, idx, this.lootStore())) this.ui.message(this.lootTarget.body ? '屍體身上放不下' : '容器已滿', '#ff8a6a');
     }
     else if (!transfer(list, idx, this.player.bag)) this.ui.message('背包已滿', '#ff8a6a');
   }
