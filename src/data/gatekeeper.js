@@ -36,7 +36,7 @@ export const GATEKEEPER_CHARGE = { windup: 0.5, lock: 0.15, speed: 18, dist: 15,
 export const GATEKEEPER_HAMMER = { hit: 0.35, active: 0.12, lock: 0.15, range: 3, arc: 2, lunge: 0.6, damage: 55, pen: 5, knock: 6, end: 1.2, miss: 1.3 };
 
 export const GATE_GUNNER = {
-  name: '城堡火槍手', weapon: 'musket', hp: 110, speed: 3.4, run: 4.6, view: 45, fov: Math.PI, reaction: 0.3, poise: 1,
+  name: '城堡火槍手', weapon: 'musket', hp: 95, speed: 3.4, run: 4.6, view: 45, fov: Math.PI, reaction: 0.3, poise: 1,
   dmgMul: 1, aimErr: 0.02, aimTime: 0.8, band: [8, 18], armor: ['armor_leather', 'helm_leather'],
   mods: null, ap: 0, crit: 0, loot: 'merc', attacks: { mercenary: true },
 };

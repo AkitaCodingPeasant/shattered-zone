@@ -1,7 +1,8 @@
 /**
  * 遊戲（player.js、weapon.js、raid.js）與武器調整工具共用的戰鬥規則數值。
  */
-export const CRIT_MUL = 1.5;      // 遠程爆擊傷害倍率
+export const CRIT_MUL = 1.25;      // 玩家遠程爆擊的傷害倍率
+export const ENEMY_CRIT_MUL = 1.5; // 敵人與傭兵遠程爆擊的傷害倍率
 export const HIT_RADIUS = 0.5;    // 遠程命中判定半徑（公尺）
 export const CHAIN_AT = 0.4;      // 近戰收刀進行到 40% 就能接下一段／被移動取消（招式的 chainAt 優先）
 export const BOW_COOL = 0.25;     // 弓射出後多久才能再拉弓（秒）

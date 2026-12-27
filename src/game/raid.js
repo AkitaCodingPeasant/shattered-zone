@@ -10,7 +10,7 @@ import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
-import { CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
+import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
@@ -1263,7 +1263,7 @@ export class Raid {
     this.effects.shotTrail(origin, end, isPlayer ? 0xffe08a : 0xff7a5a, shot.scatter);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
-      this.applyDamage(hit, damage * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from });
+      this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from });
       this.effects.impact(end, this.hitColor(crit));
       info.hit ||= isPlayer;
       info.crit ||= crit && isPlayer;
@@ -1372,7 +1372,7 @@ export class Raid {
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, p.damage * (crit ? CRIT_MUL : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
+        this.applyDamage(hit, p.damage * (crit ? (p.isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
