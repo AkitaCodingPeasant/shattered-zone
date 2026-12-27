@@ -7,6 +7,7 @@ import { angleDiff } from '../core/util.js';
 import { buildProp } from './propArt.js';
 import { FLESH_CUT, PARRY_CLANG } from '../data/meleeSounds.js';
 import { playBlip, playLayers, playNoise, playTone } from '../core/audio.js';
+import { SOUNDS as LAUNCH_SOUNDS } from '../data/weaponSounds.js';
 import { RUN_STEP, WALK_STEP } from '../data/bodySounds.js';
 import { blips, voiceOf, VOICE_VOLUME } from '../data/voices.js';
 import { CameraRig } from './cameraRig.js';
@@ -15,7 +16,7 @@ import { FACTIONS } from './factions.js';
 import { closeEyes, makeFall, poseFall } from './fallMotion.js';
 import { makeBossModel } from './bossModels.js';
 import { makeRise, riseEyes } from './riseMotion.js';
-import { aimPoint, RoninStage, StageBlade, stageBlood, stageClash, stageShot, StageSwing } from './stageFight.js';
+import { aimPoint, RoninStage, StageBlade, StageBolt, stageBlood, stageClash, stageShot, StageSwing } from './stageFight.js';
 import { makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
 import { CityWall, Gust } from './wallBlast.js';
@@ -45,10 +46,12 @@ const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
 /** 不是整件移動的道具：有自己的模擬 */
-const BLAST_PROPS = { citywall: CityWall, gust: Gust };
+const BLAST_PROPS = { citywall: CityWall, gust: Gust, bolt: StageBolt };
 
 const SOUNDS = {
   cut: () => playLayers(FLESH_CUT, 0.5),
+  xbow: () => playLayers(LAUNCH_SOUNDS.xbowShot, 0.6),
+  split: () => { playLayers(PARRY_CLANG, 0.6); playNoise({ vol: 0.5, from: 2600, to: 700, dur: 0.1, q: 1.2 }); },
   clang: () => playLayers(PARRY_CLANG, 0.16),
   flick: () => playNoise({ vol: 0.4, from: 900, to: 4200, dur: 0.16, type: 'bandpass', q: 0.8 }),
   stab: () => { playNoise({ vol: 0.5, from: 900, to: 160, dur: 0.12, type: 'lowpass' }); playTone(1900, 0.5, 0.05, 'triangle'); playTone(2870, 0.35, 0.03, 'sine'); },
@@ -387,7 +390,7 @@ export class Cutscenes {
     this.focus.copy(this.home.pos);
     Object.assign(rig, { yaw: this.home.yaw, pitch: this.home.pitch, zoom: 1, roll: 0 });
     this.fov = CAMERA.fov;
-    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null, cues: [] };
+    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null, cues: [], focus: null };
     this.actors = new Map();
     this.beams = new Map();
     raid.hideout?.showDoor(!scene.props?.door);
@@ -525,6 +528,7 @@ export class Cutscenes {
     this.releaseInput();
     raid.showExtracts(true);
     raid.vision.setLit(false);
+    raid.vision.setFocus(null);
     raid.ui.cinema.close();
   }
 
@@ -614,6 +618,10 @@ export class Cutscenes {
       this.actor(id).goal = { to: this.point(m.to), speed: m.speed ?? (m.run ? RUN : WALK), run: m.run, face: m.face, back: m.back };
     }
     for (const shot of [step.camera ?? []].flat()) this.aimCamera(shot);
+    if (step.focus !== undefined) {
+      const from = cur.focus ? this.focusNow() : null, was = cur.focus?.now ?? 0, wasFront = cur.focus?.nowFront ?? 0;
+      cur.focus = step.focus && { ...step.focus, from, was, now: was, wasFront, nowFront: wasFront, t: 0 };
+    }
     if (step.speed != null) cur.speed = step.speed;
     if (step.eyes) {
       const { open = cur.open, blur = cur.blur, time = 0 } = step.eyes;
@@ -684,10 +692,25 @@ export class Cutscenes {
     this.setFov(mix('fov'));
   }
 
+  /** 對焦的東西離鏡頭多遠（公尺，沿鏡頭方向） */
+  focusDistance({ at, gun }) {
+    const { camera } = this.raid, point = gun ? this.actor(gun).stage.muzzle(0) : this.point(at);
+    return Math.max(0.3, point.sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3())));
+  }
+
+  /** 目前的對焦距離：移焦途中在兩者之間 */
+  focusNow() {
+    const { focus } = this.cur, k = focus.time ? smooth(clamp01(focus.t / focus.time)) : 1, to = this.focusDistance(focus);
+    focus.now = focus.was + (focus.blur - focus.was) * k;
+    focus.nowFront = focus.wasFront + ((focus.front ? 1 : 0) - focus.wasFront) * k;
+    return focus.from == null ? to : focus.from + (to - focus.from) * k;
+  }
+
   /** 演完：鏡頭回到玩家身上。跳過或畫面已經全黑／全白就直接切回去 */
   leave(skipped) {
     const { cur } = this;
     this.say(null);
+    cur.focus = null;
     cur.cues = [];
     cur.speed = 1;
     cur.sway = 0;
@@ -723,6 +746,12 @@ export class Cutscenes {
       raid.camera.rotation.y += a * (Math.sin(t * 1.3 + 1) + Math.sin(t * 4.3) * 0.4);
       raid.camera.rotation.z += a * Math.sin(t * 1.1 + 2);
     }
+    if (cur.focus) {
+      cur.focus.t += dt;
+      raid.camera.updateMatrixWorld();
+      const distance = this.focusNow();
+      raid.vision.setFocus({ distance, blur: cur.focus.now, front: cur.focus.nowFront });
+    } else raid.vision.setFocus(null);
     raid.placeSun(focus);
     raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw, !cur.scene.solid);
     raid.effects.update(slow);

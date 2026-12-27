@@ -26,7 +26,7 @@
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
  *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
- *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿
+ *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿、'bolt' 弩箭（scale 放大幾倍；鏡頭 0.5 公尺內的東西會被切掉，要拍大特寫就放大它）
  *               寫 weapon 代替 kind 就是被打飛的武器：{ weapon 物品 id, at 插在哪, face 握把歪向哪邊, tilt 歪幾度, hide }
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
  *   steps     依序進行的步驟。同一步的動作同時開始，移動與鏡頭會延續到後面的步驟
@@ -48,9 +48,10 @@
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
  *               swing: { index 連段第幾招, slow 前搖放慢幾倍 } 一般演員揮手上的近戰武器；aim: true 也能讓一般演員舉槍
  *               leap: { height, time } 跳起來；bloody: true／false 浪人刀上的血
- *               浪人的 clip：slash、double、counter、sweep、riposte、thrust（刀招，刀光與聲音自動配上）、parry 彈刀、draw 彈刀並拔槍、volley 三連射、snipe 單發、flick 甩血後垂刀。
+ *               浪人的 clip：slash、double、counter、sweep、riposte、thrust（刀招，刀光與聲音自動配上）、parry 彈刀、draw 彈刀並拔槍、volley 三連射、snipe 單發、cleave 近鏡頭用的下劈（刀光很淡，看得清刀刃）、flick 甩血後垂刀。
  *               招式的命中時間見 data/ronin.js（多數是 0.4 秒），位移要另外寫 move
  *               被打飛的武器：fly: { from, to, time, height 弧線高度, spins 轉幾圈 }，落地後插在地上顫動
+ *               弩箭：shoot: { from 位置，或拿弩的演員（從弦上射出）, to, time } 直線飛過去；split: true 從中間裂成兩半翻開
  *               gesture: 商人的手勢，null = 恢復平常的待機
  *             citywall 與 gust 另有 blast: true 引爆（每段演出一次）；citywall 可以先用 charge: 秒數，讓石縫慢慢撐開透光（game/wallBlast.js）
  *             wagon 的輪子會自己滾；jolt: { power 力道, hits 撞幾下 } 讓車身跟著箱子裡的敲打聲震動（'knock' 是三下）
@@ -61,8 +62,10 @@
  *   fade      { to 0～1, color 預設黑, time }
  *   light     { color, power 亮度倍率, time }：把整個場景的光線染色；{ time } 恢復原狀。演完自動恢復
  *   beam      { 代號: { to 不透明度 0～1, time } }
+ *   focus     { at 位置或代號，或 gun: 浪人的代號（對準槍口）, blur 模糊程度（畫面高度的比例，0.02 很明顯）, front: true 比焦點近的東西也保持清楚, time 移焦秒數 }：景深，離焦點越遠越模糊。
+ *               一直維持到下次改變，null = 關閉。火花、刀光這類發光特效跟著背後的東西一起模糊
  *   eyes      { open 0 閉眼～1 全開, blur 失焦像素, time }：主觀視角的眨眼與模糊
- *   shot      [{ from 開槍的演員, to 位置或演員, deflect: true 被刀彈開, stray 彈開後偏離來向幾度, barrel 浪人的第幾支槍管, smoke: false 不冒煙 }]。只有畫面，誰倒下另外寫 fall
+ *   shot      [{ from 開槍的演員, to 位置或演員, deflect: true 被刀彈開, stray 彈開後偏離來向幾度（0 = 原路彈回去打中開槍的人）, barrel 浪人的第幾支槍管, smoke: false 不冒煙 }]。只有畫面，誰倒下另外寫 fall
  *   clash     [位置…] 刀劍相擊的火星與聲音，位置要寫離地高度
  *   blood     { from: 浪人, yaw } 從刀尖往 yaw 甩出血滴
  *   cues      [[秒, 步驟], …] 這一步裡的節拍，照演員的時間走（慢動作時一起變慢），欄位和步驟相同（除了 wait、cues）。全部走完才會換下一步，
@@ -70,7 +73,7 @@
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
  *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'water' 划水、
- *             'clang' 遠處的刀劍聲、'cut' 砍中、'whirl' 武器打轉、'stab' 插進地面、'flick' 甩刀、'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
+ *             'clang' 遠處的刀劍聲、'cut' 砍中、'whirl' 武器打轉、'stab' 插進地面、'flick' 甩刀、'xbow' 弩發射、'split' 劈開箭、'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
  *             'latch' 門閂、'creak' 開門、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
  *             走路與跑步的腳步聲會自動配上，不用寫；'march'、'boots' 的那一步改用它們。講話聲也是自動的，嗓音見 data/voices.js
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
@@ -324,9 +327,9 @@ export const CUTSCENES = [
   },
   // ---------- 斷風山驛：瀑布古道場 ----------
   {
-    // 浪人利西昂登場：打飛的劍插在玩家面前，遠處他一個人對付八名黑商。只有動畫，沒有觸發時機，也不接戰鬥
+    // 浪人利西昂登場：打飛的劍插在玩家面前，遠處他一個人對付九名黑商。只有動畫，沒有觸發時機，也不接戰鬥
     id: 'ronin_intro', name: '瀑布古道場・浪人登場', empty: true, sim: { map: 'windpass', player: [494, 341] },
-    props: { sword: { weapon: 'longsword', at: [503.8, 341.2], face: 60, hide: true } },
+    props: { sword: { weapon: 'longsword', at: [503.8, 341.2], face: 60, hide: true }, bolt: { kind: 'bolt', at: [509.2, 342, 1.1], hide: true, scale: 2.3 } },
     actors: {
       ronin: { boss: 'ronin', at: [517, 341], face: -90 },
       a: { faction: 'merchant', at: [515.2, 341.3], face: 90 },
@@ -334,6 +337,7 @@ export const CUTSCENES = [
       c: { faction: 'merchant', at: [506.6, 340.4], face: 90, weapon: 'musket' },
       d: { faction: 'merchant', at: [506.9, 343], face: 80, weapon: 'musket' },
       e: { faction: 'merchant', at: [508.6, 345.2], face: 70, weapon: 'musket' },
+      x: { faction: 'merchant', at: [507.2, 344.2], face: 140, weapon: 'crossbow', hide: true },
       g: { faction: 'merchant', at: [521.4, 337.4], face: -60, weapon: 'spear' },
       h: { faction: 'merchant', at: [520.6, 345.6], face: -140, weapon: 'hatchet' },
       boss: { faction: 'merchant', armor: ['armor_chain', null], at: [524.6, 341.4], face: -90, weapon: 'greatsword' },
@@ -370,19 +374,35 @@ export const CUTSCENES = [
       { act: { c: { face: 70, aim: true }, d: { face: 55, aim: true }, e: { face: 35, aim: true }, ronin: { clip: null, face: -49 } }, sound: 'cock', wait: 1,
         camera: [{ at: [508, 341.8], zoom: 0.22, yaw: -34, pitch: 6, lift: 1.2, fov: 46, roll: 4 }, { at: [508.6, 341.2], zoom: 0.2, yaw: -40, pitch: 6, lift: 1.25, fov: 40, roll: 0, time: 1, ease: 'linear' }],
         line: { name: '黑商頭目', text: '「開槍！」', time: 0.9, over: true } },
-      // 正面慢動作：三發全部彈開，最後一刀同時拔槍
-      { speed: 0.6, wait: 0, camera: [{ at: 'ronin', zoom: 0.15, yaw: -18, pitch: 1, lift: 1.15, fov: 42, roll: -5 }, { at: 'ronin', zoom: 0.105, yaw: -34, pitch: -1, lift: 1.2, fov: 42, roll: 4, time: 1.7, ease: 'linear' }],
+      // 正面慢動作：連續彈開兩發
+      { speed: 0.6, wait: 0, camera: [{ at: 'ronin', zoom: 0.15, yaw: -18, pitch: 1, lift: 1.15, fov: 42, roll: -5 }, { at: 'ronin', zoom: 0.115, yaw: -30, pitch: -1, lift: 1.2, fov: 42, roll: 3, time: 1.2, ease: 'linear' }],
         cues: [[0.12, { act: { ronin: { clip: 'parry', face: -64 } }, shot: [{ from: 'c', to: 'ronin', deflect: true, smoke: false, stray: 85 }], shake: 0.25 }],
-          [0.4, { act: { ronin: { clip: 'parry', face: -47 } }, shot: [{ from: 'd', to: 'ronin', deflect: true, smoke: false, stray: -80 }], shake: 0.25 }],
-          [0.68, { act: { ronin: { clip: 'draw', face: -40 } }, shot: [{ from: 'e', to: 'ronin', deflect: true, smoke: false, stray: 100 }], shake: 0.3 }], [0.86, {}]] },
-      // 左手三連射，一槍一個：第一槍從他背後看，後兩槍從倒下的人背後看
-      { speed: 0.5, act: { ronin: { clip: 'volley', face: -64 } }, wait: 0,
-        camera: [{ at: [512, 338.4], zoom: 0.14, yaw: 104, pitch: 6, lift: 1.15, fov: 46, roll: 3 }, { at: [511.8, 338.6], zoom: 0.13, yaw: 100, pitch: 6, lift: 1.1, fov: 46, roll: 1, time: 0.4, ease: 'out' }],
-        cues: [[0.01, { shot: [{ from: 'ronin', to: 'c', barrel: 0, smoke: false }], shake: 0.4, act: { c: { fall: { kind: 'blown', seed: 21 } }, ronin: { face: -47 } } }], [0.14, {}]] },
+          [0.4, { act: { ronin: { clip: 'parry', face: -47 } }, shot: [{ from: 'd', to: 'ronin', deflect: true, smoke: false, stray: -80 }], shake: 0.25 }], [0.64, {}]] },
+      // 第三發原路彈回去，打倒開槍的人
+      { speed: 0.6, wait: 0, camera: [{ at: [509.2, 343], zoom: 0.17, yaw: -30, pitch: 6, lift: 1.05, fov: 44, roll: -3 }, { at: [509, 343.4], zoom: 0.15, yaw: -34, pitch: 6, lift: 0.95, fov: 44, roll: 1, time: 1.2, ease: 'out' }],
+        cues: [[0.12, { act: { ronin: { clip: 'parry', face: -30 } }, shot: [{ from: 'e', to: 'ronin', deflect: true, smoke: false, stray: 0 }], shake: 0.3 }],
+          [0.17, { sound: 'cut', act: { e: { fall: { kind: 'blown', seed: 14 } } } }], [0.7, {}]] },
+      // 弩兵衝上前，抬弩瞄準
+      { speed: 1, act: { x: { hide: false }, ronin: { clip: null, face: -40 } }, move: { x: { to: [509.2, 342], run: true, face: 140 } }, wait: 0,
+        camera: [{ at: [509.2, 342], zoom: 0.13, yaw: 172, pitch: 3, lift: 1.05, fov: 40, roll: -4 }, { at: [509.4, 341.7], zoom: 0.075, yaw: 164, pitch: 1, lift: 1.1, fov: 44, roll: -10, time: 1.15 }],
+        cues: [[0.5, { act: { x: { aim: true } }, sound: 'latch' }], [1.15, { sound: 'xbow' }], [1.16, {}]] },
+      // 不切鏡：從弩兵正面甩到箭的側後方，跟著箭飛。箭是清楚的，前面的浪人一片模糊，刀落下來正好劈開
+      { speed: 0.26, sound: 'riser', act: { bolt: { shoot: { from: 'x', to: [512.25, 338.35, 1.1], time: 0.5 } } }, focus: { at: ['bolt', 0.1, -0.12], blur: 0.028, front: true, time: 0.5 }, wait: 0,
+        camera: { at: 'bolt', follow: true, zoom: 0.043, yaw: -71, pitch: -4, lift: 0.08, fov: 46, roll: 8, time: 1.75, ease: 'out' },
+        cues: [[0.13, { act: { ronin: { clip: 'cleave' } } }], [0.485, { speed: 0.05 }], [0.499, { sound: 'split', act: { bolt: { split: true } }, shake: 0.1 }], [0.52, { speed: 0.2 }], [0.61, {}]] },
+      // 焦點從裂開的箭移到抬起的槍管
+      { speed: 0.28, act: { ronin: { clip: 'snipe' } }, sound: 'cock', focus: { gun: 'ronin', blur: 0.02, time: 0.7 }, wait: 0,
+        camera: { at: [512.43, 337.94, 1.12], zoom: 0.047, yaw: -44, pitch: 1, lift: 0, fov: 40, roll: 0, time: 1.3 }, cues: [[0.42, {}]] },
+      // 槍口正對鏡頭開火
+      { speed: 0.5, act: { ronin: { clip: 'volley', face: -40 } }, focus: { gun: 'ronin', blur: 0.012 }, wait: 0, fade: { to: 0.75, color: '#fff3d8', time: 0.1 },
+        cues: [[0.01, { shot: [{ from: 'ronin', to: 'x', barrel: 0, smoke: false }], shake: 0.3, act: { x: { fall: { kind: 'blown', seed: 21 } } } }], [0.05, {}]] },
+      // 左手連射，一槍一個：第二槍從他背後看，第三槍從倒下的人背後看
+      { fade: { to: 0, color: '#fff3d8', time: 0.15 }, focus: null, act: { ronin: { face: -47 } }, wait: 0,
+        camera: [{ at: [512, 338.4], zoom: 0.14, yaw: 104, pitch: 6, lift: 1.15, fov: 46, roll: 3 }, { at: [511.8, 338.6], zoom: 0.13, yaw: 100, pitch: 6, lift: 1.1, fov: 46, roll: 1, time: 0.5, ease: 'out' }],
+        cues: [[0.1, { shot: [{ from: 'ronin', to: 'd', barrel: 1, smoke: false }], shake: 0.4, act: { d: { fall: { kind: 'back', seed: 4 } }, ronin: { face: -64 } } }], [0.2, {}]] },
       { wait: 0,
-        camera: [{ at: [508.2, 341.9], zoom: 0.18, yaw: -40, pitch: 5, lift: 1, fov: 46, roll: -4 }, { at: [508.2, 341.9], zoom: 0.2, yaw: -46, pitch: 5, lift: 0.8, fov: 46, roll: 2, time: 1.4, ease: 'out' }],
-        cues: [[0.01, { shot: [{ from: 'ronin', to: 'd', barrel: 1, smoke: false }], shake: 0.4, act: { d: { fall: { kind: 'back', seed: 4 } }, ronin: { face: -30 } } }],
-          [0.17, { shot: [{ from: 'ronin', to: 'e', barrel: 2 }], shake: 0.4, act: { e: { fall: { kind: 'tumble', seed: 14 } } } }], [0.75, {}]] },
+        camera: [{ at: [507.8, 341.6], zoom: 0.18, yaw: -40, pitch: 5, lift: 1, fov: 46, roll: -4 }, { at: [507.8, 341.6], zoom: 0.2, yaw: -46, pitch: 5, lift: 0.8, fov: 46, roll: 2, time: 1.4, ease: 'out' }],
+        cues: [[0.03, { shot: [{ from: 'ronin', to: 'c', barrel: 2 }], shake: 0.4, act: { c: { fall: { kind: 'blown', seed: 14 } } } }], [0.6, {}]] },
       // 正上方：前後夾擊，一圈掃開
       { speed: 1, act: { ronin: { clip: null, face: 45 }, g: { at: [518.4, 336.8], face: -90 }, h: { at: [514.2, 342.6], face: 180 } }, wait: 0,
         move: { g: { to: [515.8, 337.1], run: true, face: -90 }, h: { to: [513.5, 339.3], run: true, face: 180 } },

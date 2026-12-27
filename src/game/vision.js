@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CELL, CUTAWAY } from '../config.js';
 import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
 import { Cutaway, CUT_LAYER } from './cutaway.js';
+import { DepthFocus } from './depthFocus.js';
 import { placeMergedParts } from './chibiMerge.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
@@ -577,6 +578,9 @@ ${PLATFORM_SIGHT}
     }
   }
 
+  /** 演出的景深：{ distance 對焦距離（公尺）, blur 最大模糊半徑（畫面高度的比例）}，null = 關閉 */
+  setFocus(focus) { this.focus = focus; }
+
   /** 演出時取消視野外的暗色 */
   setLit(on) { this.quadMat.uniforms.darkness.value = on ? 0 : DARKNESS; }
 
@@ -842,6 +846,7 @@ ${PLATFORM_SIGHT}
       scene.background = bg; scene.overrideMaterial = mat;
       camera.layers.mask = mask;
     }
+    u.tColor.value = this.focus ? (this.depthFocus ??= new DepthFocus(r)).render(this.sceneRT, camera, this.focus) : this.sceneRT.texture;
     r.setRenderTarget(null);
     u.outlineOn.value = outline ? 1 : 0;
     u.screenTexel.value.set(1 / this.sceneRT.width, 1 / this.sceneRT.height);
@@ -857,6 +862,7 @@ ${PLATFORM_SIGHT}
     this.surfaceTexture.dispose();
     this.visRT.dispose();
     this.sceneRT.dispose();
+    this.depthFocus?.dispose();
     this.sceneRT.depthTexture.dispose();
     this.outlineRT.dispose();
     this.outlineRT.depthTexture.dispose();
