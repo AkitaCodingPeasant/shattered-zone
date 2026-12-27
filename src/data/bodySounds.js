@@ -14,10 +14,10 @@ const grit = (from, to, dur, vol, at = 0) => ({ grit: true, from, to, dur, vol, 
 const tone = (from, to, dur, vol, at = 0, wave = 'sine') => ({ tone: from, to, dur, vol, at, wave });
 
 export const RUN_STEP = [
-  noise(560, 300, 0.1, 1.4), noise(1500, 900, 0.06, 0.3), tone(95, 52, 0.1, 0.3, 0, 'triangle'),
-  noise(900, 600, 0.08, 0.3, 0.05), grit(1300, 800, 0.12, 0.35, 0.045),
+  noise(340, 180, 0.11, 1.7), noise(850, 520, 0.06, 0.22), tone(74, 42, 0.11, 0.34, 0, 'triangle'),
+  noise(520, 340, 0.08, 0.3, 0.05), grit(750, 460, 0.12, 0.25, 0.045),
 ];
-export const WALK_STEP = [noise(380, 220, 0.11, 0.9), tone(82, 48, 0.1, 0.28, 0, 'triangle'), noise(700, 480, 0.08, 0.16, 0.07)];
+export const WALK_STEP = [noise(240, 140, 0.12, 1.1), tone(66, 40, 0.11, 0.3, 0, 'triangle'), noise(430, 300, 0.08, 0.15, 0.07)];
 
 /** 布料摩擦：漸強後很快收掉 */
 const wrap = (hz, vol) => [
@@ -39,7 +39,7 @@ export const HEAL_CUES = {
 };
 
 // ---------- 搜索容器 ----------
-export const PLAYER_SEARCH_VOLUME = 0.38;
+export const PLAYER_SEARCH_VOLUME = 0.2;
 export const RUMMAGE_GAP = [0.26, 0.5]; // 每翻一下隔幾秒，間隔要不規則
 /** 容器種類 → 材質，沒列到的是木頭 */
 const MATERIALS = { sack: 'cloth', wardrobe: 'cloth', body: 'cloth', pile: 'cloth', toolbox: 'metal', medical: 'metal', ammo: 'metal', weapon: 'metal', safe: 'metal' };

@@ -22,7 +22,7 @@ export const ENEMY_AUDIO = {
   run: { range: 26, volume: 0.18, layers: RUN_STEP },
   reload: { range: 24, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
   handling: { range: 24, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
-  search: { range: 16, volume: 0.34 }, // 依容器材質不同，聲音在 bodySounds.js,
+  search: { range: 16, volume: 0.22 }, // 依容器材質不同，聲音在 bodySounds.js
   heal: { range: 16, volume: 0.25 }, // 依治療物品不同，聲音在 bodySounds.js
   armorBreak: { range: 32, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
 };
