@@ -303,14 +303,13 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
   return () => out.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
 }
 
-/** 對話的一聲「逼」或「波」（內容見 data/voices.js）：短促、音高微微上揚，切掉刺耳的高頻。at 是幾秒後開始 */
-export function playBlip({ dur, pitch, bend, wave }, volume = 0.12, at = 0) {
+/** 對話的一聲「逼」或「波」（內容見 data/voices.js）：短促、音高固定，切掉刺耳的高頻。at 是幾秒後開始 */
+export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
   if (!ctx) return;
   const t = ctx.currentTime + at, end = t + dur, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   const level = volume * (wave === 'triangle' ? 2.2 : 1); // 三角波聽起來小聲得多
   o.type = wave;
-  o.frequency.setValueAtTime(pitch, t);
-  o.frequency.exponentialRampToValueAtTime(pitch * bend, end);
+  o.frequency.value = pitch;
   f.type = 'lowpass';
   f.frequency.value = 2600;
   g.gain.setValueAtTime(0, t);

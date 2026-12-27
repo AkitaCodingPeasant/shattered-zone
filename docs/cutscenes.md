@@ -17,7 +17,7 @@
 | 新的觸發時機 | 事情發生的地方呼叫 `raid.cutscenes.emit(type, 資料, 可入鏡的本人)`，資料會和演出的 `on` 逐欄比對 |
 | 由程式直接播放 | `raid.cutscenes.play(id, live, done)`，正在播就排隊 |
 | 新的音效、演員動作 | `src/game/cutscene.js` 的 `SOUNDS`、`Actor.act()` |
-| 講話聲與腳步聲 | 自動配上，不用寫進步驟。嗓音在 `src/data/voices.js` 的 `VOICES`，新角色要加一筆，沒加的依名稱固定挑一種；古早 RPG 的逼波聲由 `src/core/audio.js` 的 `playBlip()` 合成，不要做成擬真人聲。腳步聲用 `src/data/bodySounds.js` 的 `WALK_STEP`、`RUN_STEP`，離鏡頭越遠越小聲 |
+| 講話聲與腳步聲 | 自動配上，不用寫進步驟。嗓音在 `src/data/voices.js` 的 `VOICES`，新角色要加一筆，沒加的依名稱固定挑一種；每人固定一個音的「逼逼逼」由 `src/core/audio.js` 的 `playBlip()` 合成，不要做成擬真人聲。腳步聲用 `src/data/bodySounds.js` 的 `WALK_STEP`、`RUN_STEP`，離鏡頭越遠越小聲 |
 | 馬車 | 道具 `wagon` 的輪子依走過的距離滾動，行進時車身會顛簸。箱子裡有聲音時在同一步加 `jolt`，讓車身跟著震 |
 | 演員倒下與爬起來 | 步驟 `act` 的 `fall` 與 `rise`。倒下共用 `src/game/fallMotion.js`，爬起來的影格在 `src/game/riseMotion.js` |
 | 城牆爆破、塵浪與碎石 | 道具 `citywall`、`gust`，步驟 `act` 用 `charge`（石縫撐開透光）與 `blast`（引爆）。石塊、火與煙的模擬在 `src/game/wallBlast.js`，尺寸、爆心與城樓倒塌時間在檔案開頭。沒炸之前是完整的一面牆，由 `src/game/fracture.js` 先切成拼得起來的不規則碎塊 |
