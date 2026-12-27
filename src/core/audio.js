@@ -152,46 +152,55 @@ export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
 
 /**
  * 金屬零件碰撞的波形，算好後留著重複使用。
- * 真的槍機聲幾乎沒有音高（只用幾個純音會像水滴或木魚）：是寬頻的撞擊噪音，很快就衰減，而且一聲由好幾下緊接的碰撞組成。
- * 做法是每下碰撞放一小段噪音，通過一排密集的共鳴；low 是共鳴的下緣，往上約兩個八度大小相近，再高就漸弱。
+ * 真的槍機聲沒有明顯音高（只用幾個純音會像水滴或木魚），一聲由好幾下緊接的碰撞組成，每一下都是「瞬間敲擊」。
+ * 做法是敲一下就讓上百個密集的共鳴瞬間起振，起頭尖銳才會清脆。相位要錯開，全部對齊會變成只有一聲「啪」。
+ * 不要改用一段噪音去推共鳴，起頭會糊掉，聽起來沙啞。
+ * low 是共鳴的下緣，往上約兩個八度大小相近，再高就漸弱；decay 是每一下幾毫秒衰減 20dB。
  */
 const metalCache = new Map();
 function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
   const key = `${low}|${decay}|${ring}|${hits}`;
   let buffer = metalCache.get(key);
   if (buffer) return buffer;
+  let seed = 7; // 亂數固定，每次開遊戲音色才會一樣
+  for (const c of key) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const rate = ctx.sampleRate, last = Math.max(...hits.map(([ms]) => ms));
-  const len = Math.ceil(rate * ((last + decay * 3.5) / 1000 + (ring ? 0.16 : 0.01)));
+  const len = Math.ceil(rate * (last / 1000 + 0.16));
   buffer = ctx.createBuffer(1, len, rate);
-  const d = buffer.getChannelData(0), input = new Float32Array(len);
-  for (const [ms, dB] of hits) {
-    const start = Math.floor(ms * rate / 1000), rise = rate * 0.0012, fall = Math.LN10 / (decay * rate / 1000);
-    const force = 10 ** (dB / 20);
-    for (let i = start, n = 0; i < len && n < rate * decay * 0.0035; i++, n++) {
-      input[i] += (Math.random() * 2 - 1) * force * Math.min(1, n / rise) * Math.exp(-n * fall);
-    }
-  }
-  // 兩極共鳴：w 頻率、width 頻寬（Hz）
-  const resonate = (f, width, gain) => {
-    const r = Math.exp(-Math.PI * width / rate), c1 = 2 * r * Math.cos(2 * Math.PI * f / rate), c2 = r * r;
-    let y1 = 0, y2 = 0, x1 = 0, x2 = 0;
-    for (let i = 0; i < len; i++) {
-      const y = input[i] - x2 + c1 * y1 - c2 * y2;
-      x2 = x1; x1 = input[i]; y2 = y1; y1 = y;
-      d[i] += y * gain;
+  const d = buffer.getChannelData(0);
+
+  // 每一下的力道不同，敲到的位置也略有不同：分成兩組共鳴輪流敲，連續碰撞才不會像同一聲重播
+  const sets = hits.length > 1 ? 2 : 1, one = Array.from({ length: sets }, () => new Float32Array(len));
+  const mode = (out, f, ms, gain) => {
+    const r = 10 ** (-1000 / (ms * rate)), w = 2 * Math.PI * f / rate, c1 = 2 * r * Math.cos(w), c2 = r * r;
+    const phase = random() * 2 * Math.PI, start = Math.floor(random() ** 2 * 0.0012 * rate);
+    let y1 = gain * Math.sin(phase), y2 = gain * Math.sin(phase - w) / r; // 衰減的正弦波，用遞迴算比較快
+    for (let i = start, end = Math.min(len, start + Math.ceil(ms * rate * 0.0035)); i < end; i++) {
+      out[i] += y1;
+      const y = c1 * y1 - c2 * y2;
+      y2 = y1;
+      y1 = y;
     }
   };
-  const top = low * 4.5;
-  for (let f = low * 0.6; f < Math.min(17000, rate * 0.45); f *= 1.07 + Math.random() * 0.06) {
-    const level = f < low ? (f / low) ** 5 : f > top ? (top / f) ** 2.2 : 1;
-    const width = f * 0.07;
-    resonate(f, width, level * (0.6 + Math.random() * 0.8) * (Math.random() < 0.5 ? -1 : 1) * width / rate);
+  const top = low * 4.5, limit = Math.min(18000, rate * 0.45);
+  for (const out of one) {
+    for (let f = low * 0.6; f < limit; f *= 1.012 + random() * 0.03) {
+      const level = f < low ? (f / low) ** 5 : f > top ? (top / f) ** 1.1 : 1;
+      // 越高的共鳴停得越快；少數幾個停得慢，留下一點金屬餘音
+      const slow = random() < 0.06 && f > 3000;
+      mode(out, f, slow ? decay * 4 : decay * (0.6 + random() * 0.6) / (1 + f / 16000), level * (slow ? 0.25 : 0.5 + random() * 0.8));
+    }
   }
   // 小件金屬（彈殼）落下時才有的鈴聲
-  if (ring) for (const mul of [1, 1.47, 2.09]) resonate(ring * mul, 14, 0.006);
+  if (ring) for (const mul of [1, 1.47, 2.09]) mode(one[0], ring * mul, 45, 1.6);
+  hits.forEach(([ms, dB], k) => {
+    const start = Math.floor(ms * rate / 1000), force = 10 ** (dB / 20), from = one[k % sets];
+    for (let i = start, n = 0; i < len; i++, n++) d[i] += from[n] * force;
+  });
   let peak = 0;
   for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
-  for (let i = 0; i < len; i++) d[i] *= Math.min(1, (len - i) / (rate * 0.005)) / peak;
+  for (let i = 0; i < len; i++) d[i] *= Math.min(1, (len - i) / (rate * 0.01)) / peak;
   metalCache.set(key, buffer);
   return buffer;
 }

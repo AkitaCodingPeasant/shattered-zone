@@ -31,7 +31,7 @@ const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 1.2)
 export const SOUNDS = {
   // 槍機：後拉、前推各一聲，前推較亮較重
   boltBack: clang(1000, 0.95, 0, PULL),
-  boltForward: clang(1300, 1, 0, SLAM, 13),
+  boltForward: clang(1300, 1, 0, SLAM, 9),
   clipPress: [...ticks(4, 0.03, (at) => click(1500, 0.35, at)), ...clang(950, 0.75, 0.125)],
   round: [...click(1500, 0.45), ...clang(1100, 0.65, 0.055)],
   // 前裝槍的通條與擊錘
