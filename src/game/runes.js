@@ -230,6 +230,7 @@ export class RuneBracelet {
       case 'volley':
         this.volley = { def, t: 0, fired: 0 };
         this.raid.soundVolleyHorn(this.owner, def);
+        this.raid.phantoms.call(this.owner, this.volley);
         break;
       case 'target':
         this.raid.brand(this.owner, this.target, def);

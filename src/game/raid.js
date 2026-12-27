@@ -51,6 +51,7 @@ import { freezeMatrices } from './matrices.js';
 import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
+import { PhantomGunners } from './phantomGunners.js';
 import { QuestTracker } from './quests.js';
 import { OPERATION } from '../data/operations.js';
 import { OperationTracker } from './operations.js';
@@ -394,6 +395,7 @@ export class Raid {
     this.revealT = 0;    // 探知剩餘秒數
     this.revealR = 0;
     this.scout = new ScoutField(this); // 探測箭的探測區（焚風的弩）
+    this.phantoms = new PhantomGunners(this); // 守將號角的幻影火槍手
     this.squadDropMisses = {};         // 小兵專屬掉落的保底計數（SQUAD_DROPS）
     this.makeSpellMeshes();
 
@@ -1757,17 +1759,23 @@ export class Raid {
     this.makeNoise(owner.pos, def.noise);
   }
 
-  /** 守將號角的第 i 發幻影槍彈：從 owner 身後射出，在準星處交會。身後是牆就貼著牆前射 */
-  fireVolleyShot(owner, def, i) {
-    const p = owner.pos, isPlayer = owner === this.player, aim = this.aimHeightFor(owner);
+  /** 守將號角第 i 名幻影槍手的站位與彈道：排在 owner 身後，朝準星交會。身後是牆就貼著牆前 */
+  volleySpot(owner, def, i) {
+    const p = owner.pos, aim = this.aimHeightFor(owner);
     const yaw = Math.atan2(aim.x - p.x, aim.z - p.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
     const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
     const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
     const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
     const origin = new THREE.Vector3(p.x + ox * d, p.y + 1.35, p.z + oz * d);
     const reach = Math.max(2, Math.hypot(aim.x - p.x, aim.z - p.z)), tx = p.x + sin * reach, tz = p.z + cos * reach;
-    const a = Math.atan2(tx - origin.x, tz - origin.z), info = { hit: false, crit: false, armor: false, cover: false };
-    this.traceBullet({ shooter: owner, origin, from: p, isPlayer, dx: Math.sin(a), dz: Math.cos(a), slope: this.slopeTo(origin, tx, aim.y, tz), range: def.range,
+    return { origin, yaw: Math.atan2(tx - origin.x, tz - origin.z), slope: this.slopeTo(origin, tx, aim.y, tz) };
+  }
+
+  /** 第 i 名幻影槍手開火 */
+  fireVolleyShot(owner, def, i) {
+    const p = owner.pos, isPlayer = owner === this.player, { origin, yaw: a, slope } = this.volleySpot(owner, def, i);
+    const info = { hit: false, crit: false, armor: false, cover: false };
+    this.traceBullet({ shooter: owner, origin, from: p, isPlayer, dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
       damage: def.damage, pen: def.pen, critTarget: null, checked: new Set(), targets: this.targetsFor(owner, null), parried: false, color: PHANTOM_COLOR, weaponId: 'rune_volley' }, info);
     if (info.hit) this.hitSound(info.armor);
     this.effects.muzzle(origin, isPlayer);
@@ -1852,6 +1860,7 @@ export class Raid {
   updateSpells(dt) {
     this.revealT = Math.max(0, this.revealT - dt);
     this.scout.update(dt);
+    this.phantoms.update(dt);
     for (const e of this.enemies) {
       if (!(e.brandT > 0)) continue;
       e.brandT -= dt;
