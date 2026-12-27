@@ -540,6 +540,7 @@ function addForest(scene, map) {
   });
   trunks.forEach(([x, g, z], n) => trunk.setMatrixAt(n, m.makeTranslation(x * CELL, g + 0.9, z * CELL)));
   crown.name = 'forest';
+  trunk.name = 'forestTrunks';
   crown.castShadow = crown.receiveShadow = trunk.castShadow = true;
   scene.add(crown, trunk);
 }

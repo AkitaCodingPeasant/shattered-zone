@@ -474,7 +474,10 @@ export class Vision {
           float e = texture2D(tEnemyDepth, uv).x;
           if (e >= 1.0) return 0.0;
           if (texture2D(tEnemyMark, uv).r > 0.5) return 1.0;
-          return linearZ(e) > linearZ(texture2D(tDepth, uv).x) + 0.25 ? 1.0 : 0.0;
+          // 變半透明的牆與樹冠不在場景深度裡，要另外比
+          float front = texture2D(tDepth, uv).x;
+          if (ghostOn > 0.5) front = min(front, texture2D(tGhostDepth, uv).x);
+          return linearZ(e) > linearZ(front) + 0.25 ? 1.0 : 0.0;
         }
         vec3 worldAt(vec2 uv, float depth) {
           vec4 v = projInv * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);

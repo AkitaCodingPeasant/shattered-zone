@@ -31,7 +31,7 @@ export const CAMERA = {
   maxLookAhead: 6,
 };
 
-/** 擋住玩家的牆與山變半透明（game/cutaway.js） */
+/** 擋住玩家的牆、山與密林變半透明（game/cutaway.js） */
 export const CUTAWAY = {
   inner: 1.2,     // 玩家周圍多少公尺內最透明
   outer: 5.5,     // 到多少公尺外恢復原樣，中間漸漸變實（羽化）

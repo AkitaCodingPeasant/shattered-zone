@@ -2,16 +2,26 @@ import * as THREE from 'three';
 import { CUTAWAY } from '../config.js';
 
 /**
- * 擋住玩家的牆與山變半透明（純畫面，不影響視線、子彈與敵人顯示）。
+ * 擋住玩家的牆、山與密林變半透明（純畫面，不影響視線、子彈與敵人顯示）。
  *
- * 作法：玩家身體被擋住時，附近的牆與山換成「挖洞」材質，主場景不畫洞裡的部分，
+ * 作法：玩家身體被擋住時，附近的牆、山與密林換成「挖洞」材質，主場景不畫洞裡的部分，
  * 所以後面的地板照常寫入顏色與深度，視野陰影也照地板計算。
  * 被挖掉的部分另外畫進一張圖（vision.js 的 ghostRT），合成時依挖開的程度（寫在 alpha）半透明疊回去，邊緣漸漸變回實心。
  */
 export const CUT_LAYER = 3;
 
-/** 會變半透明的網格（名稱見 mapArt.js）→ 比腳下高多少公尺以上才挖。地面要高一點，旁邊一層高的台階才不會被挖 */
-const TARGETS = { walls: 0.1, wallCaps: 0.1, cliffs: 0.1, rockCliffs: 0.1, mountains: 0.1, mountainTops: 0.1, ground: 1 };
+/**
+ * 會變半透明的網格（名稱見 mapArt.js）
+ * low：比腳下高多少公尺以上才挖。地面要高一點，旁邊一層高的台階才不會被挖
+ * near：從玩家往鏡頭多少公尺開始挖。樹冠會伸到玩家頭上，所以從身後一點就開始
+ */
+const SOLID = { low: 0.1, near: 0.1 }, FOREST = { low: 0.1, near: -0.8 };
+const TARGETS = {
+  walls: SOLID, wallCaps: SOLID, cliffs: SOLID, rockCliffs: SOLID, mountains: SOLID, mountainTops: SOLID,
+  ground: { low: 1, near: 0.1 }, forest: FOREST, forestTrunks: FOREST,
+};
+const CROWN_RADIUS = 0.83; // 樹冠是多面體，判定遮擋用的球取內切與外接之間（乘上樹冠大小）
+const CROWN_BUCKET = 6;    // 樹冠依位置分區，每區幾公尺；只檢查玩家周圍兩區
 const REACH = 16;      // 玩家周圍幾公尺內的網格要換材質（最高的山擋得到的距離）
 const REFRESH = 1;     // 玩家移動超過這麼多公尺才重新挑選網格
 const PROBES = [[0, 0.3], [-0.4, 0.3], [0.4, 0.3], [0, 1.1]]; // 身體取樣點 [左右, 離地高度]，任一點被擋住就啟動
@@ -20,14 +30,14 @@ const PROBES = [[0, 0.3], [-0.4, 0.3], [0.4, 0.3], [0, 1.1]]; // 身體取樣點
 const CUT_FADE = /* glsl */ `
 uniform vec3 cutEye, cutFoot;
 uniform vec2 cutSide;
-uniform float cutStrength;
+uniform float cutStrength, cutNear;
 vec3 cutGround(vec3 p) {
   vec3 ray = p - cutEye;
   return p + ray * ((cutFoot.y + 0.06 - p.y) / min(ray.y, -0.001));
 }
 float cutFade(vec3 p) {
   float r = distance(cutGround(p).xz, cutFoot.xz);
-  return cutStrength * smoothstep(0.1, 0.5, dot(p.xz - cutFoot.xz, cutSide))
+  return cutStrength * smoothstep(cutNear, cutNear + 0.4, dot(p.xz - cutFoot.xz, cutSide))
     * (1.0 - smoothstep(${CUTAWAY.inner.toFixed(2)}, ${CUTAWAY.outer.toFixed(2)}, r));
 }
 `;
@@ -78,11 +88,13 @@ export class Cutaway {
     this.shared = { ...this.uniforms, cutPass: this.pass, tSurface: surfaceUniforms.tSurface, mapSize: surfaceUniforms.mapSize };
     this.picked = new THREE.Vector2(Infinity, Infinity);
     this.parts = [];
+    this.crowns = new Map(); // 樹冠分區 → [x, y, z, 水平半徑, 垂直半徑]
     const materials = new Map();
     const sphere = new THREE.Sphere();
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!o.isMesh || !(o.name in TARGETS)) return;
+      if (o.name === 'forest') this.addCrowns(o);
       if (!materials.has(o.material)) materials.set(o.material, this.cutMaterial(o.material, TARGETS[o.name]));
       if (o.isInstancedMesh) { o.computeBoundingSphere(); sphere.copy(o.boundingSphere); }
       else { o.geometry.computeBoundingSphere(); sphere.copy(o.geometry.boundingSphere); }
@@ -94,12 +106,12 @@ export class Cutaway {
 
   get active() { return this.strength > 0; }
 
-  cutMaterial(source, low) {
+  cutMaterial(source, { low, near }) {
     const material = source.clone();
     const own = Object.hasOwn(source, 'onBeforeCompile') ? source : null; // 地面自己也改過著色器，先套用它的再加挖洞
     material.onBeforeCompile = (shader) => {
       own?.onBeforeCompile(shader);
-      Object.assign(shader.uniforms, this.shared, { cutLow: { value: low } });
+      Object.assign(shader.uniforms, this.shared, { cutLow: { value: low }, cutNear: { value: near } });
       shader.vertexShader = 'varying vec3 vCutW;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   vec4 cutW = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -115,14 +127,42 @@ export class Cutaway {
     return material;
   }
 
-  /** 從身體往鏡頭看，有沒有牆或山擋著 */
+  addCrowns(mesh) {
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    for (let n = 0; n < mesh.count; n++) {
+      mesh.getMatrixAt(n, m);
+      m.decompose(p, q, s);
+      const key = `${Math.floor(p.x / CROWN_BUCKET)},${Math.floor(p.z / CROWN_BUCKET)}`;
+      if (!this.crowns.has(key)) this.crowns.set(key, []);
+      this.crowns.get(key).push([p.x, p.y, p.z, s.x * CROWN_RADIUS, s.y * CROWN_RADIUS]);
+    }
+  }
+
+  /** 玩家附近的樹冠，換區才重新收集 */
+  crownsNear(pos) {
+    const bx = Math.floor(pos.x / CROWN_BUCKET), bz = Math.floor(pos.z / CROWN_BUCKET), key = `${bx},${bz}`;
+    if (this.nearKey === key) return this.near;
+    this.nearKey = key;
+    this.near = [];
+    for (let z = bz - 2; z <= bz + 2; z++) for (let x = bx - 2; x <= bx + 2; x++) this.near.push(...this.crowns.get(`${x},${z}`) ?? []);
+    return this.near;
+  }
+
+  /** 從身體往鏡頭看，有沒有牆、山或樹冠擋著 */
   hides(pos, camera) {
+    const crowns = this.crownsNear(pos);
     const c = camera.position, toward = this.uniforms.cutSide.value;
     return PROBES.some(([side, up]) => {
       const x = pos.x + side * toward.y, y = pos.y + up, z = pos.z - side * toward.x;
       const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
       if (d < 1e-3) return false; // 鏡頭在正上方
-      return this.world.terrainDist(x, y, z, dx / d, (c.y - y) / d, dz / d, d) < d - 1e-6;
+      if (this.world.terrainDist(x, y, z, dx / d, (c.y - y) / d, dz / d, d) < d - 1e-6) return true;
+      return crowns.some(([cx, cy, cz, r, ry]) => {
+        // 垂直方向換算成球，再看線段離球心多近
+        const k = r / ry, ax = cx - x, ay = (cy - y) * k, az = cz - z, vy = (c.y - y) * k;
+        const t = Math.min(1, Math.max(0, (ax * dx + ay * vy + az * dz) / (dx * dx + vy * vy + dz * dz)));
+        return (ax - dx * t) ** 2 + (ay - vy * t) ** 2 + (az - dz * t) ** 2 < r * r;
+      });
     });
   }
 

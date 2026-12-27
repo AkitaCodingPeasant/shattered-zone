@@ -45,16 +45,16 @@
 
 調整可視範圍時注意：`VIS_SPAN` 要大於「最遠的瞄準視野 × 2」（目前杭特的獵槍 90m），`HORIZON_MARCH` 要大於最遠視野的格數。
 
-## 擋住玩家的牆與山變半透明（`game/cutaway.js`）
+## 擋住玩家的牆、山與密林變半透明（`game/cutaway.js`）
 
-玩家身體被靠鏡頭那一側的牆、崖壁或山擋住時，`Cutaway` 在腳下平面開一個柔邊圓洞，洞裡的牆與山淡成半透明。這是純畫面效果，CPU 視線、子彈與敵人顯示都不變，所以不會提早看到牆後的敵人。
+玩家身體被靠鏡頭那一側的牆、崖壁、山或密林擋住時，`Cutaway` 在腳下平面開一個柔邊圓洞，洞裡的部分淡成半透明。這是純畫面效果，CPU 視線、子彈與敵人顯示都不變，所以不會提早看到牆後的敵人。
 
-1. `raid.updateCommon` 每幀呼叫 `cutaway.update()`。`hides()` 從身體幾個點往鏡頭檢查地形與牆，任一點被擋就淡入，否則淡出。
+1. `raid.updateCommon` 每幀呼叫 `cutaway.update()`。`hides()` 從身體幾個點往鏡頭檢查地形、牆與樹冠，任一點被擋就淡入，否則淡出。樹冠會伸出密林格，地形判定查不到，所以另外用 `forest` 網格的位置當橢球檢查（`addCrowns`）。
 2. 啟動時，附近的網格換成挖洞材質。`cutOpens` 沿鏡頭方向找表面後方的空間：後面是山體內部或牆腳的部分保留原樣，不會露出空洞。
 3. 主場景跳過洞裡的部分，深度會落在後面的地板上，視野陰影因此照地板計算。
 4. 被挖掉的部分用 `CUT_LAYER` 另外畫進 `ghostRT`，alpha 記錄挖開的程度（離玩家越遠、後面空間越小就越低）。合成時從實心漸變到 `CUTAWAY.opacity`，形成羽化邊緣，並用同一套規則算陰影。
 
-範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），密林、道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
+範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
 
 ## 鏡頭方向（`game/cameraRig.js`）
 
@@ -75,7 +75,7 @@
 | `track`／`untrack` | 換裝時加入或移除網格。角色已合併時，先呼叫 `unmergeChibi()` |
 | `cover`／`uncover` | 合併後的骨架網格（`chibiMerge.js`）代替零件來畫。`modelBounds` 仍照原本的零件量範圍，視野判定不受合併影響 |
 
-描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），顏色的紅色通道記錄是不是被標記。合成時，被標記的像素一律算進輪廓，其他像素比較敵人深度和場景深度。輪廓畫在半透明的牆之後。
+描邊在 `Vision.render(scene, camera, outline)`：只畫 `OUTLINE_LAYER` 到 `outlineRT`（期間 `clipUniforms.outlinePass = 1`），顏色的紅色通道記錄是不是被標記。合成時，被標記的像素一律算進輪廓，其他像素比較敵人深度，以及場景和半透明那層（`ghostRT`）中較近的深度。只比場景深度的話，透視範圍裡的敵人會失去紅光。輪廓畫在半透明的牆之後。
 
 ## 效能上要維持的規則
 
