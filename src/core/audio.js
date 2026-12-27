@@ -192,8 +192,8 @@ function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
       mode(out, f, slow ? decay * 4 : decay * (0.6 + random() * 0.6) / (1 + f / 16000), level * (slow ? 0.25 : 0.5 + random() * 0.8));
     }
   }
-  // 小件金屬（彈殼）落下時才有的鈴聲
-  if (ring) for (const mul of [1, 1.47, 2.09]) mode(one[0], ring * mul, 45, 1.6);
+  // 銅殼落地的叮噹：幾個不成比例的短餘音，太大聲或太久會像電子鈴
+  if (ring) for (const [mul, ms, gain] of [[1, 34, 0.9], [1.013, 28, 0.7], [1.38, 30, 0.9], [1.83, 24, 0.8], [2.31, 20, 0.7], [2.94, 15, 0.5]]) mode(one[0], ring * mul, ms, gain);
   hits.forEach(([ms, dB], k) => {
     const start = Math.floor(ms * rate / 1000), force = 10 ** (dB / 20), from = one[k];
     for (let i = start, n = 0; i < len; i++, n++) d[i] += from[n] * force;

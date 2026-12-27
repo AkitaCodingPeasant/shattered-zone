@@ -22,8 +22,8 @@ const SLAM = [[0, -12], [24, 0], [33, -10]];                              // 推
 const clang = (low, vol, at = 0, hits = DOUBLE, decay = 20) => [{ metal: low, hits, decay, vol, at }];
 /** 小零件的「喀」 */
 const click = (low, vol, at = 0) => clang(low, vol, at, ONE, 9);
-/** 彈殼落地：小而亮，帶一點鈴聲 */
-const tinkle = (hz, vol, at) => [{ metal: 2600, hits: ONE, decay: 7, ring: hz, vol, at }];
+/** 彈殼落地：[第幾秒, 音量, 音高倍率]，間隔要不規則，等距會像機器在敲 */
+const drop = (list, make) => list.flatMap(([at, vol, pitch]) => make(at, vol, pitch));
 /** 金屬滑動的短促「唰」 */
 const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 1.2);
 
@@ -42,7 +42,10 @@ export const SOUNDS = {
   // 折開式
   breakOpen: [...click(1300, 0.5), ...clang(850, 0.7, 0.045)],
   breakShut: clang(950, 1, 0, [[0, -7], [11, 0], [22, -14]], 18),
-  shells: ticks(4, 0.065, (at, i) => tinkle([5200, 6100, 4700, 5600][i], 0.4 - i * 0.06, 0.12 + at)),
+  // 雙管的紙殼：悶而短；轉輪的銅殼：細碎的叮噹，六發散著落下
+  hulls: drop([[0, 0.3, 1], [0.045, 0.24, 1.15], [0.13, 0.12, 1.05]], (at, vol, pitch) => clang(1500 * pitch, vol, at, ONE, 8)),
+  casings: drop([[0, 0.26, 1], [0.034, 0.2, 1.17], [0.052, 0.24, 0.91], [0.105, 0.17, 1.08], [0.128, 0.13, 1.25], [0.21, 0.09, 0.97], [0.26, 0.06, 1.13]],
+    (at, vol, pitch) => [{ metal: 2700, hits: ONE, decay: 8, ring: 4300 * pitch, vol, at }]),
   shellsIn: [...clang(1200, 0.55, 0, ONE, 14), ...clang(1000, 0.65, 0.065, ONE, 14)],
   // 轉輪
   drumOpen: [...click(1400, 0.5), ...clang(1000, 0.65, 0.04)],
@@ -62,13 +65,13 @@ export const SOUNDS = {
 const LEVER_TWICE = [[0.72, 'leverPush'], [0.78, 'leverPull'], [0.83, 'leverPush'], [0.89, 'leverPull']];
 export const RELOAD_CUES = {
   muzzle: [[0.12, 'latch'], [0.51, 'rod'], [0.59, 'ram'], [0.71, 'ram'], [0.83, 'rod'], [0.94, 'cock']],
-  break: [[0.13, 'breakOpen'], [0.18, 'shells'], [0.55, 'shellsIn'], [0.76, 'breakShut']],
+  break: [[0.13, 'breakOpen'], [0.44, 'hulls'], [0.55, 'shellsIn'], [0.76, 'breakShut']],
   clip: [[0.22, 'boltBack'], [0.54, 'clipPress'], [0.77, 'boltForward']],
   crank: [[0.2, 'ratchet'], [0.42, 'stringLock'], [0.79, 'quarrel']],
   pull: [[0.17, 'ratchet'], [0.34, 'stringLock'], [0.77, 'quarrel']],
   magazine: [[0.15, 'magOut'], [0.56, 'magIn'], ...LEVER_TWICE],
   topLoad: [[0.56, 'magIn'], ...LEVER_TWICE],
-  cylinder: [[0.12, 'drumOpen'], [0.24, 'shells'], [0.57, 'shellsIn'], [0.63, 'drumSpin'], [0.78, 'drumShut']],
+  cylinder: [[0.12, 'drumOpen'], [0.34, 'casings'], [0.57, 'shellsIn'], [0.63, 'drumSpin'], [0.78, 'drumShut']],
   feed: [[0.7, 'round']],
   default: [[0.1, 'boltBack'], [0.9, 'boltForward']],
 };
