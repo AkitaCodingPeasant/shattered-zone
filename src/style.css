@@ -598,7 +598,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-head .mp-flip { margin-left: auto; padding: 2px 10px; font-size: 13px; }
 .mp-head .mp-flip + .mp-x { margin-left: 0; }
 /* 打開的容器：只有格子，12 列要塞得進畫面 */
-.fwin.box-win { width: max-content; --cs: min(46px, calc((100vh - 90px) / 12 - 2px)); }
+.fwin.box-win { width: max-content; } /* 一格的大小和外面的倉庫、背包相同 */
 .fwin.box-win .igrid { margin: 10px 0 0; }
 .mp-stats { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }
