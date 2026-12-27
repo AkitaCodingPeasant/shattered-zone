@@ -52,7 +52,7 @@ export const RAVEN = {
 
 export const RAVEN_ARMS = {
   crossbow: { dmgMul: 1, aimTime: 0.5, ammo: 'bolt_ap' },
-  repeater: { dmgMul: 0.9, aimTime: 0.4 },
+  repeater: { dmgMul: 0.9, aimTime: 0.4, ammo: 'bolt_ap' },
   longsword: { dmgMul: 0.9 },
   greatsword: { dmgMul: 0.8 },
 };
