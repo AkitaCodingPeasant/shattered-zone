@@ -17,7 +17,7 @@ const ticks = (n, gap, make) => Array.from({ length: n }, (_, i) => make(i * gap
 const ONE = [[0, 0]];
 const DOUBLE = [[0, -5], [13, 0]];                                         // 先碰到再撞實
 const PULL = [[0, -22], [9, -15], [18, 0]];                               // 滑到底撞上
-const SLAM = [[0, -9], [28, -3], [36, -4], [46, 0], [56, -3], [68, -1]]; // 推到底，閉鎖零件連續碰撞
+const SLAM = [[0, -12], [24, 0], [33, -10]];                              // 推到底撞實，閉鎖零件輕碰一下。重的碰撞不要連續超過兩下，會變成卡卡的顫動聲
 /** 金屬撞擊：low 是音色下緣（Hz），越低越厚重 */
 const clang = (low, vol, at = 0, hits = DOUBLE, decay = 20) => [{ metal: low, hits, decay, vol, at }];
 /** 小零件的「喀」 */
@@ -31,7 +31,7 @@ const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 1.2)
 export const SOUNDS = {
   // 槍機：後拉、前推各一聲，前推較亮較重
   boltBack: clang(1000, 0.95, 0, PULL),
-  boltForward: clang(1300, 1, 0, SLAM, 9),
+  boltForward: clang(1300, 1, 0, SLAM, 14),
   clipPress: [...ticks(4, 0.03, (at) => click(1500, 0.35, at)), ...clang(950, 0.75, 0.125)],
   round: [...click(1500, 0.45), ...clang(1100, 0.65, 0.055)],
   // 前裝槍的通條與擊錘
@@ -41,7 +41,7 @@ export const SOUNDS = {
   cock: [...click(1300, 0.5), ...clang(1100, 0.8, 0.07, DOUBLE, 13)],
   // 折開式
   breakOpen: [...click(1300, 0.5), ...clang(850, 0.7, 0.045)],
-  breakShut: clang(950, 1, 0, [[0, -7], [11, 0], [24, -6]], 18),
+  breakShut: clang(950, 1, 0, [[0, -7], [11, 0], [22, -14]], 18),
   shells: ticks(4, 0.065, (at, i) => tinkle([5200, 6100, 4700, 5600][i], 0.4 - i * 0.06, 0.12 + at)),
   shellsIn: [...clang(1200, 0.55, 0, ONE, 14), ...clang(1000, 0.65, 0.065, ONE, 14)],
   // 轉輪
@@ -53,7 +53,7 @@ export const SOUNDS = {
   stringLock: clang(950, 0.85, 0, DOUBLE, 16),
   quarrel: click(1100, 0.55),
   magOut: [...click(1300, 0.55), slide(2400, 4200, 0.07, 0.5, 0.02)],
-  magIn: clang(850, 0.95, 0, [[0, -8], [10, 0], [30, -7]], 18),
+  magIn: clang(850, 0.95, 0, [[0, -8], [10, 0], [21, -14]], 18),
   leverPush: clang(1200, 0.6, 0, ONE, 14),
   leverPull: clang(950, 0.85, 0, DOUBLE, 16),
   winchTick: click(1300, 0.45),

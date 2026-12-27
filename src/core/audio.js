@@ -170,8 +170,8 @@ function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
   buffer = ctx.createBuffer(1, len, rate);
   const d = buffer.getChannelData(0);
 
-  // 每一下的力道不同，敲到的位置也略有不同：分成兩組共鳴輪流敲，連續碰撞才不會像同一聲重播
-  const sets = hits.length > 1 ? 2 : 1, one = Array.from({ length: sets }, () => new Float32Array(len));
+  // 每一下的力道不同，敲到的位置也略有不同：每一下各用一組共鳴，連續碰撞才不會像同一聲重播
+  const one = hits.map(() => new Float32Array(len));
   const mode = (out, f, ms, gain) => {
     const r = 10 ** (-1000 / (ms * rate)), w = 2 * Math.PI * f / rate, c1 = 2 * r * Math.cos(w), c2 = r * r;
     const phase = random() * 2 * Math.PI, start = Math.floor(random() ** 2 * 0.0012 * rate);
@@ -195,7 +195,7 @@ function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
   // 小件金屬（彈殼）落下時才有的鈴聲
   if (ring) for (const mul of [1, 1.47, 2.09]) mode(one[0], ring * mul, 45, 1.6);
   hits.forEach(([ms, dB], k) => {
-    const start = Math.floor(ms * rate / 1000), force = 10 ** (dB / 20), from = one[k % sets];
+    const start = Math.floor(ms * rate / 1000), force = 10 ** (dB / 20), from = one[k];
     for (let i = start, n = 0; i < len; i++, n++) d[i] += from[n] * force;
   });
   let peak = 0;
