@@ -3,7 +3,7 @@ import { brass, brightSilver, cord, cylinder, darkSilver, dome, fuse, material, 
 
 /**
  * 渡口騎士（名字暫定馬洛）：瘦高的長矛騎士，造型取自守在水邊的蒼鷺。
- * 尖喙面甲、往後掠的盔羽、青綠戰袍；腰間掛著繫船繩與渡口的銅鈴。
+ * 柵門面甲、往後掠的盔羽、青綠戰袍；腰間掛著繫船繩與渡口的銅鈴。
  * 全身只有矛上的旗是紅色，俯視時一眼看得出矛尖指向哪裡。
  */
 const TAU = Math.PI * 2;
@@ -31,33 +31,28 @@ function helmet() {
   g.add(lathe([[0.3, -0.27], [0.335, -0.2], [0.343, -0.02], [0.334, 0.12], [0.285, 0.245], [0.185, 0.345], [0.075, 0.405], [0, 0.42]], steel),
     lathe([[0.306, -0.285], [0.35, -0.262], [0.346, -0.225]], steelDark));
   // 盔脊：從額頭往後
-  const ridge = plate([[-0.33, 0.12], [-0.28, 0.275], [-0.17, 0.385], [0, 0.445], [0.14, 0.4], [0.26, 0.29], [0.315, 0.2], [0, 0.35]], 0.03, 0.008, brass, 0, 0, 0);
+  const ridge = plate([[-0.33, 0.12], [-0.28, 0.275], [-0.17, 0.385], [0, 0.445], [0.14, 0.41], [0.245, 0.325], [0.315, 0.235], [0.355, 0.14], [0, 0.35]], 0.03, 0.008, brass, 0, 0, 0);
   ridge.rotation.y = -Math.PI / 2;
   g.add(ridge);
 
-  // 尖喙面甲：往前收成一點，微微朝下
-  const visor = new THREE.Group();
-  visor.position.set(0, -0.055, 0);
-  visor.rotation.x = 0.17;
-  const beak = mesh(new THREE.LatheGeometry([[0.325, 0.1], [0.305, 0.22], [0.235, 0.335], [0.145, 0.45], [0.07, 0.565], [0.02, 0.645], [0, 0.655]].map(([r, z]) => new THREE.Vector2(r, z)), 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8).scale(1, 0.7, 1), steel, 0, 0, 0);
-  beak.geometry = beak.geometry.toNonIndexed();
-  beak.geometry.computeVertexNormals();
-  beak.geometry.userData.shared = true;
-  visor.add(beak, cord([[0, 0.222, 0.24], [0, 0.17, 0.35], [0, 0.108, 0.47], [0, 0.03, 0.63]], 0.014, brass));
-  for (const s of SIDES) {
-    // 喙側的透氣孔
-    for (const [x, h, z] of [[0.2, -0.015, 0.365], [0.158, -0.015, 0.425], [0.118, -0.015, 0.487], [0.19, -0.065, 0.36], [0.148, -0.06, 0.42]]) visor.add(stud(0.016, slit, s * x, h, z));
+  // 柵門面甲：漆黑的開口外罩著往外鼓的直柵欄，像渡口的鐵閘門
+  const at = (a, r, h) => [Math.sin(a) * r, h, Math.cos(a) * r];
+  const arc = (half, r, h, thick, mat) => cord(Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1, of = (v) => (typeof v === 'function' ? v(Math.abs(k)) : v); return at(half * k, of(r), of(h)); }), thick, mat, 32);
+  const OPEN = 0.92;
+  g.add(mesh(new THREE.LatheGeometry([[0.338, -0.21], [0.35, -0.1], [0.35, 0.05], [0.336, 0.17]].map(([r, h]) => new THREE.Vector2(r, h)), 16, -OPEN, OPEN * 2), slit, 0, 0, 0));
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.262;
+    g.add(cord([at(a, 0.355, 0.17), at(a, 0.4, 0.05), at(a, 0.415, -0.08), at(a, 0.39, -0.17), at(a, 0.345, -0.225)], 0.0165, i ? steel : brass, 14));
   }
-  g.add(visor);
-  // 眼縫與上緣
+  g.add(arc(OPEN, 0.404, -0.045, 0.014, steelDark), arc(OPEN, 0.352, -0.222, 0.03, steelDark),
+    // 眉簷：兩側高、中間低，看起來像皺著眉
+    arc(1.12, (k) => 0.37 - 0.05 * k * k, (k) => 0.135 + 0.075 * k, 0.034, steel), arc(1.12, (k) => 0.394 - 0.055 * k * k, (k) => 0.118 + 0.075 * k, 0.012, brass));
   for (const s of SIDES) {
-    const eye = slab(0.17, 0.034, 0.02, 0.006, slit, s * 0.112, 0.122, 0.302);
-    eye.rotation.set(-0.12, s * 0.36, s * 0.14);
-    const brow = slab(0.2, 0.026, 0.035, 0.008, steelDark, s * 0.113, 0.156, 0.296);
-    brow.rotation.copy(eye.rotation);
+    g.add(cord([at(s * OPEN, 0.35, 0.18), at(s * OPEN, 0.372, -0.02), at(s * OPEN, 0.348, -0.225)], 0.026, steelDark, 12));
+    for (const h of [-0.045, -0.2]) g.add(stud(0.022, brass, ...at(s * OPEN, h < -0.1 ? 0.372 : 0.392, h)));
     const hinge = cylinder(0.062, 0.035, brass, s * 0.345, 0.03, 0.03, 14);
     hinge.rotation.z = Math.PI / 2;
-    g.add(eye, brow, hinge);
+    g.add(hinge);
   }
   // 後掠的盔羽：中央兩根深色長羽，外側象牙白短羽
   g.add(cylinder(0.045, 0.06, brass, 0, 0.4, -0.1, 12));
