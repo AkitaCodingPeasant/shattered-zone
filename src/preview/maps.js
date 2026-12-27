@@ -252,6 +252,7 @@ function gridLines() {
 // ---------- 建立／清除 ----------
 function disposeTree(obj) {
   obj.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose(); // 每個實例的矩陣與顏色不屬於幾何，要另外釋放
     if (o.geometry) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
@@ -630,12 +631,15 @@ function districtButtons() {
     camGame(new THREE.Vector3((d.x + 0.5) * CELL, 0, (d.y + 0.5) * CELL));
   }, () => false);
 }
+function mapOptions() {
+  $('mapsel').replaceChildren(...mapData.MAPS.map((m) => new Option(m.name, m.id, false, m.id === ui.map)));
+}
 /** 同步更新地圖資料與側欄。重新截取時才會覆寫片段文字。 */
 function refreshMap(recenter, recut, text) {
   ui.map = mapData.mapInfo(ui.map).id;
   fullText = text ?? mapData.mapTexts(ui.map);
   OBJ = mapData.mapObjects(ui.map);
-  $('mapsel').replaceChildren(...mapData.MAPS.map((m) => new Option(m.name, m.id, false, m.id === ui.map)));
+  mapOptions();
   districtButtons();
   if (recut) cutRegion();
   if (recenter || ui.mode === 'full') rebuild(recenter);
@@ -775,11 +779,25 @@ document.body.dataset.mode = ui.mode;
 resize();
 refreshMap(true, true);
 if (import.meta.hot) {
+  // 重建整張地圖要一秒以上：連續存檔合併成一次，別張地圖的改動不重建，分頁在背景時等切回來再更新
+  const content = (text, objects, outside) => JSON.stringify([text.layout, text.height, objects, outside]);
+  let latest = null, timer = 0;
+  const applyUpdate = () => {
+    if (!latest || document.hidden) return;
+    const next = latest, id = next.mapInfo(ui.map).id;
+    const before = content(fullText, OBJ, mapData.mapInfo(ui.map).outside);
+    latest = null;
+    mapData = next;
+    if (id === ui.map && content(next.mapTexts(id), next.mapObjects(id), next.mapInfo(id).outside) === before) mapOptions();
+    else refreshMap(false, false);
+  };
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(applyUpdate, 300); };
   window.addEventListener('map-data-update', (e) => {
     e.preventDefault();
-    mapData = e.detail;
-    refreshMap(false, false);
+    latest = e.detail;
+    schedule();
   });
+  document.addEventListener('visibilitychange', schedule);
 }
 requestAnimationFrame(frame);
 window.__mapPreview = { ui, get map() { return map; }, rebuild, camGame, camTop, camera, controls, scene };
