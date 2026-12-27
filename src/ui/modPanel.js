@@ -1,7 +1,8 @@
 import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
-import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
+import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
+import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix } from './itemCell.js';
 
 /**
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
@@ -12,8 +13,12 @@ import { itemCell, iconHTML, rarityColor, rarityPrefix } from './itemCell.js';
 
 /** 選中的是內建刻印那一格（win.modSel 平常是槽位序號） */
 export const FIXED_ENGRAVE = 'engrave';
-/** 槽位變少時，把選中的槽位拉回範圍內 */
-export const clampModSel = (sel, weaponId) => (sel === FIXED_ENGRAVE ? sel : Math.min(sel, Math.max(0, weaponSlots(weaponId).length - 1)));
+/** 槽位變少時，把選中的槽位拉回範圍內；沒有配件槽的遠程武器選彈匣 */
+export function clampModSel(sel, weaponId) {
+  if (sel === FIXED_ENGRAVE || sel === AMMO_SLOT) return sel;
+  const n = weaponSlots(weaponId).length;
+  return n || !ITEMS[weaponId].weapon.ammo ? Math.min(sel, Math.max(0, n - 1)) : AMMO_SLOT;
+}
 
 const DEG = 180 / Math.PI;
 const n1 = (v) => (Math.round(v * 10) / 10).toString();
@@ -114,17 +119,35 @@ function fixedEffects(item, eng) {
     <div class="mp-stats">${stats.map(([k, v]) => `<div class="st"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
 }
 
+/** 武器裡的彈藥，畫成一格配件；換彈時下面的進度條由 raidUI.js 更新 */
+function ammoCell(ammo, src, selected) {
+  const name = !ammo.cap ? '箭矢' : `${ammo.cap === 1 ? '槍膛' : '彈匣'} ${ammo.qty}/${ammo.cap}`;
+  const item = ammo.qty || !ammo.cap ? { id: ammo.id, qty: ammo.qty } : null;
+  return `<div class="mslot ammo-slot ${selected ? 'sel' : ''}"><span class="sname">${name}</span>${itemCell(item, src, 0, { emptyLabel: '空', noBadge: true })}<div class="ammo-load"><i></i></div></div>`;
+}
+
+/** 選中彈匣：目前彈藥的效果、可以換的彈藥 */
+function ammoDetail(ammo, { editable, loadable, loadHint, choices }) {
+  const cells = choices.map((c) => itemCell(c.item, c.src, c.idx, { attrs: `data-install="${AMMO_SLOT}"` })).join('');
+  return `<h4>${ITEMS[ammo.id].name} <span class="dim small">${ammoTip(ITEMS[ammo.id].ammo)}</span></h4>`
+    + (loadable ? `<h4>可用彈藥 <span class="dim small">左鍵裝填${ammo.cap ? '，不同種的會先換掉' : ''}</span></h4>`
+      + (cells ? `<div class="grid g3">${cells}</div>` : '<p class="dim small">沒有其他能裝的彈藥</p>')
+      : editable && loadHint ? `<p class="dim small">${loadHint}</p>` : '');
+}
+
 /**
  * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
- * sel：選中的槽位序號或 FIXED_ENGRAVE；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
+ * loadable：能否在這裡裝填，不能時顯示 loadHint；ammoChoices：能裝填的彈藥（core/loadedAmmo.js）
+ * sel：選中的槽位序號、FIXED_ENGRAVE 或 AMMO_SLOT；candidates：[{ src, idx, item }] 能裝進選中槽的配件；buttons：[{ act, label }]
  * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
-export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod' }) {
+export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [] }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
   const fixed = fixedEngraveOf(item.id);
-  const slotCells = (fixed ? fixedCell(d, fixed, sel === FIXED_ENGRAVE) : '') + slots.map((k, i) => {
+  const ammo = loadedAmmo(item);
+  const slotCells = (ammo ? ammoCell(ammo, modSrc.replace('mod', AMMO_SLOT), sel === AMMO_SLOT) : '') + (fixed ? fixedCell(d, fixed, sel === FIXED_ENGRAVE) : '') + slots.map((k, i) => {
     const m = item.mods && item.mods[k];
     return `<div class="mslot ${i === sel ? 'sel' : ''}"><span class="sname">${MOD_SLOTS[k]}${k === 'engrave' ? '（Q）' : ''}</span>`
       + itemCell(m, modSrc, i, { emptyLabel: '空' }) + '</div>';
@@ -132,7 +155,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
   const selKey = slots[sel];
   const selMod = selKey && item.mods && item.mods[selKey];
   const effects = selMod ? modEffects(selMod.id) : [];
-  const slotHint = !slots.length ? '左鍵看刻印效果' : editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : detachable ? '右鍵拆到背包 · 也可拖曳' : '查看已裝配件';
+  const slotHint = !slots.length && !ammo ? '左鍵看刻印效果' : editable ? '左鍵選槽 · 右鍵拆下 · 可拖曳' : detachable ? '右鍵拆到背包 · 也可拖曳' : '查看已裝配件';
   let cands = '';
   if (editable && selKey) {
     cands = candidates.length
@@ -150,6 +173,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     <div class="mp-stats">${statsHTML(item)}</div>
     ${slotCells ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}
+    ${ammo && sel === AMMO_SLOT ? ammoDetail(ammo, { editable, loadable, loadHint, choices: ammoChoices }) : ''}
     ${fixed && sel === FIXED_ENGRAVE ? fixedEffects(item, fixed) : ''}
     ${selMod ? `<div class="mp-effects">${modEffects(selMod.id).length ? effects.map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.text}</span>`).join('') : ''}</div>` : ''}
     ${editable && selKey ? `<h4>可用配件・${MOD_SLOTS[selKey]} <span class="dim small">滑鼠移上去預覽數值，左鍵裝上</span></h4>${cands}` : ''}

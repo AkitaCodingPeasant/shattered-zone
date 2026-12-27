@@ -14,6 +14,7 @@ import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
+import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
@@ -2398,7 +2399,8 @@ export class Raid {
    * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
    *      vault 貼身鐵匣的內容 / vaultslot 鐵匣槽
    *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環
-   *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽
+   *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽；
+   *      ammo.<視窗 id> 是武器裡的彈藥，不是欄位，另外處理（ammoDropSlot、unload）
    */
   invList(src) {
     const p = this.player;
@@ -2506,6 +2508,22 @@ export class Raid {
     this.ui.invDirty = true;
   }
 
+  /** 彈藥拖到身上武器的武器欄或彈匣格：回傳那把武器的欄位，不是這種情況回傳 -1 */
+  ammoDropSlot(src, idx, dst, didx) {
+    const { weapons } = this.player;
+    const it = src === 'pocket' || src === 'pack' ? this.invList(src)?.get(idx) : null;
+    const w = dst === 'weapon' ? weapons[didx] : dst.startsWith(`${AMMO_SLOT}.`) ? this.ui.fw.get(dst.slice(5))?.item : null;
+    return it && w && ammoFits(w, it.id) ? weapons.indexOf(w) : -1;
+  }
+
+  /** 右鍵彈匣格：退出彈藥，放回背包 */
+  unload(w) {
+    if (this.modList(w).readonly) return;
+    this.player.states.find((s) => s?.item === w)?.cancel();
+    const left = unloadAmmo(w, (id, n) => this.player.bag.add(makeItem(id, n)));
+    if (left) this.ui.message('背包已滿', '#ff8a6a');
+  }
+
   /** 能不能從這格開始拖曳 */
   canDrag(src, idx) {
     const l = this.invList(src);
@@ -2524,6 +2542,7 @@ export class Raid {
 
   canDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return false;
+    if (this.ammoDropSlot(src, idx, dst, didx) >= 0) return 'slot';
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
     if (dst !== 'vault' && boxOf(from?.get(idx))) return false; // 鐵匣裡的容器：戰局中不能拿出來
     return canMoveItem(from, idx, to, ti, o);
@@ -2532,6 +2551,12 @@ export class Raid {
   /** 拖曳放下 */
   invDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return;
+    const gun = this.ammoDropSlot(src, idx, dst, didx);
+    if (gun >= 0) {
+      this.player.loadAmmo(gun, this.invList(src).get(idx).id);
+      this.ui.renderInv();
+      return;
+    }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
     if (dst !== 'vault' && boxOf(from?.get(idx))) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
     else if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
@@ -2605,7 +2630,7 @@ export class Raid {
 
   /**
    * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 快速移動）/ install（改裝面板的候選配件）/ panel（面板按鈕）
-   * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號、panel 的按鈕
+   * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號或 AMMO_SLOT、panel 的按鈕
    */
   invAction(kind, src, idx, arg, win = null) {
     const p = this.player;
@@ -2616,7 +2641,12 @@ export class Raid {
 
     if (kind === 'install') {
       // 候選配件：裝進面板選中的槽
-      if (it && win) moveItem(list, idx, this.invList(`mod.${win.id}`), arg);
+      if (it && win && arg === AMMO_SLOT) p.loadAmmo(p.weapons.indexOf(win.item), it.id); // 候選彈藥：拿到手上換彈
+      else if (it && win) moveItem(list, idx, this.invList(`mod.${win.id}`), arg);
+    } else if (src.startsWith(`${AMMO_SLOT}.`)) {
+      const w = this.ui.fw.get(src.slice(5));
+      if (w && kind === 'primary') w.modSel = AMMO_SLOT;
+      else if (w) this.unload(w.item);
     } else if (src.startsWith('mod.')) {
       if (kind === 'primary') { const w = this.ui.fw.get(src.slice(4)); if (w) w.modSel = idx; } // 選槽：列出可用配件
       else if (it && !list.readonly) transfer(list, idx, p.bag) || this.ui.message('背包已滿', '#ff8a6a'); // 右鍵：拆回背包

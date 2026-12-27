@@ -24,7 +24,7 @@ function weaponStats(w, item) {
 const ammoText = (id) => `${ITEMS[id].name}（穿甲 ${ITEMS[id].ammo.pen}）`;
 
 /** 彈藥效果說明 */
-function ammoTip(a) {
+export function ammoTip(a) {
   const out = [`穿甲 ${a.pen}`];
   if (a.dmg && a.dmg !== 1) out.push(`傷害 ×${a.dmg}`);
   if (a.pellets) out.push(`彈丸 ×${a.pellets}（總傷害不變，散得更開）`);
@@ -90,7 +90,7 @@ export function describeItem(item) {
     if (cost) lines.push(`倉庫修理 $${fmt(cost)}（最大耐久會降低）`);
   } else if (d.ammo) {
     meta = `×${item.qty} <span class="dur">穿${d.ammo.pen}</span>`;
-    lines.push(ammoTip(d.ammo), '戰局中按 B 切換彈藥');
+    lines.push(ammoTip(d.ammo), '戰局中按 B 選擇，或在武器詳情的彈匣格更換');
   } else if (pack) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     meta = `${pack[0]}×${pack[1]}<span class="dur">${used}/${pack[0] * pack[1]}</span>`;
@@ -148,6 +148,7 @@ export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
 /**
  * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
  * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、attrs 額外屬性字串
+ *       noBadge 不顯示右下角的數量
  *       keep 標出「保留」記號（出售全部雜物時跳過）
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
@@ -161,7 +162,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
   const small = g && g.w * g.h === 1;
   // 右下角：商店價格、可堆疊物品的數量
-  const badge = opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
+  const badge = opts.noBadge ? '' : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
   // 盔甲：底部一條耐久
   const dur = d.armor ? Math.max(0, durOf(item) / maxDurOf(item)) : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');

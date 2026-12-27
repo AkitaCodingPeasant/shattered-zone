@@ -17,6 +17,7 @@ import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { STATUS } from '../data/status.js';
+import { ammoFits } from '../core/loadedAmmo.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -30,6 +31,7 @@ export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 // 散佈倍率（腰射較散、瞄準較準）在 data/combatRules.js。散彈武器的彈丸散佈是設計的一部分，倍率差距較小
 // 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
+const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
@@ -82,6 +84,7 @@ export class Player {
     this.status = new StatusEffects(this); // BUFF／DEBUFF（流血等）
 
     this.recoilAnim = 0;     // 開火後座動畫 0～1
+    this.ammoPick = null;    // 按 B 打開的彈藥清單 { w, id 選中的, t 剩餘秒數, held B 還按著, scrolled 滾過 }
     this.castT = null;       // 施放符文的動畫進度 0～1
     this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hairStyle: PLAYER_HAIR.style, hair: PLAYER_HAIR.color });
     this.refreshModel();
@@ -128,37 +131,78 @@ export class Player {
   }
 
   /**
-   * B：切換同一類的下一種彈藥（只在背包裡有的種類之間切換）。
-   * 有彈匣的武器：彈匣裡的退回背包，重新裝填；弓：下一支箭換成新的種類。
+   * 把第 slot 欄的武器拿到手上，裝填彈藥 id。
+   * 換成另一種時，播完換彈動作才生效，途中被打斷就還是原本的彈藥（見 Weapon.finishReload）；弓的下一支箭直接換種類。
    */
-  cycleAmmo(quiet = false) {
-    const w = this.weapon;
-    const raid = this.raid;
-    if (!w || !w.def.ammo || this.heal || (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile)) return false;
-    const group = AMMO_GROUPS[w.def.ammo];
-    const cur = group.indexOf(w.ammoId);
-    let next = null;
-    for (let k = 1; k < group.length; k++) {
-      const id = group[(cur + k) % group.length];
-      if (this.bag.count(id) > 0) { next = id; break; }
-    }
-    if (!next) { if (!quiet) raid.ui.message('沒有其他種類的彈藥', '#ff8a6a'); return false; }
-    if (w.usesMag) {
-      if (w.mag > 0) {
-        const left = this.bag.add(makeItem(w.ammoId, w.mag));
-        if (left > 0) raid.addContainer('pile', this.pos, [makeItem(w.ammoId, left)]);
-      }
-      w.cancel();
-      w.mag = 0;
-      w.ammoId = next;
-      if (w.startReload(armorReload(this.armor))) raid.onPlayerReload();
-    } else {
-      w.ammoId = next;
-    }
-    raid.ui.message(`切換為 ${ITEMS[next].name}`, '#d8d0a0');
-    playTone(380, 0.05, 0.06);
+  loadAmmo(slot, id) {
+    const w = this.states[slot], raid = this.raid;
+    if (!w || !ammoFits(w.item, id)) return false;
+    const fail = (why) => { raid.ui.message(why, '#ff8a6a'); return false; };
+    if (this.bag.count(id) <= 0) return fail(`沒有${ITEMS[id].name}！`);
+    if (this.heal) return fail('治療中不能更換彈藥');
+    if (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile) return fail('位移中不能更換彈藥');
+    if (slot !== this.cur) this.switchTo(slot);
     raid.ui.invDirty = true;
+    if (!w.usesMag) {
+      if (id !== w.ammoId) this.ammoSwapped(w, id);
+    } else if (id === w.ammoId) {
+      if (w.swapping) w.cancel(); // 反悔：留著原本的
+      this.reload();
+    } else if (!w.swapping || w.swapTo !== id) {
+      w.cancel();
+      if (w.startReload(armorReload(this.armor), id)) raid.onPlayerReload();
+    }
     return true;
+  }
+
+  ammoSwapped(w, id) {
+    w.ammoId = id;
+    this.raid.ui.message(`換成 ${ITEMS[id].name}`, '#d8d0a0');
+    playTone(380, 0.05, 0.06);
+  }
+
+  /** 彈藥清單要列的種類：身上有的，加上武器裡正在用的 */
+  ammoKinds(w) { return AMMO_GROUPS[w.def.ammo].filter((id) => id === w.ammoId || this.bag.count(id) > 0); }
+
+  /** 目前的彈藥用完了：自動換成身上的其他種類 */
+  useOtherAmmo(w) {
+    const kinds = AMMO_GROUPS[w.def.ammo], cur = kinds.indexOf(w.ammoId);
+    const next = kinds.map((_, k) => kinds[(cur + k) % kinds.length]).find((id) => id !== w.ammoId && this.bag.count(id) > 0);
+    return !!next && this.loadAmmo(this.cur, next);
+  }
+
+  /**
+   * B：打開彈藥清單，滾輪選擇。再按一次 B、左鍵，或按住 B 滾動後放開都是確認；右鍵取消。
+   * 開著時滾輪只給它用（互動清單在玩家之後更新）。
+   */
+  updateAmmoPick(dt, input, w) {
+    if (this.raid.invOpen || this.ammoPick?.w !== w) this.ammoPick = null;
+    const pick = this.ammoPick;
+    if (!pick) {
+      if (this.raid.invOpen || !input.wasPressed('KeyB')) return;
+      if (!w.def.ammo) { this.raid.ui.message('這把武器不用彈藥', '#ff8a6a'); return; }
+      this.ammoPick = { w, id: w.swapping ? w.swapTo : w.ammoId, t: AMMO_PICK_TIME, held: true, scrolled: false };
+      playTone(900, 0.04, 0.04, 'sine');
+      return;
+    }
+    const kinds = this.ammoKinds(w);
+    if (!kinds.includes(pick.id)) pick.id = w.ammoId;
+    if (input.wheel) {
+      const n = kinds.length;
+      pick.id = kinds[(((kinds.indexOf(pick.id) + input.wheel) % n) + n) % n];
+      pick.t = AMMO_PICK_TIME;
+      pick.scrolled = true;
+      input.wheel = 0;
+    }
+    const released = pick.held && !input.isDown('KeyB');
+    if (released) pick.held = false;
+    const click = input.wasPressed('Mouse0');
+    if (click) this.holdFire = true; // 確認的這一下不開火
+    if (input.wasPressed('Mouse2') || (!pick.held && (pick.t -= dt) <= 0)) this.ammoPick = null;
+    else if (click || input.wasPressed('KeyB') || (released && pick.scrolled)) {
+      this.ammoPick = null;
+      if (pick.id !== (w.swapping ? w.swapTo : w.ammoId)) this.loadAmmo(this.cur, pick.id);
+    }
   }
 
   setWeapon(slot, item) {
@@ -317,6 +361,7 @@ export class Player {
 
     // ---- 武器 ----
     if (!input.mouse.down) this.holdFire = false;
+    if (!w || this.runes.aiming) this.ammoPick = null;
     if (w && !this.runes.aiming) this.updateWeapon(dt, input, w);
     else if (w) {
       if (w.update(dt) === 'reloaded') {
@@ -331,7 +376,14 @@ export class Player {
 
   /** 換彈完成（逐發裝填是裝好一發），子彈從背包扣 */
   finishReload(w) {
-    w.finishReload((n) => this.bag.consume(w.ammoId, n), () => this.ammoFor(w));
+    const swap = w.swapTo;
+    w.finishReload((n) => this.bag.consume(w.ammoId, n), () => this.ammoFor(w), (id, n) => {
+      const left = this.bag.add(makeItem(id, n));
+      if (left <= 0) return;
+      this.raid.addContainer('pile', this.pos, [makeItem(id, left)]);
+      this.raid.ui.message('背包已滿，退出的彈藥放在地上', '#ff8a6a');
+    });
+    if (swap && w.ammoId === swap) this.ammoSwapped(w, swap);
   }
 
   updateWeapon(dt, input, w) {
@@ -341,7 +393,7 @@ export class Player {
       raid.ui.invDirty = true;
     }
     if (input.wasPressed('KeyR')) this.reload();
-    if (input.wasPressed('KeyB') && !raid.invOpen) this.cycleAmmo();
+    this.updateAmmoPick(dt, input, w);
 
     const down = input.mouse.down && !this.holdFire;
     if (!down) { this.triggerReady = true; this.noAmmoWarned = false; }
@@ -381,7 +433,7 @@ export class Player {
           if (this.ammoFor(w) > 0) w.draw += dt;
           else if (!this.noAmmoWarned) {
             // 這種箭用完了：自動換成背包裡的其他箭
-            if (!this.cycleAmmo(true)) raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
+            if (!this.useOtherAmmo(w)) raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
             this.noAmmoWarned = true;
           }
         } else if (w.draw > 0) {
@@ -469,7 +521,7 @@ export class Player {
       if (why) { fail(why); return; }
       if (moves) {
         // 起跳：打斷換彈、拉弓、點射
-        if (w) { w.reloadT = 0; w.draw = 0; w.burstLeft = 0; }
+        w?.cancel();
         playWhoosh(0.35);
         raid.effects.dust(this.pos);
       }
@@ -656,9 +708,9 @@ export class Player {
     if (w) {
       // 配件：快裝機構換彈不中斷、扣弦箭台保持拉弓
       const f = w.def.flags || {};
-      const { reloadT, reloadDur, draw } = w;
+      const { reloadT, reloadDur, swapTo, draw } = w;
       w.cancel();
-      if (f.reloadMobile) { w.reloadT = reloadT; w.reloadDur = reloadDur; }
+      if (f.reloadMobile) Object.assign(w, { reloadT, reloadDur, swapTo });
       if (f.drawHold) w.draw = draw;
     }
     this.heal = null;
@@ -673,7 +725,7 @@ export class Player {
     if (w.mag >= w.def.mag) return;
     if (this.ammoFor(w) <= 0) {
       // 這種彈藥用完、彈匣也空了：自動換成背包裡的其他彈藥
-      if (w.mag <= 0 && this.cycleAmmo(true)) return;
+      if (w.mag <= 0 && this.useOtherAmmo(w)) return;
       this.raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
       return;
     }

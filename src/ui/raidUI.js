@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { ITEMS, weaponSlots, modFits, packOf, boxOf } from '../data/items.js';
 import { EXTRACT_TIME } from '../config.js';
 import { mapInfo } from '../data/map.js';
-import { itemCell } from './itemCell.js';
+import { itemCell, ammoTip } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
+import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
@@ -53,7 +54,7 @@ export class RaidUI {
   constructor() {
     this.el = {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
-      actions: $('actions'), speech: $('speech'), tip: $('tip'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      actions: $('actions'), ammoPick: $('ammo-pick'), speech: $('speech'), tip: $('tip'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
@@ -85,7 +86,7 @@ export class RaidUI {
       click: (kind, src, idx, cell) => {
         if (!live()) return;
         const win = this.fw.winOf(cell);
-        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, +cell.dataset.install, win);
+        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win);
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.renderInv(); }
         else this.raid.invAction(kind, src, idx);
       },
@@ -102,7 +103,7 @@ export class RaidUI {
       const stats = win && win.el.querySelector('.mp-stats');
       if (!this.raid || !stats || !ITEMS[win.item.id].weapon) return;
       const w = win.item;
-      const c = e.target.closest('[data-install]');
+      const c = e.target.closest(`[data-install]:not([data-install="${AMMO_SLOT}"])`);
       const it = c && this.raid.invList(c.dataset.src)?.get(+c.dataset.idx);
       const key = it ? `${c.dataset.src}${c.dataset.idx}` : '';
       if (key === win.previewKey) return;
@@ -238,7 +239,7 @@ export class RaidUI {
       const stock = p.ammoFor(w), reserve = stock === Infinity ? '∞' : stock; // 藏身處的彈藥無限
       const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
       if (w.kind === 'melee') setMarkup(el.wAmmo, '<span class="melee">近戰</span>');
-      else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}</span>${ammoName}`);
+      else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">${w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : `裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}`}</span>${ammoName}`);
       else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
       else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
     } else {
@@ -279,7 +280,7 @@ export class RaidUI {
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
     else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
-    else if (w && w.reloading) { prompt = '裝填中…'; prog = w.reloadProgress; }
+    else if (w && w.reloading) { prompt = w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
     el.prompt.classList.toggle('hidden', !prompt);
     if (prompt) {
@@ -289,6 +290,8 @@ export class RaidUI {
     }
 
     this.updateActions(!!prompt);
+    this.updateAmmoPick(p, !!prompt);
+    if (r.invOpen) this.updateAmmoLoad(w);
     const speech = !r.invOpen && r.dialogue.speech();
     el.speech.classList.toggle('hidden', !speech);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
@@ -374,8 +377,9 @@ export class RaidUI {
   /** 互動清單：選中的那一項標 E，超過 ACTION_ROWS 項時只顯示選中項附近 */
   updateActions(raised) {
     const { list, sel, holding, progress } = this.raid.interactions, el = this.el.actions;
-    el.classList.toggle('hidden', !sel);
-    if (!sel) return;
+    const show = !!sel && !this.raid.player.ammoPick; // 選彈藥時滾輪歸彈藥清單用
+    el.classList.toggle('hidden', !show);
+    if (!show) return;
     const n = list.length, from = Math.max(0, Math.min(list.indexOf(sel) - (ACTION_ROWS >> 1), n - ACTION_ROWS));
     setMarkup(el, list.slice(from, from + ACTION_ROWS).map((a) => `<div class="act ${a === sel ? 'on' : ''} ${a.ok ? '' : 'no'}">`
       + `<kbd>${a === sel ? (a.hold && a.ok ? '按住 E' : 'E') : ''}</kbd><span>${a.text}</span>${a.note ? `<small>${a.note}</small>` : ''}</div>`).join('')
@@ -383,6 +387,28 @@ export class RaidUI {
     el.classList.toggle('raised', raised);
     el.classList.toggle('holding', !!holding);
     el.style.setProperty('--k', progress.toFixed(3));
+  }
+
+  /** 按 B 打開的彈藥清單 */
+  updateAmmoPick(p, raised) {
+    const { ammoPick: pick } = p, el = this.el.ammoPick;
+    el.classList.toggle('hidden', !pick);
+    if (!pick) return;
+    const { w } = pick, kinds = p.ammoKinds(w);
+    setMarkup(el, kinds.map((id) => {
+      const n = p.bag.count(id), loaded = id === w.ammoId;
+      return `<div class="act ${id === pick.id ? 'on' : ''} ${n ? '' : 'no'}"><kbd>${id === pick.id ? 'B' : ''}</kbd><span>${ITEMS[id].name}</span>`
+        + `<em>${ammoTip(ITEMS[id].ammo)}</em><small>${loaded ? (w.usesMag ? `槍內 ${w.mag}・` : '使用中・') : ''}剩 ${n === Infinity ? '∞' : n}</small></div>`;
+    }).join('') + `<div class="tip">${kinds.length > 1 ? '滑鼠滾輪選擇 · B 或左鍵換上 · 右鍵取消' : '身上沒有其他種類的彈藥'}</div>`);
+    el.classList.toggle('raised', raised);
+  }
+
+  /** 詳情視窗的彈匣格：手上武器換彈的進度 */
+  updateAmmoLoad(w) {
+    for (const win of this.fw.wins) {
+      const bar = win.el.querySelector('.ammo-load');
+      if (bar) bar.firstChild.style.width = win.item === w?.item && w.reloading ? `${w.reloadProgress * 100}%` : '0';
+    }
   }
 
   // ---------- 背包 ----------
@@ -471,7 +497,8 @@ export class RaidUI {
             for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
           }
         }
-        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
+        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
+          loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }));
       } else if (boxOf(it) && base === 'vault' && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {

@@ -20,6 +20,7 @@
 - 玩家火器開火時會出現槍口閃光、畫面邊緣白光與短暫鏡頭震動。
 - 近戰命中會擊退並讓敵人短暫硬直（打斷對方出手），第三段為重擊；衛兵隊長較難被打斷
 - 彈藥分三種：彈丸火藥、箭矢、弩矢
+- 一把武器裡只會有一種彈藥。換成另一種要播完換彈動作才生效，原本的退回背包（放不下就掉在地上）；途中被打斷（切換武器、翻滾、治療…），彈匣裡還是原本的彈藥。逐發裝填的武器裝好第一發就算換成，沒被打斷會繼續裝到滿。弓直接換下一支箭的種類
 - Demo：新存檔只有基本裝備（離開新手關後由奧托交還），倉庫的「補齊軍械庫」可免費拿到所有武器，也會補齊所有鑰匙
 
 長劍、大劍和軍刀可用右鍵施展 [刀返](blade-parry.md)。
@@ -78,6 +79,7 @@
 | 改動 | 入口 |
 |---|---|
 | 玩家輸入、裝填、上弦、拉弓與連段 | `src/game/player.js` 和 `src/game/weapon.js` |
+| 武器裡的彈藥、換彈藥種類 | `src/core/loadedAmmo.js`（詳情的彈匣格、倉庫裝填、退彈）；戰局中由 `Player.loadAmmo()` 開始，`Weapon.swapTo` 記錄要換成哪一種，在 `finishReload()` 生效；B 的清單是 `Player.updateAmmoPick()` |
 | 位移技能 | `src/game/skills.js` |
 | 奔跑體力 | 數值在 `src/config.js` 的 `PLAYER.stamina`，行為在 `player.js` 的 `updateSprint()`；盔甲的 `stamina`（蒼鷺盔）從 `runTime` 乘上，之後的升級也從 `runTime`、`restTime` 加。敵人與傭兵沒有體力 |
 | 符文、刻印和魔力數值 | `src/data/runes.js`。物品由 `src/data/items.js` 的 `rune` 或 `engrave` 欄位連結資料 |

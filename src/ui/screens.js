@@ -20,6 +20,7 @@ import { itemCell, iconHTML, rarityColor } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
+import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -104,8 +105,11 @@ export class StashScreen {
       isOutside: () => false,
       click: (kind, src, idx, cell) => {
         const win = this.fw.winOf(cell);
-        if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, +cell.dataset.install, win));
+        if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.render(); }
+        else if (src.startsWith(`${AMMO_SLOT}.`) && win) {
+          if (kind === 'primary') { win.modSel = AMMO_SLOT; this.render(); } else this.mutate((c) => this.unload(c, win.item));
+        }
         else this.mutate((c) => this.action(c, kind, src, idx));
       },
     });
@@ -121,7 +125,7 @@ export class StashScreen {
       const stats = win && win.el.querySelector('.mp-stats');
       if (!stats || !ITEMS[win.item.id].weapon) return;
       const w = win.item;
-      const cell = e.target.closest('[data-install]');
+      const cell = e.target.closest(`[data-install]:not([data-install="${AMMO_SLOT}"])`);
       const it = cell && this.list(this.ctx(), cell.dataset.src)?.get(+cell.dataset.idx);
       const key = it ? `${cell.dataset.src}${cell.dataset.idx}` : '';
       if (key === win.previewKey) return;
@@ -473,6 +477,7 @@ export class StashScreen {
       const b = this.buyTarget(c, idx, dst, didx, opts);
       return b ? canMoveItem(b.from, 0, b.to, b.ti, b.o) : false;
     }
+    if (this.ammoDropWeapon(c, src, idx, dst, didx)) return 'slot';
     const from = this.list(c, src);
     const a = from && from.get(idx);
     if (dst === 'shop') return a && this.trader && canSell(a) ? 'slot' : false;
@@ -490,6 +495,8 @@ export class StashScreen {
       return;
     }
     if (dst === 'shop') { this.sell(c, src, idx); return; }
+    const gun = this.ammoDropWeapon(c, src, idx, dst, didx);
+    if (gun) { this.loadAmmo(c, gun, this.list(c, src).get(idx).id); return; }
     const t = this.dropTarget(c, src, idx, dst, didx, opts);
     if (!moveItem(t.from, idx, t.to, t.ti, t.o)) this.flash('放不進這裡');
   }
@@ -507,7 +514,27 @@ export class StashScreen {
 
   /** 改裝面板的候選配件：裝進第 slotIdx 槽 */
   install(c, src, idx, slotIdx, win) {
-    if (win) moveItem(this.list(c, src), idx, this.list(c, `mod.${win.id}`), slotIdx);
+    if (win && slotIdx === AMMO_SLOT) this.loadAmmo(c, win.item, this.list(c, src).get(idx).id);
+    else if (win) moveItem(this.list(c, src), idx, this.list(c, `mod.${win.id}`), slotIdx);
+  }
+
+  /** 裝填武器：先用倉庫的彈藥，不夠再用身上的；換下來的收進倉庫 */
+  loadAmmo(c, w, id) {
+    loadNow(w, id, (a, n) => { const got = c.stash.consume(a, n); return got + c.carry.consume(a, n - got); },
+      (a, n) => { const left = c.stash.addGrow(makeItem(a, n), 9999); if (left) c.carry.add(makeItem(a, left)); });
+  }
+
+  /** 右鍵彈匣格：退出彈藥，放進倉庫 */
+  unload(c, w) {
+    if (this.modList(c, w, STOCK_OF.has(w) || this.inMail(c, w)).readonly) return;
+    if (unloadAmmo(w, (id, n) => c.stash.addGrow(makeItem(id, n), 9999))) this.flash(this.fullText);
+  }
+
+  /** 彈藥拖到出戰武器的武器欄或彈匣格：回傳那把武器，不是這種情況回傳 null */
+  ammoDropWeapon(c, src, idx, dst, didx) {
+    const it = ['stash', 'pocket', 'pack'].includes(src) ? this.list(c, src)?.get(idx) : null;
+    const w = dst === 'weapon' ? c.weapons[didx] : dst.startsWith(`${AMMO_SLOT}.`) ? this.fw.get(dst.slice(5))?.item : null;
+    return it && w && ammoFits(w, it.id) && !STOCK_OF.has(w) && !this.inMail(c, w) ? w : null;
   }
 
   /** 配件快速安裝：優先出戰武器的空槽，否則換掉第一把能裝的 */
@@ -890,7 +917,8 @@ export class StashScreen {
             for (const m of g.items) if (modFits(m.id, it.id, key)) candidates.push({ src, idx: g.indexOf(m), item: m });
           }
         }
-        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
+        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
+          ammoChoices: ammoChoices(it, [['pocket', c.pockets], ['pack', c.carry.pack], ['stash', c.stash]]) }));
       } else if (openable && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x), keep: (x) => kept.has(x.id) }));
       } else {

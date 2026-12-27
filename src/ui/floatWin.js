@@ -84,6 +84,14 @@ export class FloatWins {
   /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個 */
   setContent(win, html) {
     win.el.innerHTML = html;
+    this.placeViewer(win);
+    // 選了另一個槽位：下面多出候選物品，整個視窗移回畫面內
+    if (win.modSel === win.shownSel) return;
+    win.shownSel = win.modSel;
+    this.fit(win);
+  }
+
+  placeViewer(win) {
     const img = win.el.querySelector('img.dt-icon');
     if (!img) return;
     if (!win.viewer || win.viewer.key !== modelOf(win.item)?.key) {

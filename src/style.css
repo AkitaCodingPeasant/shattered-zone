@@ -71,8 +71,8 @@ body.cinema #fps { visibility: hidden; }
 }
 #prompt .bar { height: 4px; background: #333; margin-top: 6px; }
 #prompt-bar { height: 100%; background: #e0b040; width: 0; }
-#actions { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); min-width: 260px; font-size: 14px; white-space: nowrap; }
-#actions.raised { bottom: 176px; }
+:is(#actions, #ammo-pick) { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); min-width: 260px; font-size: 14px; white-space: nowrap; }
+:is(#actions, #ammo-pick).raised { bottom: 176px; }
 #speech {
   position: absolute; left: 50%; bottom: 212px; transform: translateX(-50%); width: min(560px, 80vw); box-sizing: border-box;
   background: rgba(0,0,0,.78); border-left: 3px solid #e8c470; padding: 10px 18px 12px; font-size: 16px; line-height: 1.6; color: #eee8d8;
@@ -111,19 +111,19 @@ body.cinema #hud { visibility: hidden; }
   background: linear-gradient(90deg, rgba(224,176,64,.5) calc(var(--k, 0) * 100%), transparent 0); }
 #cinema.on #cinema-skip { opacity: 1; }
 #cinema-skip.holding { color: #fff; }
-#actions .act {
+:is(#actions, #ammo-pick) .act {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; margin-top: 2px;
   background: rgba(0,0,0,.45); border-left: 3px solid transparent; color: #a9aca2; overflow: hidden;
 }
-#actions .act > * { position: relative; }
-#actions .act.on { background: rgba(0,0,0,.72); border-color: #e0b040; color: #fff; }
-#actions .act kbd { font: inherit; font-size: 12px; font-weight: 700; color: #e0b040; min-width: 14px; }
-#actions .act small { margin-left: auto; padding-left: 14px; color: #c8b070; }
+:is(#actions, #ammo-pick) .act > * { position: relative; }
+:is(#actions, #ammo-pick) .act.on { background: rgba(0,0,0,.72); border-color: #e0b040; color: #fff; }
+:is(#actions, #ammo-pick) .act kbd { font: inherit; font-size: 12px; font-weight: 700; color: #e0b040; min-width: 14px; }
+:is(#actions, #ammo-pick) .act small { margin-left: auto; padding-left: 14px; color: #c8b070; }
 #actions .act.no.on kbd { color: #8a8d84; }
 #actions .act.no span { color: #8f928a; }
 #actions .act.no small { color: #ff8a78; }
 #actions.holding .act.on::before { content: ''; position: absolute; inset: 0; width: calc(var(--k) * 100%); background: rgba(224,176,64,.38); }
-#actions .tip { text-align: center; font-size: 12px; color: #b9bcb2; text-shadow: 0 1px 3px #000; margin-top: 4px; }
+:is(#actions, #ammo-pick) .tip { text-align: center; font-size: 12px; color: #b9bcb2; text-shadow: 0 1px 3px #000; margin-top: 4px; }
 #status {
   position: absolute; left: 16px; bottom: 16px; display: grid; grid-template-columns: auto 220px auto;
   align-items: center; gap: 6px 10px; background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 4px;
@@ -613,6 +613,10 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .cell.fixed-engrave { background: linear-gradient(160deg, #2c2540, #20232a 65%); border-color: #6a5a90; cursor: pointer; }
 .cell.fixed-engrave .badge { color: #c9a0e8; }
 .mp-desc { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+#ammo-pick .act em { font-style: normal; font-size: 12px; color: #9aa39a; }
+#ammo-pick .act.no span { color: #8f928a; }
+.ammo-load { height: 3px; margin-top: 2px; }
+.ammo-load i { display: block; width: 0; height: 100%; background: #e0b040; }
 .mp-effects { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
