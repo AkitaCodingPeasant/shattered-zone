@@ -1952,10 +1952,11 @@ export class Raid {
       if (!peers) dmg *= attacker?.t?.npcDealt ?? 1;
       if (peers ? t.arenaResist === 'all' : t.arenaResist !== 'none') dmg *= t.t.npcTaken ?? 1;
     }
-    const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
+    const noArmor = this.arena?.setup.noArmor; // 競技場的裝甲無效模式
+    const r = o.ignoreArmor || noArmor ? { dmg, pen: true, piece: null, broke: false }
       : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
         : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
-    if (t === this.player) r.dmg *= t.damageTaken;
+    if (t === this.player && !noArmor) r.dmg *= t.damageTaken;
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);

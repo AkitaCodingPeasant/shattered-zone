@@ -26,10 +26,11 @@ export class ArenaScreen {
   constructor(onStart, onBack) {
     this.onStart = onStart;
     const entry = (kind, boss, side) => ({ kind, side, boss, hp: 1, count: 1, escort: true, resist: 'npc', type: 'balanced', gear: 'normal', loadout: 'eliteRifle' });
-    this.setup = { field: ARENA_FIELDS[0].id, entries: [entry('boss', 'ironFist', 0), entry('boss', 'josh', 1), entry('none', 'ronin', 2), entry('none', 'baron', 3)] };
+    this.setup = { field: ARENA_FIELDS[0].id, noArmor: false, entries: [entry('boss', 'ironFist', 0), entry('boss', 'josh', 1), entry('none', 'ronin', 2), entry('none', 'baron', 3)] };
     $('arena-back').onclick = onBack;
     $('arena-random').onclick = () => this.shuffle();
     $('arena-start').onclick = () => this.start();
+    $('arena-armor').onchange = (e) => { this.setup.noArmor = e.target.value === 'off'; };
     $('arena-teams').addEventListener('change', (e) => this.edit(e.target));
     $('arena-fields').addEventListener('click', (e) => {
       const card = e.target.closest('[data-field]');
@@ -174,7 +175,7 @@ export class ArenaHud {
       el.classList.toggle('dead', !alive);
     });
     const left = Math.max(0, Math.ceil(ARENA_RULES.timeLimit - m.time));
-    $$('.ah-clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}${m.rage > 1 ? `　狂暴！傷害 ×${m.rage.toFixed(2)}` : ''}`;
+    $$('.ah-clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}${m.rage > 1 ? `　狂暴！傷害 ×${m.rage.toFixed(2)}` : ''}${m.setup.noArmor ? '　裝甲無效' : ''}`;
     $$('.ah-clock').classList.toggle('rage', m.rage > 1);
     const call = m.countdown > 0 ? String(Math.ceil(m.countdown)) : m.time < 0.9 ? '開戰！' : '';
     if (call !== this.said) { this.said = call; $$('.ah-call').textContent = call; }

@@ -420,11 +420,13 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .ar-rows .wide { grid-column: 1 / -1; }
 .ar-team.off { opacity: .6; }
 .ar-team .field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #b9bdb2; }
-.ar-team select { background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; width: 100%; }
+:is(.ar-team, .ar-top) select { background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; width: 100%; }
 .ar-field { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; }
 .ar-field canvas { width: 100%; max-width: 132px; border-radius: 3px; }
 .ar-field.on { border-color: #e8c470; box-shadow: 0 0 0 1px #e8c470; }
 .ar-formats { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.ar-top label { white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .ar-btns { position: sticky; bottom: -20px; background: #171b17; padding: 10px 0; display: flex; justify-content: flex-end; gap: 10px; }
 .ar-btns .primary { min-width: 160px; }
 #arena button:disabled { opacity: .45; cursor: default; }

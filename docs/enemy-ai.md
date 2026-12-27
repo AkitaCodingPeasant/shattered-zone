@@ -169,4 +169,5 @@
 - 敵我只看角色的 `arenaSide`（隊伍編號）。`sameCombatSide()`、`Enemy.hostileTo()` 和 `Hunter.canHit()` 會優先比對它，陣營關係、戒備與記仇都不參與。Boss 召喚或生成新角色時要繼承 `arenaSide`，否則會敵我不分。
 - Boss 清單取自 `PLACEABLE_BOSSES`，新 Boss 登錄後會自動出現。會自己帶手下的 Boss 要另外加進 `ESCORTED_BOSSES`。
 - Boss 對 Boss 時，不套用對非玩家角色的傷害加成（例如男爵的 2 倍）。特殊減傷（男爵的 0.4 倍）由設定畫面選擇對誰有效，選項在 `RESIST_MODES`，預設只對 Boss 以外的角色。有這種減傷的 Boss 列在 `SPECIAL_RESIST`。
+- 裝甲無效模式是設定的 `noArmor`，在 `Raid.applyDamage()` 略過盔甲與天生護甲。
 - `ArenaMatch.guide()` 會把最近對手的位置告訴超過 2.5 秒沒看到人的角色，避免雙方找不到人。不用一般方式找目標的新 Boss 要在這裡補上。
