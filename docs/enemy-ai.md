@@ -8,7 +8,9 @@
 - 一般敵人追離開戰位置 35 公尺就放棄，被攻擊過則是 60 公尺。交火中不受這個上限限制：看得到對方，而且 5 秒內被他打中或子彈從 2 公尺內飛過，就繼續追打。往回走時又被攻擊會轉身查看，看到人就重新追擊，看不到就找掩體躲。
 - 黑商平時對玩家中立。玩家直接攻擊黑商時，附近 16 公尺內的黑商也會記仇，即使第一擊就殺死對方。
 
-柳渡村的一般敵人較弱：強盜占一半，只拿粗製與制式武器，不帶穿甲彈，反應慢 20%。血量與傷害和其他地圖相同。盔甲和兵種無關，衛兵隊長也一樣：沒有盔甲 50%、1 級（皮甲＋皮帽）20%、2 級（鎖子甲＋皮帽）20%、3 級（鉚釘皮甲＋鐵盔）10%。其他地圖的盔甲仍依兵種抽。
+柳渡村的一般敵人較弱：強盜占一半，只拿粗製與制式武器，不帶穿甲彈，反應慢 20%。血量與傷害和其他地圖相同。盔甲和兵種無關：沒有盔甲 50%、1 級（皮甲＋皮帽）20%、2 級（鎖子甲＋皮帽）20%、3 級（鉚釘皮甲＋鐵盔）10%；衛兵隊長固定穿 3 級。其他地圖的盔甲仍依兵種抽。
+
+海崖港城的衛兵隊長胸甲是鱗甲 40%、鋼片背心 35%、板甲 25%，頭盔是鐵盔 40%、護面盔 40%、巨盔 20%；其他地圖的隊長固定穿板甲＋巨盔。敵人與傭兵身上的名匠、神工盔甲掉落時，最大耐久最多剩一半，修理也補不回來（Boss 遺物不受影響）。
 
 海崖港城與斷風山驛的衛兵隊長有 5% 機率把胸甲或頭盔換成神工盔甲，掉落時耐久已受損。一般敵人的穿甲彈是穿甲 4 或 5，穿甲 6 只有全裝傭兵會帶。
 
@@ -113,7 +115,7 @@
 
 | 改動 | 入口 |
 |---|---|
-| 兵種血量、武器池、視野、反應與普通移動 | `src/game/enemy.js` 的 `ENEMY_TYPES`、`STANDARD_ENEMY_MOVEMENT`。裝甲的選取規則在 `src/data/armor.js` 的 `ENEMY_ARMOR`（依兵種）與 `ARMOR_TIERS`（不分兵種的甲級，地圖用 `difficulty.js` 的 `armorTiers` 開啟） |
+| 兵種血量、武器池、視野、反應與普通移動 | `src/game/enemy.js` 的 `ENEMY_TYPES`、`STANDARD_ENEMY_MOVEMENT`。裝甲的選取規則在 `src/data/armor.js` 的 `ENEMY_ARMOR`（依兵種）與 `ARMOR_TIERS`（不分兵種的甲級，地圖用 `difficulty.js` 的 `armorTiers` 開啟），各地圖隊長的盔甲是 `captainArmor`，掉落時的耐久折損是 `wearDropped()` |
 | 各地圖的敵人強度：兵種比例、武器上限、穿甲彈、反應、傭兵裝備權重 | `src/data/difficulty.js`，地圖在 `maps/index.js` 用 `difficulty` 指定等級，陣營比例用 `factions` |
 | 陣營、主動敵對、戒備與記仇 | `src/game/factions.js` 的 `FACTIONS`、`sameCombatSide()`，`Enemy.hostileTo()`、`onAttacked()`，以及 `Raid.provoke()` |
 | 來彈警戒、同伴遭擊殺及找掩體 | `src/data/enemyField.js` 的 `NEAR_SHOT_RANGE`，`Raid.warnNearbyOfShot()` 與 `onEnemyKilled()`，`Enemy.reactToShot()`、`Enemy.update()` 和 `World.findCoverPath()` |

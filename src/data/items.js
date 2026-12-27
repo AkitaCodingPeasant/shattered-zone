@@ -581,7 +581,8 @@ export function fitsSlot(id, slot) {
 }
 export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]);
 
-export function rollLoot(tableId) {
+/** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
+export function rollLoot(tableId, swap = {}) {
   const t = LOOT[tableId];
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
@@ -590,7 +591,7 @@ export function rollLoot(tableId) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : id, randInt(min, max))); break; }
+      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max))); break; }
     }
   }
   return out;

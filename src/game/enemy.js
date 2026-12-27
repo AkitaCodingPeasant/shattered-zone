@@ -93,12 +93,12 @@ export const ENEMY_TYPES = {
 const _flee = new THREE.Vector3();
 
 /** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js） */
-export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers } = DEFAULT_DIFFICULTY) {
+export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers, captainArmor } = DEFAULT_DIFFICULTY) {
   const t = ENEMY_TYPES[typeId];
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
     weapons: t.weapons.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
-    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, masterArmor: typeId === 'captain' ? masterArmor : 0, armorTiers,
+    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, ...(typeId === 'captain' ? { masterArmor, armorTable: captainArmor } : { armorTiers }),
   };
 }
 
@@ -154,10 +154,10 @@ function rollTierArmor(tiers, faction) {
   });
 }
 
-/** 敵人的盔甲 [胸甲, 頭盔]：地圖有 armorTiers 就照甲級抽，否則依兵種抽 */
-function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers }) {
+/** 敵人的盔甲 [胸甲, 頭盔]：地圖有 armorTiers 就照甲級抽，否則依兵種抽；armorTable 是地圖指定的隊長盔甲 */
+function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers, armorTable }) {
   if (armorTiers) return rollTierArmor(armorTiers, faction);
-  const table = ENEMY_ARMOR[typeId];
+  const table = armorTable ?? ENEMY_ARMOR[typeId];
   if (!table) return [null, null];
   const master = Math.random() < masterChance ? pick(MASTER_ARMOR) : null;
   return ['body', 'head'].map((slot) => {

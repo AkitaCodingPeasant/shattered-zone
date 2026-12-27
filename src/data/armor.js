@@ -140,6 +140,18 @@ export const armorStamina = (armor) => (armor || []).reduce((m, it) => m * (armo
 /** 殘影秒數（焚風的披風＋面具可疊加） */
 export const armorAfterimage = (armor) => (armor || []).reduce((s, it) => s + (armorDef(it)?.afterimage || 0), 0);
 
+/**
+ * 敵人死亡掉落的盔甲：名匠、神工的最大耐久最多剩原始的 DROP_DUR（修理補不回來），完整的要跟商人買。
+ * 敵人穿著時不受影響；Boss 遺物不算。直接改傳入的物品，重複呼叫不會再扣。
+ */
+const DROP_DUR = 0.5;
+export function wearDropped(item) {
+  const d = armorDef(item);
+  if (!d || d.rarity < 4 || d.rarity > 5) return;
+  item.maxDur = Math.min(maxDurOf(item), Math.round(d.dur * DROP_DUR));
+  item.dur = Math.min(item.dur ?? item.maxDur, item.maxDur);
+}
+
 /** 修理費用（修到目前的最大耐久）；不需要修回傳 0 */
 export function repairCost(item) {
   const d = armorDef(item);

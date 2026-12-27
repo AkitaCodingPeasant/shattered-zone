@@ -78,7 +78,7 @@ import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { CONTAINERS } from '../data/containers.js';
 import { makeContainerMesh, containerYaw, markSearched } from './containerArt.js';
-import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
+import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
 
 // 箱子以外的容器（欄位同 data/containers.js）；bossGrid Boss 屍體的格子
 const CONTAINER_INFO = {
@@ -276,6 +276,7 @@ export class Raid {
     this.startValue = this.player.carriedValue();
     this.spawnPos = this.player.pos.clone();
 
+    this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
     // ---- 容器 ----
     this.containers = [];
     const finds = new Map(); // 箱子 → 額外開出的物品（crateFinds）
@@ -289,7 +290,7 @@ export class Raid {
     }
     for (const c of map.crates) {
       const x = c.cx * CELL, z = c.cz * CELL;
-      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind)], undefined, undefined,
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind, this.difficulty.crateSwap)], undefined, undefined,
         { yaw: containerYaw(c, (cx, cy) => this.world.isSolid(cx, cy), Math.random()) }).lock = c.lock ?? null;
     }
     for (const c of this.containers) {
@@ -308,7 +309,6 @@ export class Raid {
     }
 
     this.scripted = SCRIPTED_MAPS[info.id] ?? null;
-    this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
     // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
     this.enemies = [];
     // 敵人離出生點 40 公尺以上
@@ -2096,6 +2096,7 @@ export class Raid {
     let heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
+    armor.forEach(wearDropped);
     if (e.isBoss && BOSS_DROPS[e.typeId]) {
       // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留，掉了遺物頭部（焚風的面具）就戴面具、頭盔收進口袋
       armor[0] = null;
