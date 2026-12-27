@@ -1,4 +1,4 @@
-import { UNLOCK_TIME, DOOR_REACH } from '../data/keys.js';
+import { UNLOCK_TIME, UNBAR_TIME, DOOR_REACH } from '../data/keys.js';
 import { ITEMS, usesText } from '../data/items.js';
 import { playTone } from '../core/audio.js';
 import { findKey, keyNames } from './keyUse.js';
@@ -87,7 +87,11 @@ export class Interactions {
     for (const door of raid.doors) {
       if (door.open || Math.abs(door.y - p.pos.y) >= 1.2) continue;
       const d = door.distanceTo(p.pos);
-      if (d < DOOR_REACH) out.push(this.unlockAction(door, door.name, door.keys, d, (key) => raid.openDoor(door, key)));
+      if (d >= DOOR_REACH) continue;
+      if (door.inside) {
+        const ok = door.reachesBar(p.pos);
+        out.push({ ref: door, text: `拉開門閂 ${door.name}`, note: ok ? '打開後就能來回走' : '從另一側閂住了，要從裡面打開', d, ok, hold: UNBAR_TIME, fragile: true, run: () => raid.openDoor(door) });
+      } else out.push(this.unlockAction(door, door.name, door.keys, d, (key) => raid.openDoor(door, key)));
     }
     const plant = raid.quests?.plantAction();
     if (plant) out.push(plant);
@@ -108,6 +112,6 @@ export class Interactions {
     if (dialogue.active) { dialogue.end(); this.holding = null; return; }
     if (!this.holding || !this.sel?.fragile) return;
     this.holding = null;
-    this.raid.ui.message('開鎖被打斷！', '#ff8a6a');
+    this.raid.ui.message('開門被打斷！', '#ff8a6a');
   }
 }

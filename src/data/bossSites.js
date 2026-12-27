@@ -12,11 +12,13 @@
  *   mercenaries     Boss 模擬的敵對傭兵 [[x, y], …]
  *   members         小隊成員站位 [{ role, cell }]，省略時站在 Boss 附近（role 與隊伍組成見 windpassBosses.js 的 BOSS_SQUADS）
  *   patrol          杭特的巡路點 [[x, y], …]
+ *   entrance        入場範圍 [[x, y, 寬, 深], …]：玩家走進去才帶著手下出現，並播放演出（cutscenes.js 的 'entrance'）。Boss 模擬照常直接出現
+ *   arena           主場範圍 [x, y, 寬, 深]：對手離開後的反應由各 Boss 決定（目前只有奧德溫會追擊）
  *   garrison        Boss 駐地 { faction, area: [x, y, 寬, 深] }，範圍內的一般敵人都屬於這個陣營
  */
 
 /** 可以放在地圖上的 Boss，也是模擬器的排列順序 */
-export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight'];
+export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper'];
 
 const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 
@@ -36,6 +38,8 @@ export function mapSite(site, cell, rect) {
   for (const key of ['patrol', 'mercenaries']) if (site[key]) site[key] = site[key].map(cell);
   for (const key of ['members', 'enemies']) for (const unit of site[key] ?? []) unit.cell = cell(unit.cell);
   if (site.garrison) site.garrison.area = rect(site.garrison.area);
+  if (site.entrance) site.entrance = site.entrance.map(rect);
+  if (site.arena) site.arena = rect(site.arena);
 }
 
 /** 整個 Boss 點搬到 (x, y)，附屬座標一起平移 */

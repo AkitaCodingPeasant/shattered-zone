@@ -187,7 +187,7 @@ export const BOSS_SPAWNS = [${lines(o.BOSS_SPAWNS)}];
 // [種類, x, y, 轉向（×90°）]
 export const PROPS = [${chunk(o.PROPS, 6)}];
 
-// 上鎖的門：欄位說明見 src/data/keys.js
+// 上鎖的門與單向門：欄位說明見 src/data/keys.js
 export const DOORS = [${lines(o.DOORS)}];
 
 // 直接擺在地上或桌上的物品：欄位說明見 src/data/groundLoot.js

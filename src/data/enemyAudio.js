@@ -4,6 +4,7 @@ export const ENEMY_AUDIO = {
   projectile: { range: 30, volume: 0.4 },
   charge: { range: 40, volume: 0.22 },
   energy: { range: 50, volume: 0.45 },
+  horn: { range: 90, volume: 0.32 },
   parry: { range: 34, volume: 0.24 },
   swing: { range: 20, volume: 0.35, noise: { from: 2600, to: 500, dur: 0.14, type: 'bandpass' } },
   melee: { range: 20, volume: 0.35 },

@@ -23,7 +23,7 @@ export const MAPS = [
     crateFinds: [{ id: 'key_fisher', chance: 0.03, areas: [[28, 224, 54, 40], [112, 218, 24, 14], [120, 110, 66, 70]] }] }, // 濕地、漁屋、柳渡下村
   { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
-  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：山城據點、隔水對射的雙岸港、乾船塢與商船、海關、囚營、火藥庫、岬角砲台和海崖莊園', raidTime: 1800, enemyCount: 150, difficulty: 2, mercenaries: [12, 18], outside: 'sea',
+  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：山城據點、隔水對射的雙岸港、乾船塢與商船、海關、囚營、火藥庫、鑄砲廠和海崖莊園', raidTime: 1800, enemyCount: 150, difficulty: 2, mercenaries: [12, 18], outside: 'sea',
     garrisons: [{ faction: 'witch', area: [320, 20, 85, 121] }, { faction: 'witch', area: [297, 34, 23, 46] }, { faction: 'witch', area: [604, 306, 42, 38] }], // 城堡、地牢、待運囚營
     crateFinds: [
       { id: 'key_castle', chance: 0.02, areas: [[256, 86, 64, 56], [297, 20, 108, 121]] },                         // 上城、城堡

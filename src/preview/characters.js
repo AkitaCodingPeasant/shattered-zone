@@ -25,6 +25,7 @@ import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion
 import { FERRY_GUARDS } from '../data/ferryKnight.js';
 import { FERRY_GUARD_CLIPS, ferryGuardStance } from '../game/ferryGuardMotion.js';
 import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from '../game/ferryKnightMotion.js';
+import { GATEKEEPER_CLIPS, gatekeeperStance } from '../game/gatekeeperMotion.js';
 import { holdsSpear, LISTENER_CLIPS, listenerStance } from '../game/listenerMotion.js';
 import { makeTrioModel, poseTrioRun, styleTrioHair } from '../game/elementTrio.js';
 import { TRADER_MODELS, makeTraderModel, poseTrader, styleTraderHair } from '../game/traderModels.js';
@@ -88,7 +89,7 @@ const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: 'bow' };
 const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
 // 可以單獨看的 Boss
-const SOLO_BOSSES = ['baron', 'founder', 'ferryKnight'];
+const SOLO_BOSSES = ['baron', 'founder', 'ferryKnight', 'gatekeeper'];
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -505,6 +506,7 @@ const CLIP_BOSSES = {
   apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
   listener: { clips: LISTENER_CLIPS, stance: listenerStance },
   ferryKnight: { clips: FERRY_KNIGHT_CLIPS, stance: ferryKnightStance },
+  gatekeeper: { clips: GATEKEEPER_CLIPS, stance: gatekeeperStance },
   ...Object.fromEntries(Object.entries(FERRY_KINDS).map(([id, kind]) => [id, { clips: FERRY_GUARD_CLIPS[kind], stance: ferryGuardStance(kind) }])),
   founder: { clips: FOUNDER_CLIPS, stance: founderStance, pose: poseFounder },
 };

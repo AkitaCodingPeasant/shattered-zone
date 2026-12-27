@@ -11,10 +11,12 @@
  *               { type: 'talk', quest, goal（目標序號）}    和任務 NPC 說完話
  *               { type: 'operation', op, at }             特殊行動：at 是 'start'、'success'、'fail' 或開始的階段序號（從 0 起）
  *               { type: 'boss', boss }                    開門或特殊行動叫出 Boss
+ *               { type: 'entrance', boss }                走進 Boss 點的 entrance 範圍，Boss 與手下（members 依序是 m0、m1…）都能入鏡，播完才開打
  *               { type: 'extract', map, exit（名稱）}       撤離倒數結束，播完才結算
  *   name      特殊事件模擬器裡顯示的名稱
  *   sim       單獨播放時的安排 { map 不填 = 觸發時機的地圖, player: [x, y] 玩家站的格子, boss: [x, y] Boss 出現的格子（on 是 boss 時要填） }
  *   once      true = 這個存檔看過一次就不再播
+ *   again     另一段演出的 id：那一段看過之後才會播這一段（完整版只播一次，之後改播短版）
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
  *               外觀三選一：npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）
@@ -37,6 +39,7 @@
  *   act       { 代號: { at 直接換位置, face, hide: true／false, weapon, ride: [道具代號, x, y, z 公尺] 搭在道具上,
  *               fall: { kind 倒下動作（fallMotion.js 的 FALLS）, push 被推往的方向（度，相對面向；180 = 往後，擊飛才有用）, side: 1／-1 倒向哪側,
  *                       delay 幾秒後才倒, laid: true 直接躺好, seed 換一組姿勢 }，倒下後一直躺著,
+ *               clip: 播放 Boss 的招式影格（bossModels.js 有列 clips 的 Boss），停在最後一格；null = 回到站姿, aim: true 舉起手上的槍,
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
  *             道具另有 fall: { tilt 度, sink 公尺, time, delay }：倒塌
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
@@ -47,7 +50,7 @@
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
  *   sound     'rumble' 崩塌低鳴、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
- *             'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳。可以寫成陣列
+ *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳。可以寫成陣列
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
  *   wait      秒數，或 'move' 等所有人走到定位。有 line 時兩者都要滿足
  */
@@ -176,6 +179,39 @@ export const CUTSCENES = [
       { act: { player: { face: 90 } }, camera: { at: 'player', zoom: 0.6, pitch: 45, time: 0.8 }, wait: 1 },
       { camera: { at: 'boss', zoom: 0.5, yaw: -5, pitch: 42, time: 1.3 }, act: { boss: { face: -90 } }, wait: 1.4 },
       { camera: { at: 'boss', zoom: 0.32, yaw: 8, pitch: 34, time: 2.6 }, shake: 0.5, sound: 'sting', line: { name: '鐵拳克西桑特', text: '「你走錯路了。」' } },
+    ],
+  },
+  // ---------- 海崖港城：城堡中庭 ----------
+  {
+    // 奧德溫從北樓梯走下來，五名火槍手登上兩側迴廊包圍玩家。第一次進中庭才播，之後改播短版
+    id: 'gatekeeper_entrance', name: '城堡中庭・鐵閘奧德溫入場', once: true, on: { type: 'entrance', boss: 'gatekeeper' }, sim: { map: 'harbor', player: [351, 92] },
+    steps: [
+      // 從背後拉高：空蕩蕩的中庭
+      { act: { player: { face: 180 }, boss: { at: [351, 70], face: 0 }, m0: { at: [335, 77], face: 0 }, m1: { at: [334, 96], face: 180 }, m2: { at: [335, 103], face: 180 }, m3: { at: [369, 79], face: 0 }, m4: { at: [369, 101], face: 180 } },
+        camera: [{ at: 'player', zoom: 0.24, yaw: 0, pitch: 12, lift: 1.3, fov: 46 }, { at: ['player', 0, -5], zoom: 0.62, yaw: 0, pitch: 24, time: 2.2, sway: 0.6 }], sound: 'bell', wait: 1.9 },
+      // 低角度正面：重甲踏下樓梯
+      { move: { boss: { to: [351, 79], speed: 1.9, face: 0 } }, sound: 'march', wait: 2.7,
+        camera: [{ at: 'boss', follow: true, zoom: 0.2, yaw: 12, pitch: -4, lift: 1.1, fov: 44, sway: 1 }, { at: 'boss', follow: true, zoom: 0.145, yaw: 4, pitch: 0, lift: 1.4, fov: 44, time: 2.7, ease: 'linear', sway: 1 }] },
+      // 西側迴廊：三名火槍手跑到胸牆邊
+      { move: { m0: { to: [336, 84], run: true, face: 90 }, m1: { to: [335, 90], run: true, face: 90 }, m2: { to: [334, 98], run: true, face: 90 } }, sound: 'boots', wait: 1.5,
+        camera: [{ at: [337, 96], zoom: 0.3, yaw: 48, pitch: 9, lift: 3.2, fov: 46 }, { at: [337, 88], zoom: 0.3, yaw: 62, pitch: 9, lift: 3.2, fov: 46, time: 1.7, ease: 'linear', sway: 0.6 }] },
+      // 東側迴廊
+      { act: { m0: { aim: true }, m1: { aim: true }, m2: { aim: true } }, move: { m3: { to: [368, 87], run: true, face: -90 }, m4: { to: [368, 94], run: true, face: -90 } }, sound: 'boots', wait: 1.5,
+        camera: [{ at: [367, 84], zoom: 0.3, yaw: -48, pitch: 9, lift: 3.2, fov: 46 }, { at: [367, 91], zoom: 0.3, yaw: -62, pitch: 9, lift: 3.2, fov: 46, time: 1.7, ease: 'linear', sway: 0.6 }] },
+      // 俯瞰：玩家被圍在中間
+      { act: { m3: { aim: true }, m4: { aim: true } }, sound: 'cock', wait: 1.3,
+        camera: [{ at: [352, 86], zoom: 1.15, yaw: 0, pitch: 58 }, { at: [352, 86], zoom: 1.05, yaw: 0, pitch: 54, time: 1.6, ease: 'linear' }] },
+      // 報上名號，舉鎚
+      { act: { boss: { clip: 'stand' } }, line: { name: '鐵閘・奧德溫', text: '「這道閘門，只進不出。」', time: 2.1 }, camera: [{ at: 'boss', zoom: 0.13, yaw: -14, pitch: 0, lift: 1.5, fov: 36 }, { at: 'boss', zoom: 0.115, yaw: -8, pitch: 0, lift: 1.5, fov: 36, time: 2.1, ease: 'linear', sway: 0.6 }] },
+      { act: { boss: { clip: 'command' } }, sound: ['sting', 'slam'], shake: 0.4, wait: 0.75, camera: { at: 'boss', zoom: 0.18, yaw: 8, pitch: -2, lift: 1.8, fov: 52, time: 0.5, ease: 'out' } },
+    ],
+  },
+  {
+    id: 'gatekeeper_again', name: '城堡中庭・奧德溫入場（短版）', again: 'gatekeeper_entrance', on: { type: 'entrance', boss: 'gatekeeper' }, sim: { map: 'harbor', player: [351, 92] },
+    steps: [
+      { act: { player: { face: 180 }, boss: { at: [351, 75], face: 0 }, m0: { aim: true }, m1: { aim: true }, m2: { aim: true }, m3: { aim: true }, m4: { aim: true } }, move: { boss: { to: [351, 79], speed: 2.4, face: 0 } }, sound: ['march', 'cock'], wait: 1.6,
+        camera: [{ at: [352, 86], zoom: 1.1, yaw: 0, pitch: 52 }, { at: [352, 83], zoom: 0.75, yaw: 0, pitch: 36, time: 1.6, ease: 'linear' }] },
+      { act: { boss: { clip: 'command' } }, line: { name: '鐵閘・奧德溫', text: '「又一個。」', time: 1.2 }, sound: ['sting', 'slam'], shake: 0.4, camera: [{ at: 'boss', zoom: 0.19, yaw: 10, pitch: 0, lift: 1.7, fov: 48 }, { at: 'boss', zoom: 0.17, yaw: 6, pitch: 0, lift: 1.7, fov: 48, time: 1.2, ease: 'out' }], wait: 1.2 },
     ],
   },
   {

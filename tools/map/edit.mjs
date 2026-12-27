@@ -135,13 +135,13 @@ const OPS = {
     if (k === 'PROPS' && !PROP_KINDS.includes(op.kind)) throw new Error(`道具 kind：${PROP_KINDS.join('、')}`);
     if (k === 'CRATES' && !CRATE_KINDS.includes(op.kind)) throw new Error(`箱子 kind：${CRATE_KINDS.join('、')}`);
     if (k === 'BOSS_SPAWNS' && !PLACEABLE_BOSSES.includes(op.kind)) throw new Error(`Boss kind：${PLACEABLE_BOSSES.join('、')}`);
-    if (op.keys || k === 'DOORS') { const msg = lockError({ keys: op.keys }); if (msg) throw new Error(`keys ${msg}`); }
+    if (op.keys || k === 'DOORS') { const msg = lockError(op); if (msg) throw new Error(`keys ${msg}`); }
     if (k === 'DOORS' && !DOOR_STYLES[op.style || 'wood']) throw new Error(`門的 style：${Object.keys(DOOR_STYLES).join('、')}`);
     if (k === 'ITEM_SPOTS') { const msg = spotError(op); if (msg) throw new Error(`擺放點${msg}`); }
     if (['EXTRACTS', 'DISTRICTS', 'BOSS_SPAWNS', 'DOORS'].includes(k) && !op.name) throw new Error('要給 name');
     S.O[k].push({
       PROPS: () => [op.kind, x, y, op.turn || 0], CRATES: () => [x, y, op.kind, ...(op.keys ? [{ keys: op.keys }] : [])],
-      DOORS: () => ({ name: op.name, keys: op.keys, x, y, w: op.size?.[0] ?? 2, h: op.size?.[1] ?? 1, style: op.style || 'wood', ...(op.boss && { boss: op.boss }) }), ITEM_SPOTS: () => ({ x, y, loot: op.loot, chance: op.chance, ...(op.qty > 1 && { qty: op.qty }) }), ENEMY_SPAWNS: () => (op.guard ? [x, y, 'guard'] : [x, y]),
+      DOORS: () => ({ name: op.name, ...(op.inside ? { inside: op.inside } : { keys: op.keys }), x, y, w: op.size?.[0] ?? 2, h: op.size?.[1] ?? 1, style: op.style || 'wood', ...(op.boss && { boss: op.boss }) }), ITEM_SPOTS: () => ({ x, y, loot: op.loot, chance: op.chance, ...(op.qty > 1 && { qty: op.qty }) }), ENEMY_SPAWNS: () => (op.guard ? [x, y, 'guard'] : [x, y]),
       BOSS_SPAWNS: () => ({ boss: op.kind, name: op.name, x, y, ...(op.simulationOnly ? { simulationOnly: true } : { chance: op.chance ?? Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, op.kind)) }) }),
       PLAYER_SPAWNS: () => [x, y], EXTRACTS: () => ({ name: op.name, x, y, ...(op.keys && { keys: op.keys }) }), DISTRICTS: () => ({ name: op.name, x, y, ...(op.cover && { cover: op.cover }) }),
     }[k]());

@@ -42,6 +42,9 @@ const SOUNDS = {
   bell: () => {
     for (const d of [0, 1100]) for (const [f, dur, vol] of [[196, 2.6, 0.2], [392, 1.9, 0.12], [470, 1.5, 0.09], [588, 1.1, 0.06]]) setTimeout(() => playTone(f, dur, vol, 'sine'), d);
   },
+  march: () => { for (let k = 0; k < 5; k++) setTimeout(() => { playNoise({ vol: 0.4, from: 240, to: 70, dur: 0.14, type: 'lowpass' }); playNoise({ vol: 0.12, from: 3200, to: 1500, dur: 0.08, type: 'bandpass', q: 2 }); }, k * 560); },
+  boots: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.13, from: 700, to: 180, dur: 0.06, q: 2 }), k * 170 + (k % 3) * 35); },
+  cock: () => { for (const d of [0, 90, 150, 260, 330]) setTimeout(() => { playNoise({ vol: 0.22, from: 2400, to: 900, dur: 0.05, q: 3 }); playTone(900, 0.03, 0.04, 'square'); }, d); },
   slam: () => { playNoise({ vol: 1, from: 300, to: 60, dur: 0.35, type: 'lowpass' }); playTone(60, 0.5, 0.35, 'sine'); },
   riser: () => { playNoise({ vol: 0.35, from: 90, to: 1600, dur: 1.4, type: 'bandpass', q: 1.5 }); for (let k = 0; k < 6; k++) setTimeout(() => playTone(70 + k * 9, 0.5, 0.06 + k * 0.02, 'sawtooth'), k * 220); },
   ring: () => { playTone(3100, 3.2, 0.05, 'sine'); playTone(3135, 2.6, 0.03, 'sine'); },
@@ -62,12 +65,22 @@ class Actor {
     this.rise = null;        // 爬起來（riseMotion.js）
     this.t = 0;              // 倒下或爬起來過了幾秒
     this.goal = null;        // 移動中：{ to, speed, run, face }
+    this.motion = null;      // 正在播的招式影格 { id, t }，只有用影格動作的 Boss 有；播完停在最後一格
+    this.aimK = this.aimTo = 0; // 舉槍程度
     this.saved = own ? null : { pos: mesh.position.clone(), rot: mesh.rotation.clone(), visible: mesh.visible };
     if (own) {
       this.clip = makeVisClip(mesh, raid.vision);
       this.clip.set(false);
       raid.scene.add(mesh);
     }
+  }
+
+  /** 借用的本人整隻顯示，不照玩家視野裁切。觸發演出的那一幀視野還會再算一次，所以每幀都要設 */
+  reveal() {
+    if (this.own) return;
+    this.mesh.visible = !this.hidden;
+    this.borrowed?.set(false);
+    this.borrowed?.hide(false);
   }
 
   /** 位置直接換過去 */
@@ -77,14 +90,19 @@ class Actor {
     this.ride = null;
   }
 
-  act({ face, fall, rise, hide, weapon }) {
+  act({ face, fall, rise, hide, weapon, clip, aim }) {
     if (face != null) this.wantYaw = rad(face);
+    if (clip !== undefined) this.motion = clip && { id: clip, t: 0 };
+    if (aim != null) this.aimTo = aim ? 1 : 0;
     if (fall) this.drop(fall);
     if (rise && this.fall) {
       this.rise = makeRise(this.fall, rise === true ? undefined : rise);
       this.t = 0;
     }
-    if (hide != null) this.mesh.visible = !hide;
+    if (hide != null) {
+      this.hidden = hide;
+      this.mesh.visible = !hide;
+    }
     if (weapon !== undefined && this.own) {
       setChibiWeapon(this.mesh, weapon);
       this.clip.track(this.mesh.userData.weaponMesh);
@@ -126,6 +144,7 @@ class Actor {
 
   update(dt, time) {
     const { goal, pos, mesh, ride } = this, x = pos.x, z = pos.z;
+    this.reveal();
     if (ride) pos.copy(ride.on.pos).add(ride.offset);
     else if (goal) {
       const dx = goal.to.x - x, dz = goal.to.z - z, d = Math.hypot(dx, dz), step = goal.speed * dt;
@@ -148,7 +167,9 @@ class Actor {
     mesh.position.copy(pos);
     poseChibiFeet(mesh, dt, ride ? 0 : pos.x - x, ride ? 0 : pos.z - z);
     poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run, calm: true });
-    mesh.userData.ownPose?.({ time, moving: !!goal, running: !!goal?.run }); // 有專屬姿勢的 Boss
+    this.aimK += (this.aimTo - this.aimK) * (1 - Math.exp(-dt * 8));
+    if (this.motion) this.motion.t += dt;
+    mesh.userData.ownPose?.({ time, moving: !!goal, running: !!goal?.run, clip: this.motion?.id, t: this.motion?.t, aimK: this.aimK }); // 有專屬姿勢的 Boss 與手下
   }
 
   dispose() {
@@ -222,7 +243,7 @@ export class Cutscenes {
     this.raid = raid;
     this.rig = new CameraRig();
     this.focus = new THREE.Vector3();
-    this.list = raid.bossTest ? [] : only ? [CUTSCENE[only]] : CUTSCENES.filter((s) => s.on && (!s.testOnly || test) && !(s.once && seen.includes(s.id)));
+    this.list = raid.bossTest ? [] : only ? [CUTSCENE[only]] : CUTSCENES.filter((s) => s.on && (!s.testOnly || test) && !(s.once && seen.includes(s.id)) && !(s.again && !seen.includes(s.again)));
     this.watched = [];   // 這局看過的 once 演出 id
     this.queue = [];
     this.cur = null;
@@ -324,8 +345,8 @@ export class Cutscenes {
       const unit = id === 'player' ? this.raid.player : this.cur.live[id];
       if (!unit) throw new Error(`演出 ${this.cur.scene.id} 沒有演員「${id}」`);
       const actor = new Actor(this.raid, unit.mesh, unit.pos, false);
-      unit.clip?.set(false);
-      unit.mesh.visible = true;
+      actor.borrowed = unit.clip ?? null;
+      actor.reveal();
       this.actors.set(id, actor);
     }
     return this.actors.get(id);

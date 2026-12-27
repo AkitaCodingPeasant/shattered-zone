@@ -6,7 +6,7 @@ import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import { outfitBaron } from './baronModel.js';
 import { outfitCollector } from './collectorModel.js';
-import { applyPose } from './bossClips.js';
+import { applyPose, clipPose } from './bossClips.js';
 import { outfitDuelist } from './duelistModel.js';
 import { duelistStance } from './duelistMotion.js';
 import { outfitApothecary } from './apothecaryModel.js';
@@ -17,6 +17,8 @@ import { outfitFounder } from './founderModel.js';
 import { founderStance, poseFounder } from './founderMotion.js';
 import { outfitFerryKnight } from './ferryKnightModel.js';
 import { ferryKnightStance } from './ferryKnightMotion.js';
+import { outfitGatekeeper } from './gatekeeperModel.js';
+import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
 import { outfitFerryGuard } from './ferryGuardModel.js';
 import { ferryGuardStance } from './ferryGuardMotion.js';
 import {
@@ -38,17 +40,19 @@ export const BOSSES = {
   listener: { name: BOSS_NAMES.listener, color: '#e2c48c' },
   founder: { name: BOSS_NAMES.founder, color: '#f0b45a' },
   ferryKnight: { name: BOSS_NAMES.ferryKnight, color: '#8fd0cd' },
+  gatekeeper: { name: BOSS_NAMES.gatekeeper, color: '#e0b060' },
 };
 
 const ferryGuard = (kind, skin) => ({ chibi: { tunic: 0x857a60, skin, hair: 0 }, outfit: (char) => outfitFerryGuard(char, kind), stance: ferryGuardStance(kind) });
 
-/** 用影格動作的 Boss 與手下（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢 */
+/** 用影格動作的 Boss 與手下（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢；clips 給演出用（步驟的 act.clip） */
 const CLIP_BOSSES = {
   duelist: { chibi: { tunic: 0x25262e, skin: 0, hair: 3, hairStyle: 'tied' }, outfit: outfitDuelist, stance: duelistStance },
   apothecary: { chibi: { tunic: 0x2b3a36, skin: 0, hair: 4, hairStyle: 'sidePart' }, outfit: outfitApothecary, stance: apothecaryStance },
   listener: { chibi: { tunic: 0x6e5340, skin: 2, hair: 4, hairStyle: 'shoulder' }, outfit: outfitListener, stance: listenerStance },
   founder: { chibi: { tunic: 0x5c6a66, skin: 0, hair: 4, hairStyle: 'cropped' }, outfit: outfitFounder, stance: founderStance, pose: poseFounder },
   ferryKnight: { chibi: { tunic: 0x1f6468, skin: 0, hair: 0 }, outfit: outfitFerryKnight, stance: ferryKnightStance },
+  gatekeeper: { chibi: { tunic: 0x31383f, skin: 0, hair: 0 }, outfit: outfitGatekeeper, stance: gatekeeperStance, clips: GATEKEEPER_CLIPS },
   ferry_shield: ferryGuard('shield', 1), ferry_spear: ferryGuard('spear', 0), ferry_bow: ferryGuard('bow', 2),
 };
 
@@ -179,7 +183,8 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     own.outfit(char);
     char.userData.ownRun = true;
     // 演出不會呼叫 poseBody，借用模型時靠這個擺姿勢
-    char.userData.ownPose = ({ time, moving, running }) => (own.pose ?? applyPose)(char, own.stance({ moving, running }, char.userData.gait), { time, stepping: moving });
+    char.userData.ownPose = ({ time, moving, running, clip, t }) => (own.pose ?? applyPose)(char,
+      clip ? clipPose(own.clips[clip], t) : own.stance({ moving, running }, char.userData.gait), { time, stepping: moving && !clip });
     return char;
   }
   if (id === 'warden') {

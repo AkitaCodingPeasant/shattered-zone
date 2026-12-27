@@ -9,7 +9,7 @@ import { footprintCells } from '../data/footprints.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES, CAT_NAME, ITEMS } from '../data/items.js';
 import { GROUND_LOOT } from '../data/groundLoot.js';
-import { KEYS, DOOR_STYLES } from '../data/keys.js';
+import { KEYS, DOOR_SIDES, DOOR_STYLES } from '../data/keys.js';
 
 /** 同一位 Boss 還沒分配的機率 */
 const chanceLeft = (boss) => Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, boss));
@@ -232,6 +232,8 @@ export function renderProps() {
       const total = chanceTotal(S.O.BOSS_SPAWNS, o.boss), extras = {};
       for (const { label } of siteCells(o)) extras[label] = (extras[label] || 0) + 1;
       if (o.garrison) extras['駐地範圍'] = 1;
+      if (o.entrance) extras['入場範圍'] = o.entrance.length;
+      if (o.arena) extras['主場範圍'] = 1;
       const extraText = Object.entries(extras).map(([label, n]) => `${label} ${n}`).join('、');
       html += `<label>Boss <select data-f="boss">${o.boss ? '' : '<option value="" selected>請選擇 Boss</option>'}${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${b === o.boss ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
         <label>地點名稱 <input data-f="name" value="${escapeAttr(o.name)}"></label>
@@ -244,7 +246,8 @@ export function renderProps() {
         <label>寬 <input type="number" data-f="w" min="1" max="8" value="${o.w}"></label>
         <label>深 <input type="number" data-f="h" min="1" max="8" value="${o.h}"></label>
         <label>外觀 <select data-f="style">${Object.entries(DOOR_STYLES).map(([v, n]) => `<option value="${v}" ${o.style === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <div class="help">可以開門的鑰匙（至少勾一把）</div>${keyBoxes(o.keys)}
+        <label>單向門 <select data-f="inside"><option value="">不是，要用鑰匙</option>${Object.keys(DOOR_SIDES).map((v) => `<option value="${v}" ${o.inside === v ? 'selected' : ''}>只能從${{ north: '北', south: '南', west: '西', east: '東' }[v]}側打開</option>`).join('')}</select></label>
+        ${o.inside ? '' : `<div class="help">可以開門的鑰匙（至少勾一把）</div>${keyBoxes(o.keys ?? [])}`}
         <label>開門出現 <select data-f="doorBoss"><option value="">沒有 Boss</option>${PLACEABLE_BOSSES.map((b) => `<option value="${b}" ${o.boss?.id === b ? 'selected' : ''}>${BOSS_NAMES[b]}</option>`).join('')}</select></label>
         ${o.boss ? `<label>Boss 位置 x <input type="number" data-f="bossX" value="${o.boss.cell[0]}"></label><label>y <input type="number" data-f="bossY" value="${o.boss.cell[1]}"></label>` : ''}`;
     } else if (k === 'ITEM_SPOTS') {
@@ -279,11 +282,12 @@ export function renderProps() {
         else if (f === 'spotChance') o.chance = Math.max(1, Math.min(100, +v || 1));
         else if (f === 'qty') { const n = Math.min(ITEMS[o.loot].stack, Math.max(1, Math.round(+v) || 1)); if (n > 1) o.qty = n; else delete o.qty; }
         else if (f === 'style') o.style = v;
+        else if (f === 'inside') { if (v) { o.inside = v; delete o.keys; } else { delete o.inside; o.keys = []; } }
         else if (f === 'doorBoss') { if (v) o.boss = { id: v, cell: o.boss?.cell ?? [o.x, o.y - 5] }; else delete o.boss; }
         else if (f === 'bossX' || f === 'bossY') o.boss.cell[f === 'bossX' ? 0 : 1] = Math.round(+v) || 0;
         else if (f === 'boss') {
           // 小隊、巡路與駐地是原本那位 Boss 專用的
-          for (const key of ['members', 'patrol', 'garrison']) delete o[key];
+          for (const key of ['members', 'patrol', 'garrison', 'entrance', 'arena']) delete o[key];
           if (!o.boss && !o.simulationOnly) o.chance = chanceLeft(v);
           o.boss = v;
         } else if (f === 'chance') o.chance = Math.max(0, Math.min(100, Math.round(+v) || 0));

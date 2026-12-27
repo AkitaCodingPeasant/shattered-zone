@@ -133,7 +133,8 @@ export function placeObjects(t, PROPS, CRATES) {
 
 /**
  * 上鎖的門（格式見 keys.js）：檢查擺放位置，close 時把佔的格子設成實心、擋視線與子彈。
- * 要在 placeObjects() 之後、updatePassability(t) 之前呼叫。地圖編輯器用 close = false，當成有鑰匙來檢查走不走得到。
+ * 要在 placeObjects() 之後、updatePassability(t) 之前呼叫。地圖編輯器用 close = false，當成有鑰匙來檢查走不走得到；
+ * 單向門照樣關著，裡面必須有別的路進得去。
  */
 export function placeDoors(t, DOORS, close = true) {
   const { W, H } = t;
@@ -148,7 +149,7 @@ export function placeDoors(t, DOORS, close = true) {
       else if (t.level[i] !== t.level[y * W + x]) bad('底下高度不一致', cx, cy);
       cells.push(i);
     }
-    if (close) for (const i of cells) t.solid[i] = t.opaque[i] = 1;
+    if (close || door.inside) for (const i of cells) t.solid[i] = t.opaque[i] = 1;
     return { ...door, cx: x + w / 2, cz: y + h / 2, cells };
   });
 }

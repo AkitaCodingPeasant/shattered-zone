@@ -3,6 +3,7 @@
  * 以及剪貼簿／印章（複製、旋轉、翻轉、貼上）。
  */
 import { mapSite } from '../data/bossSites.js';
+import { DOOR_SIDES } from '../data/keys.js';
 import { S, inb, gridOf, setCell, original, touchObjects, cloneObjs, OBJ, OBJECT_KEYS, footprintSize } from './state.js';
 import { WALL_CHARS, FLOOR_CHARS, VOID_CHARS, MAX_HEIGHT_LEVEL, heightLevel, levelCell, readHeightSetting } from '../data/terrain.js';
 
@@ -222,6 +223,7 @@ export function transformClip(clip, kind) {
       if (o.boss) o.boss.cell = moveRect(...o.boss.cell, 1, 1);
       [o.x, o.y] = moveRect(x, y, fw, fh);
       if (kind === 'rot') [o.w, o.h] = [fh, fw];
+      if (o.inside) o.inside = turnSide(o.inside, kind);
     } else if (k === 'BOSS_SPAWNS') {
       mapSite(o, ([a, b]) => moveRect(a, b, 1, 1), ([a, b, rw, rh]) => [...moveRect(a, b, rw, rh), ...(kind === 'rot' ? [rh, rw] : [rw, rh])]);
     } else {
@@ -229,6 +231,12 @@ export function transformClip(clip, kind) {
     }
   }
   return { w: nw, h: nh, L, Hm, objs, name: clip.name };
+}
+
+/** 單向門的裡面在旋轉或翻轉後朝哪一側 */
+function turnSide(side, kind) {
+  const [dx, dy] = DOOR_SIDES[side], to = kind === 'rot' ? [-dy, dx] : kind === 'fh' ? [-dx, dy] : [dx, -dy];
+  return Object.keys(DOOR_SIDES).find((s) => DOOR_SIDES[s][0] === to[0] && DOOR_SIDES[s][1] === to[1]);
 }
 
 /** 浮動剪貼簿的左上角（滑鼠在中間） */

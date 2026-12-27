@@ -37,6 +37,7 @@ import { Collector } from './collector.js';
 import { Duelist } from './duelist.js';
 import { Founder } from './founder.js';
 import { FerryKnight } from './ferryKnight.js';
+import { Gatekeeper } from './gatekeeper.js';
 import { Listener } from './listener.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon } from './windpassBosses.js';
@@ -106,7 +107,7 @@ const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
-  duelist: Duelist, listener: Listener, founder: Founder, ferryKnight: FerryKnight };
+  duelist: Duelist, listener: Listener, founder: Founder, ferryKnight: FerryKnight, gatekeeper: Gatekeeper };
 
 // 箭矢、弩矢、費里的能量砲、索爾坎的投矛與巴爾薩的砲彈（共用幾何與材質）
 const PROJ = {
@@ -330,7 +331,9 @@ export class Raid {
     if (this.scripted) this.placeScripted(noEnemies ? { ...this.scripted, squads: [] } : this.scripted);
     if (this.scripted?.startHp && !spawnAt) this.player.hp = this.scripted.startHp;
     this.bosses = [];
+    this.entrances = []; // 還沒出現、等玩家走進入場範圍的 Boss：[代號, Boss 點]
     for (const [id, site] of bossSites) {
+      if (site.entrance && !bossTest) { this.entrances.push([id, site]); continue; }
       if (site.appearanceOnly) {
         const members = site.displayMembers ?? { [id]: { cell: site.boss } };
         const models = Object.entries(members).map(([member, { cell }]) => {
@@ -428,6 +431,7 @@ export class Raid {
     if (kind !== 'scene' || this.cutscenes.active) return;
     const { on, sim } = CUTSCENE[id];
     if (on?.type === 'boss') this.releaseBoss({ id: on.boss, cell: sim.boss }); // 出現時就會播
+    else if (on?.type === 'entrance') this.enterBoss(on.boss, BOSS_SPAWNS[on.boss].find((s) => s.map === this.mapInfo.id));
     else this.cutscenes.play(id);
   }
 
@@ -741,6 +745,7 @@ export class Raid {
     this.quests?.update(dt, input);
     this.operations?.update(dt);
     this.cutscenes.checkAreas();
+    this.checkEntrances();
     this.updateExtraction(dt);
     this.tutorial?.update(dt);
     this.updateCommon(dt);
@@ -2108,8 +2113,13 @@ export class Raid {
     c.padlock = null;
   }
 
-  openDoor(door, key) {
-    this.spendKey(key, door.name);
+  /** 用鑰匙開鎖；單向門沒有鑰匙，從裡面直接打開 */
+  openDoor(door, key = null) {
+    if (key) this.spendKey(key, door.name);
+    else {
+      this.ui.message(`打開了${door.name}`, '#e8c470');
+      playTone(150, 0.12, 0.14, 'square');
+    }
     door.unlock(this.player.pos);
     this.world.openDoor(door.cells);
     this.vision.invalidate();
@@ -2133,13 +2143,40 @@ export class Raid {
     this.actors.push(...units);
     for (const unit of units) {
       this.packEnemyLoot(unit);
-      unit.reactToShot(this.player.pos);
+      unit.reactToShot(this.player.pos, this.player);
     }
     this.actors.push(...guards);
     for (const unit of guards) this.packEnemyLoot(unit);
     this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
     this.cutscenes.emit('boss', { boss: id }, { boss: units[0] });
     return units;
+  }
+
+  /** 玩家走進 Boss 點的入場範圍（data/bossSites.js 的 entrance）*/
+  checkEntrances() {
+    if (!this.entrances.length || !this.player.alive || this.cutscenes.active) return;
+    const { pos } = this.player, x = pos.x / CELL, z = pos.z / CELL;
+    const hit = this.entrances.find(([, site]) => site.entrance.some(([a, b, w, h]) => x >= a && x < a + w && z >= b && z < b + h));
+    if (!hit) return;
+    this.entrances.splice(this.entrances.indexOf(hit), 1);
+    this.enterBoss(...hit);
+  }
+
+  /** 帶著手下入場：先站好位置，演完（或跳過）才開打 */
+  enterBoss(id, site) {
+    const units = this.spawnBoss(id, site), [boss, ...members] = units;
+    for (const unit of units) {
+      unit.yaw = unit.homeYaw ?? unit.yawTo(this.player.pos);
+      unit.syncMesh(0, 0, 0);
+      this.packEnemyLoot(unit);
+    }
+    this.actors.push(...units);
+    const begin = () => {
+      this.ui.message(`${boss.name}出現了！`, '#ff8a6a');
+      boss.begin(this.player);
+    };
+    const live = { boss, ...Object.fromEntries(members.map((m, i) => [`m${i}`, m])) };
+    if (!this.cutscenes.emit('entrance', { boss: id }, live, begin)) begin();
   }
 
   inLootReach(pos, c, distance = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z)) {

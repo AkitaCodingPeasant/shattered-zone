@@ -10,15 +10,20 @@
  *
  * 鎖記著「哪些鑰匙能開」，所以一把鑰匙可以對多個鎖，一個鎖也可以有多把鑰匙。放在 maps/<id>/objects.js：
  *   CRATES  [x, y, 種類, { keys: [鑰匙 id, …] }]：第四項省略＝沒上鎖
- *   DOORS   { name, keys, x, y, w, h, style, boss? }
+ *   DOORS   { name, keys, x, y, w, h, style, boss?, inside? }
  *             x, y, w, h  門占的格子（關著時擋人、擋子彈、擋視線），要放在牆的缺口上
  *             style       外觀，見 DOOR_STYLES
  *             boss        { id: Boss 代號, cell: [x, y] }：開門時 Boss 在那一格出現
+ *             inside      單向門：裡面是門的哪一側（DOOR_SIDES）。只能從裡面拉開門閂，不用鑰匙，keys 不填
  *   EXTRACTS 的 keys：撤離點在上鎖的門後面。每局固定開放，不佔隨機抽選的名額，傭兵也不會選；門打開前畫面會寫需要哪把鑰匙
  * 每局重置；開了的門這一局不會再關上。敵人打不開鎖。
  */
 export const UNLOCK_TIME = 1.5; // 開鎖要按住幾秒
 export const DOOR_REACH = 1.3;  // 離門幾公尺內可以開
+
+export const UNBAR_TIME = 0.8;   // 單向門拉開門閂要按住幾秒
+/** 單向門的裡面在哪一側：從門往哪個方向 */
+export const DOOR_SIDES = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 
 export const DOOR_STYLES = { wood: '木門', vault: '寶庫鐵門', gate: '禁錮大門' };
 
@@ -46,6 +51,10 @@ export const KEYS = {
 
 /** 鎖的設定有沒有問題：回傳錯誤訊息，沒問題回傳 null */
 export function lockError(lock) {
+  if (lock.inside) {
+    if (!DOOR_SIDES[lock.inside]) return `的單向門方向不正確：${lock.inside}`;
+    return lock.keys?.length ? '是單向門，不能再設定鑰匙' : null;
+  }
   if (!lock.keys?.length) return '沒有設定鑰匙';
   const unknown = lock.keys.filter((id) => !KEYS[id]);
   return unknown.length ? `有不存在的鑰匙 ${unknown.join('、')}` : null;

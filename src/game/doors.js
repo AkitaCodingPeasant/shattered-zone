@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
+import { DOOR_SIDES } from '../data/keys.js';
 
-/** 上鎖的門：外觀與開門動畫。規則（擋路、鑰匙）在 world.openDoor() 與 interactions.js，資料格式見 data/keys.js */
+/** 上鎖的門與單向門：外觀與開門動畫。規則（擋路、鑰匙）在 world.openDoor() 與 interactions.js，資料格式見 data/keys.js */
 const HEIGHT = 2.15;
 const POST = 0.16;        // 門框粗細
 const OPEN_ANGLE = 1.62;  // 門扇打開的角度
@@ -41,6 +42,14 @@ export function makeDoorMesh(door) {
     group.add(hinge);
     return { hinge, side };
   });
+  // 單向門：門閂橫在裡面那一側，從外面看不到
+  const [sx, sz] = DOOR_SIDES[door.inside] ?? [0, 0];
+  if (door.inside) {
+    const bar = new THREE.Group();
+    box(bar, inner - 0.1, 0.17, 0.12, M.band, 0, 1.12, (sx + sz) * 0.2);
+    group.add(bar);
+    group.userData.bar = bar;
+  }
   group.rotation.y = upright ? Math.PI / 2 : 0;
   group.position.set(door.cx * CELL, 0, door.cz * CELL);
   group.userData.leaves = leaves;
@@ -52,6 +61,7 @@ export class Door {
     this.data = data;
     this.name = data.name;
     this.keys = data.keys;
+    this.inside = data.inside ?? null;
     this.boss = data.boss ?? null;
     this.cells = data.cells;
     this.mesh = makeDoorMesh(data);
@@ -68,11 +78,18 @@ export class Door {
     return Math.hypot(Math.max(x * CELL - pos.x, 0, pos.x - (x + w) * CELL), Math.max(y * CELL - pos.z, 0, pos.z - (y + h) * CELL));
   }
 
+  /** 單向門：從這個位置拉不拉得到門閂 */
+  reachesBar(pos) {
+    const { cx, cz } = this.data, [sx, sz] = DOOR_SIDES[this.inside];
+    return (pos.x - cx * CELL) * sx + (pos.z - cz * CELL) * sz > 0;
+  }
+
   /** 門扇往玩家的另一側打開 */
   unlock(from) {
     const { cx, cz, w, h } = this.data;
     this.swing = (h > w ? from.x - cx * CELL : from.z - cz * CELL) >= 0 ? 1 : -1;
     this.open = this.data.open = true;
+    if (this.mesh.userData.bar) this.mesh.userData.bar.visible = false;
   }
 
   update(dt) {

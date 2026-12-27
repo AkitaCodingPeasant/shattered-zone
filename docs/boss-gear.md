@@ -104,4 +104,6 @@
 
 在角色預覽的 Boss 合覽選擇「奔跑」時，`poseTrioRun()` 讓雷恩雙手持劍在身側交替擺動，羅蘭則單手向後拖劍，劍尖沿地面移動。
 
+要等玩家走近才帶著手下入場的 Boss，在 Boss 點填 `entrance`（範圍），由 `raid.enterBoss()` 生成、播放演出，再呼叫 Boss 的 `begin(player)` 開打。`arena` 是主場範圍，離開後的反應寫在 Boss 自己的程式裡（例：`gatekeeper.js` 的 `GateWatch`）。
+
 在 `src/game/` 新增繼承 `Enemy` 的類別，參考 `josh.js`。沒有一般武器、全靠專屬招式的單人 Boss 可以改繼承 `clipBoss.js` 的 `ClipBoss`，它已處理動作切換、近戰判定、紅線與死後清理（例：`duelist.js`），並在 `bossModels.js` 的 `CLIP_BOSSES` 登記模型與站姿。要彈開、擋下（回傳 `'block'`，例：`collector.js` 的大盾）或閃過遠程攻擊時，實作 `interceptRanged(shooter, from)`，`raid.js` 會在火器與箭矢命中前詢問（例：`ronin.js`，數值在 `src/data/ronin.js`）。不靠盔甲物品的減傷用 `guard`，發射特殊飛行物用 `fireProjectile()` 的 `kind`、`fizzle`、`smash`（轟穿矮掩體與窗戶）等選項（例：`warden.js`、`founder.js`，數值在 `src/data/` 的同名檔案）。在 `raid.js` 的 `BOSS_TYPES` 註冊類別，把代號加進 `src/data/bossSites.js` 的 `PLACEABLE_BOSSES`，再用地圖編輯器放 Boss 點（至少一個，可設為只在模擬出現），並更新 `bossModels.js` 的模型、`items.js` 的 `BOSS_NAMES` 與 `BOSS_DROPS`，以及角色預覽的遺物組合。模型外觀可從 [角色模型與動作](animation.md) 查起。
