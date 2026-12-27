@@ -32,7 +32,7 @@ const smashed = { ...guard, weapon: [0.08, y(0.6), 0.36], rot: [0.42, 0, 0], bod
 const tug = { ...smashed, weapon: [0.09, y(0.65), 0.28], body: [0, -0.18, 0.02], torso: [0.36, 0.02, 0.07] };
 
 const STEP = 0.17; // 衝撞時一步多久
-const blow = [[0, guard], [HAMMER.hit - 0.28, heaved], [HAMMER.hit - 0.1, heaved], [HAMMER.hit, smashed, 'in'], [HAMMER.hit + HAMMER.active, smashed]];
+const blow = [[0, guard], [HAMMER.hit * 0.45, heaved], [HAMMER.hit * 0.75, heaved], [HAMMER.hit, smashed, 'in'], [HAMMER.hit + HAMMER.active, smashed]];
 /** 鎚頭卡地 time 秒，拔兩次才拔出來 */
 const stuck = (time) => {
   const from = HAMMER.hit + HAMMER.active, end = from + time;

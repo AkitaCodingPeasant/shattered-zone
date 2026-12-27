@@ -33,7 +33,7 @@ export const FLAME_SQUAD = {
 export const BOSS_SQUADS = {
   leon: ['blade', 'blade', 'axe', 'axe'],
   ferryKnight: ['shield', 'shield', 'bow', 'bow', 'spear', 'spear'], // 數值見 ferryKnight.js
-  gatekeeper: Array(5).fill('gunner'), // 數值見 gatekeeper.js
+  gatekeeper: Array(6).fill('gunner'), // 數值見 gatekeeper.js
 };
 export const LEON_RANGE = 50;
 export const LEON_FOV = Math.PI * 4 / 3;

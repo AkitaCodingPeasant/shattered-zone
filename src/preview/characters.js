@@ -23,6 +23,7 @@ import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
 import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
 import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion.js';
 import { FERRY_GUARDS } from '../data/ferryKnight.js';
+import { GATE_GUNNER } from '../data/gatekeeper.js';
 import { FERRY_GUARD_CLIPS, ferryGuardStance } from '../game/ferryGuardMotion.js';
 import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from '../game/ferryKnightMotion.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from '../game/gatekeeperMotion.js';
@@ -339,6 +340,13 @@ function buildLayout() {
           place(makeActor({ boss: `ferry_${kind}` }), s * x, z);
           layoutGroup.add(label(FERRY_GUARDS[kind].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
         }
+      }
+    } else if (ui.bossLineup === 'gateSquad') {
+      cols = 1;
+      addBoss('gatekeeper', 0, -0.2, 2.05);
+      for (const [x, z] of [[-3.4, 0.2], [-1.8, 0.6], [1.8, 0.6], [3.4, 0.2]]) {
+        place(makeActor({ boss: 'gate_gunner', weaponId: GATE_GUNNER.weapon }), x, z);
+        layoutGroup.add(label(GATE_GUNNER.name, x, z + 1.3, 0.24, '#d8b98c'));
       }
     } else if (ui.bossLineup === 'traders') {
       const lineup = Object.entries(TRADER_MODELS);

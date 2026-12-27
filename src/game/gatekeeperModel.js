@@ -11,23 +11,23 @@ const SIDES = [-1, 1];
 const SCALE = new THREE.Vector3(1.33, 1.3, 1.28);
 const HEAD_SCALE = 1.1; // 換算回世界大小後的頭
 
-const iron = material(0x7b858d, 0.5, 0.36);
-const ironDark = material(0x4a535b, 0.6, 0.32);
-const ironEdge = material(0xb4bec5, 0.4, 0.44);
-const mail = material(0x2b3136, 0.85, 0.3);
-const crimson = material(0x6b1f2a, 0.95);
-const crimsonDark = material(0x431520, 0.96);
-const gold = material(0xd9ab52, 0.44, 0.45);
-const strap = material(0x3d2a1f, 0.92);
-const horn = material(0xd9c7a0, 0.7);
-const wood = material(0x4c3324, 0.88);
-const slit = material(0x050607, 1);
+export const iron = material(0x7b858d, 0.5, 0.36);
+export const ironDark = material(0x4a535b, 0.6, 0.32);
+export const ironEdge = material(0xb4bec5, 0.4, 0.44);
+export const mail = material(0x2b3136, 0.85, 0.3);
+export const crimson = material(0x6b1f2a, 0.95);
+export const crimsonDark = material(0x431520, 0.96);
+export const gold = material(0xd9ab52, 0.44, 0.45);
+export const strap = material(0x3d2a1f, 0.92);
+export const horn = material(0xd9c7a0, 0.7);
+export const wood = material(0x4c3324, 0.88);
+export const slit = material(0x050607, 1);
 
-const lathe = (pts, mat, seg = 28) => mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), mat, 0, 0, 0);
-const at = (a, r, h) => [Math.sin(a) * r, h, Math.cos(a) * r];
+export const lathe = (pts, mat, seg = 28) => mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), mat, 0, 0, 0);
+export const at = (a, r, h) => [Math.sin(a) * r, h, Math.cos(a) * r];
 
 /** 鐵閘紋章：直欄、橫欄，底下是尖刺。原點在中央，朝 +z */
-function portcullis(size, mat, r = 0.011) {
+export function portcullis(size, mat, r = 0.011) {
   const g = new THREE.Group();
   for (const x of [-0.5, -0.17, 0.17, 0.5]) {
     g.add(cord([[x * size, size * 0.5, 0], [x * size, -size * 0.45, 0]], r * size * 4, mat, 2));

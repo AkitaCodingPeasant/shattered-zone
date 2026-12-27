@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { playNoise, playTone } from '../core/audio.js';
 import { CELL } from '../config.js';
-import { angleDiff, rand } from '../core/util.js';
+import { angleDiff, rand, shuffle } from '../core/util.js';
 import {
   GATE_GUNNER, GATE_GUNNER_AI, GATE_SHOT, GATEKEEPER_AI, GATEKEEPER_CHARGE, GATEKEEPER_COMMAND, GATEKEEPER_HAMMER, GATEKEEPER_HUNT, GATEKEEPER_PROFILE,
 } from '../data/gatekeeper.js';
@@ -10,6 +10,7 @@ import { ClipBoss, flatDist } from './clipBoss.js';
 import { Enemy } from './enemy.js';
 import { sameCombatSide } from './factions.js';
 import { showStrikeWarnings } from './ferryGuard.js';
+import { makeGateGunner } from './gateGunnerModel.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
 import { setGatekeeperRage } from './gatekeeperModel.js';
 import { muzzleOf } from './models.js';
@@ -17,9 +18,12 @@ import { makeWarning } from './ronin.js';
 
 const FACTION = 'witch';
 const STRIKES = { hammer: GATEKEEPER_HAMMER };
+const RELOAD_MUL = 1.2; // 敵人裝填的時間倍率（見 enemy.js 的 startReload）
 const SWITCH_FOE = 3;   // 原本的對手這麼久沒人看到，才改打別人（秒）
 const LINE_CHECK = 0.15; // 每隔多久重算一次有幾把槍打得到人（秒）
+const VOLLEY_LOAD = GATEKEEPER_COMMAND.hit - 0.1; // 下令時還在裝填，但開火前裝得好的也算進齊射
 const SEARCH_AROUND = 7; // 追丟時在最後看到的位置附近幾公尺內找
+const SHIFT_TRIES = 16;  // 開完槍找新位置時試幾個點
 const MIN_SPREAD = 1.4; // 火槍手追擊時彼此至少隔多遠
 const hornCall = (vol) => {
   for (const [delay, f, dur] of [[0, 147, 0.5], [420, 196, 1.3]]) setTimeout(() => { playTone(f, dur, vol, 'sawtooth'); playTone(f * 1.5, dur, vol * 0.4, 'triangle'); }, delay);
@@ -31,7 +35,7 @@ const crashSound = (vol) => { playNoise({ vol, from: 420, to: 60, dur: 0.4, type
  *  待命（engaged 為 false，只理會進到中庭的人）→ 交戰 → 對手離開中庭一下子就 hunting（追擊）→ 回到中庭恢復交戰；甩掉視線夠久就退回待命
  */
 class GateWatch {
-  /** arena 是中庭範圍 [x, y, 寬, 深]（格），沒有就不會追擊 */
+  /** arena 是中庭與四周迴廊的範圍 [x, y, 寬, 深]（格），沒有就不會追擊 */
   constructor(boss, arena) {
     this.boss = boss;
     this.raid = boss.raid;
@@ -45,6 +49,8 @@ class GateWatch {
     this.crossT = 0;       // 對手離開（或追擊時回到）中庭多久
     this.tickedAt = -1;
     this.volleyAt = 0;     // 下一次可以下令齊射的時間
+    this.hushUntil = 0;    // 在這之前火槍手不自行攻擊
+    this.roundAt = 0;      // 下一輪輪射的時間
     this.openGuns = 0;     // 現在有幾把槍打得到對手
     this.lineT = 0;
   }
@@ -98,6 +104,7 @@ class GateWatch {
       this.lineT = LINE_CHECK;
       this.openGuns = this.alive.filter((g) => g.hasLine(foe)).length;
     }
+    this.fireRound();
     this.crossT = inside === this.hunting ? this.crossT + dt : 0;
     if (!this.hunting && this.crossT >= GATEKEEPER_HUNT.grace) this.hunt(true);
     else if (this.hunting && this.crossT >= GATEKEEPER_HUNT.back) this.hunt(false);
@@ -140,8 +147,22 @@ class GateWatch {
     return guns ? this.openGuns < Math.min(2, guns) : !this.boss.sees;
   }
 
-  /** 現在能開火的火槍手 */
-  ready() { return this.alive.filter((g) => g.weapon.ready() && !g.volley && g.sees && g.staggerT <= 0); }
+  /** 打得到人、within 秒內裝填得好的火槍手 */
+  ready(within = 0) { return this.alive.filter((g) => (g.weapon.ready() || (g.weapon.reloading && g.weapon.reloadT <= within)) && !g.volley && g.aimT == null && g.hasLine(this.foe) && g.staggerT <= 0); }
+  /** 湊得到人齊射：至少兩把槍，只剩一人時一把 */
+  get canVolley() { return this.raid.elapsed >= this.volleyAt && this.ready(VOLLEY_LOAD).length >= Math.min(2, Math.max(1, this.alive.length)); }
+  /** 剛下令齊射：沒輪到開火的人也先停手 */
+  get hushed() { return this.raid.elapsed < this.hushUntil; }
+  /** 輪射：每隔一段時間挑幾名打得到人的一起瞄準、同時開火。快要齊射時先停，留時間裝填；口令遲遲沒來就繼續 */
+  fireRound() {
+    const now = this.raid.elapsed, left = this.volleyAt - now;
+    if (now < this.roundAt || this.hushed || !this.boss.alive || this.hunting) return;
+    if (left > -1 && left < GATE_GUNNER.aimTime + GATE_GUNNER_AI.reload * RELOAD_MUL - VOLLEY_LOAD) return;
+    const picked = shuffle(this.ready()).slice(0, GATE_GUNNER_AI.pair);
+    if (!picked.length) return;
+    this.roundAt = now + GATE_GUNNER_AI.round;
+    for (const g of picked) g.takeAim();
+  }
 }
 
 /** 奧德溫和火槍手共用：待命時的反應與走回原位 */
@@ -241,7 +262,7 @@ export class Gatekeeper extends watchman(ClipBoss) {
     // 躲起來、槍手倒光或追擊中才衝撞；走直線到得了人才衝，否則先繞過去
     const hidden = this.hideT >= A.hide, pressing = !watch.alive.length || hunting;
     if (hidden) this.flushing = true; // 記得要把躲著的人逼出來，繞到看得見的地方就衝
-    if (ready && !hunting && !this.flushing && this.last !== 'command' && now >= watch.volleyAt && watch.openGuns && watch.ready().length) { this.startCommand(); return; }
+    if (ready && !hunting && !this.flushing && this.last !== 'command' && watch.canVolley) { this.startCommand(); return; }
     if (ready && level && d <= A.near && this.exposed) {
       this.face(yaw, dt, A.turn);
       if (Math.abs(angleDiff(this.yaw, yaw)) < 0.6) this.play('hammer', { hits: new Set(), anchor: null });
@@ -261,7 +282,9 @@ export class Gatekeeper extends watchman(ClipBoss) {
     const G = GATEKEEPER_COMMAND, watch = this.gate;
     this.play('command', { exposed: true });
     watch.volleyAt = this.raid.elapsed + G.gap;
-    watch.ready().forEach((g, i) => g.order(watch.foe, G.hit + i * G.ripple));
+    watch.hushUntil = this.raid.elapsed + G.hit + G.hush;
+    for (const g of watch.alive) g.aimT = null;
+    watch.ready(VOLLEY_LOAD).forEach((g, i) => g.order(watch.foe, G.hit + i * G.ripple));
     this.raid.enemySound(this, 'horn', this.pos, (vol) => { playTone(220, 0.16, vol * 0.8, 'sawtooth'); playTone(165, 0.3, vol * 0.6, 'sawtooth'); });
   }
 
@@ -360,8 +383,8 @@ export class Gatekeeper extends watchman(ClipBoss) {
 }
 
 /**
- * 高台上的火槍手：聽到口令才一起開火（order），平時守在原位瞄著人。
- * 有人貼近、奧德溫倒下或追擊時，改成自己瞄準開火；追擊時會離開高台。
+ * 高台上的火槍手：聽到口令就一起開火（order），兩次齊射之間輪流瞄準開火（takeAim，由 GateWatch.fireRound 排）。開完槍邊裝填邊在附近換個位置，再繼續瞄著人。
+ * 有人貼近、奧德溫倒下或追擊時不再等口令；追擊時會離開高台。
  */
 class GateGunner extends watchman(Enemy) {
   constructor(raid, pos, watch) {
@@ -369,14 +392,18 @@ class GateGunner extends watchman(Enemy) {
     this.gate = watch;
     this.name = GATE_GUNNER.name;
     this.weapon.def = { ...this.weapon.def, reload: GATE_GUNNER_AI.reload };
+    this.post = this.home.clone(); // 現在守的位置，開完槍就換（shift）
+    this.blindT = 0;    // 站定後打不到人多久了
     this.volley = null; // 收到的口令：{ foe, t, at 開火時間, yaw、slope 鎖定的方向 }
-    this.homeYaw = watch.boss.home.x > pos.x ? Math.PI / 2 : -Math.PI / 2; // 面向中庭
+    const [x, y, w, h] = watch.arena ?? [watch.boss.home.x, watch.boss.home.z, 0, 0];
+    this.homeYaw = Math.atan2((x + w / 2) * CELL - pos.x, (y + h / 2) * CELL - pos.z); // 面向中庭
     this.shotDef = { ...this.weapon.shot, ...GATE_SHOT };
     raid.scene.add(this.aimLine); // 人被牆擋住時紅線照樣看得到
     // 演出中站定後舉槍
     this.mesh.userData.ownPose = ({ time, moving, aimK }) => { if (!moving) poseChibi(this.mesh, { time, moving: 0, aimK, calm: aimK < 0.5 }); };
   }
 
+  makeModel() { return makeGateGunner(this.weapon.item, this.armor); }
   get aimDuration() { return this.free ? GATE_GUNNER_AI.aimTime : super.aimDuration; }
   /** 不等口令，自己開火 */
   get free() { return this.gate.hunting || !this.gate.boss.alive; }
@@ -384,10 +411,12 @@ class GateGunner extends watchman(Enemy) {
   setHunt(on) {
     this.t.run = on ? GATE_GUNNER_AI.run : GATE_GUNNER.run;
     this.volley = null;
+    this.post.copy(this.home);
   }
   rest() {
     this.volley = null;
     this.aimT = null;
+    this.post.copy(this.home);
     this.goPatrol();
   }
 
@@ -402,15 +431,40 @@ class GateGunner extends watchman(Enemy) {
   }
 
   /** 子彈飛得到對手：中間沒有牆、柱子、樹或離自己太遠的掩體 */
-  hasLine(foe) {
-    const { world } = this.raid, { pos } = this, d = flatDist(pos, foe.pos);
-    if (!this.sees || this.target !== foe) return false;
+  hasLine(foe) { return this.sees && this.target === foe && this.lineFrom(this.pos, foe); }
+  lineFrom(pos, foe) {
+    const { world } = this.raid, d = flatDist(pos, foe.pos);
     if (d < 0.5) return true;
     return !world.coverBetween(pos.x, pos.z, foe.pos.x, foe.pos.z) &&
       world.shotDist(pos.x, pos.y + 1, pos.z, (foe.pos.x - pos.x) / d, (foe.pos.y - pos.y) / d, (foe.pos.z - pos.z) / d, d) >= d;
   }
 
+  /** 換個位置：同一層、走直線到得了、不和同伴擠在一起，優先挑打得到人的 */
+  shift(foe) {
+    this.blindT = 0;
+    const { world } = this.raid, { shift: [near, far], roam } = GATE_GUNNER_AI, to = new THREE.Vector3();
+    let spare = null;
+    for (let i = 0; i < SHIFT_TRIES; i++) {
+      const a = rand(0, Math.PI * 2), r = rand(near, far);
+      to.set(this.pos.x + Math.sin(a) * r, this.pos.y, this.pos.z + Math.cos(a) * r);
+      if (flatDist(to, this.home) > roam || Math.abs(world.heightAt(to.x, to.z) - this.home.y) > 0.05 || !world.clearPath(this.pos, to, this.radius + 0.1)) continue;
+      if (this.gate.alive.some((g) => g !== this && flatDist(g.post, to) < MIN_SPREAD)) continue;
+      if (this.lineFrom(to, foe)) { this.post.copy(to); return; }
+      spare ??= to.clone();
+    }
+    if (spare) this.post.copy(spare);
+  }
+
   order(foe, at) { this.volley = { foe, t: 0, at, yaw: null, slope: 0 }; this.path = []; this.aimT = null; }
+
+  /** 輪到自己開火：站定瞄準 */
+  takeAim() {
+    this.path = [];
+    this.post.copy(flatDist(this.pos, this.home) <= GATE_GUNNER_AI.roam ? this.pos : this.home); // 還在回迴廊的路上：開完繼續走
+    this.aimT = 0;
+  }
+  /** 平時由 GateWatch 決定誰開火，不等口令時才自己決定 */
+  clearShot() { return this.free; }
 
   doCombat(dt) {
     const { foe } = this.gate;
@@ -422,11 +476,17 @@ class GateGunner extends watchman(Enemy) {
       this.spreadOut(dt);
       return;
     }
-    // 有人殺上高台：原地反擊
-    const near = this.sees && flatDist(foe.pos, this.pos) <= GATE_GUNNER_AI.close && !this.raid.world.bigGap(this.pos.y, foe.pos.y);
+    if (!this.sees) this.aimT = null;
+    // 守在高台時有人殺上來：退開保持距離，開火一樣等輪到自己
+    const near = this.sees && flatDist(this.pos, this.home) <= GATE_GUNNER_AI.roam + GATE_GUNNER_AI.close && flatDist(foe.pos, this.pos) <= GATE_GUNNER_AI.close && !this.raid.world.bigGap(this.pos.y, foe.pos.y);
     if (near || this.aimT != null) { super.doCombat(dt); return; }
-    if (flatDist(this.pos, this.home) > 0.5) this.chase(dt, this.home, this.t.run);
-    else this.path = [];
+    const off = flatDist(this.pos, this.post);
+    if (off > 0.5) this.chase(dt, this.post, off > GATE_GUNNER_AI.roam ? this.t.run : GATE_GUNNER_AI.walk);
+    else {
+      this.path = [];
+      this.blindT = this.hasLine(foe) ? 0 : this.blindT + dt;
+      if (this.blindT >= GATE_GUNNER_AI.blind) this.shift(foe);
+    }
     this.face(this.yawTo(foe.pos), dt, 6);
   }
 
@@ -447,14 +507,17 @@ class GateGunner extends watchman(Enemy) {
     if (v.t < v.at) return;
     const from = muzzleOf(this.pos, this.yaw);
     this.volley = null;
+    if (!this.weapon.ready()) return;
     this.weapon.fire();
     this.recoilAnim = 1;
     raid.fireHitscan(this, false, from, v.yaw, GATE_SHOT.spread, this.shotDef, 1, null, raid.slopeTo(from, v.spot.x, v.spot.y, v.spot.z));
+    this.shift(foe);
   }
 
   fire() {
     super.fire(undefined, this.shotDef);
     this.attackGap = rand(...GATE_GUNNER_AI.gap);
+    if (!this.free && this.target) this.shift(this.target);
   }
 
   /** 追擊時不要疊在一起 */

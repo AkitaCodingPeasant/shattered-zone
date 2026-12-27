@@ -415,6 +415,7 @@ export function setChibiArmor(char, armor) {
   u.hairMesh.visible = !helmet || headDef.look === 'circlet';
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (helmet) for (const brow of u.brows) brow.visible = false;
+  u.uniform?.(armor); // 有專屬制服的手下：蓋掉一般盔甲的外觀
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, y, z);

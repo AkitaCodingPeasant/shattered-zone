@@ -276,7 +276,7 @@ function drawGlyphs(x0, y0, x1, y1, z) {
 
 // ---------- 物件 ----------
 // 佔地字元的顏色（對應 footprints.js）：# 擋視線、o 矮掩體、x 擋子彈不擋視線、. 可通行
-const CELL_FILL = { '#': 'rgba(220,70,60,0.55)', o: 'rgba(230,160,60,0.5)', x: 'rgba(170,90,220,0.55)', '.': 'rgba(255,255,255,0.12)' };
+const CELL_FILL = { '#': 'rgba(220,70,60,0.55)', o: 'rgba(230,160,60,0.5)', x: 'rgba(170,90,220,0.55)', '-': 'rgba(80,170,220,0.5)', '.': 'rgba(255,255,255,0.12)' };
 export function fpOf(k, o) {
   if (k === 'PROPS') return footprintCells(o[0], o[1], o[2], o[3] || 0);
   if (k === 'CRATES') return footprintCells(o[2], o[0], o[1], 0);

@@ -183,24 +183,27 @@ export const CUTSCENES = [
   },
   // ---------- 海崖港城：城堡中庭 ----------
   {
-    // 奧德溫從北樓梯走下來，五名火槍手登上兩側迴廊包圍玩家。第一次進中庭才播，之後改播短版
+    // 奧德溫從北樓梯走下來，六名火槍手登上西、東、北三面迴廊包圍玩家。第一次進中庭才播，之後改播短版
     id: 'gatekeeper_entrance', name: '城堡中庭・鐵閘奧德溫入場', once: true, on: { type: 'entrance', boss: 'gatekeeper' }, sim: { map: 'harbor', player: [351, 92] },
     steps: [
       // 從背後拉高：空蕩蕩的中庭
-      { act: { player: { face: 180 }, boss: { at: [351, 70], face: 0 }, m0: { at: [335, 77], face: 0 }, m1: { at: [334, 96], face: 180 }, m2: { at: [335, 103], face: 180 }, m3: { at: [369, 79], face: 0 }, m4: { at: [369, 101], face: 180 } },
+      { act: { player: { face: 180 }, boss: { at: [351, 70], face: 0 }, m0: { at: [334, 77], face: 0 }, m1: { at: [334, 102], face: 180 }, m2: { at: [370, 77], face: 0 }, m3: { at: [370, 102], face: 180 }, m4: { at: [340, 71], face: 90 }, m5: { at: [364, 71], face: -90 } },
         camera: [{ at: 'player', zoom: 0.24, yaw: 0, pitch: 12, lift: 1.3, fov: 46 }, { at: ['player', 0, -5], zoom: 0.62, yaw: 0, pitch: 24, time: 2.2, sway: 0.6 }], sound: 'bell', wait: 1.9 },
       // 低角度正面：重甲踏下樓梯
       { move: { boss: { to: [351, 79], speed: 1.9, face: 0 } }, sound: 'march', wait: 2.7,
         camera: [{ at: 'boss', follow: true, zoom: 0.2, yaw: 12, pitch: -4, lift: 1.1, fov: 44, sway: 1 }, { at: 'boss', follow: true, zoom: 0.145, yaw: 4, pitch: 0, lift: 1.4, fov: 44, time: 2.7, ease: 'linear', sway: 1 }] },
-      // 西側迴廊：三名火槍手跑到胸牆邊
-      { move: { m0: { to: [336, 84], run: true, face: 90 }, m1: { to: [335, 90], run: true, face: 90 }, m2: { to: [334, 98], run: true, face: 90 } }, sound: 'boots', wait: 1.5,
+      // 西側迴廊：兩名火槍手跑到胸牆邊
+      { move: { m0: { to: [336, 84], run: true, face: 90 }, m1: { to: [336, 94], run: true, face: 90 } }, sound: 'boots', wait: 1.4,
         camera: [{ at: [337, 96], zoom: 0.3, yaw: 48, pitch: 9, lift: 3.2, fov: 46 }, { at: [337, 88], zoom: 0.3, yaw: 62, pitch: 9, lift: 3.2, fov: 46, time: 1.7, ease: 'linear', sway: 0.6 }] },
       // 東側迴廊
-      { act: { m0: { aim: true }, m1: { aim: true }, m2: { aim: true } }, move: { m3: { to: [368, 87], run: true, face: -90 }, m4: { to: [368, 94], run: true, face: -90 } }, sound: 'boots', wait: 1.5,
+      { act: { m0: { aim: true }, m1: { aim: true } }, move: { m2: { to: [368, 84], run: true, face: -90 }, m3: { to: [368, 94], run: true, face: -90 } }, sound: 'boots', wait: 1.4,
         camera: [{ at: [367, 84], zoom: 0.3, yaw: -48, pitch: 9, lift: 3.2, fov: 46 }, { at: [367, 91], zoom: 0.3, yaw: -62, pitch: 9, lift: 3.2, fov: 46, time: 1.7, ease: 'linear', sway: 0.6 }] },
+      // 北側迴廊：最後兩名從左右跑到樓梯頂，守在奧德溫身後
+      { act: { m2: { aim: true }, m3: { aim: true } }, move: { m4: { to: [347, 72], run: true, face: 0 }, m5: { to: [357, 72], run: true, face: 0 } }, sound: 'boots', wait: 1.4,
+        camera: [{ at: [352, 75], zoom: 0.5, yaw: -8, pitch: 6, lift: 2.2, fov: 46 }, { at: [352, 75], zoom: 0.42, yaw: 0, pitch: 6, lift: 2.2, fov: 46, time: 1.6, ease: 'linear', sway: 0.6 }] },
       // 俯瞰：玩家被圍在中間
-      { act: { m3: { aim: true }, m4: { aim: true } }, sound: 'cock', wait: 1.3,
-        camera: [{ at: [352, 86], zoom: 1.15, yaw: 0, pitch: 58 }, { at: [352, 86], zoom: 1.05, yaw: 0, pitch: 54, time: 1.6, ease: 'linear' }] },
+      { act: { m4: { aim: true }, m5: { aim: true } }, sound: 'cock', wait: 1.3,
+        camera: [{ at: [352, 84], zoom: 1.25, yaw: 0, pitch: 58 }, { at: [352, 84], zoom: 1.15, yaw: 0, pitch: 54, time: 1.6, ease: 'linear' }] },
       // 報上名號，舉鎚
       { act: { boss: { clip: 'stand' } }, line: { name: '鐵閘・奧德溫', text: '「這道閘門，只進不出。」', time: 2.1 }, camera: [{ at: 'boss', zoom: 0.13, yaw: -14, pitch: 0, lift: 1.5, fov: 36 }, { at: 'boss', zoom: 0.115, yaw: -8, pitch: 0, lift: 1.5, fov: 36, time: 2.1, ease: 'linear', sway: 0.6 }] },
       { act: { boss: { clip: 'command' } }, sound: ['sting', 'slam'], shake: 0.4, wait: 0.75, camera: { at: 'boss', zoom: 0.18, yaw: 8, pitch: -2, lift: 1.8, fov: 52, time: 0.5, ease: 'out' } },
@@ -209,8 +212,8 @@ export const CUTSCENES = [
   {
     id: 'gatekeeper_again', name: '城堡中庭・奧德溫入場（短版）', again: 'gatekeeper_entrance', on: { type: 'entrance', boss: 'gatekeeper' }, sim: { map: 'harbor', player: [351, 92] },
     steps: [
-      { act: { player: { face: 180 }, boss: { at: [351, 75], face: 0 }, m0: { aim: true }, m1: { aim: true }, m2: { aim: true }, m3: { aim: true }, m4: { aim: true } }, move: { boss: { to: [351, 79], speed: 2.4, face: 0 } }, sound: ['march', 'cock'], wait: 1.6,
-        camera: [{ at: [352, 86], zoom: 1.1, yaw: 0, pitch: 52 }, { at: [352, 83], zoom: 0.75, yaw: 0, pitch: 36, time: 1.6, ease: 'linear' }] },
+      { act: { player: { face: 180 }, boss: { at: [351, 75], face: 0 }, m0: { aim: true }, m1: { aim: true }, m2: { aim: true }, m3: { aim: true }, m4: { aim: true }, m5: { aim: true } }, move: { boss: { to: [351, 79], speed: 2.4, face: 0 } }, sound: ['march', 'cock'], wait: 1.6,
+        camera: [{ at: [352, 84], zoom: 1.2, yaw: 0, pitch: 54 }, { at: [352, 83], zoom: 0.75, yaw: 0, pitch: 36, time: 1.6, ease: 'linear' }] },
       { act: { boss: { clip: 'command' } }, line: { name: '鐵閘・奧德溫', text: '「又一個。」', time: 1.2 }, sound: ['sting', 'slam'], shake: 0.4, camera: [{ at: 'boss', zoom: 0.19, yaw: 10, pitch: 0, lift: 1.7, fov: 48 }, { at: 'boss', zoom: 0.17, yaw: 6, pitch: 0, lift: 1.7, fov: 48, time: 1.2, ease: 'out' }], wait: 1.2 },
     ],
   },

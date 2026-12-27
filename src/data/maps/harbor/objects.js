@@ -178,7 +178,7 @@ export const BOSS_SPAWNS = [
   {"boss":"duelist","name":"城堡訓練場","x":390,"y":128,"simulationOnly":true,"player":[376,129]},
   {"boss":"founder","name":"西區住宅東南綠地","x":206,"y":210,"simulationOnly":true,"player":[206,225]},
   {"boss":"founder","name":"鑄砲廠","x":641,"y":230,"chance":50,"player":[628,249],"garrison":{"faction":"raider","area":[606,194,78,58]}},
-  {"boss":"gatekeeper","name":"城堡中庭","x":351,"y":79,"chance":100,"player":[352,100],"members":[{"role":"gunner","cell":[336,84]},{"role":"gunner","cell":[335,90]},{"role":"gunner","cell":[334,98]},{"role":"gunner","cell":[368,87]},{"role":"gunner","cell":[368,94]}],"entrance":[[337,74,31,19],[337,93,3,5],[365,93,3,5]],"arena":[333,74,39,31]},
+  {"boss":"gatekeeper","name":"城堡中庭","x":351,"y":79,"chance":100,"player":[352,100],"members":[{"role":"gunner","cell":[336,84]},{"role":"gunner","cell":[336,94]},{"role":"gunner","cell":[368,84]},{"role":"gunner","cell":[368,94]},{"role":"gunner","cell":[347,72]},{"role":"gunner","cell":[357,72]}],"entrance":[[337,74,31,19],[337,93,3,5],[365,93,3,5]],"arena":[333,63,39,42]},
 ];
 
 // [種類, x, y, 轉向（×90°）]

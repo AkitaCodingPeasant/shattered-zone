@@ -380,7 +380,7 @@ export class Raid {
     this.actors = [this.player, ...this.enemies];
     this.summons = new BossSummons(this, BOSS_TYPES);
 
-    this.effects = new Effects(scene);
+    this.effects = new Effects(scene, this.camera);
     this.soundCues = new SoundCues(scene);
     this.projectiles = [];
     this.stuck = [];
@@ -1182,7 +1182,7 @@ export class Raid {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       this.traceBullet({ shooter, origin, from: shooter.pos, isPlayer,
         dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
-        damage: def.damage * dmgMul, pen: def.pen ?? 0, critTarget, checked, targets, parried: false }, hitInfo);
+        damage: def.damage * dmgMul, pen: def.pen ?? 0, critTarget, checked, targets, parried: false, scatter: def.pellets > 1 }, hitInfo);
     }
     if (hitInfo.crit) this.onCrit();
     else if (hitInfo.hit) this.hitSound(hitInfo.armor);
@@ -1226,7 +1226,7 @@ export class Raid {
     const contact = this.bladeParryImpact(shooter, from, origin, dx, dz, slope, Math.min(best, coverD));
     if (contact) {
       this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, (contact.x - origin.x) * dx + (contact.z - origin.z) * dz);
-      this.effects.tracer(origin, contact, 0xff7a5a);
+      this.effects.shotTrail(origin, contact, 0xff7a5a, shot.scatter);
       this.bladeParryContact(contact);
       if (!parried) {
         this.traceBullet({ ...shot, ...this.bladeParryDirection(contact), shooter: this.player,
@@ -1247,20 +1247,20 @@ export class Raid {
       return;
     }
     if (guard === 'block') {
-      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+      this.effects.shotTrail(origin, end, isPlayer ? 0xffe08a : 0xff7a5a, shot.scatter);
       this.effects.impact(end, ARMOR_COLOR);
       this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
       return;
     }
     if (guard) {
-      this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+      this.effects.shotTrail(origin, end, isPlayer ? 0xffe08a : 0xff7a5a, shot.scatter);
       const stray = this.strayDirection(end, dx, dz);
       const d = this.world.shotDist(end.x, end.y, end.z, stray.dx, stray.slope, stray.dz, RONIN_PARRY.strayRange);
-      this.effects.tracer(end, new THREE.Vector3(end.x + stray.dx * d, end.y + stray.slope * d, end.z + stray.dz * d), 0xffbe62);
+      this.effects.shotTrail(end, new THREE.Vector3(end.x + stray.dx * d, end.y + stray.slope * d, end.z + stray.dz * d), 0xffbe62);
       this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
       return;
     }
-    this.effects.tracer(origin, end, isPlayer ? 0xffe08a : 0xff7a5a);
+    this.effects.shotTrail(origin, end, isPlayer ? 0xffe08a : 0xff7a5a, shot.scatter);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
       this.applyDamage(hit, damage * (crit ? CRIT_MUL : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from });

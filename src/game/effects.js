@@ -8,6 +8,10 @@ impactGeo.userData.shared = smokeGeo.userData.shared = ringGeo.userData.shared =
 
 const SWEEP = 0.07; // 揮砍軌跡掃過的秒數
 
+// 子彈路徑：先一道閃光，接著留下淡煙。width 是全寬（公尺），煙從 from 散開到 to，rise 每秒上飄多少公尺，霰彈的每顆彈丸乘上 pellet
+const FLASH = { life: 0.1, width: 0.16, opacity: 1 };
+const TRAIL = { life: 1.1, delay: 0.05, from: 0.1, to: 0.34, opacity: 0.3, rise: 0.14, pellet: 0.45, color: 0xe8e8e2, tile: 5 };
+
 // 每幀更新函式寫在模組層級，避免每個特效都建立閉包
 const growImpact = (e, k) => e.obj.scale.setScalar(1 + (1 - k) * 1.5);
 const growDust = (e, k) => e.obj.scale.setScalar(0.4 + (1 - k) * 1.2);
@@ -18,6 +22,46 @@ const driftSmoke = (e, k, dt) => {
   e.vel.multiplyScalar(1 - dt * 2.2);
   e.obj.scale.setScalar(0.5 + (1 - k) * 2.4);
 };
+const _dir = new THREE.Vector3(), _side = new THREE.Vector3(), _face = new THREE.Vector3(), _basis = new THREE.Matrix4();
+/** 沿 from→to 的長條，繞著長軸轉到正對鏡頭 */
+const faceStreak = (e, width) => {
+  _dir.subVectors(e.to, e.from);
+  const length = Math.max(_dir.length(), 1e-3);
+  _dir.divideScalar(length);
+  e.obj.position.addVectors(e.from, e.to).multiplyScalar(0.5);
+  _side.crossVectors(_dir, _face.subVectors(e.camera.position, e.obj.position));
+  if (_side.lengthSq() < 1e-8) _side.set(1, 0, 0);
+  _side.normalize();
+  e.obj.quaternion.setFromRotationMatrix(_basis.makeBasis(_dir, _side, _face.crossVectors(_dir, _side)));
+  e.obj.scale.set(length, width, 1);
+};
+const fadeFlash = (e, k) => faceStreak(e, FLASH.width * (0.35 + 0.65 * k));
+const fadeTrail = (e, k, dt) => {
+  const t = (1 - k) * e.max;
+  e.mat.opacity = e.baseOpacity * Math.min(1, t / TRAIL.delay) * k ** 1.4;
+  e.from.y += TRAIL.rise * dt;
+  e.to.y += TRAIL.rise * dt;
+  faceStreak(e, TRAIL.from + (TRAIL.to - TRAIL.from) * (1 - k * k));
+};
+/** 長條的貼圖：兩側柔和淡出。wisps 是煙的濃淡不均，左右接得起來 */
+function streakTexture(wisps) {
+  const w = wisps ? 128 : 4, h = 32, data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const a = x / w * Math.PI * 2, wave = wisps ? 0.16 * Math.sin(a * 2 + 1) + 0.1 * Math.sin(a * 5) : 0;
+      const v = Math.min(1, Math.abs((y + 0.5) / h * 2 - 1 - wave) / (wisps ? 0.74 : 1));
+      const dense = wisps ? 0.72 + 0.18 * Math.sin(a * 3 + 2) + 0.1 * Math.sin(a * 7) : 1;
+      data.set([255, 255, 255, 255 * dense * (1 - v * v) ** 2], (y * w + x) * 4);
+    }
+  }
+  const map = new THREE.DataTexture(data, w, h);
+  map.wrapS = THREE.RepeatWrapping;
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+let streakMaps;
+
 /** 扇形依角度順序繪製，隨時間長出；長條（突刺）則往前伸長 */
 const revealSlash = (e, k) => {
   const f = Math.min(1, ((1 - k) * e.max) / SWEEP);
@@ -46,13 +90,14 @@ function makeSlash(step) {
 }
 
 /**
- * 曳光、命中、槍口閃光、火藥白煙、揮砍軌跡。
+ * 子彈路徑的閃光與煙痕、命中、槍口閃光、火藥白煙、揮砍軌跡。
  * 特效用物件池管理：結束的特效不釋放，下次同類特效直接重用它的網格與材質，
  * 戰鬥中不會一直建立、釋放 GPU 資源。每個進行中的特效仍有自己的材質，才能各自淡出。
  */
 export class Effects {
-  constructor(scene) {
+  constructor(scene, camera) {
     this.scene = scene;
+    this.camera = camera;
     this.list = [];
     this.pools = new Map(); // 種類 → 閒置的特效
     this.flash = new THREE.PointLight(0xffc070, 0, 9, 1.5);
@@ -89,6 +134,31 @@ export class Effects {
     pos.setXYZ(1, to.x, to.y, to.z);
     pos.needsUpdate = true;
     e.mat.color.setHex(color);
+  }
+
+  /** 子彈路徑上的一層長條，kind 是 'flash' 或 'smoke' */
+  streak(kind, from, to, life, opacity, tick) {
+    const e = this.spawn(`streak-${kind}`, () => {
+      streakMaps ??= { flash: streakTexture(false), smoke: streakTexture(true) };
+      const mat = new THREE.MeshBasicMaterial({ map: streakMaps[kind], transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: kind === 'flash' ? THREE.AdditiveBlending : THREE.NormalBlending });
+      const obj = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      return { obj, mat, from: new THREE.Vector3(), to: new THREE.Vector3(), camera: this.camera };
+    }, life, opacity, tick);
+    e.from.copy(from);
+    e.to.copy(to);
+    // 煙的紋路依長度重複，每發從不同的地方開始
+    const uv = e.obj.geometry.attributes.uv, u = Math.random(), v = u + from.distanceTo(to) / TRAIL.tile;
+    for (const [i, value] of [u, v, u, v].entries()) uv.setX(i, value);
+    uv.needsUpdate = true;
+    tick(e, 1, 0);
+    return e;
+  }
+
+  /** 子彈飛過的路徑：一道閃光，隨後留下淡淡的煙痕再消失。scatter：霰彈的其中一顆，煙淡一點 */
+  shotTrail(from, to, color, scatter = false) {
+    this.streak('flash', from, to, FLASH.life, FLASH.opacity, fadeFlash).mat.color.setHex(color);
+    this.streak('smoke', from, to, TRAIL.life * (0.85 + Math.random() * 0.3), TRAIL.opacity * (scatter ? TRAIL.pellet : 1), fadeTrail).mat.color.setHex(TRAIL.color);
   }
 
   impact(pos, color) {
@@ -200,6 +270,7 @@ export class Effects {
   prewarm(steps) {
     const p = new THREE.Vector3(0, -50, 0);
     this.tracer(p, p, 0xffffff);
+    this.shotTrail(p, p, 0xffffff);
     this.impact(p, 0xffffff);
     this.dust(p);
     this.shockwave(p, 1);

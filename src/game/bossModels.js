@@ -17,6 +17,7 @@ import { outfitFounder } from './founderModel.js';
 import { founderStance, poseFounder } from './founderMotion.js';
 import { outfitFerryKnight } from './ferryKnightModel.js';
 import { ferryKnightStance } from './ferryKnightMotion.js';
+import { makeGateGunner } from './gateGunnerModel.js';
 import { outfitGatekeeper } from './gatekeeperModel.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
 import { outfitFerryGuard } from './ferryGuardModel.js';
@@ -187,6 +188,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
       clip ? clipPose(own.clips[clip], t) : own.stance({ moving, running }, char.userData.gait), { time, stepping: moving && !clip });
     return char;
   }
+  if (id === 'gate_gunner') return makeGateGunner();
   if (id === 'warden') {
     const char = makeChibi({ plain: true, tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);
