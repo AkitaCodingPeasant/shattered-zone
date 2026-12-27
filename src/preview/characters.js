@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
-import { ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
+import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
@@ -95,8 +95,6 @@ const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 // 艾德蒙的手下，只在自己的分類出現
 const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: 'bow' };
 const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
-// 可以單獨看的 Boss
-const SOLO_BOSSES = ['baron', 'founder', 'ferryKnight', 'gatekeeper'];
 
 const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
@@ -352,21 +350,23 @@ function buildLayout() {
           layoutGroup.add(label(FERRY_GUARDS[kind].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
         }
       }
-    } else if (isRaven(ui.bossLineup)) {
-      // 四種配備各一，拿弩背劍、拿劍背弩；後排同樣的人背對鏡頭
-      cols = 4;
-      for (const [r, yaw] of [0, Math.PI].entries()) {
+    } else if (ui.bossLineup === 'raven') {
+      // 左邊渡鴉、右邊白渡鴉，四種配備各一，拿弩背劍、拿劍背弩；後排同樣的人背對鏡頭
+      const side = 4 * DX + 0.8;
+      cols = 1 + (side + 3 * DX) / DX;
+      for (const [n, boss] of ['raven', 'whiteRaven'].entries()) for (const [r, yaw] of [0, Math.PI].entries()) {
+        if (!r) layoutGroup.add(label(BOSS_NAMES[boss], n * side + 1.5 * DX, 2.05, 0.3, n ? '#f2f4fa' : '#aab4c8'));
         [['crossbow', 'longsword'], ['repeater', 'greatsword'], ['longsword', 'crossbow'], ['greatsword', 'repeater']].forEach(([weaponId, spare], c) => {
-          const a = makeActor({ boss: ui.bossLineup, weaponId, spare, hair: RAVEN_HAIR[c % RAVEN_HAIR.length] });
+          const x = n * side + c * DX, a = makeActor({ boss, weaponId, spare, hair: RAVEN_HAIR[c % RAVEN_HAIR.length] });
           a.yawOffset = yaw;
-          place(a, c * DX, -r * 2.8);
-          if (!r) layoutGroup.add(label(`${ITEMS[weaponId].name}＋${ITEMS[spare].name}`, c * DX, 1.5, 0.2, '#aab4c8'));
+          place(a, x, -r * 2.8);
+          if (!r) layoutGroup.add(label(`${ITEMS[weaponId].name}＋${ITEMS[spare].name}`, x, 1.5, 0.2, '#aab4c8'));
         });
       }
     } else if (ui.bossLineup === 'gateSquad') {
       cols = 1;
       addBoss('gatekeeper', 0, -0.2, 2.05);
-      for (const [x, z] of [[-3.4, 0.2], [-1.8, 0.6], [1.8, 0.6], [3.4, 0.2]]) {
+      for (const [x, z] of [[-5, -0.2], [-3.4, 0.2], [-1.8, 0.6], [1.8, 0.6], [3.4, 0.2], [5, -0.2]]) {
         place(makeActor({ boss: 'gate_gunner', weaponId: GATE_GUNNER.weapon }), x, z);
         layoutGroup.add(label(GATE_GUNNER.name, x, z + 1.3, 0.24, '#d8b98c'));
       }
@@ -377,9 +377,9 @@ function buildLayout() {
         place(makeActor({ trader: id, armor: [null, null] }), index * TRADER_SPACING, 0);
         layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
       });
-    } else if (SOLO_BOSSES.includes(ui.bossLineup)) {
+    } else if (ui.bossLineup === 'baron') {
       cols = 1;
-      addBoss(ui.bossLineup, 0, 0, 2.05);
+      addBoss('baron', 0, 0, 2.05);
     } else {
       const lineup = [...Object.keys(BOSSES), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;

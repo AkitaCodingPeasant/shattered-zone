@@ -24,18 +24,18 @@
 
 ## 角色預覽與資源
 
-- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫與鳳凰騎士三人。雙擊角色可拉近檢視。焚風里昂與小隊、蒼鷺・艾德蒙與小隊各有自己的分類。
+- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵和商人有自己的分類，其他 Boss 都在合覽看。
 - 「Boss 陣容」選「五位商人」可看奧托、瑪歌、梅瑞克、賽伊、烏爾加，只有待機、走路、巡邏、跑步。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 仍用 `src/data/questNpcs.js` 的外觀。
 - 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
-- 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「男爵巴斯蒂安（單獨，含位移）」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
+- 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「典獄長・男爵巴斯蒂安」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
 
 - 徵收官歐德的外觀與大盾在 `src/game/collectorModel.js`，招式影格在 `collectorMotion.js`，數值在 `src/data/collector.js`，戰鬥行為在 `collector.js`。在 Boss 合覽選「攻擊」或「裝填」可播放。演出借用有專屬姿勢的 Boss 時，會呼叫模型的 `userData.ownPose`。
 - 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。賀朗特不在本作當 Boss，模型與動作留給劇情過場。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
-- 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。Boss 陣容選「鑄砲匠巴爾薩（單獨）」可以單看。
-- 城堡守將鐵閘・奧德溫（程式代號 `gatekeeper`）的模型在 `src/game/gatekeeperModel.js`，`setGatekeeperRage()` 控制追擊時眼縫的紅光。招式影格在 `gatekeeperMotion.js`，時間讀 `src/data/gatekeeper.js`；`stand` 是只給入場演出用的站姿。火槍手的模型在 `gateGunnerModel.js`，和他共用材質與鐵閘紋章，動作沿用一般小人；半身甲與寬簷盔就是真的盔甲物品（`gate_coat`、`gate_helm`），護腕與護脛用胸甲外觀的 `cuff`、`greave` 掛在手腳上。Boss 陣容選「鐵閘・奧德溫與火槍手」或「鐵閘・奧德溫（單獨）」查看外觀。
-- 渡鴉（精銳部隊）的模型在 `src/game/ravenModel.js`，由 `bossModels.js` 的 `makeRaven(武器, 背上的武器, 髮型, 是否為白渡鴉)` 組成，外觀和實際穿的盔甲、背包無關。髮型有三種（`RAVEN_HAIR`），從兜帽開口露出，同一隊不重複。`holdRaven()` 依手上的武器顯示背上那把，`poseRavenCape()` 接在 `poseChibi()` 之後讓披風飄動。角色預覽的 Boss 陣容選「渡鴉（精銳部隊）」可看四種配備與三種髮型；白渡鴉是同一套模型換色（`whiten()`），另有「白渡鴉」選項。
-- 渡口騎士蒼鷺・艾德蒙（程式代號 `ferryKnight`）的模型在 `src/game/ferryKnightModel.js`，招式影格在 `ferryKnightMotion.js`，戰鬥行為在 `ferryKnight.js`。手下（盾兵、槍兵、弩兵各兩名）的模型、影格、行為在 `ferryGuardModel.js`、`ferryGuardMotion.js`、`ferryGuard.js`。全部數值在 `src/data/ferryKnight.js`，影格的出手與收招時間也讀這裡。大盾的弧度就是擋得住的角度（`FERRY_SHIELD.arc`，120 度）。弩兵探頭時真的會往旁邊移動位置，影格只擺身體的傾斜，所以預覽裡看不到橫移。全隊共用的情報與近身名額在 `ferryKnight.js` 的 `FerryBand`。他在柳渡村的裝船碼頭出現，遺物長矛與頭盔沿用這份模型（`BOSS_WEAPON_LOOKS.heron_spear`、`FERRY_HEAD_LOOKS`）。Boss 陣容選「蒼鷺・艾德蒙（單獨）」或「蒼鷺・艾德蒙與小隊」查看外觀。
+- 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。在 Boss 合覽查看。
+- 城堡守將鐵閘・奧德溫（程式代號 `gatekeeper`）的模型在 `src/game/gatekeeperModel.js`，`setGatekeeperRage()` 控制追擊時眼縫的紅光。招式影格在 `gatekeeperMotion.js`，時間讀 `src/data/gatekeeper.js`；`stand` 是只給入場演出用的站姿。火槍手的模型在 `gateGunnerModel.js`，和他共用材質與鐵閘紋章，動作沿用一般小人；半身甲與寬簷盔就是真的盔甲物品（`gate_coat`、`gate_helm`），護腕與護脛用胸甲外觀的 `cuff`、`greave` 掛在手腳上。Boss 陣容選「鐵閘・奧德溫與火槍手」查看外觀。
+- 渡鴉（精銳部隊）的模型在 `src/game/ravenModel.js`，由 `bossModels.js` 的 `makeRaven(武器, 背上的武器, 髮型, 是否為白渡鴉)` 組成，外觀和實際穿的盔甲、背包無關。髮型有三種（`RAVEN_HAIR`），從兜帽開口露出，同一隊不重複。`holdRaven()` 依手上的武器顯示背上那把，`poseRavenCape()` 接在 `poseChibi()` 之後讓披風飄動。角色預覽的 Boss 陣容選「渡鴉與白渡鴉」可並排看四種配備與三種髮型；白渡鴉是同一套模型換色（`whiten()`）。
+- 渡口騎士蒼鷺・艾德蒙（程式代號 `ferryKnight`）的模型在 `src/game/ferryKnightModel.js`，招式影格在 `ferryKnightMotion.js`，戰鬥行為在 `ferryKnight.js`。手下（盾兵、槍兵、弩兵各兩名）的模型、影格、行為在 `ferryGuardModel.js`、`ferryGuardMotion.js`、`ferryGuard.js`。全部數值在 `src/data/ferryKnight.js`，影格的出手與收招時間也讀這裡。大盾的弧度就是擋得住的角度（`FERRY_SHIELD.arc`，120 度）。弩兵探頭時真的會往旁邊移動位置，影格只擺身體的傾斜，所以預覽裡看不到橫移。全隊共用的情報與近身名額在 `ferryKnight.js` 的 `FerryBand`。他在柳渡村的裝船碼頭出現，遺物長矛與頭盔沿用這份模型（`BOSS_WEAPON_LOOKS.heron_spear`、`FERRY_HEAD_LOOKS`）。Boss 陣容選「蒼鷺・艾德蒙與小隊」查看外觀。
 
 - 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定前襟、尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。「攻擊」會播放快速連射，槍身水平後退再回位，雙手跟隨握點移動。
