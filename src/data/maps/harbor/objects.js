@@ -185,6 +185,8 @@ export const BOSS_SPAWNS = [
   {"boss":"gatekeeper","name":"城堡中庭","x":351,"y":79,"chance":100,"player":[352,100],"members":[{"role":"gunner","cell":[336,84]},{"role":"gunner","cell":[336,94]},{"role":"gunner","cell":[368,84]},{"role":"gunner","cell":[368,94]},{"role":"gunner","cell":[347,72]},{"role":"gunner","cell":[357,72]}],"entrance":[[337,74,31,19],[337,93,3,5],[365,93,3,5]],"arena":[333,63,39,42]},
   {"boss":"raven","name":"西區住宅東南綠地","x":206,"y":213,"simulationOnly":true,"pickCount":true,"player":[206,225],"members":[{"role":"raven","cell":[196,206]},{"role":"raven","cell":[217,214]}]},
   {"boss":"raven","name":"上城街口","x":287,"y":118,"simulationOnly":true,"pickCount":true,"player":[286,132],"members":[{"role":"raven","cell":[281,112]},{"role":"raven","cell":[292,117]}]},
+  {"boss":"whiteRaven","name":"西區住宅東南綠地","x":206,"y":213,"simulationOnly":true,"pickCount":true,"player":[206,225],"members":[{"role":"raven","cell":[196,206]},{"role":"raven","cell":[217,214]}]},
+  {"boss":"whiteRaven","name":"上城街口","x":287,"y":118,"simulationOnly":true,"pickCount":true,"player":[286,132],"members":[{"role":"raven","cell":[281,112]},{"role":"raven","cell":[292,117]}]},
 ];
 
 // [種類, x, y, 轉向（×90°）]

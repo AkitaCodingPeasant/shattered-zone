@@ -24,7 +24,8 @@
  *  reaction       看到箭後多久才能反應
  *  margin         離彈道多遠才算安全（加在命中半徑外）
  *  rollEta        箭多久內會到、又跑不掉時才翻滾
- *  rollCd         翻滾冷卻
+ *  rollCd         翻滾冷卻（白渡鴉用墊步，不看這個）
+ *  gunStep        用墊步閃火槍時，在子彈判定前先移動多久（秒）
  *  arc            來彈方向在正面多大角度內才看得到（弧度，左右合計）
  *  gunChance      火槍是瞬間命中、不可能用跑的閃過，只能翻滾：成功機率；gunWatch 至少要盯著對手多久；gunMin 這個距離內閃不掉
  *  meleeReaction、meleeChance  看到近戰起手後的反應時間，與後滾閃開的機率
@@ -64,7 +65,7 @@ export const RAVEN_CHARGE = { range: 20, hug: 2.5, reaction: [0.15, 0.3], time: 
 
 export const RAVEN_EVADE = {
   reaction: [0.07, 0.13], margin: 0.15, rollEta: 0.2, rollCd: 2.5, arc: Math.PI * 1.2,
-  gunChance: 0.6, gunWatch: 0.35, gunMin: 4,
+  gunChance: 0.6, gunWatch: 0.35, gunMin: 4, gunStep: 0.04,
   meleeReaction: 0.13, meleeChance: 0.6, disengage: 0.35,
 };
 
@@ -76,3 +77,19 @@ export const RAVEN_FLANK = {
 };
 
 export const RAVEN_LEASH = 90;
+
+/**
+ * 白渡鴉：更特殊的渡鴉，欄位同 RAVEN，另外：
+ *  instant     弩和玩家一樣扣扳機就射，不用瞄準時間，也沒有紅線；拉栓與裝填照舊
+ *  windupMul   1＝近戰前搖和玩家拿同一把武器時相同，收刀也照武器原本的時間
+ *  turn        瞄準時的轉向速度（省略＝RAVEN_FLANK.turn）
+ *  evade       閃避數值，蓋過 RAVEN_EVADE：設計目標是反應完美的玩家，看得到的攻擊都會閃，只受墊步次數與視角限制
+ *    meleeGap、dashGap  近戰要離刀尖、離突進路線多遠才算安全；一步到不了就連墊兩步
+ *    nearShot  弓弩在這個距離內來不及看箭飛，改和閃火槍一樣在放箭當下墊步
+ *    stepLead  出刀前多留多少秒開始墊步
+ *  skill: step 用墊步閃避，每次用掉一次，次數與冷卻照玩家的墊步（game/skills.js）；沒有無敵時間，靠真的移開
+ */
+export const WHITE_RAVEN = {
+  ...RAVEN, name: '白渡鴉', armor: ['white_feather', 'helm_great'], skill: 'step', instant: true, windupMul: 1, turn: 18, perceiveInterval: 0,
+  evade: { ...RAVEN_EVADE, reaction: [0, 0], gunChance: 1, gunWatch: 0, gunMin: 0, nearShot: 4.5, meleeGap: 0.6, dashGap: 0.65, stepLead: 0.03 },
+};

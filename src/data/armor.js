@@ -44,6 +44,8 @@ export const ARMOR = {
   armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
   armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
   gate_coat:        { name: '守軍半身甲', slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 220,   rarity: 1, noShop: true, look: 'gateCoat' },
+  // 白渡鴉的胸甲，只有白渡鴉會掉
+  white_feather:    { name: '白羽鋼甲',   slot: 'body', ranged: 5, melee: 5, magic: 0,    dur: 110, move: 0.89, value: 12000, rarity: 6, noShop: true, look: 'cuirass' },
   // ---------- Boss 遺物 ----------
   josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 6, look: 'joshCloak', boss: 'josh' },
   ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 6, look: 'ironPlate', boss: 'ironFist' },

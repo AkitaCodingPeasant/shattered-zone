@@ -186,10 +186,10 @@ export function makeGateGunner(weapon = GATE_GUNNER.weapon, armor = GATE_GUNNER.
   return char;
 }
 
-/** 渡鴉：手上拿 weapon、背上背 spare（武器 id） */
-export function makeRaven(weapon = 'crossbow', spare = 'longsword', hair = RAVEN_HAIR[0]) {
+/** 渡鴉：手上拿 weapon、背上背 spare（武器 id）；white 是白渡鴉 */
+export function makeRaven(weapon = 'crossbow', spare = 'longsword', hair = RAVEN_HAIR[0], white = false) {
   const char = makeChibi({ plain: true, tunic: 0x15171c, skin: 0, hair: 0 });
-  outfitRaven(char, [weapon, spare], hair);
+  outfitRaven(char, [weapon, spare], hair, white);
   setChibiWeapon(char, weapon);
   holdRaven(char, weapon);
   return char;
@@ -207,7 +207,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     return char;
   }
   if (id === 'gate_gunner') return makeGateGunner();
-  if (id === 'raven') return makeRaven(weaponId);
+  if (id === 'raven' || id === 'whiteRaven') return makeRaven(weaponId, undefined, undefined, id === 'whiteRaven');
   if (id === 'warden') {
     const char = makeChibi({ plain: true, tunic: 0x232631, skin: 1, hair: 2 });
     setChibiWeapon(char, weaponId);

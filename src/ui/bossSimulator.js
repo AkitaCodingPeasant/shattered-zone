@@ -10,7 +10,7 @@ import { FACTIONS } from '../game/factions.js';
 const ELITE_SWORD = ['knightsword', { engrave: 'eng_wave', pommel: 'mod_lightgrip_4', blade: 'mod_serrated' }];
 const ELITE_RUNES = ['rune_mend', 'rune_blink', 'rune_reveal'];
 /** 對上這些對手時預設用的套裝 */
-const DEFAULT_SET = { raven: 'eliteRifle' };
+const DEFAULT_SET = { raven: 'eliteRifle', whiteRaven: 'eliteRifle' };
 const SETS = {
   current: { name: '目前出戰裝備' },
   eliteRifle: {

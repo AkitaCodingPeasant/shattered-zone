@@ -183,6 +183,8 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
+const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
+
 function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
@@ -190,8 +192,8 @@ function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairSt
     mesh = makeTrioModel(boss);
   } else if (trader) {
     mesh = makeTraderModel(trader);
-  } else if (boss === 'raven') {
-    mesh = makeRaven(weaponId, spare, hair);
+  } else if (isRaven(boss)) {
+    mesh = makeRaven(weaponId, spare, hair, boss === 'whiteRaven');
   } else if (boss) {
     mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
     weaponId = BOSSES[boss]?.weaponId ?? weaponId;
@@ -350,12 +352,12 @@ function buildLayout() {
           layoutGroup.add(label(FERRY_GUARDS[kind].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
         }
       }
-    } else if (ui.bossLineup === 'raven') {
+    } else if (isRaven(ui.bossLineup)) {
       // 四種配備各一，拿弩背劍、拿劍背弩；後排同樣的人背對鏡頭
       cols = 4;
       for (const [r, yaw] of [0, Math.PI].entries()) {
         [['crossbow', 'longsword'], ['repeater', 'greatsword'], ['longsword', 'crossbow'], ['greatsword', 'repeater']].forEach(([weaponId, spare], c) => {
-          const a = makeActor({ boss: 'raven', weaponId, spare, hair: RAVEN_HAIR[c % RAVEN_HAIR.length] });
+          const a = makeActor({ boss: ui.bossLineup, weaponId, spare, hair: RAVEN_HAIR[c % RAVEN_HAIR.length] });
           a.yawOffset = yaw;
           place(a, c * DX, -r * 2.8);
           if (!r) layoutGroup.add(label(`${ITEMS[weaponId].name}＋${ITEMS[spare].name}`, c * DX, 1.5, 0.2, '#aab4c8'));
@@ -877,7 +879,7 @@ function frame(now) {
       poseChibi(a.mesh, st);
       if (a.trader) poseTrader(a.mesh, st);
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
-      if (a.boss === 'raven') poseRavenCape(a.mesh, { ...st, rolling: !!roll });
+      if (isRaven(a.boss)) poseRavenCape(a.mesh, { ...st, rolling: !!roll });
       if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
       if (a.boss === 'baron' && BARON_POSES.has(ui.action)) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { angleDiff, pick, rand, shuffle } from '../core/util.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
 import { makeItem } from '../data/items.js';
-import { RAVEN, RAVEN_ARMS, RAVEN_CHARGE, RAVEN_EVADE, RAVEN_FLANK, RAVEN_LEASH, RAVEN_SWAP } from '../data/raven.js';
+import { RAVEN, RAVEN_ARMS, RAVEN_CHARGE, RAVEN_EVADE, RAVEN_FLANK, RAVEN_LEASH, RAVEN_SWAP, WHITE_RAVEN } from '../data/raven.js';
 import { makeRaven } from './bossModels.js';
 import { sameCombatSide } from './factions.js';
 import { Grunt } from './grunt.js';
@@ -10,7 +10,6 @@ import { holdRaven, poseRavenCape, RAVEN_HAIR } from './ravenModel.js';
 import { Skill, SKILLS } from './skills.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const ROLL_DIST = SKILLS.roll.dist;
 const BLINK_SPEED = 40;  // 對手一格內移動得比這更快（公尺／秒）就當成瞬移，不拿來預判
 const COVER_LIMIT = 600; // 找掩體時單次尋路的格數上限
 
@@ -35,12 +34,13 @@ function passes(from, to, p) {
  */
 export class Raven extends Grunt {
   /** hairs：這一隊還沒用過的髮型，第一個給自己，剩下的留給隊友 */
-  constructor(raid, pos, site, hairs = shuffle(RAVEN_HAIR)) {
-    super(raid, 'raven', pos, 'witch', { ...RAVEN, weapon: pickW(RAVEN.guns), blade: pickW(RAVEN.blades), hair: hairs[0] });
+  constructor(raid, pos, site, hairs = shuffle(RAVEN_HAIR), typeId = 'raven', profile = RAVEN) {
+    super(raid, typeId, pos, 'witch', { ...profile, weapon: pickW(profile.guns), blade: pickW(profile.blades), hair: hairs[0] });
     this.hairs = hairs.slice(1);
-    this.name = RAVEN.name;
+    this.nextStep = null;          // 連墊的第二步 { x, z, front }
+    this.name = profile.name;
     this.members = [];             // 模擬器的小隊成員（raid.spawnBoss）
-    this.skill = new Skill('roll', RAVEN_EVADE.rollCd / SKILLS.roll.cd);
+    this.skill = new Skill(profile.skill, profile.skill === 'roll' ? RAVEN_EVADE.rollCd / SKILLS.roll.cd : 1);
     this.gunItem = this.weapon.item;
     this.bladeItem = makeItem(this.t.blade);
     this.swapT = 0;
@@ -70,12 +70,18 @@ export class Raven extends Grunt {
   }
 
   get mergesModel() { return false; } // 常換武器，不合併模型
+  /** 閃避的數值 */
+  get dodges() { return this.t.evade ?? RAVEN_EVADE; }
+  /** 用墊步閃避（白渡鴉）：沒有無敵，要往彈道外側移開 */
+  get steps() { return !this.skill.def.iframes; }
+  /** 追擊與拉開距離時，墊步要留一次給閃避 */
+  get canSpare() { return this.skill.charges > (this.steps ? 1 : 0); }
   get rushes() { return true; }       // 會親自去查聲音與消失點
   get aimingWhileMoving() { return this.aimT != null; }
   /** 沒拿在手上的那一把，死亡時一起掉落 */
   get spareItem() { return this.isMelee ? this.gunItem : this.bladeItem; }
 
-  makeModel() { return makeRaven(this.weapon.id, this.t.blade, this.t.hair); }
+  makeModel() { return makeRaven(this.weapon.id, this.t.blade, this.t.hair, this.typeId === 'whiteRaven'); }
 
   /** 外觀固定，和實際穿的盔甲無關 */
   setLootArmor(armor) {
@@ -90,12 +96,15 @@ export class Raven extends Grunt {
 
   /** Boss 模擬的小隊：髮型不重複，三種都用過才重新輪 */
   makeMember(role, pos) {
-    const mate = new Raven(this.raid, pos, null, this.hairs.length ? this.hairs : undefined);
+    const mate = new (role === 'whiteRaven' ? WhiteRaven : Raven)(this.raid, pos, null, this.hairs.length ? this.hairs : undefined);
     this.hairs = mate.hairs;
     return mate;
   }
 
-  useArm() { Object.assign(this.t, RAVEN_ARMS[this.weapon.id]); }
+  useArm() {
+    Object.assign(this.t, RAVEN_ARMS[this.weapon.id]);
+    if (this.t.instant) this.t.aimTime = 0;
+  }
 
   swapTo(blade) {
     const now = this.raid.elapsed;
@@ -201,12 +210,12 @@ export class Raven extends Grunt {
 
   /** 已經有同伴拿劍貼上同一個對手，其他人留在外圈射擊 */
   mateFencing() {
-    return this.raid.enemies.some((o) => o !== this && o.alive && o.typeId === 'raven' && o.isMelee && o.target && o.target === this.target);
+    return this.raid.enemies.some((o) => o !== this && o.alive && o instanceof Raven && o.isMelee && o.target && o.target === this.target);
   }
 
   /** 有更近的同伴在拿劍打同一個人：讓給他，自己換回弩。被貼到身上時例外 */
   crowding(d) {
-    return d > RAVEN_SWAP.mateGap && this.raid.enemies.some((o) => o !== this && o.alive && o.typeId === 'raven' && o.isMelee &&
+    return d > RAVEN_SWAP.mateGap && this.raid.enemies.some((o) => o !== this && o.alive && o instanceof Raven && o.isMelee &&
       o.target === this.target && flat(o.pos, this.target.pos) < d);
   }
 
@@ -214,7 +223,7 @@ export class Raven extends Grunt {
   get canEvade() { return this.alive && !this.resting && this.staggerT <= 0 && !this.skill.active; }
 
   /** 從 dx, dz 方向飛來的東西看不看得到 */
-  facesShot(dx, dz) { return Math.abs(angleDiff(this.yaw, Math.atan2(-dx, -dz))) < RAVEN_EVADE.arc / 2; }
+  facesShot(dx, dz) { return Math.abs(angleDiff(this.yaw, Math.atan2(-dx, -dz))) < this.dodges.arc / 2; }
 
   open(dx, dz, dist) {
     const to = this.pos.clone();
@@ -226,10 +235,16 @@ export class Raven extends Grunt {
 
   /** 回傳 true = 這一格用來閃避 */
   evade(dt) {
+    if (this.staggerT > 0) this.nextStep = null;
     if (!this.canEvade) return false;
-    if (this.dodgeSwing()) return true;
+    if (this.nextStep) {
+      const { x, z, front } = this.nextStep;
+      this.nextStep = null;
+      if (this.leap(x, z, front)) return true;
+    }
+    if (this.steps ? this.stepSwings() : this.dodgeSwing()) return true;
     const { raid } = this, now = raid.elapsed, speed = this.t.run * this.moveMul;
-    const need = HIT_RADIUS + RAVEN_EVADE.margin;
+    const need = HIT_RADIUS + this.dodges.margin;
     let nearest = null;
     for (const p of raid.projectiles) {
       if (p.stray || p.shooter === this || sameCombatSide(this, p.shooter)) continue;
@@ -239,7 +254,7 @@ export class Raven extends Grunt {
       const lateral = ox * p.dz - oz * p.dx, drift = this.vel.x * p.dz - this.vel.z * p.dx;
       if (Math.abs(lateral) >= need && Math.abs(lateral + drift * eta) >= need) continue;
       if (raid.world.shotDist(p.x, p.y, p.z, p.dx, p.slope, p.dz, along) < along - 0.1) continue;
-      if (!this.noticed.has(p)) this.noticed.set(p, now + rand(...RAVEN_EVADE.reaction));
+      if (!this.noticed.has(p)) this.noticed.set(p, now + rand(...this.dodges.reaction));
       if (now < this.noticed.get(p)) continue;
       if (!nearest || eta < nearest.eta) nearest = { p, eta, lateral };
     }
@@ -252,7 +267,7 @@ export class Raven extends Grunt {
       }).filter((w) => this.open(w.x, w.z, w.dist + 0.2)).sort((a, b) => a.time - b.time);
       const way = ways[0];
       if (way && way.time <= eta) this.dodging = { ...way, until: now + Math.max(way.time, dt) };
-      else if (eta <= RAVEN_EVADE.rollEta && this.roll()) return true;
+      else if (eta <= this.dodges.rollEta && (this.steps ? way && this.leap(way.x, way.z) : this.roll())) return true;
       else if (way) this.dodging = { ...way, until: now + dt }; // 翻滾還在冷卻：能躲多少算多少
     }
     if (!this.dodging) return false;
@@ -265,12 +280,18 @@ export class Raven extends Grunt {
 
   /** 火槍瞬間命中，跑不掉，只能趁對手扣扳機時翻滾 */
   onAttack(attacker, origin, yaw) {
-    if (attacker.weapon?.kind !== 'gun' || !this.canEvade || !this.skill.ready) return;
-    if (!this.memory.foes.get(attacker)?.visible || (attacker === this.target && this.seenT < RAVEN_EVADE.gunWatch)) return;
+    const kind = attacker.weapon?.kind;
+    if (!kind || kind === 'melee' || !this.canEvade || !this.skill.ready) return;
+    if (!this.memory.foes.get(attacker)?.visible || (attacker === this.target && this.seenT < this.dodges.gunWatch)) return;
     const dx = this.pos.x - origin.x, dz = this.pos.z - origin.z, d = Math.hypot(dx, dz);
-    if (d < RAVEN_EVADE.gunMin || !this.facesShot(Math.sin(yaw), Math.cos(yaw))) return;
-    if (Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) * d > 1.5 || Math.random() > RAVEN_EVADE.gunChance) return;
-    this.roll();
+    if (kind !== 'gun' && d > (this.dodges.nearShot ?? 0)) return; // 飛得夠久的弩箭由 evade 處理
+    if (d < this.dodges.gunMin || !this.facesShot(Math.sin(yaw), Math.cos(yaw))) return;
+    if (Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) * d > 1.5 || Math.random() > this.dodges.gunChance) return;
+    if (!this.steps) { this.roll(); return; }
+    // 往離彈道近的那一側墊步，子彈判定前先移開一段
+    const px = Math.cos(yaw), pz = -Math.sin(yaw), near = dx * px + dz * pz >= 0 ? 1 : -1;
+    const side = [near, -near].find((s) => this.open(px * s, pz * s, this.skill.def.dist));
+    if (side && this.leap(px * side, pz * side)) this.skill.update(this.dodges.gunStep, this.pos, this.raid.world, this.radius);
   }
 
   /** 對手近戰起手：來得及反應就後滾 */
@@ -278,11 +299,40 @@ export class Raven extends Grunt {
     const foe = this.sees && this.target, m = foe && foe.weapon?.melee;
     if (!m || m.hit) { this.swing = null; return false; }
     const now = this.raid.elapsed;
-    if (this.swing?.melee !== m) this.swing = { melee: m, at: now + RAVEN_EVADE.meleeReaction, dodge: Math.random() < RAVEN_EVADE.meleeChance };
+    if (this.swing?.melee !== m) this.swing = { melee: m, at: now + this.dodges.meleeReaction, dodge: Math.random() < this.dodges.meleeChance };
     if (!this.swing.dodge || now < this.swing.at) return false;
     if (!this.raid.meleeReach(foe, this, foe.weapon.meleeStep, foe.yaw)) return false;
     this.swing.dodge = false;
     return this.roll('retreat');
+  }
+
+  /** 墊步閃近戰：看準出刀前一刻退到刀尖外，一步不夠遠就連墊兩步 */
+  stepSwings() {
+    if (!this.skill.ready) return false;
+    const { dist, dur } = this.skill.def;
+    for (const [foe, { visible }] of this.memory.foes) {
+      const m = visible && foe.alive && foe.weapon?.melee;
+      if (!m || m.hit) continue;
+      const step = foe.weapon.meleeStep, left = foe.weapon._windup(step) - m.t;
+      const dx = this.pos.x - foe.pos.x, dz = this.pos.z - foe.pos.z, away = Math.atan2(dx, dz);
+      // 突進的方向已經鎖定，離開那條路就好；其他招式對手會跟著轉，要拉開到打不到的距離
+      const safe = m.dash ? step.width / 2 + this.dodges.dashGap : step.range + (step.lunge ?? 0) + this.dodges.meleeGap;
+      const gap = (x, z) => (m.dash ? Math.abs(x * Math.cos(m.dash.dir) - z * Math.sin(m.dash.dir)) : Math.hypot(x, z));
+      if (gap(dx, dz) >= safe) continue;
+      if (Math.abs(angleDiff(foe.yaw, away)) > (step.arc ?? 1) / 2 + 0.4) continue;
+      const turns = m.dash ? [Math.PI / 2, -Math.PI / 2] : [0, 0.5, -0.5, 1, -1];
+      let best = null;
+      for (let n = 1; n <= this.skill.charges && !(best?.gap >= safe); n++) for (const turn of turns) {
+        const x = Math.sin(away + turn), z = Math.cos(away + turn), reach = gap(dx + x * dist * n, dz + z * dist * n);
+        if ((!best || reach > best.gap) && this.open(x, z, dist * n)) best = { x, z, n, gap: reach };
+        if (best?.gap >= safe) break;
+      }
+      if (!best || left > best.n * dur + this.dodges.stepLead) continue;
+      if (!this.leap(best.x, best.z, this.yawTo(foe.pos))) return false;
+      if (best.n > 1) this.nextStep = { x: best.x, z: best.z, front: this.yaw };
+      return true;
+    }
+    return false;
   }
 
   /** 為了閃避放下手上的攻擊；裝填不中斷 */
@@ -295,14 +345,20 @@ export class Raven extends Grunt {
   /** 依目前的意圖選方向：追擊往前、撤退往後、包抄往側面。那邊有牆就換別的方向 */
   roll(intent = this.intent) {
     if (!this.skill.ready) return false;
+    const { dist } = this.skill.def;
     const front = this.target ? this.yawTo(this.sees ? this.target.pos : this.lastKnown) : this.yaw;
     const sides = [this.side, -this.side].map((s) => front + s * Math.PI / 2);
-    const near = this.target && flat(this.pos, this.target.pos) < ROLL_DIST + 1; // 太近時往前會撞進懷裡
+    const near = this.target && flat(this.pos, this.target.pos) < dist + 1; // 太近時往前會撞進懷裡
     const ways = intent === 'chase' && !near ? [front, ...sides, front + Math.PI]
       : intent === 'retreat' ? [front + Math.PI, ...sides] : [...sides, front + Math.PI];
-    const yaw = ways.find((a) => this.open(Math.sin(a), Math.cos(a), ROLL_DIST));
-    if (yaw == null || !this.skill.start(Math.sin(yaw), Math.cos(yaw))) return false;
-    this.rollBack = Math.abs(angleDiff(yaw, front)) > Math.PI * 0.75;
+    const yaw = ways.find((a) => this.open(Math.sin(a), Math.cos(a), dist));
+    return yaw != null && this.leap(Math.sin(yaw), Math.cos(yaw), front);
+  }
+
+  /** 往 x, z 方向翻滾或墊步，身體面向 front */
+  leap(x, z, front = this.yaw) {
+    if (!this.skill.start(x, z)) return false;
+    this.rollBack = this.steps || Math.abs(angleDiff(Math.atan2(x, z), front)) > Math.PI * 0.75; // 墊步時身體不轉向
     this.yaw = front;
     this.dropAction();
     this.dodging = null;
@@ -345,19 +401,23 @@ export class Raven extends Grunt {
     this.face(yaw, dt, 9);
     if (this.outOfReach(d, (w.def.combo[0].range + 0.3) * 0.85)) {
       const [near, far] = RAVEN_CHARGE.roll;
-      if (d > near && d < far && Math.random() < RAVEN_CHARGE.rollChance * dt && this.open(Math.sin(yaw), Math.cos(yaw), ROLL_DIST) && this.roll('chase')) return;
+      if (d > near && d < far && this.canSpare && Math.random() < RAVEN_CHARGE.rollChance * dt && this.open(Math.sin(yaw), Math.cos(yaw), this.skill.def.dist) && this.roll('chase')) return;
       this.chase(dt, at, this.t.run);
       return;
     }
     this.path = [];
-    if (this.attackGap <= 0 && this.swapT <= 0 && Math.abs(angleDiff(this.yaw, yaw)) < 0.4) { w.startMelee(false); this.charge = null; return; }
+    if (this.attackGap <= 0 && this.swapT <= 0 && Math.abs(angleDiff(this.yaw, yaw)) < 0.4) {
+      w.startMelee(false);
+      this.charge = null;
+      return;
+    }
     this.circle(dt, yaw, 0.6);
   }
 
   meleeAttacking(dt) {
     if (this.evade(dt)) return;
     super.meleeAttacking(dt);
-    if (!this.weapon.melee && Math.random() < RAVEN_EVADE.disengage) this.roll('retreat');
+    if (!this.weapon.melee && this.canSpare && Math.random() < this.dodges.disengage) this.roll('retreat');
   }
 
   /** 面向對手橫移，碰壁就換邊 */
@@ -389,7 +449,7 @@ export class Raven extends Grunt {
     if (!this.sees) { this.aimT = null; w.burstLeft = 0; }
     if (w.burstLeft > 0) {
       this.leading = true; // 連射的第一箭射現在的位置，後面幾箭預判
-      this.face(this.leadYaw(d), dt, RAVEN_FLANK.turn);
+      this.face(this.leadYaw(d), dt, this.t.turn ?? RAVEN_FLANK.turn);
       this.circle(dt, this.yawTo(at), RAVEN_FLANK.aimWalk);
       if (w.cool <= 0) this.fire();
       return;
@@ -399,27 +459,34 @@ export class Raven extends Grunt {
       this.circle(dt, this.yawTo(at), RAVEN_FLANK.aimWalk);
       // 預判的箭提早鎖定落點，變向就躲得掉；射現在位置的一路瞄到放箭
       const locked = this.leading && this.aimDuration - this.aimT <= RAVEN_FLANK.lock;
-      this.face(locked ? this.yawTo(this.aimAt) : this.leadYaw(d), dt, RAVEN_FLANK.turn);
+      this.face(locked ? this.yawTo(this.aimAt) : this.leadYaw(d), dt, this.t.turn ?? RAVEN_FLANK.turn);
       if (this.aimT < this.aimDuration) return;
-      this.aimT = null;
-      this.attackGap = rand(...RAVEN_FLANK.gap);
-      if (w.def.burst) w.burstLeft = Math.min(w.def.burst, w.mag);
-      this.fire();
+      this.release();
       return;
     }
     if (this.sees) {
       const yaw = this.leadYaw(d);
-      this.face(yaw, dt, RAVEN_FLANK.turn);
+      this.face(yaw, dt, this.t.turn ?? RAVEN_FLANK.turn);
       if (this.attackGap <= 0 && this.swapT <= 0 && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, yaw)) < 0.5 &&
           !this.raid.world.coverBetween(this.pos.x, this.pos.z, at.x, at.z) && this.clearShot()) {
-        this.aimT = 0;
         this.leading = !w.def.burst && Math.random() < RAVEN_FLANK.leadChance;
         this.shotEvasionChecks = null;
+        if (this.t.instant) { this.yaw = this.leadYaw(d); this.release(); return; }
+        this.aimT = 0;
         this.stopMoving();
         return;
       }
     }
     this.goAround(dt, at);
+  }
+
+  /** 放箭；連弩接著射完整輪 */
+  release() {
+    const w = this.weapon;
+    this.aimT = null;
+    this.attackGap = rand(...RAVEN_FLANK.gap);
+    if (w.def.burst) w.burstLeft = Math.min(w.def.burst, w.mag);
+    this.fire();
   }
 
   /** 躲到掩體後裝填，附近沒有就邊退邊裝 */
@@ -463,7 +530,7 @@ export class Raven extends Grunt {
   planFlank(at) {
     const { world, elapsed, enemies } = this.raid;
     const bearing = Math.atan2(this.pos.x - at.x, this.pos.z - at.z);
-    const mates = enemies.filter((o) => o !== this && o.alive && o.typeId === 'raven' && flat(o.pos, this.pos) < 30);
+    const mates = enemies.filter((o) => o !== this && o.alive && o instanceof Raven && flat(o.pos, this.pos) < 30);
     let best = null, bestScore = Infinity;
     for (const side of [this.side, -this.side]) for (const turn of RAVEN_FLANK.turns) for (const r of RAVEN_FLANK.distances) {
       const a = bearing + side * turn;
@@ -482,4 +549,9 @@ export class Raven extends Grunt {
     this.stopMoving();
     return { goal: best?.p ?? null, foe: at.clone(), until: elapsed + RAVEN_FLANK.replan, look: 0 };
   }
+}
+
+/** 白渡鴉：打法相同，但看到就出手（弩不用瞄、沒有紅線，近戰是武器原本的前後搖），用兩次一組的墊步閃避。跟著他的隊員是一般渡鴉 */
+export class WhiteRaven extends Raven {
+  constructor(raid, pos, site, hairs) { super(raid, pos, site, hairs, 'whiteRaven', WHITE_RAVEN); }
 }

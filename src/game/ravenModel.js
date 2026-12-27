@@ -171,31 +171,49 @@ const HAIR = {
 };
 export const RAVEN_HAIR = Object.keys(HAIR);
 
+// ---------- 白渡鴉：同一套模型換色，雪白布料、銀甲金邊，面罩維持暗鋼 ----------
+const WHITE = new Map([[cloth, 0xe9ebef], [clothDark, 0xa9afb9], [feather, 0xffffff], [hide, 0x8f8779], [hideEdge, 0xb9ab93], [steel, 0xcdd5df], [steelEdge, 0xe0b85a]]
+  .map(([from, to]) => [from.color.getHex(), to]));
+const whites = new Map();
+function whiten(part) {
+  part.traverse((o) => {
+    const to = o.isMesh && WHITE.get(o.material.color.getHex());
+    if (to == null || to === false) return;
+    if (!whites.has(o.material)) {
+      const m = o.material.clone();
+      m.color.setHex(to);
+      whites.set(o.material, m);
+    }
+    o.material = whites.get(o.material);
+  });
+  return part;
+}
+
 let parts;
 /** 替素面小人穿上渡鴉的衣甲。weapons 是身上的兩把武器 id，hair 見 RAVEN_HAIR */
-export function outfitRaven(char, weapons, hair) {
+export function outfitRaven(char, weapons, hair, white = false) {
   parts ??= { outfit: buildOutfit(), cape: buildCape(), hood: fuse(hood()), hair: {}, cuff: cuffs(), boot: boots() };
-  const u = char.userData;
+  const u = char.userData, take = (part) => (white ? whiten(part.clone()) : part.clone());
   u.ownOutfit = u.hidesPack = true;
   u.armorGroup.visible = false;
   u.hairMesh.visible = false;
-  u.inner.add(parts.outfit.clone());
+  u.inner.add(take(parts.outfit));
   const mask = ARMOR_HEAD_LOOKS.halfMask();
   for (const part of mask) part.position.y -= HEAD_Y;
   parts.hair[hair] ??= fuse(new THREE.Group().add(...HAIR[hair]()));
-  u.head.add(parts.hood.clone(), parts.hair[hair].clone(), ...mask);
+  u.head.add(take(parts.hood), parts.hair[hair].clone(), ...mask);
   for (const s of sides) {
     const brow = slab(0.08, 0.017, 0.018, 0.004, clothDark, s * 0.1, 0.075, 0.281);
     brow.rotation.set(-0.25, s * 0.35, s * 0.3);
     u.head.add(brow);
   }
-  for (const hand of Object.values(u.hands)) hand.add(parts.cuff.clone());
-  for (const boot of u.boots) boot.add(parts.boot.clone());
+  for (const hand of Object.values(u.hands)) hand.add(take(parts.cuff));
+  for (const boot of u.boots) boot.add(take(parts.boot));
   u.cape = new THREE.Group();
   u.cape.position.set(...CAPE_AT);
   u.back = new THREE.Group();
   u.back.add(...weapons.map(sling));
-  u.cape.add(parts.cape.clone(), u.back);
+  u.cape.add(take(parts.cape), u.back);
   u.inner.add(u.cape);
 }
 

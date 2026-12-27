@@ -42,7 +42,7 @@ import { Collector } from './collector.js';
 import { Duelist } from './duelist.js';
 import { Founder } from './founder.js';
 import { FerryKnight } from './ferryKnight.js';
-import { Raven } from './raven.js';
+import { Raven, WhiteRaven } from './raven.js';
 import { Gatekeeper } from './gatekeeper.js';
 import { Listener } from './listener.js';
 import { Josh } from './josh.js';
@@ -116,7 +116,7 @@ const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
-  duelist: Duelist, listener: Listener, founder: Founder, ferryKnight: FerryKnight, gatekeeper: Gatekeeper, raven: Raven };
+  duelist: Duelist, listener: Listener, founder: Founder, ferryKnight: FerryKnight, gatekeeper: Gatekeeper, raven: Raven, whiteRaven: WhiteRaven };
 
 // 箭矢、弩矢、費里的能量砲、索爾坎的投矛與巴爾薩的砲彈（共用幾何與材質）
 const PROJ = {
