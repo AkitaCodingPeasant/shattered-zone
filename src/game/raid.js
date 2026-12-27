@@ -125,6 +125,9 @@ const CRIT_COLOR = 0xffd34d;
 const ENERGY_COLOR = 0x7fe9ff; // 能量砲打中牆面、被刀返抵銷
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
+const BOSS_KNOCK = 1.2;         // 破門戰鎚對 Boss 的擊退距離上限（和一般戰鎚相同）
+const SLAM_TIME = 0.35;         // 被破門戰鎚打退後，多久內撞上東西才會暈眩
+const PHANTOM_COLOR = 0x9fd9ff; // 守將號角的幻影槍彈
 // 敵人的近戰若已進入命中結算，高低差不會另外抵銷傷害。
 const ENEMY_GAP_DAMAGE = true;
 
@@ -1262,10 +1265,10 @@ export class Raid {
       this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
       return;
     }
-    this.effects.shotTrail(origin, end, isPlayer ? 0xffe08a : 0xff7a5a, shot.scatter);
+    this.effects.shotTrail(origin, end, shot.color ?? (isPlayer ? 0xffe08a : 0xff7a5a), shot.scatter);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
-      this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from });
+      this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from, weaponId: shot.weaponId });
       this.effects.impact(end, this.hitColor(crit));
       info.hit ||= isPlayer;
       info.crit ||= crit && isPlayer;
@@ -1480,11 +1483,13 @@ export class Raid {
         continue;
       }
       // 擊退＋硬直（重擊加倍）；玩家被打只會被推開、短暫踉蹌
-      const knock = step.knock ?? (step.heavy ? 1.0 : 0.5);
+      let knock = step.knock ?? (step.heavy ? 1.0 : 0.5);
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
+        if (step.slam && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
         if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
+        if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
       const pen = this.lastHit.pen;
@@ -1721,6 +1726,42 @@ export class Raid {
       return true;
     }
     return false;
+  }
+
+  /** 被破門戰鎚打退的人撞上牆：暈眩（強韌的敵人較短） */
+  slamStun(e, time) {
+    e.stagger(time);
+    this.effects.dust(e.pos);
+    this.effects.impact(new THREE.Vector3(e.pos.x, e.pos.y + 1.1, e.pos.z), 0xffca78);
+    playTone(94, 0.18, 0.3, 'triangle');
+    playNoise({ vol: 0.3, from: 420, to: 60, dur: 0.3, type: 'lowpass' });
+    this.shake = Math.min(this.shake + 0.25, 0.8);
+    this.ui.message('撞牆暈眩！', '#ffca78');
+  }
+
+  /** 守將號角：吹號，附近的敵人會聽到 */
+  soundVolleyHorn(owner, def) {
+    const horn = (vol) => { playTone(220, 0.16, vol, 'sawtooth'); playTone(165, 0.5, vol * 0.75, 'sawtooth'); };
+    if (owner !== this.player) { this.enemySound(owner, 'horn', owner.pos, horn); return; }
+    horn(0.22);
+    this.makeNoise(owner.pos, def.noise);
+  }
+
+  /** 守將號角的第 i 發幻影槍彈：從 owner 身後射出，在準星處交會。身後是牆就貼著牆前射 */
+  fireVolleyShot(owner, def, i) {
+    const p = owner.pos, isPlayer = owner === this.player, aim = this.aimHeightFor(owner);
+    const yaw = Math.atan2(aim.x - p.x, aim.z - p.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
+    const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
+    const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
+    const origin = new THREE.Vector3(p.x + ox * d, p.y + 1.35, p.z + oz * d);
+    const reach = Math.max(2, Math.hypot(aim.x - p.x, aim.z - p.z)), tx = p.x + sin * reach, tz = p.z + cos * reach;
+    const a = Math.atan2(tx - origin.x, tz - origin.z), info = { hit: false, crit: false, armor: false, cover: false };
+    this.traceBullet({ shooter: owner, origin, from: p, isPlayer, dx: Math.sin(a), dz: Math.cos(a), slope: this.slopeTo(origin, tx, aim.y, tz), range: def.range,
+      damage: def.damage, pen: def.pen, critTarget: null, checked: new Set(), targets: this.targetsFor(owner, null), parried: false, color: PHANTOM_COLOR, weaponId: 'rune_volley' }, info);
+    if (info.hit) this.hitSound(info.armor);
+    this.effects.muzzle(origin, isPlayer);
+    if (isPlayer) { playShot(0.4, 1.15); this.shake = Math.min(this.shake + 0.15, 1); } else this.enemySound(owner, 'gun', origin, (vol) => playShot(vol, 1.15));
   }
 
   /** 蠻牛衝撞撞牆：自己暈眩 */
@@ -1997,14 +2038,14 @@ export class Raid {
     killer?.squad?.onKill(e);
     killer?.reportKill?.(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
-    const heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
+    let heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
     if (e.isBoss && BOSS_DROPS[e.typeId]) {
       // Boss 的武器與胸甲由遺物掉落表決定；頭盔照常保留，掉了遺物頭部（焚風的面具）就戴面具、頭盔收進口袋
       armor[0] = null;
       for (const it of rollBossDrops(e.typeId)) {
-        if (ITEMS[it.id].weapon && heldSlot != null) weapons[heldSlot] = it;
+        if (ITEMS[it.id].weapon) weapons[heldSlot ??= slotsFor(it.id)[0]] = it;
         else if (armorFits(it.id, 0)) armor[0] = it;
         else if (armorFits(it.id, 1)) {
           if (armor[1]) items.unshift(armor[1]);
@@ -2042,6 +2083,7 @@ export class Raid {
   }
 
   refreshBodyArmor(mesh, armor) {
+    if (mesh.userData.ownOutfit) { this.falls.refresh(mesh); return; } // 整身是專屬造型的 Boss，不套一般盔甲的外觀
     if (mesh.userData.helmetMesh) {
       const originalHelmet = armor[1]?.id === 'helm_iron';
       setIronHelmetVisible(mesh, originalHelmet);

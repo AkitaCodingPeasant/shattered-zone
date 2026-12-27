@@ -92,6 +92,12 @@ export const ITEMS = {
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 22, speed: 68, spread: 0.04, range: 36, mag: 12, burst: 3, burstGap: 0.09, rpm: 120, cycle: 0.35, reload: 4.0, bloom: 0.008, recoilV: 0.35, noise: 8, aimView: 38, aimPush: 7, lastBurstPen: 1 },
   },
   // Boss 遺物：杭特的獵槍。單發長槍，射程與瞄準視野極遠、極準（腰射和瞄準一樣準），準心固定是黃銅望遠瞄具（沒有瞄具槽）
+  // 鐵閘・奧德溫的戰鎚：砸落把人打退，撞上牆就暈眩（meleeStats.js 的 slam）
+  gate_hammer: {
+    name: '破門戰鎚', base: 'longsword', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'gatekeeper',
+    desc: '砸落會把敵人打退約 3 公尺，撞上牆、柱子或掩體就暈眩 1.2 秒。Boss 不會被打退那麼遠，也不會撞暈。',
+    weapon: { kind: 'melee', slot: 'main', noise: 7, backstab: 1.5, pen: 6, move: 0.9, combo: MELEE_ATTACKS.gate_hammer },
+  },
   hunter_musket: {
     name: '杭特的獵槍', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'hunter',
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 110, pellets: 1, spread: 0.0015, range: 75, mag: 1, rpm: 60, reload: 2.4, bloom: 0.02, recoilV: 1.6, noise: 42, aimView: 90, aimPush: 22, aimTime: 0.6, aimMove: 0.45, hipSpread: 0.34, reticle: 'scope' },
@@ -164,6 +170,7 @@ export const ITEMS = {
   rune_mend:   { name: '癒合符文',   cat: 'rune', value: 1300, stack: 1, rarity: 2, rune: 'mend' },
   rune_blink:  { name: '閃現符文',   cat: 'rune', value: 1600, stack: 1, rarity: 3, rune: 'blink' },
   rune_charge: { name: '蠻牛衝撞符文', cat: 'rune', value: 5000, stack: 1, rarity: 6, rune: 'charge', boss: 'ironFist' },
+  rune_volley: { name: '守將號角', cat: 'rune', value: 6000, stack: 1, rarity: 6, rune: 'volley', boss: 'gatekeeper' },
 
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
   eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, rarity: 3, engrave: 'wave' },
@@ -220,7 +227,7 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  hunter_musket: [4, 1],
+  hunter_musket: [4, 1], gate_hammer: [3, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
@@ -405,6 +412,7 @@ export const BOSS_DROPS = {
   ironFist: ['ironfist_plate', 'rune_charge'],
   hunter: ['hunter_musket', 'hunter_coat'],
   leon: ['leon_crossbow', 'leon_cloak', 'leon_mask'],
+  gatekeeper: ['gate_hammer', 'rune_volley'],
   collector: ['collector_xbow'], // 只有一件，必掉
 };
 export const BOSS_DROP_COUNTS = {

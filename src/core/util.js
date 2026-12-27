@@ -52,10 +52,14 @@ export function addKnock(ent, dx, dz, dist) {
   ent.kbX = (ent.kbX || 0) + (dx / len) * dist * KB_DECAY;
   ent.kbZ = (ent.kbZ || 0) + (dz / len) * dist * KB_DECAY;
 }
+/** 被打退時這一幀幾乎沒有前進，也就是正面撞上東西時回傳 true */
 export function stepKnock(ent, world, dt) {
-  if (!ent.kbX && !ent.kbZ) return;
-  world.move(ent.pos, ent.kbX * dt, ent.kbZ * dt, ent.radius);
+  if (!ent.kbX && !ent.kbZ) return false;
+  const { x, z } = ent.pos, { kbX, kbZ } = ent;
+  world.move(ent.pos, kbX * dt, kbZ * dt, ent.radius);
+  const stopped = (ent.pos.x - x) * kbX + (ent.pos.z - z) * kbZ < (kbX * kbX + kbZ * kbZ) * dt * 0.4;
   const f = Math.exp(-KB_DECAY * dt);
   ent.kbX *= f; ent.kbZ *= f;
   if (Math.hypot(ent.kbX, ent.kbZ) < 0.05) ent.kbX = ent.kbZ = 0;
+  return stopped;
 }

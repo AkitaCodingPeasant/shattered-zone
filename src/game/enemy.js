@@ -494,7 +494,10 @@ export class Enemy {
     if (w?.update(dt) === 'reloaded') w.finishReload();
     if (w?.usesMag && w.mag <= 0 && !w.reloading && this.t.autoReload !== false && !this.field?.heal && !this.field?.searching) w.startReload(1.2);
     this.flashT = Math.max(0, this.flashT - dt);
-    stepKnock(this, this.raid.world, dt);
+    const blocked = stepKnock(this, this.raid.world, dt);
+    // 破門戰鎚：被打退的途中撞上東西就暈眩
+    if (this.slam && blocked) this.raid.slamStun(this, this.slam.stun);
+    if (this.slam && (blocked || (this.slam.t -= dt) <= 0)) this.slam = null;
   }
 
   /** 位移技能或硬直占用這一格時回傳 true */

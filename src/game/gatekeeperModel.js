@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brass, cord, cylinder, darkSilver, dome, fuse, material, mesh, plate, sheet, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
+import { BOSS_WEAPON_LOOKS, brass, cord, cylinder, darkSilver, dome, fuse, material, mesh, plate, sheet, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 城堡守將鐵閘・奧德溫：厚重的黑鐵全身板甲，平頂巨盔只留一道眼縫。
@@ -137,12 +137,12 @@ function outfit() {
   return fuse(g);
 }
 
-/** 戰鎚：右手握點在原點，+z 是鎚頭 */
+/** 戰鎚：右手握點在原點，+z 是鎚頭，tail 是柄尾的位置 */
 export const HAMMER_HEAD = 1.24;
-function hammer() {
+function hammer(tail = -0.66) {
   const g = new THREE.Group();
   const along = (r, from, to, mat, sides = 10) => { const c = cylinder(r, to - from, mat, 0, 0, (from + to) / 2, sides); c.rotation.x = Math.PI / 2; return c; };
-  g.add(along(0.03, -0.6, 1.14, wood), along(0.037, -0.12, 0.12, strap), along(0.037, 0.4, 0.64, strap), along(0.042, 0.98, 1.1, gold), along(0.048, -0.66, -0.58, gold));
+  g.add(along(0.03, tail + 0.06, 1.14, wood), along(0.037, -0.12, 0.12, strap), along(0.037, 0.4, 0.64, strap), along(0.042, 0.98, 1.1, gold), along(0.048, tail, tail + 0.08, gold));
   // 方鎚頭：前後兩面加厚，上緣一根破甲錐
   g.add(slab(0.24, 0.5, 0.24, 0.02, iron, 0, 0, HAMMER_HEAD));
   for (const s of SIDES) g.add(slab(0.31, 0.1, 0.31, 0.022, ironEdge, 0, s * 0.27, HAMMER_HEAD), slab(0.27, 0.035, 0.27, 0.01, gold, 0, s * 0.185, HAMMER_HEAD));
@@ -155,6 +155,12 @@ function hammer() {
   g.add(mesh(new THREE.ConeGeometry(0.06, 0.26, 4).rotateX(Math.PI / 2), darkSilver, 0, 0, HAMMER_HEAD + 0.25));
   return fuse(g);
 }
+
+// 玩家撿到的破門戰鎚：同一把鎚子，柄短一點、縮小一點，並轉成戰鎚揮擊的方向（鎚面朝 ±x）
+BOSS_WEAPON_LOOKS.gate_hammer = {
+  base: 'warhammer',
+  build: () => { const g = new THREE.Group().add(hammer(-0.24)); g.children[0].rotation.z = Math.PI / 2; g.scale.setScalar(0.86); return g; },
+};
 
 const gauntlet = () => fuse(new THREE.Group().add(mesh(new THREE.SphereGeometry(0.106, 14, 10), ironDark, 0, 0, 0),
   slab(0.14, 0.03, 0.055, 0.012, iron, 0, 0.09, 0.035), slab(0.15, 0.03, 0.055, 0.012, iron, 0, 0.097, -0.03), mesh(new THREE.CylinderGeometry(0.105, 0.15, 0.15, 14).rotateX(Math.PI / 2), iron, 0, 0, -0.12),
@@ -175,6 +181,7 @@ export function outfitGatekeeper(char) {
   u.inner.add(parts.outfit.clone());
   u.hammer = parts.hammer.clone();
   u.pivot.add(u.hammer);
+  u.bossArmorParts = [u.hammer]; // 倒下後換成實際掉落的武器
   u.leftGrip = [0, 0, 0.5];
   for (const hand of Object.values(u.hands)) hand.add(parts.gauntlet.clone());
   for (const boot of u.boots) boot.add(parts.sabaton.clone());

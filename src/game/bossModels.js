@@ -190,7 +190,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   if (own) {
     const char = makeChibi({ plain: true, ...own.chibi });
     own.outfit(char);
-    char.userData.ownRun = true;
+    char.userData.ownRun = char.userData.ownOutfit = true;
     // 演出不會呼叫 poseBody，借用模型時靠這個擺姿勢
     char.userData.ownPose = ({ time, moving, running, clip, t }) => (own.pose ?? applyPose)(char,
       clip ? clipPose(own.clips[clip], t) : own.stance({ moving, running }, char.userData.gait), { time, stepping: moving && !clip });

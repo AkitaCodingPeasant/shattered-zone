@@ -72,6 +72,7 @@ export class RuneBracelet {
     this.aim = -1;      // 正在瞄準的格子（-1 = 沒有）
     this.leap = null;   // 震地擊跳躍中
     this.charge = null; // 蠻牛衝撞中 { def, t, heading, dist }
+    this.volley = null; // 守將號角吹號中 { def, t, fired }
     this.target = null; // 瞄準中的落點 { x, z }；鎖定型是敵人；石壁另有 wallCells
     this.wallCells = [];
     this.markers = makeMarkers();
@@ -172,6 +173,11 @@ export class RuneBracelet {
         land.scale.setScalar(r);
         return;
       }
+      case 'volley':
+        this.target = { x: aimX, z: aimZ };
+        range.scale.setScalar(0.001);
+        r = 0.45;
+        break;
       case 'point': {
         // 落點不超過施放距離；石壁還要擋在牆前面（不能隔牆升起）
         let dx = aimX - o.x, dz = aimZ - o.z;
@@ -221,6 +227,10 @@ export class RuneBracelet {
       case 'charge':
         this.charge = { def, t: 0, heading: Math.atan2(to.x - o.x, to.z - o.z), dist: 0 };
         break;
+      case 'volley':
+        this.volley = { def, t: 0, fired: 0 };
+        this.raid.soundVolleyHorn(this.owner, def);
+        break;
       case 'target':
         this.raid.brand(this.owner, this.target, def);
         break;
@@ -237,6 +247,12 @@ export class RuneBracelet {
     this.mana = Math.min(this.maxMana, this.mana + MANA.regen * dt);
     for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     if (this.charge) this.updateCharge(dt);
+    const V = this.volley;
+    if (V) {
+      V.t += dt;
+      while (V.fired < V.def.shots && V.t >= V.def.windup + V.fired * V.def.ripple) this.raid.fireVolleyShot(this.owner, V.def, V.fired++);
+      if (V.fired >= V.def.shots) this.volley = null;
+    }
     const L = this.leap;
     if (!L) return null;
     const drawY = advanceQuakeLeap(this.raid.world, this.owner, L, dt);
