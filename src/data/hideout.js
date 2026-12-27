@@ -13,20 +13,20 @@
 export const HIDEOUT_MAP = 'hideout';
 
 export const STATIONS = [
-  { id: 'stash', name: '倉庫', x: 18.5, y: 11.5, reach: 2.6, use: 'stash', text: '打開倉庫', note: '也可以隨時按 Tab' },
-  { id: 'map', name: '地圖桌', x: 13, y: 15, reach: 2.8, use: 'deploy', text: '查看地圖，準備出發' },
-  { id: 'stairs', name: '出口', x: 15, y: 25.5, reach: 2, use: 'deploy', text: '出發' },
-  { id: 'workbench', name: '工作台', x: 6.5, y: 6.5, reach: 2.4 },
-  { id: 'herbs', name: '藥草台', x: 12.5, y: 6.5, reach: 2.4 },
-  { id: 'runes', name: '符文桌', x: 18.5, y: 6.5, reach: 2.4 },
-  { id: 'rest', name: '休息處', x: 7, y: 24, reach: 2.4 },
+  { id: 'stash', name: '倉庫', x: 12, y: 7.5, reach: 3.6, use: 'stash', text: '打開倉庫', note: '也可以隨時按 Tab' },
+  { id: 'map', name: '地圖桌', x: 17, y: 19, reach: 3, use: 'deploy', text: '查看地圖，準備出發' },
+  { id: 'stairs', name: '出口', x: 5, y: 12, reach: 2.4, use: 'deploy', text: '出發' },
+  { id: 'workbench', name: '工作台', x: 19.5, y: 7.5, reach: 3 },
+  { id: 'herbs', name: '藥草台', x: 26.5, y: 7.5, reach: 3 },
+  { id: 'rest', name: '休息處', x: 8, y: 30.5, reach: 3 },
+  { id: 'runes', name: '符文桌', x: 23, y: 30.5, reach: 3 },
 ];
 
 export const DUMMIES = [
-  { x: 32, y: 12, yaw: -Math.PI / 2 },
-  { x: 34, y: 17, yaw: -Math.PI / 2 },
-  { x: 35, y: 19, yaw: -Math.PI / 2 },
-  { x: 36, y: 17, yaw: -Math.PI / 2 },
+  { x: 41, y: 15, yaw: -Math.PI / 2 },
+  { x: 43, y: 20, yaw: -Math.PI / 2 },
+  { x: 44, y: 22, yaw: -Math.PI / 2 },
+  { x: 45, y: 20, yaw: -Math.PI / 2 },
 ];
 
 export const DUMMY_STATS = { reset: 3, hurt: 0.35 };

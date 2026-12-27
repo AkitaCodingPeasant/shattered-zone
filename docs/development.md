@@ -29,10 +29,10 @@
 
 ## 戰局中的介面與滑鼠
 
-戰局中開背包時滑鼠保持鎖定，由 `src/core/uiCursor.js` 畫游標並送出對應的滑鼠事件，切換由 `main.js` 的 `syncInputMode()` 決定。新增戰局內介面時：
+戰局中開背包、藏身處開倉庫時滑鼠保持鎖定（選地圖畫面除外，3D 預覽要用真正的滑鼠），由 `src/core/uiCursor.js` 畫游標並送出對應的滑鼠事件，切換由 `main.js` 的 `syncInputMode()` 決定。新增戰局內介面時：
 
 - 照常監聽 pointer、mouse、click、dblclick、contextmenu；不要檢查 `isTrusted`。
-- 滑過的樣式寫 `:is(:hover, .vhover)`。目前只有 `button` 和 `.cell` 會加 `.vhover`，其他元素要加進 `HOVERABLE`。
+- 滑過的樣式寫 `:is(:hover, .vhover)`。目前只有 `button`、`.cell`、`.skill-card`、`.q-row`、`.m-row` 會加 `.vhover`，其他元素要加進 `HOVERABLE`。
 - 不要用下拉選單、輸入框，這些需要真正的游標。
 
 ## 指令與開發頁面

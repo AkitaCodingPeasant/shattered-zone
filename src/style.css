@@ -194,7 +194,7 @@ body.cinema #hud { visibility: hidden; }
   display: flex; flex-direction: column; gap: 2px;
 }
 .skill-card span { font-size: 12px; color: #9a9d92; }
-.skill-card:hover { border-color: #6a746a; }
+.skill-card:is(:hover, .vhover) { border-color: #6a746a; }
 .skill-card.on { border-color: #6fb3ff; background: #1f2a33; }
 .skill-card.on b::after { content: '　✓ 已選擇'; color: #6fb3ff; font-weight: normal; font-size: 12px; }
 button.demo { background: #2a3550; border-color: #4a6090; }
@@ -302,7 +302,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .rslots .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
 .rslots .cell .nm { font-size: 11px; }
 .cell.skill-cell { background: #1f2a33; border-color: #4f7fa8; justify-content: space-between; }
-.cell.skill-cell:hover { border-color: #6fb3ff; }
+.cell.skill-cell:is(:hover, .vhover) { border-color: #6fb3ff; }
 .cell.skill-cell .nm { color: #cfe6ff; font-weight: 600; }
 .cell.skill-cell .key { align-self: flex-end; font-size: 10px; border: 1px solid #6a8aa8; border-radius: 3px; padding: 0 4px; color: #9fc4e8; }
 #skill-pop { position: fixed; z-index: 60; background: #171b17; border: 1px solid #4f7fa8; border-radius: 6px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
@@ -445,7 +445,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #quest-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .q-list { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .q-row, .m-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #1a1f1a; border: 1px solid #2e342e; border-radius: 4px; cursor: pointer; }
-.q-row:hover, .m-row:hover { border-color: #5c5236; }
+:is(.q-row, .m-row):is(:hover, .vhover) { border-color: #5c5236; }
 .q-row.on, .m-row.on { border-color: #d9a441; background: #262b20; }
 .q-row .q-st { font-size: 12px; padding: 1px 6px; border-radius: 3px; background: #2c332c; color: #9aa39a; flex-shrink: 0; }
 .q-row.active .q-st { background: #4a3d1c; color: #ffd27a; }
@@ -500,7 +500,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #shop-grid .locked .offer-tag { color: #e8b070; }
 #stash-tabs button:disabled { opacity: .45; cursor: default; }
 .skill-card.locked { opacity: .55; cursor: not-allowed; }
-.skill-card.locked:hover { border-color: #3a403a; }
+.skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
 #stash .money { justify-self: end; font-size: 26px; color: #8fdf7a; font-weight: 700; }
 .stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center;
   flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }

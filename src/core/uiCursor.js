@@ -1,5 +1,5 @@
 /**
- * 遊戲自己畫的游標：滑鼠鎖定時操作背包用。
+ * 遊戲自己畫的游標：滑鼠鎖定時操作背包、藏身處的倉庫用。
  *
  * 每次解除、重新鎖定滑鼠，瀏覽器都會跳「按 Esc 顯示游標」的提示，所以戰局中打開背包時不解鎖，
  * 改由這裡攔下真正的滑鼠事件，依移動量移動自己的游標，再對游標下的元素送出同樣的事件。
@@ -13,7 +13,7 @@
 const SWALLOW = ['pointermove', 'pointerdown', 'pointerup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
 const DBL_MS = 500, DBL_DIST = 5; // 連點兩下的時間與距離上限
 const TIP_MS = 500;               // 停多久顯示 title 說明
-const HOVERABLE = 'button, .cell';
+const HOVERABLE = 'button, .cell, .skill-card, .q-row, .m-row';
 
 export class UiCursor {
   constructor() {

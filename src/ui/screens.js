@@ -147,15 +147,6 @@ export class StashScreen {
       const card = e.target.closest('[data-map]');
       if (card) this.pickMap(card.dataset.map);
     });
-    addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape') return;
-      if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
-      else if (!$('stash').classList.contains('hidden')) {
-        const pop = $('skill-pop');
-        if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
-        else if (!this.shipTo) this.onHideout();
-      }
-    });
     // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c;
@@ -241,6 +232,17 @@ export class StashScreen {
 
   /** 倉庫（託運時是託運格）放不下的提示 */
   get fullText() { return this.shipTo ? '託運格放不下；背包要清空才能託運，鐵匣不能託運' : '倉庫已滿'; }
+
+  /** Esc：由主迴圈呼叫，滑鼠鎖定時瀏覽器不會送出這個按鍵 */
+  escape() {
+    const pop = $('skill-pop');
+    if (this.choosingMap) this.closeDeploy();
+    else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
+    else if (!this.shipTo) this.onHideout();
+  }
+
+  /** 正在選地圖（3D 預覽要用真正的滑鼠操作） */
+  get choosingMap() { return !$('deploy').classList.contains('hidden'); }
 
   /** 離開倉庫畫面：放掉拖到一半的物品，關掉詳情視窗 */
   leave() {

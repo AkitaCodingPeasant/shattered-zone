@@ -293,10 +293,11 @@ function onRaidEnd(res) {
   showScreen('result');
 }
 
-/** 依戰局狀態決定滑鼠用來瞄準、操作背包，還是交還給系統 */
+/** 依戰局狀態決定滑鼠用來瞄準、操作背包（或藏身處的倉庫），還是交還給系統 */
 function syncInputMode() {
   const live = state === 'raid' && !paused && !!raid?.player.alive;
-  input.setMode(live && !raid.invOpen, live && raid.invOpen);
+  const stashOpen = state === 'stash' && !!raid?.hideout && !stash.choosingMap;
+  input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));
 }
 
 function setPaused(v) {
@@ -429,8 +430,13 @@ function frame(now) {
       raid.render();
     }
   } else {
-    // 倉庫開著時再按一次 Tab 就回藏身處
-    if (state === 'stash' && !stash.shipTo && input.wasPressed('Tab') && !document.getElementById('stash').classList.contains('hidden')) goHideout();
+    if (state === 'stash') {
+      // 倉庫開著時再按一次 Tab 就回藏身處
+      if (input.wasPressed('Escape')) stash.escape();
+      else if (input.wasPressed('Tab') && !stash.shipTo && !stash.choosingMap) goHideout();
+      syncInputMode();
+      input.uiCursor.update();
+    }
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
       menuFrameTimes.push(frameMs);

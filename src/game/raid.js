@@ -104,6 +104,7 @@ const SEEN_OFFSETS = [0, -0.38, 0.38];
 // 光線：天空光、地面反光、太陽（顏色與強度）、背景與霧
 const DAY = { sky: 0xb8d2ff, ground: 0x5f5450, skyPower: 1.9, sun: 0xffe0bd, sunPower: 1.8, fog: 0x202937 };
 const NIGHT = { sky: 0xa3b6e8, ground: 0x565060, skyPower: 1.75, sun: 0xb4c4f6, sunPower: 1.4, fog: 0x111725 };
+const INDOOR = { sky: 0xffe6c8, ground: 0x5a4a3e, skyPower: 2.1, sun: 0xffd6a6, sunPower: 1.1, fog: 0x14110e };
 const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
 const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
@@ -207,7 +208,7 @@ export class Raid {
 
     // ---- 場景 ----
     const scene = (this.scene = new THREE.Scene());
-    const sky = info.night ? NIGHT : DAY;
+    const sky = info.night ? NIGHT : info.indoor ? INDOOR : DAY;
     scene.background = new THREE.Color(sky.fog);
     scene.fog = new THREE.Fog(sky.fog, 43, 83);
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
