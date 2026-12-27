@@ -179,12 +179,14 @@ class ShieldGuard extends FerryGuard {
   }
 }
 
-/** 槍兵：在外圈繞，輪到名額才衝進來踏步刺一下，刺完退開。 */
+/** 槍兵：平常躲在自己隊的盾兵背後。盾兵接近對手、又輪到名額時才衝出來，從盾旁或側邊踏步刺一下，刺完跑回盾後。 */
 class SpearGuard extends FerryGuard {
   constructor(raid, pos, faction, band) {
     super(raid, 'spear', pos, faction, band, { thrust: FERRY_SPEAR_THRUST });
     this.closeT = 0; // 輪到出手，還可以追多久
+    this.via = null; // 繞側邊時先經過的位置
     this.side = band.guards.some((g) => g.role === 'spear') ? 1 : -1; // 兩人往不同方向繞
+    this.choosePlan();
   }
 
   get attacking() { return this.closeT > 0 || super.attacking; }
@@ -193,20 +195,53 @@ class SpearGuard extends FerryGuard {
     super.cancel();
   }
 
+  /** 下一次從正面（盾旁）還是側邊出手。 */
+  choosePlan() { this.flanking = Math.random() < FERRY_SPEAR.flank; }
+
+  /** 盾兵背後、對手看不到的位置：在對手和盾兵的連線上。對手繞出盾牌擋得住的角度，就只能躲到邊緣為止。 */
+  shelterBy(shield) {
+    const half = FERRY_SHIELD.arc / 2, off = angleDiff(shield.yaw, shield.yawTo(this.lastKnown));
+    const yaw = shield.yaw + THREE.MathUtils.clamp(off, -half, half), { behind } = FERRY_SPEAR;
+    return new THREE.Vector3(shield.pos.x - Math.sin(yaw) * behind, shield.pos.y, shield.pos.z - Math.cos(yaw) * behind);
+  }
+
+  /** 躲到盾兵背後，離得遠就用跑的。 */
+  hide(dt, shield) {
+    const spot = this.shelterBy(shield);
+    this.goTo(dt, spot, flatDist(this.pos, spot) > 0.5 ? FERRY_SPEAR.dash : this.t.speed, 0.12);
+  }
+
+  /** 開始出手：繞側邊的先跑到對手旁邊的 via，正面的直接衝。 */
+  startClosing(to) {
+    const [angle, dist] = FERRY_SPEAR.round, yaw = Math.atan2(this.pos.x - to.x, this.pos.z - to.z) + this.side * angle;
+    this.closeT = FERRY_SPEAR.close;
+    this.via = this.flanking ? new THREE.Vector3(to.x + Math.sin(yaw) * dist, to.y, to.z + Math.cos(yaw) * dist) : null;
+    if (this.via && !this.straightTo(this.via)) this.via = null;
+  }
+
   think(dt) {
-    const S = FERRY_SPEAR;
+    const S = FERRY_SPEAR, lead = this.band.leaderOf(this);
+    if (lead && this.closeT <= 0) {
+      this.lostT = this.sees || this.band.knows ? 0 : this.lostT + dt;
+      if (this.lostT > GIVE_UP) { this.enterSearch(this.lastKnown, true); return; }
+      this.face(this.yawTo(this.lastKnown), dt, S.turn);
+      if (this.gapT <= 0 && this.exposed && flatDist(lead.pos, this.target.pos) <= S.breakOut && this.band.hasOpening) this.startClosing(this.target.pos);
+      else this.hide(dt, lead);
+      return;
+    }
     if (!this.exposed) { this.closeT = 0; this.pursue(dt, this.t.run, GIVE_UP); return; }
     this.lostT = 0;
     const to = this.target.pos, d = flatDist(this.pos, to), yaw = this.yawTo(to), [near, far] = S.ring;
     this.face(yaw, dt, S.turn);
-    if (this.closeT <= 0 && this.gapT <= 0 && d <= far + 1 && this.band.hasOpening) this.closeT = S.close;
+    if (this.closeT <= 0 && this.gapT <= 0 && d <= far + 1 && this.band.hasOpening) this.startClosing(to);
     if (this.closeT > 0) {
       this.closeT -= dt;
+      if (this.via && this.goTo(dt, this.via, S.dash, 0.5)) this.via = null;
       if (d <= S.start && Math.abs(angleDiff(this.yaw, yaw)) < 0.4 && this.straightTo(to, 0.1)) {
         this.closeT = 0;
         this.play('thrust', { hits: new Set(), anchor: null });
       } else if (this.closeT <= 0) this.idle(S.gap);
-      else this.goTo(dt, to, this.t.run, S.start * 0.8);
+      else if (!this.via) this.goTo(dt, to, S.dash, S.start * 0.8);
       return;
     }
     if (d > far) this.goTo(dt, to, this.t.run, near);
@@ -214,7 +249,9 @@ class SpearGuard extends FerryGuard {
   }
 
   advance(dt, a) {
-    if (this.swing(dt, a, FERRY_SPEAR_THRUST, FERRY_SPEAR.turn)) this.idle(FERRY_SPEAR.gap);
+    if (!this.swing(dt, a, FERRY_SPEAR_THRUST, FERRY_SPEAR.turn)) return;
+    this.choosePlan();
+    this.idle(FERRY_SPEAR.gap);
   }
 }
 

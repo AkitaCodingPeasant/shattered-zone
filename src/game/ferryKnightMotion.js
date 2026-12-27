@@ -32,10 +32,10 @@ const jab = [[0, rushing], [THRUST.hit * 0.5, drawn], [THRUST.hit - 0.08, drawn]
 export const FERRY_KNIGHT_CLIPS = {
   windup: { name: '壓矛', frames: [[0, guard], [RUSH.windup / 2, coiled], [RUSH.windup, coiled]] },
   rush: { name: '突進', frames: Array.from({ length: Math.ceil(RUSH.dist / RUSH.speed / STEP) + 2 }, (_, i) => [i * STEP, i % 2 ? rushing2 : rushing, 'linear']) },
-  thrust: { name: '貫刺命中', frames: [...jab, [THRUST.hit + 0.25, thrust], [THRUST.end, guard]] },
+  thrust: { name: '貫刺命中', frames: [...jab, [THRUST.hit + THRUST.active + 0.17, thrust], [THRUST.end, guard]] },
   stuck: {
     name: '貫刺落空',
-    frames: [...jab, [THRUST.hit + 0.18, stuck], [THRUST.missEnd - 0.8, stuck], [THRUST.missEnd - 0.6, tug], [THRUST.missEnd - 0.44, stuck], [THRUST.missEnd - 0.24, tug], [THRUST.missEnd, guard]],
+    frames: [...jab, [THRUST.hit + THRUST.active + 0.1, stuck], [THRUST.missEnd - 0.8, stuck], [THRUST.missEnd - 0.6, tug], [THRUST.missEnd - 0.44, stuck], [THRUST.missEnd - 0.24, tug], [THRUST.missEnd, guard]],
   },
   sweep: { name: '橫掃', frames: [[0, guard], [SWEEP.hit - 0.14, wound], [SWEEP.hit - 0.03, wound], [SWEEP.hit + SWEEP.active, swept, 'linear'], [SWEEP.hit + 0.4, swept], [SWEEP.end, guard]] },
 };

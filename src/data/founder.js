@@ -5,6 +5,7 @@
  * FOUNDER_PROFILE：Enemy 的兵種設定。guard 天生護甲，規則見 warden.js，暈眩時歸零。
  * FOUNDER_AI：gap 兩輪砲擊之間用走的（speed）多久，turn 平時轉速，keep 比這更遠時走近、比 close 近時後退、否則橫移，range 這個距離內才停下來開砲，
  *   lob 連續丟幾次炸彈都沒看到人就改成跑過去找，giveUp 跑過去後找不到人多久放棄。
+ *   strafe 走動時每隔多久隨機換一次方向，veer 每次換方向時隨機偏多少角度。
  * FOUNDER_FIRE：壓制開砲。raise 架砲到第一發，every 每發間隔，shots 一輪幾發，end 最後一發後的收招，turn 瞄準轉速，walk 邊走邊開砲的速度，
  *   warn 開火前多久紅線變粗（只是提示，方向仍跟著人），blind 目標消失多久後停火。
  * FOUNDER_SHOT：砲彈。直接對準目標，只補飛行時間內的位移，maxLead 是補位移時採用的目標速度上限。轟得穿矮掩體與窗戶（smash），牆和樹擋得住。
@@ -19,9 +20,9 @@ export const FOUNDER_PROFILE = {
   armor: [null, null], loot: 'captain', attacks: { mercenary: true },
 };
 
-export const FOUNDER_AI = { gap: [0.35, 0.6], turn: 6, keep: 12, close: 7, range: 38, giveUp: 8, lob: 2 };
+export const FOUNDER_AI = { gap: [0.35, 0.6], turn: 6, keep: 12, close: 7, range: 38, giveUp: 8, lob: 2, strafe: [0.7, 1.4], veer: 0.4 };
 
-export const FOUNDER_FIRE = { raise: 0.45, every: 0.6, shots: 4, end: 0.3, turn: 12, walk: 1.8, warn: 0.14, blind: 0.3 };
+export const FOUNDER_FIRE = { raise: 0.45, every: 0.6, shots: 4, end: 0.3, turn: 12, walk: 3, warn: 0.14, blind: 0.3 };
 
 export const FOUNDER_SHOT = { damage: 60, pen: 4, speed: 120, range: 50, spread: 0.004, maxLead: 7.6 };
 

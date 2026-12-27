@@ -10,7 +10,7 @@ import { dressFounder, FOUNDER_CLIPS, founderStance } from './founderMotion.js';
 import { muzzleOf } from './models.js';
 
 const VELOCITY_LAG = 0.12; // 估計目標速度的平滑時間
-const TURN_GAP = 0.8;      // 走動時換邊後至少隔多久才能再換，免得左右抖
+const TURN_GAP = 0.5;      // 走動時被擋住要換邊，至少隔多久才能再換，免得左右抖
 const HISS_GAP = 0.12;     // 引信聲每隔多久響一次
 const SMOKE = 0x57504a;
 const _v = new THREE.Vector3();
@@ -30,8 +30,10 @@ export class Founder extends ClipBoss {
     this.open = false;       // 看得到目標，而且砲彈打得到
     this.velocity = new THREE.Vector3();
     this.tracked = { who: null, pos: new THREE.Vector3() };
-    this.strafeT = 0;        // 多久後才能再換邊
+    this.strafeT = 0;        // 這個方向走了多久，走滿 strafeFor 就隨機換方向
+    this.strafeFor = 0;
     this.strafeDir = 1;
+    this.strafeVeer = 0;     // 偏離正常方向的角度
     this.flying = [];
     this.warnings = { blast: makeCircleWarning(0xff4a1c, 0.12) };
     this.warnings.blast.scale.setScalar(FOUNDER_BLAST.radius);
@@ -51,7 +53,6 @@ export class Founder extends ClipBoss {
 
   doCombat(dt) {
     this.track(dt);
-    this.strafeT -= dt;
     this.open = this.hasShot(this.target);
     if (this.open) this.hideT = this.lobs = 0;
     else this.hideT += dt;
@@ -89,18 +90,24 @@ export class Founder extends ClipBoss {
     this.roam(dt, this.t.speed);
   }
 
-  /** 看著目標走動：遠了斜著逼近、近了後退、其餘橫移。走不通或會走到打不到人的地方就換邊。 */
+  /** 看著目標隨意走動：以橫移為主，遠了順便逼近、近了順便後退。走不通或會走到打不到人的地方就換邊。 */
   roam(dt, speed) {
     const { target, pos } = this, d = flatDist(pos, target.pos);
-    const yaw = this.yawTo(target.pos) + this.strafeDir * (d > FOUNDER_AI.keep ? 0.5 : d < FOUNDER_AI.close ? 2.4 : Math.PI / 2);
+    this.strafeT += dt;
+    if (this.strafeT >= this.strafeFor) this.newStrafe(Math.random() < 0.5 ? 1 : -1);
+    const turn = (d > FOUNDER_AI.keep ? 1 : d < FOUNDER_AI.close ? 2.3 : Math.PI / 2) + this.strafeVeer;
+    const yaw = this.yawTo(target.pos) + this.strafeDir * turn;
     const ahead = _v.set(pos.x + Math.sin(yaw) * 0.7, pos.y, pos.z + Math.cos(yaw) * 0.7);
-    if (!this.hasShot(target, ahead) || !this.walk(dt, yaw, speed)) this.turnBack();
+    if (!this.hasShot(target, ahead) || !this.walk(dt, yaw, speed)) {
+      if (this.strafeT > TURN_GAP) this.newStrafe(-this.strafeDir);
+    }
   }
 
-  turnBack() {
-    if (this.strafeT > 0) return;
-    this.strafeDir *= -1;
-    this.strafeT = TURN_GAP;
+  newStrafe(dir) {
+    this.strafeDir = dir;
+    this.strafeVeer = rand(-FOUNDER_AI.veer, FOUNDER_AI.veer);
+    this.strafeFor = rand(...FOUNDER_AI.strafe);
+    this.strafeT = 0;
   }
 
   advance(dt, a) {
@@ -112,7 +119,6 @@ export class Founder extends ClipBoss {
   }
 
   rest() {
-    if (Math.random() < 0.5) this.turnBack();
     this.idle(FOUNDER_AI.gap);
   }
 

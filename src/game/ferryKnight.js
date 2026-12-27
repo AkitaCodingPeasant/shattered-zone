@@ -1,6 +1,6 @@
 import { angleDiff, rand } from '../core/util.js';
 import {
-  FERRY_BAND, FERRY_KNIGHT_AI, FERRY_KNIGHT_PROFILE, FERRY_KNIGHT_RUSH, FERRY_KNIGHT_SWEEP, FERRY_KNIGHT_THRUST,
+  FERRY_BAND, FERRY_KNIGHT_AI, FERRY_KNIGHT_HARASS, FERRY_KNIGHT_PROFILE, FERRY_KNIGHT_RUSH, FERRY_KNIGHT_SWEEP, FERRY_KNIGHT_THRUST,
 } from '../data/ferryKnight.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
 import { FERRY_GUARD_TYPES, showStrikeWarnings } from './ferryGuard.js';
@@ -8,6 +8,8 @@ import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from './ferryKnightMotion.js';
 import { makeWarning } from './ronin.js';
 
 const FACTION = 'witch';
+// 貫刺從出手位置到最遠處的整條路，畫預警與通知傭兵閃避用
+const THRUST_LANE = { ...FERRY_KNIGHT_THRUST, range: FERRY_KNIGHT_THRUST.range + FERRY_KNIGHT_THRUST.lunge };
 const STRIKES = { thrust: FERRY_KNIGHT_THRUST, sweep: FERRY_KNIGHT_SWEEP };
 
 /** 艾德蒙和手下共用的情報、近身名額與射擊間隔。 */
@@ -35,15 +37,26 @@ class FerryBand {
     }
   }
 
+  /** 每三人一隊：第 n 面盾、第 n 支槍、第 n 把弩是同一隊。 */
+  add(guard) {
+    guard.team = this.guards.filter((g) => g.role === guard.role).length;
+    this.guards.push(guard);
+  }
+  /** 帶隊的盾兵，倒了就沒有。 */
+  leaderOf(guard) { return this.guards.find((g) => g.role === 'shield' && g.team === guard.team && g.alive) ?? null; }
+  get alive() { return this.guards.filter((g) => g.alive); }
+
   /** 還有沒有近身出手的名額。 */
   get hasOpening() {
     const busy = this.guards.filter((g) => g.alive && g.state === 'combat' && g.attacking).length;
-    return busy < FERRY_BAND.attackers - (this.boss.alive ? 1 : 0);
+    return busy < FERRY_BAND.attackers - (this.boss.alive && this.boss.act ? 1 : 0);
   }
 
-  /** 弩兵要躲的盾兵：原本那面盾倒了就換一面，優先挑後面沒人的。 */
+  /** 弩兵要躲的盾兵：先跟自己隊的盾，倒了就換一面，優先挑後面沒人的。 */
   coverFor(bow) {
     if (bow.cover?.alive) return bow.cover;
+    const own = this.leaderOf(bow);
+    if (own) return own;
     const users = (shield) => this.guards.filter((g) => g !== bow && g.alive && g.cover === shield).length;
     const shields = this.guards.filter((g) => g.role === 'shield' && g.alive);
     return shields.sort((a, b) => users(a) - users(b) || flatDist(a.pos, bow.pos) - flatDist(b.pos, bow.pos))[0] ?? null;
@@ -51,7 +64,7 @@ class FerryBand {
 }
 
 /**
- * 渡口騎士蒼鷺・艾德蒙。沒有動作時和對手保持距離走動，接著：
+ * 渡口騎士蒼鷺・艾德蒙。還有手下活著時跟在後面，等手下接敵後繞到側邊找機會突進（harass）；手下全倒才正面單挑。出招流程：
  *  windup（壓矛）→ rush（直線突進，不傷人）→ thrust（貫刺，刺空就卡矛）→ 對手還貼著就 sweep（橫掃）
  */
 export class FerryKnight extends ClipBoss {
@@ -60,13 +73,13 @@ export class FerryKnight extends ClipBoss {
     this.members = [];
     this.band = new FerryBand(this);
     this.strafe = 1;
-    this.warnings = { thrust: makeWarning(FERRY_KNIGHT_THRUST), sweep: makeWarning(FERRY_KNIGHT_SWEEP) };
+    this.warnings = { thrust: makeWarning(THRUST_LANE), sweep: makeWarning(FERRY_KNIGHT_SWEEP) };
     raid.scene.add(...Object.values(this.warnings));
   }
 
   makeMember(role, pos) {
     const guard = new FERRY_GUARD_TYPES[role](this.raid, pos, FACTION, this.band);
-    this.band.guards.push(guard);
+    this.band.add(guard);
     return guard;
   }
 
@@ -84,21 +97,34 @@ export class FerryKnight extends ClipBoss {
 
   think(dt) {
     const A = FERRY_KNIGHT_AI, R = FERRY_KNIGHT_RUSH;
-    if (!this.exposed) { this.pursue(dt, this.t.run, A.giveUp); return; }
+    const mates = this.band.alive;
+    if (!this.exposed) { this.pursue(dt, mates.length ? this.t.speed : this.t.run, A.giveUp); return; } // 讓盾兵走在前面
     this.lostT = 0;
     const to = this.target.pos, d = flatDist(to, this.pos), yaw = this.yawTo(to);
     this.face(yaw, dt, A.turn);
+    if (mates.length && !this.harass(dt, mates, to)) return;
     const straight = this.straightTo(to, d <= R.stop ? 0.1 : this.radius); // 已經貼著人就不用衝，旁邊有東西也照樣出矛
-    if (this.gapT <= 0 && straight && d <= R.dist + R.stop && Math.abs(angleDiff(this.yaw, yaw)) < 0.3) {
+    if ((this.gapT <= 0 || mates.length) && straight && d <= R.dist + R.stop && Math.abs(angleDiff(this.yaw, yaw)) < 0.3) {
       this.play('windup');
       this.raid.enemySound(this, 'rush');
       return;
     }
+    if (mates.length) return;
     if (d > A.keep || !straight) this.chase(dt, to, this.gapT > 0 ? this.t.speed : this.t.run);
     else {
       this.path = [];
       if (!this.walk(dt, yaw + this.strafe * Math.PI / 2, A.strafe)) this.strafe *= -1;
     }
+  }
+
+  /** 干擾：手下接敵前待在他們後面，接敵後繞到側邊。現在可以突進時回傳 true。 */
+  harass(dt, mates, to) {
+    const H = FERRY_KNIGHT_HARASS, front = Math.min(...mates.map((g) => flatDist(g.pos, to))), engaged = front <= H.engage;
+    const x = mates.reduce((sum, g) => sum + g.pos.x, 0) / mates.length, z = mates.reduce((sum, g) => sum + g.pos.z, 0) / mates.length;
+    const side = Math.atan2(x - to.x, z - to.z) + (engaged ? this.strafe * H.flank : 0), dist = engaged ? H.ring : front + H.behind;
+    const dx = to.x + Math.sin(side) * dist - this.pos.x, dz = to.z + Math.cos(side) * dist - this.pos.z;
+    if (Math.hypot(dx, dz) > 0.6 && !this.walk(dt, Math.atan2(dx, dz), engaged ? this.t.run : this.t.speed)) this.strafe *= -1;
+    return engaged && (this.gapT <= 0 || this.healing) && this.band.hasOpening;
   }
 
   advance(dt, a) {
@@ -130,7 +156,7 @@ export class FerryKnight extends ClipBoss {
 
   rest() {
     this.strafe = Math.random() < 0.5 ? 1 : -1;
-    this.idle(rand(...FERRY_KNIGHT_AI.gap));
+    this.idle(rand(...(this.band.alive.length ? FERRY_KNIGHT_HARASS : FERRY_KNIGHT_AI).gap));
   }
 
   startStrike(kind) { this.play(kind, { hits: new Set(), anchor: null }); }
@@ -139,8 +165,9 @@ export class FerryKnight extends ClipBoss {
   swing(dt, a, move) {
     if (a.t < move.hit - move.lock) { this.face(this.yawTo(this.lastKnown), dt, FERRY_KNIGHT_AI.turn); return; }
     a.anchor ??= this.pos.clone();
-    if (move.lunge) this.lunge(a, move.hit, move.active, move.lunge);
-    this.strike(a, move);
+    if (!move.lunge) { this.strike(a, move); return; }
+    if (!a.hits.size) this.lunge(a, move.hit, move.active, move.lunge); // 刺中就停下來
+    this.strike(a, a.t < move.hit ? THRUST_LANE : { ...move, range: move.range + (a.moved ?? 0) });
   }
 
   /** 沿著壓矛時對準的方向直衝，衝到對手面前、衝過頭、撞牆或衝滿距離就停。 */
