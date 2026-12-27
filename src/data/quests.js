@@ -129,7 +129,7 @@ export const QUESTS = [
     accept: ['「船夫收了我的錢，只認這封信，不問你是誰。上船就好。」', '「他在碼頭東邊的木工房訂貨箱。去問他，箱子是裝什麼用的。」', '「聽他說，記下來。別替他下結論，也別替我下。」'],
     complete: ['「你覺得他沒說謊。」', '「我也這麼覺得。這反而更麻煩。」'],
     objectives: [{ type: 'transit', map: 'ferry', exit: '往港城的貨船', to: 'harbor' }, {
-      type: 'talk', npc: 'merrick', after: 0, map: 'harbor', x: 349, y: 207, face: -Math.PI / 2, label: '木工房', mark: 'show',
+      type: 'talk', npc: 'merrick', after: 0, map: 'harbor', x: 379, y: 247, face: -Math.PI / 2, label: '木工房', mark: 'show',
       lines: [
         '「買火器？訂貨箱？都不是？……別摸那個桶子，拜託。」',
         '「押運單？我看看。梅瑞克商會，沒錯，是我。可是柳渡村？我在那裡連一顆鉛丸都沒賣過。」',
@@ -150,7 +150,7 @@ export const QUESTS = [
     complete: ['「兩張疊在一起！上面是我的假印，下面這張……沒有字，只畫了一座島。」',
       '「夾層裡還掉出一片銀片。這可不是我這一行的東西。」'],
     objectives: [{ type: 'retrieve', item: 'q_tag', map: 'harbor', area: '港口碼頭或西側的大倉庫',
-      spots: [[187, 229], [200, 233], [212, 231], [288, 214], [286, 207], [290, 203]] }],
+      spots: [[217, 269], [230, 273], [242, 271], [318, 254], [316, 247], [320, 243]] }],
     rewards: { money: 4000, items: [['ball', 40]], trust: TRUST_REWARD.quest },
   },
   {
@@ -163,9 +163,9 @@ export const QUESTS = [
     complete: ['「符文商？他一直在數箱子？」', '「十七箱……我的帳上只有六筆。剩下的，用的是誰的名字？」'],
     give: [['q_token', 1]],
     objectives: [
-      { type: 'plant', item: 'q_token', map: 'harbor', x: 33, y: 232, r: 2, label: '修網屋北門口', mark: 'show', time: 2, verb: '放下' },
+      { type: 'plant', item: 'q_token', map: 'harbor', x: 63, y: 272, r: 2, label: '修網屋北門口', mark: 'show', time: 2, verb: '放下' },
       {
-        type: 'talk', npc: 'sai', who: '來拿銀片的人', after: 0, map: 'harbor', x: 38, y: 232, face: -Math.PI / 2, label: '修網屋外', mark: 'show',
+        type: 'talk', npc: 'sai', who: '來拿銀片的人', after: 0, map: 'harbor', x: 68, y: 272, face: -Math.PI / 2, label: '修網屋外', mark: 'show',
         lines: [
           '「別轉身太快。……好，是你一個人。」',
           '「銀片是我塞進標籤裡的。我想知道，會來找的是哪一種人。」',

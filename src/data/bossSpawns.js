@@ -8,14 +8,14 @@ import { PLACEABLE_BOSSES } from './bossSites.js';
 
 // displayMembers 列出同場展示的角色，cell 是各自的展示格座標。
 export const ELEMENT_TRIO = {
-  rain: { name: '焰舞 雷恩', color: '#ffad80', cell: [174, 182] },
-  light: { name: '天雷 萊特', color: '#ffe593', cell: [176, 182] },
-  roland: { name: '冰霜 羅蘭', color: '#93deff', cell: [178, 182] },
+  rain: { name: '焰舞 雷恩', color: '#ffad80', cell: [204, 222] },
+  light: { name: '天雷 萊特', color: '#ffe593', cell: [206, 222] },
+  roland: { name: '冰霜 羅蘭', color: '#93deff', cell: [208, 222] },
 };
 
 const DISPLAY_SPAWN = {
   name: '西區住宅東南綠地', map: 'harbor', simulationOnly: true, appearanceOnly: true,
-  boss: [176, 182], player: [176, 186], enemies: [],
+  boss: [206, 222], player: [206, 226], enemies: [],
 };
 
 const MAP_SITES = MAPS.flatMap(({ id: map }) => mapObjects(map).BOSS_SPAWNS.map(({ boss: id, x, y, ...site }) =>
