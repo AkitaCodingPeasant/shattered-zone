@@ -3,6 +3,7 @@ export const PLATFORMS = [
   {"id":"castle-south","rects":[[348,137,8,3]],"level":10,"thickness":0.35,"material":"timber"},
   {"id":"castle-west","rects":[[321,117,3,3]],"level":10,"thickness":0.35,"material":"timber"},
   {"id":"castle-east","rects":[[401,117,3,3]],"level":10,"thickness":0.35,"material":"timber"},
+  {"id":"castle-court","rects":[[348,102,8,3]],"level":10,"thickness":0.35,"material":"timber"},
 ];
 
 export const FLOOR_LINKS = [
@@ -12,4 +13,6 @@ export const FLOOR_LINKS = [
   {"platform":"castle-west","edge":"south"},
   {"platform":"castle-east","edge":"north"},
   {"platform":"castle-east","edge":"south"},
+  {"platform":"castle-court","edge":"west"},
+  {"platform":"castle-court","edge":"east"},
 ];
