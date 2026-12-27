@@ -22,8 +22,7 @@ import { applyPose, previewClips } from '../game/bossClips.js';
 import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
 import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
 import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion.js';
-import { outfitFerryKnight } from '../game/ferryKnightModel.js';
-import { outfitFerryGuard } from '../game/ferryGuardModel.js';
+import { FERRY_GUARDS } from '../data/ferryKnight.js';
 import { FERRY_GUARD_CLIPS, ferryGuardStance } from '../game/ferryGuardMotion.js';
 import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from '../game/ferryKnightMotion.js';
 import { holdsSpear, LISTENER_CLIPS, listenerStance } from '../game/listenerMotion.js';
@@ -85,21 +84,9 @@ const FALL_CASES = {
 };
 const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 
-// 只有外觀、還沒登記進 bossModels.js 的 Boss
-const DRAFT_BOSSES = {
-  ferryKnight: { name: '渡口騎士（暫名）', color: '#8fd0cd', chibi: { tunic: 0x1f6468, skin: 0, hair: 0 }, outfit: outfitFerryKnight },
-};
-// 他的手下，只在自己的分類出現
-const FERRY_GUARDS = Object.fromEntries([['shield', '盾兵', 1], ['spear', '槍兵', 0], ['bow', '弩兵', 2]].map(([kind, name, skin]) => [`ferry_${kind}`,
-  { kind, name, color: '#a9cfc9', chibi: { tunic: 0x857a60, skin, hair: 0 }, outfit: (char) => outfitFerryGuard(char, kind) }]));
-const draftOf = (id) => DRAFT_BOSSES[id] ?? FERRY_GUARDS[id];
-function makeDraftBoss(id) {
-  const { chibi, outfit } = draftOf(id), char = makeChibi({ plain: true, ...chibi });
-  outfit(char);
-  char.userData.ownRun = true;
-  return char;
-}
-const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? draftOf(id);
+// 艾德蒙的手下，只在自己的分類出現
+const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: 'bow' };
+const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
 // 可以單獨看的 Boss
 const SOLO_BOSSES = ['baron', 'founder', 'ferryKnight'];
 
@@ -193,8 +180,6 @@ function makeActor({ faction, armor, boss, trader, weaponId, hairStyle, pack = n
   let mesh;
   if (ELEMENT_TRIO[boss]) {
     mesh = makeTrioModel(boss);
-  } else if (draftOf(boss)) {
-    mesh = makeDraftBoss(boss);
   } else if (trader) {
     mesh = makeTraderModel(trader);
   } else if (boss) {
@@ -351,7 +336,7 @@ function buildLayout() {
       for (const s of [-1, 1]) {
         for (const [kind, x, z, labelZ, labelX = 0] of [['shield', 1.75, 0.3, 1.15], ['bow', 1.75, -0.75, -0.1, 0.8], ['spear', 3.4, 0, 1.85]]) {
           place(makeActor({ boss: `ferry_${kind}` }), s * x, z);
-          layoutGroup.add(label(FERRY_GUARDS[`ferry_${kind}`].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
+          layoutGroup.add(label(FERRY_GUARDS[kind].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
         }
       }
     } else if (ui.bossLineup === 'traders') {
@@ -365,7 +350,7 @@ function buildLayout() {
       cols = 1;
       addBoss(ui.bossLineup, 0, 0, 2.05);
     } else {
-      const lineup = [...Object.keys(BOSSES), ...Object.keys(DRAFT_BOSSES), ...Object.keys(ELEMENT_TRIO)];
+      const lineup = [...Object.keys(BOSSES), ...Object.keys(ELEMENT_TRIO)];
       cols = 1 + (lineup.length - 1) * BOSS_SPACING / DX;
       lineup.forEach((id, index) => addBoss(id, index * BOSS_SPACING, 0, 2.05));
     }
@@ -520,7 +505,7 @@ const CLIP_BOSSES = {
   apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
   listener: { clips: LISTENER_CLIPS, stance: listenerStance },
   ferryKnight: { clips: FERRY_KNIGHT_CLIPS, stance: ferryKnightStance },
-  ...Object.fromEntries(Object.entries(FERRY_GUARDS).map(([id, { kind }]) => [id, { clips: FERRY_GUARD_CLIPS[kind], stance: ferryGuardStance(kind) }])),
+  ...Object.fromEntries(Object.entries(FERRY_KINDS).map(([id, kind]) => [id, { clips: FERRY_GUARD_CLIPS[kind], stance: ferryGuardStance(kind) }])),
   founder: { clips: FOUNDER_CLIPS, stance: founderStance, pose: poseFounder },
 };
 function poseClipBoss(a, [selected, clip], st, t) {

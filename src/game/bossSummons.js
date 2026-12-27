@@ -1,7 +1,6 @@
 import { CELL } from '../config.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { sameCombatSide } from './factions.js';
-import { FlameSquadMember } from './windpassBosses.js';
 
 const SPAWN_REACH = 4; // 從玩家所在格往外找空位的格數
 const SPAWN_RADIUS = CELL * 0.49; // 預留體型最大的鐵拳所需空間
@@ -58,7 +57,7 @@ export class BossSummons {
     const boss = new Boss(raid, points[0], { boss: raid.world.toCell(points[0].x, points[0].z) });
     const units = [boss];
     squad.forEach((role, i) => {
-      const member = new FlameSquadMember(raid, points[i + 1], role, boss);
+      const member = boss.makeMember(role, points[i + 1]);
       boss.members.push(member);
       units.push(member);
     });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { brass, brightSilver, cord, cylinder, darkSilver, dome, fuse, material, mesh, plate, sheet, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
- * 渡口騎士（名字暫定馬洛）：瘦高的長矛騎士，造型取自守在水邊的蒼鷺。
+ * 渡口騎士蒼鷺・艾德蒙：瘦高的長矛騎士，造型取自守在水邊的蒼鷺。
  * 柵門面甲、往後掠的盔羽、青綠戰袍；腰間掛著繫船繩與渡口的銅鈴。
  * 全身只有矛上的旗是紅色，俯視時一眼看得出矛尖指向哪裡。
  */

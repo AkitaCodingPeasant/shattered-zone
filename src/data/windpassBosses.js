@@ -30,7 +30,10 @@ export const FLAME_SQUAD = {
   },
 };
 // Boss 固定帶的小隊成員，順序對應召喚時的站位。
-export const BOSS_SQUADS = { leon: ['blade', 'blade', 'axe', 'axe'] };
+export const BOSS_SQUADS = {
+  leon: ['blade', 'blade', 'axe', 'axe'],
+  ferryKnight: ['shield', 'shield', 'bow', 'bow', 'spear', 'spear'], // 數值見 ferryKnight.js
+};
 export const LEON_RANGE = 50;
 export const LEON_FOV = Math.PI * 4 / 3;
 export const FLAME_RETURN_BUFFER = 2; // 超出歸隊目標多遠才會開始跟隨里昂（公尺）

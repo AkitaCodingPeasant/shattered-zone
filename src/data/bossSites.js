@@ -10,13 +10,13 @@
  *   escort          true＝同陣營的陪練敵人是他的手下，會跟著他走，模擬器預設勾選
  *   allyFaction     陪練敵人裡這個陣營和玩家同隊：互相打不到，看得到 Boss 時也會替玩家顯示 Boss
  *   mercenaries     Boss 模擬的敵對傭兵 [[x, y], …]
- *   members         小隊成員站位 [{ role, cell }]，省略時站在 Boss 附近（隊伍組成見 windpassBosses.js 的 BOSS_SQUADS）
+ *   members         小隊成員站位 [{ role, cell }]，省略時站在 Boss 附近（role 與隊伍組成見 windpassBosses.js 的 BOSS_SQUADS）
  *   patrol          杭特的巡路點 [[x, y], …]
  *   garrison        Boss 駐地 { faction, area: [x, y, 寬, 深] }，範圍內的一般敵人都屬於這個陣營
  */
 
 /** 可以放在地圖上的 Boss，也是模擬器的排列順序 */
-export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder'];
+export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight'];
 
 const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 

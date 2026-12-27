@@ -53,6 +53,7 @@ export const ENEMY_SPAWNS = [
 // Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
 export const BOSS_SPAWNS = [
   {"boss":"collector","name":"鐘坡廣場","x":257,"y":124,"simulationOnly":true,"escort":true,"player":[247,137],"enemies":[{"faction":"witch","type":"swordsman","cell":[260,122],"difficulty":1},{"faction":"witch","type":"crossbowman","cell":[261,126],"difficulty":1}]},
+  {"boss":"ferryKnight","name":"裝船碼頭","x":440,"y":156,"simulationOnly":true,"player":[419,153],"members":[{"role":"shield","cell":[434,153]},{"role":"shield","cell":[434,158]},{"role":"bow","cell":[436,153]},{"role":"bow","cell":[436,158]},{"role":"spear","cell":[438,153]},{"role":"spear","cell":[438,160]}]},
 ];
 
 // [種類, x, y, 轉向（×90°）]

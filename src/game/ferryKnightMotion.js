@@ -1,9 +1,10 @@
 import { mixPose, stride } from './bossClips.js';
 import { y } from './bossGear.js';
+import { FERRY_KNIGHT_RUSH as RUSH, FERRY_KNIGHT_SWEEP as SWEEP, FERRY_KNIGHT_THRUST as THRUST } from '../data/ferryKnight.js';
 
 /**
- * 渡口騎士的姿勢與招式影格，欄位見 bossClips.js。
- * 目前只供角色預覽，時間照提案暫定，實作戰鬥時再移到 src/data/。
+ * 渡口騎士艾德蒙的姿勢與招式影格，欄位見 bossClips.js。
+ * 出手與收招的時間讀 src/data/ferryKnight.js。
  */
 // 守在渡口：矛直立拄地，站得筆挺
 const resting = { weapon: [0.45, y(0.72), 0.14], rot: [-1.54, 0, 0], left: [-0.38, y(0.5), 0.1], torso: [-0.03, 0, 0] };
@@ -25,13 +26,18 @@ const tug = { ...stuck, weapon: [0.14, y(0.77), 0.24], body: [0, -0.15, 0.08], t
 const wound = { ...guard, weapon: [0.36, y(0.72), 0.1], rot: [0.06, 1.25, 0], grip: 0, left: [-0.1, y(0.74), 0.36], body: [0, -0.12, 0], torso: [0.12, 0.5, 0] };
 const swept = { ...wound, weapon: [0.12, y(0.7), 0.4], rot: [0.08, -1.2, 0], left: [-0.42, y(0.66), 0.02], body: [0, -0.14, 0.05], torso: [0.18, -0.5, 0] };
 
+const STEP = 0.16; // 突進時一步多久
+const jab = [[0, rushing], [THRUST.hit * 0.5, drawn], [THRUST.hit - 0.08, drawn], [THRUST.hit, thrust, 'in'], [THRUST.hit + THRUST.active, thrust]];
+
 export const FERRY_KNIGHT_CLIPS = {
-  thrust: {
-    name: '突進貫刺',
-    frames: [[0, guard], [0.25, coiled], [0.5, coiled], [0.62, rushing, 'in'], [0.8, rushing2, 'linear'], [0.98, rushing, 'linear'], [1.16, rushing2, 'linear'],
-      [1.42, drawn], [1.66, drawn], [1.74, thrust, 'in'], [1.84, stuck], [2.25, stuck], [2.45, tug], [2.6, stuck], [2.8, tug], [3.04, guard]],
+  windup: { name: '壓矛', frames: [[0, guard], [RUSH.windup / 2, coiled], [RUSH.windup, coiled]] },
+  rush: { name: '突進', frames: Array.from({ length: Math.ceil(RUSH.dist / RUSH.speed / STEP) + 2 }, (_, i) => [i * STEP, i % 2 ? rushing2 : rushing, 'linear']) },
+  thrust: { name: '貫刺命中', frames: [...jab, [THRUST.hit + 0.25, thrust], [THRUST.end, guard]] },
+  stuck: {
+    name: '貫刺落空',
+    frames: [...jab, [THRUST.hit + 0.18, stuck], [THRUST.missEnd - 0.8, stuck], [THRUST.missEnd - 0.6, tug], [THRUST.missEnd - 0.44, stuck], [THRUST.missEnd - 0.24, tug], [THRUST.missEnd, guard]],
   },
-  sweep: { name: '橫掃', frames: [[0, guard], [0.3, wound], [0.42, wound], [0.6, swept, 'linear'], [0.85, swept], [1.15, guard]] },
+  sweep: { name: '橫掃', frames: [[0, guard], [SWEEP.hit - 0.14, wound], [SWEEP.hit - 0.03, wound], [SWEEP.hit + SWEEP.active, swept, 'linear'], [SWEEP.hit + 0.4, swept], [SWEEP.end, guard]] },
 };
 
 export function ferryKnightStance({ moving, running: runs, alert = 1 }, gait) {

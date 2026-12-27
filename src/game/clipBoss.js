@@ -29,7 +29,7 @@ export function makeCircleWarning(color = 0xff3a28, fill = 0.18) {
 export class ClipBoss extends Enemy {
   constructor(raid, id, pos, faction, profile, clips) {
     super(raid, id, pos, faction, profile);
-    this.name = BOSSES[id].name;
+    this.name = BOSSES[id]?.name ?? this.name; // 手下不在 BOSSES，由子類別取名
     this.isBoss = true;
     this.clips = clips;
     this.act = null;

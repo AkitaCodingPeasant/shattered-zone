@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { FERRY_SHIELD } from '../data/ferryKnight.js';
 import { brass, brightSilver, cord, cylinder, dome, fuse, material, mesh, onBody, plate, slab, stud, tapered, wrap, y } from './bossGear.js';
 import { heron, ivory, lathe, mail, rope, slit, steel, steelDark, strap, teal, tealDark, wood } from './ferryKnightModel.js';
 import { setChibiWeapon } from './chibi.js';
 
 /**
- * 渡口騎士的手下：盾兵、槍兵、弩兵。和騎士同一套青綠、象牙白與蒼鷺紋章，裝備簡單得多。
+ * 渡口騎士艾德蒙的手下：盾兵、槍兵、弩兵。和騎士同一套青綠、象牙白與蒼鷺紋章，裝備簡單得多。
  * 輪廓各自不同：盾兵是弧形大盾與平頂悶盔，槍兵是寬簷鐵盔，弩兵是兜帽加箭筒。
  */
 const TAU = Math.PI * 2;
@@ -13,7 +14,7 @@ const quilt = material(0xa79b7c, 0.97); // 棉甲
 const quiltDark = material(0x857a60, 0.97);
 
 /** 大盾的弧度就是擋得住的角度，圓心在盾兵身上。 */
-export const SHIELD_ARC = 120 * Math.PI / 180;
+const SHIELD_ARC = FERRY_SHIELD.arc;
 const SHIELD_R = 0.66, SHIELD_TALL = 1.24;
 /** 原點是左手的握把，+z 是正面 */
 function shield() {

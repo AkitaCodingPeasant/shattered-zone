@@ -282,6 +282,8 @@ export class Leon extends Enemy {
   }
 
   makeModel() { return makeBossModel('leon'); }
+  /** 建立一名小隊成員，由 Raid 與召喚符文呼叫。 */
+  makeMember(role, pos) { return new FlameSquadMember(this.raid, pos, role, this); }
 
   withinFacing(pos) {
     return Math.abs(angleDiff(this.yaw, this.yawTo(pos))) <= this.t.fov / 2;
