@@ -8,8 +8,8 @@ let echoShort = null; // 一般槍的短回音
 let indoor = false;
 
 const GUN_GAIN = 2.4;  // 槍聲比其他音效大聲的倍率
-const ECHO_GAIN = 0.17; // 回音的最大送出量（室外）
-const INDOOR_ECHO = 2.6; // 玩家在室內時回音放大的倍率
+const ECHO_GAIN = 0.17; // 回音的最大送出量（玩家在室內）
+const OUTDOOR_ECHO = 0.4; // 玩家在室外時回音縮小的倍率
 const LIGHT_ECHO = 0.4; // echo 低於這個值的槍用短回音
 
 export function initAudio() {
@@ -65,7 +65,7 @@ function createEcho(seconds) {
 export function setListenerIndoor(value) { indoor = value; }
 
 /** 槍聲。tone 越小越低沉；echo 是回音量 0～1，重火力的槍較大聲也較久；pan 是方向，-1 左～1 右 */
-export function playShot(vol = 1, tone = 1, echo = 0.2, pan = 0) {
+export function playShot(vol = 1, tone = 1, echo = 0.35, pan = 0) {
   if (!ctx || vol < 0.02) return;
   const t = ctx.currentTime;
   const out = ctx.createGain();
@@ -79,7 +79,7 @@ export function playShot(vol = 1, tone = 1, echo = 0.2, pan = 0) {
   } else out.connect(gunBus);
   if (echo > 0) {
     const send = ctx.createGain();
-    send.gain.value = echo * ECHO_GAIN * (indoor ? INDOOR_ECHO : 1);
+    send.gain.value = echo * ECHO_GAIN * (indoor ? 1 : OUTDOOR_ECHO);
     out.connect(send).connect(echo < LIGHT_ECHO ? echoShort : echoLong); // 回音不分方向
   }
 

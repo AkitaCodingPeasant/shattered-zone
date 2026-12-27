@@ -1193,7 +1193,7 @@ export class Raid {
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
     // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
     const power = def.damage * (def.pellets || 1);
-    const echo = power < 80 ? 0.25 : Math.min(1, 0.4 + (power - 80) / 100);
+    const echo = power < 80 ? 0.35 : Math.min(1, 0.4 + (power - 80) / 100);
     if (isPlayer) {
       playShot(0.75, tone, echo);
       this.shake = Math.min(this.shake + 0.55, 1);
