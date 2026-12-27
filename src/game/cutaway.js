@@ -195,11 +195,11 @@ export class Cutaway {
     }
   }
 
-  /** 開場預編譯：fn 執行期間，全部網格都用挖洞材質 */
+  /** 開場預編譯：fn 執行期間，全部網格都用挖洞材質，高台都是半透明 */
   prewarm(fn) {
     this.strength = this.uniforms.cutStrength.value = 1;
     this.select(() => true);
-    try { fn(); } finally {
+    try { this.world.prewarmDecks(fn); } finally {
       this.strength = this.uniforms.cutStrength.value = 0;
       this.picked.set(Infinity, Infinity);
       this.select(() => false);

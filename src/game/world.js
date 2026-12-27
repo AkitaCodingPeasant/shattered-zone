@@ -183,15 +183,26 @@ export class World {
 
   updatePlatformCutaway(pos) {
     for (const mesh of this.deckMeshes) {
-      const faded = this.isUnderDeck(pos, mesh.deck, 1.5);
-      if (mesh.faded === faded) continue;
-      mesh.faded = faded;
-      for (const material of mesh.materials) {
-        material.transparent = faded;
-        material.opacity = faded ? 0.2 : 1;
-        material.depthWrite = !faded;
-        material.needsUpdate = true;
-      }
+      this.fadeDeck(mesh, this.isUnderDeck(pos, mesh.deck, 1.5));
+    }
+  }
+
+  fadeDeck(mesh, faded) {
+    if (mesh.faded === faded) return;
+    mesh.faded = faded;
+    for (const material of mesh.materials) {
+      material.transparent = faded;
+      material.opacity = faded ? 0.2 : 1;
+      material.depthWrite = !faded;
+      material.needsUpdate = true;
+    }
+  }
+
+  /** 開場預編譯：fn 執行期間所有高台都是半透明，第一次走到下方才不會卡頓 */
+  prewarmDecks(fn) {
+    for (const mesh of this.deckMeshes) this.fadeDeck(mesh, true);
+    try { fn(); } finally {
+      for (const mesh of this.deckMeshes) this.fadeDeck(mesh, false);
     }
   }
 

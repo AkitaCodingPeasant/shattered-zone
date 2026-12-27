@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
 const INFO_TIME = 6;    // 按一下 O，剩餘時間、撤離點與任務顯示幾秒
 const LAST_CALL = 60;   // 剩餘時間在這個秒數內一律顯示倒數
 const ACTION_ROWS = 5; // 互動清單一次最多顯示幾項
@@ -118,6 +119,8 @@ export class RaidUI {
   bind(raid) {
     this.raid = raid;
     this.gunFlashT = 0;
+    this.warmFrames = WARM_FRAMES;
+    this.el.hud.classList.add('warm');
     this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
     this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
@@ -165,6 +168,7 @@ export class RaidUI {
     if (!r) return;
     const p = r.player;
     const el = this.el;
+    if (this.warmFrames > 0 && --this.warmFrames === 0) el.hud.classList.remove('warm');
 
     // 訊息淡出
     for (let i = this.msgList.length - 1; i >= 0; i--) {

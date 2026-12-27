@@ -313,6 +313,12 @@ export class Effects {
     this.dust(p);
     this.shockwave(p, 1);
     for (const step of steps) this.slash(p, 0, step);
+    // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
+    this.spawn('bare', () => {
+      const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3));
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      return { obj: new THREE.Mesh(geo, mat), mat };
+    }, 1, 1).obj.position.copy(p);
   }
 
   /** 把所有進行中的特效收回物件池 */
