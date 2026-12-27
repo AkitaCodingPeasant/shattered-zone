@@ -109,3 +109,5 @@ export const HEAVY_HIT = FLESH.blunt;
 export const SHIELD_BLOCK = [clang(560, 42, 0.85, TWICE, 1500), crack(1300, 0.24, 0.72), ...thump(80, 0.32, 0.5)];
 /** 刀返彈開子彈：清亮的「鏘」 */
 export const PARRY_CLANG = [{ ...clang(2100, 16, 0.75, [[0, 0], [9, -8]], 4300), singVol: 3.2 }];
+/** 用槍管撥開子彈：比刀返高而短的「叮」 */
+export const BARREL_CLANG = [clang(3100, 34, 0.7, [[0, 0]], 5200)];

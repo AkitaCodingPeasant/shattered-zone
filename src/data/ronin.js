@@ -5,6 +5,13 @@
  * ENRAGE：累計失去 lost 點生命後強化，所有刀招的傷害改為 damage，刀光帶黑色。衝擊波與槍擊不變。
  * PARRY：settle 最後一次彈反後多久開槍，maxWait 等待同一串來彈的上限，lead 還有多久會到的飛行物算同一串。
  *        strayTurn 彈開方向偏離來向的範圍，strayRange 彈開後飛多遠（不傷人）。
+ * FOCUS：面對兩名以上對手時的仇恨（單挑不適用）。closer 別人的距離不到主目標的幾成才換人、stall 追多久沒拉近就放棄、
+ *        gain 拉近幾公尺才算有進展、ignore 放棄後多久內不再選他、memory 多久沒看到就不算在場、volleyGap 兩次還擊至少隔多久、
+ *        hide 所有人都追不到時躲多久、hideRange 找掩體的範圍、pounce 有人靠近到幾公尺就出來。
+ * PRESS：不斷有子彈打來（高壓，彈反、撥開、墊步閃過都算）時，下一次用刀彈反就改成右手繼續彈刀、左手同時連射，直到壓力解除。
+ *        after 連續多久觸發、gap 隔多久沒有來彈就重新計時、
+ *        raise 抬槍時間、cooldown 兩輪連射的間隔、release 多久沒有來彈才收手。每輪發數、間隔與傷害同 VOLLEY。
+ * GUARD：出刀途中用左手的槍管撥開主目標以外的人的射擊，刀招照常。raise 抬手、flick 撥開、end 收回身側的時間點。
  * VOLLEY：shots 發數、interval 間隔、open 從第一發起能被遠程打中的時間、duration 到收槍起跑、turn 連射中轉向速度。
  * STEP：跑步時閃避來彈的墊步，dist 距離、dur 時間、veer 偏離目標方向的角度、near 近於此距離改成 nearVeer 側移。
  * CHASE：reach 出招距離、maxTime 跑步追擊上限、gap 收招後再出招的間隔。
@@ -36,6 +43,12 @@ export const RONIN_VOLLEY = {
   shots: 3, interval: 0.15, open: 0.4, duration: 0.65, turn: 2.5,
   shot: { damage: 20, pen: 3, range: 50 }, spread: 0.01,
 };
+
+export const RONIN_FOCUS = { closer: 0.7, stall: 3, gain: 1, ignore: 5, memory: 4, volleyGap: 2.5, hide: 4, hideRange: 14, pounce: 7 };
+
+export const RONIN_PRESS = { after: 5, gap: 1, raise: 0.18, cooldown: 0.5, release: 0.6 };
+
+export const RONIN_GUARD = { raise: 0.04, flick: 0.09, end: 0.18 };
 
 export const RONIN_STEP = { dist: 2.2, dur: 0.11, veer: 0.35, near: 3.4, nearVeer: 1.3 };
 

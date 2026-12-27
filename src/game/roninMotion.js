@@ -239,10 +239,37 @@ export function poseRonin(char, running, motion) {
   }
 }
 
-/** 彈反甩刀時同步抬槍，progress 到 1 即可開火。 */
+/** 彈反甩刀時同步抬槍，progress 到 1 即可開火。邊彈反邊連射時會超過 1，每 0.18 秒加 1，第一發在 1。 */
 export function poseRoninDraw(char, progress) {
   char.userData.hands.l.position.lerp(new THREE.Vector3(...firing.left), THREE.MathUtils.smoothstep(progress, 0, 1));
-  drawGun(char, 0.16 + 0.16 * progress);
+  drawGun(char, progress <= 1 ? 0.16 + 0.16 * progress : Math.min(0.8, shotTimes[0] + (progress - 1) * 0.18));
+}
+
+// 槍管撥彈的三種架勢：hand 左手位置，aim 槍口方向（俯仰、左右），flick 撥開時左右擺動多少。槍身一律打橫，不像要開槍。
+const guards = {
+  front: { hand: [-0.2, 0.1, 0.52], aim: [-0.35, 1.25], flick: 0.6 },
+  gunSide: { hand: [-0.52, 0.12, 0.2], aim: [-0.5, 0.25], flick: 0.6 },
+  swordSide: { hand: [0.02, 0.2, 0.5], aim: [-0.45, 1.6], flick: 0.5 },
+  back: { hand: [-0.42, 0.34, -0.12], aim: [-0.5, 2.5], flick: 0.5 },
+};
+const guardEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const guardTurn = new THREE.Quaternion();
+
+/** 疊在刀招上的左手動作，只動左手與頭。turn 是來彈相對於正面的角度，swing 撥的方向（1／-1），low 壓低槍管（突刺的刀橫在胸前，不壓低會疊在一起）。 */
+export function poseRoninGuard(char, { t, turn, swing, low }, { raise, flick, end }) {
+  attachRoninGun(char);
+  const { inner, head, hands, tripleGun: { gun, flash } } = char.userData;
+  const { smoothstep } = THREE.MathUtils;
+  const side = Math.abs(turn), pose = side > 2.1 ? guards.back : side < 0.7 ? guards.front : turn < 0 ? guards.gunSide : guards.swordSide;
+  const weight = smoothstep(t, 0, raise) * (1 - smoothstep(t, flick, end));
+  const sway = swing * pose.flick * (smoothstep(t, raise * 0.5, flick) - 0.5);
+  const drop = low && pose !== guards.back ? 1 : 0;
+  hands.l.position.lerp(new THREE.Vector3(...pose.hand).add(new THREE.Vector3(0, -0.3 * drop, 0.05 * drop)), weight);
+  guardTurn.setFromEuler(guardEuler.set(pose.aim[0] + 0.3 * drop, pose.aim[1] + sway, 0));
+  hands.l.quaternion.slerp(guardTurn, weight);
+  gun.visible = weight > 0.15;
+  flash.visible = false;
+  head.quaternion.copy(inner.quaternion).invert().multiply(guardTurn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, THREE.MathUtils.clamp(turn, -0.6, 0.6) * weight));
 }
 
 const posedParts = ({ inner, head, pivot, hands, boots }) => [inner, head, pivot, hands.r, hands.l, ...boots];
