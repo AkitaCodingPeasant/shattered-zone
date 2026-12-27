@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { angleDiff, pick, rand, shuffle } from '../core/util.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
-import { makeItem } from '../data/items.js';
+import { ITEMS, makeItem } from '../data/items.js';
 import { RAVEN, RAVEN_ARMS, RAVEN_CHARGE, RAVEN_EVADE, RAVEN_FLANK, RAVEN_LEASH, RAVEN_SWAP, WHITE_RAVEN } from '../data/raven.js';
 import { makeRaven } from './bossModels.js';
 import { sameCombatSide } from './factions.js';
@@ -25,6 +25,37 @@ function passes(from, to, p) {
   return Math.hypot(from.x + dx * k - p.x, from.z + dz * k - p.z);
 }
 
+const WAYS = 72; // 閃避時試幾個方向
+
+/** 地上的紅色範圍拆成三角形（世界座標 [x, z] ×3）；完整的圓環代表整個圓 */
+function groundTriangles(root) {
+  const out = [];
+  root.updateMatrixWorld();
+  root.traverseVisible((o) => { if (o.geometry) out.push(...trianglesOf(o)); });
+  return out;
+}
+
+function trianglesOf(mesh) {
+  const { index, attributes: { position } } = mesh.geometry, v = new THREE.Vector3(), out = [];
+  const at = (i) => { v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld); return [v.x, v.z]; };
+  for (let i = 0, n = index?.count ?? position.count; i + 2 < n; i += 3) out.push([at(i), at(i + 1), at(i + 2)]);
+  if (!(mesh.geometry.parameters?.innerRadius > 0 && mesh.geometry.parameters.thetaLength >= 6.28)) return out;
+  const { x, z } = v.setFromMatrixPosition(mesh.matrixWorld);
+  return out.flatMap(([a, b, c]) => [[[x, z], a, b], [[x, z], b, c], [[x, z], c, a]]);
+}
+
+/** 點在三角形內，或離邊不到 gap */
+function nearTriangle(tri, x, z, gap) {
+  let plus = false, minus = false;
+  for (let i = 0; i < 3; i++) {
+    const [ax, az] = tri[i], [bx, bz] = tri[(i + 1) % 3], ex = bx - ax, ez = bz - az, px = x - ax, pz = z - az;
+    const k = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.hypot(px - ex * k, pz - ez * k) < gap) return true;
+    if (ex * pz - ez * px >= 0) plus = true; else minus = true;
+  }
+  return plus !== minus;
+}
+
 /**
  * 渡鴉：獵巫者的祕密精銳，每人一把弩、一把劍。
  * 記憶、選目標、搜索與傳訊沿用 Grunt，交戰與追蹤（combat、track）改用 fight()：
@@ -37,6 +68,7 @@ export class Raven extends Grunt {
   constructor(raid, pos, site, hairs = shuffle(RAVEN_HAIR), typeId = 'raven', profile = RAVEN) {
     super(raid, typeId, pos, 'witch', { ...profile, weapon: pickW(profile.guns), blade: pickW(profile.blades), hair: hairs[0] });
     this.hairs = hairs.slice(1);
+    this.pressing = false;         // 拿著弩逼近，準備貼身才拔劍（白渡鴉）
     this.nextStep = null;          // 連墊的第二步 { x, z, front }
     this.name = profile.name;
     this.members = [];             // 模擬器的小隊成員（raid.spawnBoss）
@@ -112,8 +144,9 @@ export class Raven extends Grunt {
     this.setLootWeapon(blade ? this.bladeItem : this.gunItem);
     holdRaven(this.mesh, this.weapon.id);
     this.useArm();
-    this.swapT = RAVEN_SWAP.time;
-    this.swapAt = now + RAVEN_SWAP.lock;
+    const swap = this.t.swap ?? RAVEN_SWAP;
+    this.swapT = swap.time;
+    this.swapAt = now + swap.lock;
     this.attackGap = blade ? 0 : rand(...RAVEN_FLANK.gap);
     this.fleeT = 0;
     this.flank = this.cover = null;
@@ -210,7 +243,7 @@ export class Raven extends Grunt {
 
   /** 已經有同伴拿劍貼上同一個對手，其他人留在外圈射擊 */
   mateFencing() {
-    return this.raid.enemies.some((o) => o !== this && o.alive && o instanceof Raven && o.isMelee && o.target && o.target === this.target);
+    return this.raid.enemies.some((o) => o !== this && o.alive && o instanceof Raven && (o.isMelee || o.pressing) && o.target && o.target === this.target);
   }
 
   /** 有更近的同伴在拿劍打同一個人：讓給他，自己換回弩。被貼到身上時例外 */
@@ -242,23 +275,33 @@ export class Raven extends Grunt {
       this.nextStep = null;
       if (this.leap(x, z, front)) return true;
     }
-    if (this.steps ? this.stepSwings() : this.dodgeSwing()) return true;
+    if (this.steps ? this.stepSwings() || this.leaveWarnings(dt) : this.dodgeSwing()) return true;
     const { raid } = this, now = raid.elapsed, speed = this.t.run * this.moveMul;
     const need = HIT_RADIUS + this.dodges.margin;
     let nearest = null;
+    const incoming = [];
     for (const p of raid.projectiles) {
       if (p.stray || p.shooter === this || sameCombatSide(this, p.shooter)) continue;
       const ox = this.pos.x - p.x, oz = this.pos.z - p.z, along = ox * p.dx + oz * p.dz;
       if (along <= 0 || along > p.range - p.dist || !this.facesShot(p.dx, p.dz)) continue;
       const eta = Math.max(0, along - HIT_RADIUS) / p.speed;
       const lateral = ox * p.dz - oz * p.dx, drift = this.vel.x * p.dz - this.vel.z * p.dx;
-      if (Math.abs(lateral) >= need && Math.abs(lateral + drift * eta) >= need) continue;
+      const safe = Math.abs(lateral) >= need && Math.abs(lateral + drift * eta) >= need;
+      if (safe && !this.steps) continue;
       if (raid.world.shotDist(p.x, p.y, p.z, p.dx, p.slope, p.dz, along) < along - 0.1) continue;
+      incoming.push({ dx: p.dx, dz: p.dz, speed: p.speed, along, lateral, need });
+      if (safe) continue;
       if (!this.noticed.has(p)) this.noticed.set(p, now + rand(...this.dodges.reaction));
       if (now < this.noticed.get(p)) continue;
       if (!nearest || eta < nearest.eta) nearest = { p, eta, lateral };
     }
-    if (nearest) {
+    // 墊步版（白渡鴉）：跑得掉就斜著往前跑，跑不掉才往斜前方墊步
+    const run = nearest && this.steps && this.forwardWay(incoming, speed, Infinity, 0.6);
+    const { dist, dur } = this.skill.def;
+    const jump = nearest && this.steps && !run && this.skill.ready && nearest.eta <= this.dodges.rollEta && this.forwardWay(incoming, dist / dur, dur, dist);
+    if (jump && this.leap(jump.x, jump.z, this.sees && this.target ? this.yawTo(this.target.pos) : this.yaw)) return true;
+    if (run) this.dodging = { ...run, until: now + dt };
+    else if (nearest) {
       const { p, eta, lateral } = nearest;
       // 兩側各要跑多久才離開彈道；跑得掉就用跑的
       const ways = [1, -1].map((s) => {
@@ -288,7 +331,15 @@ export class Raven extends Grunt {
     if (d < this.dodges.gunMin || !this.facesShot(Math.sin(yaw), Math.cos(yaw))) return;
     if (Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) * d > 1.5 || Math.random() > this.dodges.gunChance) return;
     if (!this.steps) { this.roll(); return; }
-    // 往離彈道近的那一側墊步，子彈判定前先移開一段
+    // 子彈判定前先移開一段：盡量往斜前方；散彈打得寬，或前面沒路時，往離彈道近的那一側
+    const { dist, dur } = this.skill.def, { gunStep, margin } = this.dodges, shot = attacker.weapon.shot;
+    const need = HIT_RADIUS + margin + Math.min(0.3, d * (shot.spread ?? 0));
+    const ray = { dx: Math.sin(yaw), dz: Math.cos(yaw), lateral: dx * Math.cos(yaw) - dz * Math.sin(yaw), need };
+    const ahead = !(shot.pellets > 1) && this.forwardWay([ray], dist / dur, gunStep, dist);
+    if (ahead) {
+      if (this.leap(ahead.x, ahead.z)) this.skill.update(gunStep, this.pos, this.raid.world, this.radius);
+      return;
+    }
     const px = Math.cos(yaw), pz = -Math.sin(yaw), near = dx * px + dz * pz >= 0 ? 1 : -1;
     const side = [near, -near].find((s) => this.open(px * s, pz * s, this.skill.def.dist));
     if (side && this.leap(px * side, pz * side)) this.skill.update(this.dodges.gunStep, this.pos, this.raid.world, this.radius);
@@ -306,9 +357,66 @@ export class Raven extends Grunt {
     return this.roll('retreat');
   }
 
+  /**
+   * 在躲得掉所有來彈的方向裡，挑移動後離對手最近的。
+   * shots：{ dx, dz 飛行方向, lateral 自己偏離彈道多遠, need 要偏多遠才安全, along 距離, speed 速度 }，沒有 speed 表示 time 秒後就判定。
+   * speed、time 是自己移動的速度與時間，reach 用來檢查前方有沒有路，也是比較遠近時的移動距離。
+   */
+  forwardWay(shots, speed, time, reach) {
+    const foe = this.sees && this.target ? this.target.pos : null;
+    let best = null;
+    for (let i = 0; i < WAYS; i++) {
+      const a = i / WAYS * Math.PI * 2, x = Math.sin(a), z = Math.cos(a);
+      const clear = shots.every((s) => {
+        const side = (x * s.dz - z * s.dx) * speed, closing = -(x * s.dx + z * s.dz) * speed;
+        const eta = s.speed ? Math.max(0, (s.along - HIT_RADIUS) / Math.max(1, s.speed + closing) - 1 / 60) : time;
+        return Math.abs(s.lateral + side * Math.min(eta, time)) >= s.need;
+      });
+      if (!clear) continue;
+      const gap = foe ? Math.hypot(this.pos.x + x * reach - foe.x, this.pos.z + z * reach - foe.z) : 0;
+      const score = gap < this.dodges.hug ? this.dodges.hug * 2 - gap + reach : gap; // 不要撞進對手懷裡
+      if ((!best || score < best.score) && this.open(x, z, reach)) best = { x, z, score };
+    }
+    return best;
+  }
+
+  /** 站在對手招式的紅色範圍裡：走最短的路離開，來不及跑就墊步，一步出不去就連墊兩步 */
+  leaveWarnings(dt) {
+    const red = [];
+    for (const e of this.raid.enemies) {
+      if (!e.warnings || e === this || !e.alive || sameCombatSide(this, e)) continue;
+      for (const mesh of Object.values(e.warnings)) if (mesh?.visible && !mesh.userData.harmless && Math.abs(mesh.position.y - this.pos.y) < 2) red.push(...groundTriangles(mesh));
+    }
+    const { redGap, redRun } = this.dodges, { dist } = this.skill.def, speed = this.t.run * this.moveMul;
+    const inside = (x, z) => red.some((t) => nearTriangle(t, x, z, redGap));
+    if (!red.length || !inside(this.pos.x, this.pos.z)) return false;
+    const foe = this.target?.pos, steps = this.skill.ready ? this.skill.charges : 0;
+    let best = null;
+    for (let i = 0; i < WAYS / 3; i++) {
+      const a = i / WAYS * 3 * Math.PI * 2, x = Math.sin(a), z = Math.cos(a);
+      let out = 0.3;
+      while (out <= dist * 2 && inside(this.pos.x + x * out, this.pos.z + z * out)) out += 0.3;
+      // 同樣遠時，挑離對手近的
+      const score = out + (foe ? 0.1 * Math.hypot(this.pos.x + x * out - foe.x, this.pos.z + z * out - foe.z) : 0);
+      if ((!best || score < best.score) && this.open(x, z, Math.min(out, dist * 2))) best = { x, z, out, score };
+    }
+    if (!best) return false;
+    const { x, z, out } = best, front = foe ? this.yawTo(foe) : this.yaw;
+    if (out > speed * redRun && steps) {
+      const n = Math.min(steps, Math.ceil(out / dist));
+      if (this.open(x, z, dist) && this.leap(x, z, front)) {
+        if (n > 1) this.nextStep = { x, z, front };
+        return true;
+      }
+    }
+    this.dropAction();
+    this.face(front, dt, 9);
+    this.stride(dt, x, z, this.t.run);
+    return true;
+  }
+
   /** 墊步閃近戰：看準出刀前一刻退到刀尖外，一步不夠遠就連墊兩步 */
   stepSwings() {
-    if (!this.skill.ready) return false;
     const { dist, dur } = this.skill.def;
     for (const [foe, { visible }] of this.memory.foes) {
       const m = visible && foe.alive && foe.weapon?.melee;
@@ -320,6 +428,13 @@ export class Raven extends Grunt {
       const gap = (x, z) => (m.dash ? Math.abs(x * Math.cos(m.dash.dir) - z * Math.sin(m.dash.dir)) : Math.hypot(x, z));
       if (gap(dx, dz) >= safe) continue;
       if (Math.abs(angleDiff(foe.yaw, away)) > (step.arc ?? 1) / 2 + 0.4) continue;
+      if (!this.skill.ready) { // 墊步用完：能跑多遠算多遠
+        const side = Math.sign(dx * Math.cos(foe.yaw) - dz * Math.sin(foe.yaw)) || 1;
+        const a = m.dash ? m.dash.dir + side * Math.PI / 2 : away;
+        if (left > (safe - gap(dx, dz)) / (this.t.run * this.moveMul) + this.dodges.stepLead) continue;
+        this.dodging = { x: Math.sin(a), z: Math.cos(a), until: this.raid.elapsed };
+        return false; // 由 evade 接著跑
+      }
       const turns = m.dash ? [Math.PI / 2, -Math.PI / 2] : [0, 0.5, -0.5, 1, -1];
       let best = null;
       for (let n = 1; n <= this.skill.charges && !(best?.gap >= safe); n++) for (const turn of turns) {
@@ -378,18 +493,29 @@ export class Raven extends Grunt {
     const at = this.sees ? this.target.pos : foe.pos, d = flat(this.pos, at);
     const away = d > 0.01 ? (this.foeVel.x * (at.x - this.pos.x) + this.foeVel.z * (at.z - this.pos.z)) / d : 0;
     this.fleeT = away > RAVEN_SWAP.fleeSpeed && d > RAVEN_SWAP.fleeMin ? this.fleeT + dt : 0;
+    this.away = away;
     this.attackGap -= dt;
 
     if (this.charge && (now > this.charge || (this.openT > RAVEN_CHARGE.open && d > RAVEN_CHARGE.giveUp))) this.charge = null;
+    this.chooseWeapon(d);
+    if (this.isMelee) this.fence(dt, at, d);
+    else this.shoot(dt, at, d);
+  }
+
+  /** 依距離與情況決定拿劍還是拿弩 */
+  chooseWeapon(d) {
     if (this.charge) this.swapTo(true);
     else if (!this.isMelee) {
       const reach = this.mateFencing() ? RAVEN_SWAP.mateGap : this.weapon.mag > 0 && !this.weapon.reloading ? RAVEN_SWAP.draw : RAVEN_SWAP.drawEmpty;
       if (this.sees && d < reach && this.fleeT <= 0) this.swapTo(true);
     } else if (d > RAVEN_SWAP.sheath || this.crowding(d) || this.fleeT > RAVEN_SWAP.fleeTime || this.unseenT > RAVEN_SWAP.unseen) this.swapTo(false);
-
-    if (this.isMelee) this.fence(dt, at, d);
-    else this.shoot(dt, at, d);
   }
+
+  /** 拿劍時靠到多近就出刀 */
+  strikeRange() { return (this.weapon.def.combo[0].range + 0.3) * 0.85; }
+
+  /** 拿弩時沒在瞄準要往哪裡走 */
+  approach(dt, at) { this.goAround(dt, at); }
 
   giveUpOn(foe) { foe.lost = true; this.thinkSoon(); }
 
@@ -399,7 +525,7 @@ export class Raven extends Grunt {
     if (!this.sees) { if (this.chase(dt, at, this.t.run)) this.giveUpOn(this.foe); return; }
     const w = this.weapon, yaw = this.yawTo(at);
     this.face(yaw, dt, 9);
-    if (this.outOfReach(d, (w.def.combo[0].range + 0.3) * 0.85)) {
+    if (this.outOfReach(d, this.strikeRange())) {
       const [near, far] = RAVEN_CHARGE.roll;
       if (d > near && d < far && this.canSpare && Math.random() < RAVEN_CHARGE.rollChance * dt && this.open(Math.sin(yaw), Math.cos(yaw), this.skill.def.dist) && this.roll('chase')) return;
       this.chase(dt, at, this.t.run);
@@ -443,7 +569,7 @@ export class Raven extends Grunt {
 
   shoot(dt, at, d) {
     const w = this.weapon;
-    if (w.reloading || w.mag <= 0) { this.hideAndReload(dt, at); return; }
+    if (w.reloading || w.mag <= 0) { this.refill(dt, at); return; }
     this.cover = null;
     this.intent = 'flank';
     if (!this.sees) { this.aimT = null; w.burstLeft = 0; }
@@ -477,8 +603,10 @@ export class Raven extends Grunt {
         return;
       }
     }
-    this.goAround(dt, at);
+    this.approach(dt, at);
   }
+
+  refill(dt, at) { this.hideAndReload(dt, at); }
 
   /** 放箭；連弩接著射完整輪 */
   release() {
@@ -554,4 +682,50 @@ export class Raven extends Grunt {
 /** 白渡鴉：打法相同，但看到就出手（弩不用瞄、沒有紅線，近戰是武器原本的前後搖），用兩次一組的墊步閃避。跟著他的隊員是一般渡鴉 */
 export class WhiteRaven extends Raven {
   constructor(raid, pos, site, hairs) { super(raid, pos, site, hairs, 'whiteRaven', WHITE_RAVEN); }
+
+  /** 換武器會重建武器狀態，弩剩下的拉栓時間要自己記著 */
+  swapTo(blade) {
+    const old = this.weapon, now = this.raid.elapsed;
+    super.swapTo(blade);
+    if (this.weapon === old) return;
+    if (blade) this.gunReadyAt = now + Math.max(old.cool, old.cycleT);
+    else this.weapon.cool = Math.max(0, (this.gunReadyAt ?? 0) - now);
+  }
+
+  /** 看不到對手就拔劍跑過去；看得到時一路拿弩，砍得到的瞬間才拔劍 */
+  chooseWeapon(d) {
+    const w = this.weapon, { draw, drawEmpty, unseen, hold } = this.t.swap;
+    const empty = !this.isMelee && (w.reloading || w.mag <= 0);
+    this.pressing = this.sees && this.fleeT <= 0 && (!!this.charge || d < (empty ? drawEmpty : draw)) && !this.mateFencing();
+    if (!this.sees) {
+      if (this.unseenT > unseen && !empty) this.swapTo(true); // 弩是空的就先裝好
+      return;
+    }
+    const reach = this.strikeRange();
+    if (this.isMelee) {
+      if (d <= reach + hold && !this.crowding(d)) return;
+      this.swapTo(false);
+      if (!this.isMelee) this.attackGap = 0; // 換好弩就射
+      return;
+    }
+    if (d > reach || (this.mateFencing() && d > this.t.swap.mateGap)) return;
+    this.swapTo(true);
+    if (this.isMelee) this.yaw = this.yawTo(this.target.pos);
+  }
+
+  /** 出刀時剛好砍得到的距離：突進只有一半在出刀前完成，前搖期間對手會退多遠也算進去 */
+  strikeRange() {
+    const step = ITEMS[this.bladeItem.id].weapon.combo[0];
+    return step.range + (step.lunge ?? 0) / 2 + this.t.swap.strikeGap - Math.max(0, this.away ?? 0) * step.windup;
+  }
+
+  /** 逼近時直接衝向對手，途中能射就射 */
+  approach(dt, at) {
+    if (this.pressing) { this.flank = null; this.chase(dt, at, this.t.run); } else super.approach(dt, at);
+  }
+
+  /** 逼近時邊跑邊裝填，不躲 */
+  refill(dt, at) {
+    if (this.pressing) { this.cover = null; this.chase(dt, at, this.t.run); } else super.refill(dt, at);
+  }
 }

@@ -47,6 +47,7 @@ export class Listener extends ClipBoss {
     const wave = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 72).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     wave.visible = false;
+    wave.userData.harmless = true; // 只用來偵測，會閃紅色範圍的敵人不用躲
     this.warnings = { mark: makeCircleWarning(0xff3a28, 0.1), pounce: makeCircleWarning(), sweep: makeWarning(LISTENER_SWEEP), wave };
     raid.scene.add(...Object.values(this.warnings));
   }

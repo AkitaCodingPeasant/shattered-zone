@@ -87,9 +87,15 @@ export const RAVEN_LEASH = 90;
  *    meleeGap、dashGap  近戰要離刀尖、離突進路線多遠才算安全；一步到不了就連墊兩步
  *    nearShot  弓弩在這個距離內來不及看箭飛，改和閃火槍一樣在放箭當下墊步
  *    stepLead  出刀前多留多少秒開始墊步
+ *    hug       往前閃避時離對手至少多遠
+ *    redGap、redRun  離紅色範圍多遠才算安全；跑這麼多秒內出得去就用跑的，否則墊步
+ *  swap        換武器數值，蓋過 RAVEN_SWAP：看得到對手時一路拿弩，砍得到的瞬間才拔劍；看不到時拔劍用跑的
+ *    draw、drawEmpty  看得到的對手在這個距離內就拿著弩直接逼近（drawEmpty 是弩沒箭時）
+ *    time 0  和玩家一樣，換武器不花時間（拉栓中換走再換回來，剩下的拉栓時間還在）；strikeGap 揮砍距離外再加多少也算砍得到；hold 拿劍時對手離開揮砍距離多遠就換回弩
  *  skill: step 用墊步閃避，每次用掉一次，次數與冷卻照玩家的墊步（game/skills.js）；沒有無敵時間，靠真的移開
  */
 export const WHITE_RAVEN = {
   ...RAVEN, name: '白渡鴉', armor: ['white_feather', 'helm_great'], skill: 'step', instant: true, windupMul: 1, turn: 18, perceiveInterval: 0,
-  evade: { ...RAVEN_EVADE, reaction: [0, 0], gunChance: 1, gunWatch: 0, gunMin: 0, nearShot: 4.5, meleeGap: 0.6, dashGap: 0.65, stepLead: 0.03 },
+  evade: { ...RAVEN_EVADE, reaction: [0, 0], gunChance: 1, gunWatch: 0, gunMin: 0, nearShot: 4.5, meleeGap: 0.6, dashGap: 0.65, stepLead: 0.03, hug: 1.2, redGap: 0.5, redRun: 0.12 },
+  swap: { ...RAVEN_SWAP, time: 0, lock: 0, unseen: 0.15, strikeGap: 0.3, hold: 0.6 },
 };
