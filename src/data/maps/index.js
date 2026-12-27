@@ -24,8 +24,9 @@ export const MAPS = [
   { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：港口、商業街、住宅區、城堡、礦場與田園', raidTime: 1500, enemyCount: 100, difficulty: 2, mercenaries: [10, 15], outside: 'sea',
+    garrisons: [{ faction: 'witch', area: [320, 20, 85, 121] }, { faction: 'witch', area: [297, 34, 23, 46] }], // 城堡、地牢
     crateFinds: [
-      { id: 'key_castle', chance: 0.02, areas: [[256, 86, 64, 56], [320, 70, 67, 71]] },                         // 上城、城堡
+      { id: 'key_castle', chance: 0.02, areas: [[256, 86, 64, 56], [297, 20, 108, 121]] },                         // 上城、城堡
       { id: 'key_smuggler', chance: 0.02, areas: [[164, 259, 70, 8], [284, 240, 108, 50]] },                     // 碼頭沿岸、倉庫與造船廠
       { id: 'key_vestry', chance: 0.02, areas: [[143, 86, 92, 172]] },                                           // 西區住宅與教堂周圍
       { id: 'key_merchant', chance: 0.02, areas: [[244, 158, 72, 78], [256, 240, 29, 26]] },                     // 市集廣場、商業街
