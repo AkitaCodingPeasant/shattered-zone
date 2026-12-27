@@ -11,19 +11,20 @@ const SIDES = [-1, 1];
 const SCALE = new THREE.Vector3(1.17, 1.3, 1.16);
 const HEAD_SCALE = 1.04; // 換算回世界大小後的頭
 
-const steel = material(0xa9b4b8, 0.42, 0.45);
-const steelDark = material(0x5d6b72, 0.52, 0.42);
-const mail = material(0x3a444a, 0.8, 0.3);
-const teal = material(0x1f6468, 0.95);
-const tealDark = material(0x163f45, 0.96);
-const ivory = material(0xe2dcc6, 0.92);
-const slit = material(0x07090b, 1);
-const strap = material(0x4a3324, 0.92);
-const rope = material(0xb79c68, 1);
-const wood = material(0x5a3c28, 0.88);
+// 材質與紋章和手下共用（ferryGuardModel.js）
+export const steel = material(0xa9b4b8, 0.42, 0.45);
+export const steelDark = material(0x5d6b72, 0.52, 0.42);
+export const mail = material(0x3a444a, 0.8, 0.3);
+export const teal = material(0x1f6468, 0.95);
+export const tealDark = material(0x163f45, 0.96);
+export const ivory = material(0xe2dcc6, 0.92);
+export const slit = material(0x07090b, 1);
+export const strap = material(0x4a3324, 0.92);
+export const rope = material(0xb79c68, 1);
+export const wood = material(0x5a3c28, 0.88);
 const red = material(0xd83a30, 0.9);
 
-const lathe = (pts, mat, seg = 28) => mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), mat, 0, 0, 0);
+export const lathe = (pts, mat, seg = 28) => mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), mat, 0, 0, 0);
 
 /** 頭盔，座標以頭的中心為原點 */
 function helmet() {
@@ -63,7 +64,7 @@ function helmet() {
 }
 
 /** 戰袍上的蒼鷺紋章 */
-function heron() {
+export function heron() {
   const g = new THREE.Group();
   g.add(plate([[-0.085, -0.03], [-0.03, 0.02], [0.028, 0.02], [0.05, -0.01], [0.012, -0.05], [-0.05, -0.052]], 0.008, 0.003, ivory, 0, 0, 0),
     cord([[0.03, 0, 0], [0.062, 0.04, 0], [0.03, 0.075, 0], [0.05, 0.11, 0]], 0.012, ivory),
