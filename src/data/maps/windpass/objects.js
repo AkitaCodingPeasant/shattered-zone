@@ -106,8 +106,8 @@ export const ENEMY_SPAWNS = [
 // Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
 export const BOSS_SPAWNS = [
   {"boss":"hunter","name":"高坡獵場","x":327,"y":144,"chance":100,"player":[284,142],"patrol":[[327,144],[306,152],[291,134],[318,127],[330,110],[363,134],[357,150]],"garrison":{"faction":"witch","area":[285,100,90,90]}},
-  {"boss":"leon","name":"焚風要塞・集結大廳","x":137,"y":150,"chance":50,"player":[137,142],"members":[{"role":"blade","cell":[134,151]},{"role":"blade","cell":[140,151]},{"role":"axe","cell":[134,153]},{"role":"axe","cell":[140,153]}],"garrison":{"faction":"witch","area":[112,90,58,116]}},
-  {"boss":"leon","name":"焚風要塞・里昂指揮室","x":163,"y":162,"chance":50,"player":[152,154],"members":[{"role":"blade","cell":[161,163]},{"role":"blade","cell":[164,165]},{"role":"axe","cell":[163,164]},{"role":"axe","cell":[165,161]}],"garrison":{"faction":"witch","area":[112,90,58,116]}},
+  {"boss":"leon","name":"焚風要塞・集結大廳","x":137,"y":150,"chance":50,"player":[137,142],"members":[{"role":"blade","cell":[134,151]},{"role":"blade","cell":[140,151]},{"role":"axe","cell":[134,153]},{"role":"axe","cell":[140,153]},{"role":"crossbow","cell":[137,154]}],"garrison":{"faction":"witch","area":[112,90,58,116]}},
+  {"boss":"leon","name":"焚風要塞・里昂指揮室","x":163,"y":162,"chance":50,"player":[152,154],"members":[{"role":"blade","cell":[161,163]},{"role":"blade","cell":[164,165]},{"role":"axe","cell":[163,164]},{"role":"axe","cell":[165,161]},{"role":"crossbow","cell":[162,161]}],"garrison":{"faction":"witch","area":[112,90,58,116]}},
   {"boss":"listener","name":"走私者營地","x":85,"y":256,"simulationOnly":true,"player":[69,259]},
 ];
 

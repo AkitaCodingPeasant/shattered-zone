@@ -328,6 +328,7 @@ function buildLayout() {
       const squad = [
         ['saber', '焚風刀手', 0, -0.17], ['poleaxe', '焚風斧手', 1, 0.24],
         ['poleaxe', '焚風斧手', 3, 0.24], ['saber', '焚風刀手', 4, -0.17],
+        ['handxbow', '焚風弩手', 2, -4.3],
       ];
       for (const [weaponId, name, column, z] of squad) {
         const x = column * DX;

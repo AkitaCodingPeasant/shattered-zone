@@ -28,10 +28,28 @@ export const FLAME_SQUAD = {
     base: 'captain', name: '焚風斧手', hp: 250, weapon: 'poleaxe', armor: ['armor_plate', 'helm_iron'],
     engageDistance: 15, pursuitDistance: 20, returnDistance: 10,
   },
+  // damage 是每發弩箭的最終傷害（還沒扣護甲），取代武器本身的傷害；掉落的手弩維持原數值
+  crossbow: {
+    base: 'crossbowman', name: '焚風弩手', hp: 80, weapon: 'handxbow', armor: ['armor_leather', 'helm_iron'],
+    sprint: PLAYER.sprint * 1.1, engageDistance: 50, pursuitDistance: 75, returnDistance: 5,
+    damage: 30, dmgMul: 1, crit: 0, ap: 0, view: 40, aimTime: 0.55, aimErr: 0.01,
+  },
+};
+/**
+ * 焚風弩手的繞側走位（距離公尺、角度弧度、時間秒）
+ *  distances 射擊位置離目標多遠；front 目標朝里昂這個角度內算正面，不從這裡射；turn 每次至少換多大的角度
+ *  tight、shift 窄處換不了角度時改用的距離，以及至少要離開原地多遠；replan 目標移動多遠就重新找位置
+ *  hideReach 射完後在多遠內找掩蔽；avoid 路線盡量不靠近目標到這個距離內
+ *  settle 到位後看不到目標多久就換位置；timeout 一次走位最多花多久；giveUp 全隊都看不到目標多久後歸隊
+ */
+export const FLANK_SHOOTER = {
+  distances: [12, 16, 20], front: Math.PI * 5 / 18, turn: Math.PI / 3,
+  tight: [8, 12, 16, 20], shift: 4, replan: 6,
+  hideReach: [3, 6, 9, 12], avoid: 7, settle: 0.4, timeout: 7, giveUp: 6,
 };
 // Boss 固定帶的小隊成員，順序對應召喚時的站位。
 export const BOSS_SQUADS = {
-  leon: ['blade', 'blade', 'axe', 'axe'],
+  leon: ['blade', 'blade', 'axe', 'axe', 'crossbow'],
   ferryKnight: ['shield', 'shield', 'bow', 'bow', 'spear', 'spear'], // 數值見 ferryKnight.js
   gatekeeper: Array(6).fill('gunner'), // 數值見 gatekeeper.js
 };

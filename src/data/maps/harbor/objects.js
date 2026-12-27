@@ -174,7 +174,7 @@ export const BOSS_SPAWNS = [
   {"boss":"josh","name":"海崖莊園前院","x":554,"y":126,"chance":25},
   {"boss":"josh","name":"南岸倉庫街","x":268,"y":338,"chance":25},
   {"boss":"hunter","name":"城外田園","x":122,"y":152,"simulationOnly":true,"player":[54,199],"patrol":[[122,152],[121,157],[116,152],[116,144],[119,140],[122,144]],"mercenaries":[[54,202],[56,203],[57,204],[54,205]]},
-  {"boss":"leon","name":"倉庫與造船廠","x":359,"y":251,"simulationOnly":true,"player":[359,236],"members":[{"role":"blade","cell":[355,246]},{"role":"blade","cell":[364,246]},{"role":"axe","cell":[358,248]},{"role":"axe","cell":[362,248]}]},
+  {"boss":"leon","name":"倉庫與造船廠","x":359,"y":251,"simulationOnly":true,"player":[359,236],"members":[{"role":"blade","cell":[355,246]},{"role":"blade","cell":[364,246]},{"role":"axe","cell":[358,248]},{"role":"axe","cell":[362,248]},{"role":"crossbow","cell":[356,250]}]},
   {"boss":"ronin","name":"西區住宅東南綠地","x":206,"y":213,"simulationOnly":true,"player":[206,225]},
   {"boss":"warden","name":"教堂內部","x":191,"y":221,"simulationOnly":true,"player":[190,235]},
   {"boss":"warden","name":"西區住宅東南綠地","x":206,"y":210,"simulationOnly":true,"player":[206,225]},

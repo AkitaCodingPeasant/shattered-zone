@@ -3,7 +3,7 @@ import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP,
+  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLANK_SHOOTER,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
@@ -283,7 +283,9 @@ export class Leon extends Enemy {
 
   makeModel() { return makeBossModel('leon'); }
   /** 建立一名小隊成員，由 Raid 與召喚符文呼叫。 */
-  makeMember(role, pos) { return new FlameSquadMember(this.raid, pos, role, this); }
+  makeMember(role, pos) {
+    return new (role === 'crossbow' ? FlameCrossbow : FlameSquadMember)(this.raid, pos, role, this);
+  }
 
   withinFacing(pos) {
     return Math.abs(angleDiff(this.yaw, this.yawTo(pos))) <= this.t.fov / 2;
@@ -627,5 +629,198 @@ export class FlameSquadMember extends Enemy {
       this.attackGap = Math.max(this.attackGap, 2 * dt);
     }
     super.meleeCombat(dt, distance, desired);
+  }
+}
+
+/**
+ * 焚風弩手：繞到目標側面站定射一發，馬上躲進掩蔽裝填，再從另一個角度射。
+ * 接敵、追擊與歸隊的範圍和刀手一樣以里昂為起點。
+ */
+class FlameCrossbow extends FlameSquadMember {
+  constructor(raid, pos, role, leader) {
+    super(raid, pos, role, leader);
+    this.weapon.def = { ...this.weapon.def, damage: this.t.damage };
+    this.plan = null;        // { spot 射擊位置, hide 先去的掩蔽（沒有就是 null）, seenAt 規劃時目標的位置, until, waited }
+    this.nextPlanAt = 0;
+    this.shotBearing = null; // 上一發是從目標的哪個方向射的
+  }
+
+  /** 里昂倒下後和其他隊員一樣出手變慢 */
+  get aimDuration() { return this.t.aimTime + (this.weapon.windupBonus ?? 0); }
+
+  /** 待命時站在里昂正後方，兩側是刀手的位置 */
+  rallyPoint() {
+    const { leader, raid } = this;
+    const point = this.pointFrom(leader.pos, leader.yaw + Math.PI, CELL * 2);
+    return raid.world.clearPath(leader.pos, point, this.radius) && raid.world.standable(point, this.radius)
+      ? point : leader.pos;
+  }
+
+  returnToLeader() {
+    super.returnToLeader();
+    this.aimT = null;
+    this.plan = null;
+    this.shotBearing = null;
+    this.lostT = 0;
+  }
+
+  doCombat(dt) {
+    const target = this.pursuitTarget;
+    this.lostT = this.leader.intel.sightings().has(target) ? 0 : this.lostT + dt;
+    if (!this.canPursue(target) || this.lostT > FLANK_SHOOTER.giveUp) {
+      this.returnToLeader();
+      this.doSearch(dt);
+      return;
+    }
+    if (this.aimT !== null) {
+      this.aimAtTarget(dt, target);
+      return;
+    }
+    const { elapsed } = this.raid;
+    const { plan } = this;
+    const moved = plan && !plan.hide && horizontalDistance(plan.seenAt, this.lastKnown) > FLANK_SHOOTER.replan;
+    if ((!plan || moved || elapsed > plan.until) && elapsed >= this.nextPlanAt) this.makePlan(false);
+    if (!this.plan) {
+      // 四周沒有合適的側面位置（例如窄走道）：看得到就在原地射，看不到就靠過去
+      if (this.sees) this.takeAim(dt, target);
+      else this.runTo(dt, this.lastKnown.clone());
+      return;
+    }
+    if (this.plan.hide) this.takeCover(dt);
+    else this.takePosition(dt, target);
+  }
+
+  aimAtTarget(dt, target) {
+    if (!this.sees) {
+      this.aimT = null;
+      this.plan = null;
+      return;
+    }
+    this.face(this.yawTo(target.pos), dt, 3);
+    this.aimT += dt;
+    if (this.aimT < this.aimDuration) return;
+    this.fire();
+    this.aimT = null;
+    this.shotBearing = Math.atan2(this.pos.x - target.pos.x, this.pos.z - target.pos.z);
+    this.makePlan(true);
+  }
+
+  takeAim(dt, target) {
+    const desired = this.yawTo(target.pos);
+    this.path = [];
+    this.face(desired, dt, 9);
+    if (!this.weapon.ready() || Math.abs(angleDiff(this.yaw, desired)) > 0.2) return;
+    this.aimT = 0;
+    this.shotEvasionChecks = null;
+  }
+
+  takeCover(dt) {
+    const { hide, spot } = this.plan;
+    if (horizontalDistance(this.pos, hide) > CELL * 0.4 && !this.runTo(dt, hide)) return;
+    // 裝填好的時候剛好跑到下一個位置，不在掩蔽後多等
+    if (this.weapon.reloadT > horizontalDistance(this.pos, spot) / (this.t.run * this.moveMul)) return;
+    this.plan.hide = null;
+    this.path = [];
+    this.repathT = 0;
+  }
+
+  takePosition(dt, target) {
+    const { plan } = this;
+    if (horizontalDistance(this.pos, plan.spot) > CELL * 0.4 && !this.runTo(dt, plan.spot)) return;
+    if (this.sees && horizontalDistance(this.pos, target.pos) < this.weapon.def.range) {
+      this.takeAim(dt, target);
+      return;
+    }
+    this.face(this.yawTo(this.lastKnown), dt, 9);
+    plan.waited += dt;
+    if (plan.waited > FLANK_SHOOTER.settle) this.plan = null;
+  }
+
+  /** 跑向指定位置，面朝跑的方向。回傳 true = 到了或走不過去 */
+  runTo(dt, goal) {
+    const arrived = this.chase(dt, goal, this.t.run);
+    if (this.path[0]) this.face(this.yawTo(this.path[0]), dt, 12);
+    return arrived;
+  }
+
+  makePlan(afterShot) {
+    const { elapsed } = this.raid;
+    const seenAt = this.lastKnown.clone();
+    this.nextPlanAt = elapsed + 0.4;
+    this.path = [];
+    this.repathT = 0;
+    // 走道和小房間換不了角度時，至少離開原地再射
+    const spot = this.findFlank(seenAt) ?? this.findFlank(seenAt, true);
+    this.plan = spot && {
+      spot, seenAt, hide: afterShot ? this.findShelter(seenAt, spot) : null,
+      until: elapsed + FLANK_SHOOTER.timeout, waited: 0,
+    };
+  }
+
+  /** 走得到的路線，走不到回傳 null */
+  routeTo(goal) {
+    const path = this.raid.world.findPath(this.pos, goal, this.radius);
+    return path?.length && horizontalDistance(path.at(-1), goal) < CELL * 0.35 ? path : null;
+  }
+
+  /** 找射得到目標的側面或背面位置：和上一發的角度錯開，路線短、少暴露、不貼近目標的優先 */
+  findFlank(seenAt, tight = false) {
+    const { world } = this.raid;
+    const front = Math.atan2(this.leader.pos.x - seenAt.x, this.leader.pos.z - seenAt.z);
+    const spots = [];
+    for (let i = 0; i < 24; i++) {
+      const bearing = i * Math.PI / 12;
+      if (!tight && Math.abs(angleDiff(front, bearing)) < FLANK_SHOOTER.front) continue;
+      if (!tight && this.shotBearing !== null && Math.abs(angleDiff(this.shotBearing, bearing)) < FLANK_SHOOTER.turn) continue;
+      for (const distance of tight ? FLANK_SHOOTER.tight : FLANK_SHOOTER.distances) {
+        const point = this.pointFrom(seenAt, bearing, distance);
+        if (tight && horizontalDistance(this.pos, point) < FLANK_SHOOTER.shift) continue;
+        if (!world.standable(point, this.radius) || world.bigGap(point.y, seenAt.y) ||
+            world.shelteredFrom(point, seenAt)) continue;
+        spots.push({ point, near: horizontalDistance(this.pos, point) + Math.random() * 4 });
+      }
+    }
+    spots.sort((a, b) => a.near - b.near);
+    let best = null, bestCost = Infinity;
+    for (const { point } of spots.slice(0, 6)) {
+      const path = this.inRange(point, this.pursuitDistance) && this.routeTo(point);
+      if (!path) continue;
+      const cost = this.routeCost(path, seenAt);
+      if (cost < bestCost) { best = point; bestCost = cost; }
+    }
+    return best;
+  }
+
+  /** 路線長度，暴露在目標眼前的路段算兩倍，貼近目標的路段再加重 */
+  routeCost(path, seenAt) {
+    const { world } = this.raid;
+    let cost = 0, start = this.pos;
+    for (const end of path) {
+      const length = horizontalDistance(start, end), steps = Math.max(1, Math.ceil(length / 2));
+      for (let i = 1; i <= steps; i++) {
+        const point = start.clone().lerp(end, i / steps);
+        const weight = (world.shelteredFrom(seenAt, point) ? 1 : 2) +
+          (horizontalDistance(point, seenAt) < FLANK_SHOOTER.avoid ? 6 : 0);
+        cost += length / steps * weight;
+      }
+      start = end;
+    }
+    return cost;
+  }
+
+  /** 找附近目標射不到的位置，順路的優先；空地上找不到就回傳 null，直接跑向下一個角度 */
+  findShelter(seenAt, spot) {
+    const { world } = this.raid;
+    const points = [];
+    for (const reach of FLANK_SHOOTER.hideReach) {
+      for (let i = 0; i < 12; i++) {
+        const point = this.pointFrom(this.pos, i * Math.PI / 6, reach);
+        if (!world.standable(point, this.radius) || !world.shelteredFrom(seenAt, point) ||
+            horizontalDistance(point, seenAt) < FLANK_SHOOTER.avoid) continue;
+        points.push({ point, cost: reach + horizontalDistance(point, spot) * 0.5 });
+      }
+    }
+    points.sort((a, b) => a.cost - b.cost);
+    return points.slice(0, 5).find(({ point }) => this.inRange(point, this.pursuitDistance) && this.routeTo(point))?.point ?? null;
   }
 }

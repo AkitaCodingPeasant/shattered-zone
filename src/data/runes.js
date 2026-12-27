@@ -22,7 +22,7 @@ export const SUMMON_RUNES = Object.fromEntries(Object.entries({
   josh: '賈許', ironFist: '鐵拳', hunter: '杭特', leon: '焚風小隊', ronin: '浪人',
 }).map(([bossSummon, name]) => [`summon_${bossSummon}`, {
   name: `召喚${name}`, type: 'self', bossSummon, mana: SUMMON_MANA, dur: SUMMON_DURATION,
-  desc: `召喚${bossSummon === 'leon' ? '里昂與四名焚風隊員' : name}加入玩家隊伍 ${SUMMON_DURATION} 秒。召喚盟友會主動攻擊敵人。`,
+  desc: `召喚${bossSummon === 'leon' ? '里昂與五名焚風隊員' : name}加入玩家隊伍 ${SUMMON_DURATION} 秒。召喚盟友會主動攻擊敵人。`,
 }]));
 
 export const RUNES = {
