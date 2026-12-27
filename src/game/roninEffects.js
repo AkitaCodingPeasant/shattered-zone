@@ -8,7 +8,7 @@ const INK = [0.015, 0.01, 0.03];     // 強化後襯在刀光底下的黑色
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
 const GHOSTS = 3, GHOST_LIFE = 0.24;
 const BLADE_BASE = new THREE.Vector3(-0.01, 0, 0.3), BLADE_TIP = new THREE.Vector3(-0.151, 0, 1.405);
-const INK_TIP = BLADE_TIP.clone().multiplyScalar(1.12); // 黑色比刀尖多伸出一截，才會在亮光外露出黑邊
+const INK_TIP = BLADE_TIP.clone().multiplyScalar(1.3); // 黑色比刀尖多伸出一截，才會在亮光外露出黑邊
 const UP = new THREE.Vector3(0, 1, 0);
 
 const lightMaterial = (options = {}) => new THREE.MeshBasicMaterial({
@@ -48,11 +48,11 @@ const SHAPES = {
   // 從持刀側掃向另一側
   around: () => crescent(-2.1, 2.1, 3, 0.8, aroundAt),
   // 強化後的黑色，比同名的亮光寬一圈
-  verticalInk: () => crescent(1.95, -0.2, 3.22, 1.5, verticalAt, INK, INK),
-  aroundInk: () => crescent(-2.1, 2.1, 3.22, 1.4, aroundAt, INK, INK),
+  verticalInk: () => crescent(1.95, -0.2, 3.6, 2, verticalAt, INK, INK),
+  aroundInk: () => crescent(-2.1, 2.1, 3.6, 2, aroundAt, INK, INK),
   // 沿整條衝刺路徑都有寬度，否則最寬處會被浪人的身體擋住
   lanceInk: () => coloredGeometry(
-    [0, 0.94, 0, -0.32, 0.94, 0.2, 0.32, 0.94, 0.2, -0.3, 0.94, 0.75, 0.3, 0.94, 0.75, 0, 0.94, 1.06],
+    [0, 0.94, 0, -0.5, 0.94, 0.2, 0.5, 0.94, 0.2, -0.48, 0.94, 0.75, 0.48, 0.94, 0.75, 0, 0.94, 1.06],
     [...INK, 0, ...INK, 0.8, ...INK, 0.8, ...INK, 1, ...INK, 1, ...INK, 1], [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]),
   // 往前拉長的細刀光
   lance: () => coloredGeometry(
@@ -102,7 +102,7 @@ class BladeTrail {
     this.tip = ink ? INK_TIP : BLADE_TIP;
     this.edge = ink ? INK : EDGE;
     this.glow = ink ? INK : GLOW;
-    this.fill = ink ? 0.6 : 0.25; // 靠刀根那一側的濃度
+    this.fill = ink ? 0.8 : 0.25; // 靠刀根那一側的濃度
     const rows = (TRAIL_POINTS - 1) * TRAIL_STEPS + 1, index = [];
     for (let i = 0; i < rows - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     this.mesh = new THREE.Mesh(coloredGeometry(new Float32Array(rows * 6), new Float32Array(rows * 8), index),
@@ -197,7 +197,7 @@ export class RoninEffects {
 
   /** 黑色比亮光晚一點消失，留下一抹黑痕。 */
   inkArc(shape, pos, yaw, swing) {
-    const e = this.spawn(shape, 0.36, 0.85, reveal, inkMaterial);
+    const e = this.spawn(shape, 0.5, 1, reveal, inkMaterial);
     e.obj.renderOrder = 7;
     e.swing = swing;
     e.obj.position.copy(pos);
@@ -291,7 +291,7 @@ export class RoninEffects {
       e.obj.scale.set(1, 1, length);
       return e;
     };
-    if (ink) place(this.spawn('lanceInk', 0.34, 0.85, null, inkMaterial)).obj.renderOrder = 7;
+    if (ink) place(this.spawn('lanceInk', 0.5, 1, null, inkMaterial)).obj.renderOrder = 7;
     place(this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true })));
   }
 

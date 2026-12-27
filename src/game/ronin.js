@@ -432,7 +432,8 @@ export class Ronin extends Enemy {
     const { fx, pos, yaw } = this;
     if (a.id === 'thrust') { fx.kick(pos); return; }
     const around = a.id === 'sweep' || a.id === 'riposte';
-    this.raid.effects.slash(pos, yaw, move, move.penalty ? 0xff8d7d : 0xcfe5ff, around ? 1 : -1);
+    // 強化後不畫淺色扇形，否則會把黑色刀光洗掉
+    if (!this.enraged) this.raid.effects.slash(pos, yaw, move, move.penalty ? 0xff8d7d : 0xcfe5ff, around ? 1 : -1);
     if (around) fx.sweep(pos, yaw, move.penalty, this.enraged);
     else fx.chop(pos, yaw, move.penalty, this.enraged);
   }
