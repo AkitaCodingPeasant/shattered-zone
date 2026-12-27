@@ -313,7 +313,7 @@ function feedRound(k, { H, W, feed }) {
 }
 
 const RELOADS = { muzzle, break: breakOpen, clip, crank, magazine, topLoad, pull, cylinder, feed: feedRound };
-const reloadStyle = (H) => H.reload ?? (H.muzzle ? 'muzzle' : null);
+export const reloadStyle = (H) => H.reload ?? (H.muzzle ? 'muzzle' : null);
 
 /** 換彈動作。w 是蓋過平常拿法的程度；逐發裝填的中間幾發不把槍放回去。沒有動作的武器回傳 null */
 export function reloadPose(k, ctx) {

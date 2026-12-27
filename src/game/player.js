@@ -4,7 +4,9 @@ import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFit
 import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
-import { playTone, playWhoosh } from '../core/audio.js';
+import { playLayers, playTone, playWhoosh } from '../core/audio.js';
+import { PLAYER_HANDLING_VOLUME } from '../data/weaponSounds.js';
+import { HandlingSounds } from './weaponSounds.js';
 import { muzzleOf } from './models.js';
 import { PLAYER_HAIR } from './chibiHair.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
@@ -33,6 +35,7 @@ const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 export class Player {
   constructor(raid, loadout, skillId) {
     this.raid = raid;
+    this.handling = new HandlingSounds();
     this.faction = 'mercenary';
     this.squadId = 'player';
     this.pos = new THREE.Vector3();
@@ -328,7 +331,7 @@ export class Player {
 
   /** 換彈完成（逐發裝填是裝好一發），子彈從背包扣 */
   finishReload(w) {
-    if (w.finishReload((n) => this.bag.consume(w.ammoId, n), () => this.ammoFor(w))) playTone(320, 0.05, 0.05);
+    w.finishReload((n) => this.bag.consume(w.ammoId, n), () => this.ammoFor(w));
   }
 
   updateWeapon(dt, input, w) {
@@ -675,7 +678,6 @@ export class Player {
     }
     if (w.startReload(armorReload(this.armor))) {
       this.raid.onPlayerReload();
-      playTone(320, 0.06, 0.06);
     }
   }
 
@@ -754,6 +756,7 @@ export class Player {
         : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
       : w?.meleePose();
     const attackMotion = meleeMotion(melee);
+    this.handling.update(w, this.mesh.userData.hold, (layers) => playLayers(layers, PLAYER_HANDLING_VOLUME));
     const parry = this.parry;
     this.recoilAnim *= Math.exp(-14 * dt);
     if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }

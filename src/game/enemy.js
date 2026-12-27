@@ -11,7 +11,9 @@ import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.j
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
+import { playLayers } from '../core/audio.js';
 import { Weapon } from './weapon.js';
+import { HandlingSounds } from './weaponSounds.js';
 import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
 import { skipHiddenMatrices } from './matrices.js';
@@ -154,6 +156,7 @@ function rollArmor(typeId, faction, masterChance = 0) {
 export class Enemy {
   constructor(raid, typeId, pos, faction = 'raider', profile = enemyProfile(typeId)) {
     this.raid = raid;
+    this.handling = new HandlingSounds();
     this.typeId = typeId;
     this.t = profile;
     this.faction = faction;
@@ -922,9 +925,7 @@ export class Enemy {
     const roll = rolling ? sk.progress * Math.PI * 2 : 0;
     if (sk?.active && !this.soundedSkill) this.raid.enemySound(this, 'rush');
     this.soundedSkill = !!sk?.active;
-    const weaponNoise = this.weapon?.reloading ? 'reload' : this.weapon?.cycling ? 'cycle' : null;
-    if (weaponNoise && weaponNoise !== this.soundedWeapon) this.raid.enemySound(this, 'reload');
-    this.soundedWeapon = weaponNoise;
+    this.handling.update(this.weapon, u.hold, (layers) => this.raid.enemySound(this, 'handling', this.pos, (vol, pan) => playLayers(layers, vol, pan)));
     this.stepDistance = (this.stepDistance ?? 0) + Math.hypot(stepX ?? 0, stepZ ?? 0);
     if (this.stepDistance >= 0.8) {
       this.stepDistance %= 0.8;

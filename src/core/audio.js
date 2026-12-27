@@ -149,3 +149,40 @@ export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
   o.start(t);
   o.stop(t + dur + 0.02);
 }
+
+/** 疊好幾層的短音（換彈、拉栓），內容見 data/weaponSounds.js。每次音高略有不同，pan 是 -1 左～1 右 */
+export function playLayers(layers, vol = 0.3, pan = 0) {
+  if (!ctx || vol < 0.02) return;
+  const now = ctx.currentTime, pitch = 0.95 + Math.random() * 0.1;
+  const out = ctx.createGain();
+  out.gain.value = vol * (pan ? Math.SQRT2 : 1);
+  if (pan) {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    out.connect(panner).connect(master);
+  } else out.connect(master);
+  for (const l of layers) {
+    const t = now + l.at, end = t + l.dur, g = ctx.createGain();
+    g.gain.setValueAtTime(l.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, end);
+    g.connect(out);
+    if (l.tone) {
+      const o = ctx.createOscillator();
+      o.type = l.wave;
+      o.frequency.value = l.tone * pitch;
+      o.connect(g);
+      o.start(t);
+      o.stop(end + 0.01);
+      continue;
+    }
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    src.buffer = noise;
+    f.type = l.type;
+    f.Q.value = l.q;
+    f.frequency.setValueAtTime(l.from * pitch, t);
+    f.frequency.exponentialRampToValueAtTime(l.to * pitch, end);
+    src.connect(f).connect(g);
+    src.start(t, Math.random() * 0.15);
+    src.stop(end + 0.01);
+  }
+}

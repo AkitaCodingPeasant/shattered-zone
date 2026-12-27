@@ -14,7 +14,7 @@
 | 人物姿勢、走路腳步、活動武器零件 | `src/game/chibi.js` 的 `poseChibi()`、`poseChibiFeet()`、`updateChibiProps()` |
 | 沒穿胸甲時的衣服、靴子、披風 | `src/game/clothes.js` 的 `CLOTHES`，每個陣營一套，穿上胸甲就換掉。沒指定 `accent` 時腰布用 `TRIM` 的顏色。Boss 建模時傳 `plain: true`，維持素面身體 |
 | 走路與跑步動作（依武器） | `src/game/runMotion.js`。`RUN_STYLES` 是各種跑姿，`WALK_STYLES` 是平常走路時武器的變化（維持朝前，隨時能出手），`CALM_STYLES` 是巡邏與演出時的放鬆拿法（扛肩、當手杖、垂在身側）。`BY_HOLD` 依握持方式、`BY_WEAPON` 依武器指定用哪一種，欄位寫在檔案開頭 |
-| 裝填、拉栓、上弦 | `src/game/reloadMotion.js`。`RELOADS`、`CYCLES` 一種方式一個函式，欄位寫在檔案開頭；手上的彈藥是 `HELD`、彈出的空殼是 `SPENT`。武器用哪一種由 `chibi.js` 的 `WEAPON_HOLD` 決定（填 `muzzle` 是前裝槍，其他填 `reload`）。會動的零件（折開的槍管、槍栓、轉輪、弩匣、弩弦、弩矢）在 `weaponArt.js` 用 `joint()` 包起來，合併模型時會各自獨立。遊戲鏡頭從高處往下看，動作要看得到武器離開朝前的位置，只動手看不出來 |
+| 裝填、拉栓、上弦 | `src/game/reloadMotion.js`。`RELOADS`、`CYCLES` 一種方式一個函式，欄位寫在檔案開頭；手上的彈藥是 `HELD`、彈出的空殼是 `SPENT`。武器用哪一種由 `chibi.js` 的 `WEAPON_HOLD` 決定（填 `muzzle` 是前裝槍，其他填 `reload`）。會動的零件（折開的槍管、槍栓、轉輪、弩匣、弩弦、弩矢）在 `weaponArt.js` 用 `joint()` 包起來，合併模型時會各自獨立。遊戲鏡頭從高處往下看，動作要看得到武器離開朝前的位置，只動手看不出來。聲音的內容與時間點在 `src/data/weaponSounds.js`，改動作時間時要一起改 |
 | 倒下動作與倒地姿勢 | `src/game/fallMotion.js`。`CLIPS` 是七種動作的影格，`pickFall()` 依受擊方式選動作。戰局由 `src/game/falls.js`（`raid.falls`）播放：避開牆與高低差，播完才重新合併網格。屍體換過裝備後要呼叫 `raid.falls.refresh(mesh)`，姿勢才不會跑掉 |
 | 從趴倒爬起來（目前只有演出用） | `src/game/riseMotion.js`，影格格式與播放沿用 `fallMotion.js` |
 | 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`（傷害與時間在 `meleeStats.js`）、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |
