@@ -11,7 +11,7 @@ import { mailGrid, unreadMail } from '../core/mail.js';
 import { STASH_W, DEMO } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
-import { Grid, Carry, packGrid, boxGrid, innerGrid } from '../core/grid.js';
+import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
 import { shipGrid } from '../core/shipment.js';
@@ -28,6 +28,7 @@ const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'stash', 'deploy', 'r
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
+const KEY_CASE = 'box_keycase';
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還沒開放就選清單中最後一張開放的）
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
@@ -167,11 +168,15 @@ export class StashScreen {
       for (const id of [...RUNE_ITEM_IDS, ...ENGRAVE_ITEM_IDS, ...MOD_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
       for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
       for (const r of RECIPES) for (const [id, n] of r.needs) if (stash.count(id) < n) put(makeItem(id, n - stash.count(id)));
-      // 鑰匙：沒有就發一把；有但用過了，把剩最多次的那把補滿
+      // 鑰匙：沒有就發一把，有但用過了，把剩最多次的那把補滿。都收進鑰匙手提箱（沒有就發一個），散放在倉庫的也一起收
       let keys = 0;
+      let keyCase = all.find((it) => it.id === KEY_CASE);
+      if (!keyCase && !put(keyCase = makeItem(KEY_CASE))) keyCase = null;
+      const caseGrid = boxGrid(keyCase);
+      for (const it of stash.items.filter((o) => ITEMS[o.id].key)) if (caseGrid?.findSpot(it)) { stash.remove(it); caseGrid.add(it); }
       for (const id of KEY_ITEM_IDS) {
         const max = ITEMS[id].key.uses, mine = all.filter((it) => it?.id === id);
-        if (!mine.length) { if (put(makeItem(id))) keys++; continue; }
+        if (!mine.length) { const it = makeItem(id); if (caseGrid?.add(it) === 0 || put(it)) keys++; continue; }
         const best = max && mine.reduce((a, b) => (b.uses > a.uses ? b : a));
         if (best && best.uses < max) { best.uses = max; keys++; }
       }
@@ -346,10 +351,10 @@ export class StashScreen {
     return [...c.stash.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, lo.backpack, lo.vault].filter(Boolean).flatMap(deep);
   }
 
-  /** 可以打開格子的背包、容器：放在倉庫，或收在鐵匣裡 */
+  /** 可以打開格子的背包、容器：放在倉庫，或收在鐵匣、其他容器裡 */
   canOpen(c, it) {
     if (this.shipTo && c.stash.has(it)) return false; // 託運的背包必須是空的
-    return c.stash.has(it) || [c.save.loadout.vault, ...c.stash.items].some((b) => isVault(b) && b.contents?.includes(it));
+    return c.stash.has(it) || [c.save.loadout.vault, ...c.stash.items].some((b) => boxOf(b) && holds(b, it));
   }
 
   list(c, src) {

@@ -15,7 +15,7 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
-import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
+import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
@@ -2450,7 +2450,7 @@ export class Raid {
       } : null;
       case 'open': return win && packOf(win.item) && (loot?.grid.has(win.item) || loot?.overflow?.has(win.item))
         ? gridList(packGrid(win.item))
-        : win && boxOf(win.item) && p.vault?.contents?.includes(win.item) ? gridList(boxGrid(win.item)) : null;
+        : win && boxOf(win.item) && holds(p.vault, win.item) ? gridList(boxGrid(win.item)) : null;
       case 'weapon': return {
         get: (i) => p.weapons[i] || null,
         set: (i, it) => {
@@ -2558,11 +2558,16 @@ export class Raid {
     return { from, to, ti, o };
   }
 
+  /** 放置目標是不是鐵匣，或鐵匣裡打開著的容器 */
+  staysInVault(dst) {
+    return dst === 'vault' || (dst.startsWith('open.') && holds(this.player.vault, this.ui.fw.get(dst.slice(5))?.item));
+  }
+
   canDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return false;
     if (this.ammoDropSlot(src, idx, dst, didx) >= 0) return 'slot';
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
-    if (dst !== 'vault' && boxOf(from?.get(idx))) return false; // 鐵匣裡的容器：戰局中不能拿出來
+    if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) return false; // 鐵匣裡的容器：戰局中不能拿出來
     return canMoveItem(from, idx, to, ti, o);
   }
 
@@ -2576,7 +2581,7 @@ export class Raid {
       return;
     }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
-    if (dst !== 'vault' && boxOf(from?.get(idx))) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
+    if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
     else if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
@@ -2672,6 +2677,8 @@ export class Raid {
       return;
     } else if (kind === 'primary') {
       this.openDetail(it);
+    } else if (boxOf(it) && this.staysInVault(src)) {
+      this.fromVault(list, idx); // 說明容器拿不出來
     } else if (isLootSource(src)) {
       this.giveToPlayer(list, idx);
     } else if (src === 'pocket' || src === 'pack') {
@@ -2736,11 +2743,13 @@ export class Raid {
     const carried = loc.src === 'pocket' || loc.src === 'pack';
     const away = this.lootTarget ? '放到容器' : '卸到背包';
     const toVault = !boxOf(it) && boxGrid(this.player.vault)?.accepts(it) ? [{ act: 'vault', label: '放進鐵匣' }] : [];
-    if (isLootSource(loc.src)) {
+    if (boxOf(it)) {
+      // 鐵匣裡的容器拿不出來，只能打開
+    } else if (isLootSource(loc.src)) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
       btns.push({ act: 'take', label: '拿取' }, ...toVault);
     } else if (loc.src === 'vault') {
-      if (!boxOf(it)) btns.push({ act: 'unvault', label: '拿到背包' });
+      btns.push({ act: 'unvault', label: '拿到背包' });
     } else if (worn) {
       if (loc.src === 'packslot') btns.push(this.lootTarget ? { act: 'unequip', label: '卸下放到容器' } : { act: 'drop', label: '卸下丟在地上' });
       else btns.push({ act: 'unequip', label: away });

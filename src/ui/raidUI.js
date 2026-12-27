@@ -11,7 +11,7 @@ import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { RaidMap } from './raidMap.js';
-import { packGrid, boxGrid } from '../core/grid.js';
+import { packGrid, boxGrid, holds } from '../core/grid.js';
 import { keyNames } from '../game/keyUse.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
@@ -478,12 +478,13 @@ export class RaidUI {
       if (!loc) { this.fw.close(win); continue; }
       const base = loc.src.split('.')[0];
       const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
-        : base === 'open' ? `${p.vault?.contents?.includes(this.fw.get(loc.src.slice(5)).item) ? '貼身鐵匣' : loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'open' ? `${holds(p.vault, this.fw.get(loc.src.slice(5)).item) ? '貼身鐵匣' : loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
         : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
         : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
         : base === 'bodyOverflow' ? `${loot.label}・散落物品`
         : base === 'bodyPack' || base === 'bodyPackSlot' ? `${loot.label}・背包` : WHERE[base];
       const buttons = r.detailButtons(it, loc);
+      const box = !!boxOf(it) && holds(p.vault, it); // 鐵匣裡的容器：可以打開格子
       if (ITEMS[it.id].weapon) {
         const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
         const detachable = !r.modList(it).readonly;
@@ -499,16 +500,16 @@ export class RaidUI {
         }
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }));
-      } else if (boxOf(it) && base === 'vault' && !win.info) {
+      } else if (box && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
           : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: !!boxOf(it) && base === 'vault' }));
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: box }));
       }
-      win.el.classList.toggle('box-win', !!boxOf(it) && base === 'vault' && !win.info);
+      win.el.classList.toggle('box-win', box && !win.info);
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       win.previewKey = '';
     }

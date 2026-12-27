@@ -10,7 +10,7 @@ import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
-export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '雜物', key: '鑰匙', token: '銀片憑證', doc: '文件' };
+export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '雜物', key: '鑰匙', keyring: '鑰匙串', token: '銀片憑證', doc: '文件' };
 export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrave: 5, mod: 6, ammo: 7, med: 8, loot: 9, quest: 10, key: 11, token: 12 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
@@ -220,14 +220,15 @@ export const ITEMS = {
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
-  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊
+  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱例外，補齊的鑰匙裝在裡面）
   box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
-  // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc）；key 鑰匙、token 銀片憑證見 keys.js
+  // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc；鑰匙串是容器，也算 keyring）；key 鑰匙、token 銀片憑證見 keys.js
   box_potion: { name: '藥水盒', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
   box_silver: { name: '銀片包', cat: 'box', value: 4000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
   box_folder: { name: '檔案夾', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
-  box_keys:   { name: '鑰匙串', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
+  box_keys:   { name: '鑰匙串', cat: 'box', holdAs: 'keyring', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
   box_case:   { name: '手提箱', cat: 'box', value: 12000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
+  box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
   // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
   // 等級順序：錫匣（開局就有）→ 黃銅匣 → 熟鐵匣 → 精鋼匣 → 祕銀匣
   vault_tin:    { name: '錫匣',   cat: 'box', value: 500,   stack: 1, rarity: 1, box: { size: [1, 1], vault: true }, desc: '巴掌大的錫匣，只裝得下一件小東西，死了也帶得回來。' },
@@ -255,7 +256,7 @@ const SIZES = {
   helm_leather: [1, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽可以摺，面具窄長；其他頭盔都是 2×2
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
-  box_junk: [4, 4], box_case: [2, 1], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
+  box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------

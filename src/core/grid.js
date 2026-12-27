@@ -200,6 +200,9 @@ export function boxGrid(item) {
   return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault });
 }
 
+/** it 有沒有在 root 的內容物裡，包含一層層容器裡面的（例如鐵匣裡的手提箱裡的鑰匙串） */
+export const holds = (root, it) => !!root?.contents?.some((o) => o === it || (boxOf(o) && holds(o, it)));
+
 /** 背包或容器的內部格子 */
 export const innerGrid = (item) => packGrid(item) || boxGrid(item);
 

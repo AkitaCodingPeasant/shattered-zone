@@ -320,6 +320,20 @@ const BUILDERS = {
     for (const x of [-0.8, 0.8]) for (const y of [-0.41, 0.25]) add(g, rbox(0.16, 0.16, 0.44, 0.03), M.brass, [x, y, 0]);
     add(g, rbox(0.54, 0.08, 0.11, 0.04), M.darkLeather, [0, 0.42, 0]);
   },
+  // 鑰匙手提箱：方正的硬殼箱，鐵框包邊，正面一塊鑰匙形的黃銅牌
+  box_keycase: (g, M) => {
+    add(g, rbox(1.36, 1.02, 0.42, 0.07), M.darkLeather, [0, -0.08, 0]);
+    add(g, rbox(1.38, 0.035, 0.44, 0.01), M.hole, [0, 0.2, 0]);
+    for (const x of [-0.6, 0.6]) for (const y of [-0.52, 0.36]) add(g, rbox(0.2, 0.2, 0.46, 0.04), M.steel, [x, y, 0]);
+    for (const x of [-0.4, 0.4]) {
+      add(g, rbox(0.16, 0.2, 0.05, 0.02), M.brass, [x, 0.2, 0.22]);
+      add(g, cyl(0.035, 0.12), M.steel, [x * 0.6, 0.46, 0]);
+    }
+    add(g, rbox(0.58, 0.09, 0.13, 0.04), M.leather, [0, 0.54, 0]);
+    add(g, ring(0.12, 0.04), M.brass, [-0.2, -0.18, 0.23]);
+    add(g, rbox(0.42, 0.065, 0.05, 0.015), M.brass, [0.12, -0.18, 0.23]);
+    for (const [x, h] of [[0.2, 0.15], [0.3, 0.19]]) add(g, rbox(0.055, h, 0.05, 0.01), M.brass, [x, -0.18 - h / 2, 0.23]);
+  },
   // 貼身鐵匣：同一個匣型，材質依等級不同；錫匣較窄、沒有包帶，黃銅匣較長
   vault_tin: (g, M) => vaultBox(g, M, { body: M.tin, trim: M.dark, lock: M.iron, w: 0.8, straps: [] }),
   vault_brass: (g, M) => vaultBox(g, M, { body: M.brass, trim: M.darkLeather, lock: M.dark, w: 1.7, straps: [-0.55, 0.55] }),
