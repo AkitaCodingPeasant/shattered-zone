@@ -71,16 +71,15 @@ import { makeWeaponMesh } from './models.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
+import { CONTAINERS } from '../data/containers.js';
+import { makeContainerMesh, containerYaw, markSearched } from './containerArt.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage } from '../data/armor.js';
 
-// reveal：搜索時揭示每件物品所需的秒數；grid：容器格子的寬、高（放不下時往下長）
+// 箱子以外的容器（欄位同 data/containers.js）；bossGrid Boss 屍體的格子
 const CONTAINER_INFO = {
-  crate:   { label: '物資箱', reveal: 0.6, grid: [5, 4], color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
-  medical: { label: '醫療箱', reveal: 0.5, grid: [4, 3], color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
-  weapon:  { label: '武器箱', reveal: 0.8, grid: [6, 4], color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
-  safe:    { label: '保險箱', reveal: 1.4, grid: [4, 4], color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
-  body:    { label: '屍體', reveal: 0.7, grid: [POCKETS, 1], bossGrid: [4, 3] },
-  pile:    { label: '地面物品', reveal: 0, grid: [8, 6] },
+  ...CONTAINERS,
+  body: { label: '屍體', reveal: 0.7, grid: [POCKETS, 1], bossGrid: [4, 3] },
+  pile: { label: '地面物品', reveal: 0, grid: [8, 6] },
 };
 const hiddenItem = (it) => !!it.hidden;
 const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
@@ -284,7 +283,8 @@ export class Raid {
     }
     for (const c of map.crates) {
       const x = c.cx * CELL, z = c.cz * CELL;
-      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind)]).lock = c.lock ?? null;
+      this.addContainer(c.kind, new THREE.Vector3(x, this.world.heightAt(x, z), z), [...(finds.get(c) ?? []), ...rollLoot(c.kind)], undefined, undefined,
+        { yaw: containerYaw(c, (cx, cy) => this.world.isSolid(cx, cy), Math.random()) }).lock = c.lock ?? null;
     }
     for (const c of this.containers) {
       if (c.lock) this.addPadlock(c);
@@ -657,7 +657,7 @@ export class Raid {
     c.lift = spot.lift;
   }
 
-  addContainer(kind, pos, items, label, mesh, { bossBody = false } = {}) {
+  addContainer(kind, pos, items, label, mesh, { bossBody = false, yaw = 0 } = {}) {
     const info = CONTAINER_INFO[kind];
     const [w, h] = bossBody ? info.bossGrid : info.grid;
     const fixed = kind === 'body';
@@ -679,29 +679,9 @@ export class Raid {
         mesh = new THREE.Group(); // 模型由 GroundItems 依內容放進來
         mesh.position.copy(pos);
       } else {
-        const [w, h, d] = info.size;
-        mesh = new THREE.Group();
-        const mat = new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.8 });
-        const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        box.position.y = h / 2;
-        const lid = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 1.02, 0.08, d * 1.02),
-          new THREE.MeshStandardMaterial({ color: info.lid, roughness: 0.7 }),
-        );
-        lid.position.y = h;
-        box.castShadow = lid.castShadow = true;
-        mesh.add(box, lid);
-        const trim = new THREE.MeshStandardMaterial({ color: kind === 'medical' ? 0x53635e : 0x353640, roughness: 0.68 });
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, d * 1.04), trim);
-        strap.position.set(-w * 0.31, h, 0);
-        const otherStrap = strap.clone();
-        otherStrap.position.x *= -1;
-        const latch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.19, h * 0.26, 0.09), trim);
-        latch.position.set(0, h * 0.82, d * 0.5);
-        mesh.add(strap, otherStrap, latch);
-        mesh.userData.lid = lid;
-        mesh.position.set(pos.x, pos.y, pos.z);
-        mesh.rotation.y = rand(-0.3, 0.3);
+        mesh = makeContainerMesh(kind);
+        mesh.position.copy(pos);
+        mesh.rotation.y = yaw;
       }
       this.scene.add(mesh);
     }
@@ -2303,11 +2283,7 @@ export class Raid {
     }
     if (!this.nextSearchItem(c)) {
       c.searched = true;
-      const lid = c.mesh.userData.lid;
-      if (lid) {
-        lid.material.color.setHex(0x555555);
-        lid.material.emissive.setHex(0x000000);
-      }
+      markSearched(c.mesh);
       if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
     if (open) this.ui.renderInv();

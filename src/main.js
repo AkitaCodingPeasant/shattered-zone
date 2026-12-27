@@ -4,6 +4,8 @@ import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
 import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen } from './core/save.js';
 import { restock, openMap, mapOpen } from './core/progress.js';
+import { craftAt, tickCrafts } from './core/crafting.js';
+import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
@@ -114,10 +116,19 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
   if (!await deploy(null, { hideout: true, button })) goStash();
 }
 
-/** 藏身處裡按 E 或 Tab：開倉庫、選地圖。藏身處留著，回來時還在原地 */
+/** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作。藏身處留著，回來時還在原地 */
 function useHideout(use) {
   goStash();
   if (use === 'deploy') stash.openDeploy(() => goHideout());
+  if (use === 'craft') stash.openCraft();
+}
+
+/** 設施的製作進度（藏身處的互動提示） */
+function craftNote(station) {
+  const c = craftAt(save, station);
+  if (!c) return '';
+  const name = ITEMS[RECIPE[c.id].out[0]].name;
+  return c.left ? `製作${name}中，還要打完 ${c.left} 局` : `${name}做好了，可以領取`;
 }
 
 /** 離開藏身處，釋放場景 */
@@ -193,7 +204,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
       testContent: !!TEST || !!event,
       seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
-      hideout: kit && { ammo: kit.ammo, onUse: useHideout },
+      hideout: kit && { ammo: kit.ammo, onUse: useHideout, craftNote },
     });
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     await nextRaid.prewarm();
@@ -270,6 +281,7 @@ function onRaidEnd(res) {
     applyQuestResult(save, res.quests);
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     restock(save);
+    res.crafted = tickCrafts(save);
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);

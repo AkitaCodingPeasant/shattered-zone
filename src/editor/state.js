@@ -4,10 +4,11 @@
  * 復原時整批還原。
  */
 import { FOOTPRINTS, moveDoor } from '../data/footprints.js';
+import { CONTAINERS } from '../data/containers.js';
 import { moveSite } from '../data/bossSites.js';
 
 export const OBJECT_KEYS = ['DISTRICTS', 'PLAYER_SPAWNS', 'EXTRACTS', 'CRATES', 'ENEMY_SPAWNS', 'BOSS_SPAWNS', 'PROPS', 'DOORS', 'ITEM_SPOTS'];
-export const CRATE_KINDS = ['crate', 'medical', 'weapon', 'safe'];
+export const CRATE_KINDS = Object.keys(CONTAINERS);
 export const PROP_KINDS = Object.keys(FOOTPRINTS).filter((k) => !CRATE_KINDS.includes(k));
 
 export const S = {

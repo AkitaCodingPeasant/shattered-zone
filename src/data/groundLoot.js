@@ -15,7 +15,7 @@ import { ITEMS, MODS_BY_RARITY, makeItem } from './items.js';
 
 export const GROUND_LOOT = {
   treasure: { name: '珍寶', entries: [
-    ['gold', 18], ['ruby', 26], ['letter', 14],
+    ['gold', 18], ['ruby', 26], ['letter', 14], ['painting', 6], ['candlestick', 8], ['mithril_bar', 6],
     ['rune_quake', 4], ['rune_wall', 4], ['rune_brand', 4], ['rune_blink', 4],
     ['armor_plate', 3], ['armor_cuirass', 2], ['armor_silvermail', 2], ['helm_great', 3], ['helm_silver', 2], ['deerrifle', 4], ['lightrifle', 4], ['heavyxbow', 4], ['wallgun', 3], ['mod:4', 4],
     // 神工：五把武器、三件盔甲，合計約 1.5%

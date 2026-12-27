@@ -11,6 +11,7 @@ import {
   parseObjects, serializeObjects, parseSurfaces,
 } from './state.js';
 import { serializeSurfaces } from '../data/surfaces.js';
+import { CONTAINERS } from '../data/containers.js';
 import {
   HEIGHT_OPS, brushCells, thickLine, rectCells, floodCells, applyBrush, normRect, copyRegion, transformClip,
   floatOrigin, pasteClip, resizeMap, raiseCells,
@@ -292,12 +293,11 @@ function renderErrors() {
   }
   if (A.errors.length > 300) box.appendChild(Object.assign(document.createElement('div'), { textContent: `…還有 ${A.errors.length - 300} 個` }));
 }
-const CRATE_SHORT = { crate: '木', medical: '醫', weapon: '武', safe: '保' };
 function renderStats() {
   const A = S.analysis, box = $('stats');
   if (!A.stats.length) { box.innerHTML = '<div class="help">還沒有分區（物件模式放「分區名稱」）</div>'; return; }
   const rows = A.stats.map((s, k) => {
-    const crates = Object.entries(s.crates).map(([kind, n]) => `${CRATE_SHORT[kind] || kind}${n}`).join(' ');
+    const crates = Object.entries(s.crates).map(([kind, n]) => `${CONTAINERS[kind]?.short ?? kind}${n}`).join(' ');
     const dens = s.area ? ((s.crateN / s.area) * 1000).toFixed(1) : '0';
     return `<tr class="click" data-k="${k}" title="${crates || '沒有箱子'}"><td>${s.name}</td><td>${s.area}</td><td>${s.crateN}</td><td>${dens}</td><td>${s.enemies}${s.guards ? `+${s.guards}` : ''}</td><td>${s.extracts}</td><td>${s.spawns}</td></tr>`;
   });

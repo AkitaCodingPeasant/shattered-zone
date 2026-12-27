@@ -4,7 +4,9 @@ import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { traderMet, mapOpen, mapUnlockText, trustOf, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
-import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, MODE_HINT } from '../game/quests.js';
+import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
+import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
+import { craftAt, craftDone, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
 import { STASH_W, DEMO } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
@@ -14,7 +16,7 @@ import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, 
 import { writeSave, defaultSave, finishOpening, stashGrid, pocketGrid, currentSlot } from '../core/save.js';
 import { shipGrid } from '../core/shipment.js';
 import { fmt } from '../core/util.js';
-import { itemCell } from './itemCell.js';
+import { itemCell, iconHTML, rarityColor } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { modPanelHTML, statsHTML } from './modPanel.js';
@@ -43,6 +45,7 @@ export function showScreen(name) {
  * 倉庫畫面：整理裝備、改裝、出發；上方分頁切到商人（data/traders.js）買賣。
  * 商人分頁：左邊是子分頁「交易」（貨架）或「任務」（委託列表與內容，game/quests.js），
  *   右邊只顯示自己的倉庫或身上裝備（side 切換）。信箱分頁同樣左邊信件、右邊倉庫／身上。
+ * 製作分頁：左邊是藏身處各設施的配方（data/recipes.js），材料從倉庫扣，右邊同樣是倉庫／身上。
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽
  *       vault 裝備中的貼身鐵匣的內容 / vaultslot 鐵匣槽
  *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / shop 商人貨架（拖進去 = 賣給這個商人）
@@ -60,7 +63,7 @@ export class StashScreen {
     this.onDeploy = onDeploy;
     this.onHideout = onHideout;
     this.fw = new FloatWins($('stash-wins'), { onUserClose: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
-    this.tab = 'stash';   // 'stash' 倉庫、'mail' 信箱，或商人 id
+    this.tab = 'stash';   // 'stash' 倉庫、'mail' 信箱、'craft' 製作，或商人 id
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     this.sub = 'shop';    // 商人分頁左邊：'shop' 交易 / 'quest' 任務
     this.qsel = {};       // 各商人選中的任務 id
@@ -84,6 +87,8 @@ export class StashScreen {
       if (qr) { this.qsel[this.tab] = qr.dataset.quest; this.render(); return; }
       const qa = e.target.closest('[data-qact]');
       if (qa) { this.mutate((c) => this.questAction(c, qa.dataset.qact)); return; }
+      const cr = e.target.closest('[data-craft]');
+      if (cr) { this.mutate((c) => this.craftAction(c, RECIPE[cr.dataset.craft])); return; }
       const mr = e.target.closest('[data-mail]');
       if (mr) { this.mailSel = +mr.dataset.mail; this.render(); return; }
       const ma = e.target.closest('[data-mact]');
@@ -147,7 +152,7 @@ export class StashScreen {
       const card = e.target.closest('[data-map]');
       if (card) this.pickMap(card.dataset.map);
     });
-    // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙與彈藥，再給 RESTOCK_MONEY 元
+    // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、製作材料與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c;
       const all = this.allItems(c);
@@ -157,6 +162,7 @@ export class StashScreen {
       for (const id of WEAPON_IDS) if (!owned.has(id) && put(makeItem(id))) added++;
       for (const id of [...RUNE_ITEM_IDS, ...ENGRAVE_ITEM_IDS, ...MOD_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
       for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
+      for (const r of RECIPES) for (const [id, n] of r.needs) if (stash.count(id) < n) put(makeItem(id, n - stash.count(id)));
       // 鑰匙：沒有就發一把；有但用過了，把剩最多次的那把補滿
       let keys = 0;
       for (const id of KEY_ITEM_IDS) {
@@ -194,12 +200,11 @@ export class StashScreen {
     });
     $('btn-pockets-to-stash').addEventListener('click', () => storeAll('pocket'));
     $('btn-pack-to-stash').addEventListener('click', () => storeAll('pack'));
-    $('btn-sell-loot').addEventListener('click', () => this.mutate(({ stash, save }) => {
+    $('btn-sell-loot').addEventListener('click', () => this.mutate((c) => {
       if (!this.trader) return;
+      const { stash, save } = c;
       let total = 0;
-      for (const it of [...stash.items]) {
-        if (ITEMS[it.id].cat === 'loot') { total += sellValue(this.tab, it); stash.remove(it); }
-      }
+      for (const it of this.looseLoot(c)) { total += sellValue(this.tab, it); stash.remove(it); }
       save.money += total;
       this.flash(total ? `賣出雜物，獲得 $${fmt(total)}` : '沒有可賣的雜物');
     }));
@@ -232,6 +237,32 @@ export class StashScreen {
 
   /** 倉庫（託運時是託運格）放不下的提示 */
   get fullText() { return this.shipTo ? '託運格放不下；背包要清空才能託運，鐵匣不能託運' : '倉庫已滿'; }
+
+  /** 要保留的雜物種類：手動標記的，加上還沒交付的任務要用的 */
+  keptIds(save) { return new Set([...save.keep, ...neededItems(save).keys()]); }
+
+  /** 「出售全部雜物」會賣掉的：倉庫裡沒有保留的雜物，不含容器內 */
+  looseLoot(c) {
+    const kept = this.keptIds(c.save);
+    return c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot' && !kept.has(it.id));
+  }
+
+  /** 從藏身處的設施打開：直接到製作分頁 */
+  openCraft() {
+    this.tab = 'craft';
+    this.side = 'stash';
+    this.render();
+  }
+
+  /** 製作按鈕：閒置就開始做，做好了就領取 */
+  craftAction(c, recipe) {
+    const name = ITEMS[recipe.out[0]].name;
+    if (craftDone(c.save, recipe.station)) {
+      collectCraft(c.save, recipe.station, c.stash);
+      this.flash(`領取 ${name}，放進倉庫`);
+    } else if (startCraft(c.save, recipe, c.stash)) this.flash(`開始製作${name}，打完 ${recipe.raids} 局後完成`);
+    else this.flash(craftAt(c.save, recipe.station) ? `還要打完 ${craftAt(c.save, recipe.station).left} 局` : '材料不足');
+  }
 
   /** Esc：由主迴圈呼叫，滑鼠鎖定時瀏覽器不會送出這個按鍵 */
   escape() {
@@ -576,7 +607,10 @@ export class StashScreen {
     else if (act === 'unequip' || act === 'store') { if (!transfer(l, loc.idx, c.stash)) this.flash(this.fullText); }
     else if (act === 'carry') { if (!transfer(l, loc.idx, c.carry)) this.flash('口袋和背包都放不下'); }
     else if (act === 'vault') { if (!this.toVault(c, l, loc.idx)) this.flash('貼身鐵匣放不下'); }
-    else if (act === 'install') { if (!this.quickInstall(c, loc.src, loc.idx)) this.flash('出戰武器裝不上'); }
+    else if (act === 'keep') {
+      const { keep } = c.save, i = keep.indexOf(it.id);
+      if (i >= 0) keep.splice(i, 1); else keep.push(it.id);
+    } else if (act === 'install') { if (!this.quickInstall(c, loc.src, loc.idx)) this.flash('出戰武器裝不上'); }
     else if (act === 'sell') { this.sell(c, loc.src, loc.idx); this.fw.close(win); }
     else if (act === 'repair') {
       const cost = repairCost(it);
@@ -604,6 +638,7 @@ export class StashScreen {
     if (!worn && loc.src !== 'vault' && boxGrid(c.save.loadout.vault)?.accepts(it)) btns.push({ act: 'vault', label: '放進鐵匣' });
     if (['pocket', 'pack', 'vault'].includes(loc.src)) btns.push({ act: 'store', label: this.shipTo ? '放進託運格' : '存入倉庫' });
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
+    if (d.cat === 'loot' && !neededItems(c.save).has(it.id)) btns.push({ act: 'keep', label: c.save.keep.includes(it.id) ? '取消保留' : '標記保留' });
     const cost = d.armor && !this.shipTo ? repairCost(it) : 0; // 還在路上，不能修理
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
     if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(this.tab, it))}` });
@@ -697,22 +732,23 @@ export class StashScreen {
     if (this.trader && !traderMet(c.save, this.tab)) this.tab = 'stash'; // 重置存檔後，原本的商人可能還不認識
     const root = $('stash');
     const t = this.trader;
-    const mailing = this.tab === 'mail';
+    const mailing = this.tab === 'mail', crafting = this.tab === 'craft';
     // 打開的信件標成已讀（先做，分頁上的未讀數才會對）
     const m = mailing ? this.curMail(c.save) : null;
     if (m && !m.read) { m.read = true; writeSave(c.save); }
-    root.classList.toggle('trading', !!t || mailing);
+    root.classList.toggle('trading', !!t || mailing || crafting);
     root.classList.toggle('shipping', !!this.shipTo);
     $('stash-title').textContent = this.shipTo ? '託運回倉庫' : '倉庫';
     $('btn-hideout').hidden = !!this.shipTo;
     $('btn-menu').textContent = this.shipTo ? '不前往，回倉庫' : '主選單';
     if (!this.leaving) $('btn-ready').textContent = this.shipTo ? `出發前往${mapInfo(this.shipTo).name}` : '準備';
     root.classList.toggle('mailing', mailing);
+    root.classList.toggle('crafting', crafting);
     root.classList.toggle('questing', !!t && this.sub === 'quest');
     root.classList.toggle('side-gear', this.side === 'gear');
     const badge = (n) => (n ? `<span class="badge-n">${n}</span>` : '');
     const ready = (tid) => traderQuests(c.save, tid).filter((x) => canComplete(c.save, x.q, c.stash)).length;
-    $('stash-tabs').innerHTML = [{ id: 'stash', name: '倉庫' }, { id: 'mail', name: '信箱', n: unreadMail(c.save) },
+    $('stash-tabs').innerHTML = [{ id: 'stash', name: '倉庫' }, { id: 'mail', name: '信箱', n: unreadMail(c.save) }, { id: 'craft', name: '製作', n: finishedCrafts(c.save).length },
       ...TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, n: ready(x.id) } : { name: '？？？' }))]
       .map((x) => !x.id ? `<button disabled title="還不認識的商人">${x.name}</button>` : `<button data-tab="${x.id}" title="${x.title || ''}" class="${this.tab === x.id ? 'on' : ''}">${x.name}${badge(x.n)}</button>`).join('');
     for (const el of root.querySelectorAll('.side-tabs')) {
@@ -721,9 +757,11 @@ export class StashScreen {
     }
     $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · 右鍵：快速移動 · 左鍵：詳情'
       : mailing ? '信件附件只能拿出：拖到倉庫或身上 · 右鍵：領取到倉庫 · 左鍵：詳情'
+      : crafting ? '材料從倉庫扣，也算容器裡的 · 左鍵：詳情 · 右鍵：快速移動'
       : t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉'
       : '左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換';
     this.renderMail(c, m);
+    $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
     if (!t) { $('shop-grid').innerHTML = ''; $('quest-pane').innerHTML = ''; return; }
     $('trader-name').textContent = `${t.name}・${t.person}`;
     $('trader-name').title = t.desc;
@@ -738,9 +776,27 @@ export class StashScreen {
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), offer: (it) => this.offer(c, it) });
-    const loot = c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot').reduce((sum, it) => sum + sellValue(t.id, it), 0);
-    $('btn-sell-loot').textContent = `出售倉庫裡全部雜物（不含容器內） $${fmt(loot)}`;
+    const loot = this.looseLoot(c).reduce((sum, it) => sum + sellValue(t.id, it), 0);
+    $('btn-sell-loot').textContent = `出售倉庫裡全部雜物（不含保留、容器內） $${fmt(loot)}`;
     $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折；名匠以上的武器再打對折`;
+  }
+
+  /** 製作分頁：每個設施的配方、材料與進度 */
+  craftHTML(c) {
+    return RECIPES.map((r) => {
+      const [id, qty] = r.out, d = ITEMS[id], now = craftAt(c.save, r.station), mine = now?.id === r.id;
+      const done = mine && now.left === 0, ok = canCraft(c.save, r, c.stash);
+      const needs = r.needs.map(([need, n]) => {
+        const have = c.stash.count(need);
+        return `<span class="${have >= n ? 'ok' : ''}">${ITEMS[need].name} ${Math.min(have, n)}/${n}</span>`;
+      }).join('');
+      const label = done ? '領取' : mine ? '製作中' : now ? '設施使用中' : '開始製作';
+      return `<div class="cr-card ${done ? 'done' : ''}"><h4>${CRAFT_STATIONS[r.station]}</h4>
+        ${iconHTML(makeItem(id))}
+        <div class="cr-name" style="color:${rarityColor(d)}">${d.name}${qty > 1 ? ` ×${qty}` : ''} <span class="dim small">價值 $${fmt(d.value * qty)}・打完 ${r.raids} 局</span></div>
+        ${mine ? `<div class="cr-state">${done ? '做好了' : `還要打完 ${now.left} 局`}</div>` : `<div class="cr-needs">${needs}</div>`}
+        <div><button data-craft="${r.id}" class="${done || ok ? 'primary' : 'dim'}">${label}</button></div></div>`;
+    }).join('');
   }
 
   /** 商人的任務：上面是列表，下面是選中任務的委託內容 */
@@ -812,6 +868,7 @@ export class StashScreen {
 
   /** 詳情視窗：物品已經不在（賣掉、丟掉）的關掉，其他重畫內容 */
   renderWins(c) {
+    const needed = neededItems(c.save), kept = this.keptIds(c.save);
     for (const win of [...this.fw.wins]) {
       const it = win.item;
       const loc = this.locate(c, it);
@@ -835,11 +892,12 @@ export class StashScreen {
         }
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}` }));
       } else if (openable && !win.info) {
-        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
+        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x), keep: (x) => kept.has(x.id) }));
       } else {
         const inner = packOf(it) && it === c.save.loadout.backpack ? '<p class="dim small">內容物在「背包」欄</p>'
           : it === c.save.loadout.vault ? '<p class="dim small">內容物在「貼身鐵匣」欄</p>'
-          : packOf(it) && loc.src === 'stash' && !this.shipTo ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
+          : packOf(it) && loc.src === 'stash' && !this.shipTo ? packInnerHTML(it, packGrid(it), `open.${win.id}`)
+          : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用，出售全部雜物時會跳過</p>` : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: openable }));
       }
       win.el.classList.toggle('box-win', openable && !win.info);
@@ -860,7 +918,8 @@ export class StashScreen {
     const act = (it) => (it && open(it) ? 'active' : '');
     $('stash-money').textContent = `$${fmt(save.money)}`;
     $('stash-stats').textContent = `存檔 ${currentSlot()}｜出擊 ${st.raids}｜撤離 ${st.extracted}｜陣亡 ${st.deaths}｜擊殺 ${st.kills}`;
-    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open });
+    const kept = this.keptIds(save);
+    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, keep: (it) => kept.has(it.id) });
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * c.stash.h} 格`;
     $('load-weapons').innerHTML = c.weapons.map((w, i) => itemCell(w, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: act(w) })).join('');
     $('load-armor').innerHTML = c.armor.map((a, i) => itemCell(a, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(a) })).join('')
@@ -933,6 +992,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     <div class="row"><span>存活時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
     <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>
     ${res.operations.map((op) => `<div class="row"><span>特殊行動・${op.name}</span><b class="${op.ok ? 'pos' : 'neg'}">${op.ok ? '成功' : '失敗'}</b></div>`).join('')}
+    ${(res.crafted ?? []).map((r) => `<p class="note">藏身處的${CRAFT_STATIONS[r.station]}做好了${ITEMS[r.out[0]].name}，可以領取。</p>`).join('')}
     <div class="row"><span>帶入價值</span><b>$${fmt(res.startValue)}</b></div>
     ${ok
       ? `<div class="row"><span>帶出價值</span><b>$${fmt(res.endValue)}</b></div>

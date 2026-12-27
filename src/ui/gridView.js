@@ -11,6 +11,7 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   searching   正在搜索的物品（顯示進度條）；其他看不到的物品顯示「?」
  *   price       (物品) => 價格：格子上顯示價格而不是數量（商人貨架）
  *   offer       (物品) => { ok, tag, why }：不能買的變暗，tag 標在左上角（商人貨架，見 core/progress.js）
+ *   keep        (物品) => 要不要標出「保留」記號（倉庫的雜物）
  */
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
@@ -31,7 +32,7 @@ export function gridHTML(grid, src, opts = {}) {
     }
     const offer = opts.offer?.(it);
     const cls = [isActive(it) ? 'active' : '', it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, tag: offer?.tag, note: offer?.why });
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, tag: offer?.tag, note: offer?.why, keep: opts.keep?.(it) });
   }
   return `<div class="igrid" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }

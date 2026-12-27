@@ -22,12 +22,13 @@ class TrainingBag extends Carry {
 /**
  * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
  * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
- * onUse('stash' | 'deploy')：開倉庫、選地圖，由 main.js 處理。
+ * onUse('stash' | 'deploy' | 'craft')：開倉庫、選地圖、製作，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
  */
 export class Hideout {
-  constructor(raid, { ammo, onUse }) {
+  constructor(raid, { ammo, onUse, craftNote }) {
     this.raid = raid;
     this.onUse = onUse;
+    this.craftNote = craftNote;
     this.dummies = DUMMIES.map(({ x, y, yaw }) => new TrainingDummy(raid, raid.world.cellCenter(x, y), yaw));
     for (const dummy of this.dummies) raid.scene.add(dummy.mesh);
     this.numbers = new DamageNumbers();
@@ -63,7 +64,7 @@ export class Hideout {
     return STATIONS.flatMap((s) => {
       const d = Math.hypot(s.x - pos.x, s.y - pos.z);
       if (d > s.reach) return [];
-      return [s.use ? { ref: s, text: s.text, note: s.note, d, ok: true, hold: 0, run: () => this.onUse(s.use) }
+      return [s.use ? { ref: s, text: s.text, note: s.use === 'craft' ? this.craftNote(s.id) : s.note, d, ok: true, hold: 0, run: () => this.onUse(s.use) }
         : { ref: s, text: s.name, note: '尚未擴建', d, ok: false, hold: 0 }];
     });
   }

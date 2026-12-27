@@ -156,6 +156,8 @@ export function defaultSave() {
     quests: {},  // 任務進度（game/quests.js）
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
+    crafts: {},  // 藏身處進行中的製作（core/crafting.js）
+    keep: [],    // 手動標記「保留」的雜物 id，出售全部雜物時跳過
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
   };
@@ -262,6 +264,8 @@ export function loadSave() {
       const consignee = s.quests.margot_consignee;
       if (consignee?.prog?.length === 1) consignee.prog.unshift(1);
       s.mail ||= [];
+      s.crafts ||= {};
+      s.keep ||= [];
       s.seenScenes ||= [];
       return s;
     }

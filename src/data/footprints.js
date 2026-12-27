@@ -1,5 +1,6 @@
 // 物件佔地範圍（道具、箱子）。遊戲與地圖編輯器共用，不依賴 Three.js。
 import { isVoidFloor } from './terrain.js';
+import { CONTAINERS } from './containers.js';
 
 /**
  * 物件佔地（轉向 0 時，北方在上）。每個字串是一列（由北往南），每個字元一格：
@@ -63,11 +64,8 @@ export const FOOTPRINTS = {
   bollard: ['..', '..'],
   awning: ['....'],
   lanterns: Array(7).fill('.'),
-  // 箱子
-  crate: ['xx'],
-  medical: ['x'],
-  weapon: ['xx'],
-  safe: ['x'],
+  // 箱子（containers.js）
+  ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, c.foot])),
 };
 
 /**

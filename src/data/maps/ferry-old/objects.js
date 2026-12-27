@@ -18,10 +18,10 @@ export const EXTRACTS = [
 
 // [x, y, 種類]
 export const CRATES = [
-  [68,40,"crate"], [157,34,"crate"], [214,35,"crate"], [89,66,"crate"], [60,133,"crate"], [155,71,"crate"], [118,83,"crate"], [180,84,"crate"],
-  [106,117,"crate"], [147,123,"crate"], [172,115,"crate"], [87,161,"crate"], [113,176,"crate"], [168,159,"crate"], [219,162,"crate"], [54,76,"crate"],
-  [130,142,"crate"], [186,140,"crate"], [284,93,"crate"], [151,84,"medical"], [74,41,"medical"], [84,157,"medical"], [167,78,"medical"], [56,128,"medical"],
-  [229,110,"medical"], [212,42,"medical"], [108,80,"weapon"], [153,33,"weapon"], [230,88,"weapon"], [208,157,"weapon"], [220,92,"safe"],
+  [68,40,"crate"], [157,34,"cupboard"], [214,35,"crate"], [89,66,"sack"], [60,133,"sack"], [155,71,"barrel"], [118,83,"toolbox"], [180,84,"bureau"],
+  [106,117,"crate"], [147,123,"cupboard"], [172,115,"crate"], [87,161,"crate"], [113,176,"crate"], [168,159,"sack"], [219,162,"toolbox"], [54,76,"sack"],
+  [130,142,"sack"], [186,140,"crate"], [284,93,"crate"], [151,84,"medical"], [74,41,"medical"], [84,157,"medical"], [167,78,"medical"], [56,128,"medical"],
+  [229,110,"medical"], [212,42,"medical"], [108,80,"weapon"], [153,33,"weapon"], [230,88,"ammo"], [208,157,"ammo"], [220,92,"safe"],
 ];
 
 // [x, y, 'guard'?]：guard 一定會生成衛兵隊長

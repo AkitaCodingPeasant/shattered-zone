@@ -4,6 +4,8 @@ import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { STATUS } from '../data/status.js';
 import { fmt } from '../core/util.js';
 import { iconURL } from './itemIcons.js';
+import { sourcesOf } from '../data/containers.js';
+import { CRAFT_STATIONS, recipesUsing } from '../data/recipes.js';
 import { ARMOR_SLOT_NAME, durOf, maxDurOf, repairCost } from '../data/armor.js';
 
 const r1 = (v) => +v.toFixed(1);
@@ -107,6 +109,11 @@ export function describeItem(item) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
   if (d.desc) lines.push(d.desc);
+  if (d.cat === 'loot') {
+    const from = sourcesOf(item.id), uses = recipesUsing(item.id);
+    if (from.length) lines.push(`常見於：${from.join('、')}`);
+    if (uses.length) lines.push(`用途：${uses.map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`).join('、')}`);
+  }
   if (d.quest) lines.push(d.noVault ? '任務物品：不能賣給商人，也不能放進貼身鐵匣；弄丟了，下次進戰局可以再找到' : '任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const [sw, sh] = itemSize(item, false);
   lines.push(`佔 ${sw}×${sh} 格`);
@@ -141,6 +148,7 @@ export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
 /**
  * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
  * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、attrs 額外屬性字串
+ *       keep 標出「保留」記號（出售全部雜物時跳過）
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
 export function itemCell(item, src, idx, opts = {}) {
@@ -159,6 +167,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
+    ${opts.keep ? '<div class="keep-mark"></div>' : ''}
     ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
     <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
     ${badge ? `<div class="badge">${badge}</div>` : ''}

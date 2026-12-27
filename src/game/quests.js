@@ -92,6 +92,16 @@ export function objProgress(save, q, i, stash) {
   return Math.min(objNeed(o), rec(save, q.id)?.prog?.[i] || 0);
 }
 
+/** 還沒交付的任務（進行中、可以接的）要上交的雜物：物品 id → 任務名稱 */
+export function neededItems(save) {
+  const need = new Map();
+  for (const q of QUESTS) {
+    if (!['active', 'available'].includes(questStatus(save, q))) continue;
+    for (const o of q.objectives) if (o.type === 'handover') need.set(o.item, q.title);
+  }
+  return need;
+}
+
 export const canComplete = (save, q, stash) =>
   questStatus(save, q) === 'active' && q.objectives.every((o, i) => objProgress(save, q, i, stash) >= objNeed(o));
 

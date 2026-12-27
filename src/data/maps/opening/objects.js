@@ -17,7 +17,7 @@ export const EXTRACTS = [
 
 // [x, y, 種類]
 export const CRATES = [
-  [17,63,"crate"], [78,60,"medical"], [65,66,"crate"], [92,62,"crate"], [53,77,"crate"], [105,13,"weapon"],
+  [17,63,"crate"], [78,60,"medical"], [65,66,"sack"], [92,62,"crate"], [53,77,"crate"], [105,13,"weapon"],
   [116,14,"crate"], [125,37,"medical"], [197,71,"crate"], [147,54,"medical"], [191,44,"crate"], [190,57,"medical"],
 ];
 

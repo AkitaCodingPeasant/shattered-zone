@@ -35,18 +35,18 @@ export const EXTRACTS = [
 
 // [x, y, 種類]
 export const CRATES = [
-  [64,46,"medical"], [55,46,"crate"], [103,40,"weapon"], [102,44,"weapon"], [105,37,"safe"], [93,61,"crate"], [63,58,"weapon"], [50,62,"crate"],
-  [202,48,"safe"], [195,56,"weapon"], [249,53,"medical"], [237,53,"weapon"], [192,69,"crate"], [304,35,"crate"], [298,31,"medical"], [365,69,"safe"],
-  [358,63,"weapon"], [326,46,"crate"], [335,54,"crate"], [314,49,"weapon"], [150,43,"crate"], [143,48,"medical"], [300,79,"weapon"], [304,85,"crate"],
-  [349,80,"safe"], [343,87,"crate"], [49,103,"crate"], [66,102,"medical"], [94,107,"crate"], [73,120,"weapon"], [47,122,"crate"], [101,122,"medical"],
-  [63,118,"crate"], [42,107,"medical"], [139,116,"crate"], [152,115,"crate"], [165,116,"weapon"], [168,116,"crate"], [177,117,"safe"], [196,115,"crate"],
-  [224,111,"weapon"], [227,111,"weapon"], [238,113,"medical"], [240,113,"medical"], [252,114,"safe"], [266,114,"safe"], [146,138,"medical"], [190,134,"crate"],
-  [229,135,"weapon"], [267,137,"safe"], [149,131,"crate"], [246,130,"crate"], [186,91,"weapon"], [242,89,"crate"], [156,90,"medical"], [316,129,"crate"],
-  [311,130,"medical"], [350,109,"weapon"], [343,114,"crate"], [288,157,"crate"], [315,171,"safe"], [343,163,"weapon"], [298,183,"medical"], [192,203,"weapon"],
-  [199,197,"crate"], [202,202,"safe"], [150,202,"crate"], [231,211,"weapon"], [271,216,"safe"], [268,211,"weapon"], [264,216,"medical"], [284,190,"crate"],
-  [277,195,"medical"], [74,209,"crate"], [69,212,"crate"], [88,203,"weapon"], [88,212,"crate"], [358,205,"crate"], [364,205,"medical"], [131,245,"medical"],
-  [124,245,"medical"], [86,266,"crate"], [66,258,"crate"], [113,266,"weapon"], [212,251,"safe"], [206,251,"crate"], [186,251,"medical"], [238,248,"weapon"],
-  [225,248,"crate"], [193,273,"crate"], [203,273,"weapon"], [338,252,"weapon"], [331,252,"crate"], [300,266,"crate"], [362,254,"medical"],
+  [64,46,"medical"], [55,46,"crate"], [103,40,"weapon"], [102,44,"weapon"], [105,37,"safe"], [93,61,"barrel"], [63,58,"weapon"], [50,62,"crate"],
+  [202,48,"safe"], [195,56,"weapon"], [249,53,"medical"], [237,53,"weapon"], [192,69,"crate"], [304,35,"toolbox"], [298,31,"medical"], [365,69,"safe"],
+  [358,63,"ammo"], [326,46,"toolbox"], [335,54,"crate"], [314,49,"ammo"], [150,43,"crate"], [143,48,"medical"], [300,79,"weapon"], [304,85,"toolbox"],
+  [349,80,"safe"], [343,87,"toolbox"], [49,103,"crate"], [66,102,"medical"], [94,107,"crate"], [73,120,"ammo"], [47,122,"crate"], [101,122,"medical"],
+  [63,118,"crate"], [42,107,"runebox"], [139,116,"barrel"], [152,115,"crate"], [165,116,"ammo"], [168,116,"toolbox"], [177,117,"safe"], [196,115,"crate"],
+  [224,111,"ammo"], [227,111,"ammo"], [238,113,"medical"], [240,113,"medical"], [252,114,"safe"], [266,114,"safe"], [146,138,"medical"], [190,134,"bureau"],
+  [229,135,"weapon"], [267,137,"safe"], [149,131,"crate"], [246,130,"crate"], [186,91,"ammo"], [242,89,"crate"], [156,90,"medical"], [316,129,"crate"],
+  [311,130,"medical"], [350,109,"weapon"], [343,114,"toolbox"], [288,157,"barrel"], [315,171,"safe"], [343,163,"weapon"], [298,183,"medical"], [192,203,"weapon"],
+  [199,197,"toolbox"], [202,202,"safe"], [150,202,"toolbox"], [231,211,"ammo"], [271,216,"safe"], [268,211,"weapon"], [264,216,"runebox"], [284,190,"crate"],
+  [277,195,"medical"], [74,209,"crate"], [69,212,"sack"], [88,203,"ammo"], [88,212,"crate"], [358,205,"crate"], [364,205,"runebox"], [131,245,"medical"],
+  [124,245,"runebox"], [86,266,"crate"], [66,258,"crate"], [113,266,"weapon"], [212,251,"safe"], [206,251,"barrel"], [186,251,"runebox"], [238,248,"weapon"],
+  [225,248,"sack"], [193,273,"crate"], [203,273,"weapon"], [338,252,"weapon"], [331,252,"crate"], [300,266,"crate"], [362,254,"medical"],
 ];
 
 // [x, y, 'guard'?]：guard 一定會生成衛兵隊長

@@ -6,9 +6,11 @@ import { ARMOR } from './armor.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { KEYS } from './keys.js';
+import { JUNK } from './junk.js';
+import { CONTAINERS } from './containers.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
-export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '物資', key: '鑰匙', token: '銀片憑證', doc: '文件' };
+export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '雜物', key: '鑰匙', token: '銀片憑證', doc: '文件' };
 export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrave: 5, mod: 6, ammo: 7, med: 8, loot: 9, quest: 10, key: 11, token: 12 };
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
@@ -193,16 +195,9 @@ export const ITEMS = {
   bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, rarity: 1, heal: 25, useTime: 1.6, cures: ['bleed'] },
   medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed'] },
 
-  // ---------- 物資 ----------
-  nails:       { name: '鐵釘',   cat: 'loot', value: 45,   stack: 10, rarity: 1 },
-  leather:     { name: '皮革',   cat: 'loot', value: 80,   stack: 5, rarity: 1 },
-  tobacco:     { name: '菸草',   cat: 'loot', value: 110,  stack: 5, rarity: 1 },
-  candles:     { name: '蠟燭',   cat: 'loot', value: 150,  stack: 3, rarity: 1 },
-  lamp:        { name: '黃銅油燈', cat: 'loot', value: 420, stack: 2, rarity: 2 },
-  pocketwatch: { name: '懷錶',   cat: 'loot', value: 900,  stack: 1, rarity: 3 },
-  letter:      { name: '密函',   cat: 'loot', holdAs: 'doc', value: 1800, stack: 1, rarity: 3 },
-  ruby:        { name: '紅寶石', cat: 'loot', value: 3200, stack: 1, rarity: 4 },
-  gold:        { name: '金條',   cat: 'loot', value: 5000, stack: 1, rarity: 4 },
+  // ---------- 雜物 ----------
+  // （雜物的清單、大小與說明在 junk.js）
+  ...Object.fromEntries(Object.entries(JUNK).map(([id, d]) => [id, { cat: 'loot', ...d }])),
 
   // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
   // noVault：接了任務才會在戰局裡出現、要帶出來的道具，不能放進貼身鐵匣；弄丟了下一局會再出現（見 data/quests.js 的 retrieve）
@@ -234,7 +229,7 @@ export const ITEMS = {
 };
 
 /**
- * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。沒列的都是 1×1。
+ * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。雜物的大小寫在 junk.js。沒列的都是 1×1。
  */
 const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
@@ -284,7 +279,7 @@ for (const id of DEMO_SUMMON_IDS) {
 }
 
 // ---------- 尺寸 ----------
-for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
+for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || (d.armor && d.armor.slot === 'body' ? [2, 2] : [1, 1]);
 /** 物品實例目前佔的格數 [寬, 高]（r = 轉 90°） */
 export const itemSize = (it, r = it.r) => {
   const [w, h] = ITEMS[it.id].size;
@@ -355,43 +350,9 @@ export const engraveFits = (engId, weaponId) => {
   return !!e && !!weaponId && (e.weapons.includes(weaponId) || e.weapons.includes(weaponBase(weaponId)));
 };
 
-/** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件 */
+/** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
-  crate: { rolls: [2, 4], entries: [
-    ['nails', 20, 1, 4], ['leather', 14, 1, 3], ['tobacco', 12, 1, 2], ['candles', 10, 1, 2],
-    ['ball', 10, 6, 14], ['arrow', 10, 8, 20], ['bolt', 10, 6, 14], ['bandage', 10, 1, 2],
-    ['ball_shot', 5, 6, 12], ['arrow_broad', 5, 6, 14], ['ball_ap', 3, 4, 8], ['arrow_bodkin', 3, 4, 10],
-    ['ball_heavy', 4, 6, 12], ['bolt_broad', 4, 6, 12],
-    ['lamp', 6, 1, 1], ['pocketwatch', 2, 1, 1], ['helm_leather', 3, 1, 1], ['armor_leather', 2, 1, 1], ['bag_pouch', 2, 1, 1],
-  ] },
-  medical: { rolls: [2, 3], entries: [['bandage', 40, 1, 3], ['medkit', 25, 1, 1], ['candles', 15, 1, 2], ['tobacco', 10, 1, 2]] },
-  weapon: { rolls: [1, 3], entries: [
-    ['ball', 18, 10, 24], ['arrow', 14, 15, 30], ['bolt', 14, 10, 24],
-    ['ball_ap', 7, 6, 14], ['arrow_bodkin', 6, 8, 16], ['bolt_ap', 6, 6, 14], ['ball_shot', 5, 8, 16], ['arrow_broad', 5, 8, 16],
-    ['ball_heavy', 5, 8, 16], ['bolt_broad', 5, 8, 16], ['ball_steel', 3, 4, 10], ['arrow_steel', 3, 4, 10], ['ball_breach', 1, 3, 6], ['bolt_breach', 1, 3, 6],
-    ['armor_leather', 4, 1, 1], ['armor_studded', 2, 1, 1], ['armor_chain', 2, 1, 1], ['helm_leather', 4, 1, 1], ['helm_iron', 2, 1, 1],
-    ['armor_vest', 1, 1, 1], ['armor_scale', 1, 1, 1], ['helm_visor', 1, 1, 1],
-    ['musket', 4, 1, 1], ['rifle', 3, 1, 1], ['blunderbuss', 5, 1, 1], ['doublebarrel', 4, 1, 1], ['longbow', 6, 1, 1],
-    ['crossbow', 5, 1, 1], ['repeater', 4, 1, 1], ['longsword', 6, 1, 1], ['spear', 6, 1, 1],
-    ['flintpistol', 7, 1, 1], ['dagger', 8, 1, 1], ['handxbow', 7, 1, 1],
-    // 變體武器：權重依稀有度（1 級 6、2 級 4、3 級 3、4 級 1）
-    ['skinner', 6, 1, 1], ['saber', 4, 1, 1], ['boarspear', 4, 1, 1], ['stiletto', 4, 1, 1], ['carbine', 4, 1, 1],
-    ['sawnoff', 4, 1, 1], ['twinpistol', 4, 1, 1], ['recurve', 4, 1, 1], ['twinhandxbow', 4, 1, 1],
-    ['greatsword', 3, 1, 1], ['poleaxe', 3, 1, 1], ['boatgun', 3, 1, 1], ['warbow', 3, 1, 1],
-    ['militiagun', 6, 1, 1], ['pitchfork', 6, 1, 1], ['fowler', 4, 1, 1], ['hatchet', 4, 1, 1],
-    ['revolverrifle', 3, 1, 1], ['tuberifle', 3, 1, 1], ['overunder', 3, 1, 1],
-    ['volleygun', 3, 1, 1], ['rapier', 3, 1, 1], ['warhammer', 3, 1, 1], ['pepperbox', 3, 1, 1], ['assassinxbow', 3, 1, 1], ['wallgun', 1, 1, 1],
-    ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
-    ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
-    ['mod:2', 10, 1, 1], ['mod:3', 4, 1, 1],
-  ] },
-  safe: { rolls: [1, 3], entries: [
-    ['pocketwatch', 35, 1, 1], ['letter', 20, 1, 1], ['lamp', 25, 1, 2], ['ruby', 10, 1, 1], ['gold', 5, 1, 1],
-    ['armor_robe', 2, 1, 1], ['helm_circlet', 2, 1, 1], ['armor_plate', 1, 1, 1], ['helm_great', 1, 1, 1],
-    ['armor_cuirass', 1, 1, 1], ['armor_silvermail', 1, 1, 1], ['helm_silver', 1, 1, 1],
-    ['rune_echo', 3, 1, 1], ['rune_wall', 2, 1, 1], ['rune_reveal', 2, 1, 1], ['rune_brand', 2, 1, 1], ['rune_mend', 2, 1, 1], ['rune_blink', 2, 1, 1],
-    ['mod:4', 1, 1, 1],
-  ] },
+  ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
   bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], ['ball', 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
   merc: { rolls: [2, 3], entries: [['ball', 20, 6, 14], ['bolt', 20, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
   captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], ['ball', 15, 10, 20]] },

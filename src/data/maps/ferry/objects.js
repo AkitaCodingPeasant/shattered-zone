@@ -28,17 +28,17 @@ export const EXTRACTS = [
 
 // [x, y, 種類, { keys: [鑰匙 id] }?]：第四項是鎖，見 src/data/keys.js
 export const CRATES = [
-  [91,39,"crate"], [160,32,"weapon"], [159,41,"crate"], [214,30,"crate"], [101,106,"crate"], [58,168,"crate"], [71,168,"medical"], [44,122,"crate"],
-  [130,84,"medical"], [147,135,"weapon"], [169,112,"medical"], [180,116,"crate"], [136,170,"crate"], [143,163,"medical"], [172,175,"crate"], [182,173,"crate"],
-  [226,138,"crate"], [223,173,"crate"], [244,173,"crate"], [266,173,"medical"], [239,191,"crate"], [233,103,"safe"], [241,103,"crate"], [270,103,"medical"],
-  [248,76,"weapon"], [265,76,"safe"], [291,136,"crate"], [349,219,"crate"], [281,33,"weapon"], [264,43,"crate"], [297,46,"crate"], [343,62,"crate"],
-  [360,58,"medical"], [176,206,"crate"], [205,207,"crate"], [123,229,"crate"], [313,238,"weapon"], [301,250,"crate"], [332,169,"medical"], [352,173,"weapon"],
-  [365,141,"crate"], [398,134,"safe"], [385,141,"weapon"], [396,144,"crate"], [402,113,"crate"], [409,113,"medical"], [436,120,"weapon"], [416,183,"crate"],
-  [194,123,"weapon"], [189,123,"crate"], [178,148,"crate"], [274,118,"crate"], [247,126,"medical"], [290,34,"weapon"], [305,156,"crate"], [341,137,"crate"],
-  [350,146,"crate"], [356,137,"medical"], [347,120,"crate"], [366,122,"crate"], [383,121,"weapon"], [390,172,"crate"], [403,186,"crate"], [364,180,"medical"],
-  [377,162,"crate"], [421,128,"crate"], [427,134,"medical"], [435,163,"weapon"], [440,180,"crate"], [416,165,"crate"], [432,147,"crate"], [484,125,"crate"],
-  [41,240,"crate"], [70,233,"crate"], [78,261,"medical"], [97,263,"weapon"], [110,264,"crate"], [111,256,"medical"], [390,82,"crate"], [420,273,"crate"],
-  [398,212,"crate"], [59,92,"crate"], [160,100,"crate"],
+  [91,39,"cupboard"], [160,32,"weapon"], [159,41,"cupboard"], [214,30,"crate"], [101,106,"sack"], [58,168,"sack"], [71,168,"medical"], [44,122,"sack"],
+  [130,84,"medical"], [147,135,"weapon"], [169,112,"medical"], [180,116,"barrel"], [136,170,"crate"], [143,163,"medical"], [172,175,"cupboard"], [182,173,"crate"],
+  [226,138,"crate"], [223,173,"crate"], [244,173,"bureau"], [266,173,"medical"], [239,191,"toolbox"], [233,103,"safe"], [241,103,"bureau"], [270,103,"runebox"],
+  [248,76,"weapon"], [265,76,"safe"], [291,136,"sack"], [349,219,"sack"], [281,33,"weapon"], [264,43,"toolbox"], [297,46,"toolbox"], [343,62,"cupboard"],
+  [360,58,"runebox"], [176,206,"sack"], [205,207,"sack"], [123,229,"crate"], [313,238,"ammo"], [301,250,"toolbox"], [332,169,"medical"], [352,173,"weapon"],
+  [365,141,"bureau"], [398,134,"safe"], [385,141,"weapon"], [396,144,"bureau"], [402,113,"crate"], [409,113,"medical"], [436,120,"weapon"], [416,183,"crate"],
+  [194,123,"weapon"], [189,123,"barrel"], [178,148,"crate"], [274,118,"crate"], [247,126,"medical"], [290,34,"ammo"], [305,156,"crate"], [341,137,"crate"],
+  [350,146,"barrel"], [356,137,"medical"], [347,120,"crate"], [366,122,"crate"], [383,121,"ammo"], [390,172,"crate"], [403,186,"crate"], [364,180,"medical"],
+  [377,162,"crate"], [421,128,"crate"], [427,134,"medical"], [435,163,"weapon"], [440,180,"crate"], [416,165,"barrel"], [432,147,"barrel"], [484,125,"crate"],
+  [41,240,"crate"], [70,233,"barrel"], [78,261,"medical"], [97,263,"ammo"], [110,264,"crate"], [111,256,"medical"], [390,82,"crate"], [420,273,"crate"],
+  [398,212,"barrel"], [59,92,"sack"], [160,100,"crate"],
 ];
 
 // [x, y, 'post'|'guard'?]：有填就優先生成；guard 另外帶一名衛兵隊長

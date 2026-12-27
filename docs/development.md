@@ -22,7 +22,7 @@
 
 藏身處是一場特別的戰局：`main.js` 的 `goHideout()` 用 `Raid` 載入 `src/data/maps/hideout`，並帶入 `hideout` 選項。
 
-- 互動地點與假人位置在 `src/data/hideout.js`，搬動地圖上的家具時要一起改。`use` 沒填的地點是還沒擴建的空位。
+- 互動地點與假人位置在 `src/data/hideout.js`，搬動地圖上的家具時要一起改。`use` 沒填的地點是還沒擴建的空位。製作配方見 [物品與存檔開發](items-dev.md#常見改動)。
 - 和戰局不同的行為在 `src/game/hideout.js`，假人在 `src/game/trainingDummy.js`，傷害數字在 `src/ui/damageNumbers.js`。
 - 開倉庫時藏身處留著、暫停更新，回來時由 `Hideout.equip()` 換上裝備。身上的東西是存檔的複製品，不寫回存檔。
 - 進入戰局前要先釋放藏身處，因為 HUD 同時只能接一場戰局（見 `deploy()`）。

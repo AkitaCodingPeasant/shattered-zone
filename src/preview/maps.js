@@ -12,6 +12,8 @@ import { buildPlatformMeshes, platformDecks } from '../game/platforms.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet } from '../game/chibi.js';
 import { makeItem } from '../data/items.js';
 import { makeDoorMesh } from '../game/doors.js';
+import { CONTAINERS } from '../data/containers.js';
+import { makeContainerMesh, containerYaw } from '../game/containerArt.js';
 
 /**
  * 地圖預覽（/maps.html，只在開發時用）：用遊戲本身的地形解析與繪製程式看地圖。
@@ -39,13 +41,6 @@ const PROP_NAMES = {
   pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯', bell: '鐘架',
   waterwheel: '水車', barge: '貨船', vat: '染池', cloth: '晾布架', smokerack: '燻魚架', crane: '吊臂', mast: '桅杆', cannon: '岸防大砲',
   pew: '長椅', altar: '祭壇', notice: '告示牌', scale: '大秤', cage: '囚籠', barricade: '拒馬', sentry: '崗亭',
-};
-// 箱子外觀（跟 raid.js 的 CONTAINER_INFO 一樣）
-const CRATE_LOOK = {
-  crate: { label: '物資箱', color: 0x7a5637, lid: 0xa37a50, size: [1.5, 0.9, 1.1] },
-  medical: { label: '醫療箱', color: 0x676f69, lid: 0xc7ba9d, size: [1.2, 0.7, 0.9] },
-  weapon: { label: '武器箱', color: 0x3f4a39, lid: 0x788261, size: [1.7, 0.6, 0.8] },
-  safe: { label: '保險箱', color: 0x383c48, lid: 0x9b7545, size: [1.0, 1.2, 1.0] },
 };
 const MODES = { full: '全圖', parts: '零件', snippet: '片段' };
 
@@ -159,27 +154,6 @@ function spriteLabel(text, x, y, z, size = 0.04, color = '#ffe9a8') {
 }
 
 // ---------- 物件 ----------
-function crateMesh(kind, seed) {
-  const info = CRATE_LOOK[kind];
-  const [w, h, d] = info.size;
-  const g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.8 }));
-  box.position.y = h / 2;
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.08, d * 1.02), new THREE.MeshStandardMaterial({ color: info.lid, roughness: 0.7 }));
-  lid.position.y = h;
-  const trim = new THREE.MeshStandardMaterial({ color: kind === 'medical' ? 0x53635e : 0x353640, roughness: 0.68 });
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, d * 1.04), trim);
-  strap.position.set(-w * 0.31, h, 0);
-  const strap2 = strap.clone();
-  strap2.position.x *= -1;
-  const latch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.19, h * 0.26, 0.09), trim);
-  latch.position.set(0, h * 0.82, d * 0.5);
-  g.add(box, lid, strap, strap2, latch);
-  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-  g.rotation.y = (((seed * 2654435761) >>> 0) / 4294967296 - 0.5) * 0.6; // 遊戲裡是隨機 ±0.3
-  return g;
-}
-
 function extractMesh(x, z) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(EXTRACT_RADIUS - 0.25, EXTRACT_RADIUS, 40),
@@ -270,7 +244,9 @@ function show(m) {
 
   const crates = new THREE.Group();
   map.crates.forEach((c, k) => {
-    const mesh = crateMesh(c.kind, c.x * 31 + c.y * 7 + k);
+    const mesh = makeContainerMesh(c.kind);
+    const seed = c.x * 31 + c.y * 7 + k;
+    mesh.rotation.y = containerYaw(c, (x, y) => !!map.solid[y * map.W + x], ((seed * 2654435761) >>> 0) / 4294967296);
     mesh.position.set(c.cx * CELL, heightAt(c.cx * CELL, c.cz * CELL), c.cz * CELL);
     crates.add(mesh);
   });
@@ -462,10 +438,10 @@ function partsBoard() {
     props.push([kind, x, y, 0]);
     labels.push([PROP_NAMES[kind], x + 1.5, y + (kind === 'barge' ? 9.6 : 2.8)]);
   });
-  ['crate', 'medical', 'weapon', 'safe'].forEach((kind, k) => {
-    const x = 3 + k * 5, y = 54;
+  Object.keys(CONTAINERS).forEach((kind, k) => {
+    const x = 2 + (k % 6) * 4, y = 50 + Math.floor(k / 6) * 4;
     crates.push([x, y, kind]);
-    labels.push([CRATE_LOOK[kind].label, x + 1, 56.6]);
+    labels.push([CONTAINERS[kind].label, x + 1, y + 2]);
   });
   // 平滑斜坡：中間高兩層的小丘，外圍一圈 / 自動內插
   rect(Hm, 44, 52, 16, 6, '/');
