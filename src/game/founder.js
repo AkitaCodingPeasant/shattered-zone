@@ -14,8 +14,8 @@ const TURN_GAP = 0.5;      // 走動時被擋住要換邊，至少隔多久才�
 const HISS_GAP = 0.12;     // 引信聲每隔多久響一次
 const SMOKE = 0x57504a;
 const _v = new THREE.Vector3();
-const boom = (vol) => { playShot(vol, 0.45); playTone(52, 0.5, vol * 0.5, 'sine'); playNoise({ vol: vol * 0.5, from: 1200, to: 90, dur: 0.6, type: 'lowpass' }); };
-const cannonShot = (vol) => { playShot(vol, 0.55); playTone(78, 0.2, vol * 0.4, 'sine'); };
+const boom = (vol) => { playShot(vol, 0.45, 1); playTone(52, 0.5, vol * 0.5, 'sine'); playNoise({ vol: vol * 0.5, from: 1200, to: 90, dur: 0.6, type: 'lowpass' }); };
+const cannonShot = (vol) => { playShot(vol, 0.55, 0.6); playTone(78, 0.2, vol * 0.4, 'sine'); };
 
 /**
  * 鑄砲匠巴爾薩：

@@ -2,6 +2,11 @@
 let ctx = null;
 let noise = null;
 let master = null;
+let gunBus = null;
+let echoBus = null;
+
+const GUN_GAIN = 2.4;  // 槍聲比其他音效大聲的倍率
+const ECHO_GAIN = 0.6; // 回音的最大送出量
 
 export function initAudio() {
   if (!ctx) {
@@ -13,35 +18,78 @@ export function initAudio() {
     noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    initGunBus();
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
 
-export function playShot(vol = 1, tone = 1) {
+/** 槍聲專用的輸出：先經過限幅器，多把槍同時開火也不會爆音；echoBus 是遠處反射回來的殘響 */
+function initGunBus() {
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+  gunBus = ctx.createGain();
+  gunBus.connect(limiter).connect(master);
+
+  // 殘響：越來越悶、越來越小的噪音，開頭留一小段空白才像回音，而不是把槍聲拉長
+  const len = Math.floor(ctx.sampleRate * 0.9);
+  const ir = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = ir.getChannelData(0);
+  let low = 0;
+  for (let i = 0; i < len; i++) {
+    const k = i / len;
+    low += (Math.random() * 2 - 1 - low) * (0.16 - 0.12 * k);
+    d[i] = low * Math.exp(-5 * k);
+  }
+  const delay = ctx.createDelay(0.5);
+  delay.delayTime.value = 0.11;
+  const reverb = ctx.createConvolver();
+  reverb.buffer = ir;
+  echoBus = ctx.createGain();
+  echoBus.connect(delay).connect(reverb).connect(gunBus);
+}
+
+/** 槍聲。tone 越小越低沉；echo 是回音量 0～1，只給單發強火力的槍 */
+export function playShot(vol = 1, tone = 1, echo = 0) {
   if (!ctx || vol < 0.02) return;
   const t = ctx.currentTime;
+  const out = ctx.createGain();
+  out.gain.value = vol * GUN_GAIN;
+  out.connect(gunBus);
+  if (echo > 0) {
+    const send = ctx.createGain();
+    send.gain.value = echo * ECHO_GAIN;
+    out.connect(send).connect(echoBus);
+  }
+
+  // 火藥爆開的噪音
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const f = ctx.createBiquadFilter();
   f.type = 'lowpass';
-  f.frequency.setValueAtTime(3200 * tone, t);
-  f.frequency.exponentialRampToValueAtTime(250, t + 0.16);
+  f.frequency.setValueAtTime(2400 * tone, t);
+  f.frequency.exponentialRampToValueAtTime(140, t + 0.22);
   const g = ctx.createGain();
-  g.gain.setValueAtTime(0.55 * vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-  src.connect(f).connect(g).connect(master);
+  g.gain.setValueAtTime(1.1, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  src.connect(f).connect(g).connect(out);
   src.start(t);
-  src.stop(t + 0.22);
+  src.stop(t + 0.32);
 
+  // 低頻的「砰」：三角波帶一點泛音，小喇叭也聽得出低沉
   const o = ctx.createOscillator();
   const og = ctx.createGain();
-  o.frequency.setValueAtTime(140 * tone, t);
-  o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-  og.gain.setValueAtTime(0.5 * vol, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-  o.connect(og).connect(master);
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(115 * tone, t);
+  o.frequency.exponentialRampToValueAtTime(34, t + 0.2);
+  og.gain.setValueAtTime(1.1, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+  o.connect(og).connect(out);
   o.start(t);
-  o.stop(t + 0.15);
+  o.stop(t + 0.28);
 }
 
 /** 濾波噪音短音：揮砍的「咻」、弓弦的「嘣」、腳步揚塵等 */

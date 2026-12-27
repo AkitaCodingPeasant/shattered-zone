@@ -1188,12 +1188,15 @@ export class Raid {
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
+    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍沒有回音
+    const power = def.damage * (def.pellets || 1);
+    const echo = power < 80 ? 0 : Math.min(1, 0.4 + (power - 80) / 100);
     if (isPlayer) {
-      playShot(0.75, tone);
+      playShot(0.75, tone, echo);
       this.shake = Math.min(this.shake + 0.55, 1);
       this.ui.flashGun();
       this.makeNoise(origin, def.noise);
-    } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone));
+    } else this.enemySound(shooter, 'gun', origin, (vol) => playShot(vol, tone, echo));
   }
 
   /** 彈丸或飛行物從 origin 往 (dx, dz) 飛了 distance 公尺：通知場上有東西可以射的 Boss（索爾坎的銅鈴）。 */
