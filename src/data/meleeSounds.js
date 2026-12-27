@@ -7,6 +7,7 @@
  * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist
  */
 export const PLAYER_MELEE_VOLUME = 0.6;
+const SWING_LEVEL = 0.45; // 揮砍聲相對於命中聲的大小
 
 const SWINGS = {
   knife: { rise: 0.07, dur: 0.34, bands: [[260, 0.9], [800, 0.75], [2000, 0.32]] },
@@ -28,7 +29,7 @@ function swing({ rise, dur, bands }, { stab, heavy }) {
   const time = (stab ? 0.85 : 1) * (heavy ? 1.2 : 1), pitch = (stab ? 1.2 : 1) * (heavy ? 0.82 : 1);
   return {
     lead: rise * time,
-    layers: bands.map(([hz, vol]) => ({ from: hz * pitch * 0.6, to: hz * pitch * 1.25, rise: rise * time, dur: dur * time, vol: vol * (heavy ? 1.2 : 1), at: 0, q: 0.8, type: 'bandpass' })),
+    layers: bands.map(([hz, vol]) => ({ from: hz * pitch * 0.6, to: hz * pitch * 1.25, rise: rise * time, dur: dur * time, vol: vol * SWING_LEVEL * (heavy ? 1.2 : 1), at: 0, q: 0.8, type: 'bandpass' })),
   };
 }
 const cache = new Map();
@@ -50,20 +51,39 @@ const grit = (from, to, dur, vol, at = 0) => ({ grit: true, from, to, dur, vol, 
 const crack = (hz, dur, vol) => ({ from: hz, to: hz * 0.5, dur, vol, at: 0, q: 0.3, type: 'bandpass' });
 const clang = (low, decay, vol, hits = [[0, 0]], sing = 0) => ({ metal: low, decay, hits, sing, vol, at: 0 });
 
+/** 「鏗鏗」：撞上去一下，再彈一下 */
+const TWICE = [[0, 0], [46, -5]];
+
 const FLESH = {
-  cut: [...thump(78, 0.42, 0.5), grit(5200, 3400, 0.55, 1.9, 0.004)],
-  stab: [...thump(95, 0.3, 0.42), grit(2600, 1500, 0.3, 1.9), grit(5600, 4200, 0.4, 1.2, 0.03)],
-  chop: [...thump(64, 0.55, 0.68), crack(900, 0.07, 0.56), grit(4800, 2800, 0.6, 1.9, 0.004)],
-  blunt: [...thump(56, 0.6, 0.8), crack(700, 0.09, 0.8), grit(1700, 800, 0.35, 1.5, 0.004)],
+  cut: [clang(1500, 22, 0.48, TWICE), ...thump(78, 0.42, 0.5), grit(5200, 3400, 0.55, 1.9, 0.004)],
+  stab: [clang(1800, 18, 0.42, TWICE), ...thump(95, 0.3, 0.42), grit(2600, 1500, 0.3, 1.9), grit(5600, 4200, 0.4, 1.2, 0.03)],
+  chop: [clang(1100, 26, 0.52, TWICE), ...thump(64, 0.55, 0.68), crack(900, 0.07, 0.56), grit(4800, 2800, 0.6, 1.9, 0.004)],
+  blunt: [clang(700, 30, 0.48, TWICE), ...thump(56, 0.6, 0.8), crack(700, 0.09, 0.8), grit(1700, 800, 0.35, 1.5, 0.004)],
 };
 const ARMOR = {
-  cut: [clang(560, 32, 0.5, [[0, 0], [17, -10]], 3300), crack(3600, 0.28, 0.8), ...thump(90, 0.28, 0.42)],
-  stab: [clang(800, 26, 0.5, [[0, 0], [12, -8]], 3900), crack(4200, 0.22, 0.8), ...thump(100, 0.22, 0.36)],
-  chop: [clang(400, 40, 0.55, [[0, 0], [21, -9]], 2700), crack(2800, 0.32, 0.88), ...thump(74, 0.38, 0.56)],
-  blunt: [clang(290, 48, 0.55, [[0, 0], [26, -10]], 1900), crack(1800, 0.32, 0.96), ...thump(62, 0.5, 0.72)],
+  cut: [clang(900, 32, 0.85, TWICE, 3300), crack(3600, 0.24, 0.6), ...thump(90, 0.28, 0.42)],
+  stab: [clang(1150, 26, 0.8, TWICE, 3900), crack(4200, 0.2, 0.6), ...thump(100, 0.22, 0.36)],
+  chop: [clang(650, 40, 0.95, TWICE, 2700), crack(2800, 0.28, 0.7), ...thump(74, 0.38, 0.56)],
+  blunt: [clang(420, 48, 0.95, TWICE, 1900), crack(1800, 0.3, 0.8), ...thump(62, 0.5, 0.72)],
 };
-/** 打穿鎧甲：砍到肉的聲音外加一點金屬碰撞 */
-const PIERCED = Object.fromEntries(Object.keys(FLESH).map((k) => [k, [...FLESH[k], { ...ARMOR[k][0], sing: 0, vol: 0.22 }]]));
+/** 打穿鎧甲：砍到肉的聲音，金屬碰撞更明顯 */
+const PIERCED = Object.fromEntries(Object.keys(FLESH).map((k) => [k, [{ ...ARMOR[k][0], sing: 0, vol: 0.55 }, ...FLESH[k].slice(1)]]));
+
+/**
+ * 打到地面：石頭的脆響、低沉的震動與碎石。照戰鎚敲石地的錄音，2kHz 最強、8kHz 以上很少。
+ * heavy 重武器、blade 劍斧的刃尖擦到地面、stomp 沒有武器的砸地（拳頭、震地擊、撲擊）
+ */
+const late = (seconds, layers) => layers.map((l) => ({ ...l, at: l.at + seconds }));
+export const GROUND = {
+  heavy: late(0.012, [clang(620, 40, 0.85, [[0, 0], [58, -9], [97, -15]]), crack(1500, 0.24, 1.1), ...thump(56, 0.6, 0.85), grit(2300, 900, 0.7, 1.7, 0.03)]),
+  blade: late(0.045, [clang(1300, 24, 0.42, [[0, 0], [39, -7]], 2600), crack(2000, 0.1, 0.35), grit(2600, 1500, 0.35, 0.7, 0.01)]),
+  stomp: [crack(1300, 0.2, 1.2), ...thump(50, 0.75, 1.05), grit(2000, 700, 0.8, 2.2, 0.02)],
+};
+/** 這一招會不會打到地面：重擊的下劈、砸落都會。回傳要播的聲音，不會就是 null */
+export function groundLayers(weapon, step) {
+  if (weapon?.kind !== 'melee' || !step.heavy || step.width) return null;
+  return styleOf(weapon)[0] === 'heavy' ? GROUND.heavy : GROUND.blade;
+}
 
 /** 命中聲。blocked：被盔甲擋下，pierced：打穿了盔甲 */
 export function hitLayers(weapon, step, { blocked, pierced }) {
@@ -74,6 +94,6 @@ export function hitLayers(weapon, step, { blocked, pierced }) {
 /** Boss 專用揮擊與盾牌等沒有指定武器的近戰聲 */
 export const BOSS_SWING = swing(SWINGS.heavy, {}).layers.map((l) => ({ ...l, rise: 0.05, dur: 0.6 })); // 出手當下才播，漸強要短
 export const HEAVY_HIT = FLESH.blunt;
-export const SHIELD_BLOCK = [clang(380, 45, 0.6, [[0, 0], [19, -11]], 1500), crack(1300, 0.24, 0.72), ...thump(80, 0.32, 0.5)];
+export const SHIELD_BLOCK = [clang(560, 42, 0.85, TWICE, 1500), crack(1300, 0.24, 0.72), ...thump(80, 0.32, 0.5)];
 /** 刀返彈開子彈：清亮的「鏘」 */
 export const PARRY_CLANG = [{ ...clang(2100, 16, 0.75, [[0, 0], [9, -8]], 4300), singVol: 3.2 }];

@@ -140,7 +140,7 @@ export class Duelist extends ClipBoss {
       a.stuck = true;
       a.clip = DUELIST_CLIPS.longMiss;
       this.raid.effects.dust(this.pos);
-      this.raid.enemySound(this, 'block');
+      this.raid.enemySound(this, 'bladeStuck');
     }
     if (a.t < (a.stuck ? M.miss : M.end)) return;
     if (a.left > 1) this.startCoil('thrust', Math.random() < DUELIST_COIL.slowChance ? DUELIST_COIL.slow : DUELIST_COIL.fast, a.left - 1);

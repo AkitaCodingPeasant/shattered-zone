@@ -141,6 +141,7 @@ export class FerryKnight extends ClipBoss {
           a.exposed = true;
           a.clip = this.clips.stuck;
           this.raid.effects.dust(this.pos);
+          this.raid.enemySound(this, 'bladeStuck');
         }
         if (a.t < (a.hits.size ? T.end : T.missEnd)) break;
         if (this.exposed && flatDist(this.target.pos, this.pos) <= S.near) this.startStrike('sweep');

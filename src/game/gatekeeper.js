@@ -349,7 +349,7 @@ export class Gatekeeper extends watchman(ClipBoss) {
     if (!a.landed) {
       a.landed = true;
       const head = new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 1.9, this.pos.y, this.pos.z + Math.cos(this.yaw) * 1.9);
-      this.raid.enemySound(this, 'slam', this.pos, crashSound);
+      this.raid.enemySound(this, 'groundHit', head);
       for (let k = 0; k < 3; k++) this.raid.effects.dust(head);
       if (!a.hits.size) {
         a.exposed = true;

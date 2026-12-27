@@ -1,4 +1,4 @@
-import { BOSS_SWING, HEAVY_HIT, SHIELD_BLOCK } from './meleeSounds.js';
+import { BOSS_SWING, GROUND, HEAVY_HIT, SHIELD_BLOCK } from './meleeSounds.js';
 
 /** 聲音的衰減半徑（公尺）、近距離音量及選用的合成音色。方位提示用同一組音量。 */
 export const ENEMY_AUDIO = {
@@ -11,7 +11,9 @@ export const ENEMY_AUDIO = {
   swing: { range: 20, volume: 0.5, layers: BOSS_SWING },
   melee: { range: 20, volume: 0.5 }, // 依武器不同，聲音在 meleeSounds.js
   block: { range: 26, volume: 0.42, layers: SHIELD_BLOCK },
-  slam: { range: 25, volume: 1 },
+  slam: { range: 25, volume: 0.75, layers: GROUND.stomp },             // 拳頭、撲擊砸地
+  groundHit: { range: 25, volume: 0.7, layers: GROUND.heavy }, // 重武器砸在地上
+  bladeStuck: { range: 22, volume: 0.6, layers: GROUND.blade }, // 刺空插進地面
   impact: { range: 24, volume: 0.42, layers: HEAVY_HIT },
   rush: { range: 24, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
   walk: { range: 8, volume: 0.13, noise: { from: 260, to: 110, dur: 0.06, type: 'lowpass' } },

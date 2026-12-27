@@ -18,7 +18,7 @@ import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
-import { PARRY_CLANG, PLAYER_MELEE_VOLUME, hitLayers, swingSound } from '../data/meleeSounds.js';
+import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swingSound } from '../data/meleeSounds.js';
 import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
@@ -1532,6 +1532,8 @@ export class Raid {
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
     if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers);
+    const ground = fresh && groundLayers(attacker.weapon, step);
+    if (ground) this.playMelee(attacker, ground);
     if (hits) {
       this.playMelee(attacker, hitLayers(attacker.weapon, step, { blocked, pierced }), struckPos);
       if (isPlayer) this.shake = Math.min(this.shake + (step.heavy ? 0.45 : 0.22), 0.8);
@@ -1563,16 +1565,11 @@ export class Raid {
       hits++;
     }
     this.effects.shockwave(pos, def.radius);
-    const playImpact = (vol) => {
-      playTone(70, 0.3, 0.3 * vol, 'sine');
-      playTone(110, 0.16, 0.18 * vol, 'triangle');
-      playNoise({ vol: 0.25 * vol, from: 900, to: 120, dur: 0.3, type: 'lowpass' });
-    };
     if (isPlayer) {
-      playImpact(1);
+      playLayers(GROUND.stomp, PLAYER_MELEE_VOLUME);
       this.shake = Math.min(this.shake + (hits ? 0.7 : 0.5), 1);
       this.makeNoise(pos, def.noise);
-    } else this.enemySound(attacker, 'slam', pos, playImpact);
+    } else this.enemySound(attacker, 'slam', pos);
     return hits;
   }
 

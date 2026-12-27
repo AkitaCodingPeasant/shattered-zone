@@ -388,7 +388,10 @@ export class Ronin extends Enemy {
       this.jumpY = null;
       this.showStrike(a, move);
       raid.enemySound(this, 'swing');
-      if (a.id === 'slash') this.releaseWaves(a);
+      if (a.id === 'slash') {
+        raid.enemySound(this, 'groundHit');
+        this.releaseWaves(a);
+      }
       a.chains = !!move.chain && this.sees && Math.random() < move.chain.chance;
     }
     if (a.chains && target?.alive && a.t >= move.hit + move.chain.delay) {
