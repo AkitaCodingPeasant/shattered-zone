@@ -1462,9 +1462,9 @@ export class Raid {
   }
 
   /** 播放近戰聲：玩家固定音量，敵人依距離與方向 */
-  playMelee(attacker, layers, origin = attacker.pos) {
+  playMelee(attacker, layers, origin = attacker.pos, kind = 'melee') {
     if (attacker === this.player) playLayers(layers, PLAYER_MELEE_VOLUME);
-    else this.enemySound(attacker, 'melee', origin, (vol, pan) => playLayers(layers, vol, pan));
+    else this.enemySound(attacker, kind, origin, (vol, pan) => playLayers(layers, vol, pan));
   }
 
   /** 前搖快結束時先播揮砍聲，最響的時候剛好打中。left 是離出刀還有幾秒，每一段（weapon.melee）只播一次 */
@@ -1472,7 +1472,7 @@ export class Raid {
     const w = attacker.weapon, m = w.melee, sound = swingSound(w, step);
     if (left > sound.lead || m.swung) return;
     m.swung = true;
-    this.playMelee(attacker, sound.layers);
+    this.playMelee(attacker, sound.layers, attacker.pos, 'meleeSwing');
   }
 
   /**
@@ -1532,7 +1532,7 @@ export class Raid {
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
-    if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers);
+    if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers, attacker.pos, 'meleeSwing');
     const ground = fresh && groundLayers(attacker.weapon, step);
     if (ground) this.playMelee(attacker, ground);
     if (hits) {
@@ -2009,8 +2009,9 @@ export class Raid {
     const strength = 1 - origin.distanceTo(this.player.pos) / def.range;
     const vol = strength * def.volume;
     if (vol < MIN_AUDIBLE_GAIN) return 0;
-    if (play) play(vol, this.soundPan(origin));
-    else if (def.layers) playLayers(def.layers, vol, this.soundPan(origin));
+    const pan = def.centered ? 0 : this.soundPan(origin);
+    if (play) play(vol, pan);
+    else if (def.layers) playLayers(def.layers, vol, pan);
     else if (def.noise) playNoise({ ...def.noise, vol });
     else if (def.tone) {
       const [frequency, duration, wave] = def.tone;
