@@ -687,3 +687,25 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .save-slot em { margin-left: 12px; color: #8fdf7a; font-style: normal; }
 .save-slot span { font-size: 12px; color: #9a9d92; }
 .save-slot button { margin: 0; width: auto; }
+
+/* ===== 藏身處的鏡子 ===== */
+#mirror { gap: 36px; }
+#mirror .card { width: min(440px, 46vw); min-width: 0; max-height: 94vh; overflow: auto; padding: 22px 28px; }
+#mirror h1 { font-size: 26px; margin: 0; }
+#mirror h3 { margin: 12px 0 6px; font-size: 15px; }
+.mirror-glass { display: flex; flex-direction: column; gap: 12px; }
+.mirror-glass canvas {
+  width: min(400px, 42vw); height: min(620px, 78vh); cursor: grab; border-radius: 6px;
+  border: 10px solid #5f412e; outline: 2px solid #b08a45;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.07) 30% 42%, transparent 42% 48%, rgba(255,255,255,.05) 48% 52%, transparent 52%), linear-gradient(#5b6c72, #37434a);
+}
+.mirror-view, .mirror-btns { display: flex; gap: 8px; }
+.mirror-view { justify-content: center; }
+.mirror-btns button { flex: 1; }
+.hair-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hair-styles button { padding: 6px 4px; font-size: 14px; }
+#mirror button.on { border-color: #d9a441; color: #f0e6c8; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+#mirror .swatch { width: 36px; height: 36px; padding: 0; background: var(--c); border: 2px solid #4a524a; }
+#mirror .swatch:is(:hover, .vhover) { border-color: #b9c0b2; }
+#mirror .swatch.on { border-color: #111412; box-shadow: 0 0 0 2px #ffd27a; }

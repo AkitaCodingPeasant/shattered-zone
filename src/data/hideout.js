@@ -3,7 +3,7 @@
  *
  * STATIONS 可以按 E 的地點：
  *   id、name；x, y 位置（格線座標，可以是小數）；reach 多近能按（公尺）
- *   use     按下後做什麼：'stash' 開倉庫、'deploy' 選地圖出發、'craft' 開倉庫的製作分頁（配方在 recipes.js，用同一個 id）；沒有 use＝還沒擴建的空位
+ *   use     按下後做什麼：'stash' 開倉庫、'deploy' 選地圖出發、'craft' 開倉庫的製作分頁（配方在 recipes.js，用同一個 id）、'mirror' 換外觀（appearance.js）；沒有 use＝還沒擴建的空位
  *   text    互動文字；note 補充說明
  * DUMMIES 訓練場的假人：
  *   x, y 站的格子；yaw 面向（弧度，-π/2＝朝西）
@@ -21,6 +21,7 @@ export const STATIONS = [
   { id: 'stairs', name: '出口', x: 5, y: 12, reach: 2.4, use: 'deploy', text: '出發' },
   { id: 'workbench', name: '工作台', x: 19.5, y: 7.5, reach: 3, use: 'craft', text: '使用工作台' },
   { id: 'herbs', name: '藥草台', x: 26.5, y: 7.5, reach: 3, use: 'craft', text: '使用藥草台' },
+  { id: 'mirror', name: '鏡子', x: 10.5, y: 29, reach: 2, use: 'mirror', text: '照鏡子', note: '換髮型與顏色' },
   { id: 'rest', name: '休息處', x: 8, y: 30.5, reach: 3 },
   { id: 'runes', name: '符文桌', x: 23, y: 30.5, reach: 3 },
 ];

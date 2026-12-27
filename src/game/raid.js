@@ -177,7 +177,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null, look = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -261,7 +261,7 @@ export class Raid {
     ].map((e) => this.makeExtract(e));
 
     // ---- 玩家 ----
-    this.player = new Player(this, loadout, loadout.skill);
+    this.player = new Player(this, loadout, loadout.skill, look);
     this.player.pos.copy(this.world.cellCenter(spawn[0], spawn[1]));
     // 觸發點上可能站著 NPC，站到旁邊
     if (event?.kind === 'operation' && event.stage == null) this.player.pos.copy(this.world.randomFloorNear(this.player.pos, 3) || this.player.pos);

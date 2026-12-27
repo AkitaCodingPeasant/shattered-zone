@@ -36,7 +36,7 @@ const PROP_NAMES = {
   fountain: '噴泉', stall: '攤位', wagon: '馬車', wreck: '翻倒的馬車', brokencase: '破掉的空箱', fire: '火堆', monument: '紀念碑', stack: '貨堆',
   tree: '樹', banner: '旗幟', lamp: '路燈', bollard: '繫纜樁', awning: '遮陽棚', lanterns: '燈串',
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
-  bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶',
+  bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶', mirror: '立鏡',
   stake: '刑柱', blanks: '空白武器架', furnace: '大熔爐', mold: '鑄模台', engraver: '腥紅刻印台',
   pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯', bell: '鐘架',
   waterwheel: '水車', barge: '貨船', vat: '染池', cloth: '晾布架', smokerack: '燻魚架', crane: '吊臂', mast: '桅杆', cannon: '岸防大砲',
@@ -420,7 +420,7 @@ function partsBoard() {
   props.push(['wagon', 64, 46, 1]);
   props.push(['wreck', 69, 46, 0], ['brokencase', 73, 47, 0], ['fire', 76, 47, 0]);
   labels.push(['翻車、空箱、火堆', 72.5, 50]);
-  ['logs', 'log', 'stump', 'tent', 'slabs', 'slab', 'bunk', 'table', 'rack', 'shelf', 'barrels', 'stove'].forEach((kind, k) => {
+  ['logs', 'log', 'stump', 'tent', 'slabs', 'slab', 'bunk', 'table', 'rack', 'shelf', 'barrels', 'stove', 'mirror'].forEach((kind, k) => {
     const x = 3 + k * 5.5 | 0;
     props.push([kind, x, 60, 0]);
     labels.push([PROP_NAMES[kind], x + 1.5, 64]);

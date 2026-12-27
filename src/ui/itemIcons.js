@@ -11,7 +11,7 @@ import { modelOf, openModel } from '../game/itemModel.js';
  */
 const PX = 96;       // 每一格的圖片像素
 const MARGIN = 0.1;  // 四周留白（比例）
-let renderer = null, scene = null, camera = null;
+let renderer = null, scene = null, camera = null, sun = null, ambient = null;
 const cache = new Map();
 
 function setup() {
@@ -22,11 +22,18 @@ function setup() {
   scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.7;
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun = new THREE.DirectionalLight();
   sun.position.set(-2, 4, 3);
-  scene.add(sun, new THREE.AmbientLight(0xffffff, 0.35));
+  ambient = new THREE.AmbientLight();
+  scene.add(sun, ambient);
+  setLight(1);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
+}
+
+function setLight(k) {
+  scene.environmentIntensity = 0.7 * k;
+  sun.intensity = 1.6 * k;
+  ambient.intensity = 0.35 * k;
 }
 
 /** 依模型的外框調整正交鏡頭，讓模型剛好塞進 aspect（寬/高）的畫面 */
@@ -59,12 +66,14 @@ function frame(obj, dir, aspect) {
   camera.updateProjectionMatrix();
 }
 
-/** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視用） */
-export function renderModel(obj, cam, canvas, w, h) {
+/** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視、鏡子用）。light 是亮度倍率 */
+export function renderModel(obj, cam, canvas, w, h, light = 1) {
   if (!renderer) setup();
   if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
   scene.add(obj);
+  setLight(light);
   renderer.render(scene, cam);
+  setLight(1);
   scene.remove(obj);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const g = canvas.getContext('2d');

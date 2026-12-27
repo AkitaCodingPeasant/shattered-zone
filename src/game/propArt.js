@@ -28,6 +28,7 @@ const AREA = {
   rug: [192, 192, 32, 32], // 深藍織毯與椅面
   gold: [224, 192, 32, 32], // 金色滾邊
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
+  glass: [0, 224, 32, 32], // 鏡面：淺藍底加兩道斜的反光
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
@@ -108,6 +109,13 @@ function propTexture() {
   fill('#43302b', 160, 192, 32, 32);
   fill('#2f3f5c', 192, 192, 32, 32);
   fill('#b08a45', 224, 192, 32, 32);
+  fill('#8fb0bd', 0, 224, 32, 32);
+  c.fillStyle = '#d3e6ea';
+  for (const [x, w] of [[6, 7], [17, 3]]) {
+    c.beginPath();
+    c.moveTo(x + 9, 224); c.lineTo(x + 9 + w, 224); c.lineTo(x + w, 256); c.lineTo(x, 256);
+    c.fill();
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -691,10 +699,23 @@ function sentryGeometry() {
   ]);
 }
 
+/** 立鏡：木框、金色滾邊，鏡面朝南，兩隻腳往前後撐開 */
+function mirrorGeometry() {
+  return merge([
+    box('glass', [0.7, 1.5, 0.04], [0, 1.12, 0.04]),
+    box('beam', [0.86, 1.66, 0.06], [0, 1.12, -0.01]),
+    ...[-0.39, 0.39].map((x) => box('gold', [0.08, 1.66, 0.12], [x, 1.12, 0.02])),
+    ...[0.33, 1.91].map((y) => box('gold', [0.86, 0.08, 0.12], [0, y, 0.02])),
+    ...[-0.46, 0.46].flatMap((x) => [box('beam', [0.08, 1.3, 0.1], [x, 0.65, 0]), box('beam', [0.1, 0.08, 0.62], [x, 0.05, 0]),
+      mapTo(new THREE.SphereGeometry(0.07, 8, 6).translate(x, 1.33, 0), 'gold')]),
+    box('gold', [0.3, 0.12, 0.1], [0, 1.99, 0.02]),
+  ]);
+}
+
 const MODELS = {
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
-  bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
+  bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry, mirror: mirrorGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
   pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry, bell: bellGeometry,
   waterwheel: waterwheelGeometry, barge: bargeGeometry, vat: vatGeometry, cloth: clothGeometry, smokerack: smokerackGeometry, crane: craneGeometry, mast: mastGeometry, cannon: cannonGeometry,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { COLORS, COMMON_HAIR, DEFAULT_LOOK, colorIndex } from '../data/appearance.js';
 
 export const HAIR_STYLES = {
   cropped: '平頭',
@@ -13,17 +14,11 @@ export const HAIR_STYLES = {
   slickback: '後梳油頭',
 };
 
-export const HAIR_COLORS = [
-  { name: '深栗色', hex: 0x4c2e21 },
-  { name: '棕色', hex: 0x775032 },
-  { name: '黑色', hex: 0x242026 },
-  { name: '暖金色', hex: 0xb1834a },
-  { name: '銀灰色', hex: 0x96959e },
-  { name: '深灰色', hex: 0x484950 },
-];
+/** 一般角色隨機用的髮色。玩家能選的更多，序號共用（data/appearance.js） */
+export const HAIR_COLORS = COLORS.hair.slice(0, COMMON_HAIR);
 
-/** 玩家的髮型與髮色序號 */
-export const PLAYER_HAIR = { style: 'tousled', color: 1 };
+/** 玩家預設的髮型與髮色序號，可以在藏身處的鏡子換 */
+export const PLAYER_HAIR = { style: DEFAULT_LOOK.hairStyle, color: colorIndex('hair', DEFAULT_LOOK.hair) };
 
 const geometryByStyle = new Map();
 const materialByColor = new Map();
@@ -273,7 +268,7 @@ export function makeChibiHair(style, color) {
     geometryByStyle.set(style, geometry);
   }
   if (!materialByColor.has(color)) {
-    const material = new THREE.MeshStandardMaterial({ color: HAIR_COLORS[color].hex, roughness: 0.84 });
+    const material = new THREE.MeshStandardMaterial({ color: COLORS.hair[color].hex, roughness: 0.84 });
     material.userData.shared = true;
     materialByColor.set(color, material);
   }

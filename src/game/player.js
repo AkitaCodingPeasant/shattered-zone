@@ -9,8 +9,7 @@ import { PLAYER_HEAL_VOLUME, PLAYER_STEP_VOLUME, RUN_STEP, WALK_STEP } from '../
 import { PLAYER_HANDLING_VOLUME } from '../data/weaponSounds.js';
 import { HandlingSounds } from './weaponSounds.js';
 import { muzzleOf } from './models.js';
-import { PLAYER_HAIR } from './chibiHair.js';
-import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiLook, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { turnFlat } from './cameraRig.js';
@@ -36,7 +35,7 @@ const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
-  constructor(raid, loadout, skillId) {
+  constructor(raid, loadout, skillId, look) {
     this.raid = raid;
     this.handling = new HandlingSounds({ fullDraw: true });
     this.faction = 'mercenary';
@@ -87,10 +86,17 @@ export class Player {
     this.recoilAnim = 0;     // 開火後座動畫 0～1
     this.ammoPick = null;    // 按 B 打開的彈藥清單 { w, id 選中的, t 剩餘秒數, held B 還按著, scrolled 滾過 }
     this.castT = null;       // 施放符文的動畫進度 0～1
-    this.mesh = makeChibi({ tunic: 0x4f91ad, faction: 'player', skin: 0, hairStyle: PLAYER_HAIR.style, hair: PLAYER_HAIR.color });
+    this.mesh = makeChibi({ faction: 'player' });
+    setChibiLook(this.mesh, look);
     this.refreshModel();
     setChibiArmor(this.mesh, this.armor);
     setChibiPack(this.mesh, this.backpack?.id);
+  }
+
+  /** 換外觀（藏身處的鏡子） */
+  setLook(look) {
+    setChibiLook(this.mesh, look);
+    setChibiArmor(this.mesh, this.armor);
   }
 
   /** 背上／卸下背包（外觀跟著換） */

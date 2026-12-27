@@ -13,6 +13,7 @@ import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.j
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
+import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
@@ -109,7 +110,7 @@ export function makeChibi(opts = {}) {
   hands.l.add(ramrod);
 
   root.userData = {
-    chibi: true, inner, head, faceParts, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
+    chibi: true, inner, head, torso, faceParts, eyes, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
     headGear: null, run: { k: 0, walk: 0, calm: 0, time: 0, ...gaitStyles(null, null) },
@@ -132,7 +133,7 @@ export function makeChibi(opts = {}) {
 export function setChibiHair(char, style = 'cropped', color = 0) {
   const u = char.userData;
   if (!Object.hasOwn(HAIR_STYLES, style)) style = 'cropped';
-  if (!Number.isInteger(color) || !HAIR_COLORS[color]) color = 0;
+  if (!Number.isInteger(color) || !COLORS.hair[color]) color = 0;
   if (u.hairStyle === style && u.hairColor === color) return;
   unmergeChibi(char);
   const hair = makeChibiHair(style, color);
@@ -145,6 +146,22 @@ export function setChibiHair(char, style = 'cropped', color = 0) {
   for (const brow of u.brows) brow.material = hair.material;
   u.hairStyle = style;
   u.hairColor = color;
+  u.matsDirty = true;
+}
+
+/** 換成玩家選的外觀（格式見 data/appearance.js）。衣服和手套要重做，換完要再呼叫 setChibiArmor() */
+export function setChibiLook(char, look) {
+  const u = char.userData;
+  const { hairStyle, hair, eyes, skin, tunic } = { ...DEFAULT_LOOK, ...look };
+  unmergeChibi(char);
+  const skinHex = colorOf('skin', skin).hex, eyeHex = colorOf('eyes', eyes).hex, cloth = colorOf('tunic', tunic);
+  u.skin = mat(`skin${skinHex}`, skinHex, { r: 0.75 });
+  u.faceParts[0].material = u.skin;
+  for (const eye of u.eyes) eye.material = mat(`eye${eyeHex}`, eyeHex, { r: 0.4 });
+  u.tunicHex = cloth.hex;
+  u.accent = cloth.accent ?? lighten(cloth.hex, 0.05);
+  u.torso.material = u.bodyMat = mat(`tunic${u.tunicHex}`, u.tunicHex, { r: 0.85 });
+  setChibiHair(char, hairStyle, colorIndex('hair', hair));
   u.matsDirty = true;
 }
 

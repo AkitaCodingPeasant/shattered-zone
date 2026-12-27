@@ -24,7 +24,7 @@ class TrainingBag extends Carry {
 /**
  * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
  * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
- * onUse('stash' | 'deploy' | 'craft')：開倉庫、選地圖、製作，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
+ * onUse('stash' | 'deploy' | 'craft' | 'mirror')：開倉庫、選地圖、製作、換外觀，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
  */
 export class Hideout {
   constructor(raid, { ammo, onUse, craftNote }) {
@@ -52,7 +52,7 @@ export class Hideout {
   }
 
   /** 從倉庫回來：換上目前的出戰裝備，留在原地 */
-  equip({ loadout, ammo }) {
+  equip({ loadout, ammo, look }) {
     const p = this.raid.player;
     p.runes.dispose();
     Object.assign(p, { heal: null, spell: null, flow: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
@@ -64,6 +64,7 @@ export class Hideout {
     p.refreshModel();
     [0, 1].forEach((i) => p.setArmor(i, loadout.armor?.[i] || null));
     p.pockets = pocketGrid(loadout.pockets || []);
+    p.setLook(look);
     p.setBackpack(loadout.backpack || null);
     p.vault = loadout.vault || null;
     this.setAmmo(ammo);
