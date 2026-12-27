@@ -73,7 +73,10 @@ export function playShot(vol = 1, tone = 1, echo = 0.35, pan = 0) {
   if (pan) {
     // 置中時兩耳各少 3dB，先補回來，總響度才不會隨方向改變
     const panner = ctx.createStereoPanner(), makeup = ctx.createGain();
-    panner.pan.value = pan;
+    // 只有槍響的第一下分左右，尾音收回中間：尾音聽起來就像回音，偏一邊會不舒服
+    panner.pan.setValueAtTime(pan, t);
+    panner.pan.setValueAtTime(pan, t + 0.03);
+    panner.pan.linearRampToValueAtTime(0, t + 0.09);
     makeup.gain.value = Math.SQRT2;
     out.connect(makeup).connect(panner).connect(gunBus);
   } else out.connect(gunBus);
