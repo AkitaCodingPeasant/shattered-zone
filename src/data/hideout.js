@@ -24,11 +24,9 @@ export const STATIONS = [
   { id: 'stash', name: '倉庫', x: 12, y: 7.5, reach: 3.6, use: 'stash', text: '打開倉庫', note: '也可以隨時按 Tab' },
   { id: 'map', name: '地圖桌', x: 17, y: 19, reach: 3, use: 'deploy', text: '查看地圖，準備出發' },
   { id: 'stairs', name: '出口', x: 5, y: 12, reach: 2.4, use: 'deploy', text: '出發' },
-  { id: 'workbench', name: '工作台', x: 19.5, y: 7.5, reach: 3, use: 'craft', text: '使用工作台' },
-  { id: 'herbs', name: '藥草台', x: 26.5, y: 7.5, reach: 3, use: 'craft', text: '使用藥草台' },
   { id: 'mirror', name: '鏡子', x: 10.5, y: 29, reach: 2, use: 'mirror', text: '照鏡子', note: '換髮型與顏色' },
-  { id: 'rack', name: '武器架', x: 37.5, y: 7.5, reach: 3, use: 'armory', text: '整理武器架' },
-  { id: 'dolls', name: '更衣廳', x: 46.5, y: 7.5, reach: 3.6, use: 'armory', text: '整理假人的裝備' },
+  { id: 'rack', name: '武器架', x: 19.5, y: 7.5, reach: 3, use: 'armory', text: '整理武器架' },
+  { id: 'dolls', name: '更衣廳', x: 26.5, y: 7.5, reach: 3.6, use: 'armory', text: '整理假人的裝備' },
   { id: 'rest', name: '休息處', x: 8, y: 30.5, reach: 3 },
   { id: 'runes', name: '符文桌', x: 23, y: 30.5, reach: 3 },
 ];
@@ -44,9 +42,9 @@ export const ARMORY = {
   dolls: { name: '更衣廳', costs: [5000, 20000, 60000] },
   rack: { name: '武器架', costs: [8000, 25000, 70000], sizes: [[8, 4], [9, 5], [10, 6]] },
 };
-export const DOLL_SPOTS = [[43, 6], [46, 6], [49, 6]];
+export const DOLL_SPOTS = [[24, 6], [26, 6], [28, 6]];
 export const DOLL_Y = 0.16;
 export const DOLL_YAW = 0.75;
-export const RACK_WALL = { x: 37.5, y: 6, cell: 0.45, tilt: 0.86, h: 1.18 };
+export const RACK_WALL = { x: 19.5, y: 6, cell: 0.45, tilt: 0.86, h: 1.18 };
 
 export const DUMMY_STATS = { reset: 3, hurt: 0.35 };

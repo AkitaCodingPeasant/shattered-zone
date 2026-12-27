@@ -7,7 +7,7 @@ import { mat } from './chibiParts.js';
 import { layFlat } from './groundItems.js';
 
 const FILL = 0.96;       // 武器佔自己那幾格的比例
-const LINE = 0.018;      // 格線寬（公尺）
+const BOARD = 0xcbb894;  // 板面：淺色，深色的木頭和鐵才看得清楚
 const WOOD = 0xb98d5c;
 
 /** 木頭假人：角色的身體，沒有臉和頭髮 */
@@ -40,7 +40,7 @@ export class ArmoryView {
     this.root.add(this.wall);
     this.parts = [];
     this.board = null;
-    this.boardMats = [new THREE.MeshStandardMaterial({ color: 0x5b3f2c, roughness: 0.95 }), new THREE.MeshStandardMaterial({ color: 0x3c291d, roughness: 1 })];
+    this.boardMat = new THREE.MeshStandardMaterial({ color: BOARD, roughness: 0.95 });
     this.key = null;
   }
 
@@ -65,16 +65,8 @@ export class ArmoryView {
 
   hang(grid) {
     const { cell } = RACK_WALL, W = grid.w * cell, H = grid.h * cell;
-    this.board = new THREE.Group();
-    const slab = (w, h, d, x, y, z, m) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.boardMats[m]);
-      mesh.position.set(x, y, z);
-      mesh.receiveShadow = true;
-      this.board.add(mesh);
-    };
-    slab(W, 0.05, H, 0, 0, 0, 0);
-    for (let i = 0; i <= grid.w; i++) slab(LINE, 0.012, H, i * cell - W / 2, 0.03, 0, 1);
-    for (let i = 0; i <= grid.h; i++) slab(W, 0.012, LINE, 0, 0.03, i * cell - H / 2, 1);
+    this.board = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, H), this.boardMat);
+    this.board.receiveShadow = true;
     this.wall.add(this.board);
     for (const it of grid.items) {
       const [w, h] = itemSize(it), [w0, h0] = itemSize(it, false);
@@ -89,14 +81,14 @@ export class ArmoryView {
   clearWall() {
     for (const part of this.parts) { part.holder.removeFromParent(); part.dispose(); }
     this.parts = [];
-    this.board?.traverse((o) => o.geometry?.dispose());
+    this.board?.geometry.dispose();
     this.board?.removeFromParent();
     this.board = null;
   }
 
   dispose() {
     this.clearWall();
-    for (const m of this.boardMats) m.dispose();
+    this.boardMat.dispose();
     this.root.removeFromParent();
   }
 }
