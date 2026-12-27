@@ -10,6 +10,7 @@ import { dressFounder, FOUNDER_CLIPS, founderStance } from './founderMotion.js';
 import { muzzleOf } from './models.js';
 
 const VELOCITY_LAG = 0.12; // 估計目標速度的平滑時間
+const TURN_GAP = 0.8;      // 走動時換邊後至少隔多久才能再換，免得左右抖
 const HISS_GAP = 0.12;     // 引信聲每隔多久響一次
 const SMOKE = 0x57504a;
 const _v = new THREE.Vector3();
@@ -18,7 +19,7 @@ const cannonShot = (vol) => { playShot(vol, 0.55); playTone(78, 0.2, vol * 0.4, 
 
 /**
  * 鑄砲匠巴爾薩：
- *  看得到目標 → fire（連續開砲壓制，一路對準到開火）
+ *  看得到目標 → fire（邊走邊連續開砲壓制，一路對準到開火）
  *  目標躲到牆或樹後面 → charge（舉起炸彈，丟向目標躲藏的位置）；舉著時被打中 → stun（炸在自己手上，護甲歸零）
  */
 export class Founder extends ClipBoss {
@@ -29,7 +30,7 @@ export class Founder extends ClipBoss {
     this.open = false;       // 看得到目標，而且砲彈打得到
     this.velocity = new THREE.Vector3();
     this.tracked = { who: null, pos: new THREE.Vector3() };
-    this.strafeT = 0;
+    this.strafeT = 0;        // 多久後才能再換邊
     this.strafeDir = 1;
     this.flying = [];
     this.warnings = { blast: makeCircleWarning(0xff4a1c, 0.12) };
@@ -50,6 +51,7 @@ export class Founder extends ClipBoss {
 
   doCombat(dt) {
     this.track(dt);
+    this.strafeT -= dt;
     this.open = this.hasShot(this.target);
     if (this.open) this.hideT = this.lobs = 0;
     else this.hideT += dt;
@@ -57,9 +59,9 @@ export class Founder extends ClipBoss {
   }
 
   /** 樹擋子彈但不擋視線，躲在樹後面也算躲起來；矮掩體會被轟穿，不算。 */
-  hasShot(t) {
+  hasShot(t, pos = this.pos) {
     if (!t?.alive || !this.sees) return false;
-    const { pos } = this, d = flatDist(pos, t.pos);
+    const d = flatDist(pos, t.pos);
     if (d < 0.5) return true;
     return this.raid.world.shotDist(pos.x, pos.y + 1, pos.z, (t.pos.x - pos.x) / d, (t.pos.y - pos.y) / d, (t.pos.z - pos.z) / d, d) >= d;
   }
@@ -82,10 +84,23 @@ export class Founder extends ClipBoss {
     const d = flatDist(this.pos, target.pos), yaw = this.yawTo(target.pos);
     this.face(yaw, dt, FOUNDER_AI.turn);
     if (d > FOUNDER_AI.range) { this.chase(dt, target.pos, this.t.run); return; }
-    if (this.gapT <= 0) { this.play('fire', { shots: 0 }); return; }
+    if (this.gapT <= 0) { this.play('fire', { shots: 0, steps: true }); return; }
     this.path = [];
-    const turn = this.strafeDir * (d > FOUNDER_AI.keep ? 0.5 : d < FOUNDER_AI.close ? 2.4 : Math.PI / 2);
-    if (!this.walk(dt, yaw + turn, this.t.speed)) this.strafeDir *= -1;
+    this.roam(dt, this.t.speed);
+  }
+
+  /** 看著目標走動：遠了斜著逼近、近了後退、其餘橫移。走不通或會走到打不到人的地方就換邊。 */
+  roam(dt, speed) {
+    const { target, pos } = this, d = flatDist(pos, target.pos);
+    const yaw = this.yawTo(target.pos) + this.strafeDir * (d > FOUNDER_AI.keep ? 0.5 : d < FOUNDER_AI.close ? 2.4 : Math.PI / 2);
+    const ahead = _v.set(pos.x + Math.sin(yaw) * 0.7, pos.y, pos.z + Math.cos(yaw) * 0.7);
+    if (!this.hasShot(target, ahead) || !this.walk(dt, yaw, speed)) this.turnBack();
+  }
+
+  turnBack() {
+    if (this.strafeT > 0) return;
+    this.strafeDir *= -1;
+    this.strafeT = TURN_GAP;
   }
 
   advance(dt, a) {
@@ -97,7 +112,7 @@ export class Founder extends ClipBoss {
   }
 
   rest() {
-    this.strafeDir = Math.random() < 0.5 ? 1 : -1;
+    if (Math.random() < 0.5) this.turnBack();
     this.idle(FOUNDER_AI.gap);
   }
 
@@ -105,6 +120,7 @@ export class Founder extends ClipBoss {
   advanceFire(dt, a) {
     const F = FOUNDER_FIRE, next = F.raise + a.shots * F.every;
     if (this.hideT > F.blind) { this.idle(0); return; }
+    if (this.open) this.roam(dt, F.walk);
     if (a.shots >= F.shots) {
       if (a.t >= next - F.every + F.end) this.rest();
       return;

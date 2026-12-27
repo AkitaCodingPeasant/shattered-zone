@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { angleDiff, clamp, rand } from '../core/util.js';
-import { applyPose, clipPose, mixPose } from './bossClips.js';
+import { applyPose, clipPose, mixPose, stride } from './bossClips.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { Enemy } from './enemy.js';
@@ -65,6 +65,7 @@ export class ClipBoss extends Enemy {
   get healing() { return !!(this.target?.heal || this.target?.field?.heal); }
 
   // ---------- 動作 ----------
+  /** 出招時要邊走邊做的，extra 給 steps: true，雙腳會照走路的步伐。 */
   play(kind, extra) {
     if (this.motion) this.fade = { from: this.motion, t: 0 };
     this.act = { kind, clip: this.clips[kind], t: 0, ...extra };
@@ -201,13 +202,15 @@ export class ClipBoss extends Enemy {
     const alert = this.watching || this.state !== 'patrol' ? 1 : 0;
     this.alertAnim += (alert - this.alertAnim) * (1 - Math.exp(-9 * dt));
     let motion = a?.clip ? clipPose(a.clip, a.t) : this.stance({ moving, running, alert: this.alertAnim }, this.mesh.userData.gait);
+    const stepping = moving && (!a?.clip || !!a.steps);
+    if (stepping && a?.steps) stride(motion, this.mesh.userData.gait, 0.5);
     if (this.fade) {
       this.fade.t += dt;
       if (this.fade.t < FADE) motion = mixPose(this.fade.from, motion, this.fade.t / FADE);
       else this.fade = null;
     }
     poseChibi(this.mesh, { time, moving: moving ? 1 : 0, running });
-    applyPose(this.mesh, motion, { time, stepping: moving && !a?.clip });
+    applyPose(this.mesh, motion, { time, stepping });
     // 轉完一圈和沒轉一樣，銜接下一個動作時才不會倒轉回來
     this.motion = { ...motion, whirl: angleDiff(0, motion.whirl) };
   }
