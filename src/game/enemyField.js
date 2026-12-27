@@ -146,7 +146,6 @@ export class EnemyFieldActions {
       this.stop();
       e.weapon?.cancel();
       this.heal = { id, def: ITEMS[id], t: 0 };
-      e.raid.enemySound(e, 'heal');
     }
     this.heal.t += dt;
     if (this.heal.t >= this.heal.def.useTime) {

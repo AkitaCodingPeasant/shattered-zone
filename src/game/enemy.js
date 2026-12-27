@@ -8,7 +8,7 @@ import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { playLayers } from '../core/audio.js';
@@ -933,15 +933,13 @@ export class Enemy {
       this.raid.enemySound(this, 'handling', this.pos, (vol, pan) => { stop = playLayers(layers, vol, pan); });
       return stop;
     }, this.drawK);
-    this.stepDistance = (this.stepDistance ?? 0) + Math.hypot(stepX ?? 0, stepZ ?? 0);
-    if (this.stepDistance >= 0.8) {
-      this.stepDistance %= 0.8;
-      this.raid.enemySound(this, this.running ? 'run' : 'walk');
-    }
+    this.handling.heal(this.field?.heal?.id, this.field?.healProgress ?? null,
+      (layers) => this.raid.enemySound(this, 'heal', this.pos, (vol, pan) => playLayers(layers, vol, pan)));
     const pose = this.weapon?.meleePose(this.t.windupMul);
     const attackMotion = this.attackMotion(pose);
     if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
+    if (footfall(this.mesh)) this.raid.enemySound(this, this.running ? 'run' : 'walk');
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
     if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);
     else {

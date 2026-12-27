@@ -843,6 +843,13 @@ const FOOT_X = 0.13;
 const FOOT_Y = Y(0.075);
 const FOOT_Z = 0.03;
 /** 與 models.js 的 poseFeet 相同：依這一幀的位移擺腳 */
+/** 這一幀有沒有腳落地：步伐每半圈換一隻腳。要在 poseChibiFeet() 之後、每幀呼叫一次 */
+export function footfall({ userData: { gait } }) {
+  const half = gait.phase < Math.PI ? 0 : 1, landed = gait.half != null && half !== gait.half;
+  gait.half = half;
+  return landed;
+}
+
 export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime = null, attack = null) {
   const { feet, boots, gait, run } = char.userData;
   const distance = Math.hypot(dx, dz);

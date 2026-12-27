@@ -1,29 +1,30 @@
+import { RUN_STEP, WALK_STEP } from './bodySounds.js';
 import { BOSS_SWING, GROUND, HEAVY_HIT, SHIELD_BLOCK } from './meleeSounds.js';
 
 /** 聲音的衰減半徑（公尺）、近距離音量及選用的合成音色。方位提示用同一組音量。centered 表示不分左右。 */
 export const ENEMY_AUDIO = {
-  gun: { range: 50, volume: 0.6 },
-  projectile: { range: 30, volume: 0.4 },
-  charge: { range: 40, volume: 0.22 },
-  energy: { range: 50, volume: 0.45 },
-  horn: { range: 90, volume: 0.32 },
-  parry: { range: 34, volume: 0.24 },
-  swing: { range: 10, volume: 0.5, centered: true, layers: BOSS_SWING }, // Boss 揮擊
-  meleeSwing: { range: 10, volume: 0.5, centered: true }, // 一般敵人揮武器，依武器不同，聲音在 meleeSounds.js
-  melee: { range: 20, volume: 0.5 }, // 近戰命中與砸地，依武器不同，聲音在 meleeSounds.js
-  block: { range: 26, volume: 0.42, layers: SHIELD_BLOCK },
-  slam: { range: 25, volume: 0.75, layers: GROUND.stomp },             // 拳頭、撲擊砸地
-  groundHit: { range: 25, volume: 0.7, layers: GROUND.heavy }, // 重武器砸在地上
-  bladeStuck: { range: 22, volume: 0.6, layers: GROUND.blade }, // 刺空插進地面
-  impact: { range: 24, volume: 0.42, layers: HEAVY_HIT },
-  rush: { range: 24, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
-  walk: { range: 8, volume: 0.13, noise: { from: 260, to: 110, dur: 0.06, type: 'lowpass' } },
-  run: { range: 13, volume: 0.21, noise: { from: 430, to: 130, dur: 0.08, type: 'lowpass' } },
-  reload: { range: 12, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
-  handling: { range: 12, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
-  search: { range: 8, volume: 0.15, noise: { from: 1050, to: 420, dur: 0.11 } },
-  heal: { range: 8, volume: 0.14, noise: { from: 1500, to: 680, dur: 0.14 } },
-  armorBreak: { range: 16, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
+  gun: { range: 100, volume: 0.6 },
+  projectile: { range: 60, volume: 0.4 },
+  charge: { range: 80, volume: 0.22 },
+  energy: { range: 100, volume: 0.45 },
+  horn: { range: 180, volume: 0.32 },
+  parry: { range: 68, volume: 0.24 },
+  swing: { range: 20, volume: 0.5, centered: true, layers: BOSS_SWING }, // Boss 揮擊
+  meleeSwing: { range: 20, volume: 0.5, centered: true }, // 一般敵人揮武器，依武器不同，聲音在 meleeSounds.js
+  melee: { range: 40, volume: 0.5 }, // 近戰命中與砸地，依武器不同，聲音在 meleeSounds.js
+  block: { range: 52, volume: 0.42, layers: SHIELD_BLOCK },
+  slam: { range: 50, volume: 0.75, layers: GROUND.stomp },             // 拳頭、撲擊砸地
+  groundHit: { range: 50, volume: 0.7, layers: GROUND.heavy }, // 重武器砸在地上
+  bladeStuck: { range: 44, volume: 0.6, layers: GROUND.blade }, // 刺空插進地面
+  impact: { range: 48, volume: 0.42, layers: HEAVY_HIT },
+  rush: { range: 48, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
+  walk: { range: 16, volume: 0.2, layers: WALK_STEP },
+  run: { range: 26, volume: 0.32, layers: RUN_STEP },
+  reload: { range: 24, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
+  handling: { range: 24, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
+  search: { range: 16, volume: 0.15, noise: { from: 1050, to: 420, dur: 0.11 } },
+  heal: { range: 16, volume: 0.36 }, // 依治療物品不同，聲音在 bodySounds.js
+  armorBreak: { range: 32, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
 };
 
 export const MIN_AUDIBLE_GAIN = 0.02;

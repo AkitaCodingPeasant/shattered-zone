@@ -5,11 +5,12 @@ import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloa
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
+import { PLAYER_HEAL_VOLUME, PLAYER_STEP_VOLUME, RUN_STEP } from '../data/bodySounds.js';
 import { PLAYER_HANDLING_VOLUME } from '../data/weaponSounds.js';
 import { HandlingSounds } from './weaponSounds.js';
 import { muzzleOf } from './models.js';
 import { PLAYER_HAIR } from './chibiHair.js';
-import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
 import { turnFlat } from './cameraRig.js';
@@ -834,6 +835,8 @@ export class Player {
     u.feet.rotation.set(0, 0, 0);
     if (this.skill.moving) poseChibiFeet(this.mesh);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
+    if (footfall(this.mesh) && this.sprinting) playLayers(RUN_STEP, PLAYER_STEP_VOLUME);
+    this.handling.heal(this.heal?.id, st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);
     // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）

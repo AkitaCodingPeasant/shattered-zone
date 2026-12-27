@@ -1,12 +1,14 @@
+import { HEAL_CUES } from '../data/bodySounds.js';
 import { CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
 import { reloadStyle } from './reloadMotion.js';
 
-/** 換彈、拉栓與拉弓的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
+/** 換彈、拉栓、拉弓與治療的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
 export class HandlingSounds {
   /** fullDraw：拉滿弓時響一聲提示（只給玩家，敵人拉滿就射了） */
   constructor({ fullDraw = false } = {}) {
     this.cues = null;
     this.k = 0;
+    this.healK = 0; // 治療聲播到哪個進度
     this.drawing = false;
     this.stopDraw = null;
     this.fullDraw = fullDraw;
@@ -33,6 +35,14 @@ export class HandlingSounds {
     this.cues = cues;
     this.k = k;
     for (const [at, name] of cues) if (at > from && at <= k) play(SOUNDS[name]);
+  }
+
+  /** 每幀呼叫。k 是治療進度 0～1，沒在治療就是 null；id 是正在用的物品 */
+  heal(id, k, play) {
+    if (k == null) { this.healK = 0; return; }
+    const from = k >= this.healK ? this.healK : 0;
+    this.healK = k;
+    for (const [at, layers] of HEAL_CUES[id] ?? HEAL_CUES.bandage) if (at > from && at <= k) play(layers);
   }
 
   /** 放箭、放棄拉弓或倒下時停掉嘎吱聲 */
