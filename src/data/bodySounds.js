@@ -6,7 +6,7 @@
  *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
  * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
  */
-export const PLAYER_STEP_VOLUME = 0.3; // 走路與奔跑共用，走路的聲音本身就比較輕
+export const PLAYER_STEP_VOLUME = 0.18; // 走路與奔跑共用，走路的聲音本身就比較輕
 export const PLAYER_HEAL_VOLUME = 0.5;
 
 const noise = (from, to, dur, vol, at = 0, q = 0.5, type = 'bandpass') => ({ from, to, dur, vol, at, q, type });
@@ -14,10 +14,10 @@ const grit = (from, to, dur, vol, at = 0) => ({ grit: true, from, to, dur, vol, 
 const tone = (from, to, dur, vol, at = 0, wave = 'sine') => ({ tone: from, to, dur, vol, at, wave });
 
 export const RUN_STEP = [
-  noise(1000, 550, 0.09, 1.3), noise(3200, 2000, 0.07, 0.55), tone(130, 70, 0.09, 0.22, 0, 'triangle'),
-  noise(1700, 1100, 0.08, 0.32, 0.05), grit(2600, 1500, 0.12, 0.5, 0.045),
+  noise(560, 300, 0.1, 1.4), noise(1500, 900, 0.06, 0.3), tone(95, 52, 0.1, 0.3, 0, 'triangle'),
+  noise(900, 600, 0.08, 0.3, 0.05), grit(1300, 800, 0.12, 0.35, 0.045),
 ];
-export const WALK_STEP = [noise(650, 380, 0.1, 0.8), tone(110, 65, 0.09, 0.35, 0, 'triangle'), noise(1300, 900, 0.08, 0.18, 0.07)];
+export const WALK_STEP = [noise(380, 220, 0.11, 0.9), tone(82, 48, 0.1, 0.28, 0, 'triangle'), noise(700, 480, 0.08, 0.16, 0.07)];
 
 /** 布料摩擦：漸強後很快收掉 */
 const wrap = (hz, vol) => [
