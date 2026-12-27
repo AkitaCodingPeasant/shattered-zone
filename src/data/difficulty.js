@@ -28,7 +28,7 @@ const EARLY_PACKS = {
 };
 
 const LEVELS = {
-  // 新手圖（柳渡村）：強盜為主、武器普通、反應慢，甲級 0～3
+  // 新手圖（柳渡村）：刺客為主、武器普通、反應慢，甲級 0～3
   1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
     armorTiers: [[0, 50], [1, 20], [2, 20], [3, 10]],
     packs: EARLY_PACKS,

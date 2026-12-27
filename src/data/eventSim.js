@@ -13,7 +13,7 @@ export const LEVELS = [
     starts: [
       { name: '從開場動畫開始' },
       { name: '跳過動畫，從醒來開始', seen: ['opening'] },
-      { name: '第一個強盜前', spawn: [44, 53], seen: ['opening'] },
+      { name: '第一個刺客前', spawn: [44, 53], seen: ['opening'] },
       { name: '城外貨場', spawn: [150, 48], seen: ['opening'] },
       { name: '河邊渡口', spawn: [203, 60], seen: ['opening'] },
     ],

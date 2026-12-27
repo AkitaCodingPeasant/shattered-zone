@@ -53,12 +53,12 @@ export const STANDARD_ENEMY_MOVEMENT = { speed: PLAYER.speed, run: PLAYER.sprint
 
 export const ENEMY_TYPES = {
   bandit: {
-    name: '強盜', hp: 60, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]], skill: 'dash',
+    name: '刺客', hp: 60, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]], skill: 'dash',
     dmgMul: 0.8, view: 20, fov: Math.PI * 0.65, reaction: 0.6, windupMul: 2.2, attackGap: [0.5, 1.0],
     loot: 'bandit', mods: [0, 1], modGrades: 'bandit',
   },
   swordsman: {
-    name: '傭兵劍士', hp: 110, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]], skill: 'roll',
+    name: '劍士', hp: 110, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]], skill: 'roll',
     dmgMul: 0.55, view: 22, fov: Math.PI * 0.65, reaction: 0.55, windupMul: 2.0, attackGap: [0.6, 1.2], dodge: 0.35,
     loot: 'merc', mods: [1, 2],
   },
@@ -731,7 +731,7 @@ export class Enemy {
     this.face(desired, dt, 7);
     this.attackGap -= dt;
     const reach = w.def.combo[0].range + 0.3;
-    // 強盜：中距離衝刺拉近
+    // 刺客：中距離衝刺拉近
     if (this.skill && !this.t.defensiveSkill && !this.skill.def.iframes && this.skill.ready && d > 3.5 && d < 9 && Math.random() < dt * 1.5) {
       this.skill.start(Math.sin(desired), Math.cos(desired));
       return;
