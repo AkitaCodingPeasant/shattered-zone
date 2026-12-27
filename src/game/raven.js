@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { angleDiff, pick, rand } from '../core/util.js';
+import { angleDiff, pick, rand, shuffle } from '../core/util.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
 import { makeItem } from '../data/items.js';
 import { RAVEN, RAVEN_ARMS, RAVEN_CHARGE, RAVEN_EVADE, RAVEN_FLANK, RAVEN_LEASH, RAVEN_SWAP } from '../data/raven.js';
-import { makeChibi, setChibiArmor, setChibiWeapon } from './chibi.js';
+import { makeRaven } from './bossModels.js';
 import { sameCombatSide } from './factions.js';
 import { Grunt } from './grunt.js';
+import { holdRaven, poseRavenCape, RAVEN_HAIR } from './ravenModel.js';
 import { Skill, SKILLS } from './skills.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -33,13 +34,15 @@ function passes(from, to, p) {
  * 閃箭先用跑的，來不及才翻滾。閃避優先於一切動作：揮砍、瞄準會被打斷，裝填則邊滾邊繼續。數值在 data/raven.js。
  */
 export class Raven extends Grunt {
-  constructor(raid, pos) {
-    super(raid, 'raven', pos, 'witch', { ...RAVEN, weapon: pickW(RAVEN.guns) });
+  /** hairs：這一隊還沒用過的髮型，第一個給自己，剩下的留給隊友 */
+  constructor(raid, pos, site, hairs = shuffle(RAVEN_HAIR)) {
+    super(raid, 'raven', pos, 'witch', { ...RAVEN, weapon: pickW(RAVEN.guns), blade: pickW(RAVEN.blades), hair: hairs[0] });
+    this.hairs = hairs.slice(1);
     this.name = RAVEN.name;
     this.members = [];             // 模擬器的小隊成員（raid.spawnBoss）
     this.skill = new Skill('roll', RAVEN_EVADE.rollCd / SKILLS.roll.cd);
     this.gunItem = this.weapon.item;
-    this.bladeItem = makeItem(pickW(RAVEN.blades));
+    this.bladeItem = makeItem(this.t.blade);
     this.swapT = 0;
     this.swapAt = 0;               // 這之前不能再換武器
     this.intent = 'flank';         // 翻滾方向：chase 往前、retreat 往後、flank 往側面
@@ -72,16 +75,25 @@ export class Raven extends Grunt {
   /** 沒拿在手上的那一把，死亡時一起掉落 */
   get spareItem() { return this.isMelee ? this.gunItem : this.bladeItem; }
 
-  makeModel() {
-    const mesh = makeChibi({ tunic: 0x16171b, accent: 0x202127, faction: this.faction });
-    mesh.userData.blackout = true;
-    setChibiArmor(mesh, this.armor);
-    setChibiWeapon(mesh, this.weapon.item);
-    return mesh;
+  makeModel() { return makeRaven(this.weapon.id, this.t.blade, this.t.hair); }
+
+  /** 外觀固定，和實際穿的盔甲無關 */
+  setLootArmor(armor) {
+    this.armor = armor;
+    this.refreshEquipmentStats();
   }
 
-  /** Boss 模擬的小隊 */
-  makeMember(role, pos) { return new Raven(this.raid, pos); }
+  poseBody(dt, pose, attackMotion, moving) {
+    super.poseBody(dt, pose, attackMotion, moving);
+    poseRavenCape(this.mesh, { dt, time: this.raid.elapsed + this.animT0, moving: moving ? 1 : 0, rolling: this.skill.active });
+  }
+
+  /** Boss 模擬的小隊：髮型不重複，三種都用過才重新輪 */
+  makeMember(role, pos) {
+    const mate = new Raven(this.raid, pos, null, this.hairs.length ? this.hairs : undefined);
+    this.hairs = mate.hairs;
+    return mate;
+  }
 
   useArm() { Object.assign(this.t, RAVEN_ARMS[this.weapon.id]); }
 
@@ -89,6 +101,7 @@ export class Raven extends Grunt {
     const now = this.raid.elapsed;
     if (this.isMelee === blade || now < this.swapAt || this.weapon.melee) return;
     this.setLootWeapon(blade ? this.bladeItem : this.gunItem);
+    holdRaven(this.mesh, this.weapon.id);
     this.useArm();
     this.swapT = RAVEN_SWAP.time;
     this.swapAt = now + RAVEN_SWAP.lock;

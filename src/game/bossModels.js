@@ -12,7 +12,7 @@ import { duelistStance } from './duelistMotion.js';
 import { outfitApothecary } from './apothecaryModel.js';
 import { apothecaryStance } from './apothecaryMotion.js';
 import { outfitListener } from './listenerModel.js';
-import { outfitRaven, setRavenSpare } from './ravenModel.js';
+import { holdRaven, outfitRaven, RAVEN_HAIR } from './ravenModel.js';
 import { listenerStance } from './listenerMotion.js';
 import { outfitFounder } from './founderModel.js';
 import { founderStance, poseFounder } from './founderMotion.js';
@@ -186,12 +186,12 @@ export function makeGateGunner(weapon = GATE_GUNNER.weapon, armor = GATE_GUNNER.
   return char;
 }
 
-/** 渡鴉：手上拿 weapon、背上背 spare（物品或 id） */
-export function makeRaven(weapon = 'crossbow', spare = null) {
+/** 渡鴉：手上拿 weapon、背上背 spare（武器 id） */
+export function makeRaven(weapon = 'crossbow', spare = 'longsword', hair = RAVEN_HAIR[0]) {
   const char = makeChibi({ plain: true, tunic: 0x15171c, skin: 0, hair: 0 });
-  outfitRaven(char);
+  outfitRaven(char, [weapon, spare], hair);
   setChibiWeapon(char, weapon);
-  setRavenSpare(char, spare);
+  holdRaven(char, weapon);
   return char;
 }
 

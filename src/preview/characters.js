@@ -15,7 +15,7 @@ import { HAIR_COLORS, HAIR_STYLES, PLAYER_HAIR } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
 import { BOSSES, makeBossModel, makeRaven, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
-import { poseRavenCape } from '../game/ravenModel.js';
+import { poseRavenCape, RAVEN_HAIR } from '../game/ravenModel.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } from '../game/collectorMotion.js';
@@ -183,7 +183,7 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, boss, spare, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
   if (ELEMENT_TRIO[boss]) {
@@ -191,7 +191,7 @@ function makeActor({ faction, armor, boss, spare, trader, weaponId, hairStyle, p
   } else if (trader) {
     mesh = makeTraderModel(trader);
   } else if (boss === 'raven') {
-    mesh = makeRaven(weaponId, spare);
+    mesh = makeRaven(weaponId, spare, hair);
   } else if (boss) {
     mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
     weaponId = BOSSES[boss]?.weaponId ?? weaponId;
@@ -355,7 +355,7 @@ function buildLayout() {
       cols = 4;
       for (const [r, yaw] of [0, Math.PI].entries()) {
         [['crossbow', 'longsword'], ['repeater', 'greatsword'], ['longsword', 'crossbow'], ['greatsword', 'repeater']].forEach(([weaponId, spare], c) => {
-          const a = makeActor({ boss: 'raven', weaponId, spare });
+          const a = makeActor({ boss: 'raven', weaponId, spare, hair: RAVEN_HAIR[c % RAVEN_HAIR.length] });
           a.yawOffset = yaw;
           place(a, c * DX, -r * 2.8);
           if (!r) layoutGroup.add(label(`${ITEMS[weaponId].name}＋${ITEMS[spare].name}`, c * DX, 1.5, 0.2, '#aab4c8'));

@@ -6,7 +6,7 @@ import { makeWeaponMesh } from './models.js';
 
 /**
  * 渡鴉：武裝的刺客。尖兜帽往前壓成鳥喙，暗鋼半面罩只露出眼睛，左肩疊層鋼甲、右肩只有布，
- * 背後是羽毛狀裂口的短披風，沒拿在手上的武器斜背在披風外。
+ * 背後是羽毛狀裂口的短披風，沒拿在手上的武器斜背在披風外。髮型有三種。
  * 配色分炭黑布、深褐皮、暗鋼三層，獵巫者的暗紅只在兜帽與披風的內側。
  * 只是外觀，和身上實際穿的盔甲無關。
  */
@@ -126,33 +126,63 @@ const BACK = {
   blade: { at: [0.26, 0.1, -0.29], turn: [0, 0, -0.62] },
   gun: { at: [0.02, -0.36, -0.29], turn: [0, 0, 0.32] },
 };
-/** 換掉背上的武器（物品或 id，null = 沒有） */
-export function setRavenSpare(char, item) {
+/** 依手上拿的武器，顯示背上的另一把。兩把都在 outfitRaven() 時掛好 */
+export function holdRaven(char, heldId) {
   const { back } = char.userData;
-  back.clear();
-  if (!item) return;
-  const id = item.id ?? item, gun = ['crossbow', 'repeater'].includes(id), { at, turn } = gun ? BACK.gun : BACK.blade;
-  const weapon = makeWeaponMesh(item);
+  for (const holder of back.children) holder.visible = holder.name !== heldId;
+}
+function sling(id) {
+  const gun = ['crossbow', 'repeater'].includes(id), { at, turn } = gun ? BACK.gun : BACK.blade;
+  const weapon = makeWeaponMesh(id), holder = new THREE.Group();
   weapon.rotation.set(gun ? -Math.PI / 2 : Math.PI / 2, 0, 0); // +z（槍口、劍尖）轉成朝上或朝下
-  const holder = new THREE.Group();
+  holder.name = id;
   holder.position.set(...at);
   holder.rotation.set(...turn);
-  holder.add(weapon);
-  back.add(holder);
+  return holder.add(weapon);
 }
 
+// ---------- 髮型：從兜帽開口露出來的部分，座標以頭心為原點 ----------
+const silverHair = material(0xc3c8d0, 0.8);
+const brownHair = material(0x7a472b, 0.86);
+const blondHair = material(0xc79d55, 0.84);
+const HAIR = {
+  // 銀色短瀏海，全往一邊撥
+  fringe: () => [[-0.2, 0.1], [-0.13, 0.055], [-0.05, 0.075], [0.04, 0.105], [0.13, 0.13]].map(([x, low], i) =>
+    tapered([[x * 0.5 + 0.05, 0.25, 0.15], [x * 0.8 + 0.03, 0.19, 0.262 - Math.abs(x) * 0.15], [x - 0.02, low, 0.312 - x * x * 1.3]], 0.05 - i * 0.003, silverHair)),
+  // 棕色中分長直髮，兩側各一束垂到胸前
+  long: () => sides.flatMap((s) => [
+    tapered([[s * 0.01, 0.27, 0.16], [s * 0.1, 0.2, 0.275], [s * 0.2, 0.08, 0.27], [s * 0.235, -0.04, 0.255]], 0.045, brownHair),
+    tapered([[s * 0.2, 0.05, 0.25], [s * 0.225, -0.12, 0.31], [s * 0.21, -0.3, 0.375], [s * 0.19, -0.5, 0.375], [s * 0.17, -0.63, 0.36]], 0.062, brownHair),
+    tapered([[s * 0.24, 0, 0.23], [s * 0.265, -0.15, 0.3], [s * 0.27, -0.32, 0.345], [s * 0.26, -0.5, 0.335]], 0.045, brownHair)]),
+  // 金色粗辮，從一側垂過肩膀
+  braid: () => {
+    const path = new THREE.CatmullRomCurve3([[0.22, 0, 0.255], [0.245, -0.16, 0.325], [0.22, -0.32, 0.385], [0.19, -0.5, 0.385], [0.18, -0.64, 0.37]].map((p) => new THREE.Vector3(...p)));
+    const knots = Array.from({ length: 9 }, (_, i) => {
+      const at = path.getPoint(i / 8), knot = stud(0.066 - i * 0.002, blondHair, at.x + (i % 2 ? 0.014 : -0.014), at.y, at.z);
+      knot.scale.set(1, 0.85, 0.8);
+      knot.rotation.z = i % 2 ? 0.5 : -0.5;
+      return knot;
+    });
+    return [...knots, cylinder(0.042, 0.035, red, 0.18, -0.695, 0.365), mesh(new THREE.ConeGeometry(0.045, 0.1, 8).rotateX(Math.PI), blondHair, 0.18, -0.755, 0.363),
+      tapered([[-0.12, 0.26, 0.15], [-0.02, 0.2, 0.28], [0.12, 0.12, 0.3], [0.22, 0, 0.26]], 0.052, blondHair),
+      tapered([[-0.1, 0.27, 0.14], [-0.15, 0.17, 0.25], [-0.215, 0.06, 0.24]], 0.045, blondHair)];
+  },
+};
+export const RAVEN_HAIR = Object.keys(HAIR);
+
 let parts;
-/** 替素面小人穿上渡鴉的衣甲 */
-export function outfitRaven(char) {
-  parts ??= { outfit: buildOutfit(), cape: buildCape(), hood: fuse(hood()), cuff: cuffs(), boot: boots() };
+/** 替素面小人穿上渡鴉的衣甲。weapons 是身上的兩把武器 id，hair 見 RAVEN_HAIR */
+export function outfitRaven(char, weapons, hair) {
+  parts ??= { outfit: buildOutfit(), cape: buildCape(), hood: fuse(hood()), hair: {}, cuff: cuffs(), boot: boots() };
   const u = char.userData;
-  u.ownOutfit = true;
+  u.ownOutfit = u.hidesPack = true;
   u.armorGroup.visible = false;
   u.hairMesh.visible = false;
   u.inner.add(parts.outfit.clone());
   const mask = ARMOR_HEAD_LOOKS.halfMask();
   for (const part of mask) part.position.y -= HEAD_Y;
-  u.head.add(parts.hood.clone(), ...mask);
+  parts.hair[hair] ??= fuse(new THREE.Group().add(...HAIR[hair]()));
+  u.head.add(parts.hood.clone(), parts.hair[hair].clone(), ...mask);
   for (const s of sides) {
     const brow = slab(0.08, 0.017, 0.018, 0.004, clothDark, s * 0.1, 0.075, 0.281);
     brow.rotation.set(-0.25, s * 0.35, s * 0.3);
@@ -163,15 +193,16 @@ export function outfitRaven(char) {
   u.cape = new THREE.Group();
   u.cape.position.set(...CAPE_AT);
   u.back = new THREE.Group();
+  u.back.add(...weapons.map(sling));
   u.cape.add(parts.cape.clone(), u.back);
   u.inner.add(u.cape);
 }
 
 /** 披風隨走跑揚起，翻滾時張得更開。接在 poseChibi() 之後 */
-export function poseRavenCape(char, { time = 0, moving = 0, rolling = false } = {}) {
+export function poseRavenCape(char, { dt = 1 / 60, time = 0, moving = 0, rolling = false } = {}) {
   const { cape, run } = char.userData;
   const lift = rolling ? 0.5 : 0.3 * run.k + 0.1 * moving;
-  cape.rotation.x += (lift - cape.rotation.x) * 0.2;
+  cape.rotation.x += (lift - cape.rotation.x) * (1 - Math.exp(-12 * dt));
   cape.rotation.x += 0.015 * Math.sin(time * 9) * (moving || rolling ? 1 : 0.2);
   cape.rotation.z = 0.04 * Math.sin(time * 6) * moving;
 }

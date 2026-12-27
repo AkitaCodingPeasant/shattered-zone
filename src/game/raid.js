@@ -2157,8 +2157,13 @@ export class Raid {
   }
 
   setBodyWeapon(c, slot, item) {
+    const old = c.body.weapons[slot];
     c.body.weapons[slot] = item;
-    if (slot !== c.body.heldSlot) return;
+    if (slot !== c.body.heldSlot) {
+      const spare = c.mesh.userData.back?.children.find((o) => o.visible && o.name === old?.id); // 渡鴉背上的武器
+      if (spare) spare.visible = false;
+      return;
+    }
     setChibiWeapon(c.mesh, item ?? null);
     this.falls.refresh(c.mesh);
   }

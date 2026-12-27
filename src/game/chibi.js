@@ -385,7 +385,7 @@ export function setChibiPack(char, id) {
   unmergeChibi(char);
   if (u.packMesh) u.inner.remove(u.packMesh);
   u.packMesh = null;
-  if (id) {
+  if (id && !u.hidesPack) { // 渡鴉背上是武器，不畫背包
     const m = makePackModel(id);
     m.rotation.y = Math.PI;
     const [y, z] = PACK_MOUNT[id] || PACK_MOUNT.default;
@@ -395,7 +395,6 @@ export function setChibiPack(char, id) {
   }
   u.packId = id ?? null;
   u.matsDirty = true;
-  if (u.blackout) blacken(u);
 }
 
 /** 單獨一件盔甲的模型（物品格圖示用）：只有盔甲本身，沒有身體；頭盔的羽飾用中性的紅色 */
@@ -452,31 +451,6 @@ export function setChibiArmor(char, armor) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, y, z);
   }
-  if (u.blackout) blacken(u);
-}
-
-/** 渡鴉的全黑裝備：除了臉和武器，把衣甲都換成接近黑色的同款材質。換盔甲或背包後要重做，由 setChibiArmor、setChibiPack 呼叫 */
-const DARK = new WeakMap();
-function blacken(u) {
-  const keep = new Set([...u.faceParts, u.pivot, u.glow, u.ramrod, u.reloadProps?.held, u.reloadProps?.spent]);
-  const walk = (o) => {
-    if (keep.has(o)) return;
-    if (o.isMesh && !o.material.userData.dark) {
-      let dark = DARK.get(o.material);
-      if (!dark) {
-        dark = o.material.clone();
-        const { r, g, b } = o.material.color, light = 0.012 + 0.05 * (r + g + b) / 3;
-        dark.color.setRGB(light, light, light * 1.25);
-        dark.emissive?.setHex(0);
-        dark.userData = { ...o.material.userData, dark: true };
-        DARK.set(o.material, dark);
-      }
-      o.material = dark;
-    }
-    o.children.forEach(walk);
-  };
-  walk(u.inner);
-  u.boots.forEach(walk);
 }
 
 // =========================================================
