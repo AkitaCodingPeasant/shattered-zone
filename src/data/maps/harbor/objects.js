@@ -166,8 +166,9 @@ export const ENEMY_SPAWNS = [
 
 // Boss 點：chance 是生成機率（%），同一位 Boss 加總不超過 100；欄位說明見 src/data/bossSites.js
 export const BOSS_SPAWNS = [
-  {"boss":"ironFist","name":"東區住宅","x":356,"y":205,"chance":50,"player":[345,206],"enemies":[{"faction":"witch","type":"musketeer","cell":[370,206]},{"faction":"witch","type":"swordsman","cell":[364,214]},{"faction":"merchant","type":"crossbowman","cell":[346,204]},{"faction":"raider","type":"swordsman","cell":[357,210]}]},
-  {"boss":"ironFist","name":"上城街口","x":287,"y":118,"chance":50,"player":[286,132],"enemies":[{"faction":"witch","type":"musketeer","cell":[281,110]},{"faction":"witch","type":"swordsman","cell":[292,117]},{"faction":"merchant","type":"crossbowman","cell":[277,118]},{"faction":"raider","type":"swordsman","cell":[287,126]}]},
+  {"boss":"ironFist","name":"東區住宅","x":356,"y":205,"chance":35,"player":[345,206],"enemies":[{"faction":"witch","type":"musketeer","cell":[370,206]},{"faction":"witch","type":"swordsman","cell":[364,214]},{"faction":"merchant","type":"crossbowman","cell":[346,204]},{"faction":"raider","type":"swordsman","cell":[357,210]}]},
+  {"boss":"ironFist","name":"上城街口","x":287,"y":118,"chance":30,"player":[286,132],"enemies":[{"faction":"witch","type":"musketeer","cell":[281,110]},{"faction":"witch","type":"swordsman","cell":[292,117]},{"faction":"merchant","type":"crossbowman","cell":[277,118]},{"faction":"raider","type":"swordsman","cell":[287,126]}]},
+  {"boss":"ironFist","name":"待運囚營","x":627,"y":321,"chance":35},
   {"boss":"josh","name":"西區住宅東南綠地","x":206,"y":213,"chance":25,"player":[206,225],"enemies":[{"faction":"raider","type":"musketeer","cell":[196,205]},{"faction":"raider","type":"swordsman","cell":[220,212]},{"faction":"witch","type":"crossbowman","cell":[196,217]},{"faction":"merchant","type":"swordsman","cell":[217,222]}]},
   {"boss":"josh","name":"教堂內部","x":200,"y":112,"player":[199,126],"enemies":[{"faction":"raider","type":"crossbowman","cell":[191,110]},{"faction":"raider","type":"swordsman","cell":[202,116]},{"faction":"witch","type":"musketeer","cell":[195,122]},{"faction":"merchant","type":"crossbowman","cell":[205,120]}],"chance":25},
   {"boss":"josh","name":"海崖莊園前院","x":554,"y":126,"chance":25},
