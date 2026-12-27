@@ -35,7 +35,7 @@ const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 export class Player {
   constructor(raid, loadout, skillId) {
     this.raid = raid;
-    this.handling = new HandlingSounds();
+    this.handling = new HandlingSounds({ fullDraw: true });
     this.faction = 'mercenary';
     this.squadId = 'player';
     this.pos = new THREE.Vector3();

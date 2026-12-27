@@ -3,7 +3,15 @@ import { reloadStyle } from './reloadMotion.js';
 
 /** 換彈、拉栓與拉弓的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
 export class HandlingSounds {
-  constructor() { this.cues = null; this.k = 0; this.drawing = false; this.stopDraw = null; }
+  /** fullDraw：拉滿弓時響一聲提示（只給玩家，敵人拉滿就射了） */
+  constructor({ fullDraw = false } = {}) {
+    this.cues = null;
+    this.k = 0;
+    this.drawing = false;
+    this.stopDraw = null;
+    this.fullDraw = fullDraw;
+    this.full = false; // 這次拉弓已經提示過
+  }
 
   /** 每幀呼叫。hold 是角色模型的握法，play 收到要播的聲音內容並回傳停止用的函式，draw 是拉弓進度 0～1 */
   update(weapon, hold = {}, play, draw = 0) {
@@ -11,6 +19,10 @@ export class HandlingSounds {
       this.stop();
       this.drawing = draw > 0;
       if (this.drawing) this.stopDraw = play(drawSound(weapon.def.draw));
+    }
+    if (this.fullDraw && draw >= 1 && !this.full) {
+      this.full = true;
+      play(SOUNDS.fullDraw);
     }
     const cues = weapon?.reloading ? RELOAD_CUES[reloadStyle(hold)] ?? RELOAD_CUES.default
       : weapon?.cycling ? CYCLE_CUES[hold.cycle] ?? CYCLE_CUES.default : null;
@@ -28,5 +40,6 @@ export class HandlingSounds {
     this.stopDraw?.();
     this.stopDraw = null;
     this.drawing = false;
+    this.full = false;
   }
 }
