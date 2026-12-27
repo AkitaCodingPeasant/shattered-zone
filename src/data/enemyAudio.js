@@ -15,7 +15,7 @@ export const ENEMY_AUDIO = {
   walk: { range: 8, volume: 0.13, noise: { from: 260, to: 110, dur: 0.06, type: 'lowpass' } },
   run: { range: 13, volume: 0.21, noise: { from: 430, to: 130, dur: 0.08, type: 'lowpass' } },
   reload: { range: 12, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
-  handling: { range: 12, volume: 0.28 }, // 換彈、拉栓，聲音在 weaponSounds.js
+  handling: { range: 12, volume: 0.4 }, // 換彈、拉栓，聲音在 weaponSounds.js
   search: { range: 8, volume: 0.15, noise: { from: 1050, to: 420, dur: 0.11 } },
   heal: { range: 8, volume: 0.14, noise: { from: 1500, to: 680, dur: 0.14 } },
   armorBreak: { range: 16, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },

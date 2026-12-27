@@ -150,6 +150,53 @@ export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
   o.stop(t + dur + 0.02);
 }
 
+/**
+ * 金屬敲擊的波形，算好後留著重複使用。只用幾個純音會像水滴或木魚，金屬聲要靠：
+ * 很多個密集、不成整數倍的高頻泛音，沒有哪一個特別突出（最低音反而要弱）；
+ * 每個泛音旁邊再放一個差一點點的，產生金屬的顫音；開頭有寬頻的撞擊聲，零件隨後再輕碰兩下。
+ */
+const metalCache = new Map();
+function metalBuffer(hz, dur) {
+  const key = `${hz}|${dur}`;
+  let buffer = metalCache.get(key);
+  if (buffer) return buffer;
+  const rate = ctx.sampleRate, len = Math.ceil(rate * (dur + 0.03));
+  buffer = ctx.createBuffer(1, len, rate);
+  const d = buffer.getChannelData(0);
+  const one = new Float32Array(len); // 敲一下的聲音
+  for (let ratio = 1; hz * ratio < Math.min(13000, rate * 0.45); ratio *= 1.1 + Math.random() * 0.09) {
+    const f = hz * ratio;
+    const amp = (0.6 + Math.random() * 0.6) * Math.min(1, 0.3 + (ratio - 1) * 0.5) / (1 + (f / 8000) ** 2);
+    const life = dur * (0.65 + Math.random() * 0.5) / (1 + f / 14000);
+    for (const [mul, share] of [[1, 1], [1.004 + Math.random() * 0.005, 0.7]]) {
+      // 衰減的正弦波用遞迴算，比逐點呼叫 Math.sin 快很多
+      const w = 2 * Math.PI * f * mul / rate, decay = Math.exp(-6.9 / (life * rate)), phase = Math.random() * 2 * Math.PI;
+      const c1 = 2 * decay * Math.cos(w), c2 = decay * decay;
+      let y1 = amp * share * Math.sin(phase - w) / decay, y2 = amp * share * Math.sin(phase - 2 * w) / c2;
+      for (let i = 0, end = Math.min(len, Math.ceil(life * rate)); i < end; i++) {
+        const y = c1 * y1 - c2 * y2;
+        one[i] += y;
+        y2 = y1;
+        y1 = y;
+      }
+    }
+  }
+  // 撞擊的一瞬間：只留高頻的噪音
+  for (let i = 0, prev = 0; i < rate * 0.02; i++) {
+    const x = Math.random() * 2 - 1;
+    one[i] += (x - prev) * 2.2 * Math.exp(-i / (rate * 0.0028));
+    prev = x;
+  }
+  for (const [at, force] of [[0, 1], [0.009, 0.4], [0.021, 0.22]]) { // [秒, 力道]
+    for (let i = Math.floor(at * rate), n = 0; i < len; i++, n++) d[i] += one[n] * force;
+  }
+  let peak = 0;
+  for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (let i = 0; i < len; i++) d[i] *= Math.min(1, (len - i) / (rate * 0.005)) / peak;
+  metalCache.set(key, buffer);
+  return buffer;
+}
+
 /** 疊好幾層的短音（換彈、拉栓），內容見 data/weaponSounds.js。每次音高略有不同，pan 是 -1 左～1 右 */
 export function playLayers(layers, vol = 0.3, pan = 0) {
   if (!ctx || vol < 0.02) return;
@@ -163,6 +210,15 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
   } else out.connect(master);
   for (const l of layers) {
     const t = now + l.at, end = t + l.dur, g = ctx.createGain();
+    if (l.metal) {
+      const hit = ctx.createBufferSource();
+      hit.buffer = metalBuffer(l.metal, l.dur);
+      hit.playbackRate.value = pitch;
+      g.gain.value = l.vol;
+      hit.connect(g).connect(out);
+      hit.start(t);
+      continue;
+    }
     g.gain.setValueAtTime(l.vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, end);
     g.connect(out);
