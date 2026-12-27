@@ -418,11 +418,16 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 /* 左：戰績統計　中：倉庫／商人分頁　右：金錢 */
 #stash header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; width: 100%; max-width: 1560px; align-self: center; }
 #stash header h2 { margin: 0; }
+@media (max-width: 1500px) { #stash-tabs button { font-size: 16px; padding: 5px 11px; } }
 #stash .stash-info button { white-space: nowrap; }
 /* 倉庫／商人分頁 */
 .tabs { display: flex; gap: 4px; }
 .tabs button { font-size: 18px; font-weight: 700; padding: 6px 16px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
 .tabs button.on { background: #2f3a2f; border-color: #d9a441; color: #f0e6c8; }
+/* 分頁列最前面的分組切換（商人／設施） */
+.tab-groups { display: flex; align-self: center; margin-right: 14px; padding: 3px; gap: 2px; background: #141814; border: 1px solid #3a403a; border-radius: 6px; }
+.tabs .tab-groups button { font-size: 14px; padding: 4px 12px; background: none; border-color: transparent; }
+.tabs .tab-groups button.on { background: #4a3d1c; color: #ffd27a; }
 .side-tabs { display: inline-flex; gap: 4px; margin-left: 12px; vertical-align: middle; }
 .side-tabs button { font-size: 12px; padding: 2px 10px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
 .side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
@@ -430,7 +435,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
 #sec-trader { width: min-content; }
 /* 託運：同一個畫面只留託運格與身上裝備 */
-#stash.shipping :is(#stash-tabs, #stash-money, #stash-stats, #sec-stash .btns, .h3-btn) { display: none; }
+#stash.shipping :is(#stash-tabs, #stash-money, #sec-stash .btns, .h3-btn) { display: none; }
 #stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
 #stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
