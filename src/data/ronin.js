@@ -2,6 +2,7 @@
  * 浪人利西昂的戰鬥數值。距離為公尺，時間為秒，角度為弧度。
  *
  * PROFILE：Enemy 的兵種設定。speed 平時走路，run 在槍擊後，或看到對手治療時追擊使用。
+ * ENRAGE：累計失去 lost 點生命後強化，所有刀招的傷害改為 damage，刀光帶黑色。衝擊波與槍擊不變。
  * PARRY：settle 最後一次彈反後多久開槍，maxWait 等待同一串來彈的上限，lead 還有多久會到的飛行物算同一串。
  *        strayTurn 彈開方向偏離來向的範圍，strayRange 彈開後飛多遠（不傷人）。
  * VOLLEY：shots 發數、interval 間隔、open 從第一發起能被遠程打中的時間、duration 到收槍起跑、turn 連射中轉向速度。
@@ -23,6 +24,8 @@ export const RONIN_PROFILE = {
   hp: 300, speed: 3.2, run: 8.5, view: 32, fov: Math.PI * 0.85, reaction: 0.25, poise: 0.3,
   armor: [null, null], loot: 'captain', attacks: { mercenary: true },
 };
+
+export const RONIN_ENRAGE = { lost: 100, damage: 60 };
 
 export const RONIN_PARRY = {
   settle: 0.12, maxWait: 0.45, lead: 0.15, turn: 25,

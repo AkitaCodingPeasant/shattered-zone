@@ -4,14 +4,19 @@ import { KATANA_YAW } from './bossGear.js';
 const SILVER = 0xffffff;
 const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
+const INK = [0.015, 0.01, 0.03];     // 強化後襯在刀光底下的黑色
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
 const GHOSTS = 3, GHOST_LIFE = 0.24;
 const BLADE_BASE = new THREE.Vector3(-0.01, 0, 0.3), BLADE_TIP = new THREE.Vector3(-0.151, 0, 1.405);
+const INK_TIP = BLADE_TIP.clone().multiplyScalar(1.12); // 黑色比刀尖多伸出一截，才會在亮光外露出黑邊
 const UP = new THREE.Vector3(0, 1, 0);
 
 const lightMaterial = (options = {}) => new THREE.MeshBasicMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...options,
 });
+
+/** 加亮混色畫不出黑色，黑色刀光用一般混色，並先畫好墊在亮光底下。 */
+const inkMaterial = () => lightMaterial({ vertexColors: true, blending: THREE.NormalBlending });
 
 function coloredGeometry(positions, colors, index) {
   const geometry = new THREE.BufferGeometry();
@@ -22,23 +27,33 @@ function coloredGeometry(positions, colors, index) {
 }
 
 /** 兩端收尖的弧形刀光。at(角度, 半徑) 決定弧面方向，照揮刀順序排列以便逐步顯示。 */
-function crescent(from, to, radius, thickness, at) {
+function crescent(from, to, radius, thickness, at, edge = EDGE, glow = GLOW) {
   const steps = 32, positions = [], colors = [], index = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, angle = from + (to - from) * t;
     const width = thickness * Math.sin(Math.PI * t) ** 0.7 + 0.01;
     positions.push(...at(angle, radius), ...at(angle, radius - width));
-    colors.push(...EDGE, 1, ...GLOW, 0);
+    colors.push(...edge, 1, ...glow, 0);
     if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   return coloredGeometry(positions, colors, index);
 }
 
+const verticalAt = (a, r) => [0, 0.75 + Math.sin(a) * r * 0.86, Math.cos(a) * r];
+const aroundAt = (a, r) => [-Math.sin(a) * r, 0.85, Math.cos(a) * r];
+
 const SHAPES = {
   // 從頭頂後方劈到身前地面
-  vertical: () => crescent(1.95, -0.2, 3, 0.85, (a, r) => [0, 0.75 + Math.sin(a) * r * 0.86, Math.cos(a) * r]),
+  vertical: () => crescent(1.95, -0.2, 3, 0.85, verticalAt),
   // 從持刀側掃向另一側
-  around: () => crescent(-2.1, 2.1, 3, 0.8, (a, r) => [-Math.sin(a) * r, 0.85, Math.cos(a) * r]),
+  around: () => crescent(-2.1, 2.1, 3, 0.8, aroundAt),
+  // 強化後的黑色，比同名的亮光寬一圈
+  verticalInk: () => crescent(1.95, -0.2, 3.22, 1.5, verticalAt, INK, INK),
+  aroundInk: () => crescent(-2.1, 2.1, 3.22, 1.4, aroundAt, INK, INK),
+  // 沿整條衝刺路徑都有寬度，否則最寬處會被浪人的身體擋住
+  lanceInk: () => coloredGeometry(
+    [0, 0.94, 0, -0.32, 0.94, 0.2, 0.32, 0.94, 0.2, -0.3, 0.94, 0.75, 0.3, 0.94, 0.75, 0, 0.94, 1.06],
+    [...INK, 0, ...INK, 0.8, ...INK, 0.8, ...INK, 1, ...INK, 1, ...INK, 1], [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]),
   // 往前拉長的細刀光
   lance: () => coloredGeometry(
     [0, 0.95, 0, -0.13, 0.95, 0.72, 0.13, 0.95, 0.72, 0, 0.95, 1], [...GLOW, 0, ...GLOW, 0.8, ...GLOW, 0.8, ...EDGE, 1], [0, 1, 2, 1, 3, 2]),
@@ -81,13 +96,18 @@ const twinkle = (e, k) => {
   e.obj.rotation.z += 0.05;
 };
 
-/** 刀尖經過的帶狀殘光，幀與幀之間用曲線補點。 */
+/** 刀尖經過的帶狀殘光，幀與幀之間用曲線補點。ink 是強化後墊在底下的黑色版本。 */
 class BladeTrail {
-  constructor(scene) {
+  constructor(scene, ink = false) {
+    this.tip = ink ? INK_TIP : BLADE_TIP;
+    this.edge = ink ? INK : EDGE;
+    this.glow = ink ? INK : GLOW;
+    this.fill = ink ? 0.6 : 0.25; // 靠刀根那一側的濃度
     const rows = (TRAIL_POINTS - 1) * TRAIL_STEPS + 1, index = [];
     for (let i = 0; i < rows - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     this.mesh = new THREE.Mesh(coloredGeometry(new Float32Array(rows * 6), new Float32Array(rows * 8), index),
-      lightMaterial({ vertexColors: true }));
+      ink ? inkMaterial() : lightMaterial({ vertexColors: true }));
+    this.mesh.renderOrder = ink ? 7 : 8;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.points = [];
@@ -98,7 +118,7 @@ class BladeTrail {
     char.updateWorldMatrix(true, true);
     const { matrixWorld } = char.userData.pivot;
     const at = (p) => p.clone().applyAxisAngle(UP, KATANA_YAW).applyMatrix4(matrixWorld);
-    this.points.push({ base: at(BLADE_BASE), tip: at(BLADE_TIP), age: 0 });
+    this.points.push({ base: at(BLADE_BASE), tip: at(this.tip), age: 0 });
     if (this.points.length > TRAIL_POINTS) this.points.shift();
   }
 
@@ -120,8 +140,8 @@ class BladeTrail {
       position.setXYZ(row * 2, spot.x, spot.y, spot.z);
       curves[1].getPoint(along, spot);
       position.setXYZ(row * 2 + 1, spot.x, spot.y, spot.z);
-      color.setXYZW(row * 2, ...EDGE, alpha);
-      color.setXYZW(row * 2 + 1, ...GLOW, alpha * 0.25);
+      color.setXYZW(row * 2, ...this.edge, alpha);
+      color.setXYZW(row * 2 + 1, ...this.glow, alpha * this.fill);
     }
     position.needsUpdate = color.needsUpdate = true;
     mesh.geometry.setDrawRange(0, (rows - 1) * 6);
@@ -134,6 +154,7 @@ export class RoninEffects {
     this.raid = raid;
     this.model = model;
     this.trail = new BladeTrail(raid.scene);
+    this.inkTrail = new BladeTrail(raid.scene, true);
     this.sources = [];
     model.traverse((o) => { if (o.isMesh) this.sources.push(o); });
     // 殘影沿用模型的幾何，每道殘影只有一個材質。
@@ -152,7 +173,7 @@ export class RoninEffects {
   }
 
   /** 直接放在場景上的物件，角色離場時要一起移除。 */
-  get roots() { return [this.trail.mesh, ...this.ghosts.map(({ group }) => group)]; }
+  get roots() { return [this.trail.mesh, this.inkTrail.mesh, ...this.ghosts.map(({ group }) => group)]; }
 
   get shown() { return this.model.visible; }
 
@@ -164,10 +185,21 @@ export class RoninEffects {
     }, life, opacity, tick);
   }
 
-  arc(shape, pos, yaw, color, swing) {
+  arc(shape, pos, yaw, color, swing, ink) {
+    if (ink) this.inkArc(`${shape}Ink`, pos, yaw, swing);
     const e = this.spawn(shape, 0.26, 0.95, reveal, () => lightMaterial({ vertexColors: true }));
     e.swing = swing;
     e.mat.color.setHex(color);
+    e.obj.position.copy(pos);
+    e.obj.rotation.y = yaw;
+    reveal(e, 1);
+  }
+
+  /** 黑色比亮光晚一點消失，留下一抹黑痕。 */
+  inkArc(shape, pos, yaw, swing) {
+    const e = this.spawn(shape, 0.36, 0.85, reveal, inkMaterial);
+    e.obj.renderOrder = 7;
+    e.swing = swing;
     e.obj.position.copy(pos);
     e.obj.rotation.y = yaw;
     reveal(e, 1);
@@ -195,10 +227,10 @@ export class RoninEffects {
     view.face(e.obj);
   }
 
-  chop(pos, yaw, penalty) {
+  chop(pos, yaw, penalty, ink) {
     if (!this.shown) return;
     const { raid } = this, s = Math.sin(yaw), c = Math.cos(yaw);
-    this.arc('vertical', pos, yaw, penalty ? PENALTY : SILVER, 0.06);
+    this.arc('vertical', pos, yaw, penalty ? PENALTY : SILVER, 0.06, ink);
     const x = pos.x + s * 2.2, z = pos.z + c * 2.2;
     // 前方是高台或坡下時不畫裂痕，以免浮在半空。
     const y = raid.world.walkHeightAt(x, z, pos.y);
@@ -233,9 +265,9 @@ export class RoninEffects {
     };
   }
 
-  sweep(pos, yaw, penalty) {
+  sweep(pos, yaw, penalty, ink) {
     if (!this.shown) return;
-    this.arc('around', pos, yaw, penalty ? PENALTY : SILVER, 0.08);
+    this.arc('around', pos, yaw, penalty ? PENALTY : SILVER, 0.08, ink);
     for (let i = -4; i <= 4; i++) {
       const a = yaw + i * 0.5;
       this.raid.effects.dust({ x: pos.x + Math.sin(a) * 2.5, y: pos.y, z: pos.z + Math.cos(a) * 2.5 });
@@ -251,12 +283,16 @@ export class RoninEffects {
   }
 
   /** 前衝路徑上的細長刀光，length 是到刀尖的距離。 */
-  lance(pos, yaw, length) {
+  lance(pos, yaw, length, ink) {
     if (!this.shown) return;
-    const e = this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true }));
-    e.obj.position.copy(pos);
-    e.obj.rotation.y = yaw;
-    e.obj.scale.set(1, 1, length);
+    const place = (e) => {
+      e.obj.position.copy(pos);
+      e.obj.rotation.y = yaw;
+      e.obj.scale.set(1, 1, length);
+      return e;
+    };
+    if (ink) place(this.spawn('lanceInk', 0.34, 0.85, null, inkMaterial)).obj.renderOrder = 7;
+    place(this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true })));
   }
 
   afterimage() {
@@ -273,12 +309,14 @@ export class RoninEffects {
     ghost.t = GHOST_LIFE;
   }
 
-  update(dt, cutting, penalty) {
+  update(dt, cutting, penalty, ink) {
     if (cutting && this.shown) {
       this.trail.mesh.material.color.setHex(penalty ? PENALTY : SILVER);
       this.trail.add(this.model);
+      if (ink) this.inkTrail.add(this.model);
     }
     this.trail.update(dt);
+    this.inkTrail.update(dt);
     for (const ghost of this.ghosts) {
       ghost.t = Math.max(0, ghost.t - dt);
       ghost.group.visible = ghost.t > 0;

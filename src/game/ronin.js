@@ -3,7 +3,7 @@ import { playLayers } from '../core/audio.js';
 import { PARRY_CLANG } from '../data/meleeSounds.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
-  RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_SNIPE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
+  RONIN_CHASE, RONIN_ENRAGE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_SNIPE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
 } from '../data/ronin.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
@@ -62,6 +62,9 @@ export class Ronin extends Enemy {
 
   /** 繞側與後撤途中刀槍與法術都打不到。 */
   get invuln() { return this.act?.kind === 'flank' || this.act?.kind === 'retreat'; }
+
+  /** 失去一定生命後強化：刀招更痛，刀光帶黑色。 */
+  get enraged() { return this.maxHp - this.hp >= RONIN_ENRAGE.lost; }
 
   get aimDuration() { return RONIN_SNIPE.fire; }
 
@@ -430,8 +433,8 @@ export class Ronin extends Enemy {
     if (a.id === 'thrust') { fx.kick(pos); return; }
     const around = a.id === 'sweep' || a.id === 'riposte';
     this.raid.effects.slash(pos, yaw, move, move.penalty ? 0xff8d7d : 0xcfe5ff, around ? 1 : -1);
-    if (around) fx.sweep(pos, yaw, move.penalty);
-    else fx.chop(pos, yaw, move.penalty);
+    if (around) fx.sweep(pos, yaw, move.penalty, this.enraged);
+    else fx.chop(pos, yaw, move.penalty, this.enraged);
   }
 
   /** 三道衝擊波與刀共用命中名單，同一次下劈只會傷到每個目標一次。 */
@@ -470,7 +473,7 @@ export class Ronin extends Enemy {
     this.strike(a, { ...move, range: rear + moved + blade }, tail, from);
     if ((a.t >= move.hit + time || a.blocked) && !a.lanced) {
       a.lanced = true;
-      this.fx.lance(a.anchor, this.yaw, Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade);
+      this.fx.lance(a.anchor, this.yaw, Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade, this.enraged);
     }
   }
 
@@ -515,11 +518,12 @@ export class Ronin extends Enemy {
   /** 判定持續期間每幀檢查，每名目標只會中一次。area 是範圍原點，from 用來檢查牆與高低差。 */
   strike(a, move, area, from = area) {
     const { raid } = this, { world } = raid;
+    const damage = this.enraged ? RONIN_ENRAGE.damage : move.damage;
     for (const t of raid.targetsFor(this, from)) {
       if (a.hits.has(t) || t.invuln || t.airborne || !this.inMove(t.pos, area, move) || world.bigGap(from.y, t.pos.y) ||
         !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
       a.hits.add(t);
-      const hit = raid.hitTarget(t, move.damage, this, from, { kind: 'melee', pen: move.pen });
+      const hit = raid.hitTarget(t, damage, this, from, { kind: 'melee', pen: move.pen });
       raid.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
       if (!hit) continue;
       raid.enemySound(this, 'impact', t.pos);
@@ -573,7 +577,7 @@ export class Ronin extends Enemy {
     this.updateWarnings();
     const a = this.act?.kind === 'attack' ? this.act : null, move = a && RONIN_MOVES[a.id];
     const cutting = !this.dead && !!a && a.t > move.hit - RONIN_SWING && a.t < move.hit + (move.rush ? move.active : 0.04);
-    this.fx.update(dt, cutting, move?.penalty);
+    this.fx.update(dt, cutting, move?.penalty, this.enraged);
   }
 
   updateWarnings() {
