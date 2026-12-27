@@ -19,6 +19,7 @@ import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
+import { ArenaScreen, ArenaHud } from './ui/arena.js';
 import { MirrorScreen } from './ui/mirror.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 
@@ -201,7 +202,7 @@ function goSaves() {
   showScreen('saves');
 }
 
-/** 模擬器的設定畫面：'boss-sim' 或 'event-sim' */
+/** 模擬器的設定畫面：'boss-sim'、'event-sim' 或 'arena'（Boss 競技場） */
 function goSimulator(id) {
   state = id;
   document.getElementById(`${id}-error`).classList.add('hidden');
@@ -209,14 +210,28 @@ function goSimulator(id) {
 }
 const goBossSimulator = () => goSimulator('boss-sim');
 const goEventSimulator = () => goSimulator('event-sim');
+function goArena() { goSimulator('arena'); arenaScreen.open(); }
+const arenaScreen = new ArenaScreen((arena) => deploy(null, { arena }), goMenu);
+/** 離開競技場的對戰：回設定畫面，或再打一場 */
+function leaveArena(then) {
+  arenaHud.unbind();
+  closeRaid();
+  then();
+}
+const arenaHud = new ArenaHud({
+  onRematch: () => leaveArena(() => { goArena(); arenaScreen.start(); }),
+  onSetup: () => leaveArena(goArena),
+  onMenu: () => leaveArena(goMenu),
+});
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, button = null, to = null, hideout = false } = {}) {
-  const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : null; // 從哪個模擬器進來
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false } = {}) {
+  const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : arena ? 'arena' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
   const label = button.textContent;
-  input.setCapturing(true);
+  const watching = !!arena && !arena.entries.some((t) => t.kind === 'player'); // 觀戰用一般游標，不鎖滑鼠
+  if (!watching) input.setCapturing(true);
   initAudio();
   button.disabled = true;
   if (sim) {
@@ -235,22 +250,24 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
     const useTestKit = !event && ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test', OPENING_MAP].includes(TEST?.map) || (TEST && save.opening);
     const loadout = kit ? kit.loadout : event?.map === OPENING_MAP ? mapTestLoadout(OPENING_MAP)
       : event?.kind === 'scene' ? { ...deepClone(save.loadout), skill: save.skill } // 單看演出：穿自己目前的裝備
+      : arena ? simulatorLoadout(arena.entries.find((t) => t.kind === 'player')?.loadout ?? 'rifle', save)
       : sim ? simulatorLoadout((bossTest ?? event).loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !hideout && !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
-      renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event,
-      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: hideout ? null : event ? event.spawn : TEST?.spawn,
+      renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
+      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       questStash: practice ? null : stashGrid(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
       testContent: !!TEST || !!event,
-      seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
+      seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || arena || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
       hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote },
     });
+    if (arena) arenaHud.bind(nextRaid);
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
     await nextRaid.prewarm();
@@ -260,12 +277,13 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
     raid = nextRaid;
     paused = false;
     state = 'raid';
-    input.setMode(true);
+    if (!watching) input.setMode(true);
     showScreen(null);
     return true;
   } catch (error) {
     renderer.setRenderTarget(null);
     nextRaid?.dispose();
+    if (arena) arenaHud.unbind();
     console.error('戰局載入失敗', error);
     if (sim) {
       const errorText = document.getElementById(`${sim}-error`);
@@ -354,7 +372,7 @@ function onRaidEnd(res) {
 
 /** 依戰局狀態決定滑鼠用來瞄準、操作背包（或藏身處的倉庫），還是交還給系統 */
 function syncInputMode() {
-  const live = state === 'raid' && !paused && !!raid?.player.alive;
+  const live = state === 'raid' && !paused && !!raid?.player.alive && !raid.arena?.finished;
   const stashOpen = state === 'mirror' || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
   input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));
 }
@@ -362,7 +380,7 @@ function syncInputMode() {
 function setPaused(v) {
   paused = v;
   syncInputMode();
-  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
+  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
 
@@ -386,6 +404,7 @@ document.getElementById('btn-menu').addEventListener('click', () => {
 });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
 bindBossSimulator(deploy, goMenu);
+document.getElementById('btn-arena').addEventListener('click', goArena);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
 bindEventSimulator((event) => deploy(null, { event }), goMenu);
 document.getElementById('btn-result-ok').addEventListener('click', (e) => {
@@ -408,6 +427,7 @@ document.getElementById('btn-abandon').addEventListener('click', () => {
     goMenu();
     return;
   }
+  if (raid.arena) { leaveArena(goArena); return; }
   if (raid.event) { closeRaid(); goEventSimulator(); return; }
   raid.killPlayer('kia');
   raid.deathT = 0;

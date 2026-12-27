@@ -34,6 +34,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
  *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
+ *  tunic：衣服顏色，省略時用陣營色（Boss 競技場的隊伍色）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
  * 盔甲見 armor.js 的 ENEMY_ARMOR、ARMOR_TIERS；死亡時盔甲一定掉落
@@ -299,7 +300,7 @@ export class Enemy {
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
   makeModel() {
-    const mesh = makeChibi({ tunic: this.f.color, faction: this.faction, captain: this.typeId === 'captain' });
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, faction: this.faction, captain: this.typeId === 'captain' });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
@@ -314,6 +315,7 @@ export class Enemy {
   /** 會不會攻擊 o：記仇的對象，或陣營表（加上兵種的 attacks）上會主動攻擊的對象 */
   hostileTo(o) {
     if (!o || o === this || !o.alive) return false;
+    if (this.arenaSide != null) return !sameCombatSide(this, o); // Boss 競技場：其他隊伍一律是敵人
     if (this.summoner) return this.canHit(o);
     if (this.grudge.has(o)) return true;
     const of = this.relationKey(o);

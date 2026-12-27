@@ -17,6 +17,7 @@
  *   從這裡撤離會永久開放目的地地圖，結算時可以先託運一部分東西回倉庫（core/shipment.js），再帶著其他的直接前往
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
  * story：劇情地圖，由流程直接進入，不列入出戰清單；沒有時間限制，不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
+ * arena：Boss 競技場的場地（data/arena.js），desc 是場地選單的說明
  * night：夜晚的光線；indoor：室內的燈火光線
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
@@ -54,6 +55,10 @@ export const MAPS = [
   { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
   { id: 'opening', name: '城外夜路', desc: '新手小圖：城牆崩毀當晚，從翻倒的馬車一路走到河邊渡口', raidTime: 1200, enemyCount: 0, difficulty: 'opening', outside: 'none', story: true, night: true },
   { id: 'hideout', name: '藏身處', desc: '冒險者公會的舊地下室', enemyCount: 0, outside: 'none', story: true, indoor: true },
+  { id: 'arena-flat', name: '決鬥沙場', desc: '一片空曠的沙地，沒有任何遮蔽', enemyCount: 0, outside: 'none', story: true, arena: true },
+  { id: 'arena-cover', name: '亂石陣', desc: '平地上散布矮牆、石柱與木桶，適合對射與繞柱', enemyCount: 0, outside: 'none', story: true, arena: true },
+  { id: 'arena-town', name: '巷戰街區', desc: '十二棟有門窗的房屋、窄巷與中央噴水池廣場', enemyCount: 0, outside: 'none', story: true, arena: true },
+  { id: 'arena-terrace', name: '王座高台', desc: '中央高台四面斜坡，四角各有小平台', enemyCount: 0, outside: 'none', story: true, arena: true },
   { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
   { id: 'abyss-test', name: '深淵地形樣本', desc: '兩岸高地夾著深淵，用來檢查岩壁、霧氣與橋', raidTime: 600, enemyCount: 3, outside: 'none', testOnly: true },
   { id: 'lock-test', name: '鑰匙與門試驗場', desc: '北側有寶庫和鬥場大門，東側木門是通往撤離點的捷徑，門後有哨兵', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },

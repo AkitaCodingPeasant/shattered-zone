@@ -51,8 +51,9 @@ export const factionOf = (o) => o.faction ?? 'player';
 /** Boss 模擬的隊友（playerAlly）和玩家這一隊算自己人。 */
 const alliedWithPlayer = (a, b) => !!a.playerAlly && b.squadId === 'player';
 
-/** 傭兵只把同一支小隊當成自己人，其餘陣營仍按陣營判斷。 */
+/** 傭兵只把同一支小隊當成自己人，其餘陣營仍按陣營判斷。Boss 競技場只看隊伍（arenaSide）。 */
 export function sameCombatSide(a, b) {
+  if (a.arenaSide != null && b.arenaSide != null) return a.arenaSide === b.arenaSide;
   if (alliedWithPlayer(a, b) || alliedWithPlayer(b, a)) return true;
   const faction = factionOf(a);
   if (faction !== factionOf(b)) return false;

@@ -22,6 +22,7 @@
 | 角色模型、武器握法、動作與角色預覽 | [角色模型與動作](docs/animation.md) |
 | 敵人兵種、仇恨、逃跑、跟隨、歸隊與傭兵小隊 | [敵人 AI 開發入口](docs/enemy-ai.md#開發入口) |
 | 視線、高低差遮擋、實體裁切、探測與陰影 | [視野與顯示系統](docs/vision.md) |
+| Boss 競技場（娛樂模式） | [Boss 競技場](docs/enemy-ai.md#boss-競技場) |
 | 新 Boss、召喚、遺物與特殊裝備 | [Boss 與裝備開發](docs/boss-gear.md) |
 | 新物品、掉落、商店、倉庫、任務與存檔 | [物品與存檔開發](docs/items-dev.md) |
 | 特殊行動（護送、追殺、隊友討伐、局內前提 Boss）、任務 NPC 與任務道具的規則 | [特殊行動設計](docs/special-operations.md)（第一個正式行動在柳渡村） |

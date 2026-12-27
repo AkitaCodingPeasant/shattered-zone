@@ -7,7 +7,7 @@ import {
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
-import { factionOf } from './factions.js';
+import { factionOf, sameCombatSide } from './factions.js';
 import { FlameSquadIntel } from './flameSquadIntel.js';
 import { findHunterRoute, horizontalDistance, hunterPathIsSafe } from './hunterRoutes.js';
 import { muzzleOf, makeMeleeShape } from './models.js';
@@ -50,7 +50,7 @@ export class Hunter extends Enemy {
   }
 
   makeModel() { return makeBossModel('hunter'); }
-  canHit(actor) { return factionOf(actor) === 'mercenary'; }
+  canHit(actor) { return this.arenaSide != null ? !sameCombatSide(this, actor) : factionOf(actor) === 'mercenary'; }
   hostileTo(actor) { return !!actor?.alive && this.canHit(actor); }
   onAttacked(attacker, blocked) {
     if (this.hostileTo(attacker)) super.onAttacked(attacker, blocked);

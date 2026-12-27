@@ -26,7 +26,7 @@ import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/l
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'stash', 'deploy', 'result', 'pause', 'mirror'];
+const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢

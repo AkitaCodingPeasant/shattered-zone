@@ -69,6 +69,7 @@ import { Dialogue } from './dialogue.js';
 import { Cutscenes } from './cutscene.js';
 import { placeSpots } from '../data/footprints.js';
 import { Hideout } from './hideout.js';
+import { ArenaMatch } from './arena.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
@@ -178,7 +179,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null, look = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null, arena = null, look = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -436,6 +437,8 @@ export class Raid {
 
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
     this.tutorial = TUTORIAL[info.id] ? new Tutorial(this, TUTORIAL[info.id], { learned: tips, ordered: !spawnAt }) : null;
+
+    this.arena = arena && new ArenaMatch(this, arena); // Boss 競技場（game/arena.js）
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
@@ -710,6 +713,7 @@ export class Raid {
   // =========================================================
   update(dt) {
     if (this.ended) return;
+    if (this.arena) { this.arena.update(dt); return; }
     if (this.cutscenes.active) { this.falls.update(dt); this.cutscenes.update(dt); return; } // 演出期間整個戰局暫停，只把倒下的動作播完
     const input = this.input;
     this.elapsed += dt;
@@ -1942,7 +1946,9 @@ export class Raid {
    */
   applyDamage(t, dmg, attacker, o = {}) {
     // 對付玩家以外的角色時另有倍率（例如男爵的對群強度）
-    if (t !== this.player && attacker !== this.player) dmg *= (attacker?.t?.npcDealt ?? 1) * (t.t.npcTaken ?? 1);
+    const peers = this.arena && attacker?.isBoss && t.isBoss; // 競技場的 Boss 對 Boss 不套，不然男爵幾乎打不死
+    if (this.arena) dmg *= this.arena.rage;
+    if (t !== this.player && attacker !== this.player && !peers) dmg *= (attacker?.t?.npcDealt ?? 1) * (t.t.npcTaken ?? 1);
     const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
       : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
         : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
@@ -2007,7 +2013,8 @@ export class Raid {
 
   /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。play 收到音量與左右方向 */
   enemySound(source, kind, origin = source.pos, play = null) {
-    if (!this.player.alive || source === this.player) return 0;
+    const watching = !!this.arena && !this.arena.active; // 競技場觀戰：player.pos 是鏡頭看的地方
+    if ((!this.player.alive && !watching) || source === this.player) return 0;
     const def = ENEMY_AUDIO[kind];
     const strength = 1 - origin.distanceTo(this.player.pos) / def.range;
     const vol = strength * def.volume;
@@ -2020,7 +2027,7 @@ export class Raid {
       const [frequency, duration, wave] = def.tone;
       playTone(frequency, duration, vol, wave);
     }
-    this.soundCues.add(source, origin, this.player.pos, strength);
+    if (!watching) this.soundCues.add(source, origin, this.player.pos, strength);
     return vol;
   }
 
@@ -2079,6 +2086,7 @@ export class Raid {
     // 擊飛時身體會離開原地，搜索點與視野判定跟著落地處
     e.pos.copy(this.falls.start(e, { cause, from: attackFrom }));
     if (e.summoner) return;
+    this.arena?.onKill(e);
     if (attackFrom && killer && !sameCombatSide(e, killer)) {
       for (const ally of witnesses) {
         if (!ally.hostileTo(killer)) ally.provokedBy(killer);
@@ -2192,7 +2200,7 @@ export class Raid {
     this.deathT = 2;
     this.deathOutcome = outcome;
     this.operations?.settle(outcome);
-    if (outcome === 'kia') this.ui.message('你陣亡了', '#ff5a5a');
+    if (outcome === 'kia') this.ui.message(this.arena ? '你倒下了，改為觀戰' : '你陣亡了', '#ff5a5a');
   }
 
   // =========================================================

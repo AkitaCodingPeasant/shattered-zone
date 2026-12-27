@@ -65,6 +65,7 @@ export class BossSummons {
       unit.summoner = owner;
       unit.faction = owner.faction;
       unit.squadId = owner.squadId;
+      unit.arenaSide = owner.arenaSide;
       // 杭特原本只會打傭兵，召喚後與其他召喚盟友使用相同的敵我規則。
       unit.canHit = canSummonHit;
       unit.alwaysActive = true;

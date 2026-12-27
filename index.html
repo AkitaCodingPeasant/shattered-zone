@@ -57,6 +57,9 @@
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="scope"></b><b class="ring"></b><b class="dot"></b><b class="rl"></b></div>
   </div>
 
+  <!-- ===== Boss 競技場：對戰畫面 ===== -->
+  <div id="arena-hud" class="hidden"></div>
+
   <!-- ===== 局內演出 ===== -->
   <div id="cinema">
     <div id="cinema-eyes"></div>
@@ -130,6 +133,7 @@
       <button id="btn-start" class="primary">開始</button>
       <button id="btn-boss-sim">Boss 戰模擬器</button>
       <button id="btn-event-sim">特殊事件模擬器</button>
+      <button id="btn-arena">娛樂模式：Boss 競技場</button>
     </div>
   </div>
 
@@ -175,6 +179,24 @@
       <p id="event-sim-error" class="sim-error hidden" role="alert"></p>
       <button id="event-sim-start" class="primary">開始模擬</button>
       <button id="event-sim-back">回到主選單</button>
+    </div>
+  </div>
+
+  <!-- ===== Boss 競技場：設定（隊伍與場地由 ui/arena.js 產生） ===== -->
+  <div id="arena" class="screen hidden">
+    <div class="card">
+      <h2>Boss 競技場</h2>
+      <div id="arena-formats" class="ar-formats" role="group" aria-label="隊伍分配"></div>
+      <div id="arena-teams"></div>
+      <h3>場地</h3>
+      <div id="arena-fields"></div>
+      <p id="arena-note" class="dim"></p>
+      <p id="arena-error" class="sim-error hidden" role="alert"></p>
+      <div class="ar-btns">
+        <button id="arena-back">回到主選單</button>
+        <button id="arena-random">隨機配對</button>
+        <button id="arena-start" class="primary">開戰</button>
+      </div>
     </div>
   </div>
 

@@ -138,6 +138,7 @@
 | 據點槍手：躲掩體裝填、探頭射擊、換位夾擊 | `src/game/coverGunner.js`，數值在 `src/data/enemyAI.js` 的 `GUNNER`。目前只有 `scriptedMaps.js` 寫了 `posts` 的敵人會用 |
 | 追擊上限與交火判定 | `src/data/enemyAI.js` 的 `CHASE.leash`、`recentHit`，`Grunt.updateLeash()` 和 `EnemyMemory.underFire` |
 | 渡鴉：換武器、衝鋒、閃避與包抄 | `src/game/raven.js` 的 `Raven`（繼承 `Grunt`，用 `act()` 換掉交戰與追蹤），數值在 `src/data/raven.js`。登錄在 `BOSS_TYPES` 與 `PLACEABLE_BOSSES` 只是為了借用模擬器，它不是 Boss（`isBoss` 是 false）。模擬人數由 Boss 點的 `pickCount` 與 `members` 決定 |
+| Boss 競技場：隊伍、站位、小隊裝備、節奏 | 見 [Boss 競技場](#boss-競技場) |
 | 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理 |
 
 普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`warden.js`、`baron.js`、`collector.js`、`duelist.js`、`founder.js`、`gatekeeper.js`、`listener.js`、`windpassBosses.js`，其中萊卡、巴爾薩、奧德溫與索爾坎共用 `clipBoss.js` 的骨架。跟著 Boss 走的手下用 `enemyGroup.js` 的 `escortGroup()`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。
@@ -154,3 +155,13 @@
 - 近戰追擊後退中的對手時，用 `Enemy.trackRetreat()` 估計他的後退速度，貼近後用 `followRetreat()` 跟著走。跑與走的切換要有兩個相差夠大的門檻（見 `gatekeeper.js` 的 `rushing`），只用一個距離判斷會每幀切換、模型抖動。焚風刀手與斧手的數值是 `FLAME_MELEE`。
 - 焚風弩手是 `windpassBosses.js` 的 `FlameCrossbow`，走位數值在 `data/windpassBosses.js` 的 `FLANK_SHOOTER`。`makePlan()` 用 `findFlank()` 挑射擊位置，射完再用 `findShelter()` 挑中途的掩蔽。
 - 調整任一跟隨門檻時，檢查開始跟隨、繼續跟隨、停下及遇敵中斷。
+
+### Boss 競技場
+
+玩法見[遊玩指南](gameplay.md#boss-競技場娛樂模式)。選項、小隊裝備強度與節奏的數值在 `src/data/arena.js`，流程在 `src/game/arena.js` 的 `ArenaMatch`，觀眾與隊伍光圈在 `arenaArt.js`，設定畫面與血條在 `src/ui/arena.js`。
+
+- `Raid` 收到 `arena` 選項時建立 `ArenaMatch`，由它取代 `Raid.update()` 的主更新。
+- 敵我只看角色的 `arenaSide`（隊伍編號）。`sameCombatSide()`、`Enemy.hostileTo()` 和 `Hunter.canHit()` 會優先比對它，陣營關係、戒備與記仇都不參與。Boss 召喚或生成新角色時要繼承 `arenaSide`，否則會敵我不分。
+- Boss 清單取自 `PLACEABLE_BOSSES`，新 Boss 登錄後會自動出現。會自己帶手下的 Boss 要另外加進 `ESCORTED_BOSSES`。
+- Boss 對 Boss 時，不套用對非玩家角色的傷害加成與減傷（例如男爵的 2 倍與 0.4 倍）。
+- `ArenaMatch.guide()` 會把最近對手的位置告訴超過 2.5 秒沒看到人的角色，避免雙方找不到人。不用一般方式找目標的新 Boss 要在這裡補上。

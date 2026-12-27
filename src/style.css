@@ -410,6 +410,51 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .note { color: #aaa; }
 .note.offer { color: #ffd27a; }
 
+/* ===== Boss 競技場 ===== */
+#arena .card { width: min(1120px, 96vw); max-height: 96vh; overflow: auto; padding: 20px 26px; gap: 10px; }
+#arena :is(h2, h3, p) { margin: 0; }
+#arena-teams, #arena-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ar-team { border: 1px solid #3a403a; border-top: 4px solid var(--team); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 248px; background: #1c211c; }
+.ar-team h3 { color: var(--team); }
+.ar-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.ar-rows > label:not(.field), .ar-rows .wide { grid-column: 1 / -1; }
+.ar-team.off { opacity: .6; }
+.ar-team .field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #b9bdb2; }
+.ar-team select { background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; width: 100%; }
+.ar-field { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; }
+.ar-field canvas { width: 100%; max-width: 132px; border-radius: 3px; }
+.ar-field.on { border-color: #e8c470; box-shadow: 0 0 0 1px #e8c470; }
+.ar-formats { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-btns { position: sticky; bottom: -20px; background: #171b17; padding: 10px 0; display: flex; justify-content: flex-end; gap: 10px; }
+.ar-btns .primary { min-width: 160px; }
+#arena button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 760px) { #arena-teams, #arena-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 觀戰：游標還給玩家，只留訊息 */
+body.in-raid.arena-watch #app canvas { cursor: default; }
+#hud.arena-watch > :not(#msgs) { display: none; }
+body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
+#arena-hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.ah-top { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; width: min(1100px, 92vw); justify-content: center; }
+.ah-team { flex: 1 1 0; max-width: 360px; min-width: 0; background: rgba(0,0,0,.55); border-left: 4px solid var(--team); border-radius: 4px; padding: 6px 10px; }
+.ah-team b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-team .bar { height: 9px; background: #2a2a2a; margin: 4px 0 2px; border-radius: 2px; overflow: hidden; }
+.ah-team i { display: block; height: 100%; background: var(--team); transition: width .15s; }
+.ah-team small { color: #c9ccc2; font-variant-numeric: tabular-nums; }
+.ah-team.dead { opacity: .45; }
+.ah-clock { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ah-clock.rage { color: #ff8a5a; }
+.ah-call { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); font-size: 84px; font-weight: 800; color: #f4e2b0; }
+.ah-tools { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; pointer-events: auto; background: rgba(0,0,0,.55); border-radius: 6px; padding: 8px 12px; white-space: nowrap; }
+.ah-tools .on { background: #3b6e45; border-color: #5aa26a; }
+.ah-tools span { margin-left: 8px; font-size: 13px; color: #c9ccc2; }
+.ah-result { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%); pointer-events: auto; background: rgba(16,19,16,.92); border: 1px solid #3a403a; border-top: 5px solid var(--team); border-radius: 8px; padding: 18px 32px; text-align: center; }
+.ah-result h2 { margin: 0; font-size: 36px; color: var(--team); }
+.ah-result p { margin: 8px 0; }
+.ah-wins { display: flex; justify-content: center; gap: 18px; }
+.ah-wins span { color: var(--team); }
+.ah-btns { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+
 /* ===== 倉庫 ===== */
 /* 倉庫畫面整頁不捲動：只有倉庫（貨架）格子和出戰裝備欄各自捲動 */
 #stash { flex-direction: column; justify-content: flex-start; padding: 0 28px 16px; overflow: clip; }
