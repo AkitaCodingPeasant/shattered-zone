@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -228,11 +228,13 @@ export class Raid {
     this.vision = new Vision(renderer, this.world, scene);
 
     // ---- 出生點與撤離點（隨機開放全部撤離點的 EXTRACT_SHARE）----
-    const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : noEnemies ? [] : Object.entries(BOSS_SPAWNS)
-      .map(([id, sites]) => [id, rollBossSite(sites.filter((s) => s.map === info.id))])
-      .filter(([, site]) => site);
     const bossSite = bossTest?.site;
     const spawn = bossSite ? bossSite.player ?? simulationStart(map, bossSite.boss) : spawnAt || pick(map.playerSpawns);
+    // Boss 不會出現在隨機出生點附近；指定出生座標（試玩、特殊行動）時不限制
+    const awayFromSpawn = ({ boss: [x, y] }) => !!spawnAt || Math.hypot(x - spawn[0], y - spawn[1]) * CELL >= BOSS_MIN_SPAWN;
+    const bossSites = bossTest ? [[bossTest.bossId, bossTest.site]] : noEnemies ? [] : Object.entries(BOSS_SPAWNS)
+      .map(([id, sites]) => [id, rollBossSite(sites.filter((s) => s.map === info.id), awayFromSpawn)])
+      .filter(([, site]) => site);
     // 先從離出生點 EXTRACT_MIN_TRAVEL 以上的撤離點隨機抽，不夠時補上其餘最遠的
     const travel = (e) => Math.hypot(e.x - spawn[0], e.y - spawn[1]) * CELL;
     // 轉移撤離點（EXTRACTS 的 to）：每局都有，不佔名額；有填 quest 的要接了任務才開放

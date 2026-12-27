@@ -168,8 +168,10 @@ export const ENEMY_SPAWNS = [
 export const BOSS_SPAWNS = [
   {"boss":"ironFist","name":"東區住宅","x":356,"y":205,"chance":50,"player":[345,206],"enemies":[{"faction":"witch","type":"musketeer","cell":[370,206]},{"faction":"witch","type":"swordsman","cell":[364,214]},{"faction":"merchant","type":"crossbowman","cell":[346,204]},{"faction":"raider","type":"swordsman","cell":[357,210]}]},
   {"boss":"ironFist","name":"上城街口","x":287,"y":118,"chance":50,"player":[286,132],"enemies":[{"faction":"witch","type":"musketeer","cell":[281,110]},{"faction":"witch","type":"swordsman","cell":[292,117]},{"faction":"merchant","type":"crossbowman","cell":[277,118]},{"faction":"raider","type":"swordsman","cell":[287,126]}]},
-  {"boss":"josh","name":"西區住宅東南綠地","x":206,"y":213,"chance":50,"player":[206,225],"enemies":[{"faction":"raider","type":"musketeer","cell":[196,205]},{"faction":"raider","type":"swordsman","cell":[220,212]},{"faction":"witch","type":"crossbowman","cell":[196,217]},{"faction":"merchant","type":"swordsman","cell":[217,222]}]},
-  {"boss":"josh","name":"教堂內部","x":200,"y":112,"player":[199,126],"enemies":[{"faction":"raider","type":"crossbowman","cell":[191,110]},{"faction":"raider","type":"swordsman","cell":[202,116]},{"faction":"witch","type":"musketeer","cell":[195,122]},{"faction":"merchant","type":"crossbowman","cell":[205,120]}],"chance":50},
+  {"boss":"josh","name":"西區住宅東南綠地","x":206,"y":213,"chance":25,"player":[206,225],"enemies":[{"faction":"raider","type":"musketeer","cell":[196,205]},{"faction":"raider","type":"swordsman","cell":[220,212]},{"faction":"witch","type":"crossbowman","cell":[196,217]},{"faction":"merchant","type":"swordsman","cell":[217,222]}]},
+  {"boss":"josh","name":"教堂內部","x":200,"y":112,"player":[199,126],"enemies":[{"faction":"raider","type":"crossbowman","cell":[191,110]},{"faction":"raider","type":"swordsman","cell":[202,116]},{"faction":"witch","type":"musketeer","cell":[195,122]},{"faction":"merchant","type":"crossbowman","cell":[205,120]}],"chance":25},
+  {"boss":"josh","name":"海崖莊園前院","x":554,"y":126,"chance":25},
+  {"boss":"josh","name":"南岸倉庫街","x":268,"y":338,"chance":25},
   {"boss":"hunter","name":"城外田園","x":122,"y":152,"simulationOnly":true,"player":[54,199],"patrol":[[122,152],[121,157],[116,152],[116,144],[119,140],[122,144]],"mercenaries":[[54,202],[56,203],[57,204],[54,205]]},
   {"boss":"leon","name":"倉庫與造船廠","x":359,"y":251,"simulationOnly":true,"player":[359,236],"members":[{"role":"blade","cell":[355,246]},{"role":"blade","cell":[364,246]},{"role":"axe","cell":[358,248]},{"role":"axe","cell":[362,248]}]},
   {"boss":"ronin","name":"西區住宅東南綠地","x":206,"y":213,"simulationOnly":true,"player":[206,225]},
@@ -178,6 +180,7 @@ export const BOSS_SPAWNS = [
   {"boss":"duelist","name":"城堡訓練場","x":390,"y":128,"simulationOnly":true,"player":[376,129]},
   {"boss":"founder","name":"西區住宅東南綠地","x":206,"y":210,"simulationOnly":true,"player":[206,225]},
   {"boss":"founder","name":"鑄砲廠","x":641,"y":230,"chance":50,"player":[628,249],"garrison":{"faction":"raider","area":[606,194,78,58]}},
+  {"boss":"founder","name":"火藥庫北院","x":558,"y":380,"chance":50,"garrison":{"faction":"raider","area":[532,370,58,44]}},
   {"boss":"gatekeeper","name":"城堡中庭","x":351,"y":79,"chance":100,"player":[352,100],"members":[{"role":"gunner","cell":[336,84]},{"role":"gunner","cell":[336,94]},{"role":"gunner","cell":[368,84]},{"role":"gunner","cell":[368,94]},{"role":"gunner","cell":[347,72]},{"role":"gunner","cell":[357,72]}],"entrance":[[337,74,31,19],[337,93,3,5],[365,93,3,5]],"arena":[333,63,39,42]},
 ];
 

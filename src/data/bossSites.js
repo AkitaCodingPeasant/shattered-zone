@@ -25,10 +25,16 @@ const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 /** 同一位 Boss 在這張地圖的機率加總（%） */
 export const chanceTotal = (sites, boss) => sites.reduce((sum, s) => sum + (s.boss === boss && !s.simulationOnly ? s.chance : 0), 0);
 
-/** 依機率抽出同一位 Boss 這局的出現點，沒抽中回傳 undefined */
-export function rollBossSite(sites) {
-  let roll = Math.random() * 100;
-  return sites.find((s) => !s.simulationOnly && (roll -= s.chance) < 0);
+/**
+ * 依機率抽出同一位 Boss 這局的出現點，沒抽中回傳 undefined。
+ * allowed(site) 排除這局不能用的地點，它的機率依比例分給其他地點，出現的總機率不變；全部被排除時這局不出現。
+ */
+export function rollBossSite(sites, allowed = () => true) {
+  const formal = sites.filter((s) => !s.simulationOnly);
+  const open = formal.filter(allowed);
+  const sum = (list) => list.reduce((total, s) => total + s.chance, 0);
+  let roll = Math.random() * 100 * sum(open) / (sum(formal) || 1);
+  return open.find((s) => (roll -= s.chance) < 0);
 }
 
 /** 對 Boss 點的所有座標套用 cell([x, y])，駐地範圍套用 rect([x, y, 寬, 深]) */
