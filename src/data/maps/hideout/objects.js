@@ -3,6 +3,7 @@
 export const DISTRICTS = [
   {"name":"大廳","x":17,"y":20},
   {"name":"訓練場","x":41,"y":19},
+  {"name":"軍械廳","x":40,"y":8},
 ];
 
 export const PLAYER_SPAWNS = [[17,23]];
@@ -28,6 +29,9 @@ export const PROPS = [
   // 還沒擴建：休息處、符文桌
   ["bunk",4,29,0], ["bunk",11,29,0], ["mirror",10,28,0], ["slab",8,32,0], ["brokencase",4,32,0],
   ["altar",21,29,0], ["slab",19,32,0], ["brokencase",26,31,0],
+  // 軍械廳：武器架、三個假人的底座（掛上去的東西由 game/armoryView.js 擺）
+  ["weaponwall",35,5,0], ["dollstand",43,6,0], ["dollstand",46,6,0], ["dollstand",49,6,0],
+  ["carpet",37,8,1], ["lamp",32,6,0], ["lamp",40,5,0], ["lamp",47,8,0], ["barrels",49,10,0],
   // 訓練場
   ["rack",33,12,0], ["rack",36,12,0], ["banner",40,12,0], ["banner",46,12,0], ["stack",49,12,0], ["barrels",31,26,0],
   ["log",38,26,0], ["stack",49,25,0], ["lamp",34,14,0], ["lamp",34,24,0], ["lamp",47,14,0], ["lamp",47,23,0],

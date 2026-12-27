@@ -434,7 +434,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
 #stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
-#stash:is(.mailing, .crafting) #sec-trader, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
+#stash:is(.mailing, .crafting, .armoring) #sec-trader, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
 #stash.questing #shop-pane, #stash:not(.questing) #quest-pane { display: none !important; }
 #shop-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 /* 交易時貨架和右邊的倉庫／身上一樣高：兩邊的捲動區都撐滿欄高 */
@@ -485,6 +485,19 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #mail-view h4 { margin: 0 0 4px; font-size: 17px; color: #e8c470; }
 #mail-view .mail-text { white-space: pre-line; line-height: 1.6; color: #d8d2c0; }
 #mail-view .igrid { margin-top: 8px; }
+/* 軍械廳：假人的三格裝備排在一起，下面是武器架 */
+#sec-armory { display: flex; flex-direction: column; min-height: 0; }
+#armory-pane { flex: 1; }
+.ar-head { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.ar-head b { font-size: 16px; color: #e8c470; }
+.ar-head button { margin-left: auto; }
+.ar-dolls { display: flex; gap: 12px; margin-bottom: 20px; }
+.ar-doll { padding: 8px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; }
+.ar-doll h5 { margin: 0 0 6px; font-size: 12px; color: #9aa39a; font-weight: 600; }
+.ar-doll .grid { grid-template-columns: repeat(3, var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 8px; }
+.ar-doll .grid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
+.ar-doll .grid .cell .nm { font-size: 11px; }
+.ar-doll button { width: 100%; font-size: 12px; padding: 3px 0; }
 /* 製作 */
 #sec-craft { display: flex; flex-direction: column; min-height: 0; }
 #craft-pane { display: flex; flex-direction: column; gap: 14px; flex: 1; }

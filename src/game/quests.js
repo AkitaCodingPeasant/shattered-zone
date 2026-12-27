@@ -1,3 +1,4 @@
+import { armoryItems } from '../core/armory.js';
 import { CELL } from '../config.js';
 import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, TALK_RANGE, MODE_NAME, objNeed, fromStash, objOpen } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
@@ -135,7 +136,7 @@ export function completeQuest(save, q, stash) {
 /** 存檔裡（倉庫、背包與容器內容、身上、信箱）這種物品有幾個 */
 export function ownedCount(save, id) {
   const lo = save.loadout;
-  const top = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []),
+  const top = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []), ...armoryItems(save),
     ...(save.mail || []).flatMap((m) => m.items)].filter(Boolean);
   const deep = (it) => [it, ...(it.contents || []).flatMap(deep)];
   const all = top.flatMap(deep);

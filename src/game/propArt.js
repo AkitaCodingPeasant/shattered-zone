@@ -3,6 +3,7 @@
 // 佔地在 data/footprints.js，模型以範圍中心為原點。馬車的 +z 是車尾，帳篷的 +z 是門口。
 // 原木類和單塊石材高約 0.8 公尺，和矮掩體一樣高；石材堆約 2.4 公尺，擋視線。
 import * as THREE from 'three';
+import { RACK_WALL } from '../data/hideout.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SIZE = 256;
@@ -712,7 +713,28 @@ function mirrorGeometry() {
   ]);
 }
 
+/** 軍械廳的武器牆：往後斜的木架，下緣在南側。板面與武器由 armoryView.js 依等級掛上（斜度見 data/hideout.js 的 RACK_WALL） */
+function weaponwallGeometry() {
+  const { tilt } = RACK_WALL, back = [Math.sin(tilt), Math.cos(tilt)]; // 板面往下的方向是 (-back[0], back[1])
+  const at = (along, off) => [1.18 - along * back[0] - off * back[1], 0.02 + along * back[1] - off * back[0]];
+  return merge([
+    ...[-2.36, -0.8, 0.8, 2.36].map((x) => box('beam', [0.12, 0.12, 2.86], [x, ...at(0, 0.12)], tilt)),
+    ...[-1.4, 1.4].map((along) => box('beam', [4.84, 0.14, 0.12], [0, ...at(along, 0)], tilt)),
+    ...[-2.36, 2.36].flatMap((x) => [box('beam', [0.14, 0.12, 1.9], [x, 0.06, 0]), box('beam', [0.12, 2.1, 0.12], [x, 1.05, -0.88])]),
+  ]);
+}
+
+/** 軍械廳假人的圓木底座 */
+function dollstandGeometry() {
+  return merge([
+    mapTo(new THREE.CylinderGeometry(0.44, 0.48, 0.12, 16).translate(0, 0.06, 0), 'beam'),
+    mapTo(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 16).translate(0, 0.14, 0), 'planks'),
+    mapTo(new THREE.TorusGeometry(0.44, 0.02, 6, 20).rotateX(Math.PI / 2).translate(0, 0.12, 0), 'gold'),
+  ]);
+}
+
 const MODELS = {
+  weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry, mirror: mirrorGeometry,

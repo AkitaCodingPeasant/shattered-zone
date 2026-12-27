@@ -1,3 +1,4 @@
+import { armoryItems, freshArmory } from './armory.js';
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, weaponSlots, slotsFor } from '../data/items.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
@@ -129,7 +130,7 @@ function returnEngraves(save) {
     }
   };
   const lo = save.loadout;
-  for (const list of [save.stash, lo.weapons, lo.pockets, [lo.backpack, lo.vault], ...(save.mail || []).map((m) => m.items)]) visit(list);
+  for (const list of [save.stash, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), ...(save.mail || []).map((m) => m.items)]) visit(list);
   if (!out.length) return;
   const g = stashGrid(save); // 不整理倉庫，只找空位補進去
   for (const it of out) g.addGrow(it, 9999);
@@ -228,6 +229,7 @@ export function defaultSave() {
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
     crafts: {},  // 藏身處進行中的製作（core/crafting.js）
+    armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
     keep: [],    // 手動標記「保留」的雜物 id，出售全部雜物時跳過
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
@@ -342,6 +344,7 @@ export function loadSave() {
       if (consignee?.prog?.length === 1) consignee.prog.unshift(1);
       s.mail ||= [];
       s.crafts ||= {};
+      s.armory ||= freshArmory();
       s.keep ||= [];
       s.seenScenes ||= [];
       return s;

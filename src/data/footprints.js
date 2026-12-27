@@ -48,6 +48,8 @@ export const FOOTPRINTS = {
   barrels: ['oo'],
   stove: ['##', '##'],
   mirror: ['o'],
+  weaponwall: ['ooooo', 'ooooo'],
+  dollstand: ['o'],
   // 黑礁監獄島：行刑場與腥紅工坊
   stake: ['o'],
   blanks: ['oo'],

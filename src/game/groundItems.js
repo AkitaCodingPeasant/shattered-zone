@@ -30,8 +30,8 @@ function glowMap() {
   return glowTexture;
 }
 
-/** 平放的物品模型：圖示的視線方向朝上、圖示的上方朝北，底部貼著 y = 0 */
-function layFlat(item) {
+/** 平放的物品模型：圖示的視線方向朝上、圖示的上方朝北，底部貼著 y = 0。scaleOf(外框大小) 自訂縮放（軍械廳的武器牆） */
+export function layFlat(item, scaleOf = null) {
   const { obj, dir, dispose } = openModel(item);
   const d = new THREE.Vector3(...dir).normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
@@ -48,7 +48,7 @@ function layFlat(item) {
   holder.add(obj);
   const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
   const cells = Math.max(...ITEMS[item.id].size);
-  const k = LENGTH[Math.min(cells, LENGTH.length - 1)] / Math.max(size.x, size.z);
+  const k = scaleOf ? scaleOf(size) : LENGTH[Math.min(cells, LENGTH.length - 1)] / Math.max(size.x, size.z);
   obj.scale.setScalar(k);
   obj.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2).multiplyScalar(k);
   holder.traverse((o) => { if (o.isMesh) o.castShadow = true; });

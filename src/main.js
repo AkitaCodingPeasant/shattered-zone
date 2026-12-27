@@ -14,6 +14,7 @@ import { acceptQuest, applyQuestResult, ownedCount, openQuests, questStatus } fr
 import { Enemy } from './game/enemy.js';
 import { QUEST } from './data/quests.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
+import { armoryItems } from './core/armory.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
@@ -98,9 +99,9 @@ function goStash() {
 function hideoutKit() {
   const deep = (it) => (it ? [it, ...(it.contents || []).flatMap(deep)] : []);
   const lo = save.loadout;
-  const all = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...lo.weapons].flatMap(deep);
+  const all = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...lo.weapons, ...armoryItems(save)].flatMap(deep);
   const ammo = new Set(all.flatMap((it) => [ITEMS[it.id].ammo && it.id, it.ammo ?? ITEMS[it.id].weapon?.ammo]).filter(Boolean));
-  return { loadout: { ...deepClone(lo), skill: save.skill }, ammo, look: save.look };
+  return { loadout: { ...deepClone(lo), skill: save.skill }, ammo, look: save.look, armory: deepClone(save.armory) };
 }
 
 // ---- 序章（save.intro，見 core/save.js）----
@@ -162,6 +163,7 @@ function useHideout(use) {
   goStash();
   if (use === 'deploy') stash.openDeploy(() => goHideout());
   if (use === 'craft') stash.openCraft();
+  if (use === 'armory') stash.openArmory();
 }
 
 /** 設施的製作進度（藏身處的互動提示） */
@@ -247,7 +249,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
       seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, onUse: useHideout, craftNote },
+      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote },
     });
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);

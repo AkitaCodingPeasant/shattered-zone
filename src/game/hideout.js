@@ -8,6 +8,7 @@ import { RuneBracelet } from './runes.js';
 import { Skill } from './skills.js';
 import { TrainingDummy } from './trainingDummy.js';
 import { buildProp } from './propArt.js';
+import { ArmoryView } from './armoryView.js';
 
 /** 藏身處的背包：彈藥無限（只限玩家擁有的種類），其他東西也不會真的用掉 */
 class TrainingBag extends Carry {
@@ -24,10 +25,10 @@ class TrainingBag extends Carry {
 /**
  * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
  * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
- * onUse('stash' | 'deploy' | 'craft' | 'mirror')：開倉庫、選地圖、製作、換外觀，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
+ * onUse('stash' | 'deploy' | 'craft' | 'mirror' | 'armory')：開倉庫、選地圖、製作、換外觀、軍械廳，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
  */
 export class Hideout {
-  constructor(raid, { ammo, onUse, craftNote }) {
+  constructor(raid, { ammo, armory, onUse, craftNote }) {
     this.raid = raid;
     this.onUse = onUse;
     this.craftNote = craftNote;
@@ -39,6 +40,8 @@ export class Hideout {
       raid.scene.add(mesh);
       return mesh;
     });
+    this.armoryView = new ArmoryView(raid.scene, (x, z) => raid.world.heightAt(x * CELL, z * CELL));
+    this.setArmory(armory);
     this.numbers = new DamageNumbers();
     this.setAmmo(ammo);
   }
@@ -51,9 +54,16 @@ export class Hideout {
     p.bag = new TrainingBag(p.pockets, () => p.backpack, ammo);
   }
 
+  /** 軍械廳展示的東西（存檔的複製品） */
+  setArmory(armory) {
+    this.armory = armory;
+    this.armoryView.set(armory);
+  }
+
   /** 從倉庫回來：換上目前的出戰裝備，留在原地 */
-  equip({ loadout, ammo, look }) {
+  equip({ loadout, ammo, look, armory }) {
     const p = this.raid.player;
+    this.setArmory(armory);
     p.runes.dispose();
     Object.assign(p, { heal: null, spell: null, flow: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
     p.runes = new RuneBracelet(p, this.raid, loadout.runes || []);
@@ -76,9 +86,15 @@ export class Hideout {
     return STATIONS.flatMap((s) => {
       const d = Math.hypot(s.x - pos.x, s.y - pos.z);
       if (d > s.reach) return [];
-      return [s.use ? { ref: s, text: s.text, note: s.use === 'craft' ? this.craftNote(s.id) : s.note, d, ok: true, hold: 0, run: () => this.onUse(s.use) }
+      return [s.use ? { ref: s, text: s.text, note: this.noteOf(s), d, ok: true, hold: 0, run: () => this.onUse(s.use) }
         : { ref: s, text: s.name, note: '尚未擴建', d, ok: false, hold: 0 }];
     });
+  }
+
+  noteOf(s) {
+    if (s.use === 'craft') return this.craftNote(s.id);
+    if (s.use === 'armory') return this.armory.level[s.id] ? `${this.armory.level[s.id]} 級` : '還沒擴建，可以升級';
+    return s.note;
   }
 
   update(dt) {
@@ -88,5 +104,5 @@ export class Hideout {
     this.numbers.update(dt, this.raid.camera, this.dummies);
   }
 
-  dispose() { this.numbers.dispose(); }
+  dispose() { this.numbers.dispose(); this.armoryView.dispose(); }
 }

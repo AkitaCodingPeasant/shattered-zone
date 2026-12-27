@@ -27,6 +27,7 @@
 - 互動地點與假人位置在 `src/data/hideout.js`，搬動地圖上的家具時要一起改。`use` 沒填的地點是還沒擴建的空位。製作配方見 [物品與存檔開發](items-dev.md#常見改動)。
 - 和戰局不同的行為在 `src/game/hideout.js`，假人在 `src/game/trainingDummy.js`，傷害數字在 `src/ui/damageNumbers.js`。
 - 開倉庫時藏身處留著、暫停更新，回來時由 `Hideout.equip()` 換上裝備。身上的東西是存檔的複製品，不寫回存檔。
+- 軍械廳的升級費用、格數與擺放位置在 `src/data/hideout.js` 的 `ARMORY`，存檔規則在 `src/core/armory.js`（`save.armory`），3D 展示在 `src/game/armoryView.js`，介面是 `screens.js` 的 `armoryHTML()`。要算玩家擁有的全部物品時，記得加上 `armoryItems(save)`。
 - 鏡子的畫面在 `src/ui/mirror.js`，可選的顏色在 `src/data/appearance.js`，選好的存在 `save.look`。
 - 序章兩段演出 `hideout_arrival`、`hideout_departure` 由 `main.js` 的 `playArrival()`、`departHideout()` 播放，進度在 `save.intro`。倉庫的「重置」會重播，方便試玩。搬動倉庫、地圖桌或樓梯時要重看這兩段。
 - 進入戰局前要先釋放藏身處，因為 HUD 同時只能接一場戰局（見 `deploy()`）。
