@@ -1,4 +1,4 @@
-import { ARENA_BOSSES, ARENA_FIELDS, ARENA_FORMATS, ARENA_HP, ARENA_LIMITS, ARENA_RULES, ARENA_SPEEDS, ARENA_TEAMS, ESCORTED_BOSSES, SPECIAL_RESIST, SQUAD_GEARS, SQUAD_TYPES, arenaProblem } from '../data/arena.js';
+import { ARENA_BOSSES, ARENA_FIELDS, ARENA_FORMATS, ARENA_HP, ARENA_LIMITS, ARENA_RULES, ARENA_SPEEDS, ARENA_TEAMS, ESCORTED_BOSSES, RESIST_MODES, SPECIAL_RESIST, SQUAD_GEARS, SQUAD_TYPES, arenaProblem } from '../data/arena.js';
 import { buildMap } from '../data/map.js';
 import { BOSS_NAMES } from '../data/items.js';
 import { pick } from '../core/util.js';
@@ -16,7 +16,7 @@ function entryLabel(t) {
   if (t.kind === 'player') return '玩家';
   if (t.kind === 'raven') return `渡鴉${times}`;
   if (t.kind === 'squad') return `${SQUAD_GEARS[t.gear].name}${SQUAD_TYPES[t.type].name}小隊 ×${t.count}`;
-  return `${BOSS_NAMES[t.boss]}${times}${t.escort && ESCORTED_BOSSES.includes(t.boss) ? '（帶手下）' : ''}${t.resist && SPECIAL_RESIST[t.boss] ? '（減傷）' : ''}`;
+  return `${BOSS_NAMES[t.boss]}${times}${t.escort && ESCORTED_BOSSES.includes(t.boss) ? '（帶手下）' : ''}${SPECIAL_RESIST[t.boss] && t.resist !== 'npc' ? `（減傷：${RESIST_MODES[t.resist].name}）` : ''}`;
 }
 
 const teamLabel = (team) => team.entries.map(entryLabel).join('、');
@@ -25,7 +25,7 @@ const teamLabel = (team) => team.entries.map(entryLabel).join('、');
 export class ArenaScreen {
   constructor(onStart, onBack) {
     this.onStart = onStart;
-    const entry = (kind, boss, side) => ({ kind, side, boss, hp: 1, count: 1, escort: true, resist: false, type: 'balanced', gear: 'normal', loadout: 'eliteRifle' });
+    const entry = (kind, boss, side) => ({ kind, side, boss, hp: 1, count: 1, escort: true, resist: 'npc', type: 'balanced', gear: 'normal', loadout: 'eliteRifle' });
     this.setup = { field: ARENA_FIELDS[0].id, entries: [entry('boss', 'ironFist', 0), entry('boss', 'josh', 1), entry('none', 'ronin', 2), entry('none', 'baron', 3)] };
     $('arena-back').onclick = onBack;
     $('arena-random').onclick = () => this.shuffle();
@@ -73,7 +73,7 @@ export class ArenaScreen {
   edit(el) {
     const t = this.setup.entries[el.dataset.team], key = el.dataset.key;
     if (!t) return;
-    t[key] = ['count', 'side', 'hp'].includes(key) ? +el.value : key === 'escort' || key === 'resist' ? el.value === 'true' : el.value;
+    t[key] = ['count', 'side', 'hp'].includes(key) ? +el.value : key === 'escort' ? el.value === 'true' : el.value;
     // 玩家只能佔一欄：換欄時原本那欄改成不出場
     if (key === 'kind' && t.kind === 'player') for (const o of this.setup.entries) if (o !== t && o.kind === 'player') o.kind = 'none';
     if (key === 'kind') t.count = t.kind === 'squad' ? 5 : 1;
@@ -88,7 +88,7 @@ export class ArenaScreen {
       t.kind = pick(['boss', 'boss', 'boss', 'squad', 'raven']);
       t.boss = pick(ARENA_BOSSES);
       t.escort = Math.random() < 0.7;
-      t.resist = false;
+      t.resist = 'npc';
       t.type = pick(Object.keys(SQUAD_TYPES));
       t.gear = pick(Object.keys(SQUAD_GEARS));
       t.count = t.kind === 'boss' ? 1 : t.kind === 'raven' ? pick([1, 2, 3]) : pick([4, 5, 6, 8]);
@@ -98,7 +98,7 @@ export class ArenaScreen {
 
   render() {
     const { entries, field } = this.setup;
-    const select = (n, key, label, options, value) => `<label class="field${key === 'boss' || key === 'loadout' ? ' wide' : ''}">${label}<select data-team="${n}" data-key="${key}">${options.map(([id, name]) => `<option value="${id}"${id === String(value) ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
+    const select = (n, key, label, options, value) => `<label class="field${['boss', 'loadout', 'resist'].includes(key) ? ' wide' : ''}">${label}<select data-team="${n}" data-key="${key}">${options.map(([id, name]) => `<option value="${id}"${id === String(value) ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
     const counts = (kind) => Array.from({ length: ARENA_LIMITS[kind] }, (_, i) => [String(i + 1), `${i + 1} 名`]);
     const names = (table) => Object.entries(table).map(([id, v]) => [id, v.name]);
     $('arena-teams').innerHTML = entries.map((t, n) => {
@@ -112,7 +112,7 @@ export class ArenaScreen {
       if (t.kind === 'raven') rows.push(select(n, 'count', '人數', counts('raven'), t.count));
       if (t.kind !== 'none') rows.push(select(n, 'hp', '血量', ARENA_HP.map((k) => [String(k), `×${k}`]), t.hp));
       if (t.kind === 'boss' && ESCORTED_BOSSES.includes(t.boss)) rows.push(select(n, 'escort', '手下', [['true', '帶手下'], ['false', '單獨出場']], t.escort));
-      if (t.kind === 'boss' && SPECIAL_RESIST[t.boss]) rows.push(select(n, 'resist', '特殊減傷', [['false', '無'], ['true', `受傷 ×${SPECIAL_RESIST[t.boss]}`]], t.resist));
+      if (t.kind === 'boss' && SPECIAL_RESIST[t.boss]) rows.push(select(n, 'resist', `特殊減傷 ×${SPECIAL_RESIST[t.boss]}`, names(RESIST_MODES), t.resist));
       return `<section class="ar-team${t.kind === 'none' ? ' off' : ''}" style="--team:${css(ARENA_TEAMS[t.side].color)}"><h3>${t.kind === 'none' ? '空位' : ARENA_TEAMS[t.side].name}</h3><div class="ar-rows">${rows.join('')}</div></section>`;
     }).join('');
     for (const el of $('arena-fields').children) {
