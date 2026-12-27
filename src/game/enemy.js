@@ -937,10 +937,11 @@ export class Enemy {
     const u = this.mesh.userData;
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
-    this.mesh.rotation.y = sk && sk.moving ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
+    const back = sk?.moving && this.rollBack; // 後滾：面向前方往後翻（渡鴉）
+    this.mesh.rotation.y = sk && sk.moving && !back ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
-    const roll = rolling ? sk.progress * Math.PI * 2 : 0;
+    const roll = rolling ? sk.progress * Math.PI * 2 * (back ? -1 : 1) : 0;
     if (sk?.active && !this.soundedSkill) this.raid.enemySound(this, 'rush');
     this.soundedSkill = !!sk?.active;
     this.handling.update(this.weapon, u.hold, (layers) => {

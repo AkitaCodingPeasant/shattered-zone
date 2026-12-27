@@ -11,6 +11,7 @@
  *   allyFaction     陪練敵人裡這個陣營和玩家同隊：互相打不到，看得到 Boss 時也會替玩家顯示 Boss
  *   mercenaries     Boss 模擬的敵對傭兵 [[x, y], …]
  *   members         小隊成員站位 [{ role, cell }]，省略時站在 Boss 附近（role 與隊伍組成見 windpassBosses.js 的 BOSS_SQUADS）
+ *   pickCount       true＝模擬器可以選人數，1 名到 members 全到齊（目前只有渡鴉）
  *   patrol          杭特的巡路點 [[x, y], …]
  *   entrance        入場範圍 [[x, y, 寬, 深], …]：玩家走進去才帶著手下出現，並播放演出（cutscenes.js 的 'entrance'）。Boss 模擬照常直接出現
  *   arena           主場範圍 [x, y, 寬, 深]：對手離開後的反應由各 Boss 決定（目前只有奧德溫會追擊）
@@ -18,7 +19,7 @@
  */
 
 /** 可以放在地圖上的 Boss，也是模擬器的排列順序 */
-export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper'];
+export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper', 'raven'];
 
 const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 

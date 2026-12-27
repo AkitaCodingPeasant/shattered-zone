@@ -270,11 +270,14 @@ export class Grunt extends Enemy {
     const x = this.pos.x, z = this.pos.z;
     if (swinging) this.meleeAttacking(dt);
     else {
-      STATES[this.state].update(this, dt);
+      this.act(dt);
       if (this.pos.x === x && this.pos.z === z && this.aimT == null) this.makeRoom(dt);
     }
     this.syncMesh(dt, this.pos.x - x, this.pos.z - z);
   }
+
+  /** 執行目前狀態的行動；渡鴉用自己的打法取代其中幾種 */
+  act(dt) { STATES[this.state].update(this, dt); }
 
   // ---------- 走位 ----------
   /** 走路時往旁邊讓開隊友；旁邊沒空間就照原路走，可以短暫穿過 */

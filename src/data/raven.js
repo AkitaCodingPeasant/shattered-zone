@@ -1,0 +1,76 @@
+/**
+ * 渡鴉：獵巫者的祕密精銳。血量、速度和玩家相同，沒有特殊能力，靠走位、換武器與閃避取勝（行為在 game/raven.js）。
+ *
+ * RAVEN 沿用 enemy.js 的 ENEMY_TYPES 欄位，另外：
+ *  guns、blades   武器池 [[武器 id, 權重]]，每人各抽一把
+ *
+ * RAVEN_ARMS：每把武器的傷害倍率 dmgMul，弩另有瞄準時間 aimTime（秒）
+ *
+ * RAVEN_SWAP（切換武器，距離公尺、時間秒）：
+ *  draw           對手進到這個距離內就拔劍；drawEmpty 是弩沒箭時的距離
+ *  sheath         拿劍時對手離這麼遠就換回弩
+ *  time           換武器花多久，這段時間不能攻擊；lock 兩次切換至少隔多久
+ *  fleeSpeed      對手以多快的速度（公尺／秒）遠離算逃跑；fleeTime 持續多久就換回弩；fleeMin 這個距離內不換
+ *  unseen         拿劍時看不到對手多久換回弩
+ *  mateGap        一次只有最近的一人拿劍，其他人要被貼到這個距離內才拔劍
+ *
+ * RAVEN_CHARGE（聽到換彈就拔劍衝鋒）：
+ *  hear           聽得到換彈的距離；reaction 反應時間；time 最多衝多久
+ *  giveUp         對手換完彈後，還離這麼遠就放棄衝鋒
+ *  roll、rollChance  追擊時前滾拉近的距離範圍，與每秒機率
+ *
+ * RAVEN_EVADE（閃避）：
+ *  reaction       看到箭後多久才能反應
+ *  margin         離彈道多遠才算安全（加在命中半徑外）
+ *  rollEta        箭多久內會到、又跑不掉時才翻滾
+ *  rollCd         翻滾冷卻
+ *  arc            來彈方向在正面多大角度內才看得到（弧度，左右合計）
+ *  gunChance      火槍是瞬間命中、不可能用跑的閃過，只能翻滾：成功機率；gunWatch 至少要盯著對手多久；gunMin 這個距離內閃不掉
+ *  meleeReaction、meleeChance  看到近戰起手後的反應時間，與後滾閃開的機率
+ *  disengage      自己一套砍完後，後滾拉開的機率
+ *
+ * RAVEN_FLANK（拿弩包抄）：
+ *  distances      射擊位置離對手多遠；turns 每次繞多大角度，依序嘗試（弧度）
+ *  avoid          路線離對手至少多遠
+ *  replan         一條路線最多跑多久；moved 對手移動多遠就重新規劃；look 到位後看不到人多久換下一處
+ *  lead           預判移動的比例；lock 開火前多久鎖定方向；turn 瞄準時的轉向速度；aimWalk 瞄準時的移動速度倍率
+ *  gap            兩次射擊之間的間隔
+ *  cover          換彈時在多遠內找掩體；coverRetry 多久重找一次
+ *
+ * RAVEN_LEASH：離開開戰位置多遠後不再追（公尺）
+ */
+import { PLAYER } from '../config.js';
+
+export const RAVEN = {
+  name: '渡鴉', hp: PLAYER.hp, speed: PLAYER.speed, run: PLAYER.sprint,
+  guns: [['heavyxbow', 1], ['repeater', 1]], blades: [['longsword', 1], ['greatsword', 1]],
+  armor: ['armor_vest', 'helm_visor'], skill: 'roll', mods: null, crit: 0, ap: 0,
+  view: 38, fov: Math.PI * 0.8, reaction: 0.35, perceiveInterval: 0.08, aimErr: 0.008,
+  windupMul: 1.3, attackGap: [0.25, 0.6], poise: 0.7, loot: 'captain',
+};
+
+export const RAVEN_ARMS = {
+  heavyxbow: { dmgMul: 0.7, aimTime: 0.55 },
+  repeater: { dmgMul: 0.9, aimTime: 0.4 },
+  longsword: { dmgMul: 0.9 },
+  greatsword: { dmgMul: 0.8 },
+};
+
+export const RAVEN_SWAP = { draw: 5, drawEmpty: 9, sheath: 11, time: 0.35, lock: 0.8, fleeSpeed: 3, fleeTime: 0.35, fleeMin: 4, unseen: 1.2, mateGap: 2 };
+
+export const RAVEN_CHARGE = { hear: 20, reaction: [0.15, 0.3], time: 3.5, giveUp: 6, roll: [5, 9], rollChance: 0.9 };
+
+export const RAVEN_EVADE = {
+  reaction: [0.07, 0.13], margin: 0.15, rollEta: 0.2, rollCd: 2.5, arc: Math.PI * 1.2,
+  gunChance: 0.6, gunWatch: 0.35, gunMin: 4,
+  meleeReaction: 0.13, meleeChance: 0.6, disengage: 0.35,
+};
+
+export const RAVEN_FLANK = {
+  distances: [13, 9, 17], turns: [50, 80, 115, 25].map((deg) => deg * Math.PI / 180),
+  avoid: 6, replan: 2.5, moved: 5, look: 1,
+  lead: 0.85, lock: 0.12, turn: 9, aimWalk: 0.6, gap: [0.35, 0.8],
+  cover: 10, coverRetry: 1.5,
+};
+
+export const RAVEN_LEASH = 90;
