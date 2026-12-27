@@ -18,12 +18,12 @@ export const ENEMY_AUDIO = {
   bladeStuck: { range: 44, volume: 0.6, layers: GROUND.blade }, // 刺空插進地面
   impact: { range: 48, volume: 0.42, layers: HEAVY_HIT },
   rush: { range: 48, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
-  walk: { range: 16, volume: 0.15, layers: WALK_STEP },
-  run: { range: 26, volume: 0.24, layers: RUN_STEP },
+  walk: { range: 16, volume: 0.11, layers: WALK_STEP },
+  run: { range: 26, volume: 0.18, layers: RUN_STEP },
   reload: { range: 24, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
   handling: { range: 24, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
-  search: { range: 16, volume: 0.5 }, // 依容器材質不同，聲音在 bodySounds.js,
-  heal: { range: 16, volume: 0.36 }, // 依治療物品不同，聲音在 bodySounds.js
+  search: { range: 16, volume: 0.34 }, // 依容器材質不同，聲音在 bodySounds.js,
+  heal: { range: 16, volume: 0.25 }, // 依治療物品不同，聲音在 bodySounds.js
   armorBreak: { range: 32, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
 };
 

@@ -6,8 +6,8 @@
  *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
  * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
  */
-export const PLAYER_STEP_VOLUME = 0.18; // 走路與奔跑共用，走路的聲音本身就比較輕
-export const PLAYER_HEAL_VOLUME = 0.5;
+export const PLAYER_STEP_VOLUME = 0.1; // 走路與奔跑共用，走路的聲音本身就比較輕
+export const PLAYER_HEAL_VOLUME = 0.28;
 
 const noise = (from, to, dur, vol, at = 0, q = 0.5, type = 'bandpass') => ({ from, to, dur, vol, at, q, type });
 const grit = (from, to, dur, vol, at = 0) => ({ grit: true, from, to, dur, vol, at, q: 0.6, type: 'bandpass' });
@@ -39,7 +39,7 @@ export const HEAL_CUES = {
 };
 
 // ---------- 搜索容器 ----------
-export const PLAYER_SEARCH_VOLUME = 0.7;
+export const PLAYER_SEARCH_VOLUME = 0.38;
 export const RUMMAGE_GAP = [0.26, 0.5]; // 每翻一下隔幾秒，間隔要不規則
 /** 容器種類 → 材質，沒列到的是木頭 */
 const MATERIALS = { sack: 'cloth', wardrobe: 'cloth', body: 'cloth', pile: 'cloth', toolbox: 'metal', medical: 'metal', ammo: 'metal', weapon: 'metal', safe: 'metal' };
