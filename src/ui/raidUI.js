@@ -235,7 +235,7 @@ export class RaidUI {
     const w = p.weapon;
     if (w) {
       el.wName.textContent = ITEMS[w.id].name;
-      const reserve = p.ammoFor(w);
+      const stock = p.ammoFor(w), reserve = stock === Infinity ? '∞' : stock; // 藏身處的彈藥無限
       const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
       if (w.kind === 'melee') setMarkup(el.wAmmo, '<span class="melee">近戰</span>');
       else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}</span>${ammoName}`);

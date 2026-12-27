@@ -6,7 +6,7 @@
 
 | 位置 | 職責 |
 |---|---|
-| `src/main.js` | 選單、倉庫、Boss 與特殊事件模擬、戰局、暫停與結算的切換。主迴圈呼叫 `raid.update(dt)` |
+| `src/main.js` | 選單、藏身處、倉庫、Boss 與特殊事件模擬、戰局、暫停與結算的切換。主迴圈呼叫 `raid.update(dt)` |
 | `src/config.js` | 共用常數，包括格子大小、玩家速度、口袋、倉庫與相機 |
 | `src/core/` | 輸入、戰局中自己畫的游標、合成音效、格子物品欄、存檔與遷移、欄位操作、信箱 |
 | `src/data/` | 玩法數值、物品、裝備、符文、任務、商人、地形與地圖資料 |
@@ -17,6 +17,15 @@
 ## Demo 版與正式版
 
 `src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 寄到信箱；測試需要全套裝備時按「補齊軍械庫」。
+
+## 藏身處
+
+藏身處是一場特別的戰局：`main.js` 的 `goHideout()` 用 `Raid` 載入 `src/data/maps/hideout`，並帶入 `hideout` 選項。
+
+- 互動地點與假人位置在 `src/data/hideout.js`，搬動地圖上的家具時要一起改。`use` 沒填的地點是還沒擴建的空位。
+- 和戰局不同的行為在 `src/game/hideout.js`，假人在 `src/game/trainingDummy.js`，傷害數字在 `src/ui/damageNumbers.js`。
+- 開倉庫時藏身處留著、暫停更新，回來時由 `Hideout.equip()` 換上裝備。身上的東西是存檔的複製品，不寫回存檔。
+- 進入戰局前要先釋放藏身處，因為 HUD 同時只能接一場戰局（見 `deploy()`）。
 
 ## 戰局中的介面與滑鼠
 

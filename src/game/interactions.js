@@ -95,6 +95,7 @@ export class Interactions {
     }
     const plant = raid.quests?.plantAction();
     if (plant) out.push(plant);
+    if (raid.hideout) out.push(...raid.hideout.actions());
     if (raid.operations) out.push(...raid.operations.actions());
     return out;
   }

@@ -10,6 +10,7 @@ import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
 import { applyQuestResult, ownedCount, openQuests } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
+import { HIDEOUT_MAP } from './data/hideout.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
@@ -77,7 +78,7 @@ let resultFromOpening = false;
 // 開發時讓測試腳本看得到戰局（量效能用）
 if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer };
 
-const stash = new StashScreen(() => save, (s) => { save = s; }, deploy);
+const stash = new StashScreen(() => save, (s) => { save = s; }, () => deploy(), () => goHideout());
 
 function goStash() {
   state = 'stash';
@@ -86,6 +87,41 @@ function goStash() {
   showScreen('stash');
   stash.render();
 }
+
+/** 藏身處用的裝備：出戰裝備的複製品，以及玩家擁有的彈藥種類（訓練時無限；手上武器正在用的那種也算） */
+function hideoutKit() {
+  const deep = (it) => (it ? [it, ...(it.contents || []).flatMap(deep)] : []);
+  const lo = save.loadout;
+  const all = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...lo.weapons].flatMap(deep);
+  const ammo = new Set(all.flatMap((it) => [ITEMS[it.id].ammo && it.id, it.ammo ?? ITEMS[it.id].weapon?.ammo]).filter(Boolean));
+  return { loadout: { ...deepClone(lo), skill: save.skill }, ammo };
+}
+
+/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。載入失敗時改開倉庫 */
+async function goHideout(button = document.getElementById('btn-hideout')) {
+  if (state === 'raid' || button.disabled) return;
+  if (deliverShipment(save)) writeSave(save);
+  stash.leave();
+  if (raid?.hideout) {
+    raid.hideout.equip(hideoutKit());
+    paused = false;
+    state = 'raid';
+    input.pressed.clear(); // 關倉庫的 Tab、Esc 不要再被戰局讀到
+    showScreen(null);
+    syncInputMode();
+    return;
+  }
+  if (!await deploy(null, { hideout: true, button })) goStash();
+}
+
+/** 藏身處裡按 E 或 Tab：開倉庫、選地圖。藏身處留著，回來時還在原地 */
+function useHideout(use) {
+  goStash();
+  if (use === 'deploy') stash.openDeploy(() => goHideout());
+}
+
+/** 離開藏身處，釋放場景 */
+function leaveHideout() { if (raid?.hideout) closeRaid(); }
 
 /** 從轉移撤離點直接前往：先挑東西託運回倉庫，再帶著剩下的出發 */
 function goShipping(to) {
@@ -120,8 +156,8 @@ function goSimulator(id) {
 const goBossSimulator = () => goSimulator('boss-sim');
 const goEventSimulator = () => goSimulator('event-sim');
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, button = null, to = null } = {}) {
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, event = null, button = null, to = null, hideout = false } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
@@ -133,27 +169,31 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
     document.getElementById(`${sim}-error`).classList.add('hidden');
     document.getElementById(`${sim}-back`).disabled = true;
   }
-  button.textContent = '準備戰局…';
+  const busy = hideout ? '前往藏身處…' : '準備戰局…';
+  button.textContent = busy;
   // 先讓瀏覽器畫出載入狀態，再建立場景並提交第一幀。
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   let nextRaid;
+  if (raid?.hideout) { raid.dispose(); raid = null; } // 從藏身處出發：先放掉它，HUD 才不會接錯戰局
   try {
-    const practice = !!sim || !!TEST || opening; // 試玩、模擬、新手關不算任務
+    const kit = hideout ? hideoutKit() : null;
+    const practice = !!sim || !!TEST || opening || hideout; // 試玩、模擬、新手關、藏身處不算任務
     const useTestKit = !event && ['bridge-test', 'abyss-test', 'windpass', 'lock-test', 'ground-test', OPENING_MAP].includes(TEST?.map) || (TEST && save.opening);
-    const loadout = event?.map === OPENING_MAP ? mapTestLoadout(OPENING_MAP)
+    const loadout = kit ? kit.loadout : event?.map === OPENING_MAP ? mapTestLoadout(OPENING_MAP)
       : sim ? simulatorLoadout((bossTest ?? event).loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
-    const insured = !loadout.weapons.some(Boolean);
+    const insured = !hideout && !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event,
-      mapId: bossTest?.site.map ?? event?.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: event ? event.spawn : TEST?.spawn,
+      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: hideout ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       questStash: practice ? null : stashGrid(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
       testContent: !!TEST || !!event,
       seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
+      hideout: kit && { ammo: kit.ammo, onUse: useHideout },
     });
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     await nextRaid.prewarm();
@@ -180,7 +220,7 @@ async function deploy(bossTest = null, { opening = false, event = null, button =
   } finally {
     input.setCapturing(false);
     button.disabled = false;
-    if (button.textContent === '準備戰局…') button.textContent = label;
+    if (button.textContent === busy) button.textContent = label;
     if (sim) document.getElementById(`${sim}-back`).disabled = false;
   }
 }
@@ -210,8 +250,8 @@ function onOpeningEnd(res) {
   }
   writeSave(save);
   closeRaid();
-  if (!resultFromOpening) { stash.reset(); goStash(); return; }
   state = 'result';
+  if (!resultFromOpening) { stash.reset(); goHideout(); return; }
   renderResult(res, false, true);
   showScreen('result');
 }
@@ -255,14 +295,14 @@ function onRaidEnd(res) {
 
 /** 依戰局狀態決定滑鼠用來瞄準、操作背包，還是交還給系統 */
 function syncInputMode() {
-  const live = !paused && !!raid?.player.alive;
+  const live = state === 'raid' && !paused && !!raid?.player.alive;
   input.setMode(live && !raid.invOpen, live && raid.invOpen);
 }
 
 function setPaused(v) {
   paused = v;
   syncInputMode();
-  if (v) document.getElementById('btn-abandon').textContent = raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
+  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
 
@@ -274,7 +314,7 @@ bindSaveSlots({
     stash.reset();
     if (save.opening && skip) { finishOpening(save); writeSave(save); }
     if (save.opening) deploy(null, { opening: true, button });
-    else goStash();
+    else goHideout(button);
   },
   onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
   onBack: goMenu,
@@ -282,7 +322,7 @@ bindSaveSlots({
 document.getElementById('btn-menu').addEventListener('click', () => {
   const shipping = !!stash.shipTo;
   stash.reset();
-  if (shipping) goStash(); else goMenu();
+  if (shipping) goStash(); else { leaveHideout(); goMenu(); }
 });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
 bindBossSimulator(deploy, goMenu);
@@ -292,7 +332,7 @@ document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   if (resultFromOpening) deploy(null, { opening: true, button: e.currentTarget });
   else if (resultFromBossTest) goBossSimulator();
   else if (resultFromEvent) goEventSimulator();
-  else goStash();
+  else goHideout(e.currentTarget);
 });
 document.getElementById('btn-result-go').addEventListener('click', () => { if (resultTo) goShipping(resultTo); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
@@ -300,6 +340,7 @@ document.getElementById('btn-resume').addEventListener('click', () => setPaused(
 document.getElementById('btn-abandon').addEventListener('click', () => {
   if (!raid) return;
   setPaused(false);
+  if (raid.hideout) { leaveHideout(); goMenu(); return; }
   if (raid.opening) {
     save.tips = [...raid.tutorial.learned];
     writeSave(save);
@@ -388,6 +429,8 @@ function frame(now) {
       raid.render();
     }
   } else {
+    // 倉庫開著時再按一次 Tab 就回藏身處
+    if (state === 'stash' && !stash.shipTo && input.wasPressed('Tab') && !document.getElementById('stash').classList.contains('hidden')) goHideout();
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
       menuFrameTimes.push(frameMs);

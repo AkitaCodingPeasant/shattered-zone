@@ -53,10 +53,12 @@ export function showScreen(name) {
  * 左鍵：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：快速移動（倉庫 ↔ 身上）
  */
 export class StashScreen {
-  constructor(getSave, setSave, onDeploy) {
+  /** onDeploy() 進入戰局；onHideout() 回到藏身處 */
+  constructor(getSave, setSave, onDeploy, onHideout) {
     this.getSave = getSave;
     this.setSave = setSave;
     this.onDeploy = onDeploy;
+    this.onHideout = onHideout;
     this.fw = new FloatWins($('stash-wins'), { onUserClose: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
     this.tab = 'stash';   // 'stash' 倉庫、'mail' 信箱，或商人 id
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
@@ -139,6 +141,7 @@ export class StashScreen {
     });
     // 準備：到選地圖畫面（3D 預覽）→ 進入戰局
     $('btn-ready').addEventListener('click', () => { if (this.shipTo) this.onShip?.(this.shipTo); else this.openDeploy(); });
+    $('btn-hideout').addEventListener('click', () => this.onHideout());
     $('btn-deploy-back').addEventListener('click', () => this.closeDeploy());
     $('map-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-map]');
@@ -147,7 +150,11 @@ export class StashScreen {
     addEventListener('keydown', (e) => {
       if (e.code !== 'Escape') return;
       if (!$('deploy').classList.contains('hidden')) this.closeDeploy();
-      else if (!$('stash').classList.contains('hidden')) $('skill-pop').classList.add('hidden');
+      else if (!$('stash').classList.contains('hidden')) {
+        const pop = $('skill-pop');
+        if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
+        else if (!this.shipTo) this.onHideout();
+      }
     });
     // Demo：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
@@ -234,6 +241,14 @@ export class StashScreen {
 
   /** 倉庫（託運時是託運格）放不下的提示 */
   get fullText() { return this.shipTo ? '託運格放不下；背包要清空才能託運，鐵匣不能託運' : '倉庫已滿'; }
+
+  /** 離開倉庫畫面：放掉拖到一半的物品，關掉詳情視窗 */
+  leave() {
+    this.dd.cancel();
+    this.fw.closeAll();
+    $('skill-pop').classList.add('hidden');
+    $('map-frame').src = 'about:blank';
+  }
 
   /** 換存檔：關掉詳情視窗，回到倉庫分頁 */
   reset() {
@@ -605,8 +620,10 @@ export class StashScreen {
     pop.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
   }
 
-  /** 準備：切到選地圖畫面 */
-  openDeploy() {
+  /** 準備：切到選地圖畫面。onBack：不選了要回哪裡（省略＝回倉庫） */
+  openDeploy(onBack = null) {
+    this.deployBack = onBack;
+    $('btn-deploy-back').textContent = onBack ? '返回藏身處' : '返回倉庫';
     $('skill-pop').classList.add('hidden');
     this.fw.closeAll();
     showScreen('deploy');
@@ -618,6 +635,7 @@ export class StashScreen {
   /** 回倉庫（放掉預覽的 3D 場景） */
   closeDeploy() {
     $('map-frame').src = 'about:blank';
+    if (this.deployBack) { this.deployBack(); return; }
     showScreen('stash');
     this.render();
   }
@@ -684,6 +702,7 @@ export class StashScreen {
     root.classList.toggle('trading', !!t || mailing);
     root.classList.toggle('shipping', !!this.shipTo);
     $('stash-title').textContent = this.shipTo ? '託運回倉庫' : '倉庫';
+    $('btn-hideout').hidden = !!this.shipTo;
     $('btn-menu').textContent = this.shipTo ? '不前往，回倉庫' : '主選單';
     if (!this.leaving) $('btn-ready').textContent = this.shipTo ? `出發前往${mapInfo(this.shipTo).name}` : '準備';
     root.classList.toggle('mailing', mailing);
@@ -881,7 +900,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     $('result-body').innerHTML = '<p class="note">那一夜，沒有人活著走出城外。</p>';
     return;
   }
-  $('btn-result-ok').textContent = bossTest || event ? '回到模擬設定' : '回到倉庫';
+  $('btn-result-ok').textContent = bossTest || event ? '回到模擬設定' : '回到藏身處';
   if (event) {
     const op = res.operations[0], ok = event.kind === 'operation' ? !!op?.ok : res.outcome === 'extracted';
     $('result-title').textContent = op ? `特殊行動${ok ? '成功' : '失敗'}：${op.name}` : ok ? '撤離成功' : '模擬結束';
@@ -907,7 +926,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   const m = Math.floor(res.elapsed / 60), s = Math.floor(res.elapsed % 60);
   const gain = res.endValue - res.startValue;
   $('result-body').innerHTML = `
-    ${travel ? `<p class="note">${res.opened ? `${travel}已經永久開放。` : ''}可以直接前往${travel}（先挑東西託運回倉庫），或先回倉庫。</p>` : ''}
+    ${travel ? `<p class="note">${res.opened ? `${travel}已經永久開放。` : ''}可以直接前往${travel}（先挑東西託運回倉庫），或先回藏身處。</p>` : ''}
     ${(res.offers ?? []).map((q) => `<p class="note offer">${TRADER[q.trader].person}有新的委託：「${q.title}」，回倉庫後可以接受。</p>`).join('')}
     <div class="row"><span>存活時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
     <div class="row"><span>擊殺數</span><b>${res.kills}</b></div>

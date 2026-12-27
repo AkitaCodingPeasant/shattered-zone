@@ -1,0 +1,79 @@
+import { STATIONS, DUMMIES } from '../data/hideout.js';
+import { ITEMS } from '../data/items.js';
+import { Carry } from '../core/grid.js';
+import { pocketGrid } from '../core/save.js';
+import { DamageNumbers } from '../ui/damageNumbers.js';
+import { RuneBracelet } from './runes.js';
+import { Skill } from './skills.js';
+import { TrainingDummy } from './trainingDummy.js';
+
+/** 藏身處的背包：彈藥無限（只限玩家擁有的種類），其他東西也不會真的用掉 */
+class TrainingBag extends Carry {
+  constructor(pockets, getPack, ammo) {
+    super(pockets, getPack);
+    this.ammo = ammo;
+  }
+
+  count(id) { return ITEMS[id].ammo ? (this.ammo.has(id) ? Infinity : 0) : super.count(id); }
+  consume(id, n) { return this.count(id) > 0 ? n : 0; }
+  add() { return 0; } // 換彈藥時退回的子彈直接收掉
+}
+
+/**
+ * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
+ * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
+ * onUse('stash' | 'deploy')：開倉庫、選地圖，由 main.js 處理。
+ */
+export class Hideout {
+  constructor(raid, { ammo, onUse }) {
+    this.raid = raid;
+    this.onUse = onUse;
+    this.dummies = DUMMIES.map(({ x, y, yaw }) => new TrainingDummy(raid, raid.world.cellCenter(x, y), yaw));
+    for (const dummy of this.dummies) raid.scene.add(dummy.mesh);
+    this.numbers = new DamageNumbers();
+    this.setAmmo(ammo);
+  }
+
+  setAmmo(ammo) {
+    const p = this.raid.player;
+    p.bag = new TrainingBag(p.pockets, () => p.backpack, ammo);
+  }
+
+  /** 從倉庫回來：換上目前的出戰裝備，留在原地 */
+  equip({ loadout, ammo }) {
+    const p = this.raid.player;
+    p.runes.dispose();
+    Object.assign(p, { heal: null, spell: null, flow: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
+    p.runes = new RuneBracelet(p, this.raid, loadout.runes || []);
+    p.skill = new Skill(loadout.skill);
+    p.states.forEach((_, i) => p.setWeapon(i, loadout.weapons[i] || null));
+    if (!p.weapon) p.cur = Math.max(0, p.states.findIndex(Boolean));
+    if (!p.states[p.prev]) p.prev = p.cur;
+    p.refreshModel();
+    [0, 1].forEach((i) => p.setArmor(i, loadout.armor?.[i] || null));
+    p.pockets = pocketGrid(loadout.pockets || []);
+    p.setBackpack(loadout.backpack || null);
+    p.vault = loadout.vault || null;
+    this.setAmmo(ammo);
+  }
+
+  /** 互動清單的項目（格式見 interactions.js） */
+  actions() {
+    const { pos } = this.raid.player;
+    return STATIONS.flatMap((s) => {
+      const d = Math.hypot(s.x - pos.x, s.y - pos.z);
+      if (d > s.reach) return [];
+      return [s.use ? { ref: s, text: s.text, note: s.note, d, ok: true, hold: 0, run: () => this.onUse(s.use) }
+        : { ref: s, text: s.name, note: '尚未擴建', d, ok: false, hold: 0 }];
+    });
+  }
+
+  update(dt) {
+    for (const dummy of this.dummies) {
+      for (const hit of dummy.takeHits(this.raid.elapsed)) this.numbers.pop(dummy, hit);
+    }
+    this.numbers.update(dt, this.raid.camera, this.dummies);
+  }
+
+  dispose() { this.numbers.dispose(); }
+}
