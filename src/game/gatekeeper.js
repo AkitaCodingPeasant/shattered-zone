@@ -544,6 +544,7 @@ class GateGunner extends watchman(Enemy) {
     const from = muzzleOf(this.pos, this.yaw), locked = v ? v.yaw != null : this.aimDuration - this.aimT < 0.25;
     const spot = v?.spot ?? this.raid.aimHeightFor(this);
     ClipBoss.prototype.showAimLine.call(this, from, this.yaw, spot, GATE_SHOT.range, locked);
+    this.raid.warnOfGun(this, from, this.yaw, GATE_SHOT.range, Math.max(0, v ? v.at - v.t : this.aimDuration - this.aimT));
   }
 
   /** 舉槍等口令時也維持瞄準姿勢 */

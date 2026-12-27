@@ -85,7 +85,8 @@ export const RAVEN_LEASH = 90;
  *  turn        瞄準時的轉向速度（省略＝RAVEN_FLANK.turn）
  *  evade       閃避數值，蓋過 RAVEN_EVADE：設計目標是反應完美的玩家，看得到的攻擊都會閃，只受墊步次數與視角限制
  *    meleeGap、dashGap  近戰要離刀尖、離突進路線多遠才算安全；一步到不了就連墊兩步
- *    nearShot  弓弩在這個距離內來不及看箭飛，改和閃火槍一樣在放箭當下墊步
+ *    nearTime  弩箭飛這麼多秒內就到的距離來不及看，改和閃火槍一樣在放箭當下墊步
+ *    lineLead  被紅線瞄準時，在開火前「側移離開彈道所需時間」的幾倍開始跑；大於 1 才有餘裕斜著往前
  *    stepLead  出刀前多留多少秒開始墊步
  *    hug       往前閃避時離對手至少多遠
  *    redGap、redRun  離紅色範圍多遠才算安全；跑這麼多秒內出得去就用跑的，否則墊步
@@ -96,6 +97,6 @@ export const RAVEN_LEASH = 90;
  */
 export const WHITE_RAVEN = {
   ...RAVEN, name: '白渡鴉', armor: ['white_feather', 'helm_great'], skill: 'step', instant: true, windupMul: 1, turn: 18, perceiveInterval: 0,
-  evade: { ...RAVEN_EVADE, reaction: [0, 0], gunChance: 1, gunWatch: 0, gunMin: 0, nearShot: 4.5, meleeGap: 0.6, dashGap: 0.65, stepLead: 0.03, hug: 1.2, redGap: 0.5, redRun: 0.12 },
+  evade: { ...RAVEN_EVADE, reaction: [0, 0], gunChance: 1, gunWatch: 0, gunMin: 0, nearTime: 0.06, lineLead: 1.4, meleeGap: 0.6, dashGap: 0.65, stepLead: 0.03, hug: 1.2, redGap: 0.5, redRun: 0.12 },
   swap: { ...RAVEN_SWAP, time: 0, lock: 0, unseen: 0.15, strikeGap: 0.3, hold: 0.6 },
 };

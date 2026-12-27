@@ -1142,7 +1142,13 @@ export class Raid {
     }
   }
 
+  /** 火槍開火前每幀呼叫：通知會看預警閃避的敵人（白渡鴉）。limit 是紅線長度，eta 是離開火還有幾秒 */
+  warnOfGun(shooter, origin, yaw, limit, eta) {
+    for (const e of this.enemies) if (e !== shooter && !e.dead) e.onGunThreat?.(shooter, origin, yaw, limit, eta);
+  }
+
   warnMercenariesOfGun(shooter, origin, yaw, slope, limit) {
+    this.warnOfGun(shooter, origin, yaw, limit, Math.max(0, shooter.aimDuration - shooter.aimT));
     if (!this.mercenaries.length) return;
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     const from = shooter.pos;
@@ -1185,7 +1191,7 @@ export class Raid {
       const aim = this.aimHeightFor(shooter);
       slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
     }
-    this.onAttack(shooter, origin, yaw);
+    this.onAttack(shooter, origin, yaw, { hitscan: true, spread, pellets: def.pellets });
     const targets = this.targetsFor(shooter, null);
     const hitInfo = { hit: false, crit: false, armor: false, cover: false };
     for (let i = 0; i < (def.pellets || 1); i++) {
@@ -1302,7 +1308,7 @@ export class Raid {
    * fizzle 被刀返時直接消失、打到牆也不會插著，smash 轟穿矮掩體與窗戶（牆、樹照樣擋得住）。
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
-    this.onAttack(shooter, origin, yaw);
+    this.onAttack(shooter, origin, yaw, { spread, speed: opt.speed });
     const a = yaw + (Math.random() + Math.random() - 1) * spread;
     const aim = opt.aim ?? this.aimHeightFor(shooter);
     const slope = this.slopeTo(origin, aim.x, aim.y, aim.z);
@@ -2046,8 +2052,9 @@ export class Raid {
   }
 
   /** 讓會翻滾的敵人有機會閃避正在跟他交戰的對象的攻擊 */
-  onAttack(attacker, origin, yaw) {
-    for (const e of this.enemies) if (e !== attacker) e.onAttack(attacker, origin, yaw);
+  /** shot 是射擊的 { hitscan 瞬間命中, spread, pellets, speed }，近戰沒有 */
+  onAttack(attacker, origin, yaw, shot) {
+    for (const e of this.enemies) if (e !== attacker) e.onAttack(attacker, origin, yaw, shot);
   }
   onPlayerAttack(origin, yaw) { this.onAttack(this.player, origin, yaw); }
 

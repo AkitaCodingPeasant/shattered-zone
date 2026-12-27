@@ -373,6 +373,7 @@ export class Baron extends Enemy {
     });
     while (this.lines.length < targets.length) {
       const line = makeGroundLine();
+      line.userData.harmless = true; // 這是瞄準線，閃避看 warnOfGun
       this.warnings[`volley${this.lines.length}`] = line; // 掛在 warnings，召喚結束時一起清掉
       this.lines.push(line);
       this.raid.scene.add(line);
@@ -697,6 +698,8 @@ export class Baron extends Enemy {
       a.marks.forEach((mark, i) => {
         if (!mark.target.alive || a.t < a.clip.light * (i + 1) || a.fired >= (i + 1) * BARON_VOLLEY.perTarget) return;
         layGroundLine(this.lines[i], this.pos, mark.end, this.raid.world);
+        const next = a.clip.shots[Math.max(a.fired, i * BARON_VOLLEY.perTarget)];
+        this.raid.warnOfGun(this, this.muzzle(mark.yaw), mark.yaw, BARON_GUN.shot.range, Math.max(0, next - a.t));
       });
       return;
     }

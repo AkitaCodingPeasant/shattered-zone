@@ -69,6 +69,7 @@ export class Raven extends Grunt {
     super(raid, typeId, pos, 'witch', { ...profile, weapon: pickW(profile.guns), blade: pickW(profile.blades), hair: hairs[0] });
     this.hairs = hairs.slice(1);
     this.pressing = false;         // 拿著弩逼近，準備貼身才拔劍（白渡鴉）
+    this.gunThreats = new Map();   // 正在瞄準的槍（白渡鴉）：射手 → { x, z, dx, dz, limit, at 開火時間 }
     this.nextStep = null;          // 連墊的第二步 { x, z, front }
     this.name = profile.name;
     this.members = [];             // 模擬器的小隊成員（raid.spawnBoss）
@@ -300,7 +301,10 @@ export class Raven extends Grunt {
     const { dist, dur } = this.skill.def;
     const jump = nearest && this.steps && !run && this.skill.ready && nearest.eta <= this.dodges.rollEta && this.forwardWay(incoming, dist / dur, dur, dist);
     if (jump && this.leap(jump.x, jump.z, this.sees && this.target ? this.yawTo(this.target.pos) : this.yaw)) return true;
-    if (run) this.dodging = { ...run, until: now + dt };
+    // 有預警的槍：開火前一刻先跑出彈道，省下墊步；跑不掉時由 onAttack 在開火瞬間墊步
+    const aimed = !nearest && this.steps ? this.aimedLines(speed) : [];
+    const dash = aimed.length && this.forwardWay([...incoming, ...aimed], speed, Infinity, 0.6);
+    if (run || dash) this.dodging = { ...(run || dash), until: now + dt };
     else if (nearest) {
       const { p, eta, lateral } = nearest;
       // 兩側各要跑多久才離開彈道；跑得掉就用跑的
@@ -322,20 +326,20 @@ export class Raven extends Grunt {
   }
 
   /** 火槍瞬間命中，跑不掉，只能趁對手扣扳機時翻滾 */
-  onAttack(attacker, origin, yaw) {
-    const kind = attacker.weapon?.kind;
-    if (!kind || kind === 'melee' || !this.canEvade || !this.skill.ready) return;
+  onAttack(attacker, origin, yaw, shot) {
+    if (!shot || !this.canEvade || !this.skill.ready) return;
+    if (!this.steps && attacker.weapon?.kind !== 'gun') return;
     if (!this.memory.foes.get(attacker)?.visible || (attacker === this.target && this.seenT < this.dodges.gunWatch)) return;
     const dx = this.pos.x - origin.x, dz = this.pos.z - origin.z, d = Math.hypot(dx, dz);
-    if (kind !== 'gun' && d > (this.dodges.nearShot ?? 0)) return; // 飛得夠久的弩箭由 evade 處理
+    if (!shot.hitscan && d > shot.speed * (this.dodges.nearTime ?? 0)) return; // 飛得夠久的弩箭由 evade 處理
     if (d < this.dodges.gunMin || !this.facesShot(Math.sin(yaw), Math.cos(yaw))) return;
     if (Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) * d > 1.5 || Math.random() > this.dodges.gunChance) return;
     if (!this.steps) { this.roll(); return; }
     // 子彈判定前先移開一段：盡量往斜前方；散彈打得寬，或前面沒路時，往離彈道近的那一側
-    const { dist, dur } = this.skill.def, { gunStep, margin } = this.dodges, shot = attacker.weapon.shot;
-    const need = HIT_RADIUS + margin + Math.min(0.3, d * (shot.spread ?? 0));
-    const ray = { dx: Math.sin(yaw), dz: Math.cos(yaw), lateral: dx * Math.cos(yaw) - dz * Math.sin(yaw), need };
-    const ahead = !(shot.pellets > 1) && this.forwardWay([ray], dist / dur, gunStep, dist);
+    const { dist, dur } = this.skill.def, { gunStep } = this.dodges, wide = shot.pellets > 1;
+    const ray = { dx: Math.sin(yaw), dz: Math.cos(yaw), lateral: dx * Math.cos(yaw) - dz * Math.sin(yaw), need: this.shotGap(d, shot.spread) };
+    if (!wide && Math.abs(ray.lateral) >= ray.need) return; // 已經跑出彈道
+    const ahead = !wide && this.forwardWay([ray], dist / dur, gunStep, dist);
     if (ahead) {
       if (this.leap(ahead.x, ahead.z)) this.skill.update(gunStep, this.pos, this.raid.world, this.radius);
       return;
@@ -343,6 +347,28 @@ export class Raven extends Grunt {
     const px = Math.cos(yaw), pz = -Math.sin(yaw), near = dx * px + dz * pz >= 0 ? 1 : -1;
     const side = [near, -near].find((s) => this.open(px * s, pz * s, this.skill.def.dist));
     if (side && this.leap(px * side, pz * side)) this.skill.update(this.dodges.gunStep, this.pos, this.raid.world, this.radius);
+  }
+
+  /** 離彈道多遠才算安全，散佈越大要越遠 */
+  shotGap(d, spread = 0) { return HIT_RADIUS + this.dodges.margin + Math.min(0.3, d * spread); }
+
+  /** 有人舉槍瞄準（紅線）時由 Raid 每幀通知，eta 是離開火還有幾秒 */
+  onGunThreat(shooter, origin, yaw, limit, eta) {
+    if (!this.steps || sameCombatSide(this, shooter)) return;
+    this.gunThreats.set(shooter, { x: origin.x, z: origin.z, dx: Math.sin(yaw), dz: Math.cos(yaw), limit, at: this.raid.elapsed + eta });
+  }
+
+  /** 快要開火、而且正對著自己的槍，給 forwardWay 用。太早跑對方會跟著轉，所以等到剛好來得及斜著離開才動 */
+  aimedLines(speed) {
+    const now = this.raid.elapsed, out = [];
+    for (const [shooter, t] of this.gunThreats) {
+      if (!shooter.alive || now > t.at + 0.05) { this.gunThreats.delete(shooter); continue; }
+      const ox = this.pos.x - t.x, oz = this.pos.z - t.z, along = ox * t.dx + oz * t.dz, lateral = ox * t.dz - oz * t.dx;
+      const need = this.shotGap(along), eta = Math.max(0, t.at - now);
+      if (along <= 0 || along > t.limit + HIT_RADIUS || Math.abs(lateral) >= need || !this.facesShot(t.dx, t.dz)) continue;
+      if (eta <= (need - Math.abs(lateral)) / speed * this.dodges.lineLead + this.dodges.stepLead) out.push({ dx: t.dx, dz: t.dz, lateral, need, eta });
+    }
+    return out;
   }
 
   /** 對手近戰起手：來得及反應就後滾 */
@@ -359,7 +385,7 @@ export class Raven extends Grunt {
 
   /**
    * 在躲得掉所有來彈的方向裡，挑移動後離對手最近的。
-   * shots：{ dx, dz 飛行方向, lateral 自己偏離彈道多遠, need 要偏多遠才安全, along 距離, speed 速度 }，沒有 speed 表示 time 秒後就判定。
+   * shots：{ dx, dz 飛行方向, lateral 自己偏離彈道多遠, need 要偏多遠才安全, along 距離, speed 速度 }，沒有 speed 表示瞬間命中：eta 秒後判定，省略就是 time 秒後。
    * speed、time 是自己移動的速度與時間，reach 用來檢查前方有沒有路，也是比較遠近時的移動距離。
    */
   forwardWay(shots, speed, time, reach) {
@@ -369,7 +395,7 @@ export class Raven extends Grunt {
       const a = i / WAYS * Math.PI * 2, x = Math.sin(a), z = Math.cos(a);
       const clear = shots.every((s) => {
         const side = (x * s.dz - z * s.dx) * speed, closing = -(x * s.dx + z * s.dz) * speed;
-        const eta = s.speed ? Math.max(0, (s.along - HIT_RADIUS) / Math.max(1, s.speed + closing) - 1 / 60) : time;
+        const eta = s.eta ?? (s.speed ? Math.max(0, (s.along - HIT_RADIUS) / Math.max(1, s.speed + closing) - 1 / 60) : time);
         return Math.abs(s.lateral + side * Math.min(eta, time)) >= s.need;
       });
       if (!clear) continue;
