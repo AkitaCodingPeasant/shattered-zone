@@ -5,6 +5,7 @@
  *   maxWeaponRarity  一般敵人拿的武器最高稀有度（省略＝不限）
  *   ap               帶穿甲彈的機率倍率
  *   reaction         反應時間倍率（越大越慢）
+ *   armorTiers       敵人甲級的權重 [[甲級, 權重]]（armor.js 的 ARMOR_TIERS）：和兵種無關，隊長也照抽；省略時依兵種的 ENEMY_ARMOR
  *   masterArmor      衛兵隊長的胸甲或頭盔換成神工盔甲的機率（armor.js 的 MASTER_ARMOR，掉落時耐久已受損）
  *   mercenaries      傭兵的裝備權重 { light 輕裝, regular 一般, full 全裝 }；三種都抽得到，只改比例
  */
@@ -17,8 +18,9 @@ export const DEFAULT_DIFFICULTY = {
 };
 
 const LEVELS = {
-  // 新手圖（柳渡村）：強盜為主、武器普通、反應慢
-  1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2 },
+  // 新手圖（柳渡村）：強盜為主、武器普通、反應慢，甲級 0～3
+  1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
+    armorTiers: [[0, 50], [1, 20], [2, 20], [3, 10]] },
   // 新手關（城外夜路）：武器同柳渡村，反應和一般地圖一樣快；裝備與站位寫在 scriptedMaps.js
   opening: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0 },
   // 海崖港城：一般敵人照預設，傭兵較常全裝

@@ -4,7 +4,7 @@ import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHei
 import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_MOD_GRADES } from '../data/mods.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
-import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
+import { ENEMY_ARMOR, ARMOR_TIERS, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
@@ -36,7 +36,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
- * 盔甲見 armor.js 的 ENEMY_ARMOR；死亡時盔甲一定掉落
+ * 盔甲見 armor.js 的 ENEMY_ARMOR、ARMOR_TIERS；死亡時盔甲一定掉落
  */
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
@@ -93,12 +93,12 @@ export const ENEMY_TYPES = {
 const _flee = new THREE.Vector3();
 
 /** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js） */
-export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor } = DEFAULT_DIFFICULTY) {
+export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers } = DEFAULT_DIFFICULTY) {
   const t = ENEMY_TYPES[typeId];
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
     weapons: t.weapons.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
-    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, masterArmor: typeId === 'captain' ? masterArmor : 0,
+    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, masterArmor: typeId === 'captain' ? masterArmor : 0, armorTiers,
   };
 }
 
@@ -137,8 +137,26 @@ function wornArmor(id) {
   return it;
 }
 
-/** 敵人的盔甲 [胸甲, 頭盔]：依兵種抽，耐久隨機 50%～100% */
-function rollArmor(typeId, faction, masterChance = 0) {
+/** 抽到的盔甲：耐久隨機 50%～100% */
+function usedArmor(id) {
+  const it = makeItem(id);
+  it.dur = Math.round(ARMOR[id].dur * rand(0.5, 1));
+  return it;
+}
+
+/** 依地圖的甲級權重抽整套，不看兵種。獵巫者抽到 1 級時可能換成法袍、頭環（抗射同樣不超過 1） */
+function rollTierArmor(tiers, faction) {
+  const tier = pickW(tiers);
+  return ['body', 'head'].map((slot, i) => {
+    let id = ARMOR_TIERS[tier][i];
+    if (tier === 1 && faction === 'witch' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
+    return id && usedArmor(id);
+  });
+}
+
+/** 敵人的盔甲 [胸甲, 頭盔]：地圖有 armorTiers 就照甲級抽，否則依兵種抽 */
+function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers }) {
+  if (armorTiers) return rollTierArmor(armorTiers, faction);
   const table = ENEMY_ARMOR[typeId];
   if (!table) return [null, null];
   const master = Math.random() < masterChance ? pick(MASTER_ARMOR) : null;
@@ -146,10 +164,7 @@ function rollArmor(typeId, faction, masterChance = 0) {
     let id = pickW(table[slot]);
     if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
     if (master && ARMOR[master].slot === slot) id = master;
-    if (!id) return null;
-    const it = makeItem(id);
-    it.dur = Math.round(ARMOR[id].dur * rand(0.5, 1));
-    return it;
+    return id && usedArmor(id);
   });
 }
 
@@ -203,7 +218,7 @@ export class Enemy {
     if (!weakWeapon && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
       this.weapon.ammoId = pick(AMMO_GROUPS[this.weapon.def.ammo].filter((id) => ITEMS[id].ammo.pen === 4 || ITEMS[id].ammo.pen === 5));
     }
-    this.armor = this.t.armor ? this.t.armor.map((id) => id ? wornArmor(id) : null) : rollArmor(typeId, faction, this.t.masterArmor);
+    this.armor = this.t.armor ? this.t.armor.map((id) => id ? wornArmor(id) : null) : rollArmor(typeId, faction, this.t);
     this.refreshEquipmentStats();
     this.status = new StatusEffects(this);
     // 敵人冷卻 ×2（維持原本的難度）
