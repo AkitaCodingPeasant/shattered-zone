@@ -3,7 +3,7 @@ import { CELL } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
-import { ARENA_CAMERA, ARENA_CENTER, ARENA_FORMATION, ARENA_GATES, ARENA_RULES, ARENA_TEAMS, SQUAD_GEARS, SQUAD_TYPES } from '../data/arena.js';
+import { ARENA_CAMERA, ARENA_CENTER, ARENA_FORMATION, ARENA_GATES, ARENA_RULES, ARENA_TEAMS, SPECIAL_RESIST, SQUAD_GEARS, SQUAD_TYPES } from '../data/arena.js';
 import { pick } from '../core/util.js';
 import { playNoise, playTone, setListenerIndoor } from '../core/audio.js';
 import { ENEMY_TYPES, Enemy, enemyProfile } from './enemy.js';
@@ -106,6 +106,7 @@ export class ArenaMatch {
     for (const entry of team.entries) {
       const units = this.spawnEntry(entry, team, next);
       for (const u of units) u.hp = u.maxHp = u.maxHp * entry.hp;
+      if (entry.kind === 'boss' && entry.resist) for (const u of units) u.arenaResist = SPECIAL_RESIST[u.typeId];
       team.units.push(...units);
     }
     for (const unit of team.units) {

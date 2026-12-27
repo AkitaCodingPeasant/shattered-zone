@@ -1946,9 +1946,12 @@ export class Raid {
    */
   applyDamage(t, dmg, attacker, o = {}) {
     // 對付玩家以外的角色時另有倍率（例如男爵的對群強度）
-    const peers = this.arena && attacker?.isBoss && t.isBoss; // 競技場的 Boss 對 Boss 不套，不然男爵幾乎打不死
+    const peers = this.arena && attacker?.isBoss && t.isBoss; // 競技場的 Boss 互打不套傷害加成
     if (this.arena) dmg *= this.arena.rage;
-    if (t !== this.player && attacker !== this.player && !peers) dmg *= (attacker?.t?.npcDealt ?? 1) * (t.t.npcTaken ?? 1);
+    if (t !== this.player && attacker !== this.player) {
+      if (!peers) dmg *= attacker?.t?.npcDealt ?? 1;
+      dmg *= (this.arena ? t.arenaResist : t.t.npcTaken) ?? 1; // 競技場的減傷由設定畫面開關
+    }
     const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
       : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
         : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);

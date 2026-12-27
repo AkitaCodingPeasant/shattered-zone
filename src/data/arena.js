@@ -6,12 +6,13 @@
  * 出場設定 { field 場地 id, entries: [欄位 × 4] }，每欄都有 side（ARENA_TEAMS 的編號）與 hp（血量倍率，ARENA_HP），其餘依 kind：
  *   { kind: 'none' }                                    不出場
  *   { kind: 'player', loadout }                         玩家，loadout 是 Boss 模擬器的套裝 id。全場最多一個
- *   { kind: 'boss', boss, count, escort }               count 名同一位 Boss；escort 帶不帶自己的手下
+ *   { kind: 'boss', boss, count, escort, resist }       count 名同一位 Boss；escort 帶不帶自己的手下，resist 開不開特殊減傷（SPECIAL_RESIST）
  *   { kind: 'squad', type, count, gear }                敵人小隊，type 是 SQUAD_TYPES、gear 是 SQUAD_GEARS 的 key
  *   { kind: 'raven', count }                            渡鴉
  */
 import { MAPS } from './maps/index.js';
 import { PLACEABLE_BOSSES } from './bossSites.js';
+import { BARON_PROFILE } from './baron.js';
 import { MASTER_ARMOR, ARMOR } from './armor.js';
 
 export const ARENA_FIELDS = MAPS.filter((m) => m.arena);
@@ -44,6 +45,8 @@ export const ARENA_FORMATION = { rows: [5, 3, 1, 7, -1, 9, 11], across: [0, -2, 
 export const ARENA_BOSSES = PLACEABLE_BOSSES.filter((id) => id !== 'raven');
 /** 自己帶手下出場的 Boss（隊伍組成見 windpassBosses.js 的 BOSS_SQUADS） */
 export const ESCORTED_BOSSES = ['leon', 'ferryKnight', 'gatekeeper'];
+/** 有特殊減傷的 Boss：受到玩家以外角色的傷害倍率。設定畫面可以開關，沒開就照原本的傷害 */
+export const SPECIAL_RESIST = { baron: BARON_PROFILE.npcTaken };
 export const ARENA_LIMITS = { boss: 3, squad: 10, raven: 4 };
 
 /** 小隊的兵種。members 依序輪流，null 表示照預設比例隨機 */
