@@ -73,7 +73,7 @@ export class ArenaScreen {
   edit(el) {
     const t = this.setup.entries[el.dataset.team], key = el.dataset.key;
     if (!t) return;
-    t[key] = ['count', 'side', 'hp'].includes(key) ? +el.value : key === 'escort' || key === 'resist' ? el.checked : el.value;
+    t[key] = ['count', 'side', 'hp'].includes(key) ? +el.value : key === 'escort' || key === 'resist' ? el.value === 'true' : el.value;
     // 玩家只能佔一欄：換欄時原本那欄改成不出場
     if (key === 'kind' && t.kind === 'player') for (const o of this.setup.entries) if (o !== t && o.kind === 'player') o.kind = 'none';
     if (key === 'kind') t.count = t.kind === 'squad' ? 5 : 1;
@@ -107,12 +107,12 @@ export class ArenaScreen {
       if (t.kind === 'player') rows.push(select(n, 'loadout', '套裝', loadoutOptions().map((o) => [o.value, o.text]), t.loadout));
       if (t.kind === 'boss') {
         rows.push(select(n, 'boss', 'Boss', ARENA_BOSSES.map((id) => [id, BOSS_NAMES[id]]), t.boss), select(n, 'count', '人數', counts('boss'), t.count));
-        if (ESCORTED_BOSSES.includes(t.boss)) rows.push(`<label><input type="checkbox" data-team="${n}" data-key="escort"${t.escort ? ' checked' : ''}> 帶手下出場</label>`);
-        if (SPECIAL_RESIST[t.boss]) rows.push(`<label title="受到玩家以外角色的傷害 ×${SPECIAL_RESIST[t.boss]}，對玩家的攻擊無效"><input type="checkbox" data-team="${n}" data-key="resist"${t.resist ? ' checked' : ''}> 特殊減傷 ×${SPECIAL_RESIST[t.boss]}</label>`);
       }
       if (t.kind === 'squad') rows.push(select(n, 'type', '編制', names(SQUAD_TYPES), t.type), select(n, 'count', '人數', counts('squad'), t.count), select(n, 'gear', '裝備強度', names(SQUAD_GEARS), t.gear));
       if (t.kind === 'raven') rows.push(select(n, 'count', '人數', counts('raven'), t.count));
       if (t.kind !== 'none') rows.push(select(n, 'hp', '血量', ARENA_HP.map((k) => [String(k), `×${k}`]), t.hp));
+      if (t.kind === 'boss' && ESCORTED_BOSSES.includes(t.boss)) rows.push(select(n, 'escort', '手下', [['true', '帶手下'], ['false', '單獨出場']], t.escort));
+      if (t.kind === 'boss' && SPECIAL_RESIST[t.boss]) rows.push(select(n, 'resist', '特殊減傷', [['false', '無'], ['true', `受傷 ×${SPECIAL_RESIST[t.boss]}`]], t.resist));
       return `<section class="ar-team${t.kind === 'none' ? ' off' : ''}" style="--team:${css(ARENA_TEAMS[t.side].color)}"><h3>${t.kind === 'none' ? '空位' : ARENA_TEAMS[t.side].name}</h3><div class="ar-rows">${rows.join('')}</div></section>`;
     }).join('');
     for (const el of $('arena-fields').children) {

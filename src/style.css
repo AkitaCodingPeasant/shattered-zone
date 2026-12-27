@@ -417,7 +417,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .ar-team { border: 1px solid #3a403a; border-top: 4px solid var(--team); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 248px; background: #1c211c; }
 .ar-team h3 { color: var(--team); }
 .ar-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
-.ar-rows > label:not(.field), .ar-rows .wide { grid-column: 1 / -1; }
+.ar-rows .wide { grid-column: 1 / -1; }
 .ar-team.off { opacity: .6; }
 .ar-team .field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #b9bdb2; }
 .ar-team select { background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; width: 100%; }
