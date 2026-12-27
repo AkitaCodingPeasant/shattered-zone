@@ -1,7 +1,7 @@
 /**
  * 腳步、治療與搜索的聲音，層的格式見 weaponSounds.js，由 core/audio.js 的 playLayers() 合成。長度與音色參考真實錄音。
  *
- * RUN_STEP、WALK_STEP：腳跟著地一下，約 0.05 秒後腳掌再輕輕一下。
+ * RUN_STEP、WALK_STEP：每一步一段柔和低悶的摩擦聲，沒有踏地的撞擊聲（試過，太吵）。
  * HEAL_CUES：治療物品 id → [使用進度 0～1, 聲音]，依進度由小到大排；沒列到的用 bandage。
  *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
  * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
@@ -13,11 +13,13 @@ const noise = (from, to, dur, vol, at = 0, q = 0.5, type = 'bandpass') => ({ fro
 const grit = (from, to, dur, vol, at = 0) => ({ grit: true, from, to, dur, vol, at, q: 0.6, type: 'bandpass' });
 const tone = (from, to, dur, vol, at = 0, wave = 'sine') => ({ tone: from, to, dur, vol, at, wave });
 
-export const RUN_STEP = [
-  noise(340, 180, 0.11, 1.7), noise(850, 520, 0.06, 0.22), tone(74, 42, 0.11, 0.34, 0, 'triangle'),
-  noise(520, 340, 0.08, 0.3, 0.05), grit(750, 460, 0.12, 0.25, 0.045),
-];
-export const WALK_STEP = [noise(240, 140, 0.12, 1.1), tone(66, 40, 0.11, 0.3, 0, 'triangle'), noise(430, 300, 0.08, 0.15, 0.07)];
+/**
+ * 悶悶的摩擦聲，像布靴擦過泥土。用 lowpass 切掉高頻，亮的頻段一多就太沙（試過 2900Hz，太沙）。
+ * rise、dur 要比一步的間隔（跑步約 0.2 秒、走路約 0.33 秒）長，前後步才會重疊成連續的聲音
+ */
+const rustle = (rise, dur, bands) => bands.map(([hz, vol]) => ({ from: hz * 0.85, to: hz * 1.1, rise, dur, vol, at: 0, q: 0.5, type: 'lowpass' }));
+export const RUN_STEP = rustle(0.16, 0.8, [[380, 0.6], [900, 0.32]]);
+export const WALK_STEP = rustle(0.27, 1.3, [[320, 0.5], [750, 0.25]]);
 
 /** 布料摩擦：漸強後很快收掉 */
 const wrap = (hz, vol) => [
