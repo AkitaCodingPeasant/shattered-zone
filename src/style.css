@@ -399,6 +399,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #result-body .row.big { font-size: 20px; }
 .pos { color: #6dff96; } .neg { color: #ff6a6a; }
 .note { color: #aaa; }
+.note.offer { color: #ffd27a; }
 
 /* ===== 倉庫 ===== */
 /* 倉庫畫面整頁不捲動：只有倉庫（貨架）格子和出戰裝備欄各自捲動 */
@@ -418,6 +419,10 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #stash:not(.trading) .trade-only, #stash.trading .stash-only { display: none !important; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
 #sec-trader { width: min-content; }
+/* 託運：同一個畫面只留託運格與身上裝備 */
+#stash.shipping :is(#stash-tabs, #stash-money, #stash-stats, #sec-stash .btns, .h3-btn) { display: none; }
+#stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
+#stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
 #stash.mailing #sec-trader, #stash:not(.mailing) #sec-mail { display: none !important; }
 #stash.questing #shop-pane, #stash:not(.questing) #quest-pane { display: none !important; }

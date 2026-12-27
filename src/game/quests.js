@@ -72,6 +72,9 @@ export function questStatus(save, q) {
   return !q.requires || rec(save, q.requires)?.state === 'done' ? 'available' : 'locked';
 }
 
+/** 現在可以接的任務 */
+export const openQuests = (save) => QUESTS.filter((q) => questStatus(save, q) === 'available');
+
 /** 商人的任務列表（前置沒完成的不顯示）：進行中、可接、已完成 */
 export function traderQuests(save, traderId) {
   const order = { active: 0, available: 1, done: 2 };

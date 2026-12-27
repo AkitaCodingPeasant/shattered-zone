@@ -3,11 +3,12 @@ import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
 import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen } from './core/save.js';
-import { restock, openMap } from './core/progress.js';
+import { restock, openMap, mapOpen } from './core/progress.js';
+import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
-import { applyQuestResult, ownedCount } from './game/quests.js';
+import { applyQuestResult, ownedCount, openQuests } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { RaidUI } from './ui/raidUI.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
@@ -80,8 +81,23 @@ const stash = new StashScreen(() => save, (s) => { save = s; }, deploy);
 
 function goStash() {
   state = 'stash';
+  stash.closeShipping();
+  if (deliverShipment(save)) writeSave(save); // 託運到一半改回倉庫，或關掉遊戲再進來
   showScreen('stash');
   stash.render();
+}
+
+/** 從轉移撤離點直接前往：先挑東西託運回倉庫，再帶著剩下的出發 */
+function goShipping(to) {
+  state = 'stash';
+  stash.openShipping(to, async () => {
+    stash.closeShipping(true); // 出發後不再接受操作，避免改到已經帶進戰局的東西
+    deliverShipment(save);
+    writeSave(save);
+    const ok = await deploy(null, { to, button: document.getElementById('btn-ready') });
+    stash.closeShipping();
+    if (!ok) goStash();
+  });
 }
 
 function goMenu() {
@@ -218,7 +234,12 @@ function onRaidEnd(res) {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
       save.loadout = carriedOut(res);
-      if (res.to) openMap(save, res.to);
+      if (res.to) {
+        const known = openQuests(save);
+        res.opened = !mapOpen(save, res.to);
+        openMap(save, res.to);
+        res.offers = openQuests(save).filter((q) => !known.includes(q));
+      }
     } else {
       st.deaths++;
       // 陣亡：只留下貼身鐵匣和裡面的東西
@@ -258,7 +279,11 @@ bindSaveSlots({
   onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
   onBack: goMenu,
 });
-document.getElementById('btn-menu').addEventListener('click', () => { stash.reset(); goMenu(); });
+document.getElementById('btn-menu').addEventListener('click', () => {
+  const shipping = !!stash.shipTo;
+  stash.reset();
+  if (shipping) goStash(); else goMenu();
+});
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
 bindBossSimulator(deploy, goMenu);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
@@ -269,7 +294,7 @@ document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   else if (resultFromEvent) goEventSimulator();
   else goStash();
 });
-document.getElementById('btn-result-go').addEventListener('click', (e) => { if (resultTo) deploy(null, { to: resultTo, button: e.currentTarget }); });
+document.getElementById('btn-result-go').addEventListener('click', () => { if (resultTo) goShipping(resultTo); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
 document.getElementById('btn-abandon').addEventListener('click', () => {
