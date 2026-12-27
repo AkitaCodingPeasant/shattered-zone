@@ -177,6 +177,7 @@ const POSES = {
   longsword, spear, dagger, poleaxe,
   greatsword: longsword, saber: longsword, knightsword: longsword,
   boarspear: [spear[0], spear[0]],
+  heron_spear: spear, heron_dash: spear,
   stiletto: dagger, skinner: dagger,
   warhammer: [longsword[0], edgeDown(longsword[2])],
   gate_hammer: [longsword[0], edgeDown(longsword[2])],

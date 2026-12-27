@@ -68,6 +68,7 @@ const BOSS_GEAR_SETS = [
   { name: '杭特的大衣＋杭特的獵槍', ids: ['hunter_coat', null], weaponId: 'hunter_musket' },
   { name: '巴爾薩的圍裙＋巴爾薩的手砲', ids: ['founder_apron', null], weaponId: 'founder_cannon' },
   { name: '破門戰鎚', ids: ['armor_plate', null], weaponId: 'gate_hammer' },
+  { name: '鎖子甲＋蒼鷺盔＋蒼鷺長矛', ids: ['armor_chain', 'heron_helm'], weaponId: 'heron_spear' },
   { name: '守軍半身甲＋守軍寬簷盔＋守軍火槍', ids: ['gate_coat', 'gate_helm'], weaponId: 'gate_musket' },
 ];
 const FACTION_LIST = [

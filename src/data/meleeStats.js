@@ -5,6 +5,8 @@
  *  damage 傷害、range 距離（公尺）、arc 扇形角度（弧度）或 width 直線寬度（公尺）、pierce 貫穿
  *  windup 前搖秒數、recover 收招秒數、chainAt 收招進行到多少比例可以接下一段（不填用 combatRules.js 的 CHAIN_AT）
  *  lunge 突進距離、knock 擊退距離、stagger 硬直秒數、heavy 重擊、bleed 命中流血
+ *  dash 奔跑中出手的突進（武器的 dash 欄位）：lunge 這段路在幾秒內衝完，貫穿路上的敵人，每人只中一次；
+ *    stamina 消耗的體力（等於奔跑幾秒）、missRecover 整段都沒打中時的收招秒數。Boss 的擊退同樣以 BOSS_KNOCK 為限
  *  slam 被這一擊打退時撞上牆、柱子或掩體，暈眩幾秒（Boss 不受影響，擊退也以 raid.js 的 BOSS_KNOCK 為限）
  */
 export const MELEE_STATS = {
@@ -82,6 +84,14 @@ export const MELEE_STATS = {
   gate_hammer: [
     { name: '橫鎚', damage: 58, range: 2.3, arc: 1.5, windup: 0.28, recover: 0.4, lunge: 0.32, knock: 0.8, stagger: 0.36 },
     { name: '砸落', damage: 90, range: 2.3, arc: 0.95, windup: 0.42, recover: 0.6, chainAt: 0.78, lunge: 0.38, knock: 2.6, stagger: 0.6, slam: 1.2, heavy: true },
+  ],
+  // 蒼鷺長矛（艾德蒙的遺物）
+  heron_spear: [
+    { name: '貫刺', damage: 56, range: 3.6, width: 0.55, pierce: true, windup: 0.28, recover: 0.45, chainAt: 0.58, lunge: 0.68, knock: 0.8, stagger: 0.3 },
+  ],
+  // 蒼鷺長矛奔跑中的攻擊，不在連段裡
+  heron_dash: [
+    { name: '突進貫刺', damage: 85, range: 2.8, width: 0.7, pierce: true, windup: 0.2, recover: 0.5, missRecover: 0.9, chainAt: 1, lunge: 4.5, dash: 0.3, stamina: 1, knock: 1.5, stagger: 0.45, heavy: true },
   ],
   // 剝皮刀：每段流血
   skinner: [

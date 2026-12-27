@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard } from '../data/armor.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
@@ -97,7 +97,7 @@ export class Player {
   get invuln() { return this.skill.invuln; }
   get airborne() { return this.runes.airborne; }
   /** 體力全滿能跑幾秒、從零回滿要幾秒；之後的升級從這裡加 */
-  get runTime() { return PLAYER.stamina.run; }
+  get runTime() { return PLAYER.stamina.run * armorStamina(this.armor); }
   get restTime() { return PLAYER.stamina.rest; }
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
@@ -121,7 +121,7 @@ export class Player {
     if (this.sprinting) {
       this.stamina = Math.max(0, this.stamina - dt / this.runTime);
       if (!this.stamina) this.winded = true;
-    } else this.stamina = Math.min(1, this.stamina + dt / this.restTime);
+    } else if (!this.weapon?.dashing) this.stamina = Math.min(1, this.stamina + dt / this.restTime);
   }
 
   /**
@@ -249,7 +249,7 @@ export class Player {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
     this.moving = len > 0 && !this.skill.moving;
-    this.updateSprint(dt, this.moving && !this.heal && !this.aiming);
+    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.dash);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
       if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
@@ -264,8 +264,9 @@ export class Player {
     }
     const stepX = this.pos.x - walkX, stepZ = this.pos.z - walkZ;
 
-    // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣）----
-    {
+    // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣），只有長矛突進會鎖住方向 ----
+    if (w?.dashing) this.yaw = w.melee.dash.dir;
+    else {
       const aim = this.parry ? raid.parryAim : raid.aimPoint;
       this.yaw = Math.atan2(aim.x - this.pos.x, aim.z - this.pos.z);
     }
@@ -341,7 +342,8 @@ export class Player {
 
     const down = input.mouse.down && !this.holdFire;
     if (!down) { this.triggerReady = true; this.noAmmoWarned = false; }
-    const can = !raid.invOpen && !this.sprinting && !this.heal && !this.skill.active && !this.spell;
+    const free = !raid.invOpen && !this.heal && !this.skill.active && !this.spell;
+    const can = free && !this.sprinting;
 
     switch (w.kind) {
       case 'gun':
@@ -387,7 +389,8 @@ export class Player {
         break;
 
       case 'melee': {
-        if (down && can) {
+        if (down && free && this.sprinting && w.def.dash && this.triggerReady) this.startDash(w);
+        else if (down && can) {
           const fresh = !w.melee;
           if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
           else if (!w.melee) w.startMelee();                                     // 按住：自動繼續
@@ -400,6 +403,21 @@ export class Player {
     }
   }
 
+  /** 奔跑中點擊：往準星方向突進貫刺，扣體力 */
+  startDash(w) {
+    const cost = w.def.dash.stamina / this.runTime;
+    if (this.stamina < cost) {
+      this.triggerReady = false;
+      this.raid.ui.message('體力不足，無法突進', '#ff8a6a');
+      return;
+    }
+    if (!w.startDash(this.yaw)) return;
+    this.triggerReady = false;
+    this.sprinting = false;
+    this.stamina -= cost;
+    this.raid.onPlayerAttack(this.pos, this.yaw);
+  }
+
   /** 推進目前的近戰揮砍（不讀攻擊輸入） */
   tickMelee(dt, w) {
     // 收刀後段：移動可取消（沒有預約下一段時）
@@ -410,10 +428,16 @@ export class Player {
     if (pose?.phase === 'windup') {
       this.raid.warnMercenariesOfMelee(this, this.flowStep(pose.s), (pose.windup - w.melee.t) / speed, w.melee);
     }
+    const dash = w.melee?.dash;
     const ev = w.updateMelee(dt * speed);
     if (ev) {
-      if (ev.lunge) this.raid.meleeLunge(this, true, this.yaw, ev.lunge);
-      if (ev.strike) this.raid.meleeStrike(this, true, this.flowStep(ev.strike), this.yaw, 1, w.def.backstab, w.def.noise, ev.step);
+      const yaw = dash ? dash.dir : this.yaw;
+      if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
+      if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
+      if (ev.strike) {
+        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, 1, w.def.backstab, w.def.noise, ev.step, dash?.struck);
+        if (dash && hits) dash.landed = true;
+      }
     }
   }
 

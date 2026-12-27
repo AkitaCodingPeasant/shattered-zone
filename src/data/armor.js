@@ -19,6 +19,7 @@
  *  poise：被擊退距離與踉蹌時間的倍率
  *  reload：換彈時間倍率（杭特的大衣）
  *  reloadGuard：裝填時受到的傷害倍率，盔甲計算之後再乘，流血不算（巴爾薩的圍裙）
+ *  stamina：奔跑體力上限的倍率，回滿的時間不變（蒼鷺盔）
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
  *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
  */
@@ -62,6 +63,7 @@ export const ARMOR = {
   // 海崖港城城堡火槍手的制式裝備，數值和皮甲、皮帽相同，便宜（見 gatekeeper.js 的 GATE_GUNNER）
   gate_helm:     { name: '守軍寬簷盔',   slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0, value: 130, rarity: 1, noShop: true, look: 'gateHelm' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },
+  heron_helm:    { name: '蒼鷺盔',       slot: 'head', ranged: 3, melee: 0, magic: 0.10, dur: 55, move: 1.0, stamina: 4 / 3, value: 6000, rarity: 6, look: 'heronHelm', boss: 'ferryKnight' },
 };
 
 // 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
@@ -133,6 +135,8 @@ export const armorPoise = (armor) => (armor || []).reduce((m, it) => m * (armorD
 export const armorReloadGuard = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reloadGuard ?? 1), 1);
 /** 換彈時間倍率（杭特的大衣） */
 export const armorReload = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reload ?? 1), 1);
+/** 奔跑體力上限的倍率（蒼鷺盔） */
+export const armorStamina = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.stamina ?? 1), 1);
 /** 殘影秒數（焚風的披風＋面具可疊加） */
 export const armorAfterimage = (armor) => (armor || []).reduce((s, it) => s + (armorDef(it)?.afterimage || 0), 0);
 

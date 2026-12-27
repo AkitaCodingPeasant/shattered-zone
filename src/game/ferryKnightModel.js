@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brass, brightSilver, cord, cylinder, darkSilver, dome, fuse, material, mesh, plate, sheet, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
+import { BOSS_WEAPON_LOOKS, brass, brightSilver, cord, cylinder, darkSilver, dome, fuse, material, mesh, plate, sheet, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 渡口騎士蒼鷺・艾德蒙：瘦高的長矛騎士，造型取自守在水邊的蒼鷺。
@@ -155,6 +155,14 @@ function spear() {
   return fuse(g);
 }
 
+// 玩家撿到的蒼鷺長矛與蒼鷺盔：和艾德蒙同一組模型
+BOSS_WEAPON_LOOKS.heron_spear = { base: 'spear', build: () => { const g = new THREE.Group().add(spear()); g.scale.setScalar(0.9); return g; } };
+let helm;
+/** 頭盔外觀（格式同 gateGunnerModel.js 的 GATE_HEAD_LOOKS） */
+export const FERRY_HEAD_LOOKS = {
+  heronHelm: (headY) => { const m = (helm ??= helmet()).clone(); m.position.y = headY; return [m]; },
+};
+
 const gauntlet = () => fuse(new THREE.Group().add(mesh(new THREE.SphereGeometry(0.098, 14, 10), steelDark, 0, 0, 0),
   slab(0.12, 0.025, 0.05, 0.012, steel, 0, 0.083, 0.035), slab(0.13, 0.025, 0.05, 0.012, steel, 0, 0.09, -0.025), mesh(new THREE.CylinderGeometry(0.092, 0.128, 0.13, 14).rotateX(Math.PI / 2), steel, 0, 0, -0.115),
   mesh(new THREE.TorusGeometry(0.128, 0.011, 6, 18), brass, 0, 0, -0.18)));
@@ -174,6 +182,7 @@ export function outfitFerryKnight(char) {
   u.inner.add(parts.outfit.clone());
   u.spear = parts.spear.clone();
   u.pivot.add(u.spear);
+  u.bossArmorParts = [u.spear]; // 倒下後換成實際掉落的武器
   u.leftGrip = [0, 0, 0.5];
   for (const hand of Object.values(u.hands)) hand.add(parts.gauntlet.clone());
   for (const boot of u.boots) boot.add(parts.sabaton.clone());

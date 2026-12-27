@@ -4,6 +4,7 @@ import { weaponLook } from './weaponModArt.js';
 import { makeRepeaterLever } from './weaponArt.js';
 import { collectJoints, cyclePose, makeReloadProps, reloadContext, reloadPose, restJoints, showReloadProps, winchAngle } from './reloadMotion.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
+import { FERRY_HEAD_LOOKS } from './ferryKnightModel.js';
 import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
@@ -350,10 +351,10 @@ const BODY_LOOKS = {
 const HEAD_LOOKS = {
   ...ARMOR_HEAD_LOOKS, // 一般頭盔
   // 焚風的面具、焚風小隊面具、城堡火槍手的寬簷盔
-  ...Object.fromEntries(Object.entries({ ...WINDPASS_HEAD_LOOKS, ...GATE_HEAD_LOOKS }).map(([k, build]) => [k, () => build(HEAD_Y)])),
+  ...Object.fromEntries(Object.entries({ ...WINDPASS_HEAD_LOOKS, ...GATE_HEAD_LOOKS, ...FERRY_HEAD_LOOKS }).map(([k, build]) => [k, () => build(HEAD_Y)])),
 };
 /** 遮住整張臉的頭部外觀（戴上時藏起眼睛） */
-const FACE_COVER = new Set(['leonMask', 'flameMask']);
+const FACE_COVER = new Set(['leonMask', 'flameMask', 'heronHelm']);
 
 /** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
 /** 背包掛在身上的位置 [世界高度, 往後的 z]：腰包掛在後腰 */

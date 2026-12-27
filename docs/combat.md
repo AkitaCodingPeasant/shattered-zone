@@ -64,7 +64,7 @@
 | 1 | 重鉛丸（傷害 ×1.2）、散彈包 | 寬頭箭（×1.25） | 寬刃弩矢（×1.25） | 短刀、草叉 |
 | 2 | 鉛丸 | 獵箭 | | 軍刀 |
 | 3 | | | 鐵頭弩矢 | 長劍、獵豬矛、短柄斧 |
-| 4 | 鐵芯丸（×0.85） | 錐頭箭（×0.9） | | 大劍、長槍、刺劍 |
+| 4 | 鐵芯丸（×0.85） | 錐頭箭（×0.9） | | 大劍、長槍、刺劍、蒼鷺長矛 |
 | 5 | 鋼芯丸（×0.8） | 鋼錐箭（×0.85） | 鋼錐弩矢（×0.9） | 長柄斧、破甲錐、騎士長劍 |
 | 6 | 破甲丸（×0.7） | | 破甲弩矢（×0.8） | 戰鎚、破門戰鎚 |
 
@@ -76,7 +76,7 @@
 |---|---|
 | 玩家輸入、裝填、上弦、拉弓與連段 | `src/game/player.js` 和 `src/game/weapon.js` |
 | 位移技能 | `src/game/skills.js` |
-| 奔跑體力 | 數值在 `src/config.js` 的 `PLAYER.stamina`，行為在 `player.js` 的 `updateSprint()`；之後的升級從 `runTime`、`restTime` 加。敵人與傭兵沒有體力 |
+| 奔跑體力 | 數值在 `src/config.js` 的 `PLAYER.stamina`，行為在 `player.js` 的 `updateSprint()`；盔甲的 `stamina`（蒼鷺盔）從 `runTime` 乘上，之後的升級也從 `runTime`、`restTime` 加。敵人與傭兵沒有體力 |
 | 符文、刻印和魔力數值 | `src/data/runes.js`。物品由 `src/data/items.js` 的 `rune` 或 `engrave` 欄位連結資料 |
 | 符文瞄準、魔力、冷卻與確認 | `src/game/runes.js` 的 `RuneBracelet`。效果在 `src/game/raid.js`，Boss 召喚由 `src/game/bossSummons.js` 管理 |
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |
@@ -84,6 +84,8 @@
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 
 武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法。持續傷害由狀態效果更新直接扣血。
+
+武器填 `dash`（一段招式）時，奔跑中點擊改用它突進：`Player.startDash()` 扣體力，`Weapon.startDash()` 鎖定方向，衝刺期間每一幀都用 `meleeStrike()` 判定，同一趟每人只中一次（例：蒼鷺長矛）。
 
 近戰招式填 `slam`（秒）時，被打退的敵人在途中撞上東西會暈眩，判定在 `Enemy.tickBody()` 與 `raid.slamStun()`（例：破門戰鎚）。
 

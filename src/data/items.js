@@ -39,6 +39,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
  *  melee（近戰）：combo 連段，每段 { damage, range, arc 扇形角度 或 width 直線寬度, pierce, windup 前搖, recover 收招, lunge 突進,
  *            heavy 重擊（擊退／硬直加倍、特效加強）, knock 擊退距離, stagger 硬直秒數（不填用預設） }
+ *                 dash 奔跑中攻擊改用的突進招式（單獨一段，見 meleeStats.js）
  *                 backstab 背刺倍率（從背後或對未察覺的敵人出手）、bladeParry 是否能用右鍵刀返
  * 裝填：reload 秒數；reloadEach 為 true 時一次裝一發，reload 是每一發的秒數，裝到一半可以停下來開槍
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
@@ -117,6 +118,12 @@ export const ITEMS = {
   collector_xbow: {
     name: '歐德的弩', base: 'handxbow', cat: 'weapon', value: 12000, stack: 1, rarity: 6, boss: 'collector',
     weapon: { kind: 'xbow', slot: 'side', ammo: 'bolt', damage: 48, speed: 80, spread: 0.018, range: 36, mag: 3, rpm: 170, reload: 2.4, bloom: 0.006, recoilV: 0.45, noise: 7, aimView: 38, aimPush: 6 },
+  },
+  // Boss 遺物：艾德蒙的長矛。dash 奔跑中攻擊改用的招式（meleeStats.js 的 heron_dash）
+  heron_spear: {
+    name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight',
+    desc: '奔跑中攻擊會往前突進約 4.5 公尺，貫穿路上所有敵人並擊退。消耗奔跑 1 秒的體力，刺空的收招很長，體力不夠或力竭時不能用。',
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, dash: MELEE_ATTACKS.heron_dash[0] },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
@@ -233,7 +240,7 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1],
+  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
@@ -420,6 +427,7 @@ export const BOSS_DROPS = {
   leon: ['leon_crossbow', 'leon_cloak', 'leon_mask'],
   gatekeeper: ['gate_hammer', 'rune_volley'],
   founder: ['founder_cannon', 'founder_apron'],
+  ferryKnight: ['heron_spear', 'heron_helm'],
   collector: ['collector_xbow'], // 只有一件，必掉
 };
 export const BOSS_DROP_COUNTS = {
@@ -534,13 +542,17 @@ const FIELDS = {
 const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: 'knock', width: 'width', reach: 'range' };
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
+/** 近戰武器的所有招式：連段，加上奔跑中的突進 */
+const stepsOf = (d) => (d.dash ? [...d.combo, d.dash] : d.combo);
+
 function applyMod(d, m) {
   const step = (k, fn) => {
     if (!d.combo || !COMBO[k]) return;
     const f = COMBO[k];
-    for (const s of d.combo) {
+    for (const s of stepsOf(d)) {
       if (f === 'knock') s.knock = s.knock ?? (s.heavy ? 1.0 : 0.5); // 沒填的用預設值再修正
       if (s[f] != null) s[f] = fn(s[f]);
+      if (f === 'recover' && s.missRecover) s.missRecover = fn(s.missRecover);
     }
   };
   const field = (k, fn) => {
@@ -572,8 +584,9 @@ export function effectiveDef(item, preview = null) {
   let d = DEF_CACHE.get(key);
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
+  if (base.dash) d.dash = { ...base.dash };
   for (const m of mods) applyMod(d, m);
-  if (d.flags.bleed && d.combo) for (const s of d.combo) s.bleed = true;
+  if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
   DEF_CACHE.set(key, d);
   return d;
 }

@@ -126,7 +126,7 @@ const CRIT_COLOR = 0xffd34d;
 const ENERGY_COLOR = 0x7fe9ff; // 能量砲打中牆面、被刀返抵銷
 const ARMOR_COLOR = 0x9fc0dc; // 打在盔甲上沒打穿
 const GAP_COLOR = 0x9a9a9a;  // 高低差太大或目標在掩體後、沒爆擊：打到但無效
-const BOSS_KNOCK = 1.2;         // 破門戰鎚對 Boss 的擊退距離上限（和一般戰鎚相同）
+const BOSS_KNOCK = 1.2;         // 破門戰鎚、長矛突進對 Boss 的擊退距離上限（和一般戰鎚相同）
 const SLAM_TIME = 0.35;         // 被破門戰鎚打退後，多久內撞上東西才會暈眩
 const PHANTOM_COLOR = 0x9fd9ff; // 守將號角的幻影槍彈
 // 敵人的近戰若已進入命中結算，高低差不會另外抵銷傷害。
@@ -1423,11 +1423,10 @@ export class Raid {
     }
   }
 
-  /** 近戰判定：扇形（劍、刀）或直線貫穿（長槍），會先往前突進 */
-  /** 近戰突進：朝 yaw 推進 dist；前方已經貼到對手就停住 */
-  meleeLunge(attacker, isPlayer, yaw, dist) {
+  /** 近戰突進：朝 yaw 推進 dist；前方已經貼到對手就停住（through：直接穿過去） */
+  meleeLunge(attacker, isPlayer, yaw, dist, through = false) {
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
-    for (const t of this.targetsFor(attacker)) {
+    if (!through) for (const t of this.targetsFor(attacker)) {
       const dx = t.pos.x - attacker.pos.x, dz = t.pos.z - attacker.pos.z;
       if (dx * dirX + dz * dirZ > 0 && Math.hypot(dx, dz) < attacker.radius + t.radius + 0.25) return;
     }
@@ -1462,20 +1461,27 @@ export class Raid {
     }
   }
 
-  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0) {
+  /**
+   * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
+   * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
+   */
+  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null) {
+    const fresh = !struck?.size;
+    struck?.add(attacker);
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const ax = attacker.pos.x, az = attacker.pos.z;
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let armored = false;
-    this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
-      if (t.invuln || t.airborne) continue; // 跳在空中的砍不到（子彈打得到）
+      if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
       const dx = t.pos.x - ax, dz = t.pos.z - az;
       // 近戰構不到高低差太大的對手（也沒有爆擊）
       if (!this.meleeReach(attacker, t, step, yaw) || this.world.bigGap(attacker.pos.y, t.pos.y) ||
           !this.world.hasLOS(ax, az, t.pos.x, t.pos.z, attacker.pos.y)) continue;
+      struck?.add(t);
       if (t.evadeMelee?.(attacker)) continue;
       let dmg = step.damage * dmgMul;
       const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
@@ -1499,7 +1505,7 @@ export class Raid {
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
-        if (step.slam && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
+        if ((step.slam || step.dash) && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
         if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
         if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
@@ -1511,13 +1517,14 @@ export class Raid {
       hits++;
     }
     const vol = isPlayer ? 0.4 : this.enemySound(attacker, 'melee', attacker.pos, playSwing);
-    if (isPlayer) playSwing(vol);
+    if (isPlayer && fresh) playSwing(vol);
     if (hits) {
       if (vol > 0) playTone(isPlayer ? (step.heavy ? 150 : 220) : 160, step.heavy ? 0.14 : 0.08, vol * (step.heavy ? 0.5 : 0.375), 'square');
       if (armored && isPlayer) this.hitSound(true);
       if (isPlayer) this.shake = Math.min(this.shake + (step.heavy ? 0.45 : 0.22), 0.8);
     }
-    if (isPlayer) this.makeNoise(attacker.pos, noise);
+    if (isPlayer && fresh) this.makeNoise(attacker.pos, noise);
+    return hits;
   }
 
   /**
@@ -2774,7 +2781,7 @@ export class Raid {
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');
-    this.effects.prewarm(weaponIds.flatMap((id) => ITEMS[id].weapon.combo || []));
+    this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.dash ?? []].flat()));
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
     for (const id of weaponIds) samples.add(makeWeaponMesh(id));

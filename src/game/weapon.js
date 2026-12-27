@@ -22,7 +22,7 @@ export class Weapon {
     this.fed = 0;       // 逐發裝填（def.reloadEach）：這一輪已經裝了幾發
     this.bloom = 0;
     this.draw = 0;      // 弓的拉弓秒數
-    this.melee = null;  // { step, t, hit, queued, windupBonus }，額外前搖在起手時固定
+    this.melee = null;  // { step, t, hit, queued, windupBonus, dash }，dash 是奔跑突進，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
@@ -136,6 +136,21 @@ export class Weapon {
     this.melee = { step, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0 };
   }
 
+  /** 奔跑中的突進（def.dash）。dir 是鎖定的方向；struck 記錄這一趟已經打過誰，landed 有沒有打中 */
+  startDash(dir) {
+    if (this.melee || this.cool > 0) return false;
+    this.melee = { step: 0, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0, dash: { dir, struck: new Set(), landed: false } };
+    return true;
+  }
+
+  /** 目前這一段的招式 */
+  get meleeStep() { return this.melee.dash ? this.def.dash : this.def.combo[this.melee.step]; }
+  /** 這一段從起手到開始收招的秒數（突進要等衝完） */
+  _strikeEnd(s) { return this._windup(s) + (s.dash ?? 0); }
+  _recover(s) { return this.melee.dash && !this.melee.dash.landed ? s.missRecover : s.recover; }
+  /** 突進起手或衝刺中：方向鎖定 */
+  get dashing() { return !!this.melee?.dash && this.melee.t < this._strikeEnd(this.def.dash); }
+
   /** 結束目前揮砍，保留連段記憶 */
   endMelee() {
     const m = this.melee;
@@ -150,8 +165,8 @@ export class Weapon {
   get meleeCancelable() {
     const m = this.melee;
     if (!m || !m.hit) return false;
-    const s = this.def.combo[m.step];
-    return m.t >= this._windup(s) + s.recover * (s.chainAt ?? CHAIN_AT);
+    const s = this.meleeStep;
+    return m.t >= this._strikeEnd(s) + this._recover(s) * (s.chainAt ?? CHAIN_AT);
   }
 
   _windup(s, mul = this._wm || 1) { return s.windup * mul + (this.melee?.windupBonus ?? 0); }
@@ -165,24 +180,25 @@ export class Weapon {
     const m = this.melee;
     if (!m) return null;
     this._wm = windupMul;
-    const s = this.def.combo[m.step];
-    const windup = this._windup(s);
+    const s = this.meleeStep;
+    const windup = this._windup(s), end = this._strikeEnd(s), recover = this._recover(s);
     const t0 = m.t;
     m.t += dt;
     const out = { strike: null, step: m.step, lunge: 0 };
     // 突進：[windup - LUNGE_WIN, windup + LUNGE_WIN] 之間平均推進
     if (s.lunge) {
-      const a = Math.max(0, windup - LUNGE_WIN), b = windup + LUNGE_WIN;
+      const a = m.dash ? windup : Math.max(0, windup - LUNGE_WIN), b = m.dash ? end : windup + LUNGE_WIN;
       const ov = Math.min(m.t, b) - Math.max(t0, a);
       if (ov > 0) out.lunge = s.lunge * ov / (b - a);
     }
-    if (!m.hit && m.t >= windup) { m.hit = true; out.strike = s; }
-    const chainAt = windup + s.recover * (earlyChain ? (s.chainAt ?? CHAIN_AT) : 1);
+    // 突進整段都在判定，其他招式只判定一次
+    if (m.t >= windup && (!m.hit || (m.dash && t0 < end))) { m.hit = true; out.strike = s; }
+    const chainAt = end + recover * (earlyChain ? (s.chainAt ?? CHAIN_AT) : 1);
     if (m.queued && m.hit && m.t >= chainAt) {
       const next = m.step + 1;
       if (next >= this.def.combo.length) this.comboT = 0;
       this.melee = { step: next % this.def.combo.length, t: 0, hit: false, queued: false, windupBonus: this.windupBonus ?? 0 };
-    } else if (m.t >= windup + s.recover) {
+    } else if (m.t >= end + recover) {
       this.endMelee();
     }
     return out;
@@ -192,8 +208,9 @@ export class Weapon {
   get meleeMoveMul() {
     const m = this.melee;
     if (!m) return 1;
-    const s = this.def.combo[m.step];
+    const s = this.meleeStep;
     const windup = this._windup(s);
+    if (m.dash) return m.t < windup ? 1 : m.t < this._strikeEnd(s) ? 0 : 0.35; // 助跑、衝刺中不能轉彎、收招走不快
     if (m.t < windup) return 0.75;
     if (m.t < windup + 0.14) return 0.35;
     return 0.9;
@@ -203,9 +220,10 @@ export class Weapon {
   meleePose(windupMul = 1) {
     const m = this.melee;
     if (!m) return null;
-    const s = this.def.combo[m.step];
+    const s = this.meleeStep;
     const windup = this._windup(s, windupMul);
     if (m.t < windup) return { phase: 'windup', k: m.t / windup, step: m.step, s, windup };
-    return { phase: 'recover', k: Math.min(1, (m.t - windup) / s.recover), step: m.step, s };
+    // 突進中停在刺出的姿勢，衝完才收招
+    return { phase: 'recover', k: Math.max(0, Math.min(1, (m.t - windup - (s.dash ?? 0)) / this._recover(s))), step: m.step, s };
   }
 }

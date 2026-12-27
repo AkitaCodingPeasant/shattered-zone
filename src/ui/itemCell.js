@@ -11,7 +11,7 @@ const r1 = (v) => +v.toFixed(1);
 function weaponStats(w, item) {
   if (w.kind === 'melee') {
     const c = w.combo;
-    return `傷害 ${c.map((s) => Math.round(s.damage)).join('/')}｜${c[0].width ? '直線貫穿' : '扇形橫掃'} ${r1(c[0].range)}m｜穿甲 ${w.pen ?? 0}｜背刺 ×${r1(w.backstab)}${w.backstabPierce ? '（無視盔甲）' : ''}`;
+    return `傷害 ${c.map((s) => Math.round(s.damage)).join('/')}｜${c[0].width ? '直線貫穿' : '扇形橫掃'} ${r1(c[0].range)}m${w.dash ? `｜奔跑中突進 ${Math.round(w.dash.damage)}` : ''}｜穿甲 ${w.pen ?? 0}｜背刺 ×${r1(w.backstab)}${w.backstabPierce ? '（無視盔甲）' : ''}`;
   }
   const ammo = ammoText(item.ammo || w.ammo);
   if (w.kind === 'bow') return `傷害 ${Math.round(w.dmgMin)}～${Math.round(w.dmgMax)}（依拉弓程度）｜射程 ${r1(w.range)}m｜用${ammo}`;
@@ -77,6 +77,7 @@ export function describeItem(item) {
       a.poise ? `被擊退、踉蹌 ×${a.poise}` : null,
       a.reload ? `換彈時間 ×${a.reload}` : null,
       a.reloadGuard ? `裝填時受到的傷害 ×${a.reloadGuard}（流血除外）` : null,
+      a.stamina ? `奔跑體力 ×${+a.stamina.toFixed(2)}` : null,
       a.afterimage ? `殘影 ${a.afterimage} 秒：敵人離開視線後，紅色輪廓繼續顯示（可與其他殘影裝備疊加）` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);
     lines.push(res);
