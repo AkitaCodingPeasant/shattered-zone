@@ -3,7 +3,7 @@ import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLANK_SHOOTER,
+  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLAME_MELEE, FLAME_GUARD_HOLD, FLANK_SHOOTER,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
@@ -374,12 +374,17 @@ export class FlameSquadMember extends Enemy {
     this.releasedTarget = null;
     this.guardPoint = null;
     this.viaLeader = false;
+    this.guardLook = null; // 守界時面向的位置
+    this.guardUntil = 0;   // 看不到人之後，守到什麼時候
+    this.routed = false; // 上一次找路有沒有找到
   }
 
   makeModel() { return makeBossModel('flameteam', this.weapon.id); }
   doPatrol(dt) {
     if (this.guardPoint && horizontalDistance(this.pos, this.guardPoint) > CELL * 0.35) {
       this.chase(dt, this.guardPoint, this.t.run);
+    } else if (this.guardPoint) {
+      this.face(this.yawTo(this.guardLook), dt, 6);
     } else if (!this.guardPoint && this.teammateGap(this.pos) < CELL * 0.25) {
       this.chase(dt, this.rallyPoint(), this.t.speed);
     }
@@ -439,8 +444,12 @@ export class FlameSquadMember extends Enemy {
         this.path = [];
         this.repathT = 0;
         super.enterCombat();
-      } else if (!returning) {
+      } else {
+        // 追出界線的斧手直接去守界，不必先跑回里昂身邊
         this.updateGuardPoint(sightings);
+        if (returning && this.guardPoint) this.holdPosition();
+      }
+      if (!this.pursuitTarget && this.state !== 'search') {
         if (!this.guardPoint && !this.inRange(this.pos, this.t.returnDistance + FLAME_RETURN_BUFFER)) this.returnToLeader();
       }
     }
@@ -455,12 +464,15 @@ export class FlameSquadMember extends Enemy {
     for (const [actor, seenAt] of sightings) {
       if (!actor.alive) continue;
       const distance = horizontalDistance(this.pos, seenAt);
-      if (distance >= nearest || this.inRange(seenAt, this.pursuitDistance)) continue;
+      if (distance >= nearest || this.inRange(seenAt, this.t.engageDistance)) continue;
       const point = this.leader.intel.guardPoint(actor, seenAt, this.side);
       if (!point) continue;
       nearest = distance;
       next = point;
+      this.guardLook = seenAt;
+      this.guardUntil = this.raid.elapsed + FLAME_GUARD_HOLD;
     }
+    if (!next && this.guardPoint && this.raid.elapsed < this.guardUntil) return; // 剛看丟，再守一下
     if (next === this.guardPoint) return;
     this.guardPoint = next;
     this.viaLeader = false;
@@ -517,11 +529,16 @@ export class FlameSquadMember extends Enemy {
       this.repathT = 0;
     }
     this.repathT -= dt;
-    if (this.repathT <= 0) {
+    const pursuing = this.state === 'combat' && (target === this.lastKnown || target === this.target?.pos);
+    // 目標一直後退時，舊路徑會提早走完；馬上重新找路，不要站著等下一次。找不到路時照常等，以免每幀都找。
+    const ranOut = pursuing && !this.path.length && this.routed;
+    if (this.repathT <= 0 || ranOut) {
       this.repathT = 0.35 + Math.random() * 0.2;
-      const pursuing = this.state === 'combat' && (target === this.lastKnown || target === this.target?.pos);
-      const goal = this.viaLeader ? this.leader.pos : pursuing ? this.flankPoint(target) ?? target : target;
+      const flank = pursuing && !this.viaLeader ? this.flankPoint(target) : null;
+      // 已經站在包抄位置就直接朝目標走
+      const goal = this.viaLeader ? this.leader.pos : flank && horizontalDistance(this.pos, flank) > CELL * 0.35 ? flank : target;
       this.path = this.raid.world.findPath(this.pos, goal, this.radius) ?? [];
+      this.routed = this.path.length > 0;
     }
     return this.followPath(dt, speed);
   }
@@ -615,13 +632,43 @@ export class FlameSquadMember extends Enemy {
     return false;
   }
 
+  /** 前搖時往前踏步的速度 */
+  get stepInSpeed() { return this.t.run * this.moveMul * FLAME_MELEE.stepIn; }
+
+  /**
+   * 等待出手的空檔繼續貼近，免得停在揮砍距離邊緣，玩家退一步就又要起跑。
+   * 對手正在後退時，先扣掉前搖期間會被拉開的距離再出手，才不會每刀都揮空。
+   */
+  outOfReach(d, reach) {
+    if (this.attackGap > 0) return d > reach * FLAME_MELEE.waitReach;
+    const windup = this.weapon.def.combo[0].windup * this.t.windupMul + (this.weapon.windupBonus ?? 0);
+    return d > Math.max(FLAME_MELEE.minReach, reach - Math.max(0, this.retreat.speed - this.stepInSpeed) * windup);
+  }
+
+  meleeAttacking(dt) {
+    const { weapon: w, target } = this;
+    const distance = target ? horizontalDistance(this.pos, target.pos) : 0;
+    if (distance > FLAME_MELEE.minReach && w.meleePose(this.t.windupMul)?.phase === 'windup') {
+      const step = Math.min(distance - FLAME_MELEE.minReach, this.stepInSpeed * dt);
+      this.stepAlong(Math.sin(this.yaw), Math.cos(this.yaw), step);
+    }
+    super.meleeAttacking(dt);
+    // 對手已經退到下一段也構不到的地方，就收刀去追，不要原地接著揮
+    if (w.melee?.queued && distance > w.def.combo[w.melee.step + 1].range + FLAME_MELEE.chainReach) w.melee.queued = false;
+  }
+
   meleeCombat(dt, distance, desired) {
+    this.trackRetreat(dt, this.target);
     if (this.teammateGap(this.pos) < 0) {
       const point = this.flankPoint(this.target.pos);
       if (point && horizontalDistance(this.pos, point) > CELL * 0.35) {
         this.chase(dt, point, this.t.run);
         return;
       }
+    }
+    // 已經貼近又還不能出手：用對手後退的速度跟著，不要一下跑一下停。
+    if (distance > FLAME_MELEE.minReach && !this.outOfReach(distance, (this.weapon.def.combo[0].range + 0.3) * 0.85)) {
+      this.followRetreat(dt, desired);
     }
     // 刀手輪流起手。已經開始的攻擊由共用近戰流程播放完畢。
     if (this.role === 'blade' && this.leader.members.some((member) =>

@@ -259,6 +259,8 @@ export class Gatekeeper extends watchman(ClipBoss) {
     if (hunting && !watch.seen) { this.scour(dt); return; }
     const to = foe.pos, d = flatDist(to, this.pos), yaw = this.yawTo(to), straight = this.straightTo(to), level = !this.raid.world.bigGap(this.pos.y, to.y);
     const ready = this.gapT <= 0;
+    this.trackRetreat(dt, foe);
+    this.rushing = d > (this.rushing ? A.walk : A.far);
     // 躲起來、槍手倒光或追擊中才衝撞；走直線到得了人才衝，否則先繞過去
     const hidden = this.hideT >= A.hide, pressing = !watch.alive.length || hunting;
     if (hidden) this.flushing = true; // 記得要把躲著的人逼出來，繞到看得見的地方就衝
@@ -273,8 +275,13 @@ export class Gatekeeper extends watchman(ClipBoss) {
       this.raid.enemySound(this, 'rush');
       return;
     }
-    if (straight && level && d < A.near * 0.8) { this.path = []; this.face(yaw, dt, A.turn); return; }
-    this.chase(dt, to, hunting || this.flushing || d > A.far ? this.t.run : this.t.speed);
+    if (straight && level && d < A.near * 0.8) {
+      this.path = [];
+      this.face(yaw, dt, A.turn);
+      this.followRetreat(dt, yaw);
+      return;
+    }
+    this.chase(dt, to, hunting || this.flushing || this.rushing ? this.t.run : this.t.speed);
     if (this.exposed) this.face(yaw, dt, A.turn);
   }
 

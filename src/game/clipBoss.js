@@ -198,6 +198,10 @@ export class ClipBoss extends Enemy {
   }
 
   poseBody(dt, pose, attackMotion, moving) {
+    // 經過路徑點時會有一幀沒有前進，沿用上一幀的走跑，否則姿勢會閃一下
+    const still = !moving && this.gaitWas?.moving, gaitNow = { moving, running: this.running };
+    if (still) { moving = true; this.running = this.gaitWas.running; }
+    this.gaitWas = gaitNow;
     const a = this.act, running = moving && this.running, time = this.raid.elapsed + this.animT0;
     const alert = this.watching || this.state !== 'patrol' ? 1 : 0;
     this.alertAnim += (alert - this.alertAnim) * (1 - Math.exp(-9 * dt));

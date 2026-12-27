@@ -929,6 +929,23 @@ export class Enemy {
     return false;
   }
 
+  /** 記錄 target 遠離自己的速度（公尺／秒，短時間平均）。近戰追擊時每幀呼叫。 */
+  trackRetreat(dt, target) {
+    const { x, z } = target.pos, now = this.raid.elapsed, last = this.retreat, yaw = this.yawTo(target.pos);
+    // 換了對手或中斷過（例如剛揮完一招）就重新估計
+    const fresh = last?.target !== target || now - last.at > 0.1;
+    const away = fresh ? 0 : ((x - last.x) * Math.sin(yaw) + (z - last.z) * Math.cos(yaw)) / dt;
+    this.retreat = { target, x, z, at: now, speed: fresh ? 0 : last.speed + (away - last.speed) * Math.min(1, dt / 0.12) };
+  }
+
+  /** 已經貼近正在後退的對手：用他的速度跟著走，不要停一下跑一下。 */
+  followRetreat(dt, yaw) {
+    const speed = Math.min(this.retreat.speed, this.t.run * this.moveMul);
+    if (speed < 0.5) return;
+    this.stepAlong(Math.sin(yaw), Math.cos(yaw), speed * dt);
+    this.running = speed > this.t.speed * 1.2;
+  }
+
   stepAlong(dx, dz, step) { this.raid.world.move(this.pos, dx * step, dz * step, this.radius); }
 
   syncMesh(dt, stepX, stepZ) {

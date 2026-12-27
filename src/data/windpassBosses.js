@@ -57,3 +57,11 @@ export const LEON_RANGE = 50;
 export const LEON_FOV = Math.PI * 4 / 3;
 export const FLAME_RETURN_BUFFER = 2; // 超出歸隊目標多遠才會開始跟隨里昂（公尺）
 export const FLAME_WEAKENED_WINDUP = 0.2;
+export const FLAME_GUARD_HOLD = 3; // 斧手守界時看不到敵人後，再守幾秒才歸隊
+/**
+ * 刀手與斧手的近戰追擊（距離公尺、時間秒）
+ *  stepIn 前搖時往前踏步的速度，佔奔跑速度的比例；minReach 貼到這麼近就不再往前
+ *  waitReach 等待出手間隔時貼近到出手距離的幾成
+ *  chainReach 對手離下一段攻擊範圍超過多遠就不接下一段
+ */
+export const FLAME_MELEE = { stepIn: 0.5, minReach: 1.3, waitReach: 0.85, chainReach: 0.5 };

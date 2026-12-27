@@ -3,7 +3,7 @@
  * 看得到人就下令齊射，人躲起來就衝過去撞，貼近了用重鎚。玩家離開中庭（Boss 點的 arena，含四周迴廊，往北要穿過通往主堡的門才算）會進入追擊，比待在中庭難打。
  *
  * GATEKEEPER_PROFILE：Enemy 的兵種設定。guard 天生護甲，規則見 warden.js，露出破綻時歸零。
- * GATEKEEPER_AI：gap 兩次出招之間走動多久，turn 平時轉速，near 這個距離內用重鎚，hide 對手躲到只剩一把槍打得到（槍手倒光後是奧德溫自己看不到）多久後改用衝撞，far 比這更遠時用跑的。
+ * GATEKEEPER_AI：gap 兩次出招之間走動多久，turn 平時轉速，near 這個距離內用重鎚，hide 對手躲到只剩一把槍打得到（槍手倒光後是奧德溫自己看不到）多久後改用衝撞，far 比這更遠時開始用跑的，追到 walk 以內才改回走路（兩者差太近會在跑和走之間抖動）。
  * GATEKEEPER_HUNT：離開中庭 grace 秒後開始追擊，回到中庭 back 秒後結束；giveUp 沒人看到對手多久後退回中庭。
  *   run 奔跑速度（平時用兵種設定），gap 出招間隔的倍率，stuck 破綻時間的倍率。
  * GATEKEEPER_COMMAND：下令齊射。hit 舉鎚到開火，lock 開火前多久鎖定方向（之後紅線變粗、不再跟著人），end 收招，
@@ -25,7 +25,7 @@ export const GATEKEEPER_PROFILE = {
   armor: [null, null], loot: 'captain', attacks: { mercenary: true },
 };
 
-export const GATEKEEPER_AI = { gap: [0.9, 1.4], turn: 5, near: 3.1, hide: 1, far: 9 };
+export const GATEKEEPER_AI = { gap: [0.9, 1.4], turn: 5, near: 3.1, hide: 1, far: 9, walk: 5 };
 
 export const GATEKEEPER_HUNT = { grace: 2, back: 1, giveUp: 20, run: 7, gap: 0.7, stuck: 0.6 };
 
