@@ -421,16 +421,16 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 #stash header::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: #0c0f0c; border-bottom: 1px solid #5c4f2c; }
 #stash header button { white-space: nowrap; }
 #stash-tabs { display: flex; align-items: center; gap: 4px; margin-right: auto; }
-.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: 76px; height: 64px; padding: 4px 2px 3px; background: #1a1f1a; border: 1px solid #343a34; border-bottom: 3px solid #343a34; color: #9aa39a; }
-.tile .ic { width: 66px; height: 36px; object-fit: contain; filter: brightness(.75); pointer-events: none; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: 68px; height: 68px; padding: 6px 2px 4px; background: #1a1f1a; border: 1px solid #343a34; color: #9aa39a; }
+.tile .ic { width: 60px; height: 38px; object-fit: contain; filter: brightness(.75); pointer-events: none; }
 .tile .ic.wide { transform: rotate(-25deg) scale(1.35); } /* 長武器斜放，才不會太小 */
 .tile span:not(.badge-n) { font-size: 13px; font-weight: 700; line-height: 16px; }
 .tile:is(:hover, .vhover):not(:disabled) .ic { filter: brightness(.9); }
-.tile.on { background: #2b2a1c; border-color: #5c5236; border-bottom-color: #d9a441; color: #ffd27a; }
+.tile.on { background: #2b2a1c; border-color: #d9a441; color: #ffd27a; }
 .tile.on .ic, .tile.on:is(:hover, .vhover) .ic { filter: brightness(1.15); }
 .tile:disabled { background: #232923; color: #7a837a; }
 .tile:disabled .ic { filter: brightness(0); opacity: .8; }
-#stash-tabs .sep { width: 1px; height: 48px; margin: 0 6px; background: #3a403a; }
+.traders { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; } /* 五個商人在整條正中央 */
 /* 右上角 ≡ 選單 */
 .more { position: relative; }
 #btn-more { width: 40px; padding: 4px 0; font-size: 20px; line-height: 26px; }

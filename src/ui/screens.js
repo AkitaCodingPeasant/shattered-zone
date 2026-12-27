@@ -853,14 +853,15 @@ export class StashScreen {
     this.group = groupOf(this.tab) ?? this.group;
     const tabs = {
       trade: [{ id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
-        ...TRADERS.map((x, i) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id), sep: !i } : { name: '？？？', icon: x.icon, sep: !i }))],
+        ...TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, trader: true, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { trader: true, name: '？？？', icon: x.icon }))],
       home: [{ id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }],
     };
     // 沒打開的那一組有事要處理時，切換鈕上標總數
     const waiting = (g) => (g === this.group ? 0 : tabs[g].reduce((n, x) => n + (x.n || 0), 0));
-    const tile = (x) => `${x.sep ? '<i class="sep"></i>' : ''}<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
+    const tile = (x) => `<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
     $('stash-tabs').innerHTML = `<button class="tab-groups" data-group title="切換商人／設施">${TAB_GROUPS.map(([g, name]) => `<span class="${this.group === g ? 'on' : ''}">${name}${badge(waiting(g))}</span>`).join('')}</button>`
-      + [{ id: 'stash', name: '倉庫', icon: 'box_junk' }, ...tabs[this.group]].map(tile).join('');
+      + [{ id: 'stash', name: '倉庫', icon: 'box_junk' }, ...tabs[this.group].filter((x) => !x.trader)].map(tile).join('')
+      + `<div class="traders">${tabs[this.group].filter((x) => x.trader).map(tile).join('')}</div>`;
     for (const el of root.querySelectorAll('.side-tabs')) {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
