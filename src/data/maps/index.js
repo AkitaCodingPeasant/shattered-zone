@@ -34,7 +34,8 @@ export const MAPS = [
       { id: 'key_resident', chance: 0.03, areas: [[113, 100, 80, 118], [288, 132, 80, 66]] },                    // 西區、東區住宅
     ],
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
-  { id: 'windpass', name: '斷風山驛', desc: '穿過山中哨站上西脊，從南北兩座吊橋或風切谷底通過山口', raidTime: 900, enemyCount: 24, difficulty: 3, outside: 'none',
+  { id: 'windpass', name: '斷風山驛', desc: '西邊是山中要塞與驛鎮，東岸隔著界河有舊關、獵團冬營與古道場，南嶺後面是礦石轉運場', raidTime: 1500, enemyCount: 80, difficulty: 3, outside: 'none',
+    garrisons: [{ faction: 'witch', area: [182, 328, 102, 52] }, { faction: 'raider', area: [466, 142, 104, 62] }],
     crateFinds: [
       { id: 'key_town', chance: 0.03, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
       { id: 'key_station', chance: 0.02, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站

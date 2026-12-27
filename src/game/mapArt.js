@@ -7,6 +7,7 @@ import { addAbyss, addSuspensionBridges } from './abyssArt.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
 import { makeWater } from './waterArt.js';
+import { addWaterfalls } from './waterfallArt.js';
 import { makeGroundMaterial, SHADE_BASE } from './groundArt.js';
 import { makeWallMaterial } from './wallArt.js';
 
@@ -805,6 +806,7 @@ export function buildMapArt(scene, map) {
   buildGround(all, map);
   buildCliffs(all, map);
   const riverTime = addRiver(all, map);
+  addWaterfalls(all, map, { waterDrop: WATER_DROP, time: riverTime });
   addWalls(all, map);
   const cliff = cliffTexture(), stone = rockTexture();
   addMountains(all, map, cliff, stone);
