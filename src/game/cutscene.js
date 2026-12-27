@@ -13,6 +13,7 @@ import { closeEyes, makeFall, poseFall } from './fallMotion.js';
 import { makeRise, riseEyes } from './riseMotion.js';
 import { makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
+import { CityWall, Gust } from './wallBlast.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
 const RETURN_TIME = 0.7;   // 演完鏡頭回到玩家身上的時間
@@ -35,7 +36,20 @@ const lineTime = ({ text, time }) => time ?? LINE_TIME[0] + text.length * LINE_T
 const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
+/** 不是整件移動的道具：有自己的模擬 */
+const BLAST_PROPS = { citywall: CityWall, gust: Gust };
+
 const SOUNDS = {
+  // 爆炸：尖銳的爆裂、壓下去的低頻、拖長的轟隆
+  blast: () => {
+    playNoise({ vol: 1, from: 5200, to: 500, dur: 0.16, type: 'lowpass' });
+    playNoise({ vol: 1, from: 1100, to: 45, dur: 1.5, type: 'lowpass' });
+    playNoise({ vol: 0.8, from: 260, to: 32, dur: 3.4, type: 'lowpass' });
+    for (const [f, dur, vol, d] of [[74, 0.35, 0.5, 0], [48, 0.9, 0.5, 60], [33, 1.8, 0.4, 160]]) setTimeout(() => playTone(f, dur, vol, 'sine'), d);
+  },
+  crack: () => { for (const [k, d] of [0, 70, 260, 330, 380, 620, 660, 760, 830].entries()) setTimeout(() => { playNoise({ vol: 0.3 + k * 0.04, from: 3200 - (k % 3) * 700, to: 300, dur: 0.07, q: 1.4 }); playNoise({ vol: 0.35, from: 240, to: 70, dur: 0.16, type: 'lowpass' }); }, d); },
+  debris: () => { for (let k = 0; k < 16; k++) setTimeout(() => playNoise({ vol: 0.5 * (1 - k / 22), from: 620 - (k * 137) % 380, to: 70, dur: 0.12 + (k % 4) * 0.05, type: 'lowpass' }), k * 85 + (k * 53) % 70); },
+  gust: () => { playNoise({ vol: 0.8, from: 200, to: 1300, dur: 0.35, type: 'bandpass', q: 0.7 }); setTimeout(() => playNoise({ vol: 0.8, from: 1300, to: 120, dur: 1.4, type: 'bandpass', q: 0.6 }), 250); },
   rumble: () => { playNoise({ vol: 0.9, from: 220, to: 40, dur: 2.2, type: 'lowpass' }); playTone(46, 1.8, 0.3, 'sine'); },
   sting: () => { playTone(98, 0.9, 0.22, 'sawtooth'); playNoise({ vol: 0.5, from: 500, to: 80, dur: 0.5, type: 'lowpass' }); },
   cart: () => { for (let k = 0; k < 9; k++) setTimeout(() => playNoise({ vol: 0.16 + (k % 3) * 0.05, from: 260 - (k % 2) * 70, to: 90, dur: 0.16, q: 2 }), k * 330 + (k % 3) * 40); },
@@ -322,7 +336,7 @@ export class Cutscenes {
     this.actors = new Map();
     this.beams = new Map();
     raid.hideout?.showDoor(!scene.props?.door);
-    for (const [id, def] of Object.entries(scene.props ?? {})) this.actors.set(id, new PropActor(raid, def, this.point(def.at)));
+    for (const [id, def] of Object.entries(scene.props ?? {})) this.actors.set(id, new (BLAST_PROPS[def.kind] ?? PropActor)(raid, def, this.point(def.at)));
     for (const [id, def] of Object.entries(scene.actors ?? {})) this.addActor(id, def);
     for (const [id, def] of Object.entries(scene.beams ?? {})) this.addBeam(id, def);
     raid.showExtracts(false);

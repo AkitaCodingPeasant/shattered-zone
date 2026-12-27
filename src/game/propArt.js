@@ -229,18 +229,10 @@ function boatGeometry() {
   return merged;
 }
 
-/** 一段還沒倒的城牆：6 公尺寬、頂上有垛口，用來遮住破口 */
-function citywallGeometry() {
-  const parts = [box('stone', [6, 0.5, 3.2], [0, 3.05, 0])];
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
-    const w = 1.5, x = -2.25 + k * 1.5 + (r % 2 ? 0.02 : -0.02);
-    parts.push(box('stone', [w - 0.03, 0.98, 3 + (r + k) % 2 * 0.06], [x, 0.49 + r * 0.98, 0]));
-  }
-  for (const x of [-2.4, -0.8, 0.8, 2.4]) parts.push(box('stone', [0.8, 0.6, 0.5], [x, 3.55, 1.25]));
-  const merged = mergeGeometries(parts);
-  parts.forEach((g) => g.dispose());
-  return merged;
-}
+/** 演出用的石塊：邊長 1 的方石，和表面不平的碎石（wallBlast.js 逐塊縮放） */
+export const stoneBlock = () => box('stone', [1, 1, 1], [0, 0, 0]);
+export const stoneChunk = () => mapTo(new THREE.DodecahedronGeometry(0.62, 0), 'stone');
+export const stoneMaterial = () => propMaterial();
 
 /** 貨堆：兩個木箱疊放，旁邊一個小箱、一個矮箱、一個木桶 */
 function stackGeometry() {
@@ -778,7 +770,7 @@ function trunkGeometry() {
 }
 
 /** 只在演出裡出現的東西，不能擺在地圖上 */
-const STAGE_MODELS = { boat: boatGeometry, citywall: citywallGeometry, doorframe: doorframeGeometry, door: doorGeometry, trunk: trunkGeometry };
+const STAGE_MODELS = { boat: boatGeometry, doorframe: doorframeGeometry, door: doorGeometry, trunk: trunkGeometry };
 
 const ownMesh = (geometry, material) => {
   const mesh = new THREE.Mesh(geometry, material);

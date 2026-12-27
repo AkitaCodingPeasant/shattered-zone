@@ -24,7 +24,7 @@
  *               trader（商人 id，有自己的模型；gesture 是一開始的手勢，見 traderModels.js 的 STAGE_POSES）
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
- *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 一段城牆、
+ *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
  *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
  *   steps     依序進行的步驟。同一步的動作同時開始，移動與鏡頭會延續到後面的步驟
@@ -45,7 +45,8 @@
  *               clip: 播放 Boss 的招式影格（bossModels.js 有列 clips 的 Boss），停在最後一格；null = 回到站姿, aim: true 舉起手上的槍,
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
  *               gesture: 商人的手勢，null = 恢復平常的待機
- *             道具另有 { face, time }：慢慢轉過去（開門）、fall: { tilt 度, sink 公尺, time, delay }：倒塌
+ *             citywall 與 gust 另有 blast: true 引爆（每段演出一次）；citywall 可以先用 charge: 秒數，讓石縫慢慢撐開透光（game/wallBlast.js）
+ *             其他道具另有 { face, time }：慢慢轉過去（開門）、fall: { tilt 度, sink 公尺, time, delay }：倒塌
  *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
  *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
@@ -55,7 +56,7 @@
  *   eyes      { open 0 閉眼～1 全開, blur 失焦像素, time }：主觀視角的眨眼與模糊
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
- *   sound     'rumble' 崩塌低鳴、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
+ *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'hoof' 腳步、'water' 划水、
  *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
  *             'latch' 門閂、'creak' 開門、'steps' 走路、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
@@ -64,11 +65,11 @@
 export const CUTSCENES = [
   // ---------- 新手關（data/maps/opening）----------
   {
-    // 護送箱子出城 → 箱子裡有聲音 → 紅光與城牆崩塌 → 在翻倒的馬車旁醒來。陣亡重來不再播
+    // 護送箱子出城 → 箱子裡有聲音 → 紅光與城牆炸開 → 在翻倒的馬車旁醒來。陣亡重來不再播
     id: 'opening', name: '新手關開場・護送箱子出城', once: true, on: { type: 'start', map: 'opening' },
     props: {
       cart: { kind: 'wagon', at: [71, 11.6], face: -62 },
-      w1: { kind: 'citywall', at: [106, 21] }, w2: { kind: 'citywall', at: [112, 21] }, w3: { kind: 'citywall', at: [118, 21] },
+      wall: { kind: 'citywall', at: [112.5, 21] }, gust: { kind: 'gust', at: [59, 18], face: -90 },
     },
     beams: { red: { at: [112, 11], radius: 5, height: 45, color: 0xff2838 } },
     actors: {
@@ -103,20 +104,28 @@ export const CUTSCENES = [
       // 反拍：四人的背影，光柱從城裡升起
       { beam: { red: { to: 0.3, time: 1.4 } }, line: { name: '隊友', text: '「那是……什麼光？」', time: 1.8, over: true },
         camera: [{ at: 'cart', zoom: 0.3, yaw: -72, pitch: 2, lift: 1.6, fov: 54, sway: 0.6 }, { at: 'cart', zoom: 0.25, yaw: -74, pitch: -4, lift: 3, fov: 60, time: 2.4, ease: 'linear', sway: 0.6 }], wait: 2 },
-      // 城牆：仰角、慢動作崩塌，再回到正常速度
-      { sound: ['slam', 'rumble'], shake: 0.5, speed: 0.45, dust: 0x5e3a34, beam: { red: { to: 0.34, time: 0.5 } },
-        camera: [{ at: [112, 21], zoom: 0.4, yaw: 14, pitch: 4, lift: 2.6, fov: 50, roll: 6 }, { at: [112, 21], zoom: 0.32, yaw: 6, pitch: 4, lift: 2.6, fov: 50, roll: -5, time: 2.2, ease: 'linear' }],
-        act: { w2: { fall: { tilt: 74, sink: 2.4, time: 0.9 } }, w1: { fall: { tilt: 66, sink: 2.6, time: 1, delay: 0.2 } }, w3: { fall: { tilt: 70, sink: 2.6, time: 1, delay: 0.3 } } }, smoke: [[108, 23], [112, 24], [116, 23]], wait: 1.5 },
-      { speed: 1, sound: 'rumble', shake: 1, smoke: [[105, 24], [110, 26], [114, 25], [119, 24]], dust: 0x5e3a34, wait: 0.8 },
-      // 震波把人掀翻：離城近的先被吹倒，慢動作一路掃到玩家
-      { sound: 'slam', shake: 1, speed: 0.55, smoke: [['player', 3, -2], ['player', 4, 0], ['player', 3, 2]], dust: 0x8a5a50,
-        act: { player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5 } }, mate: { fall: { kind: 'blown', delay: 0.12, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.24, seed: 41 } } },
+      // 城牆：石塊被撐開，縫裡透出紅光
+      { sound: ['crack', 'rumble'], shake: 0.25, act: { wall: { charge: 1.5 } }, beam: { red: { to: 0.34, time: 1.4 } },
+        camera: [{ at: [112.5, 21], zoom: 0.62, yaw: 10, pitch: 1, lift: 3.4, fov: 46, roll: 4 }, { at: [112.5, 21], zoom: 0.54, yaw: 6, pitch: 1, lift: 3.2, fov: 46, roll: 1, time: 1, ease: 'linear' }], wait: 0.9 },
+      { sound: 'crack', shake: 0.5, camera: [{ at: [111.8, 22.5], zoom: 0.17, yaw: -24, pitch: -6, lift: 2.6, fov: 48, roll: -9 }, { at: [112.2, 22.5], zoom: 0.13, yaw: -18, pitch: -6, lift: 2.5, fov: 48, roll: -5, time: 0.6, ease: 'in' }], wait: 0.6 },
+      // 引爆：一閃，正常速度炸開，立刻壓成慢動作讓石塊飛過鏡頭
+      { sound: 'blast', shake: 1.6, speed: 1, act: { wall: { blast: true } }, light: { color: 0xffa060, power: 2.4 }, beam: { red: { to: 0.6 } }, fade: { to: 0.85, color: '#fff1dc' },
+        camera: [{ at: [112.5, 21], zoom: 0.56, yaw: -6, pitch: 3, lift: 3.6, fov: 54, roll: -3 }, { at: [112.5, 21], zoom: 0.78, yaw: -12, pitch: 4, lift: 4, fov: 54, roll: 4, time: 2, ease: 'out' }], wait: 0.07 },
+      { fade: { to: 0, color: '#fff1dc', time: 0.22 }, light: { color: 0xff7a58, power: 1.35, time: 2 }, wait: 0.14 },
+      { speed: 0.25, beam: { red: { to: 0.36, time: 1.2 } }, wait: 1 },
+      { speed: 1, sound: ['rumble', 'debris'], shake: 0.8, wait: 0.3 },
+      // 城樓腳下往上看：整座樓朝鏡頭倒下來
+      { speed: 0.8, sound: 'debris', shake: 0.6, camera: [{ at: [105, 23], zoom: 0.34, yaw: 34, pitch: 4, lift: 4.6, fov: 58, roll: -9 }, { at: [106, 24], zoom: 0.44, yaw: 42, pitch: 9, lift: 2.6, fov: 58, roll: -2, time: 1.3 }], wait: 0.95 },
+      { sound: ['slam', 'debris'], shake: 1.3, speed: 1, wait: 0.6 },
+      // 塵浪夾著碎石掃過來，把人掀翻：離城近的先被吹倒，慢動作一路掃到玩家
+      { sound: ['gust', 'slam'], shake: 1, speed: 0.55,
+        act: { gust: { blast: true }, player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5, delay: 0.1 } }, mate: { fall: { kind: 'blown', delay: 0.2, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.3, seed: 41 } } },
         camera: [{ at: 'cart', zoom: 0.21, yaw: -72, pitch: 6, lift: 1.3, fov: 54, roll: 3 }, { at: 'cart', zoom: 0.24, yaw: -74, pitch: 5, lift: 1.1, fov: 54, roll: -5, time: 1.2, ease: 'out' }], wait: 1 },
-      { sound: 'slam', shake: 0.6, speed: 0.5, smoke: [['player', 1.2, -2.2]], dust: 0x8a5a50,
+      { sound: 'slam', shake: 0.6, speed: 0.5,
         camera: [{ at: ['player', -0.3, 0], zoom: 0.15, yaw: 24, pitch: 5, lift: 0.8, fov: 46, roll: 6 }, { at: ['player', -1.4, 0], zoom: 0.12, yaw: 14, pitch: 5, lift: 0.45, fov: 46, roll: 14, time: 1.1 }], wait: 1.05 },
       { fade: { to: 1, color: '#fff', time: 0.3 }, wait: 0.7 },
       // 主觀視角：側躺著睜開眼，先看到破掉的空箱，再看到隊長
-      { speed: 1, act: { cart: { hide: true }, w1: { hide: true }, w2: { hide: true }, w3: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, player: { at: [21, 61], face: 20, fall: { kind: 'front', laid: true, side: -1, seed: 3 }, hide: true } },
+      { speed: 1, act: { cart: { hide: true }, wall: { hide: true }, gust: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, player: { at: [21, 61], face: 20, fall: { kind: 'front', laid: true, side: -1, seed: 3 }, hide: true } },
         beam: { red: { to: 0 } }, light: { color: 0xe0a4b0, power: 0.9 }, eyes: { open: 0, blur: 14 }, fade: { to: 0 }, sound: 'ring', camera: { at: [24, 58], zoom: 0.13, yaw: -45, pitch: 5, lift: 0.5, fov: 48, roll: 72, sway: 1.6 }, wait: 0.7 },
       { eyes: { open: 0.4, blur: 9, time: 0.5 }, sound: 'heart', wait: 0.65 },
       { eyes: { open: 0, time: 0.12 }, wait: 0.25 },
