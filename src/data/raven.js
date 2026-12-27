@@ -1,5 +1,5 @@
 /**
- * 渡鴉：獵巫者的祕密精銳。血量、速度和玩家相同，沒有特殊能力，靠走位、換武器與閃避取勝（行為在 game/raven.js）。
+ * 渡鴉：獵巫者的祕密精銳。速度和玩家相同，血量略高，沒有特殊能力，靠走位、換武器與閃避取勝（行為在 game/raven.js）。
  *
  * RAVEN 沿用 enemy.js 的 ENEMY_TYPES 欄位，另外：
  *  guns、blades   武器池 [[武器 id, 權重]]，每人各抽一把
@@ -44,9 +44,9 @@
 import { PLAYER } from '../config.js';
 
 export const RAVEN = {
-  name: '渡鴉', hp: PLAYER.hp, speed: PLAYER.speed, run: PLAYER.sprint,
+  name: '渡鴉', hp: 120, speed: PLAYER.speed, run: PLAYER.sprint,
   guns: [['crossbow', 1], ['repeater', 1]], blades: [['longsword', 1], ['greatsword', 1]],
-  armor: ['armor_vest', 'helm_visor'], skill: 'roll', mods: null, crit: 0, ap: 0,
+  armor: ['armor_cuirass', 'helm_halfmask'], skill: 'roll', mods: null, crit: 0, ap: 0,
   view: 38, fov: Math.PI * 0.8, reaction: 0.35, perceiveInterval: 0.08, aimErr: 0.008,
   windupMul: 1.3, attackGap: [0.25, 0.6], poise: 0.7, loot: 'captain',
 };

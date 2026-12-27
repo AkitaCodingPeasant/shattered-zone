@@ -630,6 +630,26 @@ export const ARMOR_HEAD_LOOKS = {
       ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.048, 0.048, 0.03, 12).rotateZ(Math.PI / 2).translate(s * 0.352, 0.05, 0)),
     ]), M.silver()),
   ],
+  // 制式：遮住口鼻的鋼面罩，正中一道往前的稜，皮帶繫在腦後
+  halfMask: () => [
+    onHead(geo('armor:halfMask', () => {
+      const g = sector([[0.262, -0.23], [0.3, -0.17], [0.322, -0.1], [0.328, -0.045]], 0, 2.3, 24), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const a = Math.atan2(p.getX(i), p.getZ(i));
+        p.setZ(i, p.getZ(i) + 0.05 * Math.max(0, 1 - Math.abs(a) / 0.5));
+      }
+      g.computeVertexNormals();
+      return g;
+    }), M.mailDark()),
+    onHead(merged('halfMaskTrim', () => [
+      ...[-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(8, 0, 1.15).map((a) =>
+        new THREE.Vector3(Math.sin(a) * s * 0.33, -0.045, Math.cos(a) * 0.33 + 0.05 * Math.max(0, 1 - a / 0.5)))), 14, 0.0095, 5, false)),
+      ...[-1, 1].map((s) => new THREE.SphereGeometry(0.02, 8, 6).translate(s * 0.298, -0.09, 0.14)),
+    ]), M.mail()),
+    onHead(merged('halfMaskHoles', () => [-1, 1].flatMap((s) => [0.32, 0.46, 0.6].map((a) => new THREE.SphereGeometry(0.0125, 6, 5)
+      .translate(Math.sin(a) * s * 0.318, -0.125, Math.cos(a) * 0.318 + 0.05 * Math.max(0, 1 - a / 0.5))))), M.black()),
+    onHead(merged('halfMaskStrap', () => [sector([[0.314, -0.115], [0.324, -0.07]], Math.PI, TAU - 2.3, 24)]), M.hideDark()),
+  ],
   // 名匠：露臉的銀盔，額前藍寶石、兩側小翼
   silver: () => [
     onHead(lathe('silverDome', [[0.33, 0.03], [0.332, 0.08], [0.305, 0.17], [0.235, 0.26], [0.12, 0.325], [0, 0.345]], 24), M.steel()),

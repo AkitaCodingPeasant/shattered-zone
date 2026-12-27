@@ -60,6 +60,8 @@ export const ARMOR = {
   helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
+  // 渡鴉戴的面罩，只有渡鴉會掉
+  helm_halfmask: { name: '鋼製半面罩',   slot: 'head', ranged: 2, melee: 0, magic: 0,    dur: 40, move: 1.0, value: 900, rarity: 2, noShop: true, look: 'halfMask' },
   // 海崖港城城堡火槍手的制式裝備，數值和皮甲、皮帽相同，便宜（見 gatekeeper.js 的 GATE_GUNNER）
   gate_helm:     { name: '守軍寬簷盔',   slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0, value: 130, rarity: 1, noShop: true, look: 'gateHelm' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },

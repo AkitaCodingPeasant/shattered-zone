@@ -255,7 +255,7 @@ const SIZES = {
   militiagun: [4, 1], gate_musket: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
-  helm_leather: [2, 1], helm_circlet: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽與頭環扁平，面具窄長；其他頭盔都是 2×2
+  helm_leather: [2, 1], helm_circlet: [2, 1], helm_halfmask: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽與頭環扁平，面具窄長；其他頭盔都是 2×2
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],

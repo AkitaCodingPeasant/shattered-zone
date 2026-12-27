@@ -373,6 +373,8 @@ const HEAD_LOOKS = {
 };
 /** 遮住整張臉的頭部外觀（戴上時藏起眼睛） */
 const FACE_COVER = new Set(['leonMask', 'flameMask', 'heronHelm']);
+/** 不蓋住頭頂，戴上時照樣露出頭髮 */
+const SHOWS_HAIR = new Set(['circlet', 'halfMask']);
 
 /** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
 /** 背包掛在身上的位置 [世界高度, 往後的 z]：腰包掛在後腰 */
@@ -405,7 +407,7 @@ export function makeArmorModel(id) {
   return g;
 }
 
-/** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環以外也藏頭髮），手套跟著胸甲換 */
+/** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環與半面罩以外也藏頭髮），手套跟著胸甲換 */
 export function setChibiArmor(char, armor) {
   unmergeChibi(char);
   const u = char.userData;
@@ -443,7 +445,7 @@ export function setChibiArmor(char, armor) {
   u.inner.traverse((o) => {
     if (o.userData.hat) o.visible = !helmet;
   });
-  u.hairMesh.visible = !helmet || headDef.look === 'circlet';
+  u.hairMesh.visible = !helmet || SHOWS_HAIR.has(headDef.look);
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (helmet) for (const brow of u.brows) brow.visible = false;
   if (u.mercenaryFeather) {

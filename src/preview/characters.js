@@ -13,8 +13,9 @@ import { FALLS, closeEyes, makeFall, pickFall, poseFall } from '../game/fallMoti
 import { mergeChibi, unmergeChibi } from '../game/chibiMerge.js';
 import { HAIR_COLORS, HAIR_STYLES, PLAYER_HAIR } from '../game/chibiHair.js';
 import { meleeMotion } from '../game/meleeMotion.js';
-import { BOSSES, makeBossModel, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
+import { BOSSES, makeBossModel, makeRaven, poseIronFists, setIronHelmetVisible } from '../game/bossModels.js';
 import { ELEMENT_TRIO } from '../data/bossSpawns.js';
+import { poseRavenCape } from '../game/ravenModel.js';
 import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } from '../game/collectorMotion.js';
@@ -65,6 +66,7 @@ const BOSS_GEAR_SETS = [
   { name: '克西桑特的板甲＋鐵盔', ids: ['ironfist_plate', 'helm_iron'] },
   { name: '焚風的披風＋焚風的面具＋焚風的弩', ids: ['leon_cloak', 'leon_mask'], weaponId: 'leon_crossbow' },
   { name: '鉚釘皮甲＋焚風小隊面具', ids: ['armor_studded', 'flame_mask'] },
+  { name: '胸甲騎兵甲＋鋼製半面罩', ids: ['armor_cuirass', 'helm_halfmask'] },
   { name: '杭特的大衣＋杭特的獵槍', ids: ['hunter_coat', null], weaponId: 'hunter_musket' },
   { name: '巴爾薩的圍裙＋巴爾薩的手砲', ids: ['founder_apron', null], weaponId: 'founder_cannon' },
   { name: '破門戰鎚', ids: ['armor_plate', null], weaponId: 'gate_hammer' },
@@ -181,13 +183,15 @@ let center = new THREE.Vector3();
 const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
-function makeActor({ faction, armor, boss, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
+function makeActor({ faction, armor, boss, spare, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
   let mesh;
   if (ELEMENT_TRIO[boss]) {
     mesh = makeTrioModel(boss);
   } else if (trader) {
     mesh = makeTraderModel(trader);
+  } else if (boss === 'raven') {
+    mesh = makeRaven(weaponId, spare);
   } else if (boss) {
     mesh = makeBossModel(boss, BOSSES[boss]?.weaponLook ?? weaponId);
     weaponId = BOSSES[boss]?.weaponId ?? weaponId;
@@ -345,6 +349,17 @@ function buildLayout() {
           place(makeActor({ boss: `ferry_${kind}` }), s * x, z);
           layoutGroup.add(label(FERRY_GUARDS[kind].name, s * (x + labelX), z + labelZ, 0.24, '#a9cfc9'));
         }
+      }
+    } else if (ui.bossLineup === 'raven') {
+      // 四種配備各一，拿弩背劍、拿劍背弩；後排同樣的人背對鏡頭
+      cols = 4;
+      for (const [r, yaw] of [0, Math.PI].entries()) {
+        [['crossbow', 'longsword'], ['repeater', 'greatsword'], ['longsword', 'crossbow'], ['greatsword', 'repeater']].forEach(([weaponId, spare], c) => {
+          const a = makeActor({ boss: 'raven', weaponId, spare });
+          a.yawOffset = yaw;
+          place(a, c * DX, -r * 2.8);
+          if (!r) layoutGroup.add(label(`${ITEMS[weaponId].name}＋${ITEMS[spare].name}`, c * DX, 1.5, 0.2, '#aab4c8'));
+        });
       }
     } else if (ui.bossLineup === 'gateSquad') {
       cols = 1;
@@ -862,6 +877,7 @@ function frame(now) {
       poseChibi(a.mesh, st);
       if (a.trader) poseTrader(a.mesh, st);
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
+      if (a.boss === 'raven') poseRavenCape(a.mesh, { ...st, rolling: !!roll });
       if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);
       if (a.boss === 'ronin') poseRonin(a.mesh, st.running, footMotion);
       if (a.boss === 'baron' && BARON_POSES.has(ui.action)) {
