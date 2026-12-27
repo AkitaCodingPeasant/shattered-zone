@@ -39,7 +39,7 @@ export const COLLECTOR_CHARGE = {
   near: 5, far: 12, windup: 0.35, turn: 50 * deg, pass: 75 * deg, skid: 0.55, maxTime: 2.6, cooldown: 5,
 };
 
-const shieldHit = { damage: 45, pen: 3, knock: 5 };
+const shieldHit = { damage: 45, pen: 4, knock: 5 };
 export const COLLECTOR_BASH = {
   ...shieldHit, start: 3.4, front: 35 * deg, range: 6.8, width: 1.8, ready: 0.2, lock: 0.25, hit: 0.4, active: 0.3, lunge: 5.2, reach: 1.6,
   shot: 1, shotLock: 0.1, turn: 200 * deg, end: 1.4, miss: 1.05, missEnd: 1.85, cooldown: 1.4,
