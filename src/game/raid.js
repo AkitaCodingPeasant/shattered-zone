@@ -62,6 +62,7 @@ import { Tutorial } from './tutorial.js';
 import { Dialogue } from './dialogue.js';
 import { Cutscenes } from './cutscene.js';
 import { placeSpots } from '../data/footprints.js';
+import { Hideout } from './hideout.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
@@ -171,7 +172,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [] }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -185,6 +186,7 @@ export class Raid {
      */
     this.event = event;
     this.eventLeft = EVENT_END_TIME;
+    this.hideout = null; // 藏身處（game/hideout.js），下面建立玩家後才有
     const noEnemies = !!event && !event.enemies;
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
     this.ended = false;
@@ -382,6 +384,10 @@ export class Raid {
     }
     // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
     for (const e of this.enemies) this.packEnemyLoot(e);
+    if (hideout) {
+      this.hideout = new Hideout(this, hideout);
+      this.enemies.push(...this.hideout.dummies);
+    }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
     this.summons = new BossSummons(this, BOSS_TYPES);
@@ -737,7 +743,10 @@ export class Raid {
       this.killPlayer('mia');
     }
 
-    if (input.wasPressed('Tab') || input.wasPressed('KeyI')) this.toggleInv();
+    if (input.wasPressed('Tab') || input.wasPressed('KeyI')) {
+      if (this.hideout) { this.hideout.onUse('stash'); return; }
+      this.toggleInv();
+    }
     if (!this.invOpen) this.view.handleInput(dt, input);
 
     this.updateAimKick(dt);
@@ -779,6 +788,7 @@ export class Raid {
     this.updateVisibility(sight);
     this.mergeVisible();
     this.updateCamera(dt, sight.push);
+    this.hideout?.update(dt);
     this.vision.update(this.player.pos, dt, sight);
     this.vision.cutaway.update(this.player.pos, dt, this.camera, this.view.yaw);
     for (const door of this.doors) door.update(dt);
@@ -2791,7 +2801,7 @@ export class Raid {
     this.mergeSample = { mesh: chibi, clip: makeVisClip(chibi, this.vision) };
     this.mergeSample.clip.outline(true);
     mergeChibi(chibi, this.mergeSample.clip);
-    samples.add(chibi);
+    samples.add(chibi, ...this.phantoms.samples);
     // 符文、刻印的網格（材質一樣就共用同一組著色器）
     samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
@@ -2856,12 +2866,14 @@ export class Raid {
     this.operations?.dispose();
     this.vision.dispose();
     this.scout.dispose();
+    this.hideout?.dispose();
     for (const e of [...this.enemies, ...this.extractedMercenaries, this.mergeSample]) {
       if (!e) continue; // 載入失敗時還沒有樣本
       unmergeChibi(e.mesh);
       e.clip.dispose();
     }
     this.effects.dispose();
+    this.phantoms.dispose();
     this.soundCues.dispose();
     this.sun.shadow.dispose();
     for (const wv of this.waves) wv.mesh.material.dispose();

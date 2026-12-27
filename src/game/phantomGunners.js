@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RUNES } from '../data/runes.js';
 import { makeGateGunner } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 
@@ -51,12 +52,17 @@ export class PhantomGunners {
   constructor(raid) {
     this.raid = raid;
     this.list = [];
+    // 載入時就備好一排，用完收回來重複使用；材質整場不釋放，吹號時才不會重新編譯著色器而卡頓
+    this.idle = Array.from({ length: RUNES.volley.shots }, makePhantom);
   }
+
+  /** 給 raid.prewarm 先畫過一次的樣本 */
+  get samples() { return this.idle.map((p) => p.group); }
 
   /** 吹號：volley 是符文手環的 { def, t, fired, spots } */
   call(owner, volley) {
     for (let i = 0; i < volley.def.shots; i++) {
-      const p = { ...makePhantom(), owner, volley, i, gone: null };
+      const p = { ...(this.idle.pop() ?? makePhantom()), owner, volley, i, gone: null };
       this.place(p);
       this.raid.scene.add(p.group);
       this.list.push(p);
@@ -85,8 +91,12 @@ export class PhantomGunners {
       p.mat.opacity = Math.min(p.mat.opacity, OPACITY * Math.max(0, 1 - p.gone / FADE));
       if (p.gone < FADE) continue;
       this.raid.scene.remove(p.group);
-      p.mat.dispose();
+      this.idle.push({ group: p.group, mat: p.mat });
       this.list.splice(k, 1);
     }
+  }
+
+  dispose() {
+    for (const { mat } of [...this.idle, ...this.list]) mat.dispose();
   }
 }
