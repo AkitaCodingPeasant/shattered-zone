@@ -18,14 +18,16 @@
  *   once      true = 這個存檔看過一次就不再播
  *   again     另一段演出的 id：那一段看過之後才會播這一段（完整版只播一次，之後改播短版）
  *   solid     true = 牆不會變半透明。鏡頭都在室內拍時用，要自己確認鏡頭沒有進到牆裡
+ *   empty     true = 藏起地圖上原有的敵人，不讓他們入鏡
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
- *               外觀四選一：npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）、
+ *               外觀五選一：boss（Boss 代號，另外做一個替身，不需要本人在場）、npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）、
  *               trader（商人 id，有自己的模型；gesture 是一開始的手勢，見 traderModels.js 的 STAGE_POSES）
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
  *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
  *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿
+ *               寫 weapon 代替 kind 就是被打飛的武器：{ weapon 物品 id, at 插在哪, face 握把歪向哪邊, tilt 歪幾度, hide }
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
  *   steps     依序進行的步驟。同一步的動作同時開始，移動與鏡頭會延續到後面的步驟
  *
@@ -38,12 +40,17 @@
  *               ease 'smooth'｜'linear'｜'in' 越來越快｜'out' 猛衝後停住, sway 手持晃動（1 = 正常） }
  *             寫成陣列 [切到的鏡頭, 接著的運鏡] 就是一個會動的鏡頭。拍某人的正面：yaw 填他的 face
  *             推軌變焦：zoom 變大的同時 fov 變小，人大小不變、背景壓過來
- *   move      { 代號: { to, run, speed 公尺／秒, face 到達後的面向 } }；填 null = 停在原地
+ *   move      { 代號: { to, run, speed 公尺／秒, face 到達後的面向, back: true 倒退走，不轉身 } }；填 null = 停在原地
  *   act       { 代號: { at 直接換位置, face, hide: true／false, weapon, ride: [道具代號, x, y, z 公尺] 搭在道具上,
  *               fall: { kind 倒下動作（fallMotion.js 的 FALLS）, push 被推往的方向（度，相對面向；180 = 往後，擊飛才有用）, side: 1／-1 倒向哪側,
  *                       delay 幾秒後才倒, laid: true 直接躺好, seed 換一組姿勢 }，倒下後一直躺著,
  *               clip: 播放 Boss 的招式影格（bossModels.js 有列 clips 的 Boss），停在最後一格；null = 回到站姿, aim: true 舉起手上的槍,
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
+ *               swing: { index 連段第幾招, slow 前搖放慢幾倍 } 一般演員揮手上的近戰武器；aim: true 也能讓一般演員舉槍
+ *               leap: { height, time } 跳起來；bloody: true／false 浪人刀上的血
+ *               浪人的 clip：slash、double、counter、sweep、riposte、thrust（刀招，刀光與聲音自動配上）、parry 彈刀、draw 彈刀並拔槍、volley 三連射、snipe 單發、flick 甩血後垂刀。
+ *               招式的命中時間見 data/ronin.js（多數是 0.4 秒），位移要另外寫 move
+ *               被打飛的武器：fly: { from, to, time, height 弧線高度, spins 轉幾圈 }，落地後插在地上顫動
  *               gesture: 商人的手勢，null = 恢復平常的待機
  *             citywall 與 gust 另有 blast: true 引爆（每段演出一次）；citywall 可以先用 charge: 秒數，讓石縫慢慢撐開透光（game/wallBlast.js）
  *             wagon 的輪子會自己滾；jolt: { power 力道, hits 撞幾下 } 讓車身跟著箱子裡的敲打聲震動（'knock' 是三下）
@@ -55,10 +62,15 @@
  *   light     { color, power 亮度倍率, time }：把整個場景的光線染色；{ time } 恢復原狀。演完自動恢復
  *   beam      { 代號: { to 不透明度 0～1, time } }
  *   eyes      { open 0 閉眼～1 全開, blur 失焦像素, time }：主觀視角的眨眼與模糊
+ *   shot      [{ from 開槍的演員, to 位置或演員, deflect: true 被刀彈開, stray 彈開後偏離來向幾度, barrel 浪人的第幾支槍管, smoke: false 不冒煙 }]。只有畫面，誰倒下另外寫 fall
+ *   clash     [位置…] 刀劍相擊的火星與聲音，位置要寫離地高度
+ *   blood     { from: 浪人, yaw } 從刀尖往 yaw 甩出血滴
+ *   cues      [[秒, 步驟], …] 這一步裡的節拍，照演員的時間走（慢動作時一起變慢），欄位和步驟相同（除了 wait、cues）。全部走完才會換下一步，
+ *             最後放一個空的 {} 可以撐住長度。打鬥要讓命中、倒下、震動對在同一瞬間時用
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
  *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'water' 划水、
- *             'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
+ *             'clang' 遠處的刀劍聲、'cut' 砍中、'whirl' 武器打轉、'stab' 插進地面、'flick' 甩刀、'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
  *             'latch' 門閂、'creak' 開門、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
  *             走路與跑步的腳步聲會自動配上，不用寫；'march'、'boots' 的那一步改用它們。講話聲也是自動的，嗓音見 data/voices.js
  *   smoke     [位置…] 冒出一陣煙；dust 顏色（不填 = 白煙）
@@ -308,6 +320,105 @@ export const CUTSCENES = [
       { act: { player: { face: 180 }, boss: { at: [351, 75], face: 0 }, m0: { aim: true }, m1: { aim: true }, m2: { aim: true }, m3: { aim: true }, m4: { aim: true }, m5: { aim: true } }, move: { boss: { to: [351, 79], speed: 2.4, face: 0 } }, sound: ['march', 'cock'], wait: 1.6,
         camera: [{ at: [352, 84], zoom: 1.2, yaw: 0, pitch: 54 }, { at: [352, 83], zoom: 0.75, yaw: 0, pitch: 36, time: 1.6, ease: 'linear' }] },
       { act: { boss: { clip: 'command' } }, line: { name: '鐵閘・奧德溫', text: '「又一個。」', time: 1.2 }, sound: ['sting', 'slam'], shake: 0.4, camera: [{ at: 'boss', zoom: 0.19, yaw: 10, pitch: 0, lift: 1.7, fov: 48 }, { at: 'boss', zoom: 0.17, yaw: 6, pitch: 0, lift: 1.7, fov: 48, time: 1.2, ease: 'out' }], wait: 1.2 },
+    ],
+  },
+  // ---------- 斷風山驛：瀑布古道場 ----------
+  {
+    // 浪人利西昂登場：打飛的劍插在玩家面前，遠處他一個人對付八名黑商。只有動畫，沒有觸發時機，也不接戰鬥
+    id: 'ronin_intro', name: '瀑布古道場・浪人登場', empty: true, sim: { map: 'windpass', player: [494, 341] },
+    props: { sword: { weapon: 'longsword', at: [503.8, 341.2], face: 60, hide: true } },
+    actors: {
+      ronin: { boss: 'ronin', at: [517, 341], face: -90 },
+      a: { faction: 'merchant', at: [515.2, 341.3], face: 90 },
+      b: { faction: 'merchant', at: [512.6, 336.4], face: 135, weapon: 'longsword' },
+      c: { faction: 'merchant', at: [506.6, 340.4], face: 90, weapon: 'musket' },
+      d: { faction: 'merchant', at: [506.9, 343], face: 80, weapon: 'musket' },
+      e: { faction: 'merchant', at: [508.6, 345.2], face: 70, weapon: 'musket' },
+      g: { faction: 'merchant', at: [521.4, 337.4], face: -60, weapon: 'spear' },
+      h: { faction: 'merchant', at: [520.6, 345.6], face: -140, weapon: 'hatchet' },
+      boss: { faction: 'merchant', armor: ['armor_chain', null], at: [524.6, 341.4], face: -90, weapon: 'greatsword' },
+    },
+    steps: [
+      // 玩家走上石坪，前面傳來刀劍聲
+      { fade: { to: 1 }, act: { player: { at: [494.6, 341.5], face: 90 }, a: { hide: true }, b: { hide: true }, c: { hide: true }, d: { hide: true }, e: { hide: true }, g: { hide: true }, h: { hide: true }, boss: { hide: true }, ronin: { hide: true } }, sound: 'clang', wait: 0.7 },
+      { fade: { to: 0, time: 0.7 }, move: { player: { to: [501.4, 341.5], speed: 2.3, face: 90 } }, wait: 1.9,
+        cues: [[0.5, { sound: 'clang' }], [1.1, { sound: 'clang' }], [1.35, { sound: 'clang' }]],
+        camera: [{ at: 'player', follow: true, zoom: 0.15, yaw: 140, pitch: 12, lift: 0.8, fov: 40, sway: 1 }, { at: 'player', follow: true, zoom: 0.13, yaw: 112, pitch: 8, lift: 1, fov: 40, time: 2.2, ease: 'linear', sway: 1 }] },
+      // 劍從鏡頭後面飛進來，插在腳前
+      { speed: 0.6, sound: 'whirl', act: { sword: { fly: { from: [515, 341.3, 1.4], to: [503.8, 341.2], time: 1.1, height: 1.7, spins: 4 } } }, wait: 0,
+        camera: [{ at: 'sword', follow: true, zoom: 0.095, yaw: 24, pitch: 2, lift: 1.25, fov: 48, roll: 8 }, { at: 'sword', follow: true, zoom: 0.09, yaw: 50, pitch: 4, lift: 2.4, fov: 48, roll: 0, time: 1, ease: 'linear' }], cues: [[0.62, {}]] },
+      { speed: 0.8, sound: 'whirl', wait: 0, camera: [{ at: [503, 341.4], zoom: 0.14, yaw: 80, pitch: 7, lift: 1, fov: 46, roll: -4 }, { at: [503, 341.4], zoom: 0.125, yaw: 76, pitch: 5, lift: 0.8, fov: 46, roll: -1, time: 0.6, ease: 'out' }],
+        cues: [[0.48, { sound: ['clang', 'stab', 'slam'], shake: 0.5, move: { player: { to: [501.1, 341.5], face: 90, speed: 2 } } }], [0.7, {}]] },
+      // 顫動的劍身，玩家在後面抬頭
+      { speed: 0.5, wait: 1.1, camera: [{ at: [503.8, 341.2], zoom: 0.085, yaw: 62, pitch: 5, lift: 0.55, fov: 36, roll: 3 }, { at: [503.4, 341.2], zoom: 0.095, yaw: 68, pitch: 4, lift: 0.75, fov: 36, roll: 0, time: 1.2, ease: 'linear' }] },
+      // 越過玩家的肩膀：遠處一個人被團團圍住
+      { speed: 1, act: { ronin: { clip: 'slash', hide: false }, a: { hide: false }, b: { hide: false }, g: { hide: false }, h: { hide: false }, boss: { hide: false }, player: { face: 90 } }, wait: 2.6,
+        camera: [{ at: [504.5, 341.6], zoom: 0.24, yaw: -96, pitch: 7, lift: 1.3, fov: 34, sway: 0.6 }, { at: [510, 341.4], zoom: 0.3, yaw: -91, pitch: 6, lift: 1.2, fov: 24, time: 2.4, sway: 0.6 }],
+        line: { name: '黑商頭目', text: '「圍住他！他只有一把刀！」', time: 2.2, over: true },
+        cues: [[0.4, { sound: 'cut', act: { a: { fall: { kind: 'back', seed: 5 } } } }]] },
+      // 浪人的正面
+      { act: { ronin: { clip: null, face: -40 }, c: { hide: false }, d: { hide: false }, e: { hide: false } }, sound: 'sting', wait: 1,
+        camera: [{ at: 'ronin', zoom: 0.1, yaw: -62, pitch: -3, lift: 1.25, fov: 34, roll: -5 }, { at: 'ronin', zoom: 0.08, yaw: -54, pitch: -3, lift: 1.35, fov: 34, roll: -2, time: 1.1, ease: 'linear' }] },
+      // 第一人：架住下劈，火星定格，下一瞬已經穿到背後
+      { move: { b: { to: [516, 339.9], run: true, face: 45 } }, wait: 0,
+        camera: [{ at: [516.2, 340], zoom: 0.17, yaw: 122, pitch: 5, lift: 1.1, fov: 44, roll: 5 }, { at: [516.5, 340.5], zoom: 0.115, yaw: 134, pitch: 3, lift: 1.2, fov: 44, roll: -3, time: 1.1 }],
+        cues: [[0.45, { act: { b: { swing: { index: 2, slow: 1.4 } }, ronin: { face: -140 } } }], [0.88, { act: { ronin: { clip: 'parry' } } }], [0.95, { clash: [[516.6, 340.4, 1.05]], shake: 0.5, speed: 0.12 }], [1.03, { speed: 1 }], [1.12, {}]] },
+      { act: { ronin: { clip: 'thrust', leap: { height: 0.35, time: 0.2 } } }, move: { ronin: { to: [517.7, 341.8], speed: 7, face: -140 } }, light: { color: 0x9fb2e0, power: 0.45, time: 0.15 },
+        camera: [{ at: [515.3, 339.6], zoom: 0.23, yaw: 86, pitch: 3, lift: 1, fov: 42, roll: 0 }, { at: [514.8, 338.9], zoom: 0.19, yaw: 78, pitch: 3, lift: 1, fov: 40, time: 1.2 }],
+        cues: [[0.35, { move: { ronin: { to: [513.2, 337.2], speed: 42, face: -140 } }, sound: 'cut' }], [0.5, { speed: 0.35 }], [0.9, { speed: 1, light: { time: 0.2 }, act: { b: { fall: { kind: 'kneel', seed: 9 } } } }], [1.5, {}]] },
+      // 三把火槍舉起來
+      { act: { c: { face: 70, aim: true }, d: { face: 55, aim: true }, e: { face: 35, aim: true }, ronin: { clip: null, face: -49 } }, sound: 'cock', wait: 1,
+        camera: [{ at: [508, 341.8], zoom: 0.22, yaw: -34, pitch: 6, lift: 1.2, fov: 46, roll: 4 }, { at: [508.6, 341.2], zoom: 0.2, yaw: -40, pitch: 6, lift: 1.25, fov: 40, roll: 0, time: 1, ease: 'linear' }],
+        line: { name: '黑商頭目', text: '「開槍！」', time: 0.9, over: true } },
+      // 正面慢動作：三發全部彈開，最後一刀同時拔槍
+      { speed: 0.6, wait: 0, camera: [{ at: 'ronin', zoom: 0.15, yaw: -18, pitch: 1, lift: 1.15, fov: 42, roll: -5 }, { at: 'ronin', zoom: 0.105, yaw: -34, pitch: -1, lift: 1.2, fov: 42, roll: 4, time: 1.7, ease: 'linear' }],
+        cues: [[0.12, { act: { ronin: { clip: 'parry', face: -64 } }, shot: [{ from: 'c', to: 'ronin', deflect: true, smoke: false, stray: 85 }], shake: 0.25 }],
+          [0.4, { act: { ronin: { clip: 'parry', face: -47 } }, shot: [{ from: 'd', to: 'ronin', deflect: true, smoke: false, stray: -80 }], shake: 0.25 }],
+          [0.68, { act: { ronin: { clip: 'draw', face: -40 } }, shot: [{ from: 'e', to: 'ronin', deflect: true, smoke: false, stray: 100 }], shake: 0.3 }], [0.86, {}]] },
+      // 左手三連射，一槍一個：第一槍從他背後看，後兩槍從倒下的人背後看
+      { speed: 0.5, act: { ronin: { clip: 'volley', face: -64 } }, wait: 0,
+        camera: [{ at: [512, 338.4], zoom: 0.14, yaw: 104, pitch: 6, lift: 1.15, fov: 46, roll: 3 }, { at: [511.8, 338.6], zoom: 0.13, yaw: 100, pitch: 6, lift: 1.1, fov: 46, roll: 1, time: 0.4, ease: 'out' }],
+        cues: [[0.01, { shot: [{ from: 'ronin', to: 'c', barrel: 0, smoke: false }], shake: 0.4, act: { c: { fall: { kind: 'blown', seed: 21 } }, ronin: { face: -47 } } }], [0.14, {}]] },
+      { wait: 0,
+        camera: [{ at: [508.2, 341.9], zoom: 0.18, yaw: -40, pitch: 5, lift: 1, fov: 46, roll: -4 }, { at: [508.2, 341.9], zoom: 0.2, yaw: -46, pitch: 5, lift: 0.8, fov: 46, roll: 2, time: 1.4, ease: 'out' }],
+        cues: [[0.01, { shot: [{ from: 'ronin', to: 'd', barrel: 1, smoke: false }], shake: 0.4, act: { d: { fall: { kind: 'back', seed: 4 } }, ronin: { face: -30 } } }],
+          [0.17, { shot: [{ from: 'ronin', to: 'e', barrel: 2 }], shake: 0.4, act: { e: { fall: { kind: 'tumble', seed: 14 } } } }], [0.75, {}]] },
+      // 正上方：前後夾擊，一圈掃開
+      { speed: 1, act: { ronin: { clip: null, face: 45 }, g: { at: [518.4, 336.8], face: -90 }, h: { at: [514.2, 342.6], face: 180 } }, wait: 0,
+        move: { g: { to: [515.8, 337.1], run: true, face: -90 }, h: { to: [513.5, 339.3], run: true, face: 180 } },
+        camera: [{ at: [513.8, 337.8], zoom: 0.42, yaw: 0, pitch: 84, fov: 38, roll: 0 }, { at: [513.8, 337.8], zoom: 0.3, yaw: 40, pitch: 78, fov: 38, roll: 0, time: 1.5, ease: 'linear' }],
+        cues: [[0.3, { act: { g: { swing: { index: 0, slow: 2 } }, h: { swing: { index: 1, slow: 2 } }, ronin: { clip: 'sweep' } } }],
+          [0.7, { sound: 'cut', shake: 0.6, speed: 0.25, act: { g: { fall: { kind: 'blown', seed: 31 } }, h: { fall: { kind: 'blown', seed: 8 } } } }], [0.9, { speed: 1 }], [1.4, {}]] },
+      // 剩下頭目一個人
+      { act: { ronin: { clip: null, face: 65 } }, move: { boss: { to: [525.6, 341.4], speed: 1.2, back: true, face: -90 } }, line: { name: '黑商頭目', text: '「別、別過來——！」', time: 1.5, over: true }, wait: 1,
+        camera: [{ at: 'boss', zoom: 0.11, yaw: -80, pitch: 2, lift: 1.2, fov: 34, sway: 1.6 }, { at: 'boss', zoom: 0.1, yaw: -76, pitch: 2, lift: 1.2, fov: 34, time: 1, sway: 1.6 }] },
+      // 貼地側跟：反手提刀衝過去
+      { act: { boss: { at: [525, 341.4], face: -90 } }, move: { ronin: { to: [521.4, 340.8], run: true, speed: 9.5, face: 90 } }, wait: 0.85,
+        camera: [{ at: 'ronin', follow: true, zoom: 0.16, yaw: 10, pitch: 2, lift: 0.8, fov: 52, roll: -6 }, { at: 'ronin', follow: true, zoom: 0.14, yaw: 40, pitch: 2, lift: 0.9, fov: 52, roll: -2, time: 0.85, ease: 'linear' }] },
+      // 逆光跳斬
+      { speed: 0.4, light: { color: 0x9fb2e0, power: 0.4, time: 0.1 }, act: { ronin: { clip: 'slash', leap: { height: 1.7, time: 0.44 } }, boss: { swing: { index: 2, slow: 1.6 } } }, move: { ronin: { to: [523.4, 341.2], speed: 5.2, face: 90 } }, wait: 0,
+        camera: [{ at: [523.2, 341.2], zoom: 0.2, yaw: 8, pitch: -4, lift: 1.7, fov: 48, roll: 5 }, { at: [523.6, 341.2], zoom: 0.17, yaw: 2, pitch: -2, lift: 1.3, fov: 48, roll: 0, time: 1.1 }],
+        cues: [[0.4, { sound: ['cut', 'slam'], shake: 0.9, speed: 0.1, fade: { to: 0.7, color: '#eef3ff' } }], [0.41, { fade: { to: 0, color: '#eef3ff', time: 0.25 } }], [0.45, { speed: 0.5, act: { boss: { fall: { kind: 'back', seed: 17 } } } }], [0.75, { speed: 1, light: { time: 0.6 } }], [1.3, {}]] },
+      // 安靜下來：滿地的人，只剩他站著
+      { act: { ronin: { clip: null, face: 90, bloody: true } }, wait: 1.7,
+        camera: [{ at: [513.5, 341.5], zoom: 0.8, yaw: -52, pitch: 34, fov: 38, roll: 0 }, { at: [517.5, 341.2], zoom: 0.52, yaw: -42, pitch: 24, fov: 34, time: 2, ease: 'linear' }] },
+      // 甩掉刀上的血
+      { act: { ronin: { clip: 'flick', at: [523.4, 341.2], face: 190 } }, wait: 1.5,
+        camera: [{ at: 'ronin', zoom: 0.1, yaw: 186, pitch: 3, lift: 1.15, fov: 40, roll: 0 }, { at: ['ronin', -0.6, -0.3], zoom: 0.115, yaw: 178, pitch: 9, lift: 0.7, fov: 40, time: 0.8 }],
+        cues: [[0.6, { sound: 'flick', speed: 0.45 }], [0.69, { act: { ronin: { bloody: false } }, blood: { from: 'ronin', yaw: 250 } }], [0.95, { speed: 1 }], [1.4, {}]] },
+      // 發現玩家，轉過頭來
+      { act: { ronin: { face: -90 }, player: { at: [501.4, 341.5], face: 90 } }, wait: 0.9,
+        camera: [{ at: 'ronin', zoom: 0.1, yaw: -70, pitch: 1, lift: 1.3, fov: 30, sway: 0.6 }, { at: 'ronin', zoom: 0.075, yaw: -82, pitch: 0, lift: 1.4, fov: 30, time: 2.4, sway: 0.6 }] },
+      { line: { name: '浪人利西昂', text: '「……你跟他們是一夥的？」', time: 2.4 } },
+      // 玩家隔著那把劍
+      { camera: [{ at: [502.4, 341.4], zoom: 0.13, yaw: 74, pitch: 3, lift: 1, fov: 34, sway: 0.6 }, { at: [502, 341.4], zoom: 0.115, yaw: 78, pitch: 3, lift: 1.05, fov: 34, time: 1.3, sway: 0.6 }], wait: 1.3 },
+      // 望遠正面：跨過滿地的人走過來
+      { act: { ronin: { clip: null } }, move: { ronin: { to: [505, 341.4], speed: 2 } }, line: { name: '浪人利西昂', text: '「不說話，我就當你是了。」', time: 2.4, over: true }, wait: 3,
+        camera: [{ at: 'ronin', follow: true, zoom: 0.3, yaw: -90, pitch: 3, lift: 1.1, fov: 17, sway: 1 }, { at: 'ronin', follow: true, zoom: 0.24, yaw: -88, pitch: 3, lift: 1.2, fov: 17, time: 3, ease: 'linear', sway: 1 }] },
+      // 從玩家身後看他一步步逼近
+      { sound: 'heart', act: { ronin: { at: [511.5, 341.4], face: -90 } }, move: { ronin: { to: [505.2, 341.4], speed: 2 } }, wait: 2.4,
+        camera: [{ at: [504, 341.4], zoom: 0.2, yaw: -104, pitch: 4, lift: 1, fov: 40 }, { at: [504.4, 341.4], zoom: 0.17, yaw: -100, pitch: 3, lift: 1, fov: 40, time: 2.4, ease: 'linear' }] },
+      { sound: 'sting', fade: { to: 1, time: 0.12 }, wait: 0.9 },
     ],
   },
   {

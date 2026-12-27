@@ -43,6 +43,14 @@ const fadeTrail = (e, k, dt) => {
   e.to.y += TRAIL.rise * dt;
   faceStreak(e, TRAIL.from + (TRAIL.to - TRAIL.from) * (1 - k * k));
 };
+/** 飛散的火星與血滴：沿速度方向拉長，受重力落下 */
+const flySpark = (e, k, dt) => {
+  e.vel.y -= 9.8 * dt;
+  e.vel.multiplyScalar(1 - Math.min(0.5, dt * 1.5));
+  e.to.addScaledVector(e.vel, dt);
+  e.from.copy(e.to).addScaledVector(e.vel, -e.stretch);
+  faceStreak(e, e.width * (0.4 + 0.6 * k));
+};
 /** 長條的貼圖：兩側柔和淡出。wisps 是煙的濃淡不均，左右接得起來 */
 function streakTexture(wisps) {
   const w = wisps ? 128 : 4, h = 32, data = new Uint8Array(w * h * 4);
@@ -182,13 +190,43 @@ export class Effects {
     }
   }
 
+  /**
+   * 近鏡頭看得清楚的火星或血滴（演出用）。dir 不填 = 往四面八方，spread 偏離 dir 的程度；
+   * glow false = 不發光，畫血滴用。
+   */
+  spray(pos, { count = 12, dir = null, spread = 1, speed = 6, color, width = 0.04, glow = true, life = 0.32 }) {
+    for (let i = 0; i < count; i++) {
+      const e = this.streak(glow ? 'flash' : 'smoke', pos, pos, life * (0.6 + Math.random() * 0.6), 1, fadeFlash);
+      const a = Math.random() * Math.PI * 2, up = Math.random() * 1.6 - 0.5;
+      e.vel = new THREE.Vector3(Math.sin(a), up, Math.cos(a)).multiplyScalar(dir ? spread : 1);
+      if (dir) e.vel.add(dir);
+      e.vel.multiplyScalar(speed * (0.4 + Math.random() * 0.8));
+      e.stretch = glow ? 0.045 : 0.03;
+      e.width = width;
+      e.tick = flySpark;
+      e.mat.color.setHex(color);
+      flySpark(e, 1, 0);
+    }
+  }
+
+  /** 地上的一點污漬，慢慢淡掉 */
+  stain(pos, radius, color) {
+    const e = this.spawn('stain', () => {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+      return { obj: new THREE.Mesh(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), mat), mat };
+    }, 12, 0.9);
+    e.obj.position.copy(pos);
+    e.obj.scale.set(radius, 1, radius * 1.5);
+    e.mat.color.setHex(color);
+  }
+
   /** 浪人彈反：正對鏡頭、快速擴開的白圈。 */
-  parryRing(pos, view) {
+  parryRing(pos, view, radius = 0.95) {
     const e = this.spawn('parryRing', () => {
       const mat = new THREE.MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       return { obj: new THREE.Mesh(ringGeo, mat), mat };
     }, 0.18, 0.9, growRing);
-    e.radius = 0.95;
+    e.radius = radius;
     e.obj.position.copy(pos);
     view.face(e.obj);
     e.obj.rotateX(Math.PI / 2); // 圓圈的幾何是平放的，立起來正對鏡頭

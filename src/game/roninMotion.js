@@ -134,6 +134,20 @@ export function roninStrikeAt(id, elapsed) {
   return sample(frames, Math.min(elapsed, frames.at(-1)[0] - 1e-4));
 }
 
+// 打完甩掉刀上的血：刀舉到另一側，往下斜甩，停在身側低處。
+const raisedAcross = {
+  grip: [-0.06, 0.3, 0.42], blade: [-0.75, -0.9, -2.2],
+  left: [-0.36, -0.16, -0.02], torso: [-0.05, -0.32, 0], frontFoot: [0, 0, 0.06],
+};
+const loweredBlade = {
+  grip: [0.46, -0.2, 0.16], blade: [0.42, 0.62, -0.9],
+  left: [-0.36, -0.16, 0.02], torso: [0.06, 0.22, 0], frontFoot: [0, 0, 0.1],
+};
+const flickFrames = [[0, ready], [0.4, raisedAcross], [0.62, raisedAcross], [0.74, loweredBlade], [1, loweredBlade]];
+/** 甩血的瞬間（秒） */
+export const RONIN_FLICK_AT = 0.72;
+export const roninFlickAt = (elapsed) => sample(flickFrames, Math.min(elapsed, flickFrames.at(-1)[0] - 1e-4));
+
 /** 實戰連射，以第一發開火為零點。 */
 export function roninVolleyAt(elapsed) {
   const drawTime = Math.min(shotTimes[0] + elapsed, volleyFrames.at(-1)[0] - 1e-4);

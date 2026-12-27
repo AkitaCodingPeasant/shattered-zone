@@ -17,6 +17,8 @@ export const VOICES = {
   徵收官歐德: { pitch: 440, wave: 'square', pace: 0.07 },
   鐵拳克西桑特: { pitch: 220, wave: 'square', pace: 0.082 },
   '鐵閘・奧德溫': { pitch: 247, wave: 'triangle', pace: 0.086 },
+  浪人利西昂: { pitch: 262, wave: 'triangle', pace: 0.09 },
+  黑商頭目: { pitch: 349, wave: 'square', pace: 0.058 },
   劫掠民: { pitch: 370, wave: 'square', pace: 0.058 },
 };
 

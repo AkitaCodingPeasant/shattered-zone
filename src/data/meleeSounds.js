@@ -106,6 +106,7 @@ export function hitLayers(weapon, step, { blocked, pierced }) {
 /** Boss 專用揮擊與盾牌等沒有指定武器的近戰聲 */
 export const BOSS_SWING = swing({ ...SWINGS.heavy, rise: 0.06 }, {}).layers; // 出手當下才播，漸強要短
 export const HEAVY_HIT = FLESH.blunt;
+export const FLESH_CUT = FLESH.cut;
 export const SHIELD_BLOCK = [clang(560, 42, 0.85, TWICE, 1500), crack(1300, 0.24, 0.72), ...thump(80, 0.32, 0.5)];
 /** 刀返彈開子彈：清亮的「鏘」 */
 export const PARRY_CLANG = [{ ...clang(2100, 16, 0.75, [[0, 0], [9, -8]], 4300), singVol: 3.2 }];
