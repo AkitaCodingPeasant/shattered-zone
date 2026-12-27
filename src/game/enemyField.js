@@ -89,14 +89,11 @@ export class EnemyFieldActions {
       return true;
     }
 
-    if (!this.searching) {
-      e.weapon?.cancel();
-      e.raid.enemySound(e, 'search', c.pos);
-    }
+    if (!this.searching) e.weapon?.cancel();
     this.searching = c.body ? 'body' : 'crate';
     this.searchT += dt;
     e.face(e.yawTo(c.pos), dt, 5);
-    if (e.raid.advanceContainerSearch(c, dt)) e.raid.enemySound(e, 'search', c.pos);
+    e.raid.advanceContainerSearch(c, dt, e);
     if (!c.searched || this.searchT < c.reveal || e.raid.isLootPointerBusy(c)) return true;
     if (c.body && (e.faction === 'wanderer' || e.f.upgrades)) this.upgrade(c);
     this.takeSupplies(c);

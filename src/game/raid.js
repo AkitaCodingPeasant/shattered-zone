@@ -19,6 +19,7 @@ import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { PLAYER_SEARCH_VOLUME, RUMMAGE_GAP, openSound, rummageSound } from '../data/bodySounds.js';
 import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swingSound } from '../data/meleeSounds.js';
 import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
@@ -2294,12 +2295,13 @@ export class Raid {
     if (c) this.advanceContainerSearch(c, dt);
   }
 
-  advanceContainerSearch(c, dt) {
+  advanceContainerSearch(c, dt, searcher = this.player) {
     if (c.searched || c.searchFrame === this.elapsed) return;
     c.searchFrame = this.elapsed;
     const open = this.lootTarget === c;
     const it = this.nextSearchItem(c);
     if (it) {
+      this.rummage(c, dt, searcher);
       c.searchT += dt;
       if (c.searchT < c.reveal) return;
       c.searchT = 0;
@@ -2315,7 +2317,16 @@ export class Raid {
       if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
     if (open) this.ui.renderInv();
-    return !!it;
+  }
+
+  /** 翻找的聲音：還有東西沒搜出來時，每隔不固定的時間響一下 */
+  rummage(c, dt, searcher) {
+    c.rummageT = (c.rummageT ?? 0) - dt;
+    if (c.rummageT > 0) return;
+    c.rummageT = RUMMAGE_GAP[0] + Math.random() * (RUMMAGE_GAP[1] - RUMMAGE_GAP[0]);
+    const layers = rummageSound(c.kind);
+    if (searcher === this.player) playLayers(layers, PLAYER_SEARCH_VOLUME);
+    else this.enemySound(searcher, 'search', c.pos, (vol, pan) => playLayers(layers, vol, pan));
   }
 
   nextSearchItem(c) {
@@ -2364,6 +2375,8 @@ export class Raid {
   openLoot(c) {
     this.lootTarget = c;
     this.revealedItem = null;
+    playLayers(openSound(c.kind), PLAYER_SEARCH_VOLUME);
+    c.rummageT = 0.35; // 開蓋聲響完再開始翻
     this.invOpen = true;
     this.ui.openInv();
   }

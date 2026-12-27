@@ -17,7 +17,7 @@
 | 裝填、拉栓、上弦 | `src/game/reloadMotion.js`。`RELOADS`、`CYCLES` 一種方式一個函式，欄位寫在檔案開頭；手上的彈藥是 `HELD`、彈出的空殼是 `SPENT`。武器用哪一種由 `chibi.js` 的 `WEAPON_HOLD` 決定（填 `muzzle` 是前裝槍，其他填 `reload`）。會動的零件（折開的槍管、槍栓、轉輪、弩匣、弩弦、弩矢）在 `weaponArt.js` 用 `joint()` 包起來，合併模型時會各自獨立。遊戲鏡頭從高處往下看，動作要看得到武器離開朝前的位置，只動手看不出來。聲音的內容與時間點在 `src/data/weaponSounds.js`，改動作時間時要一起改 |
 | 拉弓、放箭 | `src/game/bowMotion.js`。檔案開頭是拉距 `PULL`、拉滿時的姿勢 `FULL`、放箭後收手的時間；弦長固定，弓臂彎多少由拉距算出來。弓臂（`limb`，每邊兩節）和弓弦（`bowstring`，左右兩段）由 `weaponArt.js` 的 `bow()` 產生，新的弓用同一個函式就會動。進度來自 `poseChibi()` 的 `draw`，沒填 `draw` 時弓會放鬆 |
 | 近戰的揮砍與命中聲 | `src/data/meleeSounds.js`。`SWINGS` 是揮砍種類，`STYLES` 指定每把武器用哪種揮砍與命中聲，新武器沒列就當成劍。揮砍聲由 `raid.meleeSwing()` 在出刀前提早播，最響時剛好打中；命中聲在 `raid.meleeStrike()`，分打到肉、打穿盔甲、被盔甲擋下。重擊的下劈與砸落另外播打到地面的 `GROUND`；Boss 打到地面的招式用 `enemyAudio.js` 的 `slam`、`groundHit`、`bladeStuck` |
-| 腳步與治療的聲音 | `src/data/bodySounds.js`。腳步在 `chibi.js` 的 `footfall()` 回報腳落地時播，玩家只有奔跑有聲音；治療聲跟著使用進度走，時間點在 `HEAL_CUES`，被打斷就不再播 |
+| 腳步、治療與搜索的聲音 | `src/data/bodySounds.js`。腳步在 `chibi.js` 的 `footfall()` 回報腳落地時播；搜索聲依容器材質（`MATERIALS`）不同，由 `raid.rummage()` 播，新容器沒列就當成木頭；治療聲跟著使用進度走，時間點在 `HEAL_CUES`，被打斷就不再播 |
 | 倒下動作與倒地姿勢 | `src/game/fallMotion.js`。`CLIPS` 是七種動作的影格，`pickFall()` 依受擊方式選動作。戰局由 `src/game/falls.js`（`raid.falls`）播放：避開牆與高低差，播完才重新合併網格。屍體換過裝備後要呼叫 `raid.falls.refresh(mesh)`，姿勢才不會跑掉 |
 | 從趴倒爬起來（目前只有演出用） | `src/game/riseMotion.js`，影格格式與播放沿用 `fallMotion.js` |
 | 近戰動作的關鍵影格與鐵拳招式 | `src/data/meleeAttacks.js`（傷害與時間在 `meleeStats.js`）、`src/game/meleeMotion.js`、`src/game/ironFistMotion.js` |

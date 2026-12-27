@@ -1,11 +1,12 @@
 /**
- * 腳步與治療的聲音，層的格式見 weaponSounds.js，由 core/audio.js 的 playLayers() 合成。長度與音色參考真實錄音。
+ * 腳步、治療與搜索的聲音，層的格式見 weaponSounds.js，由 core/audio.js 的 playLayers() 合成。長度與音色參考真實錄音。
  *
  * RUN_STEP、WALK_STEP：腳跟著地一下，約 0.05 秒後腳掌再輕輕一下。
  * HEAL_CUES：治療物品 id → [使用進度 0～1, 聲音]，依進度由小到大排；沒列到的用 bandage。
  *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
+ * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
  */
-export const PLAYER_STEP_VOLUME = 0.3;
+export const PLAYER_STEP_VOLUME = 0.3; // 走路與奔跑共用，走路的聲音本身就比較輕
 export const PLAYER_HEAL_VOLUME = 0.5;
 
 const noise = (from, to, dur, vol, at = 0, q = 0.5, type = 'bandpass') => ({ from, to, dur, vol, at, q, type });
@@ -36,3 +37,31 @@ export const HEAL_CUES = {
   bandage: [[0.02, TEAR], [0.2, wrap(3400, 0.5)], [0.44, wrap(3900, 0.55)], [0.66, wrap(3500, 0.5)], [0.86, KNOT]],
   medkit: [[0.05, CORK], [0.24, gulp(250, 0.62)], [0.39, gulp(275, 0.66)], [0.53, gulp(245, 0.62)], [0.68, gulp(290, 0.6)], [0.88, FLASK]],
 };
+
+// ---------- 搜索容器 ----------
+export const PLAYER_SEARCH_VOLUME = 0.7;
+export const RUMMAGE_GAP = [0.26, 0.5]; // 每翻一下隔幾秒，間隔要不規則
+/** 容器種類 → 材質，沒列到的是木頭 */
+const MATERIALS = { sack: 'cloth', wardrobe: 'cloth', body: 'cloth', pile: 'cloth', toolbox: 'metal', medical: 'metal', ammo: 'metal', weapon: 'metal', safe: 'metal' };
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const KNOCKS = {
+  wood: (at, vol) => { const hz = rand(300, 620); return [noise(hz, hz * 0.7, 0.13, vol * 1.5, at, 1.6), noise(hz * 4, hz * 3, 0.05, vol * 0.5, at, 0.8), grit(hz * 5, hz * 3, 0.14, vol * 0.7, at + 0.01)]; },
+  cloth: (at, vol) => { const hz = rand(1900, 3600); return [...wrap(hz, vol * 0.5).map((l) => ({ ...l, at: l.at + at })), noise(rand(260, 420), 180, 0.12, vol * 0.7, at + 0.08, 0.8)]; },
+  // 音色只從幾種裡挑，金屬波形才能重複使用
+  metal: (at, vol) => [{ metal: [1100, 1500, 2000][Math.floor(Math.random() * 3)], hits: [[0, 0]], decay: 16, vol: vol * 0.42, at }, noise(rand(420, 640), 320, 0.1, vol * 0.9, at, 1), grit(3600, 2600, 0.12, vol * 0.6, at + 0.01)],
+};
+const OPENINGS = {
+  wood: () => [{ creak: 520, dur: 0.28, vol: 0.4, at: 0 }, ...KNOCKS.wood(0.24, 0.9)],
+  cloth: () => KNOCKS.cloth(0, 1.1),
+  metal: () => [{ metal: 1500, hits: [[0, -4], [48, 0]], decay: 14, vol: 0.6, at: 0 }, noise(420, 240, 0.12, 0.8, 0.06, 1)],
+};
+const materialOf = (kind) => MATERIALS[kind] ?? 'wood';
+/** 打開容器 */
+export const openSound = (kind) => OPENINGS[materialOf(kind)]();
+/** 翻一下：一到三個輕重不同的碰撞或摩擦，裡面混一點布料聲 */
+export function rummageSound(kind) {
+  const m = materialOf(kind), layers = KNOCKS.cloth(0, m === 'cloth' ? 0.9 : 0.45);
+  for (let n = m === 'cloth' ? 1 : 1 + Math.floor(Math.random() * 2), at = rand(0, 0.06); n > 0; n--, at += rand(0.07, 0.17)) layers.push(...KNOCKS[m](at, rand(0.45, 1)));
+  return layers;
+}
