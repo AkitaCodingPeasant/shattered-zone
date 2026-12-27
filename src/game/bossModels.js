@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BOSS_NAMES } from '../data/items.js';
-import { makeChibi, setChibiWeapon } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiWeapon } from './chibi.js';
 import { outfitWindpassBoss } from './windpassBossModels.js';
 import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
@@ -17,7 +17,7 @@ import { outfitFounder } from './founderModel.js';
 import { founderStance, poseFounder } from './founderMotion.js';
 import { outfitFerryKnight } from './ferryKnightModel.js';
 import { ferryKnightStance } from './ferryKnightMotion.js';
-import { makeGateGunner } from './gateGunnerModel.js';
+import { GATE_GUNNER } from '../data/gatekeeper.js';
 import { outfitGatekeeper } from './gatekeeperModel.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
 import { outfitFerryGuard } from './ferryGuardModel.js';
@@ -177,6 +177,14 @@ function ironBoot() {
 
 // 重建預覽時複製造型，讓幾何和材質在同一頁共用。
 let joshParts, ironParts;
+/** 奧德溫的火槍手：weapon、armor 是身上的物品，屍體被搜刮時跟著脫掉 */
+export function makeGateGunner(weapon = GATE_GUNNER.weapon, armor = GATE_GUNNER.armor.map((id) => ({ id }))) {
+  const char = makeChibi({ tunic: 0x4a1a24, accent: 0xd9ab52 });
+  setChibiArmor(char, armor);
+  setChibiWeapon(char, weapon);
+  return char;
+}
+
 export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   const own = CLIP_BOSSES[id];
   if (own) {

@@ -267,6 +267,13 @@ export const WEAPON_BUILDERS = {
     flintlock(0.068, 0.035, 0.15, M.iron, M.iron), wrap(0.066, 0.36, 0.48, M.rope, 4, 0.03), wrap(0.058, 0.69, 0.78, M.rope, 3, 0.03),
     box(0.142, 0.07, 0.075, M.iron, 0, -0.035, -0.22), guard(-0.072, 0.0, M.iron, 0.13), box(0.012, 0.02, 0.02, M.iron, 0, 0.1, 1.09),
   ],
+  // 守軍火槍：深色木托、黑鐵件、深紅纏布，和城堡火槍手的制服一套
+  gate_musket: () => [
+    longStock(-0.34, 0.9, M.darkWood, 0.108), barrel(0.032, 0.08, 1.23, 0.058, M.blackSteel),
+    flintlock(0.07, 0.035, 0.16, M.iron), band(0.52, M.iron), band(0.88, M.iron, 0.11, 0.095, 0.02, 0.05),
+    box(0.146, 0.16, 0.03, M.redCloth, 0, -0.03, -0.1), box(0.146, 0.18, 0.03, M.redCloth, 0, -0.04, -0.145),
+    rod(0.01, 0.42, M.oak, 1.0, -0.005), butt(-0.345, M.iron), guard(-0.075, 0.0, M.iron), box(0.014, 0.024, 0.024, M.brass, 0, 0.105, 1.18),
+  ],
   // 拉栓步槍：櫻桃木托、黑鋼機匣、皮托墊、護圈準星
   rifle: () => [
     longStock(-0.33, 0.68, M.cherry, 0.104), barrel(0.028, 0.28, 1.176, 0.062, M.gunmetal, { ring: M.steel }),

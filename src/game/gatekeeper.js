@@ -5,12 +5,12 @@ import { angleDiff, rand, shuffle } from '../core/util.js';
 import {
   GATE_GUNNER, GATE_GUNNER_AI, GATE_SHOT, GATEKEEPER_AI, GATEKEEPER_CHARGE, GATEKEEPER_COMMAND, GATEKEEPER_HAMMER, GATEKEEPER_HUNT, GATEKEEPER_PROFILE,
 } from '../data/gatekeeper.js';
+import { makeGateGunner } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
 import { Enemy } from './enemy.js';
 import { sameCombatSide } from './factions.js';
 import { showStrikeWarnings } from './ferryGuard.js';
-import { makeGateGunner } from './gateGunnerModel.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
 import { setGatekeeperRage } from './gatekeeperModel.js';
 import { muzzleOf } from './models.js';

@@ -1,3 +1,4 @@
+import { GATE_GUNNER } from './gatekeeper.js';
 import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem, rarityOf } from './items.js';
 import { MASTER_ARMOR, armorIndex } from './armor.js';
 import { pick } from '../core/util.js';
@@ -17,7 +18,8 @@ function pickWeapon(ids) {
   return ids[ids.length - 1];
 }
 
-const ordinary = (id) => !ITEMS[id].boss;
+const GARRISON = [GATE_GUNNER.weapon, ...GATE_GUNNER.armor]; // 城堡守軍的制式裝備，傭兵不穿
+const ordinary = (id) => !ITEMS[id].boss && !GARRISON.includes(id);
 const weapons = WEAPON_IDS.filter((id) => ordinary(id) && RARITY_WEIGHT[rarityOf(ITEMS[id])]);
 const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
 // 全裝傭兵有機會把其中一件換成神工盔甲

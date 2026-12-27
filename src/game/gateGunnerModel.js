@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { GATE_GUNNER } from '../data/gatekeeper.js';
 import { cord, cylinder, dome, fuse, material, mesh, onBody, plate, ribbon, slab, streamer, stud, tapered, wrap, y } from './bossGear.js';
-import { makeChibi, setChibiArmor, setChibiWeapon } from './chibi.js';
 import { at, crimson, crimsonDark, gold, horn, iron, ironDark, ironEdge, lathe, portcullis, slit, strap, wood } from './gatekeeperModel.js';
 
 /**
  * 奧德溫手下的城堡火槍手：和守將同一套黑鐵、深紅、鐵閘紋章，但只穿半身甲。
- * 輪廓靠寬簷平頂鐵盔、單邊肩甲、左肩短披風與斜背的火藥罐和守將區分。
+ * 半身甲與寬簷盔是真的物品（gate_coat、gate_helm），玩家撿來穿也是這個外觀。輪廓靠寬簷平頂鐵盔、單邊肩甲、左肩短披風與斜背的火藥罐和守將區分。
  */
 const TAU = Math.PI * 2;
 const SIDES = [-1, 1];
@@ -79,23 +77,12 @@ const cuff = () => fuse(new THREE.Group().add(mesh(new THREE.CylinderGeometry(0.
 const greave = () => fuse(new THREE.Group().add(cylinder(0.098, 0.13, ironDark, 0, 0.1, -0.02, 12), plate([[-0.05, 0.03], [0.05, 0.03], [0.055, 0.15], [0, 0.19], [-0.055, 0.15]], 0.02, 0.008, iron, 0, 0, 0.075)));
 
 let parts;
-/** weapon、armor 是身上的物品。屍體被搜刮時，拿走胸甲或頭盔就露出底下的衣服或臉 */
-export function makeGateGunner(weapon = GATE_GUNNER.weapon, armor = GATE_GUNNER.armor.map((id) => ({ id }))) {
-  parts ??= { helmet: helmet(), outfit: outfit(), cuff: cuff(), greave: greave() };
-  const char = makeChibi({ tunic: 0x4a1a24, accent: 0xd9ab52 }), u = char.userData;
-  const body = [parts.outfit.clone()], head = parts.helmet.clone();
-  u.inner.add(body[0]);
-  u.head.add(head);
-  for (const hand of Object.values(u.hands)) body.push(parts.cuff.clone()), hand.add(body.at(-1));
-  for (const boot of u.boots) boot.add(parts.greave.clone());
-  u.uniform = (worn) => {
-    const dressed = worn[0]?.id === GATE_GUNNER.armor[0], capped = worn[1]?.id === GATE_GUNNER.armor[1];
-    for (const part of body) part.visible = dressed;
-    head.visible = capped;
-    u.armorGroup.visible = !dressed;
-    u.headGear.visible = !capped;
-  };
-  setChibiArmor(char, armor);
-  setChibiWeapon(char, weapon);
-  return char;
-}
+const gear = () => (parts ??= { helmet: helmet(), outfit: outfit(), cuff: cuff(), greave: greave() });
+/** 胸甲外觀（格式同 chibi.js 的 BODY_LOOKS）。cuff、greave 掛在手和靴子上 */
+export const GATE_BODY_LOOKS = {
+  gateCoat: { glove: 'leather', waist: null, build: () => [gear().outfit.clone()], cuff: () => gear().cuff.clone(), greave: () => gear().greave.clone() },
+};
+/** 頭盔外觀：headY 是頭的中心高度 */
+export const GATE_HEAD_LOOKS = {
+  gateHelm: (headY) => { const m = gear().helmet.clone(); m.position.y = headY; return [m]; },
+};

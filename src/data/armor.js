@@ -41,6 +41,7 @@ export const ARMOR = {
   armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
   armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
   armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
+  gate_coat:        { name: '守軍半身甲', slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 220,   rarity: 1, noShop: true, look: 'gateCoat' },
   // ---------- Boss 遺物 ----------
   josh_cloak:     { name: '賈許的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.30, dur: 50,  move: 1.05, skillCd: 0.75, value: 6000, rarity: 6, look: 'joshCloak', boss: 'josh' },
   ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 6, look: 'ironPlate', boss: 'ironFist' },
@@ -56,6 +57,8 @@ export const ARMOR = {
   helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
+  // 海崖港城城堡火槍手的制式裝備，數值和皮甲、皮帽相同，便宜（見 gatekeeper.js 的 GATE_GUNNER）
+  gate_helm:     { name: '守軍寬簷盔',   slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0, value: 130, rarity: 1, noShop: true, look: 'gateHelm' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },
 };
 

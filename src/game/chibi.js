@@ -3,6 +3,7 @@ import { makeWeaponMesh, TRIPLE_MUZZLES } from './models.js';
 import { weaponLook } from './weaponModArt.js';
 import { makeRepeaterLever, REPEATER_LEVER_PIVOT, REPEATER_LEVER_HANDLE } from './weaponArt.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS, LEON_CRANK_CENTER, LEON_CRANK_RADIUS } from './bossGear.js';
+import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
@@ -340,12 +341,13 @@ const BODY_LOOKS = {
   ...ARMOR_BODY_LOOKS, // 一般胸甲
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
   ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
+  ...GATE_BODY_LOOKS, // 城堡火槍手的半身甲
 };
 // 頭盔：座標相對頭的中心
 const HEAD_LOOKS = {
   ...ARMOR_HEAD_LOOKS, // 一般頭盔
-  // 焚風的面具、焚風小隊面具
-  ...Object.fromEntries(Object.entries(WINDPASS_HEAD_LOOKS).map(([k, build]) => [k, () => build(HEAD_Y)])),
+  // 焚風的面具、焚風小隊面具、城堡火槍手的寬簷盔
+  ...Object.fromEntries(Object.entries({ ...WINDPASS_HEAD_LOOKS, ...GATE_HEAD_LOOKS }).map(([k, build]) => [k, () => build(HEAD_Y)])),
 };
 /** 遮住整張臉的頭部外觀（戴上時藏起眼睛） */
 const FACE_COVER = new Set(['leonMask', 'flameMask']);
@@ -408,6 +410,12 @@ export function setChibiArmor(char, armor) {
   u.armorGroup = g;
   u.matsDirty = true;
   setGloves(char, body.glove);
+  // 跟著手腳動的護具（護腕、護脛）
+  for (const part of u.limbGear ?? []) part.removeFromParent();
+  u.limbGear = [];
+  const strapOn = (limb, build) => { const part = build(); limb.add(part); u.limbGear.push(part); };
+  if (body.cuff && !dressed) for (const hand of Object.values(u.hands)) strapOn(hand, body.cuff);
+  if (body.greave && !dressed) for (const boot of u.boots) strapOn(boot, body.greave);
   const helmet = !!headDef;
   u.inner.traverse((o) => {
     if (o.userData.hat) o.visible = !helmet;
@@ -415,7 +423,6 @@ export function setChibiArmor(char, armor) {
   u.hairMesh.visible = !helmet || headDef.look === 'circlet';
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (helmet) for (const brow of u.brows) brow.visible = false;
-  u.uniform?.(armor); // 有專屬制服的手下：蓋掉一般盔甲的外觀
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, y, z);
@@ -472,6 +479,7 @@ const WEAPON_HOLD = {
   warbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
   heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', cycle: 'string' },
   twinhandxbow: { hold: 'pistol', grip: { r: [0, -0.04, -0.06] }, reload: 'pull' },
+  gate_musket: { ...MUSKET_HOLD, muzzle: [0, 0.055, 1.23] },
   militiagun: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.42] }, muzzle: [0, 0.056, 1.15] },
   fowler: { hold: 'long', grip: { r: [0, -0.02, -0.02], l: [0, -0.02, 0.44] }, muzzle: [0, 0.058, 1.455] },
   volleygun: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.4] }, muzzle: [0, 0.06, 1.02] },

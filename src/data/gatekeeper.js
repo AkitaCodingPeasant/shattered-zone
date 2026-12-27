@@ -13,7 +13,7 @@
  *   end 衝完沒撞到東西的收招，crash 撞上牆或柱子後暈多久（破綻），gap 沒有躲藏時兩次衝撞至少隔多久。
  * GATEKEEPER_HAMMER：重鎚。欄位同 ferryKnight.js 的招式，miss 砸空後鎚頭卡在地上多久（破綻）。
  *
- * GATE_GUNNER：火槍手的兵種設定。GATE_GUNNER_AI：close 對手在這個距離內而且站在同一層時自行開火，reload 裝填時間，
+ * GATE_GUNNER：火槍手的兵種設定，weapon、armor 是他們專屬的制式裝備，倒下時整套掉落。GATE_GUNNER_AI：close 對手在這個距離內而且站在同一層時自行開火，reload 裝填時間，
  *   run 追擊時的奔跑速度，aimTime、gap 自行開火的瞄準時間與間隔。
  *   shift 守在迴廊時，每開完一槍走到幾公尺外的新位置，roam 新位置離原本的站位最遠多少，walk 走動速度，blind 站著打不到人多久後另找位置，
  *   round 兩次齊射之間每隔多久輪射一次，pair 一次最多幾人同時開火。會來不及為下一次齊射裝填時先不開。
@@ -36,8 +36,8 @@ export const GATEKEEPER_CHARGE = { windup: 0.5, lock: 0.15, speed: 18, dist: 15,
 export const GATEKEEPER_HAMMER = { hit: 0.35, active: 0.12, lock: 0.15, range: 3, arc: 2, lunge: 0.6, damage: 55, pen: 5, knock: 6, end: 1.2, miss: 1.3 };
 
 export const GATE_GUNNER = {
-  name: '城堡火槍手', weapon: 'musket', hp: 95, speed: 3.4, run: 4.6, view: 45, fov: Math.PI, reaction: 0.3, poise: 1,
-  dmgMul: 1, aimErr: 0.02, aimTime: 0.8, band: [8, 18], armor: ['armor_leather', 'helm_leather'],
+  name: '城堡火槍手', weapon: 'gate_musket', hp: 95, speed: 3.4, run: 4.6, view: 45, fov: Math.PI, reaction: 0.3, poise: 1,
+  dmgMul: 1, aimErr: 0.02, aimTime: 0.8, band: [8, 18], armor: ['gate_coat', 'gate_helm'],
   mods: null, ap: 0, crit: 0, loot: 'merc', attacks: { mercenary: true },
 };
 export const GATE_GUNNER_AI = { close: 5, reload: 2.6, run: 6.8, aimTime: 0.7, gap: [0.2, 0.5], shift: [1.4, 3], roam: 3.5, walk: 2.4, blind: 2, round: 2, pair: 2 };

@@ -106,6 +106,11 @@ export const WEAPON_VARIANTS = {
     name: '民兵火槍', base: 'musket', cat: 'weapon', value: 600, stack: 1, rarity: 1,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 70, pellets: 1, spread: 0.028, range: 38, mag: 1, rpm: 60, reload: 2.8, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
   },
+  // 守軍火槍：海崖港城城堡火槍手的配槍，只能從他們身上拿；和民兵火槍一樣便宜、不能改裝
+  gate_musket: {
+    name: '守軍火槍', base: 'musket', cat: 'weapon', value: 500, stack: 1, rarity: 1, noShop: true,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.024, range: 42, mag: 1, rpm: 60, reload: 2.6, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
+  },
   // 長管鳥槍：打得遠的散彈；單發、瞄準慢
   fowler: {
     name: '長管鳥槍', base: 'blunderbuss', cat: 'weapon', value: 1900, stack: 1, rarity: 2,

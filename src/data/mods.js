@@ -37,7 +37,7 @@ export const WEAPON_SLOTS = {
   dagger: ['engrave', 'blade'],
   handxbow: ['limb'],
   sawnoff: ['lock'], // 短管雙管槍是短武器，只留槍機槽
-  militiagun: [], pitchfork: [], // 粗製品，不能改裝
+  militiagun: [], gate_musket: [], pitchfork: [], // 粗製品，不能改裝
   warhammer: ['engrave', 'pommel'], // 沒有刃
   hunter_musket: ['barrel', 'lock', 'stock'], // 準心固定黃銅望遠，沒有瞄具槽
 };
