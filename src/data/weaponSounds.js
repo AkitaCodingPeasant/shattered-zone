@@ -4,8 +4,9 @@
  * SOUNDS：每個聲音由幾層噪音和音調疊成，由 core/audio.js 的 playLayers() 合成。
  *   at 延後幾秒、dur 長度、vol 音量（和其他層的比例）
  *   噪音層：from → to 濾波頻率（Hz）、q 越大越像單一音高、type 濾波種類（預設 bandpass）
- *   音調層：tone 頻率（Hz）、wave 波形（預設 sine）
- *   金屬層：metal 音色下緣（Hz）、hits 每下碰撞、decay 每下幾毫秒衰減 20dB、ring 鈴聲頻率，由 core/audio.js 的 metalBuffer() 合成
+ *     rise 幾秒漸強到最大聲，頻率也在這段升到 to、之後落回 from（揮砍用）；grit 用細碎的爆點代替噪音
+ *   音調層：tone 頻率（Hz）、wave 波形（預設 sine）、to 結束時的頻率（不填就不變）
+ *   金屬層：metal 音色下緣（Hz）、hits 每下碰撞、decay 每下幾毫秒衰減 20dB、ring 鈴聲頻率、sing 刀身餘音頻率，由 core/audio.js 的 metalBuffer() 合成
  *   嘎吱層：creak 音色下緣（Hz），由 creakBuffer() 合成
  * RELOAD_CUES、CYCLE_CUES：[動作進度 0～1, 聲音]，依進度由小到大排。時間點對著 game/reloadMotion.js 的動作，改動作時要一起改。
  *   鍵是握法的 reload／cycle 名稱；default 給沒有專屬動作的武器。

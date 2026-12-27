@@ -15,9 +15,10 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
-import { setListenerIndoor, playShot, playLayers, playTone, playSwing, playNoise, playWhoosh } from '../core/audio.js';
+import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { PARRY_CLANG, PLAYER_MELEE_VOLUME, hitLayers, swingSound } from '../data/meleeSounds.js';
 import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
@@ -1090,8 +1091,7 @@ export class Raid {
     const p = this.player;
     if (p.parry.contact == null) {
       p.parry.contact = this.elapsed;
-      playTone(1860, 0.12, 0.13, 'triangle');
-      playTone(2890, 0.07, 0.065, 'sine');
+      playLayers(PARRY_CLANG, PLAYER_MELEE_VOLUME);
     }
     p.parryReadyAt = this.elapsed;
     this.effects.parrySparks(pos);
@@ -1460,6 +1460,20 @@ export class Raid {
     }
   }
 
+  /** 播放近戰聲：玩家固定音量，敵人依距離與方向 */
+  playMelee(attacker, layers, origin = attacker.pos) {
+    if (attacker === this.player) playLayers(layers, PLAYER_MELEE_VOLUME);
+    else this.enemySound(attacker, 'melee', origin, (vol, pan) => playLayers(layers, vol, pan));
+  }
+
+  /** 前搖快結束時先播揮砍聲，最響的時候剛好打中。left 是離出刀還有幾秒，每一段（weapon.melee）只播一次 */
+  meleeSwing(attacker, step, left) {
+    const w = attacker.weapon, m = w.melee, sound = swingSound(w, step);
+    if (left > sound.lead || m.swung) return;
+    m.swung = true;
+    this.playMelee(attacker, sound.layers);
+  }
+
   /**
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
@@ -1471,7 +1485,7 @@ export class Raid {
     const ax = attacker.pos.x, az = attacker.pos.z;
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
-    let armored = false;
+    let blocked = false, pierced = false, struckPos = null;
     if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
@@ -1511,15 +1525,15 @@ export class Raid {
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
       const pen = this.lastHit.pen;
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
-      armored ||= !pen;
+      if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
+      struckPos ??= t.pos;
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
       hits++;
     }
-    const vol = isPlayer ? 0.4 : this.enemySound(attacker, 'melee', attacker.pos, playSwing);
-    if (isPlayer && fresh) playSwing(vol);
+    // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
+    if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers);
     if (hits) {
-      if (vol > 0) playTone(isPlayer ? (step.heavy ? 150 : 220) : 160, step.heavy ? 0.14 : 0.08, vol * (step.heavy ? 0.5 : 0.375), 'square');
-      if (armored && isPlayer) this.hitSound(true);
+      this.playMelee(attacker, hitLayers(attacker.weapon, step, { blocked, pierced }), struckPos);
       if (isPlayer) this.shake = Math.min(this.shake + (step.heavy ? 0.45 : 0.22), 0.8);
     }
     if (isPlayer && fresh) this.makeNoise(attacker.pos, noise);
@@ -1814,10 +1828,10 @@ export class Raid {
     this.launchWave(owner, def, yaw, new THREE.Mesh(this.waveGeo, mat), { start: 0.6 });
     this.effects.slash(owner.pos, yaw, owner.weapon.def.combo[owner.weapon.def.combo.length - 1], 0xcfe8ff, -1);
     if (owner === this.player) {
-      playSwing(0.5);
+      this.playMelee(owner, swingSound(owner.weapon, { heavy: true }).layers);
       playWhoosh(0.35);
       this.makeNoise(owner.pos, def.noise);
-    } else this.enemySound(owner, 'melee', owner.pos, (vol) => { playSwing(vol); playWhoosh(vol); });
+    } else this.enemySound(owner, 'melee', owner.pos, (vol, pan) => { playLayers(swingSound(owner.weapon, { heavy: true }).layers, vol, pan); playWhoosh(vol * 0.7); });
   }
 
   /**
@@ -1998,6 +2012,7 @@ export class Raid {
     const vol = strength * def.volume;
     if (vol < MIN_AUDIBLE_GAIN) return 0;
     if (play) play(vol, this.soundPan(origin));
+    else if (def.layers) playLayers(def.layers, vol, this.soundPan(origin));
     else if (def.noise) playNoise({ ...def.noise, vol });
     else if (def.tone) {
       const [frequency, duration, wave] = def.tone;

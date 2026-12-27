@@ -110,7 +110,7 @@ export function playShot(vol = 1, tone = 1, echo = 0.35, pan = 0) {
   o.stop(t + 0.28);
 }
 
-/** 濾波噪音短音：揮砍的「咻」、腳步揚塵等 */
+/** 濾波噪音短音：腳步揚塵等 */
 export function playNoise({ vol = 0.3, from = 2000, to = 400, dur = 0.12, type = 'bandpass', q = 1 } = {}) {
   if (!ctx || vol < 0.02) return;
   const t = ctx.currentTime;
@@ -129,7 +129,6 @@ export function playNoise({ vol = 0.3, from = 2000, to = 400, dur = 0.12, type =
   src.stop(t + dur + 0.02);
 }
 
-export const playSwing = (vol = 0.35) => playNoise({ vol, from: 900, to: 3500, dur: 0.12, q: 2 });
 export const playWhoosh = (vol = 0.25) => playNoise({ vol, from: 400, to: 1400, dur: 0.2, type: 'lowpass' });
 
 export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
@@ -152,17 +151,18 @@ export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
  * 做法是敲一下就讓上百個密集的共鳴瞬間起振，起頭尖銳才會清脆。相位要錯開，全部對齊會變成只有一聲「啪」。
  * 不要改用一段噪音去推共鳴，起頭會糊掉，聽起來沙啞。
  * low 是共鳴的下緣，往上約兩個八度大小相近，再高就漸弱；decay 是每一下幾毫秒衰減 20dB。
+ * sing 是刀身餘音的下緣（Hz）：一群間隔不規則的長餘音，比撞擊小聲，0 就是沒有；singVol 是餘音的音量倍率。
  */
 const metalCache = new Map();
-function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
-  const key = `${low}|${decay}|${ring}|${hits}`;
+function metalBuffer({ metal: low, hits, decay, ring = 0, sing = 0, singVol = 1 }) {
+  const key = `${low}|${decay}|${ring}|${hits}${sing ? `|${sing}|${singVol}` : ''}`;
   let buffer = metalCache.get(key);
   if (buffer) return buffer;
   let seed = 7; // 亂數固定，每次開遊戲音色才會一樣
   for (const c of key) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const rate = ctx.sampleRate, last = Math.max(...hits.map(([ms]) => ms));
-  const len = Math.ceil(rate * (last / 1000 + 0.16));
+  const len = Math.ceil(rate * (last / 1000 + (sing ? 0.55 : 0.16)));
   buffer = ctx.createBuffer(1, len, rate);
   const d = buffer.getChannelData(0);
 
@@ -190,6 +190,7 @@ function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
   }
   // 銅殼落地的叮噹：幾個不成比例的短餘音，太大聲或太久會像電子鈴
   if (ring) for (const [mul, ms, gain] of [[1, 34, 0.9], [1.013, 28, 0.7], [1.38, 30, 0.9], [1.83, 24, 0.8], [2.31, 20, 0.7], [2.94, 15, 0.5]]) mode(one[0], ring * mul, ms, gain);
+  if (sing) for (let f = sing; f < sing * 2.8; f *= 1.03 + random() * 0.09) mode(one[0], f, 110 + random() * 170, (0.12 + random() * 0.2) * singVol);
   hits.forEach(([ms, dB], k) => {
     const start = Math.floor(ms * rate / 1000), force = 10 ** (dB / 20), from = one[k];
     for (let i = start, n = 0; i < len; i++, n++) d[i] += from[n] * force;
@@ -234,7 +235,20 @@ function creakBuffer({ creak: low, dur }) {
   return buffer;
 }
 
-/** 疊好幾層的短音（換彈、拉栓），內容見 data/weaponSounds.js。每次音高略有不同，pan 是 -1 左～1 右。回傳提早停止的函式 */
+/** 不規則的細碎爆點，越後面越稀疏越小聲：砍到肉的濕聲、碎裂聲。準備幾份輪流用，才不會每次一樣 */
+const gritCache = [];
+function gritBuffer() {
+  if (gritCache.length >= 5) return gritCache[Math.floor(Math.random() * gritCache.length)];
+  const rate = ctx.sampleRate, len = Math.ceil(rate * 0.3), buffer = ctx.createBuffer(1, len, rate), d = buffer.getChannelData(0);
+  for (let t = 0; t < 0.28; t += 0.0015 + Math.random() * (0.006 + t * 0.06)) {
+    const force = 0.3 + 0.7 * Math.random() ** 2, decay = rate * (0.0012 + Math.random() * 0.005);
+    for (let i = Math.floor(t * rate), n = 0; i < len && n < decay * 5; i++, n++) d[i] += (Math.random() * 2 - 1) * force * Math.exp(-n / decay);
+  }
+  gritCache.push(buffer);
+  return buffer;
+}
+
+/** 疊好幾層的短音（換彈、拉栓、近戰），內容見 data/weaponSounds.js、data/meleeSounds.js。每次音高略有不同，pan 是 -1 左～1 右。回傳提早停止的函式 */
 export function playLayers(layers, vol = 0.3, pan = 0) {
   if (!ctx || vol < 0.02) return null;
   const now = ctx.currentTime, pitch = 0.95 + Math.random() * 0.1;
@@ -256,26 +270,30 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
       hit.start(t);
       continue;
     }
-    g.gain.setValueAtTime(l.vol, t);
+    g.gain.setValueAtTime(l.rise ? 0 : l.vol, t);
+    if (l.rise) g.gain.linearRampToValueAtTime(l.vol, t + l.rise);
     g.gain.exponentialRampToValueAtTime(0.001, end);
     g.connect(out);
     if (l.tone) {
       const o = ctx.createOscillator();
       o.type = l.wave;
-      o.frequency.value = l.tone * pitch;
+      o.frequency.setValueAtTime(l.tone * pitch, t);
+      if (l.to) o.frequency.exponentialRampToValueAtTime(l.to * pitch, end);
       o.connect(g);
       o.start(t);
       o.stop(end + 0.01);
       continue;
     }
     const src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-    src.buffer = noise;
+    src.buffer = l.grit ? gritBuffer() : noise;
+    src.loop = !l.grit; // 揮砍比噪音素材長
     f.type = l.type;
     f.Q.value = l.q;
     f.frequency.setValueAtTime(l.from * pitch, t);
-    f.frequency.exponentialRampToValueAtTime(l.to * pitch, end);
+    f.frequency.exponentialRampToValueAtTime(l.to * pitch, t + (l.rise ?? l.dur));
+    if (l.rise) f.frequency.exponentialRampToValueAtTime(l.from * pitch, end); // 揮過去之後音調落下
     src.connect(f).connect(g);
-    src.start(t, Math.random() * 0.15);
+    src.start(t, l.grit ? 0 : Math.random() * 0.12);
     src.stop(end + 0.01);
   }
   return () => out.gain.setTargetAtTime(0, ctx.currentTime, 0.012);

@@ -414,6 +414,7 @@ export class Player {
     const pose = w.meleePose();
     if (pose?.phase === 'windup') {
       this.raid.warnMercenariesOfMelee(this, this.flowStep(pose.s), (pose.windup - w.melee.t) / speed, w.melee);
+      this.raid.meleeSwing(this, pose.s, (pose.windup - w.melee.t) / speed);
     }
     const dash = w.melee?.dash;
     const ev = w.updateMelee(dt * speed);

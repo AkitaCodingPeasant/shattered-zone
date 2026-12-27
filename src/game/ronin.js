@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { playTone } from '../core/audio.js';
+import { playLayers } from '../core/audio.js';
+import { PARRY_CLANG } from '../data/meleeSounds.js';
 import { angleDiff, pick } from '../core/util.js';
 import {
   RONIN_CHASE, RONIN_FLANK, RONIN_MOVES, RONIN_OPENERS, RONIN_PARRY, RONIN_PROFILE, RONIN_RETREAT, RONIN_SNIPE, RONIN_STEP, RONIN_VOLLEY, RONIN_WAVE,
@@ -100,10 +101,7 @@ export class Ronin extends Enemy {
     if (kind !== 'parry') this.setAct({ kind: 'parry', since: 0 });
     this.act.since = 0;
     this.act.yaw = this.yawTo(from);
-    this.raid.enemySound(this, 'parry', this.pos, (vol) => {
-      playTone(1860, 0.12, vol, 'triangle');
-      playTone(2890, 0.07, vol / 2, 'sine');
-    });
+    this.raid.enemySound(this, 'parry', this.pos, (vol, pan) => playLayers(PARRY_CLANG, vol * 1.6, pan));
     return 'deflect';
   }
 
