@@ -328,7 +328,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .gear-r { flex: 0 0 auto; }
 #sec-load .gear-r, .inv-col.gear-cols .gear-r { min-width: calc(var(--cs) * 5 + 8px); } /* 最寬的背包 5 格，換背包時版面不跳 */
 @media (max-height: 760px) { #stash .wslots .cell { height: 54px; } } /* 矮螢幕：商人分頁的身上裝備也不用捲動 */
-.vault-grid { min-height: calc(var(--cs) * 2 + 2px); } /* 鐵匣都是 2 列高 */
+.vault-grid { min-height: calc(var(--cs) * 2 + 2px); } /* 固定留 2 列高，換鐵匣時版面不跳動 */
 /* 格子欄位：先鋪空格，物品依 grid-column／grid-row 蓋在上面 */
 .igrid { display: grid; grid-template-columns: repeat(var(--w), var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 10px; width: max-content; }
 .igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }

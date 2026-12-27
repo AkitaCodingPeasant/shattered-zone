@@ -64,6 +64,7 @@ export function mats() {
   const glow = (color, k) => ({ emissive: color, emissiveIntensity: k });
   MATS = {
     steel: m(0xc8cdd4, 0.3, 0.75, brushed),
+    tin: m(0x9da39c, 0.62, 0.45, brushed),
     iron: m(0x6a7079, 0.45, 0.65, brushed),
     dark: m(0x3c4148, 0.5, 0.55, brushed),
     mithril: m(0x9fd0e6, 0.22, 0.7, brushed, glow(0x1c4a60, 0.35)),

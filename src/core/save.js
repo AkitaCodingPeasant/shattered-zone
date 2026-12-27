@@ -178,7 +178,7 @@ export function defaultSave() {
       armor: [null, null],                          // 胸甲、頭盔
       pockets: [],                                  // 口袋（4 個 1×1）
       backpack: null,                               // 背著的背包（內容物在 backpack.contents）
-      vault: makeItem('vault_iron'),                // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
+      vault: makeItem('vault_tin'),                 // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
     },
     skill: 'roll',
     gotRunesV2: true,

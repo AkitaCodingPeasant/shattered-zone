@@ -221,7 +221,10 @@ export const ITEMS = {
   box_keys:   { name: '鑰匙串', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
   box_case:   { name: '手提箱', cat: 'box', value: 12000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
   // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
-  vault_iron:   { name: '熟鐵匣', cat: 'box', value: 2000,  stack: 1, rarity: 2, box: { size: [2, 2], vault: true }, desc: '貼身鎖在腰間的小鐵匣，裡面的東西死了也帶得回來。' },
+  // 等級順序：錫匣（開局就有）→ 黃銅匣 → 熟鐵匣 → 精鋼匣 → 祕銀匣
+  vault_tin:    { name: '錫匣',   cat: 'box', value: 500,   stack: 1, rarity: 1, box: { size: [1, 1], vault: true }, desc: '巴掌大的錫匣，只裝得下一件小東西，死了也帶得回來。' },
+  vault_brass:  { name: '黃銅匣', cat: 'box', value: 2000,  stack: 1, rarity: 1, box: { size: [2, 1], vault: true }, desc: '細長的黃銅匣，並排收得下兩件小東西。' },
+  vault_iron:   { name: '熟鐵匣', cat: 'box', value: 5000,  stack: 1, rarity: 2, box: { size: [2, 2], vault: true }, desc: '貼身鎖在腰間的小鐵匣，裡面的東西死了也帶得回來。' },
   vault_steel:  { name: '精鋼匣', cat: 'box', value: 10000, stack: 1, rarity: 3, box: { size: [3, 2], vault: true }, desc: '精鋼打造、黃銅包角的貼身鐵匣。' },
   vault_silver: { name: '祕銀匣', cat: 'box', value: 33333, stack: 1, rarity: 4, box: { size: [4, 2], vault: true }, desc: '祕銀匣身鑲金邊，輕得幾乎感覺不到重量。' },
 };
@@ -242,7 +245,7 @@ const SIZES = {
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
   bag_pouch: [2, 1], bag_small: [2, 2], bag_mid: [2, 3], bag_large: [3, 3],
-  box_junk: [4, 4], box_case: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
+  box_junk: [4, 4], box_case: [2, 1], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------

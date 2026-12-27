@@ -54,7 +54,7 @@ const TEST = import.meta.env.DEV && testQ.has('test')
 const OPENING_MAP = 'opening';
 
 function mapTestLoadout(map) {
-  if (map === OPENING_MAP) return { weapons: [null, null, makeItem('dagger')], armor: [null, null], pockets: [], vault: makeItem('vault_iron'), skill: 'roll' };
+  if (map === OPENING_MAP) return { weapons: [null, null, makeItem('dagger')], armor: [null, null], pockets: [], vault: makeItem('vault_tin'), skill: 'roll' };
   // 鑰匙與門試驗場：鑰匙收在鐵匣裡的鑰匙串，憑證收在銀片包
   const keys = map === 'lock-test' && {
     backpack: makeItem('bag_mid'),
