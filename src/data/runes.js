@@ -85,15 +85,15 @@ export const RUNES = {
     stun: 1.2,     // 撞牆暈眩秒數
     noise: 18,
   },
-  // Boss 遺物（鐵閘・奧德溫）：他的下令齊射。gap 槍彈左右間隔，back 從身後多遠射出，ripple 每發晚多久
+  // Boss 遺物（鐵閘・奧德溫）：他的下令齊射。gap 幻影左右間隔，back 站在身後多遠，ripple 每發晚多久
   volley: {
     name: '守將號角', type: 'volley',
-    desc: '吹號 0.6 秒，四發幻影槍彈從你身後朝準星齊射，每發 35 傷害、穿甲 3。會被盔甲和掩體擋下，號角聲會驚動 40 公尺內的敵人。',
-    mana: 60, cd: 0,
+    desc: '吹號 0.6 秒，四名幻影火槍手在你身後現身，站在原地朝準星齊射，每發 35 傷害、穿甲 3。會被盔甲和掩體擋下，號角聲會驚動 40 公尺內的敵人。',
+    mana: 40, cd: 0,
     range: 40,
     windup: 0.6, shots: 4, ripple: 0.05,
     damage: 35, pen: 3,
-    gap: 0.7, back: 1.2,
+    gap: 1.1, back: 1.2,
     noise: 40,
   },
   blink: {

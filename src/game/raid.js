@@ -1759,21 +1759,29 @@ export class Raid {
     this.makeNoise(owner.pos, def.noise);
   }
 
-  /** 守將號角第 i 名幻影槍手的站位與彈道：排在 owner 身後，朝準星交會。身後是牆就貼著牆前 */
-  volleySpot(owner, def, i) {
+  /** 守將號角的幻影槍手站位：吹號那一刻排在 owner 身後，之後不再移動。身後是牆就貼著牆前 */
+  volleySpots(owner, def) {
     const p = owner.pos, aim = this.aimHeightFor(owner);
     const yaw = Math.atan2(aim.x - p.x, aim.z - p.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
-    const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
-    const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
-    const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
-    const origin = new THREE.Vector3(p.x + ox * d, p.y + 1.35, p.z + oz * d);
-    const reach = Math.max(2, Math.hypot(aim.x - p.x, aim.z - p.z)), tx = p.x + sin * reach, tz = p.z + cos * reach;
-    return { origin, yaw: Math.atan2(tx - origin.x, tz - origin.z), slope: this.slopeTo(origin, tx, aim.y, tz) };
+    return Array.from({ length: def.shots }, (_, i) => {
+      const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
+      const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
+      const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
+      return { pos: new THREE.Vector3(p.x + ox * d, p.y, p.z + oz * d), yaw };
+    });
   }
 
-  /** 第 i 名幻影槍手開火 */
-  fireVolleyShot(owner, def, i) {
-    const p = owner.pos, isPlayer = owner === this.player, { origin, yaw: a, slope } = this.volleySpot(owner, def, i);
+  /** 幻影槍手在原地轉向 owner 的準星（準星就在腳邊時維持原本的方向），回傳高低角度 */
+  aimVolley(owner, spot) {
+    const { pos } = spot, aim = this.aimHeightFor(owner), far = Math.hypot(aim.x - pos.x, aim.z - pos.z) > 1;
+    if (far) spot.yaw = Math.atan2(aim.x - pos.x, aim.z - pos.z);
+    return far ? this.slopeTo({ x: pos.x, y: pos.y + 1.35, z: pos.z }, aim.x, aim.y, aim.z) : 0;
+  }
+
+  /** 一名幻影槍手開火，從他站的位置射出 */
+  fireVolleyShot(owner, def, spot) {
+    const p = spot.pos, isPlayer = owner === this.player, slope = this.aimVolley(owner, spot), a = spot.yaw;
+    const origin = new THREE.Vector3(p.x, p.y + 1.35, p.z);
     const info = { hit: false, crit: false, armor: false, cover: false };
     this.traceBullet({ shooter: owner, origin, from: p, isPlayer, dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
       damage: def.damage, pen: def.pen, critTarget: null, checked: new Set(), targets: this.targetsFor(owner, null), parried: false, color: PHANTOM_COLOR, weaponId: 'rune_volley' }, info);

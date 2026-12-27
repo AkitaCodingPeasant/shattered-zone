@@ -4,8 +4,8 @@ import { makeGateGunner } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 
 /**
- * 守將號角的幻影火槍手：吹號時在施放者身後列隊浮現、舉槍跟著準星轉，開火後停在原地消散。
- * 只有畫面，傷害由 raid.fireVolleyShot 計算；站位和彈道共用 raid.volleySpot。
+ * 守將號角的幻影火槍手：吹號時在施放者身後列隊浮現，站在原地舉槍跟著準星轉，開火後消散。
+ * 只有畫面，傷害由 raid.fireVolleyShot 計算；站位（raid.volleySpots）在吹號那一刻就固定。
  */
 const COLOR = 0x6fb4ea, GLOW = 0x0c2c52;
 const OPACITY = 0.7;
@@ -53,7 +53,7 @@ export class PhantomGunners {
     this.list = [];
   }
 
-  /** 吹號：volley 是符文手環的 { def, t, fired } */
+  /** 吹號：volley 是符文手環的 { def, t, fired, spots } */
   call(owner, volley) {
     for (let i = 0; i < volley.def.shots; i++) {
       const p = { ...makePhantom(), owner, volley, i, gone: null };
@@ -64,9 +64,10 @@ export class PhantomGunners {
   }
 
   place(p) {
-    const { origin, yaw } = this.raid.volleySpot(p.owner, p.volley.def, p.i);
-    p.group.position.set(origin.x, p.owner.pos.y - RISE * (1 - Math.min(1, p.volley.t / APPEAR)), origin.z);
-    p.group.rotation.y = yaw;
+    const spot = p.volley.spots[p.i], { x, y, z } = spot.pos;
+    this.raid.aimVolley(p.owner, spot);
+    p.group.position.set(x, y - RISE * (1 - Math.min(1, p.volley.t / APPEAR)), z);
+    p.group.rotation.y = spot.yaw;
   }
 
   update(dt) {

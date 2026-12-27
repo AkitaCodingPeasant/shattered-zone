@@ -72,7 +72,7 @@ export class RuneBracelet {
     this.aim = -1;      // 正在瞄準的格子（-1 = 沒有）
     this.leap = null;   // 震地擊跳躍中
     this.charge = null; // 蠻牛衝撞中 { def, t, heading, dist }
-    this.volley = null; // 守將號角吹號中 { def, t, fired }
+    this.volley = null; // 守將號角吹號中 { def, t, fired, spots 幻影站位 }
     this.target = null; // 瞄準中的落點 { x, z }；鎖定型是敵人；石壁另有 wallCells
     this.wallCells = [];
     this.markers = makeMarkers();
@@ -228,7 +228,7 @@ export class RuneBracelet {
         this.charge = { def, t: 0, heading: Math.atan2(to.x - o.x, to.z - o.z), dist: 0 };
         break;
       case 'volley':
-        this.volley = { def, t: 0, fired: 0 };
+        this.volley = { def, t: 0, fired: 0, spots: this.raid.volleySpots(this.owner, def) };
         this.raid.soundVolleyHorn(this.owner, def);
         this.raid.phantoms.call(this.owner, this.volley);
         break;
@@ -251,7 +251,7 @@ export class RuneBracelet {
     const V = this.volley;
     if (V) {
       V.t += dt;
-      while (V.fired < V.def.shots && V.t >= V.def.windup + V.fired * V.def.ripple) this.raid.fireVolleyShot(this.owner, V.def, V.fired++);
+      while (V.fired < V.def.shots && V.t >= V.def.windup + V.fired * V.def.ripple) this.raid.fireVolleyShot(this.owner, V.def, V.spots[V.fired++]);
       if (V.fired >= V.def.shots) this.volley = null;
     }
     const L = this.leap;
