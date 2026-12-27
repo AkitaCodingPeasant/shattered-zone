@@ -265,7 +265,8 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
       const hit = ctx.createBufferSource();
       hit.buffer = l.metal ? metalBuffer(l) : creakBuffer(l);
       hit.playbackRate.value = pitch;
-      g.gain.value = l.vol;
+      g.gain.setValueAtTime(l.rise ? 0 : l.vol, t);
+      if (l.rise) g.gain.linearRampToValueAtTime(l.vol, t + l.rise); // 漸強：去掉敲擊的起頭，只留金屬餘音
       hit.connect(g).connect(out);
       hit.start(t);
       continue;

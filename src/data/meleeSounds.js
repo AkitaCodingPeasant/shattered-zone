@@ -3,17 +3,18 @@
  * 音色與長度參考真實錄音：揮砍是漸強再漸弱；打到肉是低沉的一擊加上高頻細碎的濕聲，中頻要少；
  * 打到鎧甲是全頻段的短促撞擊；刀劍相擊的能量在 4～8kHz，餘音較久。
  *
- * SWINGS：rise 幾秒到最響（出刀前這麼早開始播，最響時剛好打中）、dur 長度、bands [中心頻率, 音量]
+ * SWINGS：rise 幾秒到最響（出刀前這麼早開始播，最響時剛好打中）、dur 長度、bands [中心頻率, 音量]、
+ *   ring 刀身的金屬輕鳴 [頻率下緣, 音量]，跟著揮砍漸強（拳頭沒有）
  * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist
  */
 export const PLAYER_MELEE_VOLUME = 0.6;
-const SWING_LEVEL = 0.45; // 揮砍聲相對於命中聲的大小
+const SWING_LEVEL = 0.25; // 揮砍聲相對於命中聲的大小
 
 const SWINGS = {
-  knife: { rise: 0.07, dur: 0.34, bands: [[260, 0.9], [800, 0.75], [2000, 0.32]] },
-  sword: { rise: 0.11, dur: 0.6, bands: [[95, 2.4], [300, 1.1], [850, 0.75], [1900, 0.16]] },
-  spear: { rise: 0.09, dur: 0.48, bands: [[90, 2.2], [260, 1.2], [700, 0.7], [1500, 0.14]] },
-  heavy: { rise: 0.16, dur: 0.8, bands: [[75, 3.6], [190, 1.9], [480, 0.9], [1100, 0.2]] },
+  knife: { rise: 0.07, dur: 0.34, bands: [[260, 0.9], [800, 0.75], [2000, 0.32]], ring: [4200, 0.24] },
+  sword: { rise: 0.11, dur: 0.6, bands: [[95, 2.4], [300, 1.1], [850, 0.75], [1900, 0.16]], ring: [3000, 0.42] },
+  spear: { rise: 0.09, dur: 0.48, bands: [[90, 2.2], [260, 1.2], [700, 0.7], [1500, 0.14]], ring: [2700, 0.28] },
+  heavy: { rise: 0.16, dur: 0.8, bands: [[75, 3.6], [190, 1.9], [480, 0.9], [1100, 0.2]], ring: [2000, 0.6] },
   fist: { rise: 0.06, dur: 0.4, bands: [[90, 2], [280, 1.1], [700, 0.5]] },
 };
 const STYLES = {
@@ -24,12 +25,13 @@ const STYLES = {
 };
 const styleOf = (weapon) => (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : ['fist', 'blunt']);
 
-function swing({ rise, dur, bands }, { stab, heavy }) {
+function swing({ rise, dur, bands, ring }, { stab, heavy }) {
   // 刺擊比較短、比較尖；重擊比較慢、比較低
   const time = (stab ? 0.85 : 1) * (heavy ? 1.2 : 1), pitch = (stab ? 1.2 : 1) * (heavy ? 0.82 : 1);
+  const shing = ring ? [{ metal: ring[0], decay: 10, hits: [[0, 0]], sing: ring[0] * pitch, singVol: 4, rise: rise * time, vol: ring[1], at: 0 }] : [];
   return {
     lead: rise * time,
-    layers: bands.map(([hz, vol]) => ({ from: hz * pitch * 0.6, to: hz * pitch * 1.25, rise: rise * time, dur: dur * time, vol: vol * SWING_LEVEL * (heavy ? 1.2 : 1), at: 0, q: 0.8, type: 'bandpass' })),
+    layers: [...bands.map(([hz, vol]) => ({ from: hz * pitch * 0.6, to: hz * pitch * 1.25, rise: rise * time, dur: dur * time, vol: vol * SWING_LEVEL * (heavy ? 1.2 : 1), at: 0, q: 0.8, type: 'bandpass' })), ...shing],
   };
 }
 const cache = new Map();
@@ -92,7 +94,7 @@ export function hitLayers(weapon, step, { blocked, pierced }) {
 }
 
 /** Boss 專用揮擊與盾牌等沒有指定武器的近戰聲 */
-export const BOSS_SWING = swing(SWINGS.heavy, {}).layers.map((l) => ({ ...l, rise: 0.05, dur: 0.6 })); // 出手當下才播，漸強要短
+export const BOSS_SWING = swing(SWINGS.heavy, {}).layers.map((l) => ({ ...l, rise: 0.05, dur: 0.6, vol: l.metal ? l.vol * 0.4 : l.vol })); // 出手當下才播，漸強要短
 export const HEAVY_HIT = FLESH.blunt;
 export const SHIELD_BLOCK = [clang(560, 42, 0.85, TWICE, 1500), crack(1300, 0.24, 0.72), ...thump(80, 0.32, 0.5)];
 /** 刀返彈開子彈：清亮的「鏘」 */
