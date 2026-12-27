@@ -4,6 +4,8 @@ export const PLATFORMS = [
   {"id":"castle-west","rects":[[321,117,3,3]],"level":10,"thickness":0.35,"material":"timber"},
   {"id":"castle-east","rects":[[401,117,3,3]],"level":10,"thickness":0.35,"material":"timber"},
   {"id":"castle-court","rects":[[348,102,8,3]],"level":10,"thickness":0.35,"material":"timber"},
+  {"id":"dock-bridge","rects":[[459,252,18,3]],"level":4,"thickness":0.35,"material":"timber"},
+  {"id":"yard-gantry","rects":[[549,292,4,20]],"level":4,"thickness":0.35,"material":"timber"},
 ];
 
 export const FLOOR_LINKS = [
@@ -15,4 +17,8 @@ export const FLOOR_LINKS = [
   {"platform":"castle-east","edge":"south"},
   {"platform":"castle-court","edge":"west"},
   {"platform":"castle-court","edge":"east"},
+  {"platform":"dock-bridge","edge":"west"},
+  {"platform":"dock-bridge","edge":"east"},
+  {"platform":"yard-gantry","edge":"north"},
+  {"platform":"yard-gantry","edge":"south"},
 ];

@@ -34,6 +34,9 @@ export const FOOTPRINTS = {
   cloth: ['###'],
   smokerack: ['ooo'],
   crane: ['##', '##'],
+  // 海崖港城：商船的桅杆（帆收在橫桁上）與岸防大砲（砲口朝南）
+  mast: ['x'],
+  cannon: ['oo', 'oo', 'oo'],
   pew: ['oooo'],
   altar: ['oooo'],
   notice: ['###'],

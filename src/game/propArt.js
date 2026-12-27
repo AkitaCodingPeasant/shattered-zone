@@ -597,6 +597,26 @@ function craneGeometry() {
   ]);
 }
 
+/** 桅杆：桿子、兩道橫桁，帆捲起來綁在桁上，頂端有瞭望籠 */
+function mastGeometry() {
+  const pole = (r0, r1, h, y) => mapTo(new THREE.CylinderGeometry(r0, r1, h, 8).translate(0, y, 0), 'beam');
+  const yard = (w, y) => [box('beam', [w, 0.16, 0.16], [0, y, 0.22]),
+    mapTo(new THREE.CylinderGeometry(0.24, 0.24, w * 0.86, 7).rotateZ(Math.PI / 2).translate(0, y - 0.22, 0.24), 'linen'),
+    ...[-0.3, 0, 0.3].map((k) => box('beam', [0.07, 0.56, 0.56], [w * k, y - 0.2, 0.24]))];
+  return merge([pole(0.16, 0.27, 7.4, 3.7), box('iron', [0.62, 0.2, 0.62], [0, 0.1, 0]), ...yard(6.4, 4.5), ...yard(4.4, 6.3), box('planks', [1.1, 0.4, 1.1], [0, 7, 0])]);
+}
+
+/** 岸防大砲：木砲架、四個小輪與鐵砲管，砲口朝 +z */
+function cannonGeometry() {
+  const tube = (r0, r1, l, z, m = 'iron') => mapTo(new THREE.CylinderGeometry(r0, r1, l, 10).rotateX(Math.PI / 2).translate(0, 0.86, z), m);
+  return merge([
+    ...[-0.42, 0.42].flatMap((x) => [box('beam', [0.18, 0.5, 1.8], [x, 0.5, -0.35]),
+      ...[-1, 0.3].map((z) => mapTo(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 9).rotateZ(Math.PI / 2).translate(x * 1.45, 0.26, z), 'planks'))]),
+    box('planks', [0.8, 0.12, 1.5], [0, 0.38, -0.35]),
+    tube(0.22, 0.32, 2.3, 0.1), tube(0.29, 0.29, 0.18, 1.2), tube(0.36, 0.36, 0.16, -0.5, 'gold'), tube(0.14, 0.14, 0.26, -1.15),
+  ]);
+}
+
 /** 長椅：椅面、靠背（在北側）與兩端的側板 */
 function pewGeometry() {
   return merge([
@@ -677,7 +697,7 @@ const MODELS = {
   bunk: bunkGeometry, table: tableGeometry, rack: rackGeometry, shelf: shelfGeometry, barrels: barrelsGeometry, stove: stoveGeometry,
   stake: stakeGeometry, blanks: blanksGeometry, furnace: furnaceGeometry, mold: moldGeometry, engraver: engraverGeometry,
   pillar: pillarGeometry, desk: deskGeometry, throne: throneGeometry, carpet: carpetGeometry, bell: bellGeometry,
-  waterwheel: waterwheelGeometry, barge: bargeGeometry, vat: vatGeometry, cloth: clothGeometry, smokerack: smokerackGeometry, crane: craneGeometry,
+  waterwheel: waterwheelGeometry, barge: bargeGeometry, vat: vatGeometry, cloth: clothGeometry, smokerack: smokerackGeometry, crane: craneGeometry, mast: mastGeometry, cannon: cannonGeometry,
   pew: pewGeometry, altar: altarGeometry, notice: noticeGeometry, scale: scaleGeometry, cage: cageGeometry, barricade: barricadeGeometry, sentry: sentryGeometry,
 };
 
