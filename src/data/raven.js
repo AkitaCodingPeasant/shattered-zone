@@ -4,7 +4,7 @@
  * RAVEN 沿用 enemy.js 的 ENEMY_TYPES 欄位，另外：
  *  guns、blades   武器池 [[武器 id, 權重]]，每人各抽一把
  *
- * RAVEN_ARMS：每把武器的傷害倍率 dmgMul，弩另有瞄準時間 aimTime（秒）
+ * RAVEN_ARMS：每把武器的傷害倍率 dmgMul，弩另有瞄準時間 aimTime（秒）與彈藥 ammo（省略＝預設彈藥）
  *
  * RAVEN_SWAP（切換武器，距離公尺、時間秒）：
  *  draw           對手進到這個距離內就拔劍；drawEmpty 是弩沒箭時的距離
@@ -33,7 +33,8 @@
  *  distances      射擊位置離對手多遠；turns 每次繞多大角度，依序嘗試（弧度）
  *  avoid          路線離對手至少多遠
  *  replan         一條路線最多跑多久；moved 對手移動多遠就重新規劃；look 到位後看不到人多久換下一處
- *  lead           預判移動的比例；lock 開火前多久鎖定方向；turn 瞄準時的轉向速度；aimWalk 瞄準時的移動速度倍率
+ *  lead           預判移動的比例（1 = 完全跟上等速移動）；leadChance 單發的弩每一箭預判的機率，其餘射對手現在的位置（連弩固定第一箭射現在的位置、後面預判）；
+ *                 lock 預判的箭在開火前多久鎖定落點；turn 瞄準時的轉向速度；aimWalk 瞄準時的移動速度倍率
  *  gap            兩次射擊之間的間隔
  *  cover          換彈時在多遠內找掩體；coverRetry 多久重找一次
  *
@@ -43,14 +44,14 @@ import { PLAYER } from '../config.js';
 
 export const RAVEN = {
   name: '渡鴉', hp: PLAYER.hp, speed: PLAYER.speed, run: PLAYER.sprint,
-  guns: [['heavyxbow', 1], ['repeater', 1]], blades: [['longsword', 1], ['greatsword', 1]],
+  guns: [['crossbow', 1], ['repeater', 1]], blades: [['longsword', 1], ['greatsword', 1]],
   armor: ['armor_vest', 'helm_visor'], skill: 'roll', mods: null, crit: 0, ap: 0,
   view: 38, fov: Math.PI * 0.8, reaction: 0.35, perceiveInterval: 0.08, aimErr: 0.008,
   windupMul: 1.3, attackGap: [0.25, 0.6], poise: 0.7, loot: 'captain',
 };
 
 export const RAVEN_ARMS = {
-  heavyxbow: { dmgMul: 0.7, aimTime: 0.55 },
+  crossbow: { dmgMul: 1, aimTime: 0.5, ammo: 'bolt_ap' },
   repeater: { dmgMul: 0.9, aimTime: 0.4 },
   longsword: { dmgMul: 0.9 },
   greatsword: { dmgMul: 0.8 },
@@ -69,7 +70,7 @@ export const RAVEN_EVADE = {
 export const RAVEN_FLANK = {
   distances: [13, 9, 17], turns: [50, 80, 115, 25].map((deg) => deg * Math.PI / 180),
   avoid: 6, replan: 2.5, moved: 5, look: 1,
-  lead: 0.85, lock: 0.12, turn: 9, aimWalk: 0.6, gap: [0.35, 0.8],
+  lead: 1, leadChance: 0.5, lock: 0.12, turn: 9, aimWalk: 0.6, gap: [0.35, 0.8],
   cover: 10, coverRetry: 1.5,
 };
 

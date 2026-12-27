@@ -29,7 +29,7 @@ function passes(from, to, p) {
  * 記憶、選目標、搜索與傳訊沿用 Grunt，交戰與追蹤（combat、track）改用 fight()：
  *  弩  不停繞到對手側面與背後，邊走邊射；沒箭就躲到掩體後裝填
  *  劍  對手靠近、或聽到他換彈時拔劍；對手逃跑就換回弩
- * 閃箭先用跑的，來不及才翻滾；拿劍揮砍途中不能閃，是反擊的機會。數值在 data/raven.js。
+ * 閃箭先用跑的，來不及才翻滾。閃避優先於一切動作：揮砍、瞄準會被打斷，裝填則邊滾邊繼續。數值在 data/raven.js。
  */
 export class Raven extends Grunt {
   constructor(raid, pos) {
@@ -55,10 +55,13 @@ export class Raven extends Grunt {
     this.swing = null;             // 正在防備的對手揮砍 { melee, at, dodge }
     this.dodging = null;           // 正在用跑的閃 { x, z, until }
     this.side = pick([-1, 1]);
+    this.aimAt = new THREE.Vector3(); // 正在瞄準的落點
+    this.leading = false;          // 這一箭要不要預判移動
     this.flank = null;             // 包抄路線 { goal, foe, until, look }
     this.cover = null;
     this.coverFindAt = 0;
     this.useArm();
+    if (this.t.ammo) this.weapon.ammoId = this.t.ammo;
   }
 
   get mergesModel() { return false; } // 常換武器，不合併模型
@@ -170,7 +173,7 @@ export class Raven extends Grunt {
   }
 
   // ---------- 閃避 ----------
-  get canEvade() { return this.alive && !this.resting && !this.weapon.melee && this.staggerT <= 0 && !this.skill.active; }
+  get canEvade() { return this.alive && !this.resting && this.staggerT <= 0 && !this.skill.active; }
 
   /** 從 dx, dz 方向飛來的東西看不看得到 */
   facesShot(dx, dz) { return Math.abs(angleDiff(this.yaw, Math.atan2(-dx, -dz))) < RAVEN_EVADE.arc / 2; }
@@ -216,8 +219,7 @@ export class Raven extends Grunt {
     }
     if (!this.dodging) return false;
     if (now > this.dodging.until) { this.dodging = null; return false; }
-    this.aimT = null;
-    this.weapon.burstLeft = 0;
+    this.dropAction();
     if (this.target && this.sees) this.face(this.yawTo(this.target.pos), dt, 6);
     this.stride(dt, this.dodging.x, this.dodging.z, this.t.run);
     return true;
@@ -245,6 +247,13 @@ export class Raven extends Grunt {
     return this.roll('retreat');
   }
 
+  /** 為了閃避放下手上的攻擊；裝填不中斷 */
+  dropAction() {
+    this.aimT = null;
+    this.weapon.burstLeft = 0;
+    this.weapon.melee = null;
+  }
+
   /** 依目前的意圖選方向：追擊往前、撤退往後、包抄往側面。那邊有牆就換別的方向 */
   roll(intent = this.intent) {
     if (!this.skill.ready) return false;
@@ -257,8 +266,7 @@ export class Raven extends Grunt {
     if (yaw == null || !this.skill.start(Math.sin(yaw), Math.cos(yaw))) return false;
     this.rollBack = Math.abs(angleDiff(yaw, front)) > Math.PI * 0.75;
     this.yaw = front;
-    this.weapon.cancel();
-    this.aimT = null;
+    this.dropAction();
     this.dodging = null;
     this.stopMoving();
     return true;
@@ -309,6 +317,7 @@ export class Raven extends Grunt {
   }
 
   meleeAttacking(dt) {
+    if (this.evade(dt)) return;
     super.meleeAttacking(dt);
     if (!this.weapon.melee && Math.random() < RAVEN_EVADE.disengage) this.roll('retreat');
   }
@@ -325,10 +334,13 @@ export class Raven extends Grunt {
   }
 
   // ---------- 弩 ----------
-  /** 預判對手移動後要瞄準的方向 */
+  /** 這一箭要瞄準的方向：預判對手的移動（leading），或射他現在的位置 */
   leadYaw(d) {
-    const t = d / this.weapon.shot.speed * RAVEN_FLANK.lead, p = this.target.pos;
-    return Math.atan2(p.x + this.foeVel.x * t - this.pos.x, p.z + this.foeVel.z * t - this.pos.z);
+    // 離放箭還有多久也要算進去，因為放箭前就會鎖定方向
+    const wait = this.aimT != null ? this.aimDuration - this.aimT : 0;
+    const t = this.leading ? (wait + d / this.weapon.shot.speed) * RAVEN_FLANK.lead : 0, p = this.target.pos;
+    this.aimAt.set(p.x + this.foeVel.x * t, p.y, p.z + this.foeVel.z * t);
+    return this.yawTo(this.aimAt);
   }
 
   shoot(dt, at, d) {
@@ -338,15 +350,18 @@ export class Raven extends Grunt {
     this.intent = 'flank';
     if (!this.sees) { this.aimT = null; w.burstLeft = 0; }
     if (w.burstLeft > 0) {
-      this.face(this.leadYaw(d), dt, RAVEN_FLANK.turn / 2);
+      this.leading = true; // 連射的第一箭射現在的位置，後面幾箭預判
+      this.face(this.leadYaw(d), dt, RAVEN_FLANK.turn);
       this.circle(dt, this.yawTo(at), RAVEN_FLANK.aimWalk);
       if (w.cool <= 0) this.fire();
       return;
     }
     if (this.aimT != null) {
       this.aimT += dt;
-      if (this.aimDuration - this.aimT > RAVEN_FLANK.lock) this.face(this.leadYaw(d), dt, RAVEN_FLANK.turn);
       this.circle(dt, this.yawTo(at), RAVEN_FLANK.aimWalk);
+      // 預判的箭提早鎖定落點，變向就躲得掉；射現在位置的一路瞄到放箭
+      const locked = this.leading && this.aimDuration - this.aimT <= RAVEN_FLANK.lock;
+      this.face(locked ? this.yawTo(this.aimAt) : this.leadYaw(d), dt, RAVEN_FLANK.turn);
       if (this.aimT < this.aimDuration) return;
       this.aimT = null;
       this.attackGap = rand(...RAVEN_FLANK.gap);
@@ -360,6 +375,7 @@ export class Raven extends Grunt {
       if (this.attackGap <= 0 && this.swapT <= 0 && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, yaw)) < 0.5 &&
           !this.raid.world.coverBetween(this.pos.x, this.pos.z, at.x, at.z) && this.clearShot()) {
         this.aimT = 0;
+        this.leading = !w.def.burst && Math.random() < RAVEN_FLANK.leadChance;
         this.shotEvasionChecks = null;
         this.stopMoving();
         return;
