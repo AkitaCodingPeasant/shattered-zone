@@ -80,6 +80,10 @@ export class World {
         : wallBaseHeight(map, i) + wallBodyHeight(style, x, z) + WALL_CAP_OFFSET + WALL_CAP_HEIGHT / 2;
       this.opaque[i] = 0;
     }
+    // 1 = 手伸不過去（牆、窗戶、關著的門）；矮掩體、道具和箱子不算
+    this.reachBlock = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (map.wallType[i] && map.wallType[i] !== WALL_TYPE.cover) this.reachBlock[i] = 1;
+    for (const door of map.doors ?? []) for (const i of door.cells) this.reachBlock[i] = this.solid[i];
     // 尋路節點：0～N-1 是地面格，之後是橋面格（同一格可以上下各有一層，只在樓板接點相通）
     this.nav = buildDeckNav(this);
     this.navCount = N + this.nav.cells.length;
@@ -488,7 +492,7 @@ export class World {
   }
   /** 打開上鎖的門：佔的格子變回一般地面 */
   openDoor(cells) {
-    for (const i of cells) this.solid[i] = this.opaque[i] = this.sightOpaque[i] = 0;
+    for (const i of cells) this.solid[i] = this.opaque[i] = this.sightOpaque[i] = this.reachBlock[i] = 0;
     updatePassability(this.map);
     this._regions = null;
     this.pathRevision++;
@@ -581,6 +585,19 @@ export class World {
       return !this.floorBlocks({ x: ax, y: ha, z: az }, { x: bx, y: hb, z: bz });
     }
     return this.solidDist(ax, ha + 1, az, dx / d, (hb - ha) / d, dz / d, d, skipBelow, sight) >= d - 1e-3;
+  }
+
+  /** 站在 from 伸手碰得到 to 嗎：中間不能隔著牆、窗戶或關著的門。橋面底下的牆不算 */
+  canReach(from, to) {
+    const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz);
+    if (d < 1e-4) return true;
+    let clear = true;
+    this.traceTerrain(from.x, from.z, dx / d, dz / d, d, (i, cx, cz) => {
+      if (!this.reachBlock[i] || this.deckAt((cx + 0.5) * CELL, (cz + 0.5) * CELL, from.y)) return false;
+      clear = false;
+      return true;
+    });
+    return clear;
   }
 
   hasTerrainLOS(ax, az, bx, bz, ha, hb = ha) {

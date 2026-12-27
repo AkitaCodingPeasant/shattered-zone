@@ -2278,8 +2278,9 @@ export class Raid {
     if (!this.cutscenes.emit('entrance', { boss: id }, live, begin)) begin();
   }
 
+  /** 站在 pos 搜不搜得到容器 c：距離、高低差夠近，而且沒有隔著牆或關著的門（玩家與敵人共用） */
   inLootReach(pos, c, distance = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z)) {
-    return distance < (c.walkable ? 1.8 : 2.4) && Math.abs(c.pos.y - pos.y) < 1.2;
+    return distance < (c.walkable ? 1.8 : 2.4) && Math.abs(c.pos.y - pos.y) < 1.2 && this.world.canReach(pos, c.pos);
   }
 
   isLootPointerBusy(c) {
