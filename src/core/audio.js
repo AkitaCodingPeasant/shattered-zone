@@ -6,7 +6,7 @@ let gunBus = null;
 let echoBus = null;
 
 const GUN_GAIN = 2.4;  // 槍聲比其他音效大聲的倍率
-const ECHO_GAIN = 0.6; // 回音的最大送出量
+const ECHO_GAIN = 0.17; // 回音的最大送出量
 
 export function initAudio() {
   if (!ctx) {
@@ -35,17 +35,17 @@ function initGunBus() {
   gunBus.connect(limiter).connect(master);
 
   // 殘響：越來越悶、越來越小的噪音，開頭留一小段空白才像回音，而不是把槍聲拉長
-  const len = Math.floor(ctx.sampleRate * 0.9);
+  const len = Math.floor(ctx.sampleRate * 1.7);
   const ir = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = ir.getChannelData(0);
   let low = 0;
   for (let i = 0; i < len; i++) {
     const k = i / len;
-    low += (Math.random() * 2 - 1 - low) * (0.16 - 0.12 * k);
+    low += (Math.random() * 2 - 1 - low) * (0.05 - 0.035 * k);
     d[i] = low * Math.exp(-5 * k);
   }
   const delay = ctx.createDelay(0.5);
-  delay.delayTime.value = 0.11;
+  delay.delayTime.value = 0.04;
   const reverb = ctx.createConvolver();
   reverb.buffer = ir;
   echoBus = ctx.createGain();
