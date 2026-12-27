@@ -40,6 +40,7 @@ export const WEAPON_SLOTS = {
   militiagun: [], gate_musket: [], pitchfork: [], // 粗製品，不能改裝
   warhammer: ['engrave', 'pommel'], // 沒有刃
   gate_hammer: ['engrave'],
+  founder_cannon: ['lock', 'stock'],
   hunter_musket: ['barrel', 'lock', 'stock'], // 準心固定黃銅望遠，沒有瞄具槽
 };
 

@@ -7,6 +7,7 @@ import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
+import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
@@ -341,6 +342,7 @@ const BODY_LOOKS = {
   ...ARMOR_BODY_LOOKS, // 一般胸甲
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
   ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
+  ...FOUNDER_BODY_LOOKS, // 巴爾薩的圍裙
   ...GATE_BODY_LOOKS, // 城堡火槍手的半身甲
 };
 // 頭盔：座標相對頭的中心

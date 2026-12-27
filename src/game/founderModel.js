@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brass, cord, cylinder, darkSilver, fuse, material, mesh, onBody, slab, stud, tapered, wrap, y } from './bossGear.js';
+import { BOSS_WEAPON_LOOKS, brass, cord, cylinder, darkSilver, fuse, material, mesh, onBody, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 鑄砲匠巴爾薩：矮壯的光頭老砲匠，灰白大鬍子燒焦了末端，額上推著護目鏡，穿焦痕累累的皮圍裙。
@@ -41,7 +41,7 @@ const ring = (r, tube, mat, z) => mesh(new THREE.TorusGeometry(r, tube, 8, 24), 
 
 /** 青銅手砲：握把在原點，砲管在上方 AXIS 高，+z 是砲口。 */
 const AXIS = 0.17;
-function cannon() {
+function cannon(...extra) {
   const g = new THREE.Group(), tube = new THREE.Group();
   tube.position.y = AXIS;
   tube.add(lathe([[0, -0.36], [0.1, -0.35], [0.15, -0.28], [0.158, -0.1], [0.142, 0.12], [0.122, 0.36], [0.13, 0.46], [0.185, 0.6], [0.2, 0.64], [0.19, 0.67], [0.135, 0.67], [0.115, 0.55]], bronze),
@@ -55,11 +55,21 @@ function cannon() {
   g.add(tube, slab(0.05, 0.13, 0.07, 0.012, wood, 0, 0.01, 0), slab(0.06, 0.03, 0.16, 0.008, iron, 0, 0.06, 0.02),
     // 左手扶的橫把
     cylinder(0.018, 0.09, iron, 0, 0.025, 0.36), mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.16, 8).rotateZ(Math.PI / 2), wood, 0, -0.02, 0.36));
+  if (extra.length) g.add(...extra);
   return fuse(g);
 }
 /** 砲管上的裂縫，從上方看得到 */
 const crack = () => cord([[0.01, AXIS + 0.158, -0.17], [-0.02, AXIS + 0.158, -0.1], [0.022, AXIS + 0.152, -0.01], [-0.016, AXIS + 0.147, 0.07], [0.018, AXIS + 0.141, 0.15], [-0.01, AXIS + 0.134, 0.28]], 0.013, iron, 30);
 const muzzleGlow = () => { const m = lathe([[0.128, 0.6], [0.108, 0.5], [0, 0.45]], iron); m.position.y = AXIS; return m; };
+
+// 玩家撿到的手砲：同一門砲，比他手上的小一號，抬到身側免得擋住臉
+const CARRY = 0.92;
+BOSS_WEAPON_LOOKS.founder_cannon = {
+  base: 'musket',
+  // 裂縫先合進砲身，兩邊的網格格式才一致
+  build: () => { const g = new THREE.Group().add(cannon(crack())); g.scale.setScalar(CARRY); return g; },
+  hold: { ready: [0.3, y(0.68), 0.14, 0], aim: [0.32, y(0.78), 0.1, 0], grip: { r: [0, 0, 0], l: [0, -0.02 * CARRY, 0.36 * CARRY] }, muzzle: [0, AXIS * CARRY, 0.68 * CARRY] },
+};
 
 /** 炸彈：殼要變色，和鐵箍、引信分開。 */
 const bombShell = () => mesh(new THREE.SphereGeometry(BOMB_R, 26, 18), shell, 0, 0, 0);
@@ -85,10 +95,10 @@ function spark() {
   return g;
 }
 
-function outfit() {
+/** 襯衫、皮圍裙、背帶與右肩的砲墊：巴爾薩和穿上遺物的玩家共用 */
+function apronParts() {
   const g = new THREE.Group();
-  // 酒桶身材：灰綠襯衫、深色寬褲
-  g.add(wrap([[0.29, 0.2], [0.325, 0.32], [0.335, 0.44]], 0, TAU, trousers, 24), wrap([[0.33, 0.42], [0.35, 0.54], [0.345, 0.68], [0.3, 0.82], [0.2, 0.93]], 0, TAU, shirt, 26),
+  g.add(wrap([[0.33, 0.42], [0.35, 0.54], [0.345, 0.68], [0.3, 0.82], [0.2, 0.93]], 0, TAU, shirt, 26),
     // 皮圍裙：前面一大片，下襬到膝蓋
     wrap([[0.395, 0.13], [0.372, 0.3], [0.356, 0.44], [0.368, 0.56], [0.36, 0.68], [0.318, 0.82]], 0, 2.35, apron, 18),
     wrap([[0.402, 0.12], [0.4, 0.155]], 0, 2.4, apronEdge, 18), wrap([[0.324, 0.8], [0.312, 0.838]], 0, 2.4, apronEdge, 18),
@@ -111,6 +121,13 @@ function outfit() {
   pad.add(slab(0.23, 0.045, 0.28, 0.025, apronEdge, 0, 0, 0), mesh(new THREE.SphereGeometry(0.13, 16, 8, 0, TAU, 0, Math.PI / 2).scale(0.92, 0.5, 1.12), bronzeDark, 0, 0.03, 0),
     mesh(new THREE.TorusGeometry(0.13, 0.014, 6, 22).rotateX(Math.PI / 2).scale(0.92, 1, 1.12), bronze, 0, 0.035, 0));
   g.add(pad);
+  return g;
+}
+
+function outfit() {
+  // 酒桶身材：深色寬褲，上身是襯衫與皮圍裙
+  const g = apronParts();
+  g.add(wrap([[0.29, 0.2], [0.325, 0.32], [0.335, 0.44]], 0, TAU, trousers, 24));
   // 腰間：左邊鐵鎚，右邊火鉗與小砲彈
   const hammer = new THREE.Group();
   hammer.position.set(-0.4, y(0.36), 0.1);
@@ -124,6 +141,12 @@ function outfit() {
   g.add(slab(0.42, 0.045, 0.04, 0.01, iron, 0, y(0.44), -0.345), mesh(new THREE.TorusGeometry(0.17, 0.02, 6, 22).rotateX(Math.PI / 2), iron, 0, by - 0.25, bz));
   return fuse(g);
 }
+
+/** 遺物「巴爾薩的圍裙」（格式同 chibi.js 的 BODY_LOOKS） */
+let apronWear;
+export const FOUNDER_BODY_LOOKS = {
+  founderApron: { glove: 'leather', waist: null, build: () => [(apronWear ??= fuse(apronParts())).clone()] },
+};
 
 /** 頭部零件：耳朵、大鼻子、護目鏡、鬍子。座標以頭的中心為原點。 */
 function headgear() {
@@ -224,6 +247,7 @@ export function outfitFounder(char) {
   u.bomb.add(u.spark);
   u.inner.add(u.bomb);
   u.gunHeat = heatMats;
+  u.bossArmorParts = [u.cannon, u.slung]; // 倒下後換成實際掉落的武器
 
   for (const hand of Object.values(u.hands)) add(hand, parts.glove);
   for (const boot of u.boots) add(boot, parts.boot);

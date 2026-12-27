@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise, armorReload } from '../data/armor.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playTone, playWhoosh } from '../core/audio.js';
@@ -104,6 +104,8 @@ export class Player {
   get armorMove() { return armorMove(this.armor); }
   /** 被擊退、踉蹌的倍率（克西桑特的板甲） */
   get poise() { return armorPoise(this.armor); }
+  /** 受到攻擊時的傷害倍率：裝填中有減傷（巴爾薩的圍裙） */
+  get damageTaken() { return this.weapon?.reloading ? armorReloadGuard(this.armor) : 1; }
 
   /** 穿上／脫下盔甲（slot 0 胸甲、1 頭盔） */
   setArmor(slot, item) {

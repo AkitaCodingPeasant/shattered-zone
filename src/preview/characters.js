@@ -66,6 +66,7 @@ const BOSS_GEAR_SETS = [
   { name: '焚風的披風＋焚風的面具＋焚風的弩', ids: ['leon_cloak', 'leon_mask'], weaponId: 'leon_crossbow' },
   { name: '鉚釘皮甲＋焚風小隊面具', ids: ['armor_studded', 'flame_mask'] },
   { name: '杭特的大衣＋杭特的獵槍', ids: ['hunter_coat', null], weaponId: 'hunter_musket' },
+  { name: '巴爾薩的圍裙＋巴爾薩的手砲', ids: ['founder_apron', null], weaponId: 'founder_cannon' },
   { name: '破門戰鎚', ids: ['armor_plate', null], weaponId: 'gate_hammer' },
   { name: '守軍半身甲＋守軍寬簷盔＋守軍火槍', ids: ['gate_coat', 'gate_helm'], weaponId: 'gate_musket' },
 ];

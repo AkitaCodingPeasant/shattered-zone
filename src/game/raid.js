@@ -1187,14 +1187,14 @@ export class Raid {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       this.traceBullet({ shooter, origin, from: shooter.pos, isPlayer,
         dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
-        damage: def.damage * dmgMul, pen: def.pen ?? 0, critTarget, checked, targets, parried: false, scatter: def.pellets > 1 }, hitInfo);
+        damage: def.damage * dmgMul, pen: def.pen ?? 0, knock: def.knock, stagger: def.stagger, smash: def.smash, critTarget, checked, targets, parried: false, scatter: def.pellets > 1 }, hitInfo);
     }
     if (hitInfo.crit) this.onCrit();
     else if (hitInfo.hit) this.hitSound(hitInfo.armor);
     else if (hitInfo.cover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw);
-    const tone = def.pellets > 1 ? 0.65 : 0.8;
+    const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
     if (isPlayer) {
       playShot(0.75, tone);
       this.shake = Math.min(this.shake + 0.55, 1);
@@ -1213,7 +1213,7 @@ export class Raid {
     const { shooter, origin, from, isPlayer, dx, dz, slope, range, damage, pen, critTarget, checked, parried } = shot;
     const pierceT = isPlayer ? critTarget : null;
     let best = this.world.shotDist(origin.x, origin.y, origin.z, dx, slope, dz, range);
-    const coverD = this.world.coverDist(origin.x, origin.z, dx, dz, best, from.x, from.z);
+    const coverD = shot.smash ? best : this.world.coverDist(origin.x, origin.z, dx, dz, best, from.x, from.z);
     if (this.mercenaries.length) {
       this.checkMercenaryEvasion({ shooter, origin, from, dx, dz, slope, isPlayer, crit: critTarget }, best, coverD, checked, 0);
     }
@@ -1269,6 +1269,7 @@ export class Raid {
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
       this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from, weaponId: shot.weaponId });
+      if (shot.knock) this.cannonKnock(hit, dx, dz, shot.knock, shot.stagger);
       this.effects.impact(end, this.hitColor(crit));
       info.hit ||= isPlayer;
       info.crit ||= crit && isPlayer;
@@ -1276,6 +1277,15 @@ export class Raid {
     } else if (best < range) this.effects.impact(end, 0xc8b89a);
     this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
     if (!hit && behind) behind.onAttacked?.(shooter, true);
+  }
+
+  /** 巴爾薩的手砲打中人：擊退並硬直，強韌的敵人較輕，Boss 不受影響 */
+  cannonKnock(t, dx, dz, knock, stagger) {
+    if (t === this.player) this.knockPlayer(dx, dz, knock, stagger);
+    else if (!t.dead && !t.isBoss) {
+      addKnock(t, dx, dz, knock * (t.t.poise ?? 1));
+      t.stagger(stagger);
+    }
   }
 
   /**
@@ -1898,6 +1908,7 @@ export class Raid {
     const r = o.ignoreArmor ? { dmg, pen: true, piece: null, broke: false }
       : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
         : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
+    if (t === this.player) r.dmg *= t.damageTaken;
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);

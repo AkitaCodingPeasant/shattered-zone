@@ -107,6 +107,12 @@ export const ITEMS = {
     name: '焚風的弩', base: 'crossbow', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'leon', fixedEngrave: 'scout',
     weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 105, speed: 110, spread: 0.005, range: 55, mag: 4, rpm: 100, cycle: 1.2, reload: 3.4, bloom: 0.004, recoilV: 0.7, noise: 9, aimView: 44, aimPush: 10, aimMove: 0.5, move: 0.9, aimTime: 0.5, hipSpread: 5 },
   },
+  // Boss 遺物：巴爾薩的手砲。knock、stagger 命中時的擊退（公尺）與硬直（秒），Boss 不受影響；smash 轟穿矮掩體與窗戶
+  founder_cannon: {
+    name: '巴爾薩的手砲', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'founder',
+    desc: '砲彈打中敵人會擊退約 1.5 公尺並短暫硬直，還能轟穿矮掩體與窗戶。Boss 不會被擊退或硬直。',
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 80, pellets: 1, spread: 0.014, range: 40, mag: 3, rpm: 86, reload: 4.0, bloom: 0.02, recoilV: 2, noise: 44, aimView: 40, aimPush: 8, aimMove: 0.45, move: 0.92, knock: 1.5, stagger: 0.35, smash: true },
+  },
   // Boss 遺物：歐德的弩。放短武器欄的三發弩，短武器裡最強的一級，持續火力仍比不上主武器的弩
   collector_xbow: {
     name: '歐德的弩', base: 'handxbow', cat: 'weapon', value: 12000, stack: 1, rarity: 6, boss: 'collector',
@@ -227,7 +233,7 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  hunter_musket: [4, 1], gate_hammer: [3, 1],
+  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
@@ -413,6 +419,7 @@ export const BOSS_DROPS = {
   hunter: ['hunter_musket', 'hunter_coat'],
   leon: ['leon_crossbow', 'leon_cloak', 'leon_mask'],
   gatekeeper: ['gate_hammer', 'rune_volley'],
+  founder: ['founder_cannon', 'founder_apron'],
   collector: ['collector_xbow'], // 只有一件，必掉
 };
 export const BOSS_DROP_COUNTS = {

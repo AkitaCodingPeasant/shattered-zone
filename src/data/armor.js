@@ -18,6 +18,7 @@
  *  skillCd：位移技能冷卻倍率
  *  poise：被擊退距離與踉蹌時間的倍率
  *  reload：換彈時間倍率（杭特的大衣）
+ *  reloadGuard：裝填時受到的傷害倍率，盔甲計算之後再乘，流血不算（巴爾薩的圍裙）
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
  *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
  */
@@ -47,6 +48,7 @@ export const ARMOR = {
   ironfist_plate: { name: '克西桑特的板甲', slot: 'body', ranged: 4, melee: 5, magic: 0.10, dur: 120, move: 0.84, poise: 0.5,    value: 8000, rarity: 6, look: 'ironPlate', boss: 'ironFist' },
   leon_cloak:     { name: '焚風的披風',     slot: 'body', ranged: 2, melee: 2, magic: 0.20, dur: 50,  move: 1.03, afterimage: 0.5, value: 6500, rarity: 6, look: 'leonCloak', boss: 'leon' },
   hunter_coat:    { name: '杭特的大衣',     slot: 'body', ranged: 3, melee: 1, magic: 0.10, dur: 60,  move: 0.97, reload: 0.75,    value: 6500, rarity: 6, look: 'hunterCoat', boss: 'hunter' },
+  founder_apron:  { name: '巴爾薩的圍裙',   slot: 'body', ranged: 3, melee: 2, magic: 0.20, dur: 65,  move: 0.96, reloadGuard: 0.7, value: 6500, rarity: 6, look: 'founderApron', boss: 'founder' },
   // ---------- 頭盔 ----------
   helm_leather:  { name: '皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0,  value: 300, rarity: 1,  look: 'cap' },
   helm_iron:     { name: '鐵盔',     slot: 'head', ranged: 3, melee: 0, magic: 0,    dur: 50, move: 0.98, value: 1300, rarity: 2, look: 'iron' },
@@ -127,6 +129,8 @@ export const armorView = (armor) => (armor || []).reduce((v, it) => v + (armorDe
 export const armorSkillCd = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.skillCd ?? 1), 1);
 /** 被擊退、踉蹌的倍率（克西桑特的板甲） */
 export const armorPoise = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.poise ?? 1), 1);
+/** 裝填時受到的傷害倍率（巴爾薩的圍裙） */
+export const armorReloadGuard = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reloadGuard ?? 1), 1);
 /** 換彈時間倍率（杭特的大衣） */
 export const armorReload = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reload ?? 1), 1);
 /** 殘影秒數（焚風的披風＋面具可疊加） */
