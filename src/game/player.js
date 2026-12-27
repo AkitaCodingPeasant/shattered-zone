@@ -638,7 +638,7 @@ export class Player {
     this.raid.fireProjectile(this, true, muzzle, this.aimYaw(muzzle), spread, {
       damage: d.dmgMin + (d.dmgMax - d.dmgMin) * k,
       speed: d.speedMin + (d.speedMax - d.speedMin) * k,
-      range: d.range, type: 'arrow', noise: d.noise, crit: this.raid.aimTarget, pen: d.pen,
+      range: d.range, type: 'arrow', power: 0.5 + 0.5 * k, noise: d.noise, crit: this.raid.aimTarget, pen: d.pen,
     });
     this.raid.kickAim(d);
     this.recoilAnim = 0.5;
@@ -756,7 +756,7 @@ export class Player {
         : { phase: 'recover', k: Math.min(1, (sp.t - sp.s.windup) / sp.s.recover), step: 2, s: sp.s })
       : w?.meleePose();
     const attackMotion = meleeMotion(melee);
-    this.handling.update(w, this.mesh.userData.hold, (layers) => playLayers(layers, PLAYER_HANDLING_VOLUME));
+    this.handling.update(w, this.mesh.userData.hold, (layers) => playLayers(layers, PLAYER_HANDLING_VOLUME), w?.kind === 'bow' ? w.drawK : 0);
     const parry = this.parry;
     this.recoilAnim *= Math.exp(-14 * dt);
     if (this.castT != null) { this.castT += dt / CAST_ANIM; if (this.castT >= 1) this.castT = null; }

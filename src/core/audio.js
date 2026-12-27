@@ -110,7 +110,7 @@ export function playShot(vol = 1, tone = 1, echo = 0.35, pan = 0) {
   o.stop(t + 0.28);
 }
 
-/** 濾波噪音短音：揮砍的「咻」、弓弦的「嘣」、腳步揚塵等 */
+/** 濾波噪音短音：揮砍的「咻」、腳步揚塵等 */
 export function playNoise({ vol = 0.3, from = 2000, to = 400, dur = 0.12, type = 'bandpass', q = 1 } = {}) {
   if (!ctx || vol < 0.02) return;
   const t = ctx.currentTime;
@@ -130,10 +130,6 @@ export function playNoise({ vol = 0.3, from = 2000, to = 400, dur = 0.12, type =
 }
 
 export const playSwing = (vol = 0.35) => playNoise({ vol, from: 900, to: 3500, dur: 0.12, q: 2 });
-export function playTwang(vol = 0.4) {
-  playTone(170, 0.12, vol * 0.4, 'triangle');
-  playNoise({ vol: vol * 0.6, from: 1800, to: 500, dur: 0.08, q: 3 });
-}
 export const playWhoosh = (vol = 0.25) => playNoise({ vol, from: 400, to: 1400, dur: 0.2, type: 'lowpass' });
 
 export function playTone(freq, dur = 0.08, vol = 0.15, type = 'square') {
@@ -205,9 +201,42 @@ function metalBuffer({ metal: low, hits, decay, ring = 0 }) {
   return buffer;
 }
 
-/** 疊好幾層的短音（換彈、拉栓），內容見 data/weaponSounds.js。每次音高略有不同，pan 是 -1 左～1 右 */
+/**
+ * 弓臂受力的嘎吱聲：木頭一點一點滑動，每滑一下就是一個小爆點，間隔與大小都不規則，音色固定。
+ * creak 是音色下緣（Hz），越低弓越大；dur 是整段長度。
+ */
+const creakCache = new Map();
+function creakBuffer({ creak: low, dur }) {
+  const key = `${low}|${dur.toFixed(2)}`;
+  let buffer = creakCache.get(key);
+  if (buffer) return buffer;
+  const rate = ctx.sampleRate, len = Math.ceil(rate * (dur + 0.05));
+  buffer = ctx.createBuffer(1, len, rate);
+  const d = buffer.getChannelData(0), input = new Float32Array(len);
+  for (let t = 0.004; t < dur; t += 0.009 + Math.random() ** 2 * 0.034) {
+    const k = t / dur, swell = Math.min(1, 0.25 + k * 1.6) * Math.min(1, (1 - k) * 6);
+    input[Math.floor(t * rate)] = (Math.random() < 0.5 ? -1 : 1) * swell * (0.12 + 0.88 * Math.random() ** 2.5);
+  }
+  for (const [mul, ms, gain] of [[1, 9, 0.6], [1.62, 7, 1], [2.35, 6, 0.6], [3.3, 5, 0.9], [3.9, 5, 0.8], [5.9, 4, 0.7], [8.1, 3, 0.55], [11.3, 2.5, 0.35]]) {
+    const r = 10 ** (-1000 / (ms * rate)), w = 2 * Math.PI * low * mul / rate, c1 = 2 * r * Math.cos(w), c2 = r * r;
+    let y1 = 0, y2 = 0;
+    for (let n = 0; n < len; n++) {
+      const y = (input[n] - (input[n - 2] ?? 0)) * gain + c1 * y1 - c2 * y2;
+      y2 = y1;
+      y1 = y;
+      d[n] += y * Math.sin(w);
+    }
+  }
+  let peak = 0;
+  for (let n = 0; n < len; n++) peak = Math.max(peak, Math.abs(d[n]));
+  for (let n = 0; n < len; n++) d[n] /= peak;
+  creakCache.set(key, buffer);
+  return buffer;
+}
+
+/** 疊好幾層的短音（換彈、拉栓），內容見 data/weaponSounds.js。每次音高略有不同，pan 是 -1 左～1 右。回傳提早停止的函式 */
 export function playLayers(layers, vol = 0.3, pan = 0) {
-  if (!ctx || vol < 0.02) return;
+  if (!ctx || vol < 0.02) return null;
   const now = ctx.currentTime, pitch = 0.95 + Math.random() * 0.1;
   const out = ctx.createGain();
   out.gain.value = vol * (pan ? Math.SQRT2 : 1);
@@ -218,9 +247,9 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
   } else out.connect(master);
   for (const l of layers) {
     const t = now + l.at, end = t + (l.dur ?? 0), g = ctx.createGain();
-    if (l.metal) {
+    if (l.metal || l.creak) {
       const hit = ctx.createBufferSource();
-      hit.buffer = metalBuffer(l);
+      hit.buffer = l.metal ? metalBuffer(l) : creakBuffer(l);
       hit.playbackRate.value = pitch;
       g.gain.value = l.vol;
       hit.connect(g).connect(out);
@@ -249,4 +278,5 @@ export function playLayers(layers, vol = 0.3, pan = 0) {
     src.start(t, Math.random() * 0.15);
     src.stop(end + 0.01);
   }
+  return () => out.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
 }

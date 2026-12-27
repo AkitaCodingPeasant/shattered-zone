@@ -1,12 +1,17 @@
-import { CYCLE_CUES, RELOAD_CUES, SOUNDS } from '../data/weaponSounds.js';
+import { CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
 import { reloadStyle } from './reloadMotion.js';
 
-/** 換彈與拉栓的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
+/** 換彈、拉栓與拉弓的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
 export class HandlingSounds {
-  constructor() { this.cues = null; this.k = 0; }
+  constructor() { this.cues = null; this.k = 0; this.drawing = false; this.stopDraw = null; }
 
-  /** 每幀呼叫。hold 是角色模型的握法，play 收到要播的 SOUNDS 內容 */
-  update(weapon, hold = {}, play) {
+  /** 每幀呼叫。hold 是角色模型的握法，play 收到要播的聲音內容並回傳停止用的函式，draw 是拉弓進度 0～1 */
+  update(weapon, hold = {}, play, draw = 0) {
+    if (draw > 0 !== this.drawing) {
+      this.stop();
+      this.drawing = draw > 0;
+      if (this.drawing) this.stopDraw = play(drawSound(weapon.def.draw));
+    }
     const cues = weapon?.reloading ? RELOAD_CUES[reloadStyle(hold)] ?? RELOAD_CUES.default
       : weapon?.cycling ? CYCLE_CUES[hold.cycle] ?? CYCLE_CUES.default : null;
     if (!cues) { this.cues = null; return; }
@@ -16,5 +21,12 @@ export class HandlingSounds {
     this.cues = cues;
     this.k = k;
     for (const [at, name] of cues) if (at > from && at <= k) play(SOUNDS[name]);
+  }
+
+  /** 放箭、放棄拉弓或倒下時停掉嘎吱聲 */
+  stop() {
+    this.stopDraw?.();
+    this.stopDraw = null;
+    this.drawing = false;
   }
 }

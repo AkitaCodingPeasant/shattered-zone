@@ -292,6 +292,8 @@ export class Enemy {
 
   get invuln() { return !!(this.skill && this.skill.invuln); }
   get alive() { return !this.dead; }
+  /** 拉弓進度 0～1（不是弓就是 0） */
+  get drawK() { return this.weapon?.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0; }
   get aimDuration() { return this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime; }
 
   /** 會不會攻擊 o：記仇的對象，或陣營表（加上兵種的 attacks）上會主動攻擊的對象 */
@@ -915,7 +917,7 @@ export class Enemy {
 
   syncMesh(dt, stepX, stepZ) {
     // 刀返可能在敵人開火的同一幀擊殺射手，保留 raid.falls 擺好的姿勢。
-    if (this.dead) return;
+    if (this.dead) { this.handling.stop(); return; }
     const u = this.mesh.userData;
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
@@ -925,7 +927,11 @@ export class Enemy {
     const roll = rolling ? sk.progress * Math.PI * 2 : 0;
     if (sk?.active && !this.soundedSkill) this.raid.enemySound(this, 'rush');
     this.soundedSkill = !!sk?.active;
-    this.handling.update(this.weapon, u.hold, (layers) => this.raid.enemySound(this, 'handling', this.pos, (vol, pan) => playLayers(layers, vol, pan)));
+    this.handling.update(this.weapon, u.hold, (layers) => {
+      let stop = null;
+      this.raid.enemySound(this, 'handling', this.pos, (vol, pan) => { stop = playLayers(layers, vol, pan); });
+      return stop;
+    }, this.drawK);
     this.stepDistance = (this.stepDistance ?? 0) + Math.hypot(stepX ?? 0, stepZ ?? 0);
     if (this.stepDistance >= 0.8) {
       this.stepDistance %= 0.8;
@@ -973,7 +979,7 @@ export class Enemy {
       reload: w.reloading ? w.reloadProgress : null,
       feed: w.feed,
       cycle: w.cycling ? w.cycleProgress : null,
-      draw: w.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0,
+      draw: this.drawK,
       heal: this.field?.healProgress,
       search: this.field?.searching,
       melee: pose,

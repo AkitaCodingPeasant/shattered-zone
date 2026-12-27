@@ -15,9 +15,10 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList } from '../core/slots.js';
 import { Carry, Grid, packGrid, boxGrid, packItems } from '../core/grid.js';
-import { setListenerIndoor, playShot, playTone, playTwang, playSwing, playNoise, playWhoosh } from '../core/audio.js';
+import { setListenerIndoor, playShot, playLayers, playTone, playSwing, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { World } from './world.js';
+import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
 import { PathQueue } from './pathQueue.js';
@@ -1308,11 +1309,12 @@ export class Raid {
       from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
       evasionChecks: new Set(),
     });
+    const launch = SOUNDS[launchSound(opt.type, shooter.weapon?.def)];
     if (isPlayer) {
-      playTwang(0.5);
+      playLayers(launch, PLAYER_LAUNCH_VOLUME * (opt.power ?? 1));
       this.makeNoise(origin, opt.noise);
     } else {
-      const [sound, play] = opt.sound ?? ['projectile', playTwang];
+      const [sound, play] = opt.sound ?? ['projectile', (vol, pan) => playLayers(launch, vol, pan)];
       this.enemySound(shooter, sound, origin, play);
     }
   }

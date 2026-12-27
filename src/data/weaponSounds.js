@@ -6,12 +6,15 @@
  *   噪音層：from → to 濾波頻率（Hz）、q 越大越像單一音高、type 濾波種類（預設 bandpass）
  *   音調層：tone 頻率（Hz）、wave 波形（預設 sine）
  *   金屬層：metal 音色下緣（Hz）、hits 每下碰撞、decay 每下幾毫秒衰減 20dB、ring 鈴聲頻率，由 core/audio.js 的 metalBuffer() 合成
+ *   嘎吱層：creak 音色下緣（Hz），由 creakBuffer() 合成
  * RELOAD_CUES、CYCLE_CUES：[動作進度 0～1, 聲音]，依進度由小到大排。時間點對著 game/reloadMotion.js 的動作，改動作時要一起改。
  *   鍵是握法的 reload／cycle 名稱；default 給沒有專屬動作的武器。
  */
 export const PLAYER_HANDLING_VOLUME = 0.55;
 
 const noise = (from, to, dur, vol, at = 0, q = 1.5, type = 'bandpass') => ({ from, to, dur, vol, at, q, type });
+/** 單一音高：只用在低沉的弦振，中高頻用它會像水滴 */
+const tone = (hz, dur, vol, at = 0, wave = 'sine') => ({ tone: hz, dur, vol, at, wave });
 const ticks = (n, gap, make) => Array.from({ length: n }, (_, i) => make(i * gap, i)).flat();
 // 一聲「鏗」由哪幾下碰撞組成：[第幾毫秒, 力道 dB]
 const ONE = [[0, 0]];
@@ -23,6 +26,7 @@ const clang = (low, vol, at = 0, hits = DOUBLE, decay = 20) => [{ metal: low, hi
 /** 小零件的「喀」 */
 const click = (low, vol, at = 0) => clang(low, vol, at, ONE, 9);
 /** 彈殼落地：[第幾秒, 音量, 音高倍率]，間隔要不規則，等距會像機器在敲 */
+const creak = (low, dur, vol, at = 0) => [{ creak: low, dur, vol, at }];
 const drop = (list, make) => list.flatMap(([at, vol, pitch]) => make(at, vol, pitch));
 /** 金屬滑動的短促「唰」 */
 const slide = (from, to, dur, vol, at = 0) => noise(from, to, dur, vol, at, 1.2);
@@ -52,9 +56,14 @@ export const SOUNDS = {
   drumSpin: ticks(9, 0.028, (at, i) => click(1700, 0.42 - i * 0.03, at)),
   drumShut: clang(950, 0.95, 0, DOUBLE, 16),
   // 弓弩的棘輪、扣弦與弩匣
-  ratchet: ticks(6, 0.042, (at, i) => click(1300 + i * 40, 0.4, at)),
-  stringLock: clang(950, 0.85, 0, DOUBLE, 16),
-  quarrel: click(1100, 0.55),
+  ratchet: [...creak(300, 0.26, 0.55), ...ticks(6, 0.042, (at, i) => click(1300 + i * 40, 0.4, at))],
+  stringLock: [...clang(800, 0.95, 0, DOUBLE, 15), noise(420, 130, 0.07, 0.9, 0.012, 0.8, 'lowpass')],
+  quarrel: [slide(1500, 2600, 0.07, 0.35), ...click(900, 0.6, 0.06)],
+  // 射擊：弦打到底的爆響＋弓臂的悶震＋箭矢破空，弦振拖一小段低音
+  bowShot: [...clang(620, 0.8, 0, [[0, -4], [7, 0]], 7), noise(380, 90, 0.11, 1.5, 0, 0.8, 'lowpass'), noise(6200, 2200, 0.2, 0.75, 0.006, 0.7), tone(112, 0.26, 0.42), tone(167, 0.17, 0.2)],
+  xbowShot: [...click(1500, 0.5), ...clang(700, 1, 0.004, [[0, -3], [6, 0], [19, -12]], 9), noise(460, 110, 0.1, 1.7, 0.004, 0.8, 'lowpass'), noise(5600, 2000, 0.14, 0.65, 0.01, 0.7), tone(96, 0.14, 0.4, 0.004)],
+  xbowLight: [...click(1700, 0.45), ...clang(950, 0.8, 0.003, [[0, -3], [5, 0]], 7), noise(620, 160, 0.07, 1.1, 0.003, 0.8, 'lowpass'), noise(6400, 2600, 0.11, 0.5, 0.008, 0.7), tone(138, 0.09, 0.25, 0.003)],
+  xbowHeavy: [...click(1300, 0.55), ...clang(560, 1.15, 0.005, [[0, -4], [8, 0], [24, -10]], 12), noise(360, 75, 0.15, 2.2, 0.005, 0.8, 'lowpass'), noise(5200, 1500, 0.18, 0.8, 0.012, 0.7), tone(74, 0.2, 0.55, 0.005)],
   magOut: [...click(1300, 0.55), slide(2400, 4200, 0.07, 0.5, 0.02)],
   magIn: clang(850, 0.95, 0, [[0, -8], [10, 0], [21, -14]], 18),
   leverPush: clang(1200, 0.6, 0, ONE, 14),
@@ -82,3 +91,13 @@ export const CYCLE_CUES = {
   string: [[0.22, 'ratchet'], [0.62, 'stringLock'], [0.72, 'quarrel']],
   default: [[0.4, 'boltBack'], [0.64, 'boltForward']],
 };
+
+/** 拉弓的嘎吱聲：seconds 是拉滿要幾秒，拉得越久的弓越大把，聲音越低 */
+export const drawSound = (seconds) => creak(Math.round(330 - 110 * Math.min(1.3, seconds)) * 2, seconds, 0.6);
+
+/** 弓弩射擊聲的名稱：弓一種，弩分手弩、一般、重弩 */
+export function launchSound(type, weapon) {
+  if (type === 'arrow') return 'bowShot';
+  return weapon?.slot === 'side' ? 'xbowLight' : weapon?.damage >= 90 ? 'xbowHeavy' : 'xbowShot';
+}
+export const PLAYER_LAUNCH_VOLUME = 0.6;
