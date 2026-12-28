@@ -12,6 +12,7 @@ import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, foo
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { playLayers } from '../core/audio.js';
+import { stepSound } from '../data/bodySounds.js';
 import { Weapon } from './weapon.js';
 import { HandlingSounds } from './weaponSounds.js';
 import { Skill } from './skills.js';
@@ -974,7 +975,10 @@ export class Enemy {
     const attackMotion = this.attackMotion(pose);
     if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
-    if (footfall(this.mesh)) this.raid.enemySound(this, this.running ? 'run' : 'walk');
+    if (footfall(this.mesh)) {
+      this.raid.enemySound(this, this.running ? 'run' : 'walk', this.pos,
+        (vol, pan) => playLayers(stepSound(this.running, this.raid.world.softGround(this.pos)), vol, pan));
+    }
     // 受傷閃紅優先；否則出手前閃白光（一亮起就該閃避，之後淡出到出手瞬間）
     if (this.flashT > 0) tintChibiHex(this.mesh, 0xaa1c1c);
     else {

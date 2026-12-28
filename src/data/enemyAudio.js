@@ -1,4 +1,3 @@
-import { RUN_STEP, WALK_STEP } from './bodySounds.js';
 import { BOSS_SWING, GROUND, HEAVY_HIT, SHIELD_BLOCK } from './meleeSounds.js';
 
 /** 聲音的衰減半徑（公尺）、近距離音量及選用的合成音色。方位提示用同一組音量。centered 表示不分左右。 */
@@ -18,8 +17,8 @@ export const ENEMY_AUDIO = {
   bladeStuck: { range: 44, volume: 0.6, layers: GROUND.blade }, // 刺空插進地面
   impact: { range: 48, volume: 0.42, layers: HEAVY_HIT },
   rush: { range: 48, volume: 0.28, noise: { from: 400, to: 1400, dur: 0.2, type: 'lowpass' } },
-  walk: { range: 16, volume: 0.11, layers: WALK_STEP },
-  run: { range: 26, volume: 0.18, layers: RUN_STEP },
+  walk: { range: 16, volume: 0.11 }, // 走路與奔跑依地面不同，聲音在 bodySounds.js
+  run: { range: 26, volume: 0.18 },
   reload: { range: 24, volume: 0.17, noise: { from: 1700, to: 650, dur: 0.07, q: 2 } },
   handling: { range: 24, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
   search: { range: 16, volume: 0.22 }, // 依容器材質不同，聲音在 bodySounds.js

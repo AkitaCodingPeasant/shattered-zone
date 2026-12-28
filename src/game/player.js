@@ -5,7 +5,7 @@ import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloa
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
-import { PLAYER_HEAL_VOLUME, PLAYER_STEP_VOLUME, RUN_STEP, WALK_STEP } from '../data/bodySounds.js';
+import { PLAYER_HEAL_VOLUME, PLAYER_STEP_VOLUME, stepSound } from '../data/bodySounds.js';
 import { PLAYER_HANDLING_VOLUME } from '../data/weaponSounds.js';
 import { HandlingSounds } from './weaponSounds.js';
 import { muzzleOf } from './models.js';
@@ -841,7 +841,7 @@ export class Player {
     u.feet.rotation.set(0, 0, 0);
     if (this.skill.moving) poseChibiFeet(this.mesh);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
-    if (footfall(this.mesh)) playLayers(this.sprinting ? RUN_STEP : WALK_STEP, PLAYER_STEP_VOLUME);
+    if (footfall(this.mesh)) playLayers(stepSound(this.sprinting, this.raid.world.softGround(this.pos)), PLAYER_STEP_VOLUME);
     this.handling.heal(this.heal?.id, st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);

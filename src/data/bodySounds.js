@@ -1,7 +1,8 @@
 /**
  * 腳步、治療與搜索的聲音，層的格式見 weaponSounds.js，由 core/audio.js 的 playLayers() 合成。長度與音色參考真實錄音。
  *
- * RUN_STEP、WALK_STEP：每一步一段柔和的摩擦聲（前後步重疊成連續的），加上一下輕輕的踏步聲。只有踏步聲太吵，只有摩擦聲太沙。
+ * stepSound(奔跑, 踩在草地或泥土)：走路或奔跑的一步。奔跑的摩擦聲在草地與泥土上較大（RUN_STEP_SOFT），其他地面較小（RUN_STEP_HARD），踏步聲一樣。
+ *   每一步一段柔和的摩擦聲（前後步重疊成連續的），加上一下輕輕的踏步聲。只有踏步聲太吵，只有摩擦聲太沙。
  * HEAL_CUES：治療物品 id → [使用進度 0～1, 聲音]，依進度由小到大排；沒列到的用 bandage。
  *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
  * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
@@ -20,8 +21,10 @@ const tone = (from, to, dur, vol, at = 0, wave = 'sine') => ({ tone: from, to, d
 const rustle = (rise, dur, bands) => bands.map(([hz, vol]) => ({ from: hz * 0.85, to: hz * 1.1, rise, dur, vol, at: 0, q: 0.5, type: 'lowpass' }));
 /** 輕輕的踏步聲，疊在摩擦聲上。只留低頻，音量要小，太大聲就會吵 */
 const thud = (hz, vol) => [noise(hz, hz * 0.55, 0.11, vol), tone(70, 42, 0.1, vol * 0.2, 0, 'triangle')];
-export const RUN_STEP = [...rustle(0.16, 0.7, [[420, 0.4], [1300, 0.24]]), ...thud(320, 0.75)];
-export const WALK_STEP = [...rustle(0.24, 1.1, [[360, 0.19], [1100, 0.11]]), ...thud(240, 0.5)];
+const RUN_STEP_SOFT = [...rustle(0.16, 0.7, [[420, 0.4], [1300, 0.24]]), ...thud(320, 0.75)];
+const RUN_STEP_HARD = [...rustle(0.16, 0.7, [[420, 0.24], [1300, 0.14]]), ...thud(320, 0.75)];
+const WALK_STEP = [...rustle(0.24, 1.1, [[360, 0.19], [1100, 0.11]]), ...thud(240, 0.5)];
+export const stepSound = (running, soft) => (!running ? WALK_STEP : soft ? RUN_STEP_SOFT : RUN_STEP_HARD);
 
 /** 布料摩擦：漸強後很快收掉 */
 const wrap = (hz, vol) => [

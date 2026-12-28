@@ -169,6 +169,13 @@ export class World {
   walkHeightAt(x, z, y) {
     return this.deckAt(x, z, y)?.height ?? this.heightAt(x, z);
   }
+  /** 腳下是不是草地或泥土（奔跑的沙沙聲較大）；站在橋面、樓板上不算 */
+  softGround({ x, y, z }) {
+    const [cx, cz] = this.toCell(x, z);
+    if (!this.inBounds(cx, cz) || this.deckAt(x, z, y)) return false;
+    const floor = this.map.floor[cz * this.W + cx];
+    return floor === TERRAIN.garden || floor === TERRAIN.earth;
+  }
 
   deckShotDist(x, y, z, dx, dy, dz, limit) {
     return deckRayDistance(this.decks, x, y, z, dx, dy, dz, limit);

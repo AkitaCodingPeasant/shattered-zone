@@ -8,7 +8,7 @@ import { buildProp } from './propArt.js';
 import { FLESH_CUT, PARRY_CLANG } from '../data/meleeSounds.js';
 import { playBlip, playLayers, playNoise, playTone } from '../core/audio.js';
 import { SOUNDS as LAUNCH_SOUNDS } from '../data/weaponSounds.js';
-import { RUN_STEP, WALK_STEP } from '../data/bodySounds.js';
+import { stepSound } from '../data/bodySounds.js';
 import { blips, voiceOf, VOICE_VOLUME } from '../data/voices.js';
 import { CameraRig } from './cameraRig.js';
 import { footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
@@ -537,7 +537,7 @@ export class Cutscenes {
     const { cur, raid } = this;
     if (cur.stomp) return;
     const near = cur.cam ? clamp01(1.2 - raid.camera.position.distanceTo(pos) / STEP_RANGE) : 1;
-    playLayers(run ? RUN_STEP : WALK_STEP, STEP_VOLUME * near);
+    playLayers(stepSound(run, raid.world.softGround(pos)), STEP_VOLUME * near);
   }
 
   /** 照台詞的進度發出講話聲 */
