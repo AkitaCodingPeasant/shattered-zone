@@ -5,6 +5,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
  *   it.x, it.y  左上角的格子；it.r = true 表示轉了 90°
+ *   it.lock     鎖定（倉庫）：整理時留在原位，也不和其他份合併
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：
@@ -173,17 +174,25 @@ export class Grid {
   usedCells() { return this.items.reduce((s, it) => { const [w, h] = this.size(it); return s + w * h; }, 0); }
   totalValue() { return this.items.reduce((s, it) => s + itemValue(it), 0); }
 
-  /** 整理：大的先放，同類放一起 */
+  /** 整理：大的先放，同類放一起；鎖定的物品留在原位 */
   sort() {
-    const list = this.items.splice(0);
+    const all = this.items.splice(0);
+    const locked = all.filter((it) => it.lock), list = all.filter((it) => !it.lock);
     list.sort((a, b) => {
       const [aw, ah] = itemSize(a, false), [bw, bh] = itemSize(b, false);
       const da = ITEMS[a.id], db = ITEMS[b.id];
       return CAT_ORDER[da.cat] - CAT_ORDER[db.cat] || bw * bh - aw * ah || db.value - da.value || a.id.localeCompare(b.id);
     });
-    for (const it of list) {
+    // 先合併沒鎖定的堆疊，再放回鎖定的，找空位時避開它們
+    const loose = list.filter((it) => {
+      if (this.stack(it) <= 0) return false;
+      this.items.push(it);
+      return true;
+    });
+    this.items.splice(0, Infinity, ...locked);
+    for (const it of loose) {
       delete it.r;
-      this.addGrow(it, Infinity); // 長到放得下為止，高的物品一次可能要多好幾列
+      while (this.placeNew(it) > 0) this.h++; // 長到放得下為止，高的物品一次可能要多好幾列
     }
   }
 }

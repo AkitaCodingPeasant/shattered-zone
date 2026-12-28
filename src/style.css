@@ -258,6 +258,11 @@ button.demo { background: #2a3550; border-color: #4a6090; }
   display: flex; flex-direction: column; padding: 4px; font-size: 12px; position: relative; cursor: pointer; overflow: hidden;
 }
 .cell:is(:hover, .vhover) { background: #333a33; border-color: var(--c, #6a746a); }
+/* 倉庫裡鎖定的物品：底色較淺，右上角一個小鎖 */
+.igrid .cell.pinned { background: #454f45; }
+.igrid .cell.pinned::after { content: ''; position: absolute; z-index: 2; right: 2px; top: 2px; width: 12px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23000' stroke-width='3.4'/%3E%3Crect x='.6' y='5.6' width='10.8' height='8' rx='1.8' fill='%23000'/%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23ffd27a' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23ffd27a'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23332a12'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.igrid .cell.pinned .nm { padding-right: 13px; }
+.igrid .cell.pinned:is(:hover, .vhover) { background: #525d52; }
 .cell.empty { background: #1b1f1b; border-color: #2a2f2a; cursor: default; }
 .cell.active { outline: 2px solid #d9a441; outline-offset: -2px; }
 .cell.cur { box-shadow: inset 0 0 0 2px #5f8fb0; }
@@ -276,7 +281,6 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 /* Boss 遺物：金色名稱、角落一顆星 */
 .cell.relic { background: linear-gradient(160deg, #3a3220, #252a25 60%); }
 .cell.relic .nm { color: #ffd27a; }
-.cell.relic::after { content: '★'; position: absolute; right: 3px; top: 1px; font-size: 10px; color: #ffcf6a; }
 /* 容器搜索：正在揭示的格子、剛揭示的物品 */
 .cell.unknown {
   background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px);
@@ -345,7 +349,6 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .igrid .cell .nm { font-size: 11px; }
 .igrid .cell.s1 .nm { font-size: 10.5px; line-height: 1.15; }
 .igrid .cell.s1 .val { font-size: 10.5px; }
-.igrid .cell.s1.relic::after { font-size: 8px; }
 .cell.drop-fit { background: #2c4a29 !important; border-color: #8fdf7a !important; }
 .cell.drop-bad { background: #4a2420 !important; border-color: #a04a40 !important; }
 @keyframes search-pulse { from { opacity: 0.45; } to { opacity: 1; } }
@@ -684,7 +687,9 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .fwin.moving .mp-head { cursor: grabbing; }
 .mp-head .mp-x { margin-left: auto; padding: 2px 8px; }
 .mp-head .mp-flip { margin-left: auto; padding: 2px 10px; font-size: 13px; }
-.mp-head .mp-flip + .mp-x { margin-left: 0; }
+.mp-head .mp-lock { margin-left: auto; padding: 2px 10px; font-size: 13px; }
+.mp-head .mp-lock.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
+.mp-head :is(.mp-flip + .mp-lock, .mp-flip + .mp-x, .mp-lock + .mp-x) { margin-left: 0; }
 /* 打開的容器：只有格子，12 列要塞得進畫面 */
 .fwin.box-win { width: max-content; } /* 一格的大小和外面的倉庫、背包相同 */
 .fwin.box-win .igrid { margin: 10px 0 0; }

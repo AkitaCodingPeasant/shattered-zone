@@ -4,6 +4,7 @@ import { itemSize } from '../data/items.js';
  * 物品格的滑鼠操作（戰局背包與倉庫共用）：
  *   左鍵點擊 → click('primary', src, idx, cell)    （查看詳情）
  *   右鍵點擊 → click('secondary', src, idx, cell)  （快速移動）
+ *   中鍵點擊 → click('middle', src, idx, cell)     （倉庫：切換鎖定）
  *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
  *   拖曳中按 R 旋轉物品
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
@@ -43,6 +44,12 @@ export class DragDrop {
         grab = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
       }
       this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell, grab };
+    });
+    root.addEventListener('mousedown', (e) => {
+      const cell = e.button === 1 && e.target.closest('.cell[data-src]');
+      if (!cell) return;
+      e.preventDefault(); // 不要變成瀏覽器的自動捲動
+      if (!this.drag) hooks.click('middle', cell.dataset.src, +cell.dataset.idx, cell);
     });
     root.addEventListener('contextmenu', (e) => {
       const cell = e.target.closest('.cell[data-src]');

@@ -86,7 +86,7 @@ export class RaidUI {
       dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
       isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
       click: (kind, src, idx, cell) => {
-        if (!live()) return;
+        if (!live() || kind === 'middle') return; // 鎖定只用在倉庫
         const win = this.fw.winOf(cell);
         if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win);
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.renderInv(); }

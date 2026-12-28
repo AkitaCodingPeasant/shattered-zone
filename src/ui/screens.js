@@ -122,6 +122,7 @@ export class StashScreen {
       isOutside: () => false,
       click: (kind, src, idx, cell) => {
         const win = this.fw.winOf(cell);
+        if (kind === 'middle') { if (src === 'stash' && !this.shipTo && cell.dataset.install == null) this.mutate((c) => this.toggleLock(c.stash.get(idx))); return; }
         if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.render(); }
         else if (src.startsWith(`${AMMO_SLOT}.`) && win) {
@@ -197,7 +198,7 @@ export class StashScreen {
           return boxGrid(b).add(it) === 0 || put(it);
         };
         const { cats } = ITEMS[boxId].box, probe = boxGrid(makeItem(boxId)); // probe：裝了東西的背包收不進箱子，留在原位
-        for (const it of stash.items.filter((o) => cats.includes(ITEMS[o.id].cat) && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
+        for (const it of stash.items.filter((o) => !o.lock && cats.includes(ITEMS[o.id].cat) && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
       }
       for (const id of WEAPON_IDS) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
       // 刻印以前裝在改裝配件箱：移到銀片包
@@ -291,7 +292,7 @@ export class StashScreen {
   /** 「出售全部雜物」會賣掉的：倉庫裡沒有保留的雜物，不含容器內 */
   looseLoot(c) {
     const kept = this.keptIds(c.save);
-    return c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot' && !kept.has(it.id));
+    return c.stash.items.filter((it) => ITEMS[it.id].cat === 'loot' && !it.lock && !kept.has(it.id));
   }
 
   /** 從藏身處的設施打開：直接到製作分頁 */
@@ -404,6 +405,7 @@ export class StashScreen {
     if (this.leaving) return;
     const c = this.ctx();
     fn(c);
+    for (const it of this.allItems(c)) if (it.lock && !c.stash.has(it)) delete it.lock; // 離開倉庫就解除鎖定
     writeSave(c.save);
     this.render();
   }
@@ -699,6 +701,12 @@ export class StashScreen {
       .map((w) => boxGrid(w.item)).find((g) => g?.accepts(it)) ?? null;
   }
 
+  /** 鎖定倉庫裡的物品：自動整理、補齊軍械庫、出售全部雜物都不會動到它 */
+  toggleLock(it) {
+    if (!it) return;
+    if (it.lock) delete it.lock; else it.lock = true;
+  }
+
   openDetail(c, it) {
     this.fw.toggle(it, { modSel: 0 });
   }
@@ -706,6 +714,7 @@ export class StashScreen {
   panelAction(c, act, win) {
     const it = win.item;
     if (act === 'close') { this.fw.close(win); return; }
+    if (act === 'lock') { this.toggleLock(it); return; }
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; }
     const loc = this.locate(c, it);
     if (!loc) return;
@@ -878,7 +887,7 @@ export class StashScreen {
       : crafting ? '材料從倉庫扣，也算容器裡的 · 左鍵：詳情 · 右鍵：快速移動'
       : arming ? '右鍵：掛上武器架、穿到假人身上，或收回倉庫 · 左鍵：詳情 · 拖曳中按 R 旋轉'
       : t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉'
-      : '左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換';
+      : '左鍵：詳情 · 右鍵：快速移動 · 中鍵：鎖定 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換';
     this.renderMail(c, m);
     $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
     $('armory-pane').innerHTML = arming ? this.armoryHTML(c) : '';
@@ -1035,6 +1044,9 @@ export class StashScreen {
           : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用，出售全部雜物時會跳過</p>` : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: openable }));
       }
+      if (loc.src === 'stash' && !this.shipTo) {
+        win.el.querySelector('.mp-x').insertAdjacentHTML('beforebegin', `<button class="mp-lock${it.lock ? ' on' : ''}" data-act="lock" title="鎖定後自動整理不會移動它，也可以在倉庫按中鍵切換">${it.lock ? '已鎖定' : '鎖定'}</button>`);
+      }
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 在格子與詳情之間切換後大小不同
       win.previewKey = '';
     }
@@ -1047,7 +1059,7 @@ export class StashScreen {
     const act = (it) => (it && open(it) ? 'active' : '');
     $('stash-money').textContent = `$${fmt(save.money)}`;
     const kept = this.keptIds(save);
-    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, keep: (it) => kept.has(it.id) });
+    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true, keep: (it) => kept.has(it.id) });
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * c.stash.h} 格`;
     $('load-weapons').innerHTML = c.weapons.map((w, i) => itemCell(w, 'weapon', i, { emptyLabel: SLOT_LABELS[i], cls: act(w) })).join('');
     $('load-armor').innerHTML = c.armor.map((a, i) => itemCell(a, 'armor', i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: act(a) })).join('')
