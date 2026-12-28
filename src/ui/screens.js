@@ -36,9 +36,6 @@ const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
 const WHERE = { stash: '倉庫', pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環', mail: '信箱', doll: '假人', rack: '武器架' };
-/** 分頁分成兩組切換，兩組都有倉庫：trade 信箱與商人、home 藏身處的設施 */
-const TAB_GROUPS = [['trade', '商人'], ['home', '設施']];
-const groupOf = (tab) => (tab === 'stash' ? null : tab === 'craft' || tab === 'armory' ? 'home' : 'trade');
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
 const itemsText = (list) => list.map(([id, n]) => `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`).join('、');
@@ -70,7 +67,6 @@ export class StashScreen {
     this.onHideout = onHideout;
     this.fw = new FloatWins($('stash-wins'), { onChange: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
     this.tab = 'stash';   // 'stash' 倉庫、'mail' 信箱、'craft' 製作、'armory' 軍械廳，或商人 id
-    this.group = 'trade'; // 分頁列顯示哪一組（TAB_GROUPS）
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     this.sub = 'shop';    // 商人分頁左邊：'shop' 交易 / 'quest' 任務
     this.qsel = {};       // 各商人選中的任務 id
@@ -79,13 +75,6 @@ export class StashScreen {
     this.leaving = false; // 託運完正在載入下一局：不再接受操作
     const root = $('stash');
     root.addEventListener('click', (e) => {
-      if (e.target.closest('[data-group]')) { // 整顆都能按，每按一次換到另一組
-        this.group = this.group === 'trade' ? 'home' : 'trade';
-        this.tab = 'stash';
-        this.greetFor = null;
-        this.render();
-        return;
-      }
       const t = e.target.closest('[data-tab]');
       if (t) {
         if (this.tab !== t.dataset.tab) this.greetFor = null; // 重新拜訪：換一句寒暄
@@ -360,7 +349,6 @@ export class StashScreen {
   reset() {
     this.fw.closeAll();
     this.tab = 'stash';
-    this.group = 'trade';
     this.side = 'stash';
     this.sub = 'shop';
     this.qsel = {};
@@ -866,18 +854,12 @@ export class StashScreen {
     root.classList.toggle('side-gear', this.side === 'gear');
     const badge = (n) => (n ? `<span class="badge-n">${n}</span>` : '');
     const ready = (tid) => traderQuests(c.save, tid).filter((x) => canComplete(c.save, x.q, c.stash)).length;
-    this.group = groupOf(this.tab) ?? this.group;
-    const tabs = {
-      trade: [{ id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
-        ...TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, trader: true, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { trader: true, name: '？？？', icon: x.icon }))],
-      home: [{ id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }],
-    };
-    // 沒打開的那一組有事要處理時，切換鈕上標總數
-    const waiting = (g) => (g === this.group ? 0 : tabs[g].reduce((n, x) => n + (x.n || 0), 0));
+    // 左邊：倉庫與設施；右邊：商人
+    const left = [{ id: 'stash', name: '倉庫', icon: 'box_junk' }, { id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
+      { id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }];
+    const traders = TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { name: '？？？', icon: x.icon }));
     const tile = (x) => `<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
-    $('stash-tabs').innerHTML = `<button class="tab-groups" data-group title="切換商人／設施">${TAB_GROUPS.map(([g, name]) => `<span class="${this.group === g ? 'on' : ''}">${name}${badge(waiting(g))}</span>`).join('')}</button>`
-      + [{ id: 'stash', name: '倉庫', icon: 'box_junk' }, ...tabs[this.group].filter((x) => !x.trader)].map(tile).join('')
-      + `<div class="traders">${tabs[this.group].filter((x) => x.trader).map(tile).join('')}</div>`;
+    $('stash-tabs').innerHTML = `<div>${left.map(tile).join('')}</div><div>${traders.map(tile).join('')}</div>`;
     for (const el of root.querySelectorAll('.side-tabs')) {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
