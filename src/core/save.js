@@ -119,6 +119,17 @@ function refitHelms(save, resized) {
   for (const it of rest) g.addGrow(it, 9999);
 }
 
+/** 武器箱內部從 12×6 縮成 10×4：落在箱外的武器重新擺放，裝不下的移到倉庫空位 */
+function refitWeaponBoxes(save) {
+  const rest = [];
+  for (const it of save.stash) {
+    const g = it.id === 'box_weapons' ? boxGrid(it) : null;
+    if (g?.items.some((o) => !g.fits(o, o.x, o.y))) rest.push(...refitGrid(g));
+  }
+  const g = stashGrid(save);
+  for (const it of rest) g.addGrow(it, 9999);
+}
+
 /** 武器改成內建刻印後沒有刻印槽：裝著的銀片退回倉庫 */
 function returnEngraves(save) {
   const out = [];
@@ -338,6 +349,7 @@ export function loadSave() {
         refitHelms(s, all ? isHelm : (it) => it.id === 'helm_leather' || it.id === 'helm_circlet');
       }
       returnEngraves(s);
+      refitWeaponBoxes(s);
       s.quests ||= {};
       // 「收件人」多了搭貨船的目標：港城早就開放的舊存檔不用補搭
       const consignee = s.quests.margot_consignee;
