@@ -472,11 +472,13 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 商人分頁左右各 12 格寬：螢幕較窄時縮小格子 */
 @media (max-width: 1500px) { #stash { --cs: 45px; } }
 /* 頂條：藏身處、設施分頁（左）、商人分頁（右）、金錢、≡。底色（::before）延伸到整個畫面寬 */
+/* 左欄 216 = 右邊金錢 160＋間距 16＋≡ 40：最左與最右的方牌離畫面中線一樣遠 */
 /* 方牌與金錢固定寬度：認識新商人、紅點出現、金額變動時，按鈕都不移動 */
-#stash header { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: 1560px; height: 80px; align-self: center; margin-bottom: 10px; }
+#stash header { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 216px 1fr 160px 40px; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: 1560px; height: 80px; align-self: center; margin-bottom: 10px; }
 #stash header::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: #0c0f0c; border-bottom: 1px solid #5c4f2c; }
 #stash header button { white-space: nowrap; }
-#stash-tabs { flex: 1; display: flex; justify-content: space-between; }
+#btn-hideout { justify-self: start; }
+#stash-tabs { display: flex; justify-content: space-between; }
 #stash-tabs > div { display: flex; gap: 4px; }
 .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: 68px; height: 68px; padding: 6px 2px 4px; background: #1a1f1a; border: 1px solid #343a34; color: #9aa39a; }
 .tile .ic { width: 60px; height: 38px; object-fit: contain; filter: brightness(.75); pointer-events: none; }
@@ -600,7 +602,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #stash-tabs button:disabled { cursor: default; }
 .skill-card.locked { opacity: .55; cursor: not-allowed; }
 .skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
-#stash .money { min-width: 160px; text-align: right; font-size: 26px; color: #8fdf7a; font-weight: 700; }
+#stash .money { text-align: right; font-size: 26px; color: #8fdf7a; font-weight: 700; }
 .stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center;
   flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }
 .stash-cols > section { display: flex; flex-direction: column; min-height: 0; }
