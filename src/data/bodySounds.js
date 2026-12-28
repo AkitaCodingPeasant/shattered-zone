@@ -21,7 +21,7 @@ const rustle = (rise, dur, bands) => bands.map(([hz, vol]) => ({ from: hz * 0.85
 /** 輕輕的踏步聲，疊在摩擦聲上。只留低頻，音量要小，太大聲就會吵 */
 const thud = (hz, vol) => [noise(hz, hz * 0.55, 0.11, vol), tone(70, 42, 0.1, vol * 0.2, 0, 'triangle')];
 export const RUN_STEP = [...rustle(0.16, 0.7, [[420, 0.4], [1300, 0.24]]), ...thud(320, 0.75)];
-export const WALK_STEP = [...rustle(0.24, 1.1, [[360, 0.32], [1100, 0.18]]), ...thud(240, 0.5)];
+export const WALK_STEP = [...rustle(0.24, 1.1, [[360, 0.19], [1100, 0.11]]), ...thud(240, 0.5)];
 
 /** 布料摩擦：漸強後很快收掉 */
 const wrap = (hz, vol) => [
