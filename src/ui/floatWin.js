@@ -70,14 +70,7 @@ export class FloatWins {
     el.dataset.win = win.id;
     this.layer.appendChild(el);
     this.wins.push(win);
-    // 開在游標右邊一點；疊在其他視窗上時往右下錯開
-    const p = this.lastPointer || { x: innerWidth / 2, y: 120 };
-    win.x = p.x + 24;
-    win.y = p.y - 40;
-    if (win.x + 450 > innerWidth) win.x = p.x - 450 - 24;
-    while (this.wins.some((w) => w !== win && Math.abs(w.x - win.x) < 12 && Math.abs(w.y - win.y) < 12)) { win.x += 28; win.y += 28; }
-    this.place(win);
-    this.focus(win);
+    this.focus(win); // 位置等第一次放進內容、知道大小後才決定，見 anchor()
     return win;
   }
 
@@ -85,6 +78,7 @@ export class FloatWins {
   setContent(win, html) {
     win.el.innerHTML = html;
     this.placeViewer(win);
+    if (win.x == null) { win.shownSel = win.modSel; this.anchor(win); return; }
     // 選了另一個槽位：下面多出候選物品，整個視窗移回畫面內
     if (win.modSel === win.shownSel) return;
     win.shownSel = win.modSel;
@@ -128,10 +122,21 @@ export class FloatWins {
     win.el.style.top = `${Math.round(win.y)}px`;
   }
 
-  /** 靠到最後點擊位置的對側，不擋住剛才點的那一欄（容器：要從旁邊拖東西進來） */
-  moveAside(win) {
-    win.x = (this.lastPointer?.x ?? 0) < innerWidth / 2 ? innerWidth : 0;
+  /** 新視窗的位置：滑鼠正下方置中；下面放不下就放上方；上下都放不下就緊貼滑鼠旁邊，不蓋住剛點的東西 */
+  anchor(win) {
+    const p = this.lastPointer || { x: innerWidth / 2, y: 120 };
+    const w = win.el.offsetWidth, h = win.el.offsetHeight, GAP = 18, EDGE = 8;
+    win.x = p.x - w / 2;
+    if (p.y + GAP + h + EDGE <= innerHeight) win.y = p.y + GAP;
+    else if (p.y - GAP - h >= EDGE) win.y = p.y - GAP - h;
+    else {
+      win.x = p.x + GAP + w + EDGE <= innerWidth ? p.x + GAP : p.x - GAP - w;
+      win.y = p.y + GAP;
+    }
     this.fit(win);
+    // 剛好疊在另一個視窗上：往右下錯開
+    while (this.wins.some((o) => o !== win && Math.abs(o.x - win.x) < 12 && Math.abs(o.y - win.y) < 12)) { win.x += 28; win.y += 28; }
+    this.place(win);
   }
 
   /** 內容大小改變後，盡量讓整個視窗留在畫面內 */

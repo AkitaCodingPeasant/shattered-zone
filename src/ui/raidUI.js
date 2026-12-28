@@ -490,6 +490,7 @@ export class RaidUI {
         : base === 'bodyPack' || base === 'bodyPackSlot' ? `${loot.label}・背包` : WHERE[base];
       const buttons = r.detailButtons(it, loc);
       const box = !!boxOf(it) && holds(p.vault, it); // 鐵匣裡的容器：可以打開格子
+      win.el.classList.toggle('box-win', box && !win.info);
       if (ITEMS[it.id].weapon) {
         const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
         const detachable = !r.modList(it).readonly;
@@ -508,7 +509,6 @@ export class RaidUI {
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: box }));
       }
-      win.el.classList.toggle('box-win', box && !win.info);
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       win.previewKey = '';
     }

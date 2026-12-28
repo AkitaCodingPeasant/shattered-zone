@@ -1017,6 +1017,7 @@ export class StashScreen {
         : base === 'stash' && this.shipTo ? '託運格' : base === 'open' ? `倉庫・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
       const buttons = this.detailButtons(c, it, loc);
       const openable = !!boxOf(it) && this.canOpen(c, it);
+      win.el.classList.toggle('box-win', openable && !win.info);
       if (ITEMS[it.id].weapon) {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
@@ -1034,12 +1035,7 @@ export class StashScreen {
           : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用，出售全部雜物時會跳過</p>` : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: openable }));
       }
-      win.el.classList.toggle('box-win', openable && !win.info);
-      if (boxOf(it) && !win.fitted) {
-        win.fitted = true;
-        if (win.aside || !openable) this.fw.fit(win);
-        else { win.aside = true; this.fw.moveAside(win); }
-      }
+      if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 在格子與詳情之間切換後大小不同
       win.previewKey = '';
     }
   }
