@@ -74,6 +74,8 @@ export function mats() {
     hole: m(0x101216, 1),
     walnut: m(0x6d3f24, 0.7, 0, wood),
     oak: m(0xa06c3c, 0.75, 0, wood),
+    blackWood: m(0x26292c, 0.7, 0.1, wood), // 灰黑漆的木箱
+    blackLining: m(0x141618, 0.95, 0, leather),
     pale: m(0xd9b27c, 0.75, 0, wood),
     leather: m(0x9a6236, 0.8, 0, leather, { side: THREE.DoubleSide }),
     darkLeather: m(0x54341f, 0.85, 0, leather),
