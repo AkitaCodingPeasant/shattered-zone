@@ -1,4 +1,4 @@
-# 破碎地帶 Shattered Zone
+# 破碎邊境 Shattered Zone
 
 西方奇幻題材的俯視角單人搜打撤遊戲，用 Three.js 製作，在瀏覽器裡就能玩。
 

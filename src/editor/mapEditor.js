@@ -91,7 +91,7 @@ async function loadMapList() {
   S.info = S.maps.find((m) => m.id === want) || S.maps[0];
   S.id = S.info.id;
   fillMapSelect();
-  document.title = `地圖編輯器：${S.info.name} — 破碎地帶`;
+  document.title = `地圖編輯器：${S.info.name} — 破碎邊境`;
 }
 function fillMapSelect() {
   $('map-select').innerHTML = S.maps.map((m) => `<option value="${m.id}" ${m.id === S.id ? 'selected' : ''}>${m.name}（${m.id}）</option>`).join('');

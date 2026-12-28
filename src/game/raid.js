@@ -732,7 +732,7 @@ export class Raid {
     if (!this.mapInfo.story) this.time -= dt; // 劇情地圖沒有時間限制
     if (this.time <= 0) {
       this.time = 0;
-      this.ui.message('時間耗盡，你被困在破碎地帶中…', '#ff6a6a');
+      this.ui.message('時間耗盡，你被困在破碎邊境中…', '#ff6a6a');
       this.killPlayer('mia');
     }
 
