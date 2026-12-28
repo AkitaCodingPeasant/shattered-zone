@@ -220,7 +220,7 @@ export const ITEMS = {
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
-  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱例外，補齊的東西裝在裡面）
+  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱例外，補齊的東西裝在裡面）
   box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
   // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc；鑰匙串是容器，也算 keyring）；key 鑰匙、token 銀片憑證見 keys.js
   box_potion: { name: '藥水盒', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
@@ -231,6 +231,7 @@ export const ITEMS = {
   box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
   box_mods:   { name: '改裝配件箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
   box_ammo:   { name: '彈藥箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，鉛丸、箭和弩矢分格放好。' },
+  box_weapons: { name: '武器箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [12, 6], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
   // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
   // 等級順序：錫匣（開局就有）→ 黃銅匣 → 熟鐵匣 → 精鋼匣 → 祕銀匣
   vault_tin:    { name: '錫匣',   cat: 'box', value: 500,   stack: 1, rarity: 1, box: { size: [1, 1], vault: true }, desc: '巴掌大的錫匣，只裝得下一件小東西，死了也帶得回來。' },
@@ -258,7 +259,7 @@ const SIZES = {
   helm_leather: [2, 1], helm_circlet: [2, 1], helm_halfmask: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2], // 皮帽與頭環扁平，面具窄長；其他頭盔都是 2×2
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
-  box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
+  box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], box_weapons: [6, 3], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------

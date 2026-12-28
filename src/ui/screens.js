@@ -185,10 +185,9 @@ export class StashScreen {
       const owned = new Set([...all, ...all.flatMap((it) => Object.values(it.mods || {}))].filter(Boolean).map((it) => it.id));
       let added = 0;
       const put = (it) => stash.addGrow(it, 9999) === 0;
-      for (const id of WEAPON_IDS) if (!owned.has(id) && put(makeItem(id))) added++;
-      // 鑰匙、配件、彈藥裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
+      // 武器、鑰匙、配件、彈藥裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
       const store = {};
-      for (const [boxId, boxes] of [['box_keycase', all], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))]]) {
+      for (const [boxId, boxes] of [['box_weapons', all], ['box_keycase', all], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))]]) {
         const own = boxes.filter((b) => b.id === boxId);
         store[boxId] = (it) => {
           if (own.some((b) => boxGrid(b).add(it) === 0)) return true;
@@ -200,6 +199,7 @@ export class StashScreen {
         const { cats } = ITEMS[boxId].box;
         for (const it of stash.items.filter((o) => cats.includes(ITEMS[o.id].cat))) { stash.remove(it); store[boxId](it); }
       }
+      for (const id of WEAPON_IDS) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
       for (const id of [...MOD_ITEM_IDS, ...ENGRAVE_ITEM_IDS]) if (!owned.has(id)) store.box_mods(makeItem(id));
       for (const id of [...RUNE_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
       for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
