@@ -1,4 +1,4 @@
-import { ITEMS, itemSize, itemValue, packOf } from '../data/items.js';
+import { ITEMS, itemValue, packOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 
@@ -6,6 +6,7 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  * 格子欄位的 HTML（倉庫、口袋、背包、容器）。
  * 有隔間的背包（grid.opts.sections）：每個隔間加外框，隔間以外的格子留白、不能放。
  * 先鋪 w×h 個空格（拖放的目標，data-idx = 格子序號），物品再蓋在上面（data-idx = 左上角的格子序號）。
+ * 算件數的容器（grid.opts.count）：每件一個大格子，不照物品大小。
  * opts：
  *   active      要加外框的物品（詳情視窗打開的；可以是物品或判斷函式）
  *   revealed    剛揭示的物品（播出現動畫）
@@ -26,7 +27,7 @@ export function gridHTML(grid, src, opts = {}) {
   }
   for (const [x, y, sw, sh] of sections ?? []) html += `<div class="sect" style="grid-column:${x + 1}/span ${sw};grid-row:${y + 1}/span ${sh}"></div>`;
   for (const it of grid.items) {
-    const [iw, ih] = itemSize(it);
+    const [iw, ih] = grid.size(it);
     const idx = it.y * w + it.x;
     const place = `grid-column:${it.x + 1}/span ${iw};grid-row:${it.y + 1}/span ${ih};`;
     if (grid.isHidden(it)) {
@@ -39,7 +40,7 @@ export function gridHTML(grid, src, opts = {}) {
     const cls = [isActive(it) ? 'active' : '', it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
     html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, tag: offer?.tag, note: offer?.why, keep: opts.keep?.(it) });
   }
-  return `<div class="igrid" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
+  return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }
 
 /**

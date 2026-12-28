@@ -81,12 +81,13 @@ const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = i
  */
 function swapGridPlan(from, fi, a, to, b) {
   if (boxOf(b)) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
-  const ra = orientFor(a, itemSize(b));
+  const same = from.grid?.items === to.grid.items && to.grid.opts.count; // 算件數的容器裡互換：不看大小
+  const ra = same ? false : orientFor(a, itemSize(b));
   if (ra == null || !to.grid.accepts(a) || from.takeOnly) return null;
   const { x: bx, y: by } = b;
   if (from.grid) {
     const fg = from.grid;
-    const rb = orientFor(b, itemSize(a));
+    const rb = same ? false : orientFor(b, itemSize(a));
     if (rb == null || !fg.accepts(b)) return null;
     const { x: ax, y: ay } = a;
     return plan('swapPos', () => {

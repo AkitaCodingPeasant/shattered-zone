@@ -18,7 +18,7 @@
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
-| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
+| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js` |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
@@ -32,7 +32,7 @@
 ## 物品、格子與顯示
 
 - `makeItem()` 建立物品實例。武器持久化欄位包括 `id`、`qty`、`mag`、`mods`、`ammo`。戰鬥數值用 `effectiveDef(item)` 合併配件，再用 `shotDef()` 套上彈藥。兩者都有快取。
-- 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取。改既有物品的尺寸時，舊存檔要重新擺放，參考 `save.js` 的 `refitHelms()` 與旗標 `helmSizeV1`、`helmSizeV2`。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
+- 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取；要算物品在某個格子裡佔多少，用 `grid.size(it)`（算件數的容器一律 1×1）。改既有物品的尺寸時，舊存檔要重新擺放，參考 `save.js` 的 `refitHelms()` 與旗標 `helmSizeV1`、`helmSizeV2`。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
 - 有分隔的背包在 `items.js` 填 `sections`（每個隔間 `[x, y, 寬, 高]`，`pack` 是外框），`Grid.fits()` 只讓物品放在單一隔間內，沒蓋到的格子不能用。模型加在 `itemModels.js` 的 `PACK_BUILDERS`，掛在身上的高度在 `chibi.js` 的 `PACK_MOUNT`。敵人背的背包是 `ENEMY_PACKS`，前期地圖用 `difficulty.js` 的 `packs` 另外指定。
 - 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。

@@ -12,6 +12,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
  *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣和要帶出來的任務道具（noVault），可以放一般容器
+ *   count    算件數：每件物品不論大小只佔一格（行囊箱）
  *   sections 隔間 [[x, y, 寬, 高]]（有分隔的背包）：物品要整件在同一個隔間裡，隔間以外的格子不能用
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
@@ -22,6 +23,9 @@ export class Grid {
     this.items = items;
     this.opts = opts;
   }
+
+  /** 物品在這種格子裡佔幾格 [寬, 高] */
+  size(it, r = it.r) { return this.opts.count ? [1, 1] : itemSize(it, r); }
 
   /** 這件物品能不能放進這種格子（不看空間） */
   accepts(it) {
@@ -40,7 +44,7 @@ export class Grid {
   /** 蓋住 (x, y) 的物品（含看不到的） */
   at(x, y) {
     for (const it of this.items) {
-      const [w, h] = itemSize(it);
+      const [w, h] = this.size(it);
       if (x >= it.x && x < it.x + w && y >= it.y && y < it.y + h) return it;
     }
     return null;
@@ -59,12 +63,12 @@ export class Grid {
   /** 物品以 r 方向放在 (x, y) 放不放得下；ignore 的物品不算佔位（自己移動時） */
   fits(it, x, y, r = !!it.r, ignore = it) {
     if (!this.accepts(it)) return false;
-    const [w, h] = itemSize(it, r);
+    const [w, h] = this.size(it, r);
     if (x < 0 || y < 0 || x + w > this.w || y + h > this.h) return false;
     if (this.opts.sections && !this.opts.sections.some(([sx, sy, sw, sh]) => x >= sx && y >= sy && x + w <= sx + sw && y + h <= sy + sh)) return false;
     for (const o of this.items) {
       if (o === ignore) continue;
-      const [ow, oh] = itemSize(o);
+      const [ow, oh] = this.size(o);
       if (x < o.x + ow && o.x < x + w && y < o.y + oh && o.y < y + h) return false;
     }
     return true;
@@ -73,7 +77,7 @@ export class Grid {
   /** 找一個放得下的位置（先找大小剛好的隔間；先不轉、再轉），回傳 { x, y, r } 或 null */
   findSpot(it, ignore = it) {
     if (!this.accepts(it)) return null;
-    const [w, h] = itemSize(it, false);
+    const [w, h] = this.size(it, false);
     const rots = w === h ? [false] : [false, true];
     // 有隔間的背包：先用大小剛好的隔間（例如手弩放進 1×2 的直袋，不佔大袋子）
     for (const [x, y, sw, sh] of this.opts.sections ?? []) {
@@ -91,7 +95,7 @@ export class Grid {
   place(it, x, y, r = !!it.r) {
     it.x = x;
     it.y = y;
-    if (r) it.r = true; else delete it.r;
+    if (r && !this.opts.count) it.r = true; else delete it.r;
     if (!this.items.includes(it)) this.items.push(it);
   }
 
@@ -166,7 +170,7 @@ export class Grid {
   isEmpty() { return this.items.length === 0; }
   /** 能用的格數 */
   get cells() { return this.opts.sections ? this.opts.sections.reduce((s, [, , w, h]) => s + w * h, 0) : this.w * this.h; }
-  usedCells() { return this.items.reduce((s, it) => { const [w, h] = itemSize(it); return s + w * h; }, 0); }
+  usedCells() { return this.items.reduce((s, it) => { const [w, h] = this.size(it); return s + w * h; }, 0); }
   totalValue() { return this.items.reduce((s, it) => s + itemValue(it), 0); }
 
   /** 整理：大的先放，同類放一起 */
@@ -197,7 +201,7 @@ export function boxGrid(item) {
   const b = boxOf(item);
   if (!b) return null;
   item.contents ||= [];
-  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault });
+  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault, count: b.count, emptyPacksOnly: b.cats?.includes('pack') });
 }
 
 /** it 有沒有在 root 的內容物裡，包含一層層容器裡面的（例如鐵匣裡的手提箱裡的鑰匙串） */

@@ -335,6 +335,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .vault-grid { min-height: calc(var(--cs) * 2 + 2px); } /* 固定留 2 列高，換鐵匣時版面不跳動 */
 /* 格子欄位：先鋪空格，物品依 grid-column／grid-row 蓋在上面 */
 .igrid { display: grid; grid-template-columns: repeat(var(--w), var(--cs)); grid-auto-rows: var(--cs); gap: 2px; margin-bottom: 10px; width: max-content; }
+/* 算件數的容器（行囊箱）：每件一個 2×2 大的位子 */
+.igrid.count { --slot: calc(var(--cs) * 2 + 2px); grid-template-columns: repeat(var(--w), var(--slot)); grid-auto-rows: var(--slot); }
 .igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
 .igrid .cell.gbg { background: #1b1f1b; border: 1px solid #2a2f2a; }
 .igrid .cell.gi { z-index: 1; }

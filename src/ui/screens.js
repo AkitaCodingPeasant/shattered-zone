@@ -185,9 +185,9 @@ export class StashScreen {
       const owned = new Set([...all, ...all.flatMap((it) => Object.values(it.mods || {}))].filter(Boolean).map((it) => it.id));
       let added = 0;
       const put = (it) => stash.addGrow(it, 9999) === 0;
-      // 武器、鑰匙、配件、彈藥裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
+      // 武器、背包、鑰匙、符文與刻印、配件、彈藥裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
       const store = {};
-      for (const [boxId, boxes] of [['box_weapons', all], ['box_keycase', all], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))]]) {
+      for (const [boxId, boxes] of [['box_weapons', all], ['box_packs', all], ['box_keycase', all], ['box_silver', all.filter((b) => !holds(vault, b))], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))]]) {
         const own = boxes.filter((b) => b.id === boxId);
         store[boxId] = (it) => {
           if (own.some((b) => boxGrid(b).add(it) === 0)) return true;
@@ -196,13 +196,19 @@ export class StashScreen {
           own.push(b);
           return boxGrid(b).add(it) === 0 || put(it);
         };
-        const { cats } = ITEMS[boxId].box;
-        for (const it of stash.items.filter((o) => cats.includes(ITEMS[o.id].cat))) { stash.remove(it); store[boxId](it); }
+        const { cats } = ITEMS[boxId].box, probe = boxGrid(makeItem(boxId)); // probe：裝了東西的背包收不進箱子，留在原位
+        for (const it of stash.items.filter((o) => cats.includes(ITEMS[o.id].cat) && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
       }
       for (const id of WEAPON_IDS) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
-      for (const id of [...MOD_ITEM_IDS, ...ENGRAVE_ITEM_IDS]) if (!owned.has(id)) store.box_mods(makeItem(id));
-      for (const id of [...RUNE_ITEM_IDS, ...ARMOR_IDS, ...PACK_IDS]) if (!owned.has(id)) put(makeItem(id));
-      for (const id of DEMO_SUMMON_IDS) if (!owned.has(id)) put(makeItem(id));
+      // 刻印以前裝在改裝配件箱：移到銀片包
+      for (const b of all.filter((o) => o.id === 'box_mods' && !holds(vault, o))) {
+        const g = boxGrid(b);
+        for (const it of g.items.filter((o) => ITEMS[o.id].cat === 'engrave')) { g.remove(it); store.box_silver(it); }
+      }
+      for (const id of MOD_ITEM_IDS) if (!owned.has(id)) store.box_mods(makeItem(id));
+      for (const id of [...RUNE_ITEM_IDS, ...DEMO_SUMMON_IDS, ...ENGRAVE_ITEM_IDS]) if (!owned.has(id)) store.box_silver(makeItem(id));
+      for (const id of ARMOR_IDS) if (!owned.has(id)) put(makeItem(id));
+      for (const id of PACK_IDS) if (!owned.has(id)) store.box_packs(makeItem(id));
       for (const r of RECIPES) for (const [id, n] of r.needs) if (stash.count(id) < n) put(makeItem(id, n - stash.count(id)));
       // 鑰匙：沒有就發一把，有但用過了，把剩最多次的那把補滿
       let keys = 0;
@@ -409,10 +415,11 @@ export class StashScreen {
     return [...c.stash.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, lo.backpack, lo.vault, ...armoryItems(c.save)].filter(Boolean).flatMap(deep);
   }
 
-  /** 可以打開格子的背包、容器：放在倉庫、背在假人身上，或收在鐵匣、其他容器裡 */
+  /** 可以打開格子的背包、容器：放在倉庫、背在假人身上；容器收在鐵匣、其他容器裡也行，背包收在行囊箱裡時必須是空的，不能打開 */
   canOpen(c, it) {
     if (this.shipTo && c.stash.has(it)) return false; // 託運的背包必須是空的
-    return c.stash.has(it) || c.save.armory.dolls.some((d) => d.backpack === it) || [c.save.loadout.vault, ...c.stash.items].some((b) => boxOf(b) && holds(b, it));
+    return c.stash.has(it) || c.save.armory.dolls.some((d) => d.backpack === it)
+      || !packOf(it) && [c.save.loadout.vault, ...c.stash.items].some((b) => boxOf(b) && holds(b, it));
   }
 
   list(c, src) {
@@ -430,7 +437,7 @@ export class StashScreen {
       case 'rack': { const g = rackGrid(c.save); return g && gridList(g, { swapFallback: c.stash }); }
       case 'in': return nestedList(src, (s) => this.list(c, s));
       case 'vaultslot': return vaultSlotList(() => c.save.loadout.vault, (it) => { c.save.loadout.vault = it; });
-      case 'open': return win && innerGrid(win.item) && this.canOpen(c, win.item) ? gridList(innerGrid(win.item)) : null;
+      case 'open': return win && innerGrid(win.item) && this.canOpen(c, win.item) ? gridList(innerGrid(win.item), { swapFallback: c.stash }) : null;
       case 'weapon': return {
         get: (i) => c.weapons[i] || null,
         set: (i, it) => { c.weapons[i] = it; },

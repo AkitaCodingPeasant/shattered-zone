@@ -31,7 +31,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
-  box_silver: 2, vault_iron: 2,
+  box_silver: 2, box_packs: 2, vault_iron: 2,
   helm_circlet: 2,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,

@@ -388,6 +388,30 @@ const BUILDERS = {
     for (const x of [-1, 1]) add(g, rbox(0.2, 0.18, 0.05, 0.02), M.steel, [x, -0.22, 0.41]);
     add(g, rbox(0.6, 0.07, 0.08, 0.03), M.iron, [0, -0.34, 0.43]);
   },
+  // 行囊箱：深褐皮面的掀蓋衣箱，兩條皮帶扣環，蓋子裡掛著一個小行囊
+  box_packs: (g, M) => {
+    add(g, rbox(1.8, 0.62, 1, 0.07), M.darkLeather, [0, -0.36, 0]);
+    add(g, rbox(1.64, 0.03, 0.84, 0.01), M.hole, [0, -0.045, 0]);
+    add(g, rbox(1.8, 1.08, 0.14, 0.07), M.darkLeather, [0, 0.42, -0.56], [-0.14]);
+    add(g, rbox(1.62, 0.9, 0.04, 0.02), M.linenShade, [0, 0.43, -0.48], [-0.14]);
+    for (const x of [-0.84, 0.84]) for (const z of [-0.44, 0.44]) add(g, rbox(0.17, 0.17, 0.17, 0.04), M.brass, [x, -0.6, z]);
+    for (const x of [-0.5, 0.5]) {
+      add(g, rbox(0.15, 0.66, 1.04, 0.03), M.leather, [x, -0.36, 0]);
+      add(g, rbox(0.23, 0.18, 0.05, 0.02), M.brass, [x, -0.24, 0.53]);
+      add(g, rbox(0.11, 0.08, 0.06, 0.01), M.darkLeather, [x, -0.24, 0.54]);
+    }
+    add(g, rbox(0.42, 0.08, 0.1, 0.03), M.leather, [0, -0.34, 0.54]);
+    // 掛著的行囊：袋身、翻蓋、扣帶、提環、側袋
+    add(g, ring(0.12, 0.03), M.leather, [0, 0.82, -0.42]);
+    add(g, rbox(0.72, 0.66, 0.3, 0.12), M.oak, [0, 0.42, -0.28]);
+    add(g, rbox(0.76, 0.34, 0.33, 0.1), M.leather, [0, 0.62, -0.27]);
+    for (const x of [-0.19, 0.19]) {
+      add(g, rbox(0.07, 0.42, 0.03, 0.01), M.darkLeather, [x, 0.46, -0.09]);
+      add(g, rbox(0.12, 0.09, 0.03, 0.01), M.brass, [x, 0.36, -0.07]);
+    }
+    // 箱裡露出的捲毯
+    for (const [x, m] of [[-0.42, M.red], [0.42, M.linen]]) add(g, cyl(0.15, 0.6), m, [x, 0.02, 0.12], [0, 0, HALF]);
+  },
   // 貼身鐵匣：同一個匣型，材質依等級不同；錫匣較窄、沒有包帶，黃銅匣較長
   vault_tin: (g, M) => vaultBox(g, M, { body: M.tin, trim: M.dark, lock: M.iron, w: 0.8, straps: [] }),
   vault_brass: (g, M) => vaultBox(g, M, { body: M.brass, trim: M.darkLeather, lock: M.dark, w: 1.7, straps: [-0.55, 0.55] }),

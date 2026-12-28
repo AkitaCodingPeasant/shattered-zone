@@ -100,10 +100,11 @@ export function describeItem(item) {
   } else if (box) {
     const [bw, bh] = box.size;
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
-    meta = `${bw}×${bh}`;
-    lines.push(`容量 ${bw}×${bh} 格，已用 ${used} 格`, ...(box.vault
+    const n = item.contents?.length || 0;
+    meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
+    lines.push(box.count ? `可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）` : `容量 ${bw}×${bh} 格，已用 ${used} 格`, ...(box.vault
       ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
-      : [`只能放：${box.cats.map((c) => CAT_NAME[c]).join('、')}`, '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
+      : [`只能放：${box.cats.map((c) => (c === 'pack' ? '空的背包' : CAT_NAME[c])).join('、')}`, '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
     const uses = usesText(item);
     meta = uses || '不限次數';
@@ -162,7 +163,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const d = ITEMS[item.id];
   const icon = iconHTML(item, { rot: !!(g && item.r) });
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
-  const small = g && g.w * g.h === 1;
+  const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
   // 右下角：商店價格、可堆疊物品的數量
   const badge = opts.noBadge ? '' : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
   // 盔甲：底部一條耐久

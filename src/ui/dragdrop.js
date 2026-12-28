@@ -37,10 +37,10 @@ export class DragDrop {
       if (!cell) return;
       e.preventDefault(); // 避免選取文字
       const grid = cell.closest('.igrid');
-      let grab = null; // 抓住的位置（相對物品左上角的像素）
+      let grab = null; // 抓住的位置（佔物品寬、高的比例；格子大小可能和拖曳中的影子不同）
       if (grid && cell.classList.contains('gi')) {
         const r = cell.getBoundingClientRect();
-        grab = [e.clientX - r.left, e.clientY - r.top];
+        grab = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
       }
       this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell, grab };
     });
@@ -90,7 +90,8 @@ export class DragDrop {
     ghost.style.gridColumn = ghost.style.gridRow = '';
     document.body.appendChild(ghost);
     const pp = this.pitch(null);
-    const [ox, oy] = p.grab || [(w * pp - GAP) / 2, (h * pp - GAP) / 2];
+    const [gx, gy] = p.grab || [0.5, 0.5];
+    const ox = gx * (w * pp - GAP), oy = gy * (h * pp - GAP);
     this.drag = { src: p.src, idx: p.idx, ghost, rot: !!it.r, w, h, ox, oy, key: null };
     document.body.classList.add('dragging-item');
     this.sizeGhost();
@@ -140,10 +141,11 @@ export class DragDrop {
       const r = grid.getBoundingClientRect(), p = this.pitch(grid);
       const col = Math.max(0, Math.min(W - 1, Math.floor((x - r.left) / p)));
       const row = Math.max(0, Math.min(H - 1, Math.floor((y - r.top) / p)));
+      if (grid.classList.contains('count')) return { dst: grid.dataset.src, didx: row * W + col, opts: { r: false, over: row * W + col }, grid, ax: col, ay: row, W, H, w: 1, h: 1, cell: el.closest('.cell.gi') }; // 算件數：指著哪個位子就放哪個
       // 物品放在影子（拖曳中的物品）最接近的格子上
       const ax = Math.max(0, Math.min(W - d.w, Math.round((x - d.ox - r.left) / p)));
       const ay = Math.max(0, Math.min(H - d.h, Math.round((y - d.oy - r.top) / p)));
-      return { dst: grid.dataset.src, didx: ay * W + ax, opts: { r: d.rot, over: row * W + col }, grid, ax, ay, W, H, cell: el.closest('.cell.gi') };
+      return { dst: grid.dataset.src, didx: ay * W + ax, opts: { r: d.rot, over: row * W + col }, grid, ax, ay, W, H, w: d.w, h: d.h, cell: el.closest('.cell.gi') };
     }
     const cell = el.closest('.cell[data-src]');
     if (!cell) return null;
@@ -168,8 +170,8 @@ export class DragDrop {
     const kind = this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts);
     if (INTERACT.has(kind) && t.cell) { this.mark(t.cell, 'drop-hover'); return; }
     if (kind === 'swapPos' && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-fit'); return; }
-    for (let y = t.ay; y < Math.min(t.H, t.ay + d.h); y++) {
-      for (let x = t.ax; x < Math.min(t.W, t.ax + d.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad'); // 前 W×H 個子元素是空格
+    for (let y = t.ay; y < Math.min(t.H, t.ay + t.h); y++) {
+      for (let x = t.ax; x < Math.min(t.W, t.ax + t.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad'); // 前 W×H 個子元素是空格
     }
   }
 
@@ -204,7 +206,7 @@ export class DragDrop {
     const rot = d.rot;
     this.end();
     if (t) {
-      if (t.grid || (t.dst !== d.src) || (!t.zone && t.didx !== d.idx)) this.hooks.drop(d.src, d.idx, t.dst, t.didx, { ...t.opts, r: t.grid ? rot : undefined });
+      if (t.grid || (t.dst !== d.src) || (!t.zone && t.didx !== d.idx)) this.hooks.drop(d.src, d.idx, t.dst, t.didx, { ...t.opts, r: t.grid ? t.opts.r && rot : undefined });
     } else {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       if (this.hooks.isOutside(el)) this.hooks.dropOutside(d.src, d.idx);
