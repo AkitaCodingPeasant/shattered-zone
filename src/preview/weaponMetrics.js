@@ -17,7 +17,7 @@ const fullReload = (def) => (def.reload ?? 0) * (def.reloadEach ? def.mag : 1);
 export const BURST_TIME = 2; // 「爆發」算開打後幾秒內的傷害
 
 /**
- * 前 n 次出手：[{ t 秒, dmg 每顆傷害, pellets, pen, spread 武器散佈, bleed }]
+ * 前 n 次出手：[{ t 秒, dmg 每顆傷害, pellets, pen, spread 武器散佈, bloom 射擊擴散, bleed }]
  * t = 0 是按下攻擊的瞬間（彈匣全滿、弓還沒拉、近戰還沒起手）
  */
 export function timeline(def, shot, n) {
@@ -42,7 +42,7 @@ export function timeline(def, shot, n) {
   for (let i = 0; i < n; i++) {
     if (!burst && def.burst) burst = def.burst;
     const last = def.lastBurstPen && burst === 1 ? def.lastBurstPen : 0;
-    out.push({ t, dmg: shot.damage, pellets: shot.pellets || 1, pen: shot.pen + last, spread: shot.spread + bloom });
+    out.push({ t, dmg: shot.damage, pellets: shot.pellets || 1, pen: shot.pen + last, spread: shot.spread, bloom });
     mag--;
     let wait = 60 / (def.rpm || 60);
     if (burst > 0) burst--;
@@ -61,17 +61,18 @@ export function timeline(def, shot, n) {
 const roundSize = (def) => (def.kind === 'melee' ? def.combo.length : def.kind === 'bow' ? 1 : def.mag);
 
 /** 實際散佈半角（同 player.js 的 spreadOf） */
-function realSpread(def, spread, sit) {
+function realSpread(def, { spread, bloom = 0 }, sit) {
   const pel = (def.pellets || 1) > 1;
-  const mul = sit.aim ? (pel ? PELLET_AIM_MUL : AIM_MUL) : (pel ? PELLET_HIP_MUL : HIP_MUL) * (def.hipSpread ?? 1);
-  return (spread + (sit.moving ? (def.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0)) * mul;
+  const mul = sit.aim ? (pel ? PELLET_AIM_MUL : AIM_MUL) : (pel ? PELLET_HIP_MUL : HIP_MUL);
+  const own = sit.aim ? mul : mul * (def.hipSpread ?? 1); // 射擊擴散不乘 hipSpread
+  return (spread + (sit.moving ? (def.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0)) * own + bloom * mul;
 }
 
 /** 準星對準時，一顆彈丸在距離 dist 打中人的機率（角度是兩個亂數相加的三角分佈，見 raid.js 的 fireHitscan） */
-function hitChance(def, spread, sit) {
+function hitChance(def, shot, sit) {
   if (def.kind === 'melee') return 1; // 近戰一律當作貼身打得到
   if (sit.dist > def.range + HIT_RADIUS) return 0;
-  const s = realSpread(def, spread, sit);
+  const s = realSpread(def, shot, sit);
   const a = Math.asin(Math.min(1, HIT_RADIUS / Math.max(HIT_RADIUS, sit.dist)));
   return a >= s ? 1 : 1 - (1 - a / s) ** 2;
 }
@@ -96,7 +97,7 @@ function kill(def, events, sit) {
     }
     t0 = e.t;
     const crit = sit.crit && def.kind !== 'melee';
-    const raw = e.dmg * e.pellets * hitChance(def, e.spread, sit) * (crit ? CRIT_MUL : 1);
+    const raw = e.dmg * e.pellets * hitChance(def, e, sit) * (crit ? CRIT_MUL : 1);
     if (raw > 0) {
       const r = armorHit(armor, raw, def.kind === 'melee' ? 'melee' : 'ranged', e.pen, crit);
       hp -= r.dmg;
@@ -120,7 +121,7 @@ export function metrics(w, sit, ammoId) {
   const shot = melee ? def : shotDef(def, ammoId);
   const n = roundSize(def);
   const ev = timeline(def, shot, Math.max(400, n * 2 + 1));
-  const total = (list, chance) => list.reduce((s, e) => s + e.dmg * e.pellets * (chance ? hitChance(def, e.spread, sit) : 1), 0);
+  const total = (list, chance) => list.reduce((s, e) => s + e.dmg * e.pellets * (chance ? hitChance(def, e, sit) : 1), 0);
   const period = ev[n].t - ev[0].t;
   const round = ev.slice(0, n);
   // 流血：命中次數 × 持續時間 ÷ 一輪時間 = 平均層數
@@ -141,7 +142,7 @@ export function metrics(w, sit, ammoId) {
     pen: shot.pen ?? 0,
     range: melee ? Math.max(...def.combo.map((s) => s.range)) : def.range,
     chance: total(round, true) / total(round),
-    spread: melee ? 0 : realSpread(def, ev[0].spread, sit) * 180 / Math.PI,
+    spread: melee ? 0 : realSpread(def, ev[0], sit) * 180 / Math.PI,
     reload: fullReload(def),
     noise: def.noise,
     move: def.move,

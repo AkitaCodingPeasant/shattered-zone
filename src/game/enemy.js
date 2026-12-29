@@ -1,3 +1,4 @@
+import { AIM_MUL } from '../data/combatRules.js';
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
@@ -833,7 +834,8 @@ export class Enemy {
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
     if (w.kind === 'bow') w.draw = w.def.draw;
-    let spread = w.fire() + (this.t.aimErr || 0);
+    let spread = w.spread + w.bloom * AIM_MUL + (this.t.aimErr || 0); // 敵人都是瞄準後開火
+    w.fire();
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;
     // 爆擊：這一發打中目標就套用爆擊倍率、看頭盔

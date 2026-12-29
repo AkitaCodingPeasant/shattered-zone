@@ -66,6 +66,7 @@ function statDefs(kind) {
     ['傷害', (d) => d.damage * (d.pellets || 1), (v, d) => (d.pellets > 1 ? `${n0(d.damage)}×${d.pellets}` : n0(d.damage)), 1],
     kind === 'xbow' ? ['箭速', (d) => d.speed, (v) => `${n0(v)}m/s`, 1] : null,
     ['散佈', (d) => d.spread * DEG, (v) => `${v.toFixed(2)}°`, -1],
+    ['射擊擴散', (d) => (d.bloom || 0) * DEG, (v) => `每發 +${v.toFixed(1)}°`, -1],
     ['射程', (d) => d.range, (v) => `${n0(v)}m`, 1],
     ['彈匣', (d) => d.mag, (v) => n0(v), 1],
     ['射速', (d) => d.rpm, (v) => `${n0(v)}/分`, 1],

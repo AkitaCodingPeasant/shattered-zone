@@ -368,6 +368,7 @@ export class Player {
 
     // ---- 武器 ----
     if (!input.mouse.down) this.holdFire = false;
+    for (const s of Object.values(this.states)) if (s && s !== w) s.settle(dt);
     if (!w || this.runes.aiming) this.ammoPick = null;
     if (w && !this.runes.aiming) this.updateWeapon(dt, input, w);
     else if (w) {
@@ -661,14 +662,15 @@ export class Player {
     return d > 1.5 ? Math.atan2(aim.x - muzzle.x, aim.z - muzzle.z) : this.yaw;
   }
 
-  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率。準星間距也用這個值 */
+  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
   spreadOf(w) {
     if (!w || w.kind === 'melee') return 0;
     const pellets = (w.def.pellets || 1) > 1;
-    const hip = (pellets ? PELLET_HIP_MUL : HIP_MUL) * (w.def.hipSpread ?? 1);
+    const hip = pellets ? PELLET_HIP_MUL : HIP_MUL;
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
     const move = this.moving ? (w.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0;
-    return (w.spread + move) * (hip + (aim - hip) * this.aimK);
+    const mul = (h) => h + (aim - h) * this.aimK;
+    return (w.spread + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip);
   }
 
   // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發命中時套用爆擊倍率

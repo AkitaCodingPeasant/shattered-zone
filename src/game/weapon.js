@@ -21,7 +21,7 @@ export class Weapon {
     this.reloadDur = 0;
     this.swapTo = null; // 換彈完成時要換成的彈藥 id；裝好之前彈匣裡還是原本的，中斷就不換
     this.fed = 0;       // 逐發裝填（def.reloadEach）：這一輪已經裝了幾發
-    this.bloom = 0;
+    this.bloom = 0;     // 射擊擴散目前累積多少（弧度）
     this.draw = 0;      // 弓的拉弓秒數
     this.melee = null;  // { step, t, hit, queued, windupBonus, cast, dash }，cast 是內建刻印的招式，dash 是其中的突進，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
@@ -55,17 +55,21 @@ export class Weapon {
   get cycleProgress() { return this.def.cycle ? 1 - this.cycleT / this.def.cycle : 0; }
   get busy() { return this.reloadT > 0 || this.melee != null; }
 
+  /** 武器本身的散佈，不含射擊擴散 bloom（兩者的腰射倍率不同，由開火的人相加） */
   get spread() {
     if (this.kind === 'melee') return 0;
     const d = this.shot;
     if (this.kind === 'bow') return d.spreadMax + (d.spreadMin - d.spreadMax) * this.drawK;
-    return d.spread + this.bloom;
+    return d.spread;
   }
+
+  /** 射擊擴散慢慢收回；收起來的武器也要呼叫 */
+  settle(dt) { this.bloom = Math.max(0, this.bloom - dt * BLOOM_DECAY); }
 
   /** 回傳 'reloaded' 表示換彈完成 */
   update(dt) {
     this.cool = Math.max(0, this.cool - dt);
-    this.bloom = Math.max(0, this.bloom - dt * BLOOM_DECAY);
+    this.settle(dt);
     if (this.cycleT > 0) this.cycleT = Math.max(0, this.cycleT - dt);
     if (this.reloadT > 0) {
       this.reloadT -= dt;
@@ -76,9 +80,8 @@ export class Weapon {
 
   ready() { return this.cool <= 0 && this.cycleT <= 0 && this.reloadT <= 0 && (!this.usesMag || this.mag > 0); }
 
-  /** 遠程開火：扣彈匣、進入冷卻，回傳本發散佈 */
+  /** 遠程開火：扣彈匣、進入冷卻、累積射擊擴散（這一發的散佈要在呼叫前先算好） */
   fire() {
-    const s = this.spread;
     if (this.usesMag) this.mag--;
     this.cool = 60 / (this.def.rpm || 60);
     if (this.burstLeft > 0) {
@@ -90,7 +93,6 @@ export class Weapon {
     // 拉栓／上弦：還有子彈才需要（打空直接換彈）；點射要整串打完才做
     if (this.def.cycle && this.usesMag && this.mag > 0 && this.burstLeft <= 0) this.cycleT = this.def.cycle;
     this.bloom = Math.min(this.bloom + (this.def.bloom || 0), BLOOM_MAX);
-    return s;
   }
 
   /** swapTo：換成另一種彈藥（彈匣還是滿的也能換） */

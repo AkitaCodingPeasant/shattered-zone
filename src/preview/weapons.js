@@ -22,8 +22,8 @@ const AIM_FIELDS = [['aimTime', '進入瞄準（秒）', 0.05], ['aimMove', '瞄
 const COMMON = [['move', '持握移速 ×', 0.01], ['noise', '聲音距離（m）', 1]];
 const MAG = [['mag', '彈匣', 1], ['reload', '裝填（秒，逐發的是每發）', 0.05], ['cycle', '拉栓／上弦（秒）', 0.05], ['rpm', '射速（發／分）', 10]];
 const FIELDS = {
-  gun: [['damage', '每顆傷害', 1], ['pellets', '彈丸數', 1], ...MAG, ['spread', '散佈（弧度）', 0.001], ['bloom', '連射擴散', 0.001], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
-  xbow: [['damage', '每發傷害', 1], ...MAG, ['burst', '每次連發', 1], ['burstGap', '連發間隔（秒）', 0.01], ['speed', '箭速', 1], ['spread', '散佈（弧度）', 0.001], ['bloom', '連射擴散', 0.001], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
+  gun: [['damage', '每顆傷害', 1], ['pellets', '彈丸數', 1], ...MAG, ['spread', '散佈（弧度）', 0.001], ['bloom', '射擊擴散（弧度／發）', 0.005], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
+  xbow: [['damage', '每發傷害', 1], ...MAG, ['burst', '每次連發', 1], ['burstGap', '連發間隔（秒）', 0.01], ['speed', '箭速', 1], ['spread', '散佈（弧度）', 0.001], ['bloom', '射擊擴散（弧度／發）', 0.005], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
   bow: [['draw', '拉滿（秒）', 0.05], ['dmgMin', '最小傷害', 1], ['dmgMax', '滿弓傷害', 1], ['speedMin', '最低箭速', 1], ['speedMax', '滿弓箭速', 1], ['spreadMin', '滿弓散佈', 0.001], ['spreadMax', '最大散佈', 0.01], ['range', '射程（m）', 1], ['recoilV', '後座力', 0.1], ...COMMON, ...AIM_FIELDS],
   melee: [['pen', '穿甲等級', 1], ['backstab', '背刺倍率', 0.1], ...COMMON],
 };

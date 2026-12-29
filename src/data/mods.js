@@ -71,11 +71,11 @@ const BASE_MODS = {
   },
   heavystock: {
     name: '加重槍托', slot: 'stock', weapons: LONG_GUNS, value: 700,
-    mul: { recoil: 0.6, move: 0.92 },
+    mul: { recoil: 0.6, bloom: 0.7, move: 0.92 },
   },
   lightstock: {
     name: '輕木槍托', slot: 'stock', weapons: LONG_GUNS, value: 600,
-    mul: { move: 1.05, recoil: 1.3 },
+    mul: { move: 1.05, bloom: 0.85, recoil: 1.3 },
   },
   flaremuzzle: {
     name: '擴口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
@@ -181,7 +181,7 @@ export const STAT_KEYS = {
   rpm:      { name: '射速', good: 1 },
   recoil:   { name: '後座', good: -1 },
   recoilV:  { name: '垂直後座', good: -1 },
-  bloom:    { name: '連射擴散', good: -1 },
+  bloom:    { name: '射擊擴散', good: -1 },
   noise:    { name: '噪音', good: -1, unit: 'm' },
   draw:     { name: '拉弓時間', good: -1 },
   speed:    { name: '箭速', good: 1 },
