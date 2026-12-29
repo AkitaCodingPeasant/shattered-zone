@@ -1,7 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
+import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
@@ -852,7 +852,7 @@ export class StashScreen {
     const left = [{ id: 'stash', name: '倉庫', icon: 'box_junk' },
       { id: 'quest', name: '任務', icon: 'q_ledger', n: TRADERS.reduce((n, x) => n + ready(x.id), 0) }, { id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
       { id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }];
-    const traders = TRADERS.map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { name: '？？？', icon: x.icon }));
+    const traders = TRADERS.filter((x) => x.id !== HIDDEN_TRADER || traderMet(c.save, x.id)).map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { name: '？？？', icon: x.icon }));
     const tile = (x) => `<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
     $('stash-tabs').innerHTML = `<div>${left.map(tile).join('')}</div><div>${traders.map(tile).join('')}</div>`;
     for (const el of root.querySelectorAll('.side-tabs')) {

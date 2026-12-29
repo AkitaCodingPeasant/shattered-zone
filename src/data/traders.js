@@ -38,7 +38,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
-  box_silver: 2, box_packs: 2,
+  vault_iron: 2, box_silver: 2, box_packs: 2,
   helm_circlet: 2,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
@@ -52,10 +52,12 @@ export const QUEST_GOODS = ['vault_silver', 'bolt_ap', ...gunAmmo('_ap'), 'rune_
 const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', ...gunAmmo(), 'bolt', 'arrow'];
 
 /** 德里克的貨（少而精）與需要的信任等級；祕銀匣要完成任務才開放（QUEST_GOODS），不看這裡的等級。雜物的收購仍以奧托最好，鐵匣與手提箱歸德里克 */
-const DEREK_GOODS = { vault_iron: 1, rune_ink: 1, letter: 1, toolkit: 2, doctor_bag: 2, vault_steel: 3, mithril_bar: 3, box_case: 4, vault_silver: 4 };
+const DEREK_GOODS = { rune_ink: 1, letter: 1, toolkit: 2, doctor_bag: 2, vault_steel: 3, mithril_bar: 3, box_case: 4, vault_silver: 4 };
 
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';
+/** 隱藏商人：認識之前，商人列完全不顯示他（其他人會顯示「？？？」） */
+export const HIDDEN_TRADER = 'derek';
 
 /** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、factions 所屬陣營（賣這些陣營的裝備）、greetings 每次拜訪隨機說一句（{稱呼} 會換成對玩家的叫法，見 playerName.js）。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
