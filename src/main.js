@@ -20,6 +20,7 @@ import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
 import { ArenaScreen, ArenaHud } from './ui/arena.js';
+import { recoverKept, returnPasses } from './core/passes.js';
 import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
@@ -356,11 +357,13 @@ function onRaidEnd(res) {
         const known = openQuests(save);
         res.opened = !mapOpen(save, res.to);
         openMap(save, res.to);
+        returnPasses(save, res.to);
         res.offers = openQuests(save).filter((q) => !known.includes(q));
       }
     } else {
       st.deaths++;
-      // 陣亡：只留下貼身鐵匣和裡面的東西
+      // 陣亡：只留下貼身鐵匣和裡面的東西，通行證一類的道具回到倉庫
+      res.kept = recoverKept(save, res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
     }
     writeSave(save);

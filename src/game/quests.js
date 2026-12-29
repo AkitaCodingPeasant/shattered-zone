@@ -7,6 +7,7 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
+import { returnPasses } from '../core/passes.js';
 import { grantProgress, mapOpen, openMap, speech, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
@@ -117,8 +118,9 @@ const makeAll = (list) => (list || []).map(([id, n]) => makeItem(id, n));
 export function acceptQuest(save, q) {
   if (questStatus(save, q) !== 'available') return false;
   save.quests[q.id] = { state: 'active', prog: q.objectives.map((o) => (o.type === 'transit' && mapOpen(save, o.to) ? 1 : 0)) };
-  if (q.give?.length) {
-    sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: speech(save, q.trader, q.accept.join('\n')), items: makeAll(q.give) });
+  const give = (q.give || []).filter(([id]) => !ITEMS[id].pass || !mapOpen(save, ITEMS[id].pass.to)); // 去過的地方不用再給通行證
+  if (give.length) {
+    sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: speech(save, q.trader, q.accept.join('\n')), items: makeAll(give) });
   }
   return true;
 }
@@ -145,7 +147,7 @@ export function completeQuest(save, q, stash, force = false) {
 export function forceQuest(save, q, stash) {
   if (questStatus(save, q) !== 'active') return false;
   save.quests[q.id].prog = q.objectives.map(objNeed);
-  for (const o of q.objectives) if (o.type === 'transit') openMap(save, o.to);
+  for (const o of q.objectives) if (o.type === 'transit') { openMap(save, o.to); returnPasses(save, o.to); }
   return completeQuest(save, q, stash, true);
 }
 
@@ -163,7 +165,8 @@ export function ownedCount(save, id) {
 export function lostQuestItems(save, q) {
   if (questStatus(save, q) !== 'active' || !q.give) return [];
   const prog = rec(save, q.id).prog;
-  return q.give.filter(([id]) => q.objectives.some((o, i) => o.item === id && o.type === 'plant' && (prog[i] || 0) < 1))
+  return q.give.filter(([id]) => q.objectives.some((o, i) => (prog[i] || 0) < 1 &&
+    (o.type === 'plant' ? o.item === id : o.type === 'transit' && ITEMS[id].pass?.to === o.to)))
     .map(([id, n]) => [id, n - ownedCount(save, id)]).filter(([, n]) => n > 0);
 }
 

@@ -1149,6 +1149,6 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
       ? `<div class="row"><span>帶出價值</span><b>$${fmt(res.endValue)}</b></div>
          <div class="row big"><span>本局收益</span><b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}$${fmt(gain)}</b></div>`
       : `<div class="row big"><span>損失</span><b class="neg">-$${fmt(res.endValue - itemValue(res.vault))}</b></div>
-         <p class="note">${res.vault ? '身上的裝備與物資都已遺失，貼身鐵匣和裡面的東西保留了下來。' : '身上所有裝備與物資都已遺失。'}</p>`}
+         <p class="note">${res.vault ? '身上的裝備與物資都已遺失，貼身鐵匣和裡面的東西保留了下來。' : '身上所有裝備與物資都已遺失。'}${res.kept?.length ? `${res.kept.map((it) => ITEMS[it.id].name).join('、')}已送回倉庫。` : ''}</p>`}
   `;
 }

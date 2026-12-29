@@ -12,7 +12,7 @@ import { gunAmmo } from './ammo.js';
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落。story、accept、complete 可以寫 {名字}、{稱呼}（playerName.js）
  *   accept / complete  接受、交付時商人說的話（兩三句）
- *   give      接受時寄到信箱的任務物品 [[物品 id, 數量]]（遺失了可以在委託頁面重寄）
+ *   give      接受時寄到信箱的任務物品 [[物品 id, 數量]]（遺失了可以在委託頁面重寄）。通行證（items.js 的 pass）配合 transit 目標
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
  *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS）,
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
@@ -129,8 +129,9 @@ export const QUESTS = [
       '瑪戈認為他有嫌疑，但審判官一走進港城，所有人都會閉嘴。你只是個來買鉛丸的傭兵，合適得多。',
       '往港城的陸路被公會封了。那些箱子怎麼去，你就怎麼去：渡口關卡最裡面的裝船碼頭，每天都有貨船開往港城。',
     ],
-    accept: ['「船夫收了我的錢，只認這封信，不問你是誰。上船就好。」', '「他在碼頭東邊的木工房訂貨箱。去問他，箱子是裝什麼用的。」', '「聽他說，記下來。別替他下結論，也別替我下。」'],
+    accept: ['「裝船通行證，花錢買來的。帶在身上，碼頭那位騎士就不會攔你。船到港城就作廢。」', '「他在碼頭東邊的木工房訂貨箱。去問他，箱子是裝什麼用的。」', '「聽他說，記下來。別替他下結論，也別替我下。」'],
     complete: ['「你覺得他沒說謊。」', '「我也這麼覺得。這反而更麻煩。」'],
+    give: [['pass_ship', 1]],
     objectives: [{ type: 'transit', map: 'ferry', exit: '往港城的貨船', to: 'harbor' }, {
       type: 'talk', npc: 'merrick', after: 0, map: 'harbor', x: 379, y: 247, face: -Math.PI / 2, label: '木工房', mark: 'show',
       lines: [
