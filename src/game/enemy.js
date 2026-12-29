@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
-import { ENEMY_MOD_GRADES } from '../data/mods.js';
+import { ENEMY_MOD_GRADES, MODS } from '../data/mods.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
-import { ENEMY_ARMOR, ARMOR_TIERS, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
+import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
 import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
@@ -42,7 +42,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  tunic：衣服顏色，省略時用陣營色（Boss 競技場的隊伍色）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
- * 盔甲等級見 armor.js 的 ENEMY_ARMOR、ARMOR_TIERS，換成陣營自己的裝備見 factionArmor.js；死亡時盔甲一定掉落
+ * 盔甲等級見 difficulty.js 的 gear，沒列的陣營用 armor.js 的 ENEMY_ARMOR，換成陣營自己的裝備見 factionArmor.js；死亡時盔甲一定掉落
  */
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
@@ -98,15 +98,20 @@ export const ENEMY_TYPES = {
  */
 const _flee = new THREE.Vector3();
 
-/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js）與陣營的武器池 */
-export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers, captainArmor } = DEFAULT_DIFFICULTY) {
-  const t = ENEMY_TYPES[typeId], pool = FACTION_WEAPONS[faction]?.[typeId] ?? t.weapons;
+/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js）、陣營的武器池與這張地圖的裝備等級 */
+export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, reaction, gear } = DEFAULT_DIFFICULTY) {
+  const t = ENEMY_TYPES[typeId], pool = FACTION_WEAPONS[faction]?.[typeId] ?? t.weapons, own = gear?.[faction], captain = typeId === 'captain';
+  const rarity = own ? (captain && own.captainWeapon) || own.weapon : maxWeaponRarity;
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
-    weapons: pool.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
-    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, ...(typeId === 'captain' ? { masterArmor, armorTable: captainArmor } : { armorTiers }),
+    weapons: pool.filter(([id]) => ITEMS[id].rarity <= rarity),
+    ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction,
+    ...(own && { armorTiers: captain ? [[own.captain, 1]] : own.tiers, masterArmor: captain ? own.master : 0 }),
   };
 }
+
+// 單發已經很重的武器，敵人不裝加傷配件，否則一箭就能打死沒穿盔甲的玩家
+const NO_DAMAGE_MODS = ['windlassxbow'];
 
 /** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放）；grades 是 ENEMY_MOD_GRADES 的 key */
 function rollWeapon(id, range, grades = 'soldier') {
@@ -117,7 +122,7 @@ function rollWeapon(id, range, grades = 'soldier') {
   for (const slot of slots) {
     if (n <= 0) break;
     const rarity = pickW(ENEMY_MOD_GRADES[grades]);
-    const fits = (ids) => ids.filter((m) => modFits(m, id, slot));
+    const fits = (ids) => ids.filter((m) => modFits(m, id, slot) && !(NO_DAMAGE_MODS.includes(id) && MODS[ITEMS[m].mod]?.mul?.damage > 1));
     const opts = slot === 'engrave' ? fits(ENGRAVE_ITEM_IDS) : fits(MODS_BY_RARITY[rarity]);
     if (!opts.length) continue;
     (item.mods ||= {})[slot] = makeItem(pick(opts));
@@ -133,7 +138,7 @@ function pickW(list) {
   return list[0][0];
 }
 
-// 獵巫者：有機會穿抗魔的法袍、頭環（隊長除外）
+// 獵巫者依兵種抽盔甲時，有機會穿抗魔的法袍、頭環（隊長除外）
 const WITCH_GEAR = { body: 0.25, head: 0.2 };
 
 /** 指定裝備的盔甲：耐久是滿的，神工盔甲例外，隨機 50%～100% */
@@ -150,25 +155,18 @@ function usedArmor(id) {
   return it;
 }
 
-/** 依地圖的甲級權重抽整套，不看兵種。獵巫者抽到 1 級時可能換成法袍、頭環（抗射同樣不超過 1） */
-function rollTierArmor(tiers, faction) {
-  const tier = pickW(tiers);
+/** 敵人的盔甲 [胸甲, 頭盔]：地圖訂了這個陣營的等級就照等級抽整套，否則依兵種抽 */
+function rollArmor(typeId, faction, { masterArmor = 0, armorTiers }) {
+  const table = ENEMY_ARMOR[typeId], tier = armorTiers && pickW(armorTiers);
+  if (!armorTiers && !table) return [null, null];
+  const master = Math.random() < masterArmor ? pick(MASTER_ARMOR) : null;
   return ['body', 'head'].map((slot, i) => {
-    let id = tier ? factionPiece(faction, i, tier) ?? ARMOR_TIERS[tier][i] : null;
-    if (tier === 1 && faction === 'witch' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
-    return id && usedArmor(id);
-  });
-}
-
-/** 敵人的盔甲 [胸甲, 頭盔]：地圖有 armorTiers 就照甲級抽，否則依兵種抽；armorTable 是地圖指定的隊長盔甲 */
-function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers, armorTable }) {
-  if (armorTiers) return rollTierArmor(armorTiers, faction);
-  const table = armorTable ?? ENEMY_ARMOR[typeId];
-  if (!table) return [null, null];
-  const master = Math.random() < masterChance ? pick(MASTER_ARMOR) : null;
-  return ['body', 'head'].map((slot) => {
-    let id = factionWear(faction, pickW(table[slot]));
-    if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
+    let id;
+    if (armorTiers) id = tier ? factionPiece(faction, i, tier) : null;
+    else {
+      id = factionWear(faction, pickW(table[slot]));
+      if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
+    }
     if (master && ARMOR[master].slot === slot) id = master;
     return id && usedArmor(id);
   });

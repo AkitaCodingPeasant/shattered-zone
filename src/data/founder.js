@@ -17,7 +17,7 @@
 export const FOUNDER_PROFILE = {
   hp: 300, speed: 3, run: 6, view: 40, fov: Math.PI * 0.85, reaction: 0.4, poise: 0.1,
   guard: { ranged: 5, melee: 5, magic: 0 },
-  armor: [null, null], loot: 'captain', attacks: { mercenary: true },
+  armor: [null, null], loot: 'captain', attacks: { player: true, mercenary: true },
 };
 
 export const FOUNDER_AI = { gap: [0.35, 0.6], turn: 6, keep: 12, close: 7, range: 38, giveUp: 8, lob: 2, strafe: [0.7, 1.4], veer: 0.4 };

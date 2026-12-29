@@ -24,8 +24,9 @@ const cannonShot = (vol, pan) => { playShot(vol, 0.55, 0.6, pan); playTone(78, 0
  */
 export class Founder extends ClipBoss {
   constructor(raid, pos) {
-    super(raid, 'founder', pos, 'raider', FOUNDER_PROFILE, FOUNDER_CLIPS);
+    super(raid, 'founder', pos, 'regular', FOUNDER_PROFILE, FOUNDER_CLIPS);
     this.hideT = 0;          // 目標消失多久
+    this.rallied = null;     // 已經叫附近同伴一起打的目標
     this.lobs = 0;           // 沒看到人的情況下連續丟了幾次炸彈
     this.open = false;       // 看得到目標，而且砲彈打得到
     this.velocity = new THREE.Vector3();
@@ -52,6 +53,8 @@ export class Founder extends ClipBoss {
   }
 
   doCombat(dt) {
+    // 正規軍平常只戒備玩家，巴爾薩一開打，附近的人就跟著打
+    if (this.sees && this.target !== this.rallied) { this.rallied = this.target; this.raid.provoke(this, this.target); }
     this.track(dt);
     this.open = this.hasShot(this.target);
     if (this.open) this.hideT = this.lobs = 0;

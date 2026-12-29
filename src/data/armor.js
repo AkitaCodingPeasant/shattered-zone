@@ -207,16 +207,8 @@ export function repair(item) {
 /** 神工盔甲。敵人拿不到神工武器，但衛兵隊長與全裝傭兵有小機率換上其中一件（機率在 difficulty.js、mercenaryLoadout.js） */
 export const MASTER_ARMOR = Object.keys(ARMOR).filter((id) => ARMOR[id].rarity === 5);
 
-/** 甲級 0～3 對應的整套盔甲 [胸甲, 頭盔]，級數照胸甲的抗射；有專屬裝備的陣營改穿自己的（factionArmor.js）。地圖設了 armorTiers（difficulty.js）就不分兵種，從這裡抽 */
-export const ARMOR_TIERS = [
-  [null, null],
-  ['armor_leather', 'helm_leather'],
-  ['armor_chain', 'helm_leather'],
-  ['armor_studded', 'helm_iron'],
-];
-
 /**
- * 沒設 armorTiers 的地圖，敵人的盔甲：每個兵種一張表，[物品 id 或 null, 權重]
+ * 地圖沒訂等級（difficulty.js 的 gear）的陣營，敵人的盔甲：每個兵種一張表，[物品 id 或 null, 權重]
  * 表裡寫的是中立裝備，只決定等級（抗射）：有專屬裝備的陣營會換成自己同等級的那件（factionArmor.js）
  * 耐久隨機 50%～100%
  */

@@ -7,8 +7,11 @@
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
  * difficulty：敵人強度等級（data/difficulty.js），省略時用預設強度
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
- * garrisons：駐守範圍 [{ faction, area: [x, y, 寬, 深] }]，範圍內的敵人點一律生成這個陣營；
- *   改填 factions（格式同上一項）就在範圍內用另一組比例。範圍重疊時用排在前面的
+ *   沒列的陣營不會在野外出現，只會出現在指定它的據點
+ * garrisons：據點 [{ name, faction, area: [x, y, 寬, 深], groups: [最少, 最多] }]（分配方式見 game/spawnPlan.js）
+ *   faction 必定是這個陣營；改填 factions（格式同上一項）就每局從中抽一個，整個據點都是它
+ *   groups 這個據點每局有幾群人（每群 2～4 人），範圍內不再放別的敵人。所有據點加起來大約佔七成人數，其餘在據點以外遊蕩
+ *   不寫 groups 就只限定範圍內的陣營，有沒有人看運氣，factions 也改成每群各抽一次。範圍重疊時用排在前面的
  * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
  *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
  * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
@@ -23,13 +26,36 @@
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
   { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
-    // 渡口關卡；下村石橋西側的收稅隊（會和劫掠民打起來）；溪西岸劫掠民較多
-    garrisons: [{ faction: 'witch', area: [318, 118, 128, 69] }, { faction: 'witch', area: [176, 144, 20, 18] }, { factions: { raider: 75, wanderer: 25 }, area: [0, 0, 206, 300] }],
+    garrisons: [
+      { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [9, 10] },
+      { name: '下村石橋的收稅隊', faction: 'witch', area: [176, 144, 20, 18], groups: [1, 1] }, // 會和劫掠民打起來
+      { name: '燒毀伐木場', factions: { raider: 80, wanderer: 20 }, area: [262, 40, 100, 45], groups: [2, 3] },
+      { name: '西田', factions: { raider: 75, wanderer: 25 }, area: [40, 90, 65, 95], groups: [2, 3] },
+      { name: '柳渡下村', factions: { raider: 75, wanderer: 25 }, area: [120, 110, 66, 80], groups: [2, 3] },
+      { name: '濕地燻魚場', factions: { wanderer: 80, raider: 20 }, area: [28, 224, 80, 45], groups: [1, 2] },
+      { name: '南河岸', factions: { wanderer: 80, raider: 20 }, area: [225, 195, 110, 55], groups: [1, 2] },
+    ],
     crateFinds: [{ id: 'key_fisher', chance: 0.03, areas: [[28, 224, 54, 40], [112, 218, 24, 14], [120, 110, 66, 70]] }] }, // 濕地、漁屋、柳渡下村
   { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
   { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
   { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：山城據點、隔水對射的雙岸港、乾船塢與商船、海關、囚營、火藥庫、鑄砲廠和海崖莊園', raidTime: 1800, enemyCount: 150, difficulty: 2, mercenaries: [12, 18], outside: 'sea',
-    garrisons: [{ faction: 'witch', area: [320, 20, 85, 121] }, { faction: 'witch', area: [297, 34, 23, 46] }, { faction: 'witch', area: [604, 306, 42, 38] }], // 城堡、地牢、待運囚營
+    factions: { raider: 35, merchant: 25, wanderer: 25, witch: 15 },
+    garrisons: [
+      { name: '城堡', faction: 'witch', area: [320, 20, 85, 121], groups: [5, 6] },
+      { name: '地牢', faction: 'witch', area: [297, 34, 23, 46], groups: [1, 1] },
+      { name: '待運囚營', faction: 'regular', area: [604, 306, 42, 38], groups: [2, 3] },
+      { name: '火藥庫', faction: 'regular', area: [532, 358, 58, 62], groups: [2, 3] },
+      { name: '鑄砲廠', faction: 'raider', area: [606, 194, 78, 58], groups: [2, 3] }, // 巴爾薩在這裡時改由正規軍駐守（他的 garrison）
+      { name: '港口碼頭', factions: { merchant: 75, raider: 15, wanderer: 10 }, area: [160, 246, 113, 67], groups: [3, 4] },
+      { name: '倉庫與造船廠', factions: { merchant: 75, raider: 15, wanderer: 10 }, area: [284, 240, 108, 71], groups: [2, 4] },
+      { name: '裝貨區', factions: { merchant: 75, raider: 15, wanderer: 10 }, area: [504, 266, 100, 74], groups: [2, 3] },
+      { name: '礦場', factions: { raider: 80, wanderer: 20 }, area: [64, 48, 93, 76], groups: [2, 3] },
+      { name: '修道院廢墟', factions: { raider: 80, wanderer: 20 }, area: [440, 80, 36, 56], groups: [1, 2] },
+      { name: '木料場', factions: { raider: 80, wanderer: 20 }, area: [338, 336, 54, 50], groups: [1, 2] },
+      { name: '漁村', factions: { wanderer: 80, raider: 20 }, area: [38, 235, 116, 77], groups: [2, 3] },
+      { name: '鹽沼', factions: { wanderer: 80, raider: 20 }, area: [124, 336, 72, 74], groups: [1, 2] },
+      { name: '城外田園', factions: { wanderer: 75, raider: 25 }, area: [38, 126, 92, 109], groups: [2, 4] },
+    ],
     crateFinds: [
       { id: 'key_castle', chance: 0.02, areas: [[256, 86, 64, 56], [297, 20, 108, 121]] },                         // 上城、城堡
       { id: 'key_smuggler', chance: 0.02, areas: [[164, 259, 70, 8], [284, 240, 108, 50]] },                     // 碼頭沿岸、倉庫與造船廠
@@ -41,7 +67,20 @@ export const MAPS = [
     ],
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
   { id: 'windpass', name: '斷風山驛', desc: '西邊是山中要塞與驛鎮，東岸隔著界河有舊關、獵團冬營與古道場，南嶺後面是礦石轉運場', raidTime: 1500, enemyCount: 80, difficulty: 3, outside: 'none',
-    garrisons: [{ faction: 'witch', area: [182, 328, 102, 52] }, { faction: 'raider', area: [466, 142, 104, 62] }],
+    factions: { raider: 35, merchant: 20, wanderer: 20, tribe: 15, witch: 10 },
+    garrisons: [
+      { name: '焚風要塞', faction: 'witch', area: [112, 90, 58, 80], groups: [3, 4] },
+      { name: '高坡獵場', faction: 'witch', area: [285, 100, 90, 90], groups: [1, 2] },
+      { name: '獵團冬營', faction: 'tribe', area: [474, 26, 66, 46], groups: [3, 4] },
+      { name: '走私者營地', faction: 'merchant', area: [48, 215, 70, 62], groups: [2, 2] },
+      { name: '邊境舊關', faction: 'raider', area: [466, 142, 104, 62], groups: [2, 3] },
+      { name: '北境林口', factions: { tribe: 80, raider: 20 }, area: [545, 20, 45, 50], groups: [1, 1] },
+      { name: '燒炭人小屋', factions: { tribe: 80, wanderer: 20 }, area: [452, 98, 62, 26], groups: [1, 1] },
+      { name: '獵人陷阱', factions: { tribe: 80, wanderer: 20 }, area: [392, 195, 30, 65], groups: [1, 1] },
+      { name: '階梯採石場', factions: { raider: 80, wanderer: 20 }, area: [42, 95, 58, 40], groups: [1, 2] },
+      { name: '松坡鋸木廠', factions: { raider: 80, wanderer: 20 }, area: [276, 56, 58, 30], groups: [1, 1] },
+      { name: '礦石轉運場', factions: { raider: 75, merchant: 15, wanderer: 10 }, area: [182, 328, 102, 52], groups: [2, 3] },
+    ],
     crateFinds: [
       { id: 'key_town', chance: 0.03, areas: [[204, 117, 40, 58]] },                           // 山口驛鎮
       { id: 'key_station', chance: 0.02, areas: [[204, 117, 40, 58], [189, 199, 52, 40]] },    // 驛鎮、南坡貨站

@@ -8,24 +8,25 @@ import * as THREE from 'three';
  *        對方在 WARY_RANGE 內待滿 WARY_WARN 秒才開打（只有自己記仇，不連坐）。
  *  flees：看到會攻擊或戒備自己的人就逃跑，被追上或無路可逃時才反擊
  *  loots：安全時搜刮寶箱與屍體
- *  weight：出現比例
+ *  unites：玩家先動手，這局整張地圖的同陣營都會與玩家為敵（見 Raid.rouseFaction）
+ *  weight：地圖沒有自訂陣營比例時的出現比例，0＝只在地圖指定時出現（maps/index.js）
  *  color：衣服顏色；accent：腰帶、前襬與袖口的顏色，不填就由衣服顏色調出來
- * 死敵（互相 attacks）：黑商 ↔ 獵巫者、獵巫者 ↔ 劫掠民。傭兵小隊的獵殺任務目標另外算敵對（見 mercenaries.js）。
+ * 死敵（互相 attacks）：黑商 ↔ 獵巫者、獵巫者 ↔ 劫掠民、正規軍 ↔ 劫掠民、獵團 ↔ 獵巫者、獵團 ↔ 正規軍。傭兵小隊的獵殺任務目標另外算敵對（見 mercenaries.js）。
  */
 export const FACTIONS = {
   merchant: {
     name: '黑商', color: 0x707a78, accent: 0xb87a2c, weight: 20,
     attacks: { witch: true },
-    wary: { raider: true },
+    wary: { raider: true, regular: true },
   },
   witch: {
     name: '獵巫者', color: 0x8c1c24, accent: 0x7e1b24, weight: 30,
-    attacks: { player: true, merchant: true, raider: true },
+    attacks: { player: true, merchant: true, raider: true, tribe: true },
     wary: { wanderer: true, mercenary: true },
   },
   raider: {
     name: '劫掠民', color: 0x8a6232, accent: 0xb65a24, weight: 35, loots: true,
-    attacks: { player: true, witch: true },
+    attacks: { player: true, witch: true, regular: true },
     wary: { merchant: true, mercenary: true },
   },
   wanderer: {
@@ -36,18 +37,16 @@ export const FACTIONS = {
   mercenary: {
     name: '傭兵', color: 0x29292b, loots: true, upgrades: true,
     attacks: {},
-    wary: { witch: true, raider: true },
+    wary: { witch: true, raider: true, regular: true },
   },
-  // 曼斯頓正規軍：目前只有外觀（角色預覽），沒有出現比例，敵對關係未定
   regular: {
     name: '曼斯頓正規軍', color: 0x7f7d7a, accent: 0x8a4238, weight: 0,
-    attacks: {},
-    wary: {},
+    attacks: { raider: true, tribe: true },
+    wary: { player: true, merchant: true, wanderer: true, mercenary: true },
   },
-  // 格森斯獵團：裝備與武器池已設定，但沒有出現比例，敵對關係未定
   tribe: {
-    name: '格森斯獵團', color: 0x4c7a4e, accent: 0xf3e8cd, weight: 0,
-    attacks: {},
+    name: '格森斯獵團', color: 0x4c7a4e, accent: 0xf3e8cd, weight: 0, unites: true,
+    attacks: { witch: true, regular: true },
     wary: {},
   },
 };

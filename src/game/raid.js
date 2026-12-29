@@ -47,7 +47,8 @@ import { Gatekeeper } from './gatekeeper.js';
 import { Listener } from './listener.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon } from './windpassBosses.js';
-import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
+import { FACTIONS, sameCombatSide } from './factions.js';
+import { planGroups } from './spawnPlan.js';
 import { factionPack } from '../data/factionPacks.js';
 import { Effects } from './effects.js';
 import { SKILLS } from './skills.js';
@@ -107,13 +108,10 @@ const SUN_AXIS_X = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize
 const SUN_AXIS_Y = SUN_OFFSET.clone().normalize().cross(SUN_AXIS_X);
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
-// 隨機敵人的出現權重（固定點位另外指定）
 // 光線：天空光、地面反光、太陽（顏色與強度）、背景與霧
 const DAY = { sky: 0xb8d2ff, ground: 0x5f5450, skyPower: 1.9, sun: 0xffe0bd, sunPower: 1.8, fog: 0x202937 };
 const NIGHT = { sky: 0xa3b6e8, ground: 0x565060, skyPower: 1.75, sun: 0xb4c4f6, sunPower: 1.4, fog: 0x111725 };
 const INDOOR = { sky: 0xffe6c8, ground: 0x5a4a3e, skyPower: 2.1, sun: 0xffd6a6, sunPower: 1.1, fog: 0x14110e };
-const FACTION_WEIGHTS = FACTION_IDS.filter((id) => FACTIONS[id].weight > 0).map((id) => [id, FACTIONS[id].weight]);
-const GROUP_SIZE = [2, 4];   // 每群人數
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
@@ -312,25 +310,16 @@ export class Raid {
     }
 
     this.scripted = SCRIPTED_MAPS[info.id] ?? null;
-    // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營 ----
+    // ---- 敵人：以生成點為中心成群出現，同一群是同一陣營（分配方式見 spawnPlan.js） ----
     this.enemies = [];
     // 敵人離出生點 40 公尺以上
     const pts = bossTest || noEnemies ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
       bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
-    // 地圖可以自訂陣營比例與駐守範圍（maps/index.js）。Boss 駐地裡的敵人都是 Boss 的同伴，才不會在玩家抵達前自己打起來
-    const garrisons = [...bossSites.map(([, site]) => site.garrison).filter(Boolean), ...(info.garrisons ?? [])];
-    const garrisonAt = (x, y) => garrisons.find(({ area: [gx, gy, w, h] }) => x >= gx && x < gx + w && y >= gy && y < gy + h);
-    const factionWeights = info.factions ? Object.entries(info.factions) : FACTION_WEIGHTS;
-    const anchors = [...pts.filter((p) => p[2]), ...pts.filter((p) => !p[2])];
-    for (const [x, y, fixed] of anchors) {
-      if (this.enemies.length >= ENEMY_COUNT) break;
-      const zone = garrisonAt(x, y);
-      const faction = zone?.faction ?? pickWeighted(zone?.factions ? Object.entries(zone.factions) : factionWeights);
+    for (const { x, y, faction, size, captain } of planGroups(pts, info, bossSites.map(([, site]) => site.garrison).filter(Boolean))) {
       const center = this.world.cellCenter(x, y);
-      const size = Math.min(ENEMY_COUNT - this.enemies.length, GROUP_SIZE[0] + Math.floor(Math.random() * (GROUP_SIZE[1] - GROUP_SIZE[0] + 1)));
       const members = [];
       for (let i = 0; i < size; i++) {
-        const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(this.difficulty.types);
+        const type = i === 0 && captain ? 'captain' : pickWeighted(this.difficulty.types);
         const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
         const e = new Grunt(this, type, pos, faction, enemyProfile(type, faction, this.difficulty));
         members.push(e);
@@ -2079,8 +2068,17 @@ export class Raid {
     }
   }
 
+  /** 團結的陣營（factions.js 的 unites）被玩家攻擊：這局整張地圖的同陣營都把玩家當敵人 */
+  rouseFaction(src, attacker) {
+    const p = this.player, { unites, name } = FACTIONS[src.faction];
+    if (!unites || src.arenaSide != null || src.playerAlly || !attacker || (attacker !== p && attacker.summoner !== p)) return;
+    if (!src.hostileTo(p)) this.ui.message(`${name}與你為敵！`, '#ff8a6a');
+    for (const e of this.enemies) if (e.faction === src.faction) e.provokedBy(p);
+  }
+
   /** src 被原本不敵對的 attacker 攻擊：src 與附近同陣營都對 attacker 記仇 */
   provoke(src, attacker) {
+    this.rouseFaction(src, attacker);
     for (const e of this.enemies) {
       if (e.dead || !sameCombatSide(src, e)) continue;
       // 一般敵人要聯絡得到彼此才會一起記仇，其餘只看距離
@@ -2103,6 +2101,7 @@ export class Raid {
 
   onEnemyKilled(e, killer = null, attackFrom = killer?.pos, cause = 'dot') {
     if (e.dead) return;
+    this.rouseFaction(e, killer); // 一擊斃命不會經過 provoke
     // 一般敵人要聯絡得到死者才會知道，其餘只看距離
     const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
       (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
