@@ -4,8 +4,9 @@
  *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
  *   買價 = 物品價值 × BUY_MUL。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
+ * 商人另外賣自己陣營（factions）用的武器、盔甲與背包，同一件貨可以有好幾位商人賣，限量各自計算。收購價仍照 homeTrader()。
  * 德里克只賣 DEREK_GOODS 這幾樣，每樣每局 1 件。
- * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外。
+ * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品。noShop 不依類別上架，只有同陣營的商人會賣。QUEST_GOODS 例外。
  *
  * 開放條件（沒開放的貨不會出現在貨架上）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
@@ -17,6 +18,8 @@
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
 import { gunAmmo } from './ammo.js';
 import { FACTION_ARMOR } from './factionArmor.js';
+import { FACTION_WEAPONS } from './factionWeapons.js';
+import { FACTION_PACKS } from './factionPacks.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
@@ -54,15 +57,15 @@ const DEREK_GOODS = { vault_iron: 1, rune_ink: 1, letter: 1, toolkit: 2, doctor_
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';
 
-/** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、greetings 每次拜訪隨機說一句。任務在 quests.js（依 trader 欄位對應） */
+/** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、factions 所屬陣營（賣這些陣營的裝備）、greetings 每次拜訪隨機說一句。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
   {
-    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', desc: '醫療用品、容器與公會備品；雜物在這裡賣最好',
+    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', factions: ['wanderer', 'raider'], desc: '醫療用品、容器、公會備品，以及拾荒者與劫掠民的裝備；雜物在這裡賣最好',
     greetings: ['「登記簿在這裡，名字寫清楚一點。」', '「公會不選邊。我也一樣。」',
       '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」'],
   },
   {
-    id: 'margot', name: '獵巫審判官', person: '瑪戈', icon: 'crossbow', desc: '盔甲、頭盔、弩與弩矢',
+    id: 'margot', name: '獵巫審判官', person: '瑪戈', icon: 'crossbow', factions: ['witch'], desc: '盔甲、頭盔、弩、弩矢與獵巫者的裝備',
     greetings: ['「把門關上。隔牆有耳，這裡的牆尤其薄。」', '「你看到什麼就說什麼，別替我下結論。」',
       '「公會有公會的規矩。破壞規矩的人，也包括穿這身衣服的。」', '「站直。甲要合身才擋得住東西。」'],
   },
@@ -72,12 +75,12 @@ export const TRADERS = [
       '「聽見沒有？遠處那一聲，八成是我賣的。」', '「價錢好談，火種先放門外。」'],
   },
   {
-    id: 'sai', name: '黑市符文商', person: '賽伊', icon: 'rune_quake', desc: '符文、刻印與所有武器配件',
+    id: 'sai', name: '黑市符文商', person: '賽伊', icon: 'rune_quake', factions: ['merchant'], desc: '符文、刻印、所有武器配件與黑商的裝備',
     greetings: ['「先看錢，再看貨。」', '「別問來源，我也不問你的。」',
       '「有人跟著你嗎？……那就好。」', '「銀片擦乾淨再還我，指紋會說話。」'],
   },
   {
-    id: 'urga', name: '格森斯獵團', person: '奧菲娜', icon: 'longbow', desc: '弓、箭、近戰武器、背包與獵團裝備',
+    id: 'urga', name: '格森斯獵團', person: '奧菲娜', icon: 'longbow', factions: ['tribe'], desc: '弓、箭、近戰武器、背包與獵團裝備',
     greetings: ['「你走路太大聲，獵物早跑了。」', '「坐。火邊還有位子。」',
       '「刀要自己磨。交給別人磨的刀，認不得你。」', '「帝國人說這裡是他們的地。風可不這麼說。」'],
   },
@@ -94,10 +97,17 @@ const AMMO_TRADER = { bolt: 'margot', arrow: 'urga' }; // 沒列的（火器的�
 
 const TRIBE_GOODS = new Set([...Object.values(FACTION_ARMOR.tribe).flat(), 'windlassxbow', 'birchgun']); // 弓與近戰本來就歸奧菲娜
 
+/** 商人 id → 同陣營的武器、盔甲與背包 */
+const FACTION_GOODS = Object.fromEntries(TRADERS.map((t) => [t.id, new Set((t.factions ?? []).flatMap((f) => [
+  ...Object.values(FACTION_WEAPONS[f]).flat().map(([id]) => id), ...Object.values(FACTION_ARMOR[f]).flat(), ...FACTION_PACKS[f].map(([id]) => id),
+]))]));
+
 /** 物品的自家商人 id */
 export function homeTrader(id) {
   if (TRIBE_GOODS.has(id)) return 'urga';
   const d = ITEMS[id];
+  const own = d.noShop && TRADERS.find((t) => FACTION_GOODS[t.id].has(id)); // 只有同陣營商人賣的，也歸那位商人
+  if (own) return own.id;
   if (DEREK_GOODS[id] && d.cat !== 'loot') return 'derek';
   if (d.weapon) return WEAPON_TRADER[d.weapon.kind];
   if (d.ammo) return AMMO_TRADER[d.ammo.group] ?? 'merrick';
@@ -129,9 +139,9 @@ export function sellValue(traderId, it) {
   return Math.round(v);
 }
 
-function onShelf(id) {
+function onShelf(id, traderId) {
   const d = ITEMS[id], rarity = rarityOf(d);
-  if (d.boss || d.noShop || d.quest || d.cat === 'loot') return false;
+  if (d.boss || (d.noShop && !FACTION_GOODS[traderId].has(id)) || d.quest || d.cat === 'loot') return false;
   return !!d.ammo || QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
 }
 
@@ -154,7 +164,7 @@ export function stockLimit(id) {
 export function traderStock(traderId) {
   return Object.keys(ITEMS)
     .filter((id) => (traderId === 'derek' ? DEREK_GOODS[id]
-      : onShelf(id) && (homeTrader(id) === traderId || (traderId === 'otto' && GUILD_SUPPLIES.includes(id)))))
+      : onShelf(id, traderId) && (homeTrader(id) === traderId || FACTION_GOODS[traderId].has(id) || (traderId === 'otto' && GUILD_SUPPLIES.includes(id)))))
     .map((id) => {
       const a = ITEMS[id].ammo;
       return { id, qty: a ? (a.pen >= AP_PEN ? AMMO_QTY_AP : AMMO_QTY) : 1 };

@@ -21,7 +21,7 @@
  *  reloadGuard：裝填時受到的傷害倍率，盔甲計算之後再乘，流血不算（巴爾薩的圍裙）
  *  stamina：奔跑體力上限的倍率，回滿的時間不變（蒼鷺盔）
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
- *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：只能撿到，商人不賣
+ *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：不依類別上架，只有同陣營的商人賣（traders.js 的 factions），沒有的就只能撿
  */
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
@@ -43,7 +43,7 @@ export const ARMOR = {
   armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
   armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
   armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
-  // 陣營專屬（套組與特色見 factionArmor.js）：拾荒者、劫掠民、黑商與正規軍的只能從他們身上撿，獵巫者的瑪戈有賣，獵團的奧菲娜有賣
+  // 陣營專屬（套組與特色見 factionArmor.js）：由同陣營的商人販售，正規軍的步兵甲與紅纓軍盔只能撿
   scav_quilt:      { name: '拼布棉甲',   slot: 'body', ranged: 2, melee: 2, magic: 0,    dur: 38,  move: 0.98, value: 750,   rarity: 1, noShop: true, look: 'scavQuilt' },
   scav_scrap:      { name: '廢鐵掛甲',   slot: 'body', ranged: 3, melee: 2, magic: 0,    dur: 46,  move: 0.96, value: 1300,  rarity: 2, noShop: true, look: 'scavScrap' },
   raider_furvest:  { name: '毛皮背心',   slot: 'body', ranged: 1, melee: 2, magic: 0,    dur: 40,  move: 0.98, value: 480,   rarity: 1, noShop: true, look: 'raiderFurVest' },

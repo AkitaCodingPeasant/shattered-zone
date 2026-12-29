@@ -30,7 +30,7 @@
 
 盔甲（`ARMOR[id]`，欄位說明在 `armor.js` 檔頭）：
 
-- `boss`、`rarity`：同上。`noShop: true` 表示只能撿到、商人不賣（例：焚風小隊面具）。
+- `boss`、`rarity`：同上。`noShop: true` 表示不依類別上架，不在陣營裝備表裡的就只能撿到（例：焚風小隊面具）。
 - `look`：外觀鍵，胸甲查 `BODY_LOOKS`，頭部查 `HEAD_LOOKS`。
 - 特殊效果，整套盔甲用 `armor.js` 的彙總函式讀：
 

@@ -4,7 +4,7 @@ import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, st
 
 /**
  * 長期進度：地圖與商人的解鎖、商人信任、任務開放的貨、限量貨的已買數量。
- * 存在 save.progress = { maps: [地圖 id], met: [商人 id], trust: { 商人 id: 信任 }, goods: [物品 id], sold: { 物品 id: 這一輪買了幾份 } }
+ * 存在 save.progress = { maps: [地圖 id], met: [商人 id], trust: { 商人 id: 信任 }, goods: [物品 id], sold: { '商人 id.物品 id': 這一輪買了幾份 } }
  */
 export const freshProgress = () => ({ maps: [DEFAULT_MAP], met: [FIRST_TRADER], trust: {}, goods: [], sold: {} });
 
@@ -55,13 +55,14 @@ export function goodsOpen(save, traderId, id) {
 /** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */
 export function offerOf(save, traderId, id) {
   if (!goodsOpen(save, traderId, id)) return { ok: false, left: 0, tag: '', why: '還沒開放' };
-  const left = stockLimit(id) - (save.progress.sold[id] || 0);
+  const left = stockLimit(id) - (save.progress.sold[`${traderId}.${id}`] || 0);
   if (left <= 0) return { ok: false, left: 0, tag: '售完', why: '已售完，下一局後補貨' };
   return { ok: true, left, tag: left === Infinity ? '' : `剩 ${left}`, why: '' };
 }
 
-export function recordSale(save, id) {
-  if (stockLimit(id) !== Infinity) save.progress.sold[id] = (save.progress.sold[id] || 0) + 1;
+export function recordSale(save, traderId, id) {
+  const { sold } = save.progress, key = `${traderId}.${id}`;
+  if (stockLimit(id) !== Infinity) sold[key] = (sold[key] || 0) + 1;
 }
 
 /** 打完一局：限量貨補滿 */

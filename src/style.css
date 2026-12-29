@@ -554,9 +554,8 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .q-rewards .q-money { color: #8fdf7a; font-weight: 700; }
 .q-detail .btns { margin-top: 14px; }
 .trader-say { white-space: pre-line; }
-/* 交易時左右兩欄的底部（按鈕、說明）一樣高，捲動區才會上下對齊 */
-#stash.trading .pane-foot { height: 72px; margin: 0; overflow: hidden; }
-#shop-pane .pane-foot .btns { margin-bottom: 4px; }
+/* 交易時左右兩欄的底部說明一樣高，捲動區才會上下對齊 */
+#stash.trading .pane-foot { height: 34px; margin: 0; overflow: hidden; }
 #shop-pane .pane-foot p { margin: 0; }
 #stash:not(.questing) #trader-say { display: none; } /* 寒暄、接受／交付台詞只在任務子分頁顯示 */
 /* 信箱 */
@@ -595,8 +594,6 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .cr-needs { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #c87a6a; }
 .cr-needs .ok { color: #8fdf7a; }
 .cr-state { color: #e8c470; }
-/* 保留的雜物：左下角小書籤 */
-.keep-mark { position: absolute; left: 3px; bottom: 3px; width: 9px; height: 13px; background: #e8c470; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%); z-index: 1; pointer-events: none; }
 /* 商人名稱（和子分頁同一行，高度和右邊倉庫的標題一樣）與寒暄 */
 #sec-trader > h3 { display: flex; align-items: center; gap: 12px; }
 #trader-name { color: #e8c470; }

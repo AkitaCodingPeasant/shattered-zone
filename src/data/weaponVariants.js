@@ -148,12 +148,12 @@ export const WEAPON_VARIANTS = {
     name: '守軍火槍', base: 'musket', cat: 'weapon', value: 500, stack: 1, rarity: 1, noShop: true,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.024, range: 42, mag: 1, rpm: 60, reload: 2.6, bloom: 0.09, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
   },
-  // 鏽火繩槍：拾荒者的老槍，最便宜的長槍，不準、裝得慢；只能撿，不能改裝
+  // 鏽火繩槍：拾荒者的老槍，最便宜的長槍，不準、裝得慢；不能改裝
   matchlock: {
     name: '鏽火繩槍', base: 'musket', cat: 'weapon', value: 350, stack: 1, rarity: 1, noShop: true,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 62, pellets: 1, spread: 0.034, range: 34, mag: 1, rpm: 60, reload: 3.2, bloom: 0.098, recoilV: 1.6, noise: 40, aimView: 40, aimPush: 9 },
   },
-  // 鐵管槍：拾荒者用水管拼的單發霰彈槍，射程很短；只能撿，不能改裝
+  // 鐵管槍：拾荒者用水管拼的單發霰彈槍，射程很短；不能改裝
   pipegun: {
     name: '鐵管槍', base: 'blunderbuss', cat: 'weapon', value: 250, stack: 1, rarity: 1, noShop: true,
     weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 13, pellets: 8, spread: 0.19, range: 11, mag: 1, rpm: 60, reload: 2.8, bloom: 0.098, recoilV: 2, noise: 38, aimView: 30, aimPush: 4 },

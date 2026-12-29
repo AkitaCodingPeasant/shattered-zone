@@ -207,7 +207,7 @@ export const ITEMS = {
   bag_hauler: { name: '獵團馱包', cat: 'pack', value: 2900, stack: 1, rarity: 3, pack: [5, 6], sections: [[0, 0, 5, 2], [0, 2, 5, 4]] },
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
-  // 陣營招牌（誰會背見 factionPacks.js）：只能從敵人身上撿，樺皮弓袋由奧菲娜販售
+  // 陣營招牌（誰會背見 factionPacks.js）：由同陣營的商人販售
   bag_basket: { name: '拾荒背簍', cat: 'pack', value: 650, stack: 1, rarity: 1, noShop: true, pack: [3, 6] },
   bag_plunder: { name: '劫掠皮囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, noShop: true, pack: [4, 5], sections: [[0, 0, 4, 3], [0, 3, 2, 2], [2, 3, 2, 2]] },
   bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [5, 5], sections: [[0, 0, 5, 4], [0, 4, 2, 1], [2, 4, 1, 1], [3, 4, 2, 1]] },

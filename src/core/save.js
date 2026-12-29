@@ -262,7 +262,6 @@ export function defaultSave() {
     mail: [],    // 信箱（core/mail.js）
     crafts: {},  // 藏身處進行中的製作（core/crafting.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
-    keep: [],    // 手動標記「保留」的雜物 id，出售全部雜物時跳過
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
   };
@@ -379,7 +378,7 @@ export function loadSave() {
       s.mail ||= [];
       s.crafts ||= {};
       s.armory ||= freshArmory();
-      s.keep ||= [];
+      delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
       return s;
     }

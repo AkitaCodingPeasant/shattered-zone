@@ -150,7 +150,6 @@ export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
  * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
  * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、attrs 額外屬性字串
  *       noBadge 不顯示右下角的數量
- *       keep 標出「保留」記號（出售全部雜物時跳過）
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
 export function itemCell(item, src, idx, opts = {}) {
@@ -169,7 +168,6 @@ export function itemCell(item, src, idx, opts = {}) {
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
-    ${opts.keep ? '<div class="keep-mark"></div>' : ''}
     ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
     <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
     ${badge ? `<div class="badge">${badge}</div>` : ''}
