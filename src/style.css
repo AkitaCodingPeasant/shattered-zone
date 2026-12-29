@@ -344,6 +344,8 @@ button.demo { background: #2a3550; border-color: #4a6090; }
 .igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
 .igrid .cell.gbg { background: #1b1f1b; border: 1px solid #2a2f2a; }
 .igrid .cell.gi { z-index: 1; }
+/* 商店裡的背包：只能看 */
+.grid-preview .igrid { pointer-events: none; }
 /* 背包的隔間：外框蓋在格線上，相鄰的兩個隔間看得出分開 */
 .igrid .sect { z-index: 2; pointer-events: none; border: 2px solid #8a7c55; border-radius: 3px; margin: -1px; }
 .igrid .cell .nm { font-size: 11px; }

@@ -81,5 +81,10 @@ export function packInnerHTML(item, grid, src) {
   return `<h4>內容物 <span class="dim small">${grid.opts.sections ? `${grid.cells} 格` : `${grid.w}×${grid.h}`}</span></h4>${gridHTML(grid, src)}`;
 }
 
+/** 還沒買下的背包：只給看大小與隔間，格子不接受點擊和拖放 */
+export function packPreviewHTML(grid) {
+  return `<h4>內部格子 <span class="dim small">${grid.opts.sections ? `${grid.cells} 格` : `${grid.w}×${grid.h}`}・買下後才能放東西</span></h4><div class="grid-preview">${gridHTML(grid, 'preview')}</div>`;
+}
+
 export const isPack = (it) => !!(it && packOf(it));
 export const catOf = (it) => ITEMS[it.id].cat;

@@ -23,7 +23,7 @@ import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
-import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
+import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror'];
@@ -1022,6 +1022,7 @@ export class StashScreen {
       } else {
         const inner = packOf(it) && it === c.save.loadout.backpack ? '<p class="dim small">內容物在「背包」欄</p>'
           : it === c.save.loadout.vault ? '<p class="dim small">內容物在「貼身鐵匣」欄</p>'
+          : packOf(it) && base === 'shop' ? packPreviewHTML(packGrid(it))
           : packOf(it) && (loc.src === 'stash' && !this.shipTo || base === 'doll') ? packInnerHTML(it, packGrid(it), `open.${win.id}`)
           : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用，出售全部雜物時會跳過</p>` : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: openable }));
