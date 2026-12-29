@@ -466,7 +466,7 @@ export class StashScreen {
     const open = shop.goods.filter((it) => goodsOpen(c.save, tid, it.id)), key = open.map((it) => it.id).join();
     if (key !== shop.key) {
       shop.key = key;
-      shop.grid = new Grid(STASH_W, 1, open);
+      shop.grid = new Grid(STASH_W, 1, open, { noRotate: true });
       shop.grid.sort();
       shop.grid.h = Math.max(shop.grid.h, SHOP_MIN_ROWS);
     }

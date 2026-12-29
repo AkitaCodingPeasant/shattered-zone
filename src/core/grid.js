@@ -15,6 +15,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣，以及標了 noVault 的（要帶出來的任務道具、開發版的帽子架與衣櫃），可以放一般容器
  *   count    算件數：每件物品不論大小只佔一格（行囊箱、帽子架、衣櫃）
  *   sections 隔間 [[x, y, 寬, 高]]（有分隔的背包）：物品要整件在同一個隔間裡，隔間以外的格子不能用
+ *   noRotate 自動排列時不旋轉物品（商人貨架）
  *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
  */
 export class Grid {
@@ -79,7 +80,7 @@ export class Grid {
   findSpot(it, ignore = it) {
     if (!this.accepts(it)) return null;
     const [w, h] = this.size(it, false);
-    const rots = w === h ? [false] : [false, true];
+    const rots = w === h || this.opts.noRotate ? [false] : [false, true];
     // 有隔間的背包：先用大小剛好的隔間（例如手弩放進 1×2 的直袋，不佔大袋子）
     for (const [x, y, sw, sh] of this.opts.sections ?? []) {
       const r = rots.find((q) => (q ? sw === h && sh === w : sw === w && sh === h));

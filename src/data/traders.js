@@ -65,7 +65,7 @@ export const TRADERS = [
       '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」'],
   },
   {
-    id: 'margot', name: '獵巫審判官', person: '瑪戈', icon: 'crossbow', factions: ['witch'], desc: '盔甲、頭盔、弩、弩矢與獵巫者的裝備',
+    id: 'margot', name: '獵巫審判官', person: '瑪戈', icon: 'crossbow', factions: ['witch', 'regular'], desc: '盔甲、頭盔、弩、弩矢，以及獵巫者與正規軍的裝備',
     greetings: ['「把門關上。隔牆有耳，這裡的牆尤其薄。」', '「你看到什麼就說什麼，別替我下結論。」',
       '「公會有公會的規矩。破壞規矩的人，也包括穿這身衣服的。」', '「站直。甲要合身才擋得住東西。」'],
   },
