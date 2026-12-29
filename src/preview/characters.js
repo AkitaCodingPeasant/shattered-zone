@@ -897,8 +897,32 @@ function followTravel(a, [side, forward], yaw) {
   controls.target.add(travelled);
 }
 
+// WASD 平移：沿地面移動，離得越遠移得越快
+const PAN_KEYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
+const PAN_SPEED = 0.9; // 每秒移動鏡頭距離的幾倍
+const held = new Set(), panRight = new THREE.Vector3(), panMove = new THREE.Vector3();
+addEventListener('keydown', (e) => {
+  if (!PAN_KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); // 選單還在焦點上時，按字母會換選項
+  document.activeElement?.blur();
+  held.add(e.code);
+});
+addEventListener('keyup', (e) => held.delete(e.code));
+addEventListener('blur', () => held.clear());
+function panCamera(dt) {
+  let x = 0, z = 0;
+  for (const code of held) { x += PAN_KEYS[code][0]; z += PAN_KEYS[code][1]; }
+  if (!x && !z) return;
+  panRight.setFromMatrixColumn(camera.matrix, 0).setY(0).normalize();
+  panMove.set(panRight.z, 0, -panRight.x).multiplyScalar(z).addScaledVector(panRight, x)
+    .setLength(PAN_SPEED * dt * camera.position.distanceTo(controls.target));
+  camera.position.add(panMove);
+  controls.target.add(panMove);
+}
+
 let last = performance.now(), time = 0;
 function frame(now) {
+  panCamera(Math.min(0.05, (now - last) / 1000));
   const dt = Math.min(0.05, (now - last) / 1000) * ui.speed;
   last = now;
   time += dt;
