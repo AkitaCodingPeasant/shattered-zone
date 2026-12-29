@@ -381,19 +381,11 @@ function urga() {
 }
 
 // ---------- 德里克：神祕的中年貴族，白色束髮與短鬚、深藍灰大衣、單邊短披肩 ----------
-/** 修短的鬍鬚：沿著下顎的一片，中間避開嘴，往兩側收窄接到鬢角 */
-function shortBeard(mat) {
-  const half = 1.32;
-  return fabric([0, 0.12, 0.35, 0.6, 0.85, 1], 36, (t, u) => {
-    const a = (u * 2 - 1) * half, side = Math.abs(a) / half;
-    const top = -0.135 + 0.155 * smoothstep(side, 0.3, 1), bottom = -0.262 + 0.2 * smoothstep(side, 0.35, 1);
-    const h = top + (bottom - top) * t;
-    // 上下緣貼著臉，中間才有厚度
-    const r = 0.298 + 0.026 * Math.sin(Math.PI * t) ** 0.6 * (1 - 0.45 * side) + 0.003 * Math.cos(a * 44);
-    const flat = Math.sqrt(Math.max(0.001, r * r - h * h));
-    return [Math.sin(a) * flat, h, Math.cos(a) * flat];
-  }, mat);
-}
+/** 修短的下巴鬍：幾束直向的短鬚往下收尖，不連到鬢角 */
+const chinBeard = (mat) => group(...[[0, -0.284, 0.044], [-0.036, -0.27, 0.036], [0.036, -0.27, 0.036], [-0.066, -0.246, 0.026], [0.066, -0.246, 0.026]].map(([x, tip, r]) => {
+  const z = 0.262 - Math.abs(x) * 0.35;
+  return tapered([[x, -0.168, z], [x * 0.95, (tip - 0.168) / 2, z + 0.008], [x * 0.6, tip, z - 0.006]], r, mat);
+}));
 function derek() {
   const slate = cloth(0x566273), dark = cloth(0x353d4b), charcoal = cloth(0x4a4c53), black = cloth(0x1b1c21), boots = material(0x1d1b1e, 0.6), white = cloth(0xf0eee8);
   const hair = LOOKS.derek.tint;
@@ -427,7 +419,7 @@ function derek() {
   body.add(stud(0.026, brightSilver, ...clasp), stud(0.02, brightSilver, pin.x, pin.y, pin.z),
     ...[0.055, 0.095].map((sag) => cord([clasp, [(clasp[0] + pin.x) / 2, (clasp[1] + pin.y) / 2 - sag, 0.315], [pin.x, pin.y, pin.z]], 0.0065, silver)));
 
-  const head = group(shortBeard(hair), stud(0.03, material(0xe5b48e, 0.75), 0, -0.045, 0.306));
+  const head = group(chinBeard(hair), stud(0.03, material(0xe5b48e, 0.75), 0, -0.045, 0.306));
   for (const s of sides) head.add(tapered([[s * 0.002, -0.093, 0.304], [s * 0.05, -0.104, 0.302], [s * 0.1, -0.122, 0.284], [s * 0.128, -0.158, 0.262]], 0.024, hair),
     placed(slab(0.088, 0.019, 0.022, 0.006, hair, 0, 0, 0), [s * 0.103, 0.088, 0.273], [-0.3, s * 0.35, s * 0.1]));
 
