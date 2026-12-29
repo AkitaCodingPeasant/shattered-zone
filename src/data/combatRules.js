@@ -9,7 +9,7 @@ export const BOW_COOL = 0.25;     // 弓射出後多久才能再拉弓（秒）
 export const BLOOM_DECAY = 0.05;  // 射擊擴散（武器的 bloom）每秒收回多少（弧度）
 export const BLOOM_MAX = 0.19;    // 射擊擴散累積上限（弧度）
 // 停火越久回復越快：[停火滿幾秒, 回復倍率]，秒數由小到大
-export const BLOOM_REST = [[0, 1], [0.75, 2], [1.25, 3]];
+export const BLOOM_REST = [[0, 1], [0.5, 2], [1.25, 3]];
 /** 射擊擴散 bloom 再過 dt 秒後剩多少；idle 是這段時間開始時已經停火幾秒 */
 export function settleBloom(bloom, idle, dt) {
   const end = idle + dt;
