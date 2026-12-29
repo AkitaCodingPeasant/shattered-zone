@@ -7,8 +7,8 @@ import { shotDef } from '../data/items.js';
 import { armorHit } from '../data/armor.js';
 import { STATUS } from '../data/status.js';
 import {
-  AIM_MUL, BLOOM_DECAY, BLOOM_MAX, BOW_COOL, CHAIN_AT, CRIT_MUL, HIP_MUL, HIT_RADIUS,
-  MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL,
+  AIM_MUL, BLOOM_MAX, BOW_COOL, CHAIN_AT, CRIT_MUL, HIP_MUL, HIT_RADIUS,
+  MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL, settleBloom,
 } from '../data/combatRules.js';
 
 /** 打空後裝滿要幾秒（逐發裝填 = 每發秒數 × 彈匣） */
@@ -51,7 +51,7 @@ export function timeline(def, shot, n) {
     else if (def.cycle && mag > 0) wait = Math.max(wait, def.cycle);
     if (mag <= 0) { wait = Math.max(wait, fullReload(def)); mag = def.mag; }
     bloom = Math.min(bloom + (def.bloom || 0), BLOOM_MAX);
-    bloom = Math.max(0, bloom - wait * BLOOM_DECAY);
+    bloom = settleBloom(bloom, 0, wait);
     t += wait;
   }
   return out;
