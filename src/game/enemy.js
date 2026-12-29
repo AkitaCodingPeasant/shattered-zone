@@ -832,7 +832,7 @@ export class Enemy {
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
     if (w.kind === 'bow') w.draw = w.def.draw;
-    let spread = w.spread + w.bloom * AIM_MUL + (this.t.aimErr || 0); // 敵人都是瞄準後開火
+    let spread = w.spread + (this.isBoss ? 0 : w.bloom * AIM_MUL) + (this.t.aimErr || 0); // 敵人都是瞄準後開火；Boss 不受射擊擴散影響
     w.fire();
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;
