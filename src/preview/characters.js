@@ -302,7 +302,6 @@ const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 const weaponDef = (id) => ITEMS[PREVIEW_MODELS[id]?.base ?? id].weapon;
 /** 格森斯獵團還沒進戰局，武器先列在這裡；其他陣營看 data/factionWeapons.js */
 const TRIBE_WEAPONS = ['birchbow', 'antlerbow', 'windlassxbow', 'birchgun', 'hornknife', 'leafspear', 'longbow', 'recurve', 'warbow', 'crossbow', 'musket', 'deerrifle', 'boarspear', 'hatchet'];
-const WEAPON_KINDS = [['火器', ['gun']], ['弓弩', ['bow', 'xbow']], ['近戰', ['melee']]];
 /** 「武器」頁的分塊：每個陣營會拿的武器，沒有陣營拿的放最後一塊 */
 const WEAPON_GROUPS = (() => {
   const pools = Object.entries(FACTION_WEAPONS).map(([id, types]) => [id, FACTIONS[id].name, new Set(Object.values(types).flat().map(([w]) => w))]);
@@ -311,7 +310,7 @@ const WEAPON_GROUPS = (() => {
   return pools.map(([id, name, set]) => ({
     id: id || 'other', name, look: id || 'player',
     own: new Set(id ? [...set].filter((w) => pools.every((p) => p[0] === id || !p[2].has(w))) : []),
-    kinds: WEAPON_KINDS.map(([kindName, kinds]) => [kindName, PREVIEW_WEAPONS.filter((w) => set.has(w) && kinds.includes(weaponDef(w).kind))]).filter(([, ids]) => ids.length),
+    ids: PREVIEW_WEAPONS.filter((w) => set.has(w)),
   }));
 })();
 /** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
@@ -371,24 +370,26 @@ function buildLayout() {
       }
     });
   } else if (ui.mode === 'weapons') {
-    // 一個陣營一塊，由上往下排：火器、弓弩、近戰各自換列。共用的武器每個陣營都排，只有這個陣營會拿的標成金色
-    const WX = DX * 1.3, WZ = DZ * 1.4, PER_ROW = 8;
-    let z = 0, wide = 1;
-    for (const g of WEAPON_GROUPS.filter((g) => !ui.weaponFaction || g.id === ui.weaponFaction)) {
-      layoutGroup.add(label(g.name, -2.6, z - 1.5, 0.5, '#ffd27a'));
-      for (const [kindName, ids] of g.kinds) {
-        layoutGroup.add(label(kindName, -2.6, z, 0.34));
-        ids.forEach((id, i) => {
-          const c = i % PER_ROW, wz = z + Math.floor(i / PER_ROW) * WZ;
-          place(makeActor({ faction: g.look, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * WX, wz);
-          layoutGroup.add(label(weaponName(id), c * WX - 0.4, wz + 1.1, 0.28, g.own.has(id) ? '#ffd27a' : undefined));
-          wide = Math.max(wide, c + 1);
+    // 一個陣營一塊，兩塊並排。共用的武器每個陣營都排，只有這個陣營會拿的標成金色
+    const WX = DX * 1.3, WZ = DZ * 1.4, PER_ROW = 6, BLOCK = PER_ROW * WX + 1.6;
+    const shown = WEAPON_GROUPS.filter((g) => !ui.weaponFaction || g.id === ui.weaponFaction);
+    let z = 0, right = 0, low = 0;
+    for (let n = 0; n < shown.length; n += 2) {
+      const pair = shown.slice(n, n + 2);
+      pair.forEach((g, side) => {
+        const x = side * BLOCK;
+        layoutGroup.add(label(g.name, x - 0.4, z - 2.4, 0.5, '#ffd27a'));
+        g.ids.forEach((id, i) => {
+          const wx = x + (i % PER_ROW) * WX, wz = z + Math.floor(i / PER_ROW) * WZ;
+          place(makeActor({ faction: g.look, armor: SETS[ui.set].ids, weaponId: id, seed: i }), wx, wz);
+          layoutGroup.add(label(weaponName(id), wx - 0.4, wz + 1.1, 0.28, g.own.has(id) ? '#ffd27a' : undefined));
+          right = Math.max(right, wx);
+          low = Math.max(low, wz);
         });
-        z += Math.ceil(ids.length / PER_ROW) * WZ;
-      }
-      z += WZ * 0.6;
+      });
+      z = low + WZ * 1.8;
     }
-    cols = 1 + (wide - 1) * 1.3; rows = 1 + (z - WZ * 1.6) / DZ;
+    cols = 1 + right / DX; rows = 1 + low / DZ;
   } else if (ui.mode === 'boss') {
     rows = 1;
     const addBoss = (id, x, z = 0, labelOffset = 1.27) => {
