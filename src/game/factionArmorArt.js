@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HEAD_Y, Y, geo, lathe, mat, part, shell } from './chibiParts.js';
 import { AVENTAIL, CAVALRY, CUIRASS, GREAT, M, STUDDED, block, both, flatRing, mailRows, merged, onHead, pauldron, rib, ridgedChest, rivets, row, scaleRow, sector, worn } from './armorArt.js';
 import { OILCLOTH } from './clothes.js';
-import { TRIBE, WITCH, fourStar, furMat, furTuft, leafAt, makeHeadband, makeTricorn, makeWitchHat, raiderRag, sheet, whiteFurRing } from './factionGear.js';
+import { REGULAR, TRIBE, WITCH, fourStar, furMat, furTuft, leafAt, makeHeadband, makeTricorn, makeWitchHat, raiderRag, sheet, whiteFurRing } from './factionGear.js';
 
 /**
  * 陣營專屬盔甲的外觀，格式同 armorArt.js。清單與等級在 data/factionArmor.js。
@@ -91,7 +91,49 @@ const leafPauldron = (s, layers) => layers.flatMap(([x, y, len, m], k) => {
 /** 頭盔後頸的白毛 */
 const tribeNeck = () => whiteFurRing('neck', [[0.325, -0.12, 0.2, 0.3], [0.33, -0.04, 0.19, 0.3], [0.305, 0.02, 0.16, 0.35]], 12, Math.PI - 1.2, Math.PI + 1.2).map((o) => { o.position.y = HEAD_Y; return o; });
 
+// ---------- 曼斯頓正規軍：紅鐵雙色棉布、灰鋼、鞣皮帶 ----------
+const A = {
+  red: () => mat('regularRed', REGULAR.red, { r: 0.9, side: D }),
+  redDark: () => mat('armyRedDark', 0x6b322a, { r: 0.92, side: D }),
+  iron: () => mat('armyIronCloth', 0x67676a, { r: 0.9, side: D }),
+  ironDark: () => mat('armyIronClothDark', 0x4d4e52, { r: 0.92, side: D }),
+  steel: () => mat('armySteel', 0x9ba3ac, { r: 0.42, m: 0.38, side: D }),
+  steelDark: () => mat('armySteelDark', 0x666e78, { r: 0.46, m: 0.38, side: D }),
+  belt: () => mat('armyBelt', 0xc9ae7c, { r: 0.9, side: D }),
+};
+const ARMY_SKIRT = [[0.374, 0.135], [0.358, 0.25], [0.33, 0.38], [0.308, 0.47]];
+/** 貼著中稜胸甲（CUIRASS）的斜皮帶：從 [角度, 高度] 到 [角度, 高度]，寬 w */
+const chestBelt = ([a0, y0], [a1, y1], w) => sheet(18, 2, (i, j) => {
+  const t = i / 18, a = a0 + (a1 - a0) * t, y = y0 + (y1 - y0) * t + (j / 2 - 0.5) * w;
+  const k = Math.min(CUIRASS.length - 1, Math.max(1, CUIRASS.findIndex(([, h]) => h >= y))), [[r0, h0], [r1, h1]] = [CUIRASS[k - 1], CUIRASS[k]];
+  const r = r0 + (r1 - r0) * (y - h0) / (h1 - h0) + 0.012, front = Math.atan2(Math.sin(a), Math.cos(a));
+  return [Math.sin(a) * r, y, Math.cos(a) * r + 0.05 * Math.max(0, 1 - Math.abs(front) / 0.6) * Math.max(0, 1 - Math.abs(y - 0.62) / 0.3)];
+});
+
 export const FACTION_BODY_LOOKS = {
+  // ---------- 曼斯頓正規軍（4、5 級是板甲與胸甲騎兵甲） ----------
+  // 3 級：紅鐵雙色的絎縫棉甲外罩灰鋼胸甲，胸前交叉的鞣皮帶與方扣，單層肩甲
+  armyInfantry: {
+    glove: 'leather', waist: 0.335, tabZ: 0.31,
+    build: () => [
+      ...[1, -1].flatMap((s) => [
+        worn(merged(`armySkirt${s}`, () => [sector(ARMY_SKIRT, s * Math.PI / 2, Math.PI, 14)]), s > 0 ? A.red() : A.iron()),
+        // 絎縫線與下襬包邊
+        worn(merged(`armyQuilt${s}`, () => [
+          ...row(6, 0.36, 2.8).map((a) => rib(ARMY_SKIRT.map(([r, y]) => [r + 0.002, y]), a * s, 0.009)),
+          sector([[0.379, 0.128], [0.375, 0.165]], s * Math.PI / 2, Math.PI, 14),
+        ]), s > 0 ? A.redDark() : A.ironDark()),
+      ]),
+      worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), A.steel()),
+      worn(merged('armyDark', () => [
+        sector([[0.352, 0.375], [0.342, 0.41], [0.32, 0.45]], 0, TAU, 24), flatRing(0.223, 0.024, 0.905),
+      ]), A.steelDark()),
+      worn(merged('armyRivets', () => row(12, TAU / 24, TAU * 23 / 24).map((a) => new THREE.SphereGeometry(0.013, 5, 4).translate(Math.sin(a) * 0.35, 0.392, Math.cos(a) * 0.35))), A.steel()),
+      worn(merged('armyBelts', () => [-1, 1].flatMap((s) => [chestBelt([s * 0.72, 0.8], [-s * 0.8, 0.47], 0.056), chestBelt([Math.PI + s * 0.72, 0.8], [Math.PI - s * 0.8, 0.47], 0.056)])), A.belt()),
+      worn(merged('armyBuckle', () => [new THREE.BoxGeometry(0.082, 0.082, 0.02).rotateZ(Math.PI / 4).translate(0, 0.642, 0.405)]), M.silver()),
+      ...both((s) => pauldron(s, [{ r: 0.17, x: 0.4, y: 0.74, m: A.steel(), rim: A.steelDark(), rimT: 0.014 }], 0.5)),
+    ],
+  },
   // ---------- 格森斯獵團 ----------
   // 2 級：咖啡皮甲，胸前白皮繩交叉，綠布下襬
   tribeHide: {
@@ -441,6 +483,34 @@ const scavCloth = () => [onHead(merged('scavCloth', () => [
 const lift = (d, parts) => { for (const p of parts) p.position.y += d; return parts; };
 
 export const FACTION_HEAD_LOOKS = {
+  // ---------- 曼斯頓正規軍 ----------
+  // 4 級：前伸的鋼帽舌（輪廓同軍帽）、三道護面柱、層疊護頸，頂上往後垂的紅鐵雙色盔纓
+  armyHelm: (u) => {
+    const dome = [[0.338, -0.02], [0.342, 0.06], [0.318, 0.17], [0.245, 0.27], [0.125, 0.335], [0.001, 0.352]];
+    const peak = (i, j) => {
+      const a = (j / 18 - 0.5) * 2.3, r = 0.335 + 0.185 * (i / 4) * Math.max(0, Math.cos(a * 0.72)) ** 0.7;
+      return [Math.sin(a) * r, 0.085 - 0.05 * (i / 4), Math.cos(a) * r];
+    };
+    return [
+      onHead(lathe('armyHelmDome', dome, 28), A.steel()),
+      onHead(merged('armyHelmPeak', () => [sheet(4, 18, peak), ...[-1.25, 1.25].map((a) => sector([[0.29, -0.23], [0.325, -0.14], [0.342, 0.0]], a, 0.72, 6))]), A.steelDark()),
+      // 護頸：三片往外張的鋼板
+      onHead(merged('armyHelmTail', () => [[0.352, 0.37, -0.06], [0.366, 0.39, -0.145], [0.382, 0.412, -0.23]].map(([r0, r1, y]) =>
+        sector([[r1, y - 0.075], [(r0 + r1) / 2, y - 0.02], [r0 - 0.012, y + 0.035]], Math.PI, 2.7, 16))), A.steel()),
+      onHead(merged('armyHelmTrim', () => [
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(19, 0, 18).map((j) => new THREE.Vector3(...peak(4, j)))), 30, 0.013, 5, false),
+        sector([[0.346, 0.035], [0.349, 0.06], [0.344, 0.085]], 0, TAU, 28),
+        ...[0, TAU / 6, TAU / 3, Math.PI, TAU * 2 / 3, TAU * 5 / 6].map((a) => rib(dome.slice(1).map(([r, y]) => [r + 0.003, y + 0.002]), a, 0.011)),
+        ...[-0.42, 0, 0.42].map((a) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.455, 0.036], [0.45, -0.06], [0.405, -0.19]].map(([r, y]) =>
+          new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r))), 10, 0.0125, 6, false)),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(9, -1.25, 1.25).map((a) => { const r = 0.27 + 0.135 * Math.cos(a); return new THREE.Vector3(Math.sin(a) * r, -0.19, Math.cos(a) * r); })), 16, 0.0125, 6, false),
+        new THREE.CylinderGeometry(0.03, 0.045, 0.06, 10).translate(0, 0.37, -0.02),
+      ]), M.silver()),
+      ...(u.mercenaryFeather ? [] : [1, -1].map((s) => onHead(merged(`armyPlume${s}`, () => row(5, 0, 4).map((k) => spike([
+        [s * 0.012, 0.385, -0.02], [s * (0.03 + k * 0.012), 0.47 - k * 0.018, -0.13], [s * (0.045 + k * 0.022), 0.4 - k * 0.03, -0.32], [s * (0.04 + k * 0.024), 0.2 - k * 0.02, -0.45 + k * 0.01]],
+      0.043, 12, 0.7))), s > 0 ? A.red() : A.iron()))),
+    ];
+  },
   // ---------- 格森斯獵團：等級越高鹿角越大 ----------
   // 2 級：綠呢獵帽，前尖後翹，帽側插兩根白羽毛
   tribeHat: () => {

@@ -9,7 +9,7 @@
  *   曼斯頓正規軍 3～5             最耐用、最重
  *   格森斯獵團 2～5               頭盔不擋視野（低階的還會加視野）、耐久偏低
  *
- * FACTION_ARMOR：陣營 → 等級 → [胸甲 id, 頭盔 id]，null 是還沒做的件
+ * FACTION_ARMOR：陣營 → 等級 → [胸甲 id, 頭盔 id]
  * NEUTRAL_ARMOR：不屬於任何陣營的組合，玩家與傭兵在預覽裡穿這些
  */
 import { ARMOR, ARMOR_SLOTS } from './armor.js';
@@ -19,7 +19,7 @@ export const FACTION_ARMOR = {
   raider: { 1: ['raider_furvest', 'raider_furcap'], 2: ['armor_chain', 'raider_studcap'], 3: ['armor_studded', 'raider_skull'] },
   merchant: { 2: ['merchant_padded', 'merchant_hat'], 3: ['armor_scale', 'merchant_scale'], 4: ['armor_vest', 'merchant_visor'], 5: ['merchant_king', 'merchant_mask'] },
   witch: { 2: ['witch_coat', 'witch_tricorn'], 3: ['witch_cuirass', 'witch_helm'], 4: ['witch_judge', 'helm_visor'], 5: ['witch_heavy', 'witch_mask'] },
-  regular: { 3: [null, 'helm_iron'], 4: ['armor_plate', null], 5: ['armor_cuirass', 'helm_great'] },
+  regular: { 3: ['army_infantry', 'helm_iron'], 4: ['armor_plate', 'army_helm'], 5: ['armor_cuirass', 'helm_great'] },
   tribe: { 2: ['tribe_hide', 'tribe_hat'], 3: ['tribe_bone', 'tribe_horn'], 4: ['tribe_warden', 'tribe_antler'], 5: ['tribe_stag', 'tribe_crown'] },
 };
 
