@@ -99,7 +99,16 @@ const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: '
 const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
 
 const ui = { mode: 'armor', armorFaction: '', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
-const hairPreview = { style: '', color: '', ironHelmet: true };
+/** 「隨機」髮型：同一個角色換武器、換動作時不變，重新載入頁面才重抽。Boss 與商人維持自己的髮型 */
+const RANDOM_HAIR = 'random', hairSalt = Math.floor(Math.random() * 1e6);
+function randomHair(faction, seed) {
+  const styles = Object.keys(HAIR_STYLES);
+  let h = hairSalt + seed * 7919;
+  for (const ch of faction) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
+  const v = Math.sin(h) * 43758.5453;
+  return styles[Math.floor((v - Math.floor(v)) * styles.length)];
+}
+const hairPreview = { style: RANDOM_HAIR, color: '', ironHelmet: true };
 let meleeWeaponIds = [];
 let actionTime = 0;
 
@@ -190,6 +199,7 @@ const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
 
 function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairStyle, pack = null, old = false, seed = 0 }) {
   const f = factionOf(faction);
+  const randomStyle = boss || trader || old || hairStyle ? null : randomHair(faction, seed);
   let mesh;
   if (ELEMENT_TRIO[boss]) {
     mesh = makeTrioModel(boss);
@@ -210,6 +220,9 @@ function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairSt
       tunic: f.color, accent: f.accent, faction, skin: faction === 'player' ? 0 : seed % 4,
       hair: faction === 'player' ? PLAYER_HAIR.color : (seed * 7) % HAIR_COLORS.length, hairStyle,
     });
+    mesh.userData.presetHair = mesh.userData.hairStyle;
+    // 合併樣本建好後就不能再換髮型，要先套上
+    if (randomStyle && hairPreview.style === RANDOM_HAIR) setChibiHair(mesh, randomStyle, mesh.userData.hairColor);
     setChibiArmor(mesh, armorItems(armor));
     setChibiWeapon(mesh, withMod(weaponId));
     setChibiPack(mesh, pack);
@@ -226,14 +239,14 @@ function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairSt
     mesh.add(shape);
     return shape;
   });
-  const defaultHair = [mesh.userData.hairStyle, mesh.userData.hairColor];
-  return { mesh, old, boss, trader, light: !boss && isLight(armor), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  const defaultHair = [mesh.userData.presetHair ?? mesh.userData.hairStyle, mesh.userData.hairColor];
+  return { mesh, old, boss, trader, light: !boss && isLight(armor), defaultHair, randomStyle, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function updateHairPreview() {
-  for (const { mesh, old, boss, trader, defaultHair: [style, color] } of actors) {
+  for (const { mesh, old, boss, trader, defaultHair: [style, color], randomStyle } of actors) {
     if (old || mesh.userData.merge) continue; // 換髮型會拆回零件
-    const previewStyle = ui.mode === 'hair' ? style : hairPreview.style || style;
+    const previewStyle = ui.mode === 'hair' ? style : hairPreview.style === RANDOM_HAIR ? randomStyle ?? style : hairPreview.style || style;
     setChibiHair(mesh, previewStyle, hairPreview.color === '' ? color : +hairPreview.color);
     if (ELEMENT_TRIO[boss]) styleTrioHair(mesh, boss, hairPreview.color === '');
     if (trader) styleTraderHair(mesh, hairPreview.color === '');
@@ -810,7 +823,7 @@ $('weapon-mod').replaceChildren(new Option('不裝配件', ''), ...VISIBLE_MODS.
 $('weapon-mod').onchange = (e) => { ui.mod = e.target.value; buildLayout(); };
 $('armorset').innerHTML = SETS.map((s, i) => `<option value="${i}" ${i === ui.set ? 'selected' : ''}>${s.name}</option>`).join('');
 $('armorset').onchange = (e) => { ui.set = +e.target.value; buildLayout(); };
-$('hair-style').replaceChildren(new Option('依角色設定', ''), ...Object.entries(HAIR_STYLES).map(([id, name]) => new Option(name, id)));
+$('hair-style').replaceChildren(new Option('隨機', RANDOM_HAIR), new Option('依角色設定', ''), ...Object.entries(HAIR_STYLES).map(([id, name]) => new Option(name, id)));
 $('hair-color').replaceChildren(new Option('依角色設定', ''), ...HAIR_COLORS.map(({ name }, index) => new Option(name, index)));
 $('hair-style').onchange = (e) => { hairPreview.style = e.target.value; updateHairPreview(); };
 $('hair-color').onchange = (e) => { hairPreview.color = e.target.value; updateHairPreview(); };

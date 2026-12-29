@@ -276,6 +276,29 @@ const BUILD = {
   ],
 };
 
+/**
+ * 戴帽子時把頭髮壓平，免得從帽頂穿出來；fit = null 恢復原狀。
+ * fit = [下緣, 上緣]：這段高度（以頭心為原點，前高後低，和帽子一樣斜）的頭髮收到貼著頭皮，上緣省略 = 一路到頭頂。
+ */
+const FLAT = 0.303, HAT_TILT = 0.11;
+export function fitHairUnderHat(hair, style, fit) {
+  const key = fit ? `${style}:${fit}` : style;
+  if (!geometryByStyle.has(key)) {
+    const geometry = geometryByStyle.get(style).clone(), pos = geometry.attributes.position;
+    const [low, high = 9] = fit, p = new THREE.Vector3(), ease = THREE.MathUtils.smoothstep;
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i);
+      const y = p.y - p.z * HAT_TILT, k = ease(y, low - 0.035, low + 0.02) * (1 - ease(y, high - 0.02, high + 0.035)), r = p.length();
+      if (r > FLAT && k > 0) pos.setXYZ(i, ...p.multiplyScalar(1 + (FLAT / r - 1) * k));
+    }
+    geometry.computeVertexNormals();
+    geometry.userData.shared = true;
+    geometryByStyle.set(key, geometry);
+  }
+  hair.geometry = geometryByStyle.get(key);
+  if (TIES[style]?.[1] > 0) for (const band of hair.children) band.visible = !fit; // 綁在帽子底下的髮帶
+}
+
 export function makeChibiHair(style, color) {
   if (!geometryByStyle.has(style)) {
     const parts = BUILD[style]();

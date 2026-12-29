@@ -127,7 +127,7 @@ export const block = (w, h, d, a, r, y) => new THREE.BoxGeometry(w, h, d).rotate
 /** 一圈城垛 */
 const merlons = (n, r, y, w, h, d, from = 0, to = TAU * (n - 1) / n) => row(n, from, to).map((a) => block(w, h, d, a, r, y));
 /** 一列圓頭鱗片：n 片，每片下緣是半圓，法線一律朝外（flat 越大越朝上） */
-function scaleRow([rTop, yTop, rLow, yLow], n, phase = 0, flat = 0.25) {
+export function scaleRow([rTop, yTop, rLow, yLow], n, phase = 0, flat = 0.25) {
   const STEPS = 4, pos = [], nor = [], uv = [], index = [];
   for (let i = 0; i < n; i++) {
     for (let k = 0; k <= STEPS; k++) {

@@ -12,7 +12,7 @@ const join = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed
 const noise = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
 /** 格子面：fn(i, j) 回傳座標，列 i、欄 j */
-function sheet(rows, cols, fn) {
+export function sheet(rows, cols, fn) {
   const pos = [], index = [];
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
     pos.push(...fn(i, j));
@@ -91,6 +91,13 @@ export function makeLongCape(silver = false) {
 }
 
 // ---------- 劫掠民 ----------
+export const RAIDER_RAG = 0xb65a24;
+export const raiderRag = () => mat('rag', RAIDER_RAG, { r: 0.9, side: D });
+/** 毛皮的兩種深淺 */
+export const furMat = (odd) => (odd ? mat('fur', 0x5a4330, { r: 1, side: D }) : mat('furLight', 0x8b6d4b, { r: 1, side: D }));
+/** 一撮往外下方垂的毛：角度 a、半徑 r、高度 y、長度 len、往外翹多少 out；i 決定亂度 */
+export const furTuft = (i, a, r, y, len, out = 0.4, w = 0.075) => new THREE.ConeGeometry(w, len * (0.85 + 0.35 * noise(i)), 5).scale(1, 1, 0.6)
+  .rotateX(Math.PI - out + 0.25 * (noise(i + 50) - 0.5)).translate(0, y, r).rotateY(a + 0.12 * (noise(i + 90) - 0.5));
 /** 圍在肩頸的整圈毛皮，兩肩特別厚：深淺兩種毛 */
 export function makeFurMantle() {
   const tufts = (odd) => {
@@ -107,7 +114,7 @@ export function makeFurMantle() {
     if (odd) out.push(new THREE.TorusGeometry(0.262, 0.07, 6, 20).rotateX(Math.PI / 2).translate(0, 0.875, 0)); // 毛底下的底
     return join(out);
   };
-  return [0, 1].map((odd) => part(geo(`raiderFur${odd}`, () => tufts(odd)), odd ? mat('fur', 0x5a4330, { r: 1, side: D }) : mat('furLight', 0x8b6d4b, { r: 1, side: D }), 0, Y(0)));
+  return [0, 1].map((odd) => part(geo(`raiderFur${odd}`, () => tufts(odd)), furMat(odd), 0, Y(0)));
 }
 /** 包住額頭與後腦的頭巾，頭頂露出頭髮，後面打結垂兩條布尾 */
 export function makeHeadband(m) {
@@ -152,18 +159,40 @@ export function makeBedroll() {
 }
 
 // ---------- 正規軍 ----------
-export const REGULAR = { red: 0xb9342b, iron: 0x7f7d7a };
+export const REGULAR = { red: 0x8a4238, iron: 0x7f7d7a };
 const regularCloth = (side) => (side > 0 ? mat('regularRed', REGULAR.red, { r: 0.9, side: D }) : mat('regularIron', REGULAR.iron, { r: 0.85, side: D }));
-/** 扁平的圓軍帽：紅頂、鐵色帽圈、短帽舌 */
+/**
+ * 軍帽：鐵灰帽身往上收窄並前傾，紅色帽頂與帽圈，頂上有十字滾邊與帽扣，前面伸出寬帽舌。
+ * 俯視看得到帽身、帽頂、帽舌三層，也看得出面向。
+ */
 export function makeArmyCap() {
-  const o = new THREE.Group();
+  const o = new THREE.Group(), steel = mat('regularSteel', 0xc3cad2, { r: 0.4, m: 0.35 });
+  const lean = (y) => 0.05 * Math.max(0, (y - 0.16) / 0.2); // 越高越往前
+  const top = (x, z) => [x, 0.352 - 0.09 * z, z + lean(0.352)];
+  const side = [[0.325, 0.16], [0.312, 0.23], [0.278, 0.3], [0.246, 0.352]];
   o.add(
-    part(lathe('armyCapTop', [[0.318, 0.17], [0.352, 0.27], [0.352, 0.315], [0.33, 0.338], [0, 0.35]], 28), regularCloth(1)),
-    part(lathe('armyCapBand', [[0.308, 0.075], [0.322, 0.085], [0.322, 0.18], [0.306, 0.19]], 28), regularCloth(-1)),
-    part(geo('armyCapRim', () => new THREE.TorusGeometry(0.35, 0.013, 6, 30).rotateX(Math.PI / 2).translate(0, 0.292, 0)), mat('regularSteel', 0xc3cad2, { r: 0.4, m: 0.35 })),
-    part(geo('armyCapPeak', () => sheet(3, 12, (i, j) => {
-      const a = (j / 12 - 0.5) * 1.7, r = 0.31 + 0.1 * (i / 3) * Math.cos(a * 0.9);
-      return [Math.sin(a) * r, 0.09 - 0.035 * (i / 3), Math.cos(a) * r];
+    part(geo('armyCapSide', () => sheet(3, 40, (i, j) => {
+      const a = j / 40 * TAU, [r, y] = side[i], z = Math.cos(a) * r;
+      return [Math.sin(a) * r, y - (i === 3 ? 0.09 * z : 0.03 * i * z), z + lean(y)];
+    })), regularCloth(-1)),
+    part(geo('armyCapTop', () => sheet(3, 40, (i, j) => {
+      const a = j / 40 * TAU, r = 0.246 * (1 - i / 3), [x, y, z] = top(Math.sin(a) * r, Math.cos(a) * r);
+      return [x, y + 0.012 * (i / 3), z];
+    })), regularCloth(1)),
+    part(lathe('armyCapBand', [[0.31, 0.06], [0.33, 0.07], [0.332, 0.155], [0.322, 0.17]], 30), regularCloth(1)),
+    part(geo('armyCapPiping', () => join([
+      loop(40, (a) => top(Math.sin(a) * 0.248, Math.cos(a) * 0.248), 0.012),
+      ...[0, Math.PI / 2].map((a) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-0.24, -0.12, 0, 0.12, 0.24].map((r) => {
+        const [x, y, z] = top(Math.sin(a) * r, Math.cos(a) * r);
+        return new THREE.Vector3(x, y + 0.014 * (1 - Math.abs(r) / 0.246), z);
+      })), 10, 0.008, 5, false)),
+      new THREE.SphereGeometry(0.03, 10, 7).translate(0, 0.37, 0.05),
+      // 帽前的盾形徽
+      new THREE.CylinderGeometry(0.05, 0.028, 0.02, 5).rotateX(Math.PI / 2).translate(0, 0.205, 0.34),
+    ])), steel),
+    part(geo('armyCapPeak', () => sheet(4, 16, (i, j) => {
+      const a = (j / 16 - 0.5) * 2.1, r = 0.318 + 0.2 * (i / 4) * Math.cos(a * 0.75) ** 0.7;
+      return [Math.sin(a) * r, 0.085 - 0.045 * (i / 4), Math.cos(a) * r];
     })), mat('regularPeak', 0x26282c, { r: 0.6, side: D })));
   o.position.set(0, HEAD_Y, -0.01);
   o.rotation.x = -0.08;

@@ -12,12 +12,12 @@ import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
-import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLongCape, makeRegularCloth, makeStrawHat, makeTricorn, witchSilver } from './factionGear.js';
+import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLongCape, makeRegularCloth, makeStrawHat, makeTricorn, raiderRag, witchSilver } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
 import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
-import { HAIR_COLORS, hasHairStyle, makeChibiHair } from './chibiHair.js';
+import { HAIR_COLORS, fitHairUnderHat, hasHairStyle, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
 import { OILCLOTH, makeBootParts, makeCape as cape, makeClothes, makeOilLamp } from './clothes.js';
@@ -119,6 +119,7 @@ export function makeChibi(opts = {}) {
     headGear: null, run: { k: 0, walk: 0, calm: 0, time: 0, ...gaitStyles(null, null) },
   };
   addGear(root, opts.faction ?? 'player', opts.captain);
+  if (!opts.plain) root.userData.hatFit = HAT_FIT[opts.faction] ?? null;
   if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
   // 帽子與面罩跟著頭轉（造型函式用的是 inner 座標）
   for (const o of [...inner.children]) if (o.userData.hat || o.userData.worn) { o.position.y -= HEAD_Y; head.add(o); }
@@ -148,6 +149,7 @@ export function setChibiHair(char, style = 'cropped', color = 0) {
   u.hairMesh = hair;
   for (const brow of u.brows) brow.material = hair.material;
   u.hairStyle = style;
+  if (u.hatFit && u.hatOn) fitHairUnderHat(hair, style, u.hatFit);
   u.hairColor = color;
   u.matsDirty = true;
 }
@@ -273,6 +275,8 @@ function setGloves(char, type) {
 const hat = (o) => { o.userData.hat = true; return o; };
 /** 戴在頭上、但戴頭盔時不藏起來的東西 */
 const worn = (o) => { o.userData.worn = true; return o; };
+/** 各陣營的帽子蓋住頭髮的高度範圍（chibiHair.js 的 fitHairUnderHat）；劫掠民的頭巾只壓中間一圈 */
+const HAT_FIT = { witch: [0.09], wanderer: [0.11], regular: [0.07], mercenary: [0.06], raider: [0.02, 0.18] };
 const FEATHER_MOUNT = {
   cap: [0.18, 0.29, -0.12],
   iron: [0.20, 0.25, -0.10],
@@ -312,18 +316,6 @@ function addMercenaryHeadwear(char) {
   u.mercenaryFeather = feather;
 }
 
-/** 黑商的尖長兜帽：球殼的頂點往外拉成尖角，再垂向背後 */
-const peakedHood = () => geo('merchHood', () => {
-  const g = new THREE.SphereGeometry(0.345, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), polar = Math.acos(Math.min(1, y / 0.345));
-    const pull = Math.exp(-((polar / 0.42) ** 2));
-    pos.setXYZ(i, x * (1 - 0.3 * pull), y + 0.19 * pull, z - 0.05 * pull);
-  }
-  g.computeVertexNormals();
-  return g;
-});
-
 function addGear(char, faction, captain) {
   const u = char.userData;
   const add = (...o) => { u.inner.add(...o); u.gear.push(...o); };
@@ -334,13 +326,12 @@ function addGear(char, faction, captain) {
       add(hat(makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver())), makeLongCape(captain));
       break;
     case 'merchant': {
-      // 油布兜帽、遮口鼻的布巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
+      // 遮口鼻的布巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
       const oil = mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }), wet = mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D });
       const wrap = mat('merchWrap', OILCLOTH.wrap, { r: 0.92, side: D });
       const lamp = makeOilLamp();
       lamp.position.set(-0.485, Y(0.53), 0.1);
-      add(hat(part(peakedHood(), oil, 0, HEAD_Y + 0.01, -0.05, -0.85)),
-        hat(part(torus(0.33, 0.017, 6, 26), wet, 0, HEAD_Y + 0.01 - 0.106 * Math.cos(0.85), -0.05 + 0.106 * Math.sin(0.85), Math.PI / 2 - 0.85)),
+      add(
         worn(part(sphere(0.313, 18, 8, Math.PI / 2 - 1.25, 2.5, Math.PI * 0.55, Math.PI * 0.27), wrap, 0, HEAD_Y, 0)),
         part(lathe('oilCape', [[0.438, 0.56], [0.434, 0.64], [0.42, 0.74], [0.375, 0.82], [0.29, 0.89], [0.2, 0.94]], 22, 1.35), oil, 0, Y(0)),
         part(lathe('oilCapeHem', [[0.447, 0.52], [0.442, 0.585]], 22, 1.33), wet, 0, Y(0)),
@@ -352,7 +343,7 @@ function addGear(char, faction, captain) {
       break;
     }
     case 'raider': { // 鐵鏽橘頭巾與面巾、整圈毛皮
-      const rag = mat('rag', 0xb65a24, { r: 0.9, side: D });
+      const rag = raiderRag();
       add(...makeHeadband(rag).map(hat),
         worn(part(sphere(0.31, 16, 8, Math.PI / 2 - 1.1, 2.2, Math.PI * 0.56, Math.PI * 0.2), rag, 0, HEAD_Y, 0)),
         ...makeFurMantle());
@@ -363,7 +354,7 @@ function addGear(char, faction, captain) {
       add(hat(makeStrawHat(mat('straw', 0xc9a961, { r: 0.95, side: D }), moss)), cape(moss, 0.62), makeBedroll());
       break;
     }
-    case 'regular': // 紅鐵雙色的披肩、前襬與背後布條，扁軍帽
+    case 'regular': // 紅鐵雙色的披肩、前襬與背後布條，寬帽舌軍帽
       add(hat(makeArmyCap()), ...makeRegularCloth());
       break;
     case 'mercenary': {
@@ -471,6 +462,8 @@ export function setChibiArmor(char, armor) {
   u.inner.traverse((o) => {
     if (o.userData.hat) o.visible = !helmet;
   });
+  u.hatOn = !helmet;
+  if (u.hatFit) fitHairUnderHat(u.hairMesh, u.hairStyle, helmet ? null : u.hatFit);
   u.hairMesh.visible = !helmet || SHOWS_HAIR.has(headDef.look);
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
   if (helmet) for (const brow of u.brows) brow.visible = false;

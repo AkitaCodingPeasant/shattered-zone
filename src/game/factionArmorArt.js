@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { HEAD_Y, Y, geo, lathe, mat, part, shell } from './chibiParts.js';
-import { AVENTAIL, CAVALRY, CUIRASS, GREAT, M, STUDDED, block, both, flatRing, mailRows, merged, onHead, pauldron, rib, ridgedChest, rivets, row, sector, worn } from './armorArt.js';
-import { WITCH, fourStar, makeTricorn } from './factionGear.js';
+import { AVENTAIL, CAVALRY, CUIRASS, GREAT, M, STUDDED, block, both, flatRing, mailRows, merged, onHead, pauldron, rib, ridgedChest, rivets, row, scaleRow, sector, worn } from './armorArt.js';
+import { OILCLOTH } from './clothes.js';
+import { WITCH, fourStar, furMat, furTuft, makeHeadband, makeTricorn, raiderRag, sheet } from './factionGear.js';
 
 /**
  * 陣營專屬盔甲的外觀，格式同 armorArt.js。清單與等級在 data/factionArmor.js。
@@ -116,7 +117,144 @@ export const FACTION_BODY_LOOKS = {
   },
 };
 
+// ---------- 黑商頭盔：後頸一律垂著霧灰油布，配琥珀色 ----------
+const K = {
+  oil: () => mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }),
+  wet: () => mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D }),
+  amber: () => mat('mAmber', 0xb87a2c, { r: 0.45, m: 0.3, side: D }),
+  lens: () => mat('mLens', 0xffb648, { r: 0.2, e: 0x8a4a0c }),
+  steel: () => mat('mSteel', 0x8d979b, { r: 0.42, m: 0.38, side: D }),
+  steelDark: () => mat('mSteelDark', 0x454d50, { r: 0.48, m: 0.36, side: D }),
+};
+/** 後頸的油布垂簾，top 是上緣高度 */
+const neckCloth = (top = 0.08) => [
+  onHead(merged(`merchNeck${top}`, () => [sector([[0.4, -0.27], [0.372, -0.16], [0.345, -0.04], [0.336, top]], Math.PI, 3.5, 22)]), K.oil()),
+  onHead(merged('merchNeckHem', () => [sector([[0.407, -0.295], [0.394, -0.235]], Math.PI, 3.52, 22)]), K.wet()),
+];
+/** 兩片圓形琥珀鏡片與鏡框，蓋住眼睛 */
+const goggles = (z) => [
+  onHead(merged(`merchLens${z}`, () => [-1, 1].map((s) => new THREE.CylinderGeometry(0.062, 0.062, 0.03, 16).rotateX(Math.PI / 2).rotateY(s * 0.3).translate(s * 0.108, 0.01, z))), K.lens()),
+  onHead(merged(`merchLensRim${z}`, () => [-1, 1].map((s) => new THREE.TorusGeometry(0.067, 0.017, 7, 20).rotateY(s * 0.3).translate(s * 0.109, 0.01, z + 0.012))), K.amber()),
+];
+
+// ---------- 劫掠民頭盔：都綁著鐵鏽橘頭巾 ----------
+const R = {
+  bone: () => mat('rBone', 0xddd0b0, { r: 0.8, side: D }),
+};
+/** 綁在頭盔外的頭巾，k 是放大倍率 */
+function helmetRag(k) {
+  const o = new THREE.Group();
+  for (const p of makeHeadband(raiderRag())) { p.position.y -= HEAD_Y; o.add(p); }
+  o.position.y = HEAD_Y;
+  o.scale.set(k, 1, k);
+  return o;
+}
+/** 沿帽緣一圈的毛：spots = [[角度, 高度, 長度], ...]，深淺兩色各一個網格 */
+const furRow = (key, r, spots, out) => [0, 1].map((odd) => onHead(merged(`${key}${odd}`, () =>
+  spots.filter((_, i) => i % 2 === odd).map(([a, y, len], i) => furTuft(i * 2 + odd, a, r, y, len, out))), furMat(odd)));
+/** 往外往上彎的獸角，根部在 (x, y) */
+const horn = (s) => sheet(9, 9, (i, j) => {
+  const t = i / 9, b = j / 9 * TAU, r = 0.058 * (1 - t) ** 0.8;
+  const x = 0.31 + 0.19 * Math.sin(t * 1.5), y = 0.13 + 0.05 * t + 0.21 * t * t, slope = Math.atan2(0.05 + 0.42 * t, 0.285 * Math.cos(t * 1.5));
+  return [s * (x - Math.sin(slope) * Math.cos(b) * r), y + Math.cos(slope) * Math.cos(b) * r, Math.sin(b) * r + 0.03 + 0.06 * t];
+});
+
 export const FACTION_HEAD_LOOKS = {
+  // 劫掠民 1 級：皮帽身、帽緣一圈毛，護耳與後頸也垂著毛
+  raiderFurCap: () => [
+    onHead(lathe('furCapDome', [[0.325, 0.03], [0.326, 0.12], [0.288, 0.22], [0.19, 0.305], [0.09, 0.335], [0, 0.34]], 20), M.hide()),
+    onHead(merged('furCapSeams', () => [0, 1, 2, 3].map((k) => rib([[0.328, 0.12], [0.29, 0.222], [0.192, 0.307], [0.002, 0.343]], k * Math.PI / 2 + Math.PI / 4, 0.01))), M.hideDark()),
+    helmetRag(1.04),
+    ...furRow('furCapRim', 0.335, row(26, 0, TAU * 25 / 26).map((a) => [a, Math.cos(a) > 0.55 ? 0.055 : 0.02, Math.cos(a) > 0.55 ? 0.07 : 0.14]), 0.35),
+    ...furRow('furCapEars', 0.325, [-1, 1].flatMap((s) => row(4, 1.2, 1.95).map((a) => [a * s, -0.09, 0.17])).concat(row(8, Math.PI - 1.05, Math.PI + 1.05).map((a) => [a, -0.08, 0.16])), 0.22),
+  ],
+  // 劫掠民 2 級：硬皮盔身加十字鐵箍，頰板釘滿鉚釘
+  raiderStudCap: () => {
+    const dome = [[0.33, 0.02], [0.332, 0.1], [0.3, 0.21], [0.215, 0.3], [0.1, 0.345], [0, 0.352]];
+    return [
+      onHead(lathe('studCapDome', dome, 22), M.oak()),
+      onHead(merged('studCapFlaps', () => [...[-1.45, 1.45].map((a) => sector([[0.29, -0.2], [0.322, -0.09], [0.334, 0.04]], a, 0.72, 6)),
+        sector([[0.335, -0.18], [0.332, -0.06], [0.333, 0.04]], Math.PI, 1.9, 12)]), M.oak()),
+      onHead(merged('studCapIron', () => [
+        ...[0, 1, 2, 3].map((k) => rib(dome.map(([r, y]) => [r + 0.003, y]), k * Math.PI / 2, 0.022)), new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0.35, 0),
+      ]), M.iron()),
+      onHead(rivets('studCapRivets', [
+        ...[0, 1, 2, 3].flatMap((k) => [[0.312, 0.215], [0.232, 0.302]].map(([r, y]) => [k * Math.PI / 2 + Math.PI / 4, r, y])),
+        ...[-1, 1].flatMap((s) => [[1.25, 0.336, -0.03], [1.65, 0.336, -0.03], [1.3, 0.318, -0.12], [1.6, 0.318, -0.12]].map(([a, r, y]) => [a * s, r, y])),
+      ], 0.02), M.mail()),
+      helmetRag(1.055),
+    ];
+  },
+  // 劫掠民 3 級：鐵盔套上野獸的上顎骨與雙角，後頸圍毛皮
+  raiderSkull: () => [
+    onHead(lathe('skullDome', [[0.335, -0.02], [0.337, 0.08], [0.31, 0.19], [0.235, 0.29], [0.12, 0.345], [0, 0.355]], 22), M.iron()),
+    onHead(merged('skullGuards', () => [-1.4, 1.4].map((a) => sector([[0.3, -0.21], [0.33, -0.1], [0.338, 0.02]], a, 0.6, 5))), M.iron()),
+    helmetRag(1.07),
+    onHead(merged('skullBone', () => [
+      // 額前的獸顱：中間最高，下緣一排牙
+      sheet(10, 12, (i, j) => {
+        const t = i / 10, u = j / 6 - 1, half = 0.13 + 0.05 * Math.sin(t * 5), x = u * half * Math.sqrt(Math.max(0, 1 - t ** 4));
+        const r = 0.385 * Math.cos(t * 1.1) + 0.012 * (1 - u * u);
+        return [x, 0.09 + 0.3 * Math.sin(t * 1.1) / Math.sin(1.1), Math.sqrt(Math.max(0, r * r - x * x))];
+      }),
+      sector([[0.366, 0.075], [0.374, 0.11], [0.362, 0.155]], 0, 1.9, 18),
+      ...row(9, -0.88, 0.88).map((a, i) => new THREE.ConeGeometry(0.021, i === 2 || i === 6 ? 0.12 : 0.065, 6).rotateX(Math.PI).translate(0, i === 2 || i === 6 ? 0.03 : 0.052, 0.368).rotateY(a)),
+      horn(-1), horn(1),
+    ]), R.bone()),
+    onHead(merged('skullSockets', () => [-0.3, 0.3].map((a) => new THREE.SphereGeometry(0.036, 8, 6).scale(1.2, 0.8, 0.5).translate(0, 0.16, 0.38).rotateY(a))), M.black()),
+    ...furRow('skullFur', 0.325, row(12, Math.PI - 1.25, Math.PI + 1.25).map((a) => [a, -0.07, 0.2]), 0.3),
+  ],
+  // 黑商 2 級：縫了襯墊的油布硬帽，帽簷前短後長，雨水往背後流
+  merchantHat: () => {
+    const dome = [[0.315, 0.09], [0.312, 0.17], [0.275, 0.26], [0.19, 0.325], [0.09, 0.352], [0, 0.356]];
+    const brim = (a, t) => { const back = (1 - Math.cos(a)) / 2, r = 0.3 + (0.115 + 0.13 * back) * t; return [Math.sin(a) * r, 0.115 - (0.05 + 0.13 * back) * t ** 1.2, Math.cos(a) * r]; };
+    return [
+      onHead(lathe('oilHatDome', dome, 24), K.oil()),
+      onHead(geo('armor:oilHatBrim', () => sheet(4, 44, (i, j) => brim(j / 44 * TAU, i / 4))), K.oil()),
+      onHead(merged('oilHatWet', () => [
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(40, 0, TAU * 39 / 40).map((a) => new THREE.Vector3(...brim(a, 1))), true), 80, 0.015, 5, true),
+        ...row(6, 0, TAU * 5 / 6).map((a) => rib(dome.map(([r, y]) => [r + 0.002, y]), a, 0.009)),
+      ]), K.wet()),
+      onHead(merged('oilHatBand', () => [sector([[0.32, 0.12], [0.318, 0.165]], 0, TAU, 26), block(0.07, 0.06, 0.02, 0.9, 0.322, 0.143)]), K.amber()),
+    ];
+  },
+  // 黑商 3 級：和鱗甲同款的鋼鱗盔
+  merchantScale: () => {
+    const rows = [[0.01, 0.385, 0.165, 0.335], [0.13, 0.352, 0.255, 0.262], [0.225, 0.288, 0.318, 0.175], [0.298, 0.205, 0.346, 0.08]];
+    return [
+      onHead(lathe('scaleHelmBase', [[0.33, 0.02], [0.33, 0.09], [0.295, 0.2], [0.21, 0.29], [0.1, 0.34], [0, 0.35]], 20), M.oak()),
+      onHead(merged('scaleHelm', () => [scaleRow(rows[0], 8, 0, 0.8), scaleRow(rows[2], 14, 0, 0.5)]), K.steel()),
+      onHead(merged('scaleHelmOdd', () => [scaleRow(rows[1], 11, TAU / 22, 0.7), scaleRow(rows[3], 15, TAU / 30, 0.3)]), K.steelDark()),
+      onHead(merged('scaleHelmTrim', () => [sector([[0.343, 0.01], [0.35, 0.04], [0.343, 0.075]], 0, TAU, 26), new THREE.SphereGeometry(0.036, 8, 6).translate(0, 0.385, 0)]), K.amber()),
+      ...neckCloth(0.03),
+    ];
+  },
+  // 黑商 4 級：鋼片拼成的盔，加琥珀色護目鏡
+  merchantGoggles: () => [
+    onHead(lathe('goggleBase', [[0.328, 0.05], [0.326, 0.12], [0.29, 0.22], [0.2, 0.305], [0.1, 0.34], [0, 0.345]], 22), M.oak()),
+    onHead(merged('gogglePlates', () => row(8, TAU / 16, TAU * 15 / 16).map((a) => sector([[0.336, 0.095], [0.336, 0.13], [0.3, 0.226], [0.212, 0.31], [0.105, 0.349]], a, TAU / 8 * 0.86, 3))
+      .concat([sector([[0.11, 0.35], [0.06, 0.366], [0, 0.37]], 0, TAU, 12)])), K.steel()),
+    onHead(rivets('goggleRivets', row(8, TAU / 16, TAU * 15 / 16).map((a) => [a, 0.333, 0.14]), 0.015), K.amber()),
+    onHead(merged('goggleStrap', () => [sector([[0.322, -0.03], [0.336, 0.005], [0.334, 0.09]], 0, TAU, 28)]), K.steelDark()),
+    ...goggles(0.325), ...neckCloth(0.0),
+  ],
+  // 黑商 5 級：整張臉的暗鋼面甲，兩片發亮的琥珀鏡片與銅邊
+  merchantMask: () => [
+    onHead(lathe('smugglerDome', [[0.335, -0.2], [0.348, -0.05], [0.345, 0.1], [0.312, 0.21], [0.23, 0.3], [0.11, 0.35], [0, 0.36]], 26), K.steelDark()),
+    onHead(geo('armor:smugglerFace', () => {
+      const g = sector([[0.27, -0.31], [0.325, -0.22], [0.352, -0.1], [0.356, 0.03], [0.35, 0.13]], 0, 2.1, 20), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 0.05 * Math.max(0, 1 - Math.abs(Math.atan2(p.getX(i), p.getZ(i))) / 0.55) * Math.max(0, Math.min(1, (0.02 - p.getY(i)) / 0.12)));
+      g.computeVertexNormals();
+      return g;
+    }), K.steel()),
+    onHead(merged('smugglerVents', () => [-1, 1].flatMap((s) => [-0.13, -0.175, -0.22].map((y, i) => block(0.075 - i * 0.012, 0.016, 0.03, s * 0.3, 0.362 - i * 0.012, y)))), M.black()),
+    onHead(merged('smugglerTrim', () => [
+      sector([[0.361, 0.12], [0.355, 0.15]], 0, 2.14, 20), ...[-1.05, 1.05].map((a) => rib([[0.275, -0.31], [0.33, -0.22], [0.357, -0.1], [0.361, 0.03], [0.355, 0.13]], a, 0.013)),
+      ...[-0.5, 0.5, Math.PI].map((a) => rib([[0.354, 0.13], [0.316, 0.212], [0.234, 0.302], [0.002, 0.364]], a, 0.012)),
+      new THREE.SphereGeometry(0.04, 8, 6).translate(0, 0.365, 0),
+    ]), K.amber()),
+    ...goggles(0.36), ...neckCloth(0.1),
+  ],
   // 2 級：硬皮三角帽，兩側與後頸有護皮
   witchTricorn: () => [
     makeTricorn(W.leather(), M.silver(), M.silver()),

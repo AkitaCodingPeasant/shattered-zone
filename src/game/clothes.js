@@ -112,7 +112,7 @@ const CLOTHES = {
     [silver(), ...buckle, ...[0.52, 0.6, 0.68, 0.76].flatMap((h) => [-1, 1].map((s) => () => ball(0.018, at(s * 0.3, bodyR(h) + 0.027, h))))],
     [cloth(DARK_LEATHER), buckleHole],
   ],
-  // 黑商：及膝油布短衣、斜背的繩索與攀岩鐵鉤（兜帽、短披與油燈在 chibi.js 的 addGear，穿盔甲也留著）
+  // 黑商：及膝油布短衣、斜背的繩索與攀岩鐵鉤（短披與油燈在 chibi.js 的 addGear，穿盔甲也留著）
   merchant: ({ tunic, accent }) => [
     [cloth(shade(tunic, -0.22)), () => hem(0.2, 0.004, { folds: 0.014 }), ...sleeves],
     [cloth(shade(tunic, -0.55)), () => hem(0.196, 0.008, { high: 0.245, folds: 0.014 }), () => wrap(0, 0.16, 0.44, 0.86, 0.008, 3), ...cuffs],
@@ -175,7 +175,7 @@ const CLOTHES = {
 const TRIM = {
   player: (tunic) => shade(tunic, -0.5), witch: (tunic) => tunic, merchant: (tunic) => shade(tunic, -0.6),
   raider: () => 0xb65a24, wanderer: () => 0x9a7b3f, mercenary: (tunic) => shade(tunic, 0.16),
-  regular: () => 0xb9342b,
+  regular: () => 0x8a4238,
 };
 /** 這個角色沒穿胸甲時的衣服。trim 是指定的陣營色 */
 export function makeClothes({ faction, tunicHex: tunic, trim }) {

@@ -40,7 +40,7 @@ export const FACTIONS = {
   },
   // 曼斯頓正規軍：目前只有外觀（角色預覽），沒有出現比例，敵對關係未定
   regular: {
-    name: '曼斯頓正規軍', color: 0x7f7d7a, accent: 0xb9342b, weight: 0,
+    name: '曼斯頓正規軍', color: 0x7f7d7a, accent: 0x8a4238, weight: 0,
     attacks: {},
     wary: {},
   },

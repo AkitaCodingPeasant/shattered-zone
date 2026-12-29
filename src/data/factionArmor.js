@@ -8,6 +8,13 @@
  * NEUTRAL_ARMOR：不屬於任何陣營的組合，玩家與傭兵在預覽裡穿這些
  */
 export const DRAFT_ARMOR = {
+  raider_furcap:  { name: '毛皮帽',     slot: 'head', tier: 1, look: 'raiderFurCap' },
+  raider_studcap: { name: '鉚釘皮盔',   slot: 'head', tier: 2, look: 'raiderStudCap' },
+  raider_skull:   { name: '獸骨鐵盔',   slot: 'head', tier: 3, look: 'raiderSkull' },
+  merchant_hat:   { name: '油布硬帽',   slot: 'head', tier: 2, look: 'merchantHat' },
+  merchant_scale: { name: '鱗片盔',     slot: 'head', tier: 3, look: 'merchantScale' },
+  merchant_visor: { name: '護目鋼盔',   slot: 'head', tier: 4, look: 'merchantGoggles' },
+  merchant_mask:  { name: '走私王面甲', slot: 'head', tier: 5, look: 'merchantMask' },
   witch_coat:    { name: '執法皮甲',   slot: 'body', tier: 2, look: 'witchCoat' },
   witch_cuirass: { name: '黑鋼胸甲',   slot: 'body', tier: 3, look: 'witchCuirass' },
   witch_judge:   { name: '審判官甲',   slot: 'body', tier: 4, look: 'witchJudge' },
@@ -19,8 +26,8 @@ export const DRAFT_ARMOR = {
 
 export const FACTION_ARMOR = {
   wanderer: { 1: ['armor_leather', 'helm_leather'] },
-  raider: { 2: ['armor_chain', null], 3: ['armor_studded', null] },
-  merchant: { 3: ['armor_scale', null], 4: ['armor_vest', null] },
+  raider: { 1: [null, 'raider_furcap'], 2: ['armor_chain', 'raider_studcap'], 3: ['armor_studded', 'raider_skull'] },
+  merchant: { 2: [null, 'merchant_hat'], 3: ['armor_scale', 'merchant_scale'], 4: ['armor_vest', 'merchant_visor'], 5: [null, 'merchant_mask'] },
   witch: { 2: ['witch_coat', 'witch_tricorn'], 3: ['witch_cuirass', 'witch_helm'], 4: ['witch_judge', 'helm_visor'], 5: ['witch_heavy', 'witch_mask'] },
   regular: { 3: [null, 'helm_iron'], 4: ['armor_plate', null], 5: ['armor_cuirass', 'helm_great'] },
 };
