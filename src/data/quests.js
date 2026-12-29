@@ -414,6 +414,22 @@ export const QUESTS = [
     objectives: [{ type: 'kill', count: 1, target: { boss: 'hunter' }, map: 'windpass' }],
     rewards: { money: 7000, trust: TRUST_REWARD.major },
   },
+  {
+    id: 'sai_gate', trader: 'sai', side: true, requires: 'sai_colleague', title: '管門的人',
+    story: ['港城城堡的每一道門都歸奧德溫管。賽伊有位客人住在門後，貨送不進去。'],
+    accept: ['「他站在中庭，帶著六把火槍。你走進去，他才會出來。」', '「他舉起鎚子的時候，別待在槍口看得見的地方。」'],
+    complete: ['「門開了一個下午。夠了。」', '「客人很滿意。他不知道我走的是大門。」'],
+    objectives: [{ type: 'kill', count: 1, target: { boss: 'gatekeeper' }, map: 'harbor' }],
+    rewards: { money: 8000, trust: TRUST_REWARD.major },
+  },
+  {
+    id: 'otto_fortress', trader: 'otto', side: true, requires: 'otto_highslope', title: '要塞不借道',
+    story: ['山上的要塞住著一支小隊，領頭的叫里昂。驛站派人去談借道，都被趕了回來。'],
+    accept: ['「他們六個人。想辦法一次只遇上一個。」', '「有個弩手會繞到你背後。別只看前面。」'],
+    complete: ['「今早有車隊從要塞底下過，沒人攔。」', '「他們養好傷就會回來。能走一天是一天。」'],
+    objectives: [{ type: 'kill', count: 1, target: { boss: 'leon' }, map: 'windpass' }],
+    rewards: { money: 9000, trust: TRUST_REWARD.major },
+  },
 ];
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
