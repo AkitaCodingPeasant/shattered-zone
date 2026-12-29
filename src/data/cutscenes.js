@@ -122,13 +122,16 @@ export const CUTSCENES = [
       { speed: 0.7, act: { gust: { blast: true }, lead: { at: [48.6, 40] }, mate: { at: [45.8, 39.7] }, rear: { at: [50.2, 37.8] }, scout: { at: [44.9, 37.9] }, player: { at: [47.2, 36.9] } }, sound: ['gust', 'debris'], shake: 0.7,
         move: { lead: { to: [51.8, 47], run: true }, mate: { to: [49, 46.7], run: true }, rear: { to: [53.4, 44.8], run: true }, scout: { to: [48.1, 44.9], run: true }, player: { to: [50.4, 43.9], run: true } },
         camera: [{ at: 'player', follow: true, zoom: 0.34, yaw: 20, pitch: 4, lift: 1.4, fov: 34, roll: 5, sway: 1.4 }, { at: 'player', follow: true, zoom: 0.29, yaw: 12, pitch: 4, lift: 1.3, fov: 34, roll: -2, time: 1.7, ease: 'linear', sway: 1.4 }], wait: 1.6 },
-      // 正上方：前組蹲在兩側警戒，後組從中間越過去
-      { speed: 1, light: { color: 0xe6cfd0, power: 1.35 }, act: { plant: { lit: false }, gust: { hide: true }, lead: { at: [47.2, 56], face: -35, crouch: true, aim: true }, mate: { at: [55.4, 56.6], face: 40, crouch: true, aim: true }, scout: { at: [53.4, 51.6], face: 0 }, rear: { at: [50.2, 50.8], face: 0 }, player: { at: [51.8, 49.2], face: 0 } },
-        move: { scout: { to: [53.8, 62.4], speed: 4.6, run: true, face: 40 }, rear: { to: [48.7, 60.8], speed: 4.6, run: true, face: -35 }, player: { to: [51.8, 59.8], speed: 4.6, run: true, face: 0 } },
-        camera: [{ at: [51.8, 54.5], zoom: 0.42, yaw: 0, pitch: 80, lift: 0, fov: 42, roll: 8 }, { at: [51.8, 58], zoom: 0.38, yaw: 0, pitch: 76, lift: 0, fov: 42, roll: 0, time: 2.7, ease: 'linear' }], wait: 1.3 },
-      { act: { scout: { crouch: true, aim: true }, rear: { crouch: true } }, wait: 1.1 },
+      // 斜上方，同一個機位拍完：隊長和隊友先從畫面外跑到兩側，蹲下舉槍把風。站位在 (56, 57) 那棵樹的南邊，才不會被擋住
+      { speed: 1, light: { color: 0xe6cfd0, power: 1.35 }, act: { plant: { lit: false }, gust: { hide: true }, lead: { at: [50.6, 50.2], face: 0 }, mate: { at: [52.8, 49.8], face: 0 }, scout: { hide: true }, rear: { hide: true }, player: { hide: true } },
+        move: { lead: { to: [48.6, 59.8], speed: 5.6, run: true, face: -30 }, mate: { to: [54.9, 60], speed: 5.6, run: true, face: 30 }, scout: null, rear: null, player: null },
+        camera: [{ at: [51.8, 58.6], zoom: 0.36, yaw: 0, pitch: 50, lift: 0, fov: 42, roll: 3 }, { at: [51.8, 59], zoom: 0.33, yaw: 0, pitch: 47, lift: 0, fov: 42, roll: 0, time: 5.2, ease: 'linear' }], wait: 1.9 },
+      { act: { lead: { crouch: true, aim: true }, mate: { crouch: true, aim: true } }, sound: 'cock', wait: 0.9 },
+      // 兩人就位後，後面三人才進畫面，從他們中間穿過去、跑出畫面下緣
+      { act: { scout: { hide: false, at: [53.2, 49.8], face: 0 }, rear: { hide: false, at: [50.2, 50.4], face: 0 }, player: { hide: false, at: [51.7, 48.4], face: 0 } },
+        move: { scout: { to: [53.2, 69], speed: 5.6, run: true }, rear: { to: [50.2, 69.6], speed: 5.6, run: true }, player: { to: [51.7, 67.6], speed: 5.6, run: true } }, wait: 2.45 },
       // 貼地側面：後組蹲著，前組從兩側的空隙跑過
-      { act: { lead: { at: [50.2, 57], face: 0, aim: false }, mate: { at: [53.8, 57.4], face: 0, aim: false }, scout: { at: [55.8, 62.4], face: 40 }, rear: { at: [48.4, 60.8], face: -30 }, player: { at: [52, 59.8], face: 0, crouch: true, aim: true } },
+      { act: { lead: { at: [50.2, 57], face: 0, aim: false }, mate: { at: [53.8, 57.4], face: 0, aim: false }, scout: { at: [55.8, 62.4], face: 40, crouch: true, aim: true }, rear: { at: [48.4, 60.8], face: -30, crouch: true }, player: { at: [52, 59.8], face: 0, crouch: true, aim: true } },
         move: { lead: { to: [50.2, 67], speed: 4.6, run: true }, mate: { to: [53.8, 67.6], speed: 4.6, run: true } },
         camera: [{ at: [51.4, 61.4], zoom: 0.3, yaw: 66, pitch: 3, lift: 0.7, fov: 36, roll: -3, sway: 1 }, { at: [51.4, 63], zoom: 0.28, yaw: 80, pitch: 3, lift: 0.7, fov: 36, roll: 0, time: 1.9, ease: 'linear', sway: 1 }], wait: 0.75 },
       { line: { name: '隊友', text: '「新來的，跟緊。」', time: 1.4, over: true }, act: { scout: { aim: false, crouch: false, face: 230 } }, wait: 0.5 },
