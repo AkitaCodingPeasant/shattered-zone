@@ -802,7 +802,7 @@ export class StashScreen {
     if (!q) return;
     if (act === 'accept' && acceptQuest(c.save, q)) {
       this.say(q.accept.map((p) => speech(c.save, q.trader, p)));
-      this.flash(q.give ? `接受任務「${q.title}」，任務物品已寄到信箱` : `接受任務「${q.title}」`);
+      this.flash(q.give ? `接受任務「${q.title}」，物品已寄到信箱` : `接受任務「${q.title}」`);
     } else if (act === 'complete' || act === 'force') {
       if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
       this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
@@ -977,6 +977,7 @@ export class StashScreen {
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
         <b>${cur >= need ? '✔' : o.type === 'pay' ? `$${fmt(cur)}/$${fmt(need)}` : `${cur}/${need}`}</b></li>`;
     }).join('');
+    const gift = q.give?.every(([id]) => !ITEMS[id].quest); // 給的是測試用的武器，不是任務物品
     const rw = q.rewards || {};
     const rewards = [rw.money ? `<span class="q-money">$${fmt(rw.money)}</span>` : '', ...(rw.items || []).map(([id, n]) => `<span>${itemsText([[id, n]])}</span>`),
       ...[rw.trust && `${TRADER[q.trader].person}的信任 +${rw.trust}`, ...(rw.goods || []).map((id) => `開放購買：${ITEMS[id].name}`),
@@ -993,7 +994,7 @@ export class StashScreen {
         <h4>${q.title}</h4>
         <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
         <h5>目標</h5><ul class="q-objs">${objs}</ul>
-        ${q.give ? `<h5>任務物品</h5><div class="dim small">接受時寄到信箱：${itemsText(q.give)}${status === 'active' ? '（弄丟了可以請委託人重寄）' : ''}</div>` : ''}
+        ${q.give ? `<h5>${gift ? '提供裝備' : '任務物品'}</h5><div class="dim small">接受時寄到信箱：${itemsText(q.give)}${gift ? '（完成後歸你，弄丟了不會補寄）' : status === 'active' ? '（弄丟了可以請委託人重寄）' : ''}</div>` : ''}
         <h5>報酬</h5><div class="q-rewards">${rewards}</div>
         <p class="dim small">報酬的錢直接入帳，物品寄到信箱。</p>
         ${btns ? `<div class="btns">${btns}</div>` : ''}

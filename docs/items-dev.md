@@ -23,7 +23,7 @@
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js` |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
 | 稀有度 | 物品定義的 `rarity`（1～6，任務物品不填；5 神工是最強，6 傳世只代表特殊）。武器價值的基準寫在 `items.js` 的 `RARITY`。配件倍率與下限在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
-| 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，順序與報酬用 `/quests.html` 檢查。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
+| 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，`give` 給任務物品會附重寄，給一般武器則送給玩家、不重寄，順序與報酬用 `/quests.html` 檢查。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
 | 特殊行動 | `src/data/operations.js`，見 [特殊行動設計](special-operations.md#開發入口) |
 | 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve` 列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
 | 任務 NPC | 外觀在 `src/data/questNpcs.js`，位置與台詞在任務的 `talk` 目標，畫面在 `src/game/questNpc.js`。不放進 `raid.enemies`，所以敵人看不到、子彈也打不到 |

@@ -9,4 +9,5 @@ export const QUEST_NPCS = {
   margot: { name: '瑪戈', trader: 'margot' },
   merrick: { name: '博爾明', look: { tunic: 0xb8742e, accent: 0x2f5f78, skin: 2, hairStyle: 'tousled', hair: 2 }, armor: ['armor_leather', null] },
   sai: { name: '賽伊', trader: 'sai' },
+  lightkeeper: { name: '守燈人', look: { faction: 'wanderer', tunic: 0x3f5566, accent: 0x9a7a44, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, armor: [null, null] },
 };

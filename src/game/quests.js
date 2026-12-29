@@ -120,7 +120,7 @@ export function acceptQuest(save, q) {
   save.quests[q.id] = { state: 'active', prog: q.objectives.map((o) => (o.type === 'transit' && mapOpen(save, o.to) ? 1 : 0)) };
   const give = (q.give || []).filter(([id]) => !ITEMS[id].pass || !mapOpen(save, ITEMS[id].pass.to)); // 去過的地方不用再給通行證
   if (give.length) {
-    sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: speech(save, q.trader, q.accept.join('\n')), items: makeAll(give) });
+    sendMail(save, { from: q.trader, title: `委託：${q.title}`, text: speech(save, q.trader, q.accept.join('\n')), items: makeAll(give) });
   }
   return true;
 }
