@@ -887,10 +887,12 @@ function buildLantern(size = 1) {
   return root;
 }
 
+const RAIL = 0.1; // 舷牆厚度
 /** 船殼：沿長度取幾個斷面，每一格貼一塊木板。width(t)、sheer(t)：t 從船尾 -1 到船頭 1 */
 function hullGeometry(half, width, sheer) {
   const rows = [[-0.7, 0.6], [0.35, 0.86], [1.15, 0.97], [null, 1]], cols = 14, parts = []; // 每一排：[高度（null = 舷緣）, 寬度比例]
-  const point = (t, [y, k], side) => [side * width(t) * k, y ?? sheer(t), t * half + (t > 0.9 ? (y ?? 2.6) * 0.3 : 0)];
+  const rake = (t) => 0.3 * Math.max(0, (t - 0.7) / 0.3) ** 2; // 船頭越往上越往前伸
+  const point = (t, [y, k], side, inset = 0) => { const h = y ?? sheer(t); return [side * Math.max(0, width(t) * k - inset), h, t * half + h * rake(t)]; };
   const quad = (a, b, c, d, area) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3));
@@ -905,12 +907,19 @@ function hullGeometry(half, width, sheer) {
       quad(point(t0, rows[r], 1), point(t0, rows[r + 1], 1), point(t1, rows[r + 1], 1), point(t1, rows[r], 1), r === 2 ? 'beam' : 'planks');
       quad(point(t1, rows[r], -1), point(t1, rows[r + 1], -1), point(t0, rows[r + 1], -1), point(t0, rows[r], -1), r === 2 ? 'beam' : 'planks');
     }
-    for (const side of [1, -1]) { // 舷牆內側
-      const [a, b] = side > 0 ? [t1, t0] : [t0, t1];
-      quad(point(a, [SHIP.deck, 0.95], side), point(a, [null, 0.95], side), point(b, [null, 0.95], side), point(b, [SHIP.deck, 0.95], side), 'planks');
+    for (const side of [1, -1]) {
+      const [a, b] = side > 0 ? [t0, t1] : [t1, t0], [low, top] = rows.slice(-2); // 和外側用同樣的頂點順序，兩面才會平行，內側不會穿出去
+      quad(point(a, low, side, RAIL), point(a, top, side, RAIL), point(b, top, side, RAIL), point(b, low, side, RAIL), 'planks'); // 舷牆內側
+      quad(point(a, top, side), point(a, top, side, RAIL), point(b, top, side, RAIL), point(b, top, side), 'beam'); // 舷緣
     }
-    quad([-width(t0) * 0.97, SHIP.deck, t0 * half], [-width(t1) * 0.97, SHIP.deck, t1 * half], [width(t1) * 0.97, SHIP.deck, t1 * half], [width(t0) * 0.97, SHIP.deck, t0 * half], 'planks'); // 甲板
+    const deck = [SHIP.deck, 0.97];
+    quad(point(t0, deck, -1, RAIL / 2), point(t1, deck, -1, RAIL / 2), point(t1, deck, 1, RAIL / 2), point(t0, deck, 1, RAIL / 2), 'planks'); // 甲板
   }
+  // 船首柱：順著船頭的斜度，封住左右船殼的接縫
+  const foot = -0.75, head = sheer(1) + 0.22, stem = new THREE.BoxGeometry(0.34, head - foot, 0.36).translate(0, (head + foot) / 2, half - 0.06), at = stem.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setZ(i, at.getZ(i) + at.getY(i) * rake(1));
+  stem.computeVertexNormals();
+  parts.push(mapTo(stem, 'beam'));
   for (let r = 0; r < rows.length - 1; r++) quad(point(-1, rows[r], -1), point(-1, rows[r + 1], -1), point(-1, rows[r + 1], 1), point(-1, rows[r], 1), 'planks'); // 船尾
   return parts;
 }
