@@ -7,7 +7,7 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
-import { grantProgress, mapOpen } from '../core/progress.js';
+import { grantProgress, mapOpen, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
 
@@ -77,14 +77,17 @@ export function questStatus(save, q) {
 /** 現在可以接的任務 */
 export const openQuests = (save) => QUESTS.filter((q) => questStatus(save, q) === 'available');
 
-/** 商人的任務列表（前置沒完成的不顯示）：進行中、可接、已完成 */
-export function traderQuests(save, traderId) {
+/** 認識的商人的所有任務（前置沒完成的不顯示）：進行中、可接、已完成 */
+export function allQuests(save) {
   const order = { active: 0, available: 1, done: 2 };
-  return QUESTS.filter((q) => q.trader === traderId)
+  return QUESTS.filter((q) => traderMet(save, q.trader))
     .map((q) => ({ q, status: questStatus(save, q) }))
     .filter((x) => x.status !== 'locked')
     .sort((a, b) => order[a.status] - order[b.status]);
 }
+
+/** 一位商人的任務列表 */
+export const traderQuests = (save, traderId) => allQuests(save).filter((x) => x.q.trader === traderId);
 
 /** 目標目前的進度（上交物品、帶出道具看倉庫裡有幾個） */
 export function objProgress(save, q, i, stash) {

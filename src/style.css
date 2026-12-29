@@ -508,7 +508,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
 #stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
-#stash:is(.mailing, .crafting, .armoring) #sec-trader, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
+#stash:is(.logging, .mailing, .crafting, .armoring) #sec-trader, #stash:not(.logging) #sec-quests, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
 #stash.questing #shop-pane, #stash:not(.questing) #quest-pane { display: none !important; }
 #shop-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 /* 交易時貨架和右邊的倉庫／身上一樣高：兩邊的捲動區都撐滿欄高 */
@@ -520,7 +520,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 數量紅點疊在按鈕右上角，不佔寬度，出現或消失時按鈕不位移 */
 .sub-tabs .badge-n, #stash-tabs .badge-n { display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; position: absolute; top: -8px; right: -7px; z-index: 1; pointer-events: none; border-radius: 9px; background: #c8503c; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
 .side-pane { width: calc(var(--cs) * 12 + 32px); box-sizing: border-box; overflow: auto; min-height: 0; }
-#quest-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+#quest-pane, #log-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .q-list { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .q-row, .m-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #1a1f1a; border: 1px solid #2e342e; border-radius: 4px; cursor: pointer; }
 :is(.q-row, .m-row):is(:hover, .vhover) { border-color: #5c5236; }
@@ -530,6 +530,16 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .q-row.available .q-st { background: #23402a; color: #8fdf7a; }
 .q-row.done { opacity: 0.55; }
 .q-row .q-ready { margin-left: auto; color: #8fdf7a; font-size: 12px; }
+.q-row .q-from { margin-left: auto; color: #9aa39a; font-size: 12px; }
+.q-row .q-ready + .q-from { margin-left: 0; }
+#log-pane .q-row.done { opacity: 1; }
+/* 任務分頁：列表和內容各自捲動，列表再長也看得到內容 */
+#log-pane { overflow: hidden; }
+#log-pane .q-list { max-height: 38%; overflow: auto; }
+#log-pane .q-detail { min-height: 0; overflow: auto; }
+.q-talk { margin-top: 14px; padding-left: 12px; border-left: 2px solid #5c5236; }
+.q-talk h5 { margin: 0 0 4px; color: #d9a441; }
+.q-talk p { margin: 0 0 4px; line-height: 1.6; color: #d8d2c0; }
 .q-detail { padding: 12px 14px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; }
 .q-detail h4 { margin: 0 0 8px; font-size: 18px; color: #e8c470; }
 .q-detail h5 { margin: 12px 0 6px; font-size: 13px; color: #9aa39a; font-weight: 600; }
