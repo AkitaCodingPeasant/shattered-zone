@@ -39,7 +39,7 @@
 
 ## 存檔、死亡掉落與任務
 
-- 通行證一類的道具在 `items.js` 填 `keepOnDeath`（陣亡時回倉庫）與 `pass`（哪位 Boss 放行、到哪張地圖時收回），存檔處理在 `src/core/passes.js`，放行判斷在 `ferryKnight.js` 的 `FerryBand.lets()`。由任務的 `give` 寄出，抵達前弄丟可以重寄。
+- 通行證一類的道具在 `items.js` 填 `keepOnDeath`（陣亡時回倉庫）與 `pass`（放行的據點名稱、到哪張地圖時收回），存檔處理在 `src/core/passes.js`。要認這張證件的據點在 `maps/index.js` 的 `garrisons` 填 `pass`，放行判斷在 `src/game/truce.js`。由任務的 `give` 寄出，抵達前弄丟可以重寄。
 - 三個存檔各自獨立，讀寫都在 `src/core/save.js`：`openSlot()` 切換，`loadSave()`、`writeSave()` 只動目前的存檔，`slotInfo()` 給選存檔畫面（`src/ui/saveSlots.js`）。存檔 1 沿用舊的 key。換存檔時 `StashScreen.reset()` 清掉畫面狀態。
 - 新存檔帶 `opening: true`，`main.js` 看到它就進新手關，不開倉庫；撤離或跳過時 `finishOpening()` 刪掉它、給起始物資，並留下 `save.intro`（還沒播的序章：`arrival` → `departure`，播完刪掉）。舊存檔沒有這個欄位。新手引導學過的步驟記在 `save.tips`，同時刪掉；步驟文字在 `src/data/tutorial.js`，完成條件在 `src/game/tutorial.js`。「走過一次可以跳過」記在 `localStorage` 的 `grayzone_opening_done`，不屬於任何存檔。
 - 玩家的名字是 `save.name`，序章登記後才有，舊存檔補預設名。字數、預設名與商人的稱呼在 `src/data/playerName.js`；商人的台詞要顯示 `{名字}`、`{稱呼}` 時，先經過 `core/progress.js` 的 `speech()`。

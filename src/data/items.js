@@ -193,9 +193,14 @@ export const ITEMS = {
   q_seal:    { name: '稅務所的印', cat: 'quest', quest: true, value: 0, stack: 1, desc: '蓋下去是一個紅圈。印泥還沒乾。' },
   q_token:   { name: '沒有署名的銀片', cat: 'quest', quest: true, value: 0, stack: 1, desc: '符文工匠都會在背面刻上名號，這一片被磨平了。' },
 
+  q_medpack: { name: '藥包', cat: 'quest', quest: true, value: 0, stack: 3, desc: '紙包外面寫著門牌。' },
+  q_satchel: { name: '公文袋', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '三個月份的報告，沾了一點酒味。' },
+  q_powder:  { name: '火藥樣品', cat: 'quest', quest: true, value: 0, stack: 1, desc: '小紙筒，封口蓋著帆船印。' },
+  q_box:     { name: '封好的木盒', cat: 'quest', quest: true, value: 0, stack: 1, desc: '不重，搖起來有金屬聲。' },
+
   // keepOnDeath：陣亡時回到倉庫，不會遺失
-  // pass：通行證 { boss 帶在身上時不攻擊玩家的 Boss（連同手下，玩家先動手就失效）, to 抵達這張地圖時收回 }（core/passes.js）
-  pass_ship: { name: '裝船通行證', cat: 'quest', quest: true, keepOnDeath: true, pass: { boss: 'ferryKnight', to: 'harbor' }, value: 0, stack: 1, desc: '渡口裝船碼頭的放行文件，船到港城就作廢。' },
+  // pass：通行證 { place 放行的據點名稱（只用在說明，據點在 maps/index.js 的 garrisons 填 pass）, to 抵達這張地圖時收回 }（core/passes.js）
+  pass_ship: { name: '裝船通行證', cat: 'quest', quest: true, keepOnDeath: true, pass: { place: '渡口關卡', to: 'harbor' }, value: 0, stack: 1, desc: '渡口關卡的放行文件，船到港城就作廢。' },
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   // sections：有分隔的背包，每個隔間 [x, y, 寬, 高]。物品要整件放在同一個隔間，沒被隔間蓋到的格子不能用；省略 = 整塊不分隔

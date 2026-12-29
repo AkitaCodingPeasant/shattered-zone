@@ -165,9 +165,9 @@ export function ownedCount(save, id) {
 export function lostQuestItems(save, q) {
   if (questStatus(save, q) !== 'active' || !q.give) return [];
   const prog = rec(save, q.id).prog;
-  return q.give.filter(([id]) => q.objectives.some((o, i) => (prog[i] || 0) < 1 &&
-    (o.type === 'plant' ? o.item === id : o.type === 'transit' && ITEMS[id].pass?.to === o.to)))
-    .map(([id, n]) => [id, n - ownedCount(save, id)]).filter(([, n]) => n > 0);
+  const left = (id) => q.objectives.filter((o, i) => (prog[i] || 0) < 1 &&
+    (o.type === 'plant' ? o.item === id : o.type === 'transit' && ITEMS[id].pass?.to === o.to)).length;
+  return q.give.map(([id, n]) => [id, Math.min(n, left(id)) - ownedCount(save, id)]).filter(([, n]) => n > 0);
 }
 
 export function resendQuestItems(save, q) {
@@ -352,6 +352,11 @@ export class QuestTracker {
     }));
   }
 
+  /** 正要從這個撤離點完成轉移目標的任務 id */
+  leavingBy(exit) {
+    return this.objs.find((t) => t.o.type === 'transit' && t.here && !t.done && t.o.exit === exit.name)?.q.id;
+  }
+
   /** 戰局結束：依進度模式算出寫回存檔的進度 { 任務 id: { 目標序號: 進度 } } */
   result(outcome, exit = null) {
     const ok = outcome === 'extracted';
@@ -366,6 +371,17 @@ export class QuestTracker {
     }
     return out;
   }
+}
+
+/** 這一局第一次抵達、有抵達演出的轉移目標（要在 applyQuestResult 之前算）：{ q, scene }，沒有就是 null */
+export function arrivalScene(save, result) {
+  for (const [qid, patch] of Object.entries(result || {})) {
+    const r = save.quests?.[qid], q = QUEST[qid];
+    if (!q || r?.state !== 'active') continue;
+    const o = q.objectives.find((x, i) => x.arrival && patch[i] >= objNeed(x) && !(r.prog[i] >= objNeed(x)));
+    if (o) return { q, scene: o.arrival };
+  }
+  return null;
 }
 
 /** 戰局結果寫回存檔 */

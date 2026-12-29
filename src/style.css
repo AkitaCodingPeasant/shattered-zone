@@ -91,6 +91,7 @@ body.cinema #fps { visibility: hidden; }
 body.cinema #tip { visibility: hidden; }
 /* ===== 局內演出 ===== */
 body.cinema #hud { visibility: hidden; }
+body.cinema #prompt { display: none; } /* 進度條自己有設 visibility，會蓋過 #hud 的 */
 /* 劇情地圖（新手關）：不給小地圖、倒數與撤離點方向，自己摸索 */
 #hud.story :is(#minimap, #timer, #extracts) { display: none; }
 #cinema { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }

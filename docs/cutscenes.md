@@ -30,7 +30,7 @@
 | 接應船與提燈 | 道具 `ship`、`lantern`，在 `propArt.js` 的 `STAGE_BUILDS`；`lamp: false` 熄燈。船的篷頂底下是全黑的背板，人用 `ride` 站進去、加 `dim`，就只隱約看得到 |
 | 地圖上的遺體不要入鏡 | 演出填 `noBodies: true`，用步驟 `bodies: true` 放回來 |
 | 景深與移焦 | 步驟 `focus`，焦點可以跟著道具或浪人的槍口。模糊在 `src/game/depthFocus.js`，由 `src/game/vision.js` 的 `setFocus()` 在最後合成前套用，沒用到時不佔效能 |
-| 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前只有奧托 |
+| 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前有奧托、博爾明與德里克 |
 | 逐件穿裝備 | 步驟 `wear`，只換玩家的外觀，演完恢復 |
 | 中途問玩家名字 | 步驟 `ask: true`，輸入欄是 `src/ui/nameDialog.js`。播放時給 `live.named` 才會存起來，模擬器不會改存檔 |
 | 演出接著載入場景 | `raidUI.cinema.hold(顏色)` 蓋住畫面，`deploy()` 載好後會 `release()` |
@@ -54,6 +54,8 @@
 - `once` 的紀錄存在 `save.seenScenes`，戰局結束時才寫入。要第二次起改播短版，就另寫一段並填 `again: <完整版的 id>`。
 - Boss 入場用 `on: { type: 'entrance', boss }`，手下依序是 `m0`、`m1`…。Boss 的招式影格用 `act` 的 `clip`，火槍手舉槍用 `aim`。演員最後要停在 Boss 點的站位，改了 `members` 要一起改演出。
 - 撤離演出（`extract`）播完才結算。陣亡時不播演出。
+- 要在別張地圖接著演：任務的 `transit` 目標填 `arrival`（演出 id，那段演出要填 `sim`）。第一次抵達時由 `main.js` 的 `playScene()` 蓋黑畫面、載入那張地圖播放，播完或跳過都直接回倉庫。範例是 `ship_depart` 接 `meet_merrick`。
+- `ride` 的位移是世界方向，不隨船頭轉。
 
 ## 試玩
 

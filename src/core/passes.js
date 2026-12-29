@@ -4,7 +4,7 @@ import { stashGrid } from './save.js';
 
 /**
  * 通行證一類的特殊道具（items.js 的 keepOnDeath、pass）：陣亡時回到倉庫，抵達目的地時收回。
- * 帶在身上時 Boss 不攻擊玩家的判斷在 game/ferryKnight.js。
+ * 帶在身上時據點守軍不攻擊玩家的判斷在 game/truce.js。
  */
 
 /** 從清單和裡面的容器拿走符合的物品，回傳拿走的 */

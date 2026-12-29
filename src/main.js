@@ -3,16 +3,17 @@ import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
 import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
-import { restock, openMap, mapOpen } from './core/progress.js';
+import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
-import { acceptQuest, applyQuestResult, ownedCount, openQuests, questStatus } from './game/quests.js';
+import { acceptQuest, applyQuestResult, arrivalScene, ownedCount, openQuests, questStatus } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { QUEST } from './data/quests.js';
+import { CUTSCENE } from './data/cutscenes.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
 import { armoryItems } from './core/armory.js';
 import { RaidUI } from './ui/raidUI.js';
@@ -255,7 +256,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       : arena ? simulatorLoadout(arena.entries.find((t) => t.kind === 'player')?.loadout ?? 'rifle', save)
       : sim ? simulatorLoadout((bossTest ?? event).loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
-    const insured = !hideout && !loadout.weapons.some(Boolean);
+    const insured = !hideout && event?.kind !== 'scene' && !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
@@ -334,6 +335,22 @@ function onOpeningEnd(res) {
   showScreen('result');
 }
 
+/** 戰局結束後接著播別張地圖的演出（用演出的 sim 安排），載入時蓋黑。播完、放棄或載入失敗都執行 then */
+async function playScene(id, then) {
+  closeRaid();
+  state = 'scene';
+  raidUI.cinema.hold('#000');
+  const { map, player } = CUTSCENE[id].sim;
+  if (!await deploy(null, { event: { kind: 'scene', id, map, spawn: player, then } })) then();
+}
+
+/** 單獨播放的演出結束：特殊事件模擬器回設定畫面，任務的演出接著做 then */
+function endScene() {
+  const { then = goEventSimulator } = raid.event;
+  closeRaid();
+  then();
+}
+
 function onRaidEnd(res) {
   resultFromOpening = false;
   if (raid.opening) { onOpeningEnd(res); return; }
@@ -341,10 +358,12 @@ function onRaidEnd(res) {
   const { event } = raid;
   resultFromEvent = !!event;
   resultTo = !TEST && !resultFromBossTest && !event ? res.to : null;
+  let arrival = null;
   if (!TEST && !resultFromBossTest && !event) {
     const st = save.stats;
     st.raids++;
     st.kills += res.kills;
+    arrival = arrivalScene(save, res.quests);
     applyQuestResult(save, res.quests);
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     restock(save);
@@ -358,6 +377,7 @@ function onRaidEnd(res) {
         res.opened = !mapOpen(save, res.to);
         openMap(save, res.to);
         returnPasses(save, res.to);
+        if (arrival) grantProgress(save, arrival.q.trader, { meets: arrival.q.rewards.meets });
         res.offers = openQuests(save).filter((q) => !known.includes(q));
       }
     } else {
@@ -368,6 +388,7 @@ function onRaidEnd(res) {
     }
     writeSave(save);
   }
+  if (arrival) { playScene(arrival.scene, goStash); return; }
   closeRaid();
   state = 'result';
   renderResult(res, resultFromBossTest, false, event);
@@ -385,7 +406,7 @@ function syncInputMode() {
 function setPaused(v) {
   paused = v;
   syncInputMode();
-  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
+  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
 
@@ -433,7 +454,7 @@ document.getElementById('btn-abandon').addEventListener('click', () => {
     return;
   }
   if (raid.arena) { leaveArena(goArena); return; }
-  if (raid.event) { closeRaid(); goEventSimulator(); return; }
+  if (raid.event) { endScene(); return; }
   raid.killPlayer('kia');
   raid.deathT = 0;
 });
@@ -506,7 +527,7 @@ function frame(now) {
     const frozen = import.meta.env.DEV && window.__freeze;
     if (!paused && !frozen) raid.update(dt);
     // 特殊事件模擬器只看演出：播完就回到設定畫面
-    if (raid?.event?.kind === 'scene' && !raid.cutscenes.active) { closeRaid(); goEventSimulator(); }
+    if (raid?.event?.kind === 'scene' && !raid.cutscenes.active) endScene();
     if (raid) {
       syncInputMode();
       input.uiCursor.update();

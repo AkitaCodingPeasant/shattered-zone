@@ -43,11 +43,6 @@ class FerryGuard extends ClipBoss {
   /** 正在佔用近身出手的名額。 */
   get attacking() { return !!this.strikes[this.act?.kind]; }
 
-  // 通行證（FerryBand 的 lets）：全隊一起放行，也一起翻臉
-  hostileTo(o) { return !this.band?.lets(o) && super.hostileTo(o); }
-  provokedBy(attacker) { if (!this.band.lets(attacker)) super.provokedBy(attacker); }
-  damage(amount, attacker, opts) { this.band.struck(attacker); super.damage(amount, attacker, opts); }
-
   /** 手下打得斷。 */
   stagger(time) {
     Enemy.prototype.stagger.call(this, time);
@@ -57,7 +52,6 @@ class FerryGuard extends ClipBoss {
 
   /** 交戰中被打到時不會瞬間轉身，繞背才有意義。 */
   onAttacked(attacker, blocked, dot) {
-    this.band.struck(attacker);
     const { yaw } = this, fighting = this.state === 'combat';
     super.onAttacked(attacker, blocked, dot);
     if (fighting) this.yaw = yaw;

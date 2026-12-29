@@ -323,6 +323,7 @@ export class Enemy {
   hostileTo(o) {
     if (!o || o === this || !o.alive) return false;
     if (this.arenaSide != null) return !sameCombatSide(this, o); // Boss 競技場：其他隊伍一律是敵人
+    if (this.truce?.lets(o)) return false; // 帶著據點的通行證（truce.js）
     if (this.summoner) return this.canHit(o);
     if (this.grudge.has(o)) return true;
     const of = this.relationKey(o);
@@ -627,7 +628,7 @@ export class Enemy {
 
   /** 被 attacker 打或逼到：記仇，之後會反擊 */
   provokedBy(attacker) {
-    if (!attacker || attacker === this || !attacker.alive || sameCombatSide(this, attacker)) return;
+    if (!attacker || attacker === this || !attacker.alive || sameCombatSide(this, attacker) || this.truce?.lets(attacker)) return;
     this.grudge.add(attacker);
   }
 
@@ -661,6 +662,7 @@ export class Enemy {
   /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉；一樣會讓敵人察覺來源 */
   damage(amount, attacker = null, opts = {}) {
     if (this.dead || (this.invuln && !opts.dot)) return;
+    this.truce?.struck(attacker);
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
     if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom, opts.dot ? 'dot' : opts.cause); return; }
@@ -676,6 +678,7 @@ export class Enemy {
   onAttacked(attacker, blocked = false) {
     if (this.dead) return;
     if (!attacker || !attacker.alive || sameCombatSide(this, attacker)) return;
+    this.truce?.struck(attacker);
     if (!this.hostileTo(attacker)) {
       const stray = attacker !== this.raid.player && attacker.target !== this;
       if (stray && blocked) return;

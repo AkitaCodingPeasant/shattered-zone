@@ -118,7 +118,7 @@ export function describeItem(item) {
     if (from.length) lines.push(`常見於：${from.join('、')}`);
     if (uses.length) lines.push(`用途：${uses.map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`).join('、')}`);
   }
-  if (d.pass) lines.push(`帶在身上時，${BOSS_NAMES[d.pass.boss]}和手下不會攻擊你；你先動手就失效`, `抵達${mapInfo(d.pass.to).name}時收回`);
+  if (d.pass) lines.push(`帶在身上時，${d.pass.place}的守軍不會攻擊你；你先動手就失效`, `抵達${mapInfo(d.pass.to).name}時收回`);
   if (d.keepOnDeath) lines.push('陣亡時會回到倉庫');
   if (d.quest) lines.push(d.noVault ? '任務物品：不能賣給商人，也不能放進貼身鐵匣；弄丟了，下次進戰局可以再找到' : '任務物品：不能賣給商人；遺失了可以找委託人重寄');
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot]

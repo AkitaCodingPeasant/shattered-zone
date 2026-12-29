@@ -2,15 +2,12 @@ import { angleDiff, rand } from '../core/util.js';
 import {
   FERRY_BAND, FERRY_KNIGHT_AI, FERRY_KNIGHT_HARASS, FERRY_KNIGHT_PROFILE, FERRY_KNIGHT_RUSH, FERRY_KNIGHT_SWEEP, FERRY_KNIGHT_THRUST,
 } from '../data/ferryKnight.js';
-import { ITEMS } from '../data/items.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
 import { FERRY_GUARD_TYPES, showStrikeWarnings } from './ferryGuard.js';
-import { findKey } from './keyUse.js';
 import { FERRY_KNIGHT_CLIPS, ferryKnightStance } from './ferryKnightMotion.js';
 import { makeWarning } from './ronin.js';
 
 const FACTION = 'witch';
-const PASSES = Object.keys(ITEMS).filter((id) => ITEMS[id].pass?.boss === 'ferryKnight');
 // 貫刺從出手位置到最遠處的整條路，畫預警與通知傭兵閃避用
 const THRUST_LANE = { ...FERRY_KNIGHT_THRUST, range: FERRY_KNIGHT_THRUST.range + FERRY_KNIGHT_THRUST.lunge };
 const STRIKES = { thrust: FERRY_KNIGHT_THRUST, sweep: FERRY_KNIGHT_SWEEP };
@@ -22,19 +19,7 @@ class FerryBand {
     this.guards = [];
     this.seen = null; // 最近一次有人看到對手：{ target, pos, at }
     this.shotAt = 0;  // 下一名弩兵可以射擊的時間
-    this.broken = false; // 玩家先動手了，這一局通行證不再有用
-    this.checked = { at: -1, has: false };
   }
-
-  /** 玩家（和他召喚的東西）帶著通行證，全隊放行。模擬器裡一律照打。 */
-  lets(actor) {
-    const { raid, arenaSide } = this.boss, p = raid.player;
-    if (this.broken || raid.bossTest || arenaSide != null || !p || (actor !== p && actor?.summoner !== p)) return false;
-    if (this.checked.at !== raid.elapsed) this.checked = { at: raid.elapsed, has: !!findKey(p, PASSES) };
-    return this.checked.has;
-  }
-  /** 隊上有人被打了。 */
-  struck(attacker) { if (this.lets(attacker)) this.broken = true; }
 
   /** 剛剛還有人看到對手。 */
   get knows() { return !!this.seen?.target.alive && this.boss.raid.elapsed - this.seen.at < FERRY_BAND.share; }
@@ -99,12 +84,6 @@ export class FerryKnight extends ClipBoss {
   }
 
   stance(state, gait) { return ferryKnightStance(state, gait); }
-
-  // 通行證，手下的規則相同（ferryGuard.js）
-  hostileTo(o) { return !this.band?.lets(o) && super.hostileTo(o); }
-  provokedBy(attacker) { if (!this.band.lets(attacker)) super.provokedBy(attacker); }
-  onAttacked(attacker, blocked, dot) { this.band.struck(attacker); super.onAttacked(attacker, blocked, dot); }
-  damage(amount, attacker, opts) { this.band.struck(attacker); super.damage(amount, attacker, opts); }
 
   update(dt) {
     this.band.sync(this);

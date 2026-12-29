@@ -23,7 +23,7 @@ export const EXTRACTS = [
   {"name":"南岸碼頭","x":427,"y":274},
   {"name":"溪口渡船","x":215,"y":272},
   {"name":"漁人船屋","x":104,"y":255,"keys":["key_fisher"]},
-  {"name":"往港城的貨船","x":453,"y":168,"to":"harbor","quest":"margot_consignee"},
+  {"name":"往港城的貨船","x":453,"y":168,"to":"harbor","quest":"otto_ship"},
 ];
 
 // [x, y, 種類, { keys: [鑰匙 id] }?]：第四項是鎖，見 src/data/keys.js

@@ -12,6 +12,7 @@
  *   faction 必定是這個陣營；改填 factions（格式同上一項）就每局從中抽一個，整個據點都是它
  *   groups 這個據點每局有幾群人（每群 2～4 人），範圍內不再放別的敵人。所有據點加起來大約佔七成人數，其餘在據點以外遊蕩
  *   不寫 groups 就只限定範圍內的陣營，有沒有人看運氣，factions 也改成每群各抽一次。範圍重疊時用排在前面的
+ *   pass 通行證的物品 id：玩家帶在身上時，這個據點的守軍不攻擊玩家（game/truce.js）
  * crateFinds：範圍內的箱子額外開出的東西 [{ id, chance, areas: [[x, y, 寬, 深], …] }]，chance 是所有範圍每局合計的機率，
  *   中了就放進其中一個箱子（上鎖的、鎖在門後的箱子不算）
  * enemyFinds：這張地圖的敵人額外掉落 [{ type: 兵種 id, id, chance }]，每名敵人各自計算
@@ -27,7 +28,7 @@
 export const MAPS = [
   { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
     garrisons: [
-      { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [9, 10] },
+      { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [9, 10], pass: 'pass_ship' },
       { name: '下村石橋的收稅隊', faction: 'witch', area: [176, 144, 20, 18], groups: [1, 1] }, // 會和劫掠民打起來
       { name: '燒毀伐木場', factions: { raider: 80, wanderer: 20 }, area: [262, 40, 100, 45], groups: [2, 3] },
       { name: '西田', factions: { raider: 75, wanderer: 25 }, area: [40, 90, 65, 95], groups: [2, 3] },

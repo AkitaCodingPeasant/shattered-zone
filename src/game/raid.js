@@ -76,6 +76,7 @@ import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
 import { spendKey, keyNames } from './keyUse.js';
+import { makeTruce } from './truce.js';
 import { makeWeaponMesh } from './models.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
@@ -390,6 +391,7 @@ export class Raid {
     }
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
+    this.truce = bossTest || event || arena ? null : makeTruce(this, info.garrisons);
     this.summons = new BossSummons(this, BOSS_TYPES);
 
     this.effects = new Effects(scene, this.camera);
@@ -1121,7 +1123,7 @@ export class Raid {
     const minY = Math.min(0, endY) - NEAR_SHOT_RANGE, maxY = Math.max(0, endY) + NEAR_SHOT_RANGE;
     const minZ = Math.min(0, endZ) - NEAR_SHOT_RANGE, maxZ = Math.max(0, endZ) + NEAR_SHOT_RANGE;
     for (const e of this.enemies) {
-      if (e === hit || e === shooter) continue;
+      if (e === hit || e === shooter || e.truce?.lets(shooter)) continue;
       const { x, y, z } = e.pos;
       const ox = x - origin.x, oy = y + 1 - origin.y, oz = z - origin.z;
       // 先以來彈線段外擴的盒子排除遠處角色，再算精確距離與遮擋。
@@ -2057,14 +2059,14 @@ export class Raid {
 
   makeNoise(pos, radius) {
     for (const e of this.enemies) {
-      if (!e.dead && e.pos.distanceTo(pos) < radius * e.awarenessScale) e.hear(pos);
+      if (!e.dead && !e.truce?.active && e.pos.distanceTo(pos) < radius * e.awarenessScale) e.hear(pos);
     }
   }
 
   /** 進入交戰時，附近巡邏中的同陣營過來支援 */
   alertNearby(src) {
     for (const e of this.enemies) {
-      if (e === src || e.dead || e.isBoss || !sameCombatSide(src, e) || !e.resting) continue;
+      if (e === src || e.dead || e.isBoss || !sameCombatSide(src, e) || !e.resting || e.truce?.lets(src.target)) continue;
       if (e.pos.distanceTo(src.pos) < ALLY_RANGE * e.awarenessScale) e.enterSearch(src.lastKnown);
     }
   }
@@ -2081,7 +2083,7 @@ export class Raid {
   provoke(src, attacker) {
     this.rouseFaction(src, attacker);
     for (const e of this.enemies) {
-      if (e.dead || !sameCombatSide(src, e)) continue;
+      if (e.dead || !sameCombatSide(src, e) || e.truce?.lets(attacker)) continue;
       // 一般敵人要聯絡得到彼此才會一起記仇，其餘只看距離
       if (e !== src && !src.squad && (e.linkedTo ? !e.linkedTo(src) : e.pos.distanceTo(src.pos) >= ALLY_RANGE)) continue;
       e.provokedBy(attacker);
@@ -2103,6 +2105,7 @@ export class Raid {
   onEnemyKilled(e, killer = null, attackFrom = killer?.pos, cause = 'dot') {
     if (e.dead) return;
     this.rouseFaction(e, killer); // 一擊斃命不會經過 provoke
+    this.truce?.killed(e, killer);
     // 一般敵人要聯絡得到死者才會知道，其餘只看距離
     const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
       (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
@@ -2113,6 +2116,7 @@ export class Raid {
     this.arena?.onKill(e);
     if (attackFrom && killer && !sameCombatSide(e, killer)) {
       for (const ally of witnesses) {
+        if (ally.truce?.lets(killer)) continue;
         if (!ally.hostileTo(killer)) ally.provokedBy(killer);
         ally.reactToShot(attackFrom);
       }
@@ -2389,7 +2393,7 @@ export class Raid {
       if (this.extractT >= EXTRACT_TIME) {
         playTone(990, 0.3, 0.1, 'sine');
         const leave = () => this.finish('extracted', zone);
-        if (!this.cutscenes.emit('extract', { exit: zone.name }, {}, leave)) leave();
+        if (!this.cutscenes.emit('extract', { exit: zone.name, quest: this.quests?.leavingBy(zone) }, {}, leave)) leave();
       }
     } else {
       this.extractT = 0;

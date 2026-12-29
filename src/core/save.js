@@ -374,9 +374,6 @@ export function loadSave() {
       returnEngraves(s);
       refitWeaponBoxes(s);
       s.quests ||= {};
-      // 「收件人」多了搭貨船的目標：港城早就開放的舊存檔不用補搭
-      const consignee = s.quests.margot_consignee;
-      if (consignee?.prog?.length === 1) consignee.prog.unshift(1);
       s.mail ||= [];
       s.crafts ||= {};
       s.armory ||= freshArmory();

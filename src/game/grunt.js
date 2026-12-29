@@ -84,6 +84,7 @@ export class Grunt extends Enemy {
 
   onAttacked(attacker, blocked = false, repeat = false) {
     if (this.dead || !attacker?.alive || sameCombatSide(this, attacker)) return;
+    this.truce?.struck(attacker);
     if (!this.hostileTo(attacker)) {
       const stray = attacker !== this.raid.player && attacker.target !== this;
       if (stray && blocked) return;
@@ -118,6 +119,7 @@ export class Grunt extends Enemy {
     const { memory: m, raid } = this;
     const view = this.view * this.awarenessScale * 1.15;
     m.beginScan();
+    if (this.truce?.active) m.forget(raid.player);
     m.watch = null;
     if (m.threat) m.threat.visible = false;
     let watchD = Infinity, threatD = Infinity;
@@ -168,7 +170,7 @@ export class Grunt extends Enemy {
     const { foe } = this;
     if (!foe?.actor.alive) return;
     for (const ally of this.linked) {
-      if (!ally.memory || ally.memory.foes.get(foe.actor)?.visible) continue;
+      if (!ally.memory || ally.memory.foes.get(foe.actor)?.visible || ally.truce?.lets(foe.actor)) continue;
       const joined = !ally.hostileTo(foe.actor);
       if (joined) ally.provokedBy(foe.actor);
       const known = ally.memory.foes.has(foe.actor);

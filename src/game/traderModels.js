@@ -626,6 +626,34 @@ const STAGE_POSES = {
       head.rotation.set(0.04, 0, 0);
     } },
   },
+  merrick: {
+    // 左手往前擋，叫人站住
+    halt: { show: ['cane'], pose(t, { hands, head, inner }) {
+      setHand(hands.r, 0.4, CANE_HOLD, 0.17);
+      setHand(hands.l, -0.2, 0.92, 0.5);
+      inner.rotation.x += 0.1;
+      head.rotation.set(-0.06, 0, 0);
+    } },
+    // 張開雙手，手杖橫提著
+    welcome: { show: ['cane'], pose(t, { hands, head }) {
+      const k = 0.02 * Math.sin(t * 5);
+      setHand(hands.r, 0.52, 0.82 + k, 0.2, 0, 0, 0.9);
+      setHand(hands.l, -0.52, 0.84 - k, 0.2);
+      head.rotation.set(-0.06, 0.1 * Math.sin(t * 1.7), 0.05);
+    } },
+    // 舉起手杖指著遠處
+    point: { show: ['cane'], pose(t, { hands, head }) {
+      setHand(hands.r, 0.3, 0.86 + 0.01 * Math.sin(t * 4), 0.42, -1.5, 0, 0);
+      setHand(hands.l, -0.32, 0.55, 0.1);
+      head.rotation.set(-0.04, 0, 0);
+    } },
+    // 左手按在胸前
+    proud: { show: ['cane'], pose(t, { hands, head }) {
+      setHand(hands.r, 0.4, CANE_HOLD, 0.17);
+      setHand(hands.l, -0.08, 0.72, 0.35);
+      head.rotation.set(-0.12, 0, 0.04);
+    } },
+  },
   derek: {
     // 單手遞出通行證，另一手仍背在身後
     give: { show: ['pass'], pose(t, { hands, head }) {

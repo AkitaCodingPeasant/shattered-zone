@@ -76,6 +76,7 @@ export const closesExtracts = (op) => op.stages.some((s) => s.type === 'extract'
 /** 任務狀態是否開放這個行動；state 是 'active'／'done'，isDone(序號) 回傳任務的那個目標達成了沒 */
 export function operationOpen(op, state, isDone) {
   if (!op.quest) return true;
+  if (!QUEST[op.quest]) return false; // 任務暫時拿掉了
   if (state !== 'active') return state === 'done';
   const o = QUEST[op.quest].objectives.find((x) => x.type === 'operation' && x.op === op.id);
   return !o || objOpen(o, isDone);

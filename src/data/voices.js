@@ -16,6 +16,8 @@ export const VOICES = {
   槍手: { pitch: 294, wave: 'square', pace: 0.072 },
   船夫: { pitch: 294, wave: 'triangle', pace: 0.082 },
   奧托: { pitch: 392, wave: 'triangle', pace: 0.074 },
+  拄手杖的人: { pitch: 311, wave: 'triangle', pace: 0.058 }, // 博爾明報上名字之前
+  博爾明: { pitch: 311, wave: 'triangle', pace: 0.058 },
   徵收官歐德: { pitch: 440, wave: 'square', pace: 0.07 },
   鐵拳克西桑特: { pitch: 220, wave: 'square', pace: 0.082 },
   '鐵閘・奧德溫': { pitch: 247, wave: 'triangle', pace: 0.086 },
