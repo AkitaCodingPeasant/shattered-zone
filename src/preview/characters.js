@@ -4,6 +4,7 @@ import { CAMERA } from '../config.js';
 import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
 import { DRAFT_ARMOR, FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
+import { FACTION_WEAPONS } from '../data/factionWeapons.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -98,7 +99,7 @@ const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: 'bow' };
 const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
 
-const ui = { mode: 'armor', armorFaction: '', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+const ui = { mode: 'armor', armorFaction: '', weaponFaction: '', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 0, yaw: 0, spin: false, speed: 1, fixedTime: null };
 /** 「隨機」髮型：同一個角色換武器、換動作時不變，重新載入頁面才重抽。Boss 與商人維持自己的髮型 */
 const RANDOM_HAIR = 'random', hairSalt = Math.floor(Math.random() * 1e6);
 function randomHair(faction, seed) {
@@ -296,13 +297,25 @@ const PREVIEW_MODELS = {
   hornknife: { name: '骨柄獵刀', base: 'skinner' },
   leafspear: { name: '葉刃長矛', base: 'spear' },
 };
-/** 「盔甲組合」頁裡，陣營專屬武器排在該陣營下方，一人一把 */
-const FACTION_OWN_WEAPONS = { tribe: ['birchbow', 'antlerbow', 'windlassxbow', 'birchgun', 'hornknife', 'leafspear'] };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
-/** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
-const withMod = (id) => (ui.mod && ITEMS[id] && modFits(ui.mod, id) ? { id, mods: { [modSlotOf(ui.mod)]: { id: ui.mod } } } : id);
 /** 只有模型的武器借用底版的數值 */
 const weaponDef = (id) => ITEMS[PREVIEW_MODELS[id]?.base ?? id].weapon;
+/** 格森斯獵團還沒進戰局，武器先列在這裡；其他陣營看 data/factionWeapons.js */
+const TRIBE_WEAPONS = ['birchbow', 'antlerbow', 'windlassxbow', 'birchgun', 'hornknife', 'leafspear', 'longbow', 'recurve', 'warbow', 'crossbow', 'musket', 'deerrifle', 'boarspear', 'hatchet'];
+const WEAPON_KINDS = [['火器', ['gun']], ['弓弩', ['bow', 'xbow']], ['近戰', ['melee']]];
+/** 「武器」頁的分塊：每個陣營會拿的武器，沒有陣營拿的放最後一塊 */
+const WEAPON_GROUPS = (() => {
+  const pools = Object.entries(FACTION_WEAPONS).map(([id, types]) => [id, FACTIONS[id].name, new Set(Object.values(types).flat().map(([w]) => w))]);
+  pools.push(['tribe', FACTIONS.tribe.name, new Set(TRIBE_WEAPONS)]);
+  pools.push(['', '其他（Boss、神工與特殊武器）', new Set(PREVIEW_WEAPONS.filter((w) => !pools.some((p) => p[2].has(w))))]);
+  return pools.map(([id, name, set]) => ({
+    id: id || 'other', name, look: id || 'player',
+    own: new Set(id ? [...set].filter((w) => pools.every((p) => p[0] === id || !p[2].has(w))) : []),
+    kinds: WEAPON_KINDS.map(([kindName, kinds]) => [kindName, PREVIEW_WEAPONS.filter((w) => set.has(w) && kinds.includes(weaponDef(w).kind))]).filter(([, ids]) => ids.length),
+  }));
+})();
+/** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
+const withMod = (id) => (ui.mod && ITEMS[id] && modFits(ui.mod, id) ? { id, mods: { [modSlotOf(ui.mod)]: { id: ui.mod } } } : id);
 const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手';
 function buildLayout() {
   clearLayout();
@@ -324,16 +337,6 @@ function buildLayout() {
       });
       right = Math.max(right, x + (heads.length - 1) * DX);
       low = Math.max(low, z + (bodies.length - 1) * DZ);
-      const own = FACTION_OWN_WEAPONS[g.id];
-      if (own) {
-        const wz = z + (bodies.length + 0.25) * DZ, sets = Object.values(FACTION_ARMOR[g.id]);
-        own.forEach((id, c) => {
-          place(makeActor({ faction: g.id, armor: c ? sets[(c - 1) % sets.length] : [null, null], weaponId: id, seed: 30 + c }), x + c * DX * 1.1, wz);
-          layoutGroup.add(label(weaponName(id), x + c * DX * 1.1, wz + 1.0, 0.28));
-        });
-        right = Math.max(right, x + (own.length - 1) * DX * 1.1);
-        low = wz;
-      }
       x += (heads.length - 1) * DX + GAP + DX;
     }
     cols = 1 + right / DX; rows = 1 + low / DZ;
@@ -368,14 +371,24 @@ function buildLayout() {
       }
     });
   } else if (ui.mode === 'weapons') {
-    const ids = [...PREVIEW_WEAPONS, null];
-    cols = 6; rows = Math.ceil(ids.length / cols);
-    ids.forEach((id, i) => {
-      const c = i % cols, r = Math.floor(i / cols);
-      place(makeActor({ faction: fac, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * DX * 1.3, r * DZ * 1.4);
-      layoutGroup.add(label(weaponName(id), c * DX * 1.3 - 0.4, r * DZ * 1.4 + 1.1, 0.28));
-    });
-    cols *= 1.3; rows *= 1.4;
+    // 一個陣營一塊，由上往下排：火器、弓弩、近戰各自換列。共用的武器每個陣營都排，只有這個陣營會拿的標成金色
+    const WX = DX * 1.3, WZ = DZ * 1.4, PER_ROW = 8;
+    let z = 0, wide = 1;
+    for (const g of WEAPON_GROUPS.filter((g) => !ui.weaponFaction || g.id === ui.weaponFaction)) {
+      layoutGroup.add(label(g.name, -2.6, z - 1.5, 0.5, '#ffd27a'));
+      for (const [kindName, ids] of g.kinds) {
+        layoutGroup.add(label(kindName, -2.6, z, 0.34));
+        ids.forEach((id, i) => {
+          const c = i % PER_ROW, wz = z + Math.floor(i / PER_ROW) * WZ;
+          place(makeActor({ faction: g.look, armor: SETS[ui.set].ids, weaponId: id, seed: i }), c * WX, wz);
+          layoutGroup.add(label(weaponName(id), c * WX - 0.4, wz + 1.1, 0.28, g.own.has(id) ? '#ffd27a' : undefined));
+          wide = Math.max(wide, c + 1);
+        });
+        z += Math.ceil(ids.length / PER_ROW) * WZ;
+      }
+      z += WZ * 0.6;
+    }
+    cols = 1 + (wide - 1) * 1.3; rows = 1 + (z - WZ * 1.6) / DZ;
   } else if (ui.mode === 'boss') {
     rows = 1;
     const addBoss = (id, x, z = 0, labelOffset = 1.27) => {
@@ -502,7 +515,8 @@ function buildLayout() {
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
   $('regular-options').hidden = ui.mode === 'boss' || ui.mode === 'hair';
   $('armor-faction-row').hidden = ui.mode !== 'armor';
-  $('faction-row').hidden = ui.mode === 'armor' || ui.mode === 'faction' || ui.mode === 'falls';
+  $('weapon-faction-row').hidden = ui.mode !== 'weapons';
+  $('faction-row').hidden = ui.mode === 'armor' || ui.mode === 'weapons' || ui.mode === 'faction' || ui.mode === 'falls';
   $('armorset-row').hidden = ui.mode !== 'weapons' && ui.mode !== 'single';
   $('boss-options').hidden = ui.mode !== 'boss';
   $('boss-hair-options').hidden = !showsIronFist();
@@ -837,6 +851,8 @@ buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('armor-faction').replaceChildren(new Option('全部陣營', ''), ...ARMOR_GROUPS.map((g) => new Option(g.name, g.id)));
 $('armor-faction').onchange = (e) => { ui.armorFaction = e.target.value; showLayout(); };
+$('weapon-faction').replaceChildren(new Option('全部陣營', ''), ...WEAPON_GROUPS.map((g) => new Option(g.name, g.id)));
+$('weapon-faction').onchange = (e) => { ui.weaponFaction = e.target.value; showLayout(); };
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
 $('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
