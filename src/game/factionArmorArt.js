@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { HEAD_Y, Y, geo, lathe, mat, part, shell } from './chibiParts.js';
 import { AVENTAIL, CAVALRY, CUIRASS, GREAT, M, STUDDED, block, both, flatRing, mailRows, merged, onHead, pauldron, rib, ridgedChest, rivets, row, scaleRow, sector, worn } from './armorArt.js';
 import { OILCLOTH } from './clothes.js';
-import { WITCH, fourStar, furMat, furTuft, makeHeadband, makeTricorn, raiderRag, sheet } from './factionGear.js';
+import { WITCH, fourStar, furMat, furTuft, makeHeadband, makeTricorn, makeWitchHat, raiderRag, sheet } from './factionGear.js';
 
 /**
  * 陣營專屬盔甲的外觀，格式同 armorArt.js。清單與等級在 data/factionArmor.js。
@@ -329,15 +329,8 @@ export const FACTION_HEAD_LOOKS = {
     ]), K.amber()),
     ...goggles(0.36), ...neckCloth(0.1),
   ],
-  // 2 級：硬皮三角帽，兩側與後頸有護皮
-  witchTricorn: () => [
-    makeTricorn(W.leather(), M.silver(), M.silver()),
-    onHead(merged('witchLeatherGuards', () => [
-      ...[-1.5, 1.5].map((a) => sector([[0.29, -0.18], [0.32, -0.08], [0.322, 0.12]], a, 0.74, 6)),
-      sector([[0.325, -0.19], [0.324, -0.06], [0.318, 0.12]], Math.PI, 1.9, 12),
-    ]), W.leatherDark()),
-    onHead(rivets('witchLeatherRivets', [-1, 1].flatMap((s) => [[1.25, 0.322, -0.04], [1.75, 0.322, -0.04], [1.5, 0.304, -0.13]].map(([a, r, y]) => [s * a, r, y])), 0.015), M.silver()),
-  ],
+  // 2 級：黑色三角帽，紅滾邊、銀星，露出頭髮
+  witchTricorn: () => [makeWitchHat()],
   // 3 級：帽簷與帽身都是黑鋼，護鼻、頰板與後頸鎖環
   witchHelm: () => [
     makeTricorn(W.steel(), M.silver(), M.silver()),

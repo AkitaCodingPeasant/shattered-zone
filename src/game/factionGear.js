@@ -50,6 +50,10 @@ function tricornBrim(a, t) {
   const r = 0.285 + (0.075 + 0.2 * k) * t;
   return [Math.sin(a) * r, 0.115 + (0.2 * (1 - k) - 0.012 * k) * t ** 1.25, Math.cos(a) * r];
 }
+/** 三角帽蓋住頭髮的高度範圍，見 chibiHair.js 的 fitHairUnderHat */
+export const TRICORN_FIT = [0.09];
+/** 黑呢紅邊、別銀星的三角帽（獵巫者 2 級、瑪戈） */
+export const makeWitchHat = () => makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver());
 /** 低矮三角帽：felt 帽身、trim 滾邊、star 徽章的材質 */
 export function makeTricorn(felt, trim, star) {
   const o = new THREE.Group();

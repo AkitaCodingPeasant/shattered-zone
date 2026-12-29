@@ -22,7 +22,7 @@ export const DRAFT_ARMOR = {
   witch_cuirass: { name: '黑鋼胸甲',   slot: 'body', tier: 3, look: 'witchCuirass' },
   witch_judge:   { name: '審判官甲',   slot: 'body', tier: 4, look: 'witchJudge' },
   witch_heavy:   { name: '處刑者重甲', slot: 'body', tier: 5, look: 'witchHeavy' },
-  witch_tricorn: { name: '硬皮三角帽', slot: 'head', tier: 2, look: 'witchTricorn' },
+  witch_tricorn: { name: '三角帽', slot: 'head', tier: 2, look: 'witchTricorn' },
   witch_helm:    { name: '鋼簷三角盔', slot: 'head', tier: 3, look: 'witchHelm' },
   witch_mask:    { name: '處刑者面甲', slot: 'head', tier: 5, look: 'witchMask' },
 };

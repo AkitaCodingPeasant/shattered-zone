@@ -221,7 +221,7 @@ export function makeCape(m, h = 0.68) {
 }
 
 // ---------- 黑商的油布與油燈（陣營裝飾與賽伊共用） ----------
-export const OILCLOTH = { cape: 0x828c89, wet: 0x4a5354, wrap: 0x353b3e };
+export const OILCLOTH = { cape: 0x828c89, wet: 0x4a5354 };
 /** 腰間的小油燈，原點在提把頂端。只是發亮，不會照亮周圍；lit = false 是熄掉的 */
 export function makeOilLamp(lit = true) {
   const iron = mat('lampIron', 0x2f2d2c, { r: 0.55, m: 0.4 });

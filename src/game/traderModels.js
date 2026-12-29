@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { TRADERS } from '../data/traders.js';
 import { makeChibi } from './chibi.js';
 import { OILCLOTH, makeOilLamp } from './clothes.js';
-import { strand } from './chibiHair.js';
+import { fitHairUnderHat, strand } from './chibiHair.js';
+import { HEAD_Y } from './chibiParts.js';
+import { TRICORN_FIT, makeScarf, makeWitchHat } from './factionGear.js';
 import { fabric } from './elementTrio.js';
 import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
@@ -26,12 +28,12 @@ const greyHair = material(0x96959e, 0.86);
 const bone = material(0xeadfc4, 0.7);
 const gold = material(0xd9a441, 0.42, 0.42);
 
-// tint：髮色表以外的頭髮顏色
+// tint：髮色表以外的頭髮顏色；tricorn：戴獵巫者的三角帽；scarf：圍黑商的灰圍巾
 const LOOKS = {
   otto: { scale: [1.1, 0.99, 1.12], tunic: 0xe9dfc8, skin: 0, hair: 4, hairStyle: 'sidePart', color: '#a9d3a4', build: otto },
-  margot: { scale: [0.98, 1.1, 0.97], tunic: 0x2b2528, skin: 0, hair: 4, hairStyle: 'shoulder', color: '#f0a0a0', build: margot },
+  margot: { scale: [0.98, 1.1, 0.97], tunic: 0x2b2528, skin: 0, hair: 4, hairStyle: 'shoulder', tricorn: true, color: '#f0a0a0', build: margot },
   merrick: { scale: [1.0, 1.09, 1.0], tunic: 0xe9dfc8, skin: 0, hair: 3, hairStyle: 'slickback', tint: material(0xac7a30, 0.7), eyes: material(0x1f4650, 0.4), color: '#ffc27a', build: merrick },
-  sai: { scale: [0.94, 0.98, 0.95], tunic: 0x33383a, skin: 1, hair: 2, hairStyle: 'tousled', eyes: material(0x7a5ad0, 0.4), color: '#c6d0cc', build: sai },
+  sai: { scale: [0.94, 0.98, 0.95], tunic: 0x33383a, skin: 1, hair: 2, hairStyle: 'tousled', scarf: true, eyes: material(0x7a5ad0, 0.4), color: '#c6d0cc', build: sai },
   urga: { scale: [1.06, 1.12, 1.06], tunic: 0x4d6242, skin: 0, hair: 4, hairStyle: 'parted', tint: material(0xf3f1ea, 0.82), eyes: material(0x285a30, 0.4), color: '#b9dc9a', build: urga },
   derek: { scale: [0.97, 1.11, 0.95], tunic: 0x2b2e35, skin: 0, hair: 4, hairStyle: 'lowTied', tint: material(0xf2f5fa, 0.8), eyes: material(0x86cff5, 0.35), color: '#a9c8ea', build: derek },
 };
@@ -152,11 +154,7 @@ function margot() {
     slab(0.012, 0.055, 0.01, 0.002, brightSilver, 0, -0.075, 0));
   body.add(placed(seal, [0, y(0.625), 0.322]));
 
-  const hat = group(cylinder(0.46, 0.022, black, 0, 0, 0, 40), mesh(new THREE.TorusGeometry(0.46, 0.014, 6, 44).rotateX(Math.PI / 2), dark, 0, 0, 0),
-    mesh(new THREE.CylinderGeometry(0.295, 0.362, 0.25, 30), black, 0, 0.13, 0), mesh(new THREE.TorusGeometry(0.288, 0.014, 6, 30).rotateX(Math.PI / 2), black, 0, 0.252, 0),
-    mesh(new THREE.CylinderGeometry(0.354, 0.37, 0.058, 30, 1), red, 0, 0.041, 0),
-    slab(0.082, 0.072, 0.016, 0.005, silver, 0, 0.045, 0.369), slab(0.045, 0.036, 0.012, 0.002, red, 0, 0.045, 0.382));
-  const head = group(placed(hat, [0, 0.165, -0.02], [-0.2, 0, 0.03]));
+  const head = new THREE.Group(); // 三角帽在 makeTraderModel 加上
   for (const s of sides) head.add(placed(slab(0.08, 0.014, 0.016, 0.004, greyHair, 0, 0, 0), [s * 0.1, 0.078, 0.285], [-0.25, s * 0.35, s * 0.24]));
 
   const writ = group(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.36, 14), parchment, 0, 0, 0), mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.045, 14), red, 0, 0.09, 0),
@@ -242,7 +240,7 @@ function runeChip(kind, k = 1) {
   return g;
 }
 function sai() {
-  const oil = material(OILCLOTH.cape, 0.6), wet = material(OILCLOTH.wet, 0.5), scarf = cloth(OILCLOTH.wrap), dark = cloth(0x26292b), under = cloth(0x4d5150), rope = cloth(0xb09468);
+  const oil = material(OILCLOTH.cape, 0.6), wet = material(OILCLOTH.wet, 0.5), dark = cloth(0x26292b), under = cloth(0x4d5150), rope = cloth(0xb09468);
   const cloak = [[0.95, 0.215], [0.87, 0.31], [0.74, 0.355], [0.55, 0.37], [0.36, 0.395], [0.2, 0.42], [0.09, 0.435]];
   const cape = [[0.955, 0.225], [0.9, 0.315], [0.82, 0.375], [0.72, 0.41], [0.61, 0.425]];
   const gap = 1.25;
@@ -264,22 +262,20 @@ function sai() {
       body.add(placed(runeChip(kind++), [at.x, at.y, at.z + 0.004], [0, a, 0]));
     }
   }
-  // 拉到脖子的布巾、放下的兜帽、斜背繩
+  // 放下的兜帽、斜背繩（灰圍巾在 makeTraderModel 加上）
   const hoodDown = mesh(new THREE.SphereGeometry(0.2, 18, 12), oil, 0, y(0.9), -0.29);
   hoodDown.scale.set(1.15, 0.62, 0.72);
-  body.add(wrap([[0.262, 0.85], [0.292, 0.885], [0.283, 0.93], [0.24, 0.965]], 0, TAU, scarf, 26), wrap([[0.3, 0.8], [0.297, 0.875]], 0.12, 0.62, scarf, 8),
-    hoodDown, tapered([[0, y(0.93), -0.33], [0, y(0.84), -0.43], [0, y(0.7), -0.475]], 0.115, oil, 12, 14),
+  body.add(hoodDown, tapered([[0, y(0.93), -0.33], [0, y(0.84), -0.43], [0, y(0.7), -0.475]], 0.115, oil, 12, 14),
     cord([onBody(-0.62, 0.3, 0.8), onBody(-0.3, 0.297, 0.66), onBody(0.1, 0.298, 0.52), onBody(0.5, 0.31, 0.46)], 0.012, rope));
   // 油燈和同伴一樣掛在腰側，但沒有點亮
   body.add(placed(makeOilLamp(false), [-0.525, y(0.55), 0.12]));
   // 腰後的貨匣
   body.add(placed(group(slab(0.2, 0.13, 0.1, 0.008, leather, 0, 0, 0), slab(0.21, 0.045, 0.112, 0.006, leatherEdge, 0, 0.05, 0), slab(0.035, 0.05, 0.12, 0.004, silver, 0, 0.02, 0)), [0, y(0.45), -0.44], [0.08, 0, 0]));
 
-  // 疲憊的眼袋與垂眉
-  const tired = material(0xb58058, 0.85), browHair = material(0x2e211b, 0.86);
+  // 垂眉
+  const browHair = material(0x2e211b, 0.86);
   const head = new THREE.Group();
-  for (const s of sides) head.add(placed(slab(0.075, 0.015, 0.018, 0.005, browHair, 0, 0, 0), [s * 0.102, 0.08, 0.28], [-0.25, s * 0.35, -s * 0.16]),
-    placed(slab(0.056, 0.009, 0.01, 0.003, tired, 0, 0, 0), [s * 0.1, -0.052, 0.283], [0.16, s * 0.34, s * 0.1]));
+  for (const s of sides) head.add(placed(slab(0.075, 0.015, 0.018, 0.005, browHair, 0, 0, 0), [s * 0.102, 0.08, 0.28], [-0.25, s * 0.35, -s * 0.16]));
 
   // 右手纏著繃帶：刻符文留下的傷
   const bandage = group(mesh(new THREE.SphereGeometry(0.1, 14, 10), linen, 0, 0, 0),
@@ -478,7 +474,7 @@ export function styleTraderHair(model, defaultColor) {
 }
 
 export function makeTraderModel(id) {
-  const { tunic, skin, hair, hairStyle, scale, eyes } = LOOKS[id];
+  const { tunic, skin, hair, hairStyle, scale, eyes, tricorn, scarf } = LOOKS[id];
   const model = makeChibi({ plain: true, tunic, skin, hair, hairStyle });
   const u = model.userData;
   const parts = template(id);
@@ -486,6 +482,14 @@ export function makeTraderModel(id) {
   u.armorGroup.visible = false;
   u.inner.add(parts.body.clone());
   u.head.add(parts.head.clone());
+  if (scarf) u.inner.add(...makeScarf()); // 和黑商同款的灰圍巾
+  if (tricorn) { // 和獵巫者同款的三角帽
+    const hat = makeWitchHat();
+    hat.position.y -= HEAD_Y;
+    u.head.add(hat);
+    u.hatFit = u.hairFit = TRICORN_FIT;
+    fitHairUnderHat(u.hairMesh, hairStyle, TRICORN_FIT);
+  }
   for (const shoe of u.boots) shoe.add(parts.boot.clone());
   if (eyes) {
     eyes.userData.shared = true;

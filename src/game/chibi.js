@@ -12,7 +12,7 @@ import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
-import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeScarf, makeStrawHat, makeTricorn, makeWitchCape, raiderRag, witchSilver } from './factionGear.js';
+import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
 import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
@@ -149,7 +149,7 @@ export function setChibiHair(char, style = 'cropped', color = 0) {
   u.hairMesh = hair;
   for (const brow of u.brows) brow.material = hair.material;
   u.hairStyle = style;
-  if (u.hatFit && u.hatOn) fitHairUnderHat(hair, style, u.hatFit);
+  if (u.hairFit) fitHairUnderHat(hair, style, u.hairFit);
   u.hairColor = color;
   u.matsDirty = true;
 }
@@ -276,7 +276,9 @@ const hat = (o) => { o.userData.hat = true; return o; };
 /** 戴在頭上、但戴頭盔時不藏起來的東西 */
 const worn = (o) => { o.userData.worn = true; return o; };
 /** 各陣營的帽子蓋住頭髮的高度範圍（chibiHair.js 的 fitHairUnderHat）；劫掠民的頭巾只壓中間一圈 */
-const HAT_FIT = { witch: [0.09], wanderer: [0.11], regular: [0.07], mercenary: [0.06], raider: [0.02, 0.18] };
+const HAT_FIT = { wanderer: [0.11], regular: [0.07], mercenary: [0.06], raider: [0.02, 0.18] };
+/** 露出頭髮的頭盔（帽子形）蓋住頭髮的高度範圍 */
+const HELMET_FIT = { witchTricorn: TRICORN_FIT };
 const FEATHER_MOUNT = {
   cap: [0.18, 0.29, -0.12],
   iron: [0.20, 0.25, -0.10],
@@ -322,9 +324,7 @@ function addGear(char, faction) {
   const D = THREE.DoubleSide;
   switch (faction) {
     case 'player': break; // 玩家背後的背包依實際背的背包顯示（setChibiPack）
-    case 'witch': // 三角帽。深紅披風跟著胸甲等級換，在 setChibiArmor 處理
-      add(hat(makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver())));
-      break;
+    case 'witch': break; // 平常不戴帽子；深紅披風跟著胸甲等級換，在 setChibiArmor 處理
     case 'merchant': {
       // 灰圍巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
       const oil = mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }), wet = mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D });
@@ -463,11 +463,12 @@ export function setChibiArmor(char, armor) {
   u.inner.traverse((o) => {
     if (o.userData.hat) o.visible = !helmet;
   });
-  u.hatOn = !helmet;
-  if (u.hatFit) fitHairUnderHat(u.hairMesh, u.hairStyle, helmet ? null : u.hatFit);
-  u.hairMesh.visible = !helmet || SHOWS_HAIR.has(headDef.look);
+  const helmetFit = HELMET_FIT[headDef?.look], hairFit = (helmet ? helmetFit : u.hatFit) ?? null;
+  if (hairFit || u.hairFit) fitHairUnderHat(u.hairMesh, u.hairStyle, hairFit);
+  u.hairFit = hairFit;
+  u.hairMesh.visible = !helmet || !!helmetFit || SHOWS_HAIR.has(headDef.look);
   for (const f of u.faceParts) f.visible = !FACE_COVER.has(headDef?.look);
-  if (helmet) for (const brow of u.brows) brow.visible = false;
+  if (helmet && !helmetFit) for (const brow of u.brows) brow.visible = false;
   if (u.mercenaryFeather) {
     const [x, y, z] = FEATHER_MOUNT[headDef?.look] ?? FEATHER_MOUNT.cap;
     u.mercenaryFeather.position.set(x, y, z);
