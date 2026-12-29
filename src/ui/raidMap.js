@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL } from '../config.js';
+import { CELL, TRANSIT_COLOR } from '../config.js';
 import { drawMapBase } from './mapDraw.js';
 
 const SHOW_TIME = 5;      // 按一下 M，小地圖顯示幾秒
@@ -93,7 +93,7 @@ export class RaidMap {
     c.textAlign = 'center';
     for (const ex of r.extracts) {
       if (ex.closed) continue;
-      c.fillStyle = ex.to ? '#7cc4ff' : '#5dff8a';
+      c.fillStyle = ex.to ? TRANSIT_COLOR : '#5dff8a';
       dot(ex.pos, 8);
       if (!labels) continue;
       // 靠邊的名稱往內移，不超出地圖

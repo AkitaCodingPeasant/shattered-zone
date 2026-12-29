@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CAMERA, CELL, EXTRACT_RADIUS } from '../config.js';
+import { CAMERA, CELL, EXTRACT_RADIUS, TRANSIT_COLOR } from '../config.js';
 import { parseTerrain, heightText, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, placeDoors, footprintCells } from '../data/footprints.js';
 import * as initialMapData from '../data/map.js';
@@ -154,19 +154,20 @@ function spriteLabel(text, x, y, z, size = 0.04, color = '#ffe9a8') {
 }
 
 // ---------- 物件 ----------
-function extractMesh(x, z) {
+function extractMesh(x, z, transit) {
   const g = new THREE.Group();
+  const color = transit ? TRANSIT_COLOR : 0x86eca2;
   const ring = new THREE.Mesh(new THREE.RingGeometry(EXTRACT_RADIUS - 0.25, EXTRACT_RADIUS, 40),
-    new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.9 }));
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.04;
   const disc = new THREE.Mesh(new THREE.CircleGeometry(EXTRACT_RADIUS, 40),
-    new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.09, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.09, depthWrite: false }));
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.03;
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.14), new THREE.MeshStandardMaterial({ color: 0x695340, roughness: 0.9 }));
   post.position.set(-0.92, 1.175, -1.58);
-  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.09), new THREE.MeshStandardMaterial({ color: 0x83b48c, roughness: 0.95 }));
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.09), new THREE.MeshStandardMaterial({ color: transit ? TRANSIT_COLOR : 0x83b48c, roughness: 0.95 }));
   flag.position.set(-0.46, 1.88, -1.58);
   flag.rotation.z = -0.13;
   post.castShadow = flag.castShadow = true;
@@ -259,8 +260,8 @@ function show(m) {
   const markers = new THREE.Group();
   for (const e of map.extracts) {
     const x = (e.x + 0.5) * CELL, z = (e.y + 0.5) * CELL;
-    markers.add(extractMesh(x, z));
-    if (e.name) markers.add(spriteLabel(e.name + (e.keys ? '（要鑰匙）' : ''), x, heightAt(x, z) + 3.4, z, 0.03, '#9fe0a8'));
+    markers.add(extractMesh(x, z, e.to));
+    if (e.name) markers.add(spriteLabel(e.name + (e.keys ? '（要鑰匙）' : ''), x, heightAt(x, z) + 3.4, z, 0.03, e.to ? TRANSIT_COLOR : '#9fe0a8'));
   }
   const spawns = EMBED ? { player: [], enemy: [] } : { player: map.playerSpawns, enemy: map.enemySpawns };
   for (const [x, y] of spawns.player) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));

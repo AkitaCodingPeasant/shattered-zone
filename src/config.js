@@ -4,6 +4,7 @@ export const WALL_H = 2.4;        // 牆高
 export const RAID_TIME = 900;     // 戰局時間（秒）
 export const EXTRACT_TIME = 5;    // 撤離倒數（秒）
 export const EXTRACT_RADIUS = 2.6;
+export const TRANSIT_COLOR = '#ff9a3c'; // 轉移撤離點（通往另一張地圖）在戰局、地圖與預覽裡的橘色，一般撤離點是綠色
 export const EXTRACT_SHARE = 0.5; // 每局開放地圖上多少比例的撤離點（無條件進位）
 export const EXTRACT_MIN_TRAVEL = 120; // 從出生點到候選撤離點的最短直線距離（公尺）
 export const BOSS_MIN_SPAWN = 45;   // Boss 地點離玩家出生點至少多遠（公尺），太近的這局不抽

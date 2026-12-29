@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS } from '../config.js';
+import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS, TRANSIT_COLOR } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -592,15 +592,16 @@ export class Raid {
   makeExtract(e) {
     const pos = this.world.cellCenter(e.x, e.y);
     const g = new THREE.Group();
+    const color = e.to ? TRANSIT_COLOR : 0x86eca2;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(EXTRACT_RADIUS - 0.25, EXTRACT_RADIUS, 40),
-      new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.9 }),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
     const disc = new THREE.Mesh(
       new THREE.CircleGeometry(EXTRACT_RADIUS, 40),
-      new THREE.MeshBasicMaterial({ color: 0x86eca2, transparent: true, opacity: 0.09, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.09, depthWrite: false }),
     );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = 0.03;
@@ -611,7 +612,7 @@ export class Raid {
     post.position.set(-0.92, 1.175, -1.58);
     const flag = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.68, 0.09),
-      new THREE.MeshStandardMaterial({ color: e.to ? 0x6f9fd0 : 0x83b48c, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: e.to ? TRANSIT_COLOR : 0x83b48c, roughness: 0.95 }),
     );
     flag.position.set(-0.46, 1.88, -1.58);
     flag.rotation.z = -0.13;

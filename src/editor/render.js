@@ -2,6 +2,7 @@
  * 地圖編輯器的繪製。整張地圖先畫成「每格 1 像素」的底圖（內容改變才重畫），
  * 畫面上放大貼上，再疊格線、高度交界、物件、選取框等。小地圖也用同一張底圖。
  */
+import { TRANSIT_COLOR } from '../config.js';
 import { FLOOR_CHARS, WALL_CHARS, STAIR_DIRS, TERRAIN, VOID_CHARS, GAP_LEVELS, SIGHT_LEVELS, heightLevel } from '../data/terrain.js';
 import { footprintCells } from '../data/footprints.js';
 import { CONTAINERS } from '../data/containers.js';
@@ -373,8 +374,9 @@ function drawObjects(z) {
   ctx.font = 'bold 12px system-ui';
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   for (const e of O.EXTRACTS) {
-    dot(e.x, e.y, '#5dff8a', 5);
-    ctx.fillStyle = '#5dff8a';
+    const color = e.to ? TRANSIT_COLOR : '#5dff8a';
+    dot(e.x, e.y, color, 5);
+    ctx.fillStyle = color;
     ctx.fillText(e.name, px(e.x + 0.5), py(e.y) - 4);
   }
   ctx.font = 'bold 15px system-ui';
