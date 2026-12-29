@@ -450,8 +450,9 @@ export class Cutscenes {
 
   addActor(id, def) {
     const { raid } = this;
-    if (def.trader) { // 商人有自己的模型與隨身物，不穿盔甲也不拿武器
-      const mesh = makeTraderModel(def.trader);
+    const trader = def.trader ?? QUEST_NPCS[def.npc]?.trader;
+    if (trader) { // 商人有自己的模型與隨身物，不穿盔甲也不拿武器
+      const mesh = makeTraderModel(trader);
       mesh.userData.ownPose = (st) => poseTrader(mesh, st);
       mesh.rotation.y = rad(def.face ?? 0);
       const actor = new Actor(raid, mesh, this.point(def.at), true);
@@ -482,7 +483,7 @@ export class Cutscenes {
       return;
     }
     const npc = def.npc && QUEST_NPCS[def.npc];
-    const look = npc?.look ?? def.look ?? { tunic: FACTIONS[def.faction].color, faction: def.faction };
+    const look = npc?.look ?? def.look ?? { tunic: FACTIONS[def.faction].color, accent: FACTIONS[def.faction].accent, faction: def.faction };
     const mesh = makeChibi(look);
     setChibiArmor(mesh, (def.armor ?? npc?.armor ?? [null, null]).map((it) => it && makeItem(it)));
     setChibiWeapon(mesh, def.weapon ?? null);

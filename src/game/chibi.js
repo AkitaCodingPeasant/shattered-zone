@@ -17,7 +17,7 @@ import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js
 import { HAIR_COLORS, hasHairStyle, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
-import { makeBootParts, makeCape as cape, makeClothes } from './clothes.js';
+import { OILCLOTH, makeBootParts, makeCape as cape, makeClothes, makeOilLamp } from './clothes.js';
 import { carryHand, carryWeapon, gaitStyles, moveFoot, runBody, updateRun, walkBody, walkSway } from './runMotion.js';
 
 /**
@@ -307,6 +307,18 @@ function addMercenaryHeadwear(char) {
   u.mercenaryFeather = feather;
 }
 
+/** 黑商的尖長兜帽：球殼的頂點往外拉成尖角，再垂向背後 */
+const peakedHood = () => geo('merchHood', () => {
+  const g = new THREE.SphereGeometry(0.345, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), polar = Math.acos(Math.min(1, y / 0.345));
+    const pull = Math.exp(-((polar / 0.42) ** 2));
+    pos.setXYZ(i, x * (1 - 0.3 * pull), y + 0.19 * pull, z - 0.05 * pull);
+  }
+  g.computeVertexNormals();
+  return g;
+});
+
 function addGear(char, faction) {
   const u = char.userData;
   const add = (...o) => { u.inner.add(...o); u.gear.push(...o); };
@@ -322,10 +334,21 @@ function addGear(char, faction) {
       break;
     }
     case 'merchant': {
-      const purple = mat('merchPurple', 0x4a2a68, { r: 0.85, side: D });
-      add(hat(part(sphere(0.34, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), purple, 0, HEAD_Y + 0.01, -0.05, -0.85)),
-        part(lathe('shawl', [[0.38, 0.62], [0.36, 0.72], [0.3, 0.84], [0.2, 0.92]]), purple, 0, Y(0)),
-        part(sphere(0.085, 10, 8), mat('gold', 0xc9a227, { r: 0.4, m: 0.6 }), -0.33, Y(0.42), 0.08));
+      // 油布兜帽、遮口鼻的布巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
+      const oil = mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }), wet = mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D });
+      const wrap = mat('merchWrap', OILCLOTH.wrap, { r: 0.92, side: D });
+      const lamp = makeOilLamp();
+      lamp.position.set(-0.485, Y(0.53), 0.1);
+      add(hat(part(peakedHood(), oil, 0, HEAD_Y + 0.01, -0.05, -0.85)),
+        hat(part(torus(0.33, 0.017, 6, 26), wet, 0, HEAD_Y + 0.01 - 0.106 * Math.cos(0.85), -0.05 + 0.106 * Math.sin(0.85), Math.PI / 2 - 0.85)),
+        worn(part(sphere(0.313, 18, 8, Math.PI / 2 - 1.25, 2.5, Math.PI * 0.55, Math.PI * 0.27), wrap, 0, HEAD_Y, 0)),
+        part(lathe('oilCape', [[0.438, 0.56], [0.434, 0.64], [0.42, 0.74], [0.375, 0.82], [0.29, 0.89], [0.2, 0.94]], 22, 1.35), oil, 0, Y(0)),
+        part(lathe('oilCapeHem', [[0.447, 0.52], [0.442, 0.585]], 22, 1.33), wet, 0, Y(0)),
+        lamp);
+      for (const b of u.boots) {
+        const [sx, sy, sz] = b.scale.toArray();
+        b.add(part(geo('merchBootMud', () => new THREE.CylinderGeometry(0.096, 0.1, 0.034, 14).scale(1, 1, 1.42).translate(0, -0.036, 0).scale(1 / sx, 1 / sy, 1 / sz)), mat('merchMud', 0x6d5b45, { r: 1 })));
+      }
       break;
     }
     case 'raider': {

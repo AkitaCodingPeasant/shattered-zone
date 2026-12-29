@@ -9,11 +9,12 @@ import * as THREE from 'three';
  *  flees：看到會攻擊或戒備自己的人就逃跑，被追上或無路可逃時才反擊
  *  loots：安全時搜刮寶箱與屍體
  *  weight：出現比例
+ *  color：衣服顏色；accent：腰帶、前襬與袖口的顏色，不填就由衣服顏色調出來
  * 死敵（互相 attacks）：黑商 ↔ 獵巫者、獵巫者 ↔ 劫掠民。傭兵小隊的獵殺任務目標另外算敵對（見 mercenaries.js）。
  */
 export const FACTIONS = {
   merchant: {
-    name: '黑商', color: 0x5b3a7a, weight: 20,
+    name: '黑商', color: 0x707a78, accent: 0xb87a2c, weight: 20,
     attacks: { witch: true },
     wary: { raider: true },
   },

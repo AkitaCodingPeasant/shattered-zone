@@ -73,9 +73,9 @@ const buckleHole = () => box(0.05, 0.038, 0.02, 0, 0.314, 0.43);
 const tabard = [() => hem(0.165, 0.014, { w: 0.6, seg: 6, folds: 0.004 }), () => hem(0.19, 0.014, { a: Math.PI, w: 0.75, seg: 6, folds: 0.004 })];
 const pouch = (a, h = 0.36) => [() => box(0.1, 0.1, 0.06, a, 0.335, h), () => box(0.106, 0.045, 0.068, a, 0.336, h + 0.034)];
 const collar = (low = 0.845, high = 0.925, out = 0.022) => () => turn([[bodyR(low) + 0.008, low], [bodyR(low) + out, low + 0.035], [0.212, high], [0.196, high - 0.004]]);
-/** 斜背帶：從右肩到左腰 */
-const strap = () => {
-  const g = turn([[1, -0.03], [1, 0.03]], 0, TAU, 40), pos = g.attributes.position;
+/** 斜背帶：從右肩到左腰。half 是一半的寬度，up 往上移多少 */
+const strap = (half = 0.03, up = 0) => {
+  const g = turn([[1, up - half], [1, up + half]], 0, TAU, 40), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const a = Math.atan2(pos.getX(i), pos.getZ(i)), h = 0.635 + 0.215 * Math.sin(a) + pos.getY(i);
     const r = bodyR(h) + 0.016;
@@ -114,14 +114,16 @@ const CLOTHES = {
       () => box(0.018, 0.085, 0.012, 0, 0.29, 0.655), () => box(0.056, 0.018, 0.012, 0, 0.29, 0.67)],
     [cloth(DARK_LEATHER), buckleHole],
   ],
-  // 黑商：及踝長袍、金邊前襟、寬腰帶與錢袋
+  // 黑商：及膝油布短衣、斜背的繩索與攀岩鐵鉤（兜帽、短披與油燈在 chibi.js 的 addGear，穿盔甲也留著）
   merchant: ({ tunic, accent }) => [
-    [cloth(tunic), () => hem(0.125, 0.004, { folds: 0.018 }), ...sleeves],
-    [cloth(accent), () => turn([[0.288, 0.37], [0.308, 0.385], [0.31, 0.475], [0.286, 0.49]]), () => hem(0.16, 0.02, { a: -0.5, w: 0.34, seg: 4, folds: 0 }), () => hem(0.21, 0.022, { a: -0.75, w: 0.26, seg: 4, folds: 0 })],
-    [mat('clothGold', 0xe0b24c, { r: 0.45, m: 0.35, side: D }), () => wrap(0, 0.2, 0.48, 0.88, 0.009, 3), () => hem(0.13, 0.02, { w: 0.16, seg: 3, folds: 0 }),
-      () => { const g = hem(0.122, 0.008, { high: 0.158, folds: 0.018 }); return g; }, ...cuffs, () => ball(0.034, [0, 0.43, 0.312], 1, 1, 0.5)],
-    [cloth(shade(tunic, -0.4)), trousers],
-    [cloth(LEATHER), ...pouch(1.2, 0.35)],
+    [cloth(shade(tunic, -0.22)), () => hem(0.2, 0.004, { folds: 0.014 }), ...sleeves],
+    [cloth(shade(tunic, -0.55)), () => hem(0.196, 0.008, { high: 0.245, folds: 0.014 }), () => wrap(0, 0.16, 0.44, 0.86, 0.008, 3), ...cuffs],
+    [cloth(accent), () => hem(0.24, 0.02, { w: 0.42, seg: 5, folds: 0.004 })],
+    [cloth(0x3b3631), trousers],
+    [cloth(DARK_LEATHER), belt(), ...pouch(-1.15), ...pouch(0.75, 0.35)],
+    [cloth(ROPE), ...[0, 0.036, 0.072].map((up) => () => strap(0.013, up))],
+    [mat('clothIron', 0x8b9097, { r: 0.5, m: 0.35 }), ...buckle,
+      () => tube([at(-0.42, 0.335, 0.43), at(-0.42, 0.352, 0.33), at(-0.34, 0.368, 0.27), at(-0.2, 0.368, 0.285), at(-0.17, 0.362, 0.33)], 0.014)],
   ],
   // 劫掠民：破爛短衣、縫補布塊、麻繩腰帶、斜背彈帶
   raider: ({ tunic, accent }) => [
@@ -129,7 +131,7 @@ const CLOTHES = {
     [cloth(shade(tunic, -0.45)), trousers, patch(-0.55, 0.56, 0.2), patch(2.7, 0.62, -0.15)],
     [cloth(shade(tunic, 0.3)), patch(0.75, 0.31, 0.25), patch(-2.6, 0.5, 0.1)],
     [cloth(accent), () => hem(0.15, 0.014, { a: 0.12, w: 0.55, jag: 0.06, seg: 8 }), ...cuffs],
-    [cloth(DARK_LEATHER), strap, ...pouch(-1.2)],
+    [cloth(DARK_LEATHER), () => strap(), ...pouch(-1.2)],
     [cloth(ROPE), ...[0.415, 0.442].map((h) => () => new THREE.TorusGeometry(0.297, 0.0165, 6, 24).rotateX(Math.PI / 2).translate(0, h, 0)),
       () => ball(0.034, [0.09, 0.43, 0.3]), () => tube([[0.09, 0.42, 0.315], [0.1, 0.35, 0.335], [0.09, 0.27, 0.35]], 0.012), () => tube([[0.1, 0.42, 0.315], [0.135, 0.36, 0.33], [0.14, 0.31, 0.335]], 0.012)],
     [mat('clothIron', 0x8b9097, { r: 0.5, m: 0.35 }), ...[-0.45, -0.15, 0.15, 0.45].map((a) => () => {
@@ -208,4 +210,22 @@ export function makeCape(m, h = 0.68) {
     return g;
   }), m, 0, Y(0), -0.02);
   return o;
+}
+
+// ---------- 黑商的油布與油燈（陣營裝飾與賽伊共用） ----------
+export const OILCLOTH = { cape: 0x828c89, wet: 0x4a5354, wrap: 0x353b3e };
+/** 腰間的小油燈，原點在提把頂端。只是發亮，不會照亮周圍；lit = false 是熄掉的 */
+export function makeOilLamp(lit = true) {
+  const iron = mat('lampIron', 0x2f2d2c, { r: 0.55, m: 0.4 });
+  const glass = lit ? mat('lampLit', 0xffc65c, { r: 0.4, e: 0xe07a12 }) : mat('lampOut', 0x4b514f, { r: 0.35 });
+  const lamp = new THREE.Group();
+  lamp.add(
+    part(geo('lampFrame', () => mergeGeometries([
+      new THREE.TorusGeometry(0.034, 0.007, 5, 12).translate(0, -0.03, 0),
+      new THREE.CylinderGeometry(0.03, 0.066, 0.036, 8).translate(0, -0.078, 0),
+      new THREE.CylinderGeometry(0.064, 0.064, 0.03, 8).translate(0, -0.212, 0),
+      ...[0, 1, 2, 3].map((i) => new THREE.CylinderGeometry(0.006, 0.006, 0.11, 4).translate(Math.sin(i * TAU / 4) * 0.058, -0.146, Math.cos(i * TAU / 4) * 0.058)),
+    ].map((g) => g.toNonIndexed()))), iron),
+    part(geo('lampGlass', () => new THREE.CylinderGeometry(0.044, 0.053, 0.108, 10)), glass, 0, -0.146, 0));
+  return lamp;
 }

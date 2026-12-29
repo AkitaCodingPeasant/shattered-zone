@@ -1,6 +1,7 @@
 import { makeItem } from '../data/items.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { makeChibi, poseChibi, setChibiArmor } from './chibi.js';
+import { makeTraderModel, poseTrader } from './traderModels.js';
 import { angleDiff } from '../core/util.js';
 import { makeVisClip } from './vision.js';
 
@@ -19,8 +20,9 @@ export class QuestNpc {
     this.pos = pos.clone();
     this.face = face;
     this.time = 0;
-    this.mesh = makeChibi(def.look);
-    setChibiArmor(this.mesh, def.armor.map((armor) => armor && makeItem(armor)));
+    this.trader = !!def.trader;
+    this.mesh = this.trader ? makeTraderModel(def.trader) : makeChibi(def.look);
+    if (!this.trader) setChibiArmor(this.mesh, def.armor.map((armor) => armor && makeItem(armor)));
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = face;
     this.mesh.visible = false;
@@ -34,6 +36,7 @@ export class QuestNpc {
     const want = Math.hypot(dx, dz) < NOTICE ? Math.atan2(dx, dz) : this.face;
     this.mesh.rotation.y += angleDiff(this.mesh.rotation.y, want) * (1 - Math.exp(-dt * TURN));
     poseChibi(this.mesh, { time: this.time });
+    if (this.trader) poseTrader(this.mesh, { time: this.time });
   }
 
   updateVisibility(sight) {

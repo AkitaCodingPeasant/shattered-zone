@@ -75,7 +75,7 @@ const BOSS_GEAR_SETS = [
 ];
 const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
-  ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
+  ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color, accent: f.accent })),
 ];
 const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下', give: '遞出證件' };
@@ -202,7 +202,7 @@ function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairSt
     setWeaponModel(mesh, weaponId);
   } else {
     mesh = makeChibi({
-      tunic: f.color, faction, skin: faction === 'player' ? 0 : seed % 4,
+      tunic: f.color, accent: f.accent, faction, skin: faction === 'player' ? 0 : seed % 4,
       hair: faction === 'player' ? PLAYER_HAIR.color : (seed * 7) % HAIR_COLORS.length, hairStyle,
     });
     setChibiArmor(mesh, armorItems(armor));
