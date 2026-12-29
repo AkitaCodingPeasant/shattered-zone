@@ -207,6 +207,14 @@ export const ITEMS = {
   bag_hauler: { name: '獵團馱包', cat: 'pack', value: 2900, stack: 1, rarity: 3, pack: [5, 6], sections: [[0, 0, 5, 2], [0, 2, 5, 4]] },
   bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
 
+  // 陣營招牌（誰會背見 factionPacks.js）：只能從敵人身上撿，樺皮弓袋由奧菲娜販售
+  bag_basket: { name: '拾荒背簍', cat: 'pack', value: 650, stack: 1, rarity: 1, noShop: true, pack: [3, 6] },
+  bag_plunder: { name: '劫掠皮囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, noShop: true, pack: [4, 5], sections: [[0, 0, 4, 3], [0, 3, 2, 2], [2, 3, 2, 2]] },
+  bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [5, 5], sections: [[0, 0, 5, 4], [0, 4, 2, 1], [2, 4, 1, 1], [3, 4, 2, 1]] },
+  bag_case: { name: '審判官公事箱', cat: 'pack', value: 1100, stack: 1, rarity: 2, noShop: true, pack: [4, 5], sections: [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 4, 2]] },
+  bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [4, 4], sections: [[0, 0, 3, 4], [3, 0, 1, 4]] },
+  bag_march: { name: '行軍背架', cat: 'pack', value: 3000, stack: 1, rarity: 3, noShop: true, pack: [6, 5], sections: [[0, 0, 1, 5], [1, 0, 4, 5], [5, 0, 1, 5]] },
+
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
   // count：算件數的容器（行囊箱、帽子架、衣櫃），每件不論大小只佔一個位子，size 是位子的排法；背包要空的才放得進去
   // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱、行囊箱、銀片包、帽子架、衣櫃例外，補齊的東西裝在裡面）
@@ -255,6 +263,7 @@ const SIZES = {
   helm_circlet: [2, 1], helm_halfmask: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2],       // 頭環扁平，面具窄長
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
+  bag_basket: [2, 3], bag_plunder: [2, 3], bag_smuggler: [2, 3], bag_case: [2, 3], bag_bow: [2, 2], bag_march: [3, 3],
   box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], box_weapons: [6, 2], box_packs: [4, 3], box_hats: [2, 4], box_wardrobe: [2, 4], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
@@ -451,12 +460,12 @@ export const BOSS_LOOT_ROLLS = 2;
 /** 敵人的掉落表要換掉的 id：自己武器用的彈藥，給 rollLoot 的 swap 用。weaponId 沒有或是近戰就隨機一種口徑 */
 export const ownAmmo = (weaponId) => ({ [OWN_AMMO]: ITEMS[weaponId]?.weapon?.ammo ?? pick(CALIBER_IDS) });
 
-/** 骰敵人的背包（沒背回傳 null）。swap 同 rollLoot；packs：地圖自己的機率表（difficulty.js 的 packs） */
-export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}) {
+/** 骰敵人的背包（沒背回傳 null）。swap 同 rollLoot；packs：地圖自己的機率表（difficulty.js 的 packs）；own：把抽到的背包 id 換成陣營自己的（factionPacks.js） */
+export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id) => id) {
   let r = Math.random();
   for (const [id, p] of packs[tableId] || []) {
     if ((r -= p) < 0) {
-      const it = makeItem(id);
+      const it = makeItem(own(id));
       it.contents = rollLoot(tableId, swap);
       return it;
     }

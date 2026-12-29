@@ -349,7 +349,7 @@ function addGear(char, faction) {
     }
     case 'wanderer': { // 破邊草帽、苔綠短披風、背上的鋪蓋捲
       const moss = mat('moss', 0x4e5f3f, { r: 0.9, side: D });
-      add(hat(makeStrawHat(mat('straw', 0xc9a961, { r: 0.95, side: D }), moss)), cape(moss, 0.62), makeBedroll());
+      add(hat(makeStrawHat(mat('straw', 0xc9a961, { r: 0.95, side: D }), moss)), cape(moss, 0.62), (char.userData.bedroll = makeBedroll()));
       break;
     }
     case 'regular': // 紅鐵雙色的披肩、前襬與背後布條，寬帽舌軍帽
@@ -395,6 +395,8 @@ const SHOWS_HAIR = new Set(['circlet', 'halfMask']);
 /** 背上背包（id = 背包物品 id，null = 不背）：掛在軀幹背後，在盔甲外面 */
 /** 背包掛在身上的位置 [世界高度, 往後的 z]：腰包掛在後腰 */
 const PACK_MOUNT = { default: [0.66, -0.27], bag_pouch: [0.42, -0.25], bag_satchel: [0.52, -0.26], bag_vest: [0.62, -0.26] };
+/** 陣營的披風、披肩有厚度，背包要再往後掛多少公尺才不會埋進去 */
+const PACK_OUT = { wanderer: 0.15, raider: 0.12, merchant: 0.17, witch: 0.18, mercenary: 0.13, regular: 0.14, tribe: 0.15 };
 export function setChibiPack(char, id) {
   const u = char.userData;
   if ((u.packId ?? null) === (id ?? null)) return;
@@ -405,10 +407,11 @@ export function setChibiPack(char, id) {
     const m = makePackModel(id);
     m.rotation.y = Math.PI;
     const [y, z] = PACK_MOUNT[id] || PACK_MOUNT.default;
-    m.position.set(0, Y(y), z);
+    m.position.set(0, Y(y), z - (u.plain ? 0 : Math.max(PACK_OUT[u.faction] ?? 0, u.captain ? 0.15 : 0)));
     u.inner.add(m);
     u.packMesh = m;
   }
+  if (u.bedroll) u.bedroll.visible = !id || id === 'bag_pouch'; // 背上只放得下一樣
   u.packId = id ?? null;
   u.matsDirty = true;
 }

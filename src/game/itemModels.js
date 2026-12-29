@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fourStar } from './factionGear.js';
 import { CALIBER_IDS, GUN_GRADES } from '../data/ammo.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -287,6 +288,13 @@ function packMats() {
     wood: m(0x6e4a2a, leatherTex, 0.8),
     brass: m(0xc9a24a, null, 0.35, 0.8),
     tin: m(0xa9adb3, null, 0.35, 0.8),
+    // 陣營招牌背包
+    wicker: m(0xb08a52, leatherTex, 0.9), wickerDark: m(0x7d5c33, leatherTex, 0.9), rope: m(0xb9a274, canvasTex, 0.95),
+    hide: m(0x8a6540, leatherTex, 0.95), fur: m(0x5f4429, canvasTex, 1), rust: m(0xb65a24, canvasTex, 0.95), bone: m(0xe2d6b8, null, 0.7),
+    oilcloth: m(0x828c89, canvasTex, 0.55), oilDark: m(0x4a5354, canvasTex, 0.5), amber: m(0xe09a34, null, 0.3, 0.2),
+    black: m(0x2b282e, leatherTex, 0.6), crimson: m(0x8c1c24, canvasTex, 0.85), silver: m(0xdfe4ea, null, 0.32, 0.4),
+    birch: m(0xeae2cf, canvasTex, 0.9), bark: m(0x4a4038, null, 0.95), green: m(0x4f8450, canvasTex, 0.95), whiteFur: m(0xfaf0d8, canvasTex, 1),
+    drab: m(0x7f7d7a, canvasTex, 0.9), brick: m(0x8a4238, canvasTex, 0.95), steel: m(0x8d9298, null, 0.4, 0.7),
   };
   return PACK_MATS;
 }
@@ -426,6 +434,113 @@ const PACK_BUILDERS = {
     for (const s of [-1, 1]) put(g, new THREE.TorusGeometry(0.088, 0.012, 6, 14), M.darkLeather, s * 0.16, 0.42, 0.14, 0, Math.PI / 2, 0);
     // 錫杯
     put(g, new THREE.CylinderGeometry(0.045, 0.04, 0.08, 12), M.tin, 0.3, 0.12, 0.2);
+  },
+
+  // ---------- 陣營招牌 ----------
+  // 拾荒背簍：上寬下窄的破竹簍，麻繩背帶，口上露出撿來的木板、布捲和錫壺
+  bag_basket: (g, M) => {
+    const H = 0.5, y0 = -0.26, R = (k) => 0.155 + 0.06 * k, D = 0.75, Z = 0.15;
+    const wall = put(g, new THREE.CylinderGeometry(R(1), R(0), H, 20, 1), M.wickerDark, 0, y0 + H / 2, Z);
+    wall.scale.z = D;
+    for (let i = 0; i <= 8; i++) {
+      const k = i / 8, rim = i === 8;
+      put(g, new THREE.TorusGeometry(R(k) + 0.004, rim ? 0.024 : 0.02, 6, 24), i % 2 ? M.rope : M.wicker, 0, y0 + H * k, Z, Math.PI / 2).scale.set(1, D, 1);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, r = R(0.5) + 0.02;
+      put(g, new THREE.BoxGeometry(0.018, H, 0.012), M.wicker, Math.sin(a) * r, y0 + H / 2, Z + Math.cos(a) * r * D, Math.cos(a) * 0.11, 0, -Math.sin(a) * 0.11);
+    }
+    put(g, new THREE.BoxGeometry(0.075, 0.36, 0.022), M.wood, -0.09, 0.3, 0.12, 0.05, 0.2, 0.2);
+    put(g, new THREE.BoxGeometry(0.06, 0.3, 0.02), M.wicker, -0.02, 0.28, 0.08, -0.08, -0.1, -0.1);
+    put(g, new THREE.CylinderGeometry(0.045, 0.045, 0.28, 12), M.rust, 0.08, 0.29, 0.1, 0.1, 0, -0.22);
+    put(g, new THREE.CylinderGeometry(0.05, 0.06, 0.1, 12), M.tin, 0.06, 0.27, 0.22);
+    put(g, box(0.12, 0.11, 0.014, 0.006), M.canvas, 0.06, -0.05, Z + 0.172, 0.1, 0.3, 0.12); // 補丁
+    for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.035, 0.014, 0.22), M.rope, s * 0.12, 0.2, -0.05);
+  },
+  // 劫掠皮囊：鼓脹的獸皮大袋，毛皮翻蓋，鐵鏽橘布條交叉綁住，下面掛兩個小皮袋
+  bag_plunder: (g, M) => {
+    put(g, box(0.46, 0.36, 0.22, 0.09), M.hide, 0, 0.09, 0.11);
+    put(g, box(0.48, 0.16, 0.24, 0.07), M.fur, 0, 0.22, 0.12);
+    for (let i = 0; i < 9; i++) put(g, new THREE.ConeGeometry(0.036, 0.1, 6), M.fur, (i - 4) * 0.052, 0.13 - (i % 2) * 0.012, 0.225, Math.PI - 0.12);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.BoxGeometry(0.045, 0.44, 0.014), M.rust, 0, 0.06, 0.232, 0, 0, s * 0.72);
+      put(g, box(0.2, 0.17, 0.16, 0.06), M.leather, s * 0.115, -0.17, 0.09);
+      put(g, box(0.2, 0.06, 0.03, 0.015), M.fur, s * 0.115, -0.115, 0.17, -0.1);
+      put(g, new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), M.bone, s * 0.115, -0.155, 0.185, 0, 0, Math.PI / 2);
+      put(g, new THREE.BoxGeometry(0.05, 0.014, 0.24), M.darkLeather, s * 0.13, 0.26, -0.06);
+    }
+    put(g, new THREE.BoxGeometry(0.035, 0.17, 0.01), M.rust, 0.03, -0.08, 0.235, 0, 0, 0.18);
+    put(g, new THREE.SphereGeometry(0.032, 10, 8), M.bone, 0, 0.06, 0.243);
+  },
+  // 走私夾層包：灰油布大包，深色上蓋與琥珀色扣件，底下一排三個夾層袋
+  bag_smuggler: (g, M) => {
+    const d = 0.19;
+    put(g, box(0.42, 0.46, d, 0.045), M.oilcloth, 0, 0.05, d / 2);
+    put(g, box(0.44, 0.25, 0.045, 0.02), M.oilDark, 0, 0.17, d + 0.008, -0.08);
+    put(g, box(0.43, 0.05, d + 0.02, 0.02), M.oilDark, 0, 0.28, d / 2);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.BoxGeometry(0.032, 0.32, 0.012), M.darkLeather, s * 0.13, 0.12, d + 0.036, -0.05);
+      put(g, box(0.065, 0.055, 0.026, 0.01), M.amber, s * 0.13, 0.045, d + 0.045);
+      put(g, box(0.15, 0.13, 0.08, 0.02), M.oilDark, s * 0.135, -0.13, d + 0.01);
+      put(g, box(0.155, 0.045, 0.03, 0.012), M.oilcloth, s * 0.135, -0.085, d + 0.045, -0.1);
+      put(g, new THREE.SphereGeometry(0.014, 8, 6), M.amber, s * 0.135, -0.105, d + 0.06);
+      put(g, new THREE.BoxGeometry(0.045, 0.012, 0.24), M.darkLeather, s * 0.12, 0.27, -0.07);
+    }
+    put(g, box(0.085, 0.13, 0.07, 0.02), M.oilcloth, 0, -0.13, d + 0.01);
+    put(g, new THREE.SphereGeometry(0.014, 8, 6), M.amber, 0, -0.1, d + 0.05);
+  },
+  // 審判官公事箱：黑色硬皮箱，深紅滾邊分成上面兩門、下面一層抽屜，中間銀色四芒星扣
+  bag_case: (g, M) => {
+    const d = 0.18, f = d + 0.004;
+    put(g, box(0.42, 0.5, d, 0.02), M.black, 0, 0.02, d / 2);
+    for (const y of [0.262, -0.222]) for (const z of [0.01, d]) put(g, box(0.436, 0.026, 0.026, 0.01), M.crimson, 0, y, z);
+    for (const s of [-1, 1]) {
+      for (const z of [0.01, d]) put(g, box(0.026, 0.5, 0.026, 0.01), M.crimson, s * 0.21, 0.02, z);
+      put(g, box(0.026, 0.026, d, 0.01), M.crimson, s * 0.21, 0.262, d / 2);
+      for (const y of [0.25, -0.21]) put(g, box(0.07, 0.07, 0.03, 0.01), M.silver, s * 0.19, y, f + 0.002);
+      put(g, box(0.05, 0.02, 0.02, 0.006), M.silver, s * 0.1, -0.14, f + 0.01);
+      put(g, new THREE.BoxGeometry(0.045, 0.012, 0.24), M.black, s * 0.12, 0.25, -0.07);
+    }
+    put(g, box(0.02, 0.32, 0.016, 0.006), M.crimson, 0, 0.1, f);
+    put(g, box(0.4, 0.02, 0.016, 0.006), M.crimson, 0, -0.06, f);
+    put(g, fourStar(0.1), M.silver, 0, 0.09, f + 0.006);
+    put(g, new THREE.TorusGeometry(0.06, 0.014, 8, 16, Math.PI), M.black, 0, 0.27, d / 2);
+  },
+  // 樺皮弓袋：綠布小包蓋著白樺皮，右側一根出頭的樺皮筒插著箭，筒口與包緣是白毛
+  bag_bow: (g, M) => {
+    const d = 0.14;
+    put(g, box(0.3, 0.32, d, 0.05), M.green, -0.06, 0.0, d / 2);
+    put(g, box(0.31, 0.16, 0.035, 0.018), M.birch, -0.06, 0.09, d + 0.008, -0.08);
+    for (const [x, y, w] of [[-0.13, 0.12, 0.07], [0.0, 0.085, 0.09], [-0.1, 0.05, 0.05]]) put(g, new THREE.BoxGeometry(w, 0.012, 0.008), M.bark, x, y, d + 0.028, -0.08);
+    for (let i = 0; i < 6; i++) put(g, new THREE.SphereGeometry(0.036, 8, 6), M.whiteFur, -0.185 + i * 0.05, 0.18, d * 0.62 + (i % 2) * 0.012);
+    put(g, new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8), M.bone, -0.06, 0.0, d + 0.022, 0, 0, Math.PI / 2);
+    const X = 0.17, Z = 0.085;
+    put(g, new THREE.CylinderGeometry(0.066, 0.052, 0.62, 14), M.birch, X, 0.02, Z);
+    for (const [y, a] of [[-0.18, 0.3], [-0.08, -0.5], [0.03, 0.5], [0.13, -0.1], [0.21, 0.6]]) put(g, new THREE.BoxGeometry(0.055, 0.014, 0.012), M.bark, X + Math.sin(a) * 0.06, y, Z + Math.cos(a) * 0.06, 0, a);
+    for (const y of [-0.13, 0.08]) put(g, new THREE.CylinderGeometry(0.066, 0.066, 0.03, 14), M.green, X, y, Z);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; put(g, new THREE.SphereGeometry(0.032, 8, 6), M.whiteFur, X + Math.sin(a) * 0.055, 0.33, Z + Math.cos(a) * 0.055); }
+    for (const [x, z, h] of [[-0.02, 0.01, 0.42], [0.02, -0.015, 0.45], [0.012, 0.025, 0.4]]) {
+      put(g, new THREE.CylinderGeometry(0.006, 0.006, 0.2, 6), M.wood, X + x, h - 0.06, Z + z);
+      for (const r of [0, Math.PI / 2]) put(g, new THREE.BoxGeometry(0.036, 0.075, 0.004), M.whiteFur, X + x, h, Z + z, 0, r);
+    }
+    for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.045, 0.012, 0.24), M.leather, s * 0.12, 0.18, -0.07);
+  },
+  // 行軍背架：鐵灰方包架在鋼框上，頂上暗磚紅毯捲，左右各一根直放長槍的皮筒
+  bag_march: (g, M) => {
+    const d = 0.21;
+    put(g, box(0.36, 0.46, d, 0.03), M.drab, 0, -0.03, d / 2 + 0.02);
+    put(g, box(0.37, 0.19, 0.04, 0.02), M.drab, 0, 0.1, d + 0.026, -0.07);
+    put(g, box(0.375, 0.022, 0.046, 0.01), M.brick, 0, 0.012, d + 0.032, -0.07);
+    put(g, new THREE.CylinderGeometry(0.08, 0.08, 0.42, 14), M.brick, 0, 0.28, 0.13, 0, 0, Math.PI / 2);
+    for (const y of [0.22, -0.28]) put(g, new THREE.CylinderGeometry(0.014, 0.014, 0.56, 8), M.steel, 0, y, 0.03, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      put(g, new THREE.TorusGeometry(0.083, 0.012, 6, 14), M.darkLeather, s * 0.12, 0.28, 0.13, 0, Math.PI / 2, 0);
+      put(g, new THREE.BoxGeometry(0.035, 0.34, 0.012), M.darkLeather, s * 0.1, 0.0, d + 0.048);
+      put(g, new THREE.BoxGeometry(0.052, 0.045, 0.018), M.steel, s * 0.1, -0.02, d + 0.054);
+      put(g, new THREE.CylinderGeometry(0.058, 0.048, 0.72, 12), M.darkLeather, s * 0.245, 0.02, 0.11);
+      for (const y of [0.37, 0.08, -0.24]) put(g, new THREE.CylinderGeometry(0.064, 0.064, 0.032, 12), M.steel, s * 0.245, y, 0.11);
+      put(g, new THREE.BoxGeometry(0.05, 0.012, 0.26), M.darkLeather, s * 0.13, 0.22, -0.06);
+    }
   },
 };
 

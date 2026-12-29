@@ -34,7 +34,7 @@
 
 - `makeItem()` 建立物品實例。武器持久化欄位包括 `id`、`qty`、`mag`、`mods`、`ammo`。戰鬥數值用 `effectiveDef(item)` 合併配件，再用 `shotDef()` 套上彈藥。兩者都有快取。
 - 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取；要算物品在某個格子裡佔多少，用 `grid.size(it)`（算件數的容器一律 1×1）。改既有物品的尺寸時，舊存檔要重新擺放，參考 `save.js` 的 `refitHelms()` 與旗標 `helmSizeV1`、`helmSizeV2`。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
-- 有分隔的背包在 `items.js` 填 `sections`（每個隔間 `[x, y, 寬, 高]`，`pack` 是外框），`Grid.fits()` 只讓物品放在單一隔間內，沒蓋到的格子不能用。模型加在 `itemModels.js` 的 `PACK_BUILDERS`，掛在身上的高度在 `chibi.js` 的 `PACK_MOUNT`。敵人背的背包是 `ENEMY_PACKS`，前期地圖用 `difficulty.js` 的 `packs` 另外指定。
+- 有分隔的背包在 `items.js` 填 `sections`（每個隔間 `[x, y, 寬, 高]`，`pack` 是外框），`Grid.fits()` 只讓物品放在單一隔間內，沒蓋到的格子不能用。模型加在 `itemModels.js` 的 `PACK_BUILDERS`，哪些陣營會背填在 `factionPacks.js`，掛在身上的高度在 `chibi.js` 的 `PACK_MOUNT`。敵人背的背包是 `ENEMY_PACKS`，前期地圖用 `difficulty.js` 的 `packs` 另外指定。
 - 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
 

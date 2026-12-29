@@ -48,6 +48,7 @@ import { Listener } from './listener.js';
 import { Josh } from './josh.js';
 import { Hunter, Leon } from './windpassBosses.js';
 import { FACTIONS, FACTION_IDS, sameCombatSide } from './factions.js';
+import { factionPack } from '../data/factionPacks.js';
 import { Effects } from './effects.js';
 import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
@@ -556,7 +557,7 @@ export class Raid {
     const gear = e.spawnGear;
     const swap = ownAmmo(e.weapon?.id);
     const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
-    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap);
+    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
     e.bag = new Carry(pockets, () => e.pack);
     e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
     if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
