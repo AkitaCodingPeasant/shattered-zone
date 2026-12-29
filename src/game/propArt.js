@@ -947,9 +947,14 @@ function buildShip() {
   hull.castShadow = hull.receiveShadow = true;
   const black = new THREE.MeshBasicMaterial({ color: 0x030408, fog: false, side: THREE.DoubleSide });
   const dark = (w, h, x, y, z, turn = 0) => { const m = ownMesh(new THREE.PlaneGeometry(w, h).rotateY(turn), black); m.position.set(x, y, z); root.add(m); };
-  const tall = roof - deck + 0.3;
-  dark(long + 0.6, tall, -1.7, deck + tall / 2, mid, Math.PI / 2);
-  for (const z of [z0 - 0.2, z1 + 0.2]) dark(4.2, tall, 0.4, deck + tall / 2, z);
+  const under = (x) => roof - 0.09 * (x - 0.15) - 0.09; // 篷頂是斜的，背板上緣貼著它的底面，才不會穿出去
+  dark(long + 0.4, under(-1.7) - deck, -1.7, (under(-1.7) + deck) / 2, mid, Math.PI / 2);
+  for (const z of [z0 - 0.2, z1 + 0.2]) {
+    const side = new THREE.Shape([[-1.7, deck], [2.45, deck], [2.45, under(2.45)], [-1.7, under(-1.7)]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const m = ownMesh(new THREE.ShapeGeometry(side), black);
+    m.position.z = z;
+    root.add(m);
+  }
   const floor = ownMesh(new THREE.PlaneGeometry(4.2, long).rotateX(-Math.PI / 2), black);
   floor.position.set(0.4, deck + 0.02, mid);
   const lantern = buildLantern(1.7);

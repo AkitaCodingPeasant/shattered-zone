@@ -24,7 +24,7 @@
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
  *               外觀六選一：boss（Boss 代號，另外做一個替身，不需要本人在場）、npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）、
  *               trader（商人 id，有自己的模型；gesture 是一開始的手勢，見 traderModels.js 的 STAGE_POSES）
- *               raven: { weapon, spare, hair }（渡鴉；spare 是背上的武器，hair 是第幾種髮型）
+ *               raven: { weapon, spare, hair }（渡鴉；spare 是背上的武器，hair 是第幾種髮型；臉一律藏在兜帽的陰影裡），可加 dim: 全身乘暗幾倍
  *               shade: 顏色，全身塗成同一種深色，只看得出輪廓
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
@@ -99,9 +99,9 @@ export const CUTSCENES = [
       mate: { look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 }, armor: ['armor_leather', null], at: [14.2, 35.7], face: 24, weapon: 'rifle' },
       rear: { look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 }, armor: [null, 'helm_leather'], at: [18.6, 33.8], face: 24, weapon: 'hatchet' },
       scout: { look: { tunic: 0x4a4a5e, accent: 0x7a5a3a, skin: 0, hairStyle: 'tousled', hair: 1 }, armor: ['armor_leather', 'helm_leather'], at: [13.3, 33.9], face: 24, weapon: 'musket' },
-      // 船上的三名渡鴉塗暗，只看得出輪廓；上岸查看的 r0、r1 是同一批人，用原本的模型
-      ...Object.fromEntries(['repeater', 'crossbow', 'repeater'].map((weapon, k) => [`g${k}`, { raven: { weapon, hair: k }, shade: 0x2e333e, at: [2, 82], face: 180, hide: true }])),
-      r0: { raven: { weapon: 'crossbow', hair: 1 }, at: [24.6, 76], face: 180, hide: true }, r1: { raven: { weapon: 'repeater', hair: 0 }, at: [21.8, 76.4], face: 180, hide: true },
+      // 船上的三名渡鴉調暗；上岸查看的 r0、r1 是同一批人，用原本的亮度
+      ...Object.fromEntries(['repeater', 'crossbow', 'repeater'].map((weapon, k) => [`g${k}`, { raven: { weapon, hair: k }, dim: 0.6, at: [2, 82], face: 180, hide: true }])),
+      r0: { raven: { weapon: 'crossbow', hair: 1 }, at: [24.6, 76], face: 180, hide: true }, r1: { raven: { weapon: 'repeater', hair: 0 }, at: [20.75, 76.8], face: 180, hide: true },
     },
     steps: [
       // 黑畫面先聽到火聲與隊長的話。奔跑時每個人至少隔 2 公尺，長槍才不會插到旁邊的人
@@ -112,13 +112,14 @@ export const CUTSCENES = [
         camera: [{ at: 'lead', follow: true, zoom: 0.23, yaw: 14, pitch: -5, lift: 1.9, fov: 62, roll: -4, sway: 1.4 }, { at: 'lead', follow: true, zoom: 0.29, yaw: 8, pitch: -6, lift: 2.3, fov: 62, roll: 0, time: 1.7, ease: 'linear', sway: 1.4 }], wait: 1.6 },
       // 全景：大廳先陷落，圓窗砸下來，兩翼與煙囪接連倒塌
       { act: { plant: { blast: true }, lead: { at: [18.6, 38.6] }, mate: { at: [15.8, 38.3] }, rear: { at: [20.2, 36.4] }, scout: { at: [14.9, 36.5] }, player: { at: [17.2, 35.5] } },
-        move: { lead: { to: [21.6, 45.4], run: true }, mate: { to: [18.8, 45.1], run: true }, rear: { to: [23.2, 43.2], run: true }, scout: { to: [17.9, 43.3], run: true }, player: { to: [20.2, 42.3], run: true } },
+        // 終點放得很遠：鏡頭往後拉時人還在跑，不會看到他們停在畫面下緣
+        move: { lead: { to: [23.4, 62.6], run: true }, mate: { to: [20.6, 62.3], run: true }, rear: { to: [25, 60.4], run: true }, scout: { to: [19.7, 60.5], run: true }, player: { to: [22, 59.5], run: true } },
         speed: 0.6, sound: ['blast', 'crack'], shake: 0.9, light: { color: 0xffa060, power: 1.35, time: 0.2 },
         camera: [{ at: [17.5, 28], zoom: 0.98, yaw: 12, pitch: 7, lift: 6.6, fov: 54, roll: 3 }, { at: [17.5, 28], zoom: 1.08, yaw: 8, pitch: 7, lift: 6.6, fov: 54, roll: 0, time: 4, ease: 'linear' }], wait: 1.7 },
       { sound: ['debris', 'rumble'], shake: 0.7, light: { color: 0xffb27a, power: 1.05, time: 1.2 }, wait: 1.9 },
       // 熱浪夾著碎石從背後掃過，沒有人回頭
-      { speed: 0.7, act: { gust: { blast: true }, lead: { at: [18.6, 39] }, mate: { at: [15.8, 38.7] }, rear: { at: [20.2, 36.8] }, scout: { at: [14.9, 36.9] }, player: { at: [17.2, 35.9] } }, sound: ['gust', 'debris'], shake: 0.7,
-        move: { lead: { to: [21.8, 46], run: true }, mate: { to: [19, 45.7], run: true }, rear: { to: [23.4, 43.8], run: true }, scout: { to: [18.1, 43.9], run: true }, player: { to: [20.4, 42.9], run: true } },
+      { speed: 0.7, act: { gust: { blast: true }, lead: { at: [18.6, 40] }, mate: { at: [15.8, 39.7] }, rear: { at: [20.2, 37.8] }, scout: { at: [14.9, 37.9] }, player: { at: [17.2, 36.9] } }, sound: ['gust', 'debris'], shake: 0.7,
+        move: { lead: { to: [21.8, 47], run: true }, mate: { to: [19, 46.7], run: true }, rear: { to: [23.4, 44.8], run: true }, scout: { to: [18.1, 44.9], run: true }, player: { to: [20.4, 43.9], run: true } },
         camera: [{ at: 'player', follow: true, zoom: 0.36, yaw: 30, pitch: 4, lift: 1.4, fov: 34, roll: 5, sway: 1.4 }, { at: 'player', follow: true, zoom: 0.31, yaw: 24, pitch: 4, lift: 1.3, fov: 34, roll: -2, time: 1.7, ease: 'linear', sway: 1.4 }], wait: 1.6 },
       // 正上方：前組蹲在兩側警戒，後組從中間越過去
       { speed: 1, light: { color: 0xe6cfd0, power: 1.35 }, act: { plant: { lit: false }, gust: { hide: true }, lead: { at: [17.2, 56], face: -35, crouch: true, aim: true }, mate: { at: [25.4, 56.6], face: 40, crouch: true, aim: true }, scout: { at: [23.4, 51.6], face: 0 }, rear: { at: [20.2, 50.8], face: 0 }, player: { at: [21.8, 49.2], face: 0 } },
@@ -150,7 +151,7 @@ export const CUTSCENES = [
       { line: { name: '隊長', text: '「等等，是自己——」', time: 1, over: true }, act: { lead: { signal: true } }, camera: [{ at: 'lead', zoom: 0.1, yaw: -8, pitch: 2, lift: 1.1, fov: 44 }, { at: 'lead', zoom: 0.17, yaw: -8, pitch: 2, lift: 1.1, fov: 24, time: 0.9, ease: 'in' }], wait: 0.85 },
       // 齊射：沒有槍火，弩箭直接從黑暗的篷頂底下飛出來。兩把連弩各放倒兩個人
       { speed: 0.45, act: { lead: { signal: false, fall: { kind: 'back', seed: 41 } } }, shake: 0.5, sound: 'slam',
-        camera: [{ at: [21, 77], zoom: 0.44, yaw: 84, pitch: 8, lift: 1.6, fov: 48, roll: -3 }, { at: [21, 76.4], zoom: 0.4, yaw: 92, pitch: 8, lift: 1.4, fov: 48, roll: 2, time: 1.8, ease: 'out' }],
+        camera: [{ at: [21, 77], zoom: 0.37, yaw: 84, pitch: 8, lift: 1.6, fov: 48, roll: -3 }, { at: [21, 76.4], zoom: 0.35, yaw: 92, pitch: 8, lift: 1.4, fov: 48, roll: 2, time: 1.8, ease: 'out' }],
         cues: [
           [0, { shot: [{ from: 'g0', to: 'lead', bolt: true }] }], [0.05, { shot: [{ from: 'g2', to: 'rear', bolt: true }], act: { rear: { fall: { kind: 'tumble', seed: 5 } } } }],
           [0.3, { shot: [{ from: 'g0', to: 'mate', bolt: true }], shake: 0.3, act: { mate: { fall: { kind: 'back', seed: 23 } } } }], [0.42, { shot: [{ from: 'g2', to: 'scout', bolt: true }], shake: 0.3, act: { scout: { fall: { kind: 'side', side: -1, seed: 9 } } } }], [0.75, {}],
@@ -162,14 +163,14 @@ export const CUTSCENES = [
       { fade: { to: 1, time: 0.12 }, sound: 'slam', wait: 0.7 },
       // 主觀視角：側躺在地上，只看得到靴子與晃動的提燈
       { speed: 1, act: { player: { hide: true, at: [23, 69] }, g0: { hide: true }, g1: { hide: true }, g2: { hide: true }, r0: { hide: false }, r1: { hide: false }, lamp: { hide: false, at: [25, 75.8, 0.62] } },
-        move: { r0: { to: [23.5, 71.7], speed: 1.3 }, lamp: { to: [23.95, 71.5], speed: 1.3 }, r1: { to: [22.1, 72.5], speed: 1.1 } },
-        light: { color: 0xc8b8c4, power: 1.15 }, eyes: { open: 0, blur: 12 }, fade: { to: 0 }, camera: { at: [22.9, 72], zoom: 0.12, yaw: 180, pitch: 1, lift: 0.5, fov: 52, roll: 58, sway: 1.4 }, wait: 0.4 },
+        move: { r0: { to: [23.5, 71.7], speed: 1.3 }, lamp: { to: [23.95, 71.5], speed: 1.3 }, r1: { to: [20.9, 72], speed: 1.1 } },
+        light: { color: 0xc8b8c4, power: 1.15 }, eyes: { open: 0, blur: 12 }, fade: { to: 0 }, camera: { at: [22.8, 72], zoom: 0.12, yaw: 180, pitch: 4, lift: 0.15, fov: 52, roll: 58, sway: 1.4 }, wait: 0.4 },
       { eyes: { open: 0.65, blur: 3.5, time: 0.6 }, sound: 'heart', wait: 1.5 },
       { line: { name: '提燈的人', text: '「名單上四個，都在這了。」', time: 2 }, wait: 2 },
       { eyes: { open: 0, time: 0.14 }, wait: 0.25 },
       { eyes: { open: 0.75, blur: 1.8, time: 0.4 }, act: { r1: { face: 170 } }, line: { name: '另一個人', text: '「那這個呢？」', time: 1.3 }, wait: 1.4 },
       { sound: 'heart', line: { name: '提燈的人', text: '「不在名單上。不用記。」', time: 2 }, wait: 2 },
-      { move: { r0: { to: [26, 77], speed: 1.4 }, lamp: { to: [26.35, 76.8], speed: 1.4 }, r1: { to: [22, 77], speed: 1.4 } }, wait: 0.9 },
+      { move: { r0: { to: [24.4, 77], speed: 1.4 }, lamp: { to: [24.85, 76.8], speed: 1.4 }, r1: { to: [20.75, 77], speed: 1.4 } }, wait: 0.9 },
       { eyes: { open: 0, blur: 12, time: 0.9 }, wait: 1.1 },
       { fade: { to: 1 }, act: { boat: { hide: true }, lamp: { hide: true }, r0: { hide: true }, r1: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, scout: { hide: true }, player: { hide: false, face: 180, fall: { kind: 'front', laid: true, side: -1, seed: 3 } } }, bodies: true, sound: 'blaze', wait: 1.1 },
       // 天亮前：正上方旋轉升起，河灣裡只剩他和四具遺體

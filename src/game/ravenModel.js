@@ -201,7 +201,9 @@ export function outfitRaven(char, weapons, hair, white = false) {
   const mask = ARMOR_HEAD_LOOKS.halfMask();
   for (const part of mask) part.position.y -= HEAD_Y;
   parts.hair[hair] ??= fuse(new THREE.Group().add(...HAIR[hair]()));
-  u.head.add(take(parts.hood), parts.hair[hair].clone(), ...mask);
+  const hoodPart = take(parts.hood);
+  hoodPart.name = 'hood';
+  u.head.add(hoodPart, parts.hair[hair].clone(), ...mask);
   for (const s of sides) {
     const brow = slab(0.08, 0.017, 0.018, 0.004, clothDark, s * 0.1, 0.075, 0.281);
     brow.rotation.set(-0.25, s * 0.35, s * 0.3);

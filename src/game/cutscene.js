@@ -55,6 +55,28 @@ function silhouette(mesh, color) {
   mesh.traverse((o) => { if (o.isMesh) o.material = dark; });
 }
 
+/** 演員填 dim 時保留原本的配色，全身乘暗 */
+function dimmed(mesh, k) {
+  const made = new Map();
+  mesh.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!made.has(o.material)) {
+      const m = o.material.clone();
+      m.color.multiplyScalar(k);
+      made.set(o.material, m);
+    }
+    o.material = made.get(o.material);
+  });
+}
+
+/** 渡鴉的臉藏在兜帽的陰影裡：頭上除了兜帽，臉、面罩與頭髮全部塗黑 */
+const HOOD_SHADOW = new THREE.MeshBasicMaterial({ color: 0x050609 });
+function hideFace(part) {
+  if (part.name === 'hood') return;
+  if (part.isMesh) part.material = HOOD_SHADOW;
+  part.children.forEach(hideFace);
+}
+
 const SOUNDS = {
   // 大火：低沉的呼嘯加上木頭爆裂聲
   blaze: () => {
@@ -450,8 +472,9 @@ export class Cutscenes {
     }
     if (def.raven) {
       const { weapon = 'crossbow', spare = 'longsword', hair = 0 } = def.raven, mesh = makeRaven(weapon, spare, RAVEN_HAIR[hair]);
-      if (def.shade != null) silhouette(mesh, def.shade);
-      else mesh.userData.ownPose = ({ dt, time, moving }) => poseRavenCape(mesh, { dt, time, moving: moving ? 1 : 0 });
+      if (def.dim) dimmed(mesh, def.dim);
+      hideFace(mesh.userData.head);
+      mesh.userData.ownPose = ({ dt, time, moving }) => poseRavenCape(mesh, { dt, time, moving: moving ? 1 : 0 });
       mesh.rotation.y = rad(def.face ?? 0);
       const actor = new Actor(raid, mesh, this.point(def.at), true);
       actor.act({ hide: !!def.hide });
