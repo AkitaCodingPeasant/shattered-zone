@@ -313,6 +313,8 @@ const WEAPON_GROUPS = (() => {
     ids: PREVIEW_WEAPONS.filter((w) => set.has(w)),
   }));
 })();
+/** 不分陣營：每把武器只排一次 */
+const ALL_WEAPONS = { id: 'all', name: '不分陣營', look: 'player', own: new Set(), ids: PREVIEW_WEAPONS };
 /** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
 const withMod = (id) => (ui.mod && ITEMS[id] && modFits(ui.mod, id) ? { id, mods: { [modSlotOf(ui.mod)]: { id: ui.mod } } } : id);
 const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手';
@@ -371,8 +373,8 @@ function buildLayout() {
     });
   } else if (ui.mode === 'weapons') {
     // 一個陣營一塊，兩塊並排。共用的武器每個陣營都排，只有這個陣營會拿的標成金色
-    const WX = DX * 1.3, WZ = DZ * 1.4, PER_ROW = 6, BLOCK = PER_ROW * WX + 1.6;
-    const shown = WEAPON_GROUPS.filter((g) => !ui.weaponFaction || g.id === ui.weaponFaction);
+    const WX = DX * 1.3, WZ = DZ * 1.4, PER_ROW = ui.weaponFaction === 'all' ? 12 : 6, BLOCK = PER_ROW * WX + 1.6;
+    const shown = ui.weaponFaction === 'all' ? [ALL_WEAPONS] : WEAPON_GROUPS.filter((g) => !ui.weaponFaction || g.id === ui.weaponFaction);
     let z = 0, right = 0, low = 0;
     for (let n = 0; n < shown.length; n += 2) {
       const pair = shown.slice(n, n + 2);
@@ -852,7 +854,7 @@ buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('armor-faction').replaceChildren(new Option('全部陣營', ''), ...ARMOR_GROUPS.map((g) => new Option(g.name, g.id)));
 $('armor-faction').onchange = (e) => { ui.armorFaction = e.target.value; showLayout(); };
-$('weapon-faction').replaceChildren(new Option('全部陣營', ''), ...WEAPON_GROUPS.map((g) => new Option(g.name, g.id)));
+$('weapon-faction').replaceChildren(new Option('全部陣營', ''), new Option(ALL_WEAPONS.name, ALL_WEAPONS.id), ...WEAPON_GROUPS.map((g) => new Option(g.name, g.id)));
 $('weapon-faction').onchange = (e) => { ui.weaponFaction = e.target.value; showLayout(); };
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
 $('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
