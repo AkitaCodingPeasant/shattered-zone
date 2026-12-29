@@ -6,8 +6,8 @@ export const ENEMY_CRIT_MUL = 1.5; // 敵人與傭兵遠程爆擊的傷害倍率
 export const HIT_RADIUS = 0.5;    // 遠程命中判定半徑（公尺）
 export const CHAIN_AT = 0.4;      // 近戰收刀進行到 40% 就能接下一段／被移動取消（招式的 chainAt 優先）
 export const BOW_COOL = 0.25;     // 弓射出後多久才能再拉弓（秒）
-export const BLOOM_DECAY = 0.05;  // 射擊擴散（武器的 bloom）每秒收回多少（弧度）
-export const BLOOM_MAX = 0.12;    // 射擊擴散累積上限（弧度）
+export const BLOOM_DECAY = 0.025; // 射擊擴散（武器的 bloom）每秒收回多少（弧度）
+export const BLOOM_MAX = 0.15;    // 射擊擴散累積上限（弧度）
 // 散佈倍率：腰射（再乘武器的 hipSpread，射擊擴散不乘）、瞄準；散彈另外一組
 export const HIP_MUL = 1.8, AIM_MUL = 0.6;
 export const PELLET_HIP_MUL = 1.3, PELLET_AIM_MUL = 0.8;
