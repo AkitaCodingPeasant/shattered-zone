@@ -30,16 +30,29 @@ function canvasTexture(canvas, anisotropy = 4) {
 
 const RISER = 0.19; // 一階台階大約多高（公尺）
 
+/** 階梯格 i 所在的整段直梯：back 是往梯底還有幾格，len 是整段幾格（分段規則同 data/terrain.js） */
+function stairRun(map, i) {
+  const { W, ramp, rampDir } = map, d = rampDir[i];
+  const step = d === 0 ? -W : d === 1 ? W : d === 2 ? -1 : 1;
+  const same = (j) => ramp[j] && rampDir[j] === d;
+  let back = 0, fwd = 0;
+  while (same(i - step * (back + 1))) back++;
+  while (same(i + step * (fwd + 1))) fwd++;
+  return { back, len: back + fwd + 1 };
+}
+
 /**
  * 階梯畫成台階（移動判定仍用平滑的斜線高度，差最多半階，看不出來）。
- * 共 n 階踏面、n+1 個豎板：第一個豎板在梯底邊上，最後一個在梯頂邊上。
+ * 整段樓梯一起分，格與格的交界才和其他台階一樣高：每格 n 階踏面，整段 n×len 階踏面、多一個豎板，
+ * 第一個豎板在梯底邊上，最後一個在梯頂邊上。
  */
 function stairSteps(map, i) {
-  const rise = (map.top[i] - map.level[i]) * LEVEL_H;
-  return Math.max(1, Math.round(rise / RISER) - 1);
+  const { len } = stairRun(map, i), rise = (map.top[i] - map.level[i]) * len * LEVEL_H;
+  return Math.max(1, Math.round((Math.round(rise / RISER) - 1) / len));
 }
 function treadH(map, i, k, n) {
-  return (map.level[i] + ((map.top[i] - map.level[i]) * (k + 1)) / (n + 1)) * LEVEL_H;
+  const { back, len } = stairRun(map, i), rise = map.top[i] - map.level[i];
+  return (map.level[i] - rise * back + (rise * len * (back * n + k + 1)) / (n * len + 1)) * LEVEL_H;
 }
 /** 階梯格內往上的進度 p 與橫向位置 s → (u, v) */
 function stairUV(d, p, s) {
@@ -89,6 +102,12 @@ function isMountain(map, i) { return map.wallType[i] > 0 && map.wallStyle[i] ===
 function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
 /** 深淵格整格由 addAbyss 畫 */
 function isAbyss(map, i) { return map.floor[i] === TERRAIN.abyss; }
+
+/** 階梯格 i 往方向 d（梯底或梯頂那側）的豎板是不是由地面畫：和其他台階同材質。旁邊是水或深淵時照崖壁畫 */
+function stairEnd(map, i, d, j) {
+  if (!map.ramp[i] || map.rampDir[i] >> 1 !== d >> 1) return false;
+  return [i, j].every((c) => !isWater(map, c) && !isAbyss(map, c) && !isMountain(map, c));
+}
 
 const PX_PER_M = 4; // 地面明暗貼圖每公尺幾個像素（地面的紋路在 groundArt.js）
 const FOOT_SHADE = 3; // 牆腳陰影寬幾個像素
@@ -177,7 +196,7 @@ function buildGround(scene, map) {
     ctx.fillRect(u - R, v - R, R * 2, R * 2);
   }
 
-  // 地面頂面：平地每格一個四邊形；階梯每階一塊踏面，階與階之間補豎板（梯底、梯頂邊上的豎板由崖壁補）
+  // 地面頂面：平地每格一個四邊形；階梯每階一塊踏面，階與階之間、梯底與梯頂都補豎板
   const positions = [], uvs = [], indices = [];
   const uvAt = (q) => [q[0] / CELL / W, 1 - q[2] / CELL / H];
   for (let y = 0; y < H; y++) {
@@ -200,16 +219,22 @@ function buildGround(scene, map) {
       }
       const d = map.rampDir[i], n = stairSteps(map, i);
       const down = [-(d === 3) + (d === 2), 0, -(d === 1) + (d === 0)]; // 豎板朝梯底
+      const fwd = d === 0 ? -W : d === 1 ? W : d === 2 ? -1 : 1;
+      const riser = (p, h, hb) => {
+        if (h - hb < 1e-3) return;
+        const [ua, va] = stairUV(d, p, 0), [ub, vb] = stairUV(d, p, 1);
+        pushQuad(positions, uvs, indices, [P(ua, va, h), P(ub, vb, h), P(ua, va, hb), P(ub, vb, hb)], uvAt, down);
+      };
       for (let k = 0; k < n; k++) {
         const h = treadH(map, i, k, n);
         const q = [[k / n, 0], [k / n, 1], [(k + 1) / n, 0], [(k + 1) / n, 1]].map(([p, sv]) => P(...stairUV(d, p, sv), h));
         pushQuad(positions, uvs, indices, q, uvAt, [0, 1, 0]);
-        if (k > 0) {
-          const hb = treadH(map, i, k - 1, n);
-          const [ua, va] = stairUV(d, k / n, 0), [ub, vb] = stairUV(d, k / n, 1);
-          pushQuad(positions, uvs, indices, [P(ua, va, h), P(ub, vb, h), P(ua, va, hb), P(ub, vb, hb)], uvAt, down);
-        }
+        if (k > 0) riser(k / n, h, treadH(map, i, k - 1, n));
       }
+      // 格子邊上的豎板往格內縮一點點，著色器才會穩定取到這一格的地面種類
+      const inset = 0.002, back = i - fwd, next = i + fwd;
+      if (stairEnd(map, i, d ^ 1, back)) riser(inset, treadH(map, i, 0, n), surfaceH(map, back, ...stairUV(d, 1, 0.5)));
+      if (stairEnd(map, i, d, next) && !map.ramp[next]) riser(1 - inset, surfaceH(map, next, 0.5, 0.5), treadH(map, i, n - 1, n));
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -309,6 +334,7 @@ function buildCliffs(scene, map) {
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const j = ny * W + nx;
         const d = EDGES.findIndex((e) => e[0] === dx && e[1] === dy);
+        if (stairEnd(map, i, d, j) || stairEnd(map, j, d, i)) continue; // 台階的豎板由地面畫
         const cuts = [0, ...new Set([...edgeBreaks(map, i, d), ...edgeBreaks(map, j, d ^ 1)])].sort((p, q) => p - q);
         cuts.push(1);
         for (let k = 0; k + 1 < cuts.length; k++) {
