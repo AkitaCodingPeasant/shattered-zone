@@ -113,6 +113,8 @@ export function describeItem(item) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
   if (d.desc) lines.push(d.desc);
+  if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%`);
+  if (d.weapon && d.demoOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
     const from = sourcesOf(item.id), uses = recipesUsing(item.id);
     if (from.length) lines.push(`常見於：${from.join('、')}`);

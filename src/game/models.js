@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOR as ARMOR_DEFS } from '../data/armor.js';
 import { BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { M, ball, box, buildWeapon, rod, sideProfile, WEAPON_BUILDERS } from './weaponArt.js';
+import './sunSwordArt.js'; // 登記聖劍．豔陽的模型
 import { applyModLooks, weaponLook } from './weaponModArt.js';
 
 const CENTER_Y = 0.8; // 翻滾時繞著這個高度旋轉
@@ -172,7 +173,7 @@ export function makeWeaponMesh(ref, part = '') {
       if (geometries.length > 1) for (const part of geometries) part.dispose();
       geometry.userData.shared = true;
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.castShadow = true;
+      mesh.castShadow = !material.transparent; // 火焰沒有影子
       holderOf(owner).add(mesh);
     }
     weaponModels.set(cacheKey, model);

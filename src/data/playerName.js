@@ -3,6 +3,7 @@
  * 台詞裡寫 {名字} 會換成名字，寫 {稱呼} 會依那位商人的信任等級換成 CALLS 的叫法（core/progress.js 的 speech）。
  */
 export const DEFAULT_NAME = '傑森';
+export const SUN_NAME = '埃喀齊塔'; // 取這個名字會收到聖劍．豔陽（core/devGift.js）
 export const NAME_MAX = 8; // 最多幾個字
 const CALLS = { 1: '新來的', 2: '那個傭兵' }; // 信任等級 → 叫法，更高的等級直接叫名字
 

@@ -1,6 +1,6 @@
 # 物品與存檔開發
 
-玩家操作見 [遊玩指南](gameplay.md)。遺物、內建刻印與 Demo 召喚護符見 [Boss 裝備說明](boss-gear.md)。
+玩家操作見 [遊玩指南](gameplay.md)。遺物、內建刻印、Demo 召喚護符與開發者武器見 [Boss 裝備說明](boss-gear.md)。
 
 ## 常見改動
 

@@ -60,6 +60,12 @@ export const MELEE_STATS = {
     { name: '直刺', damage: 49, range: 2.8, width: 0.5, windup: 0.2, recover: 0.32, lunge: 0.52, knock: 0.48, stagger: 0.21 },
     { name: '下劈', damage: 78, range: 2.4, arc: 0.95, windup: 0.35, recover: 0.53, chainAt: 0.78, lunge: 0.38, knock: 0.85, stagger: 0.34, heavy: true },
   ],
+  // 聖劍．豔陽（開發者武器）：長劍的節奏、大劍的距離，每段傷害 100
+  sun_sword: [
+    { name: '橫斬', damage: 100, range: 2.8, arc: 1.9, windup: 0.16, recover: 0.24, lunge: 0.32, knock: 0.59, stagger: 0.27 },
+    { name: '直刺', damage: 100, range: 3.3, width: 0.5, windup: 0.2, recover: 0.32, lunge: 0.52, knock: 0.67, stagger: 0.29 },
+    { name: '下劈', damage: 100, range: 2.9, arc: 0.95, windup: 0.35, recover: 0.53, chainAt: 0.78, lunge: 0.38, knock: 1.19, stagger: 0.48, heavy: true },
+  ],
   // 短柄斧
   hatchet: [
     { name: '劈砍', damage: 40, range: 1.5, arc: 1.2, windup: 0.22, recover: 0.32, lunge: 0.25, knock: 0.45, stagger: 0.22 },

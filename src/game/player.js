@@ -16,6 +16,7 @@ import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
+import { SunSword } from './sunSword.js';
 import { STATUS } from '../data/status.js';
 import { ammoFits } from '../core/loadedAmmo.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
@@ -83,6 +84,7 @@ export class Player {
     this.engravePending = 0; // 按下 Q 後等動作結束的緩衝秒數
     this.status = new StatusEffects(this); // BUFF／DEBUFF（流血等）
 
+    this.sun = new SunSword(this); // 聖劍．豔陽帶在身上的效果與火光
     this.recoilAnim = 0;     // 開火後座動畫 0～1
     this.ammoPick = null;    // 按 B 打開的彈藥清單 { w, id 選中的, t 剩餘秒數, held B 還按著, scrolled 滾過 }
     this.castT = null;       // 施放符文的動畫進度 0～1
@@ -234,6 +236,7 @@ export class Player {
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.status.update(dt);
     if (!this.alive) return;
+    this.sun.update(dt);
     if (this.parry && (raid.elapsed - this.parry.start >= BLADE_PARRY.duration || !w?.def.bladeParry)) {
       this.parry = null;
     }
@@ -305,7 +308,7 @@ export class Player {
     this.moving = len > 0 && !this.skill.moving;
     this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
     if (this.moving) {
-      let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove;
+      let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
       if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
       if (this.heal || this.spell) speed *= 0.5;
       else if (w && w.kind === 'bow' && w.draw > 0) speed *= 0.55;

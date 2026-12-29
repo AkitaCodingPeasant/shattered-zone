@@ -3,6 +3,7 @@ import { COLORS, DEFAULT_LOOK, colorIndex } from '../data/appearance.js';
 import { HAIR_STYLES } from '../game/chibiHair.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiLook, setChibiPack } from '../game/chibi.js';
 import { writeSave } from '../core/save.js';
+import { giveSunSword } from '../core/devGift.js';
 import { askName } from './nameDialog.js';
 import { renderModel } from './itemIcons.js';
 
@@ -29,7 +30,7 @@ export class MirrorScreen {
     $('btn-mirror-undo').addEventListener('click', () => this.set(this.before));
     $('btn-mirror-name').addEventListener('click', () => {
       const save = this.getSave();
-      askName(input, save.name, (name) => { save.name = name; writeSave(save); $('mirror-name').textContent = name; });
+      askName(input, save.name, (name) => { save.name = name; giveSunSword(save); writeSave(save); $('mirror-name').textContent = name; });
     });
     $('mirror-options').addEventListener('click', (e) => {
       const { kind, id } = e.target.closest('button')?.dataset ?? {};

@@ -107,12 +107,13 @@ const splitStock = (points, z, ...rest) => [(p) => p[1] <= z, (p) => p[1] >= z].
 }), ...rest));
 const mirror = (points, side) => points.map(([x, z]) => [x * side, z]);
 
-/** 以俯視輪廓繪製有倒角的薄片，輪廓的第二軸對應 +z。 */
-function flatProfile(points, thickness, bevel, material) {
+/** 以俯視輪廓繪製有倒角的薄片，輪廓的第二軸對應 +z。holes 是挖空的輪廓 */
+export function flatProfile(points, thickness, bevel, material, holes = []) {
   const shape = new THREE.Shape();
   shape.moveTo(...points[0]);
   for (const [x, z] of points.slice(1)) shape.lineTo(x, z);
   shape.closePath();
+  for (const hole of holes) shape.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, z))));
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1,
   });

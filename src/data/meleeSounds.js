@@ -22,7 +22,7 @@ const SWINGS = {
 const STYLES = {
   dagger: ['knife', 'cut'], stiletto: ['knife', 'stab'], skinner: ['knife', 'cut'], hornknife: ['knife', 'cut'],
   spear: ['spear', 'stab'], heron_spear: ['spear', 'stab'], boarspear: ['spear', 'stab'], pitchfork: ['spear', 'stab'], leafspear: ['spear', 'stab'],
-  hatchet: ['sword', 'chop'], poleaxe: ['heavy', 'chop'], greatsword: ['heavy', 'chop'],
+  hatchet: ['sword', 'chop'], poleaxe: ['heavy', 'chop'], greatsword: ['heavy', 'chop'], sun_sword: ['heavy', 'chop'],
   warhammer: ['heavy', 'blunt'], gate_hammer: ['heavy', 'blunt'],
 };
 const styleOf = (weapon) => (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : ['fist', 'blunt']);

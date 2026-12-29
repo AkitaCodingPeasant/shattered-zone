@@ -32,6 +32,7 @@ export const WEAPON_SLOTS = {
   repeater: ['burst', 'magazine', 'sight'],
   josh_repeater: ['magazine', 'sight'], // 三連發是它的招牌，沒有連發機構槽
   longsword: ['engrave', 'pommel', 'blade'],
+  sun_sword: ['engrave'], // 開發者武器，只留刻印槽
   spear: ['engrave', 'head'],
   flintpistol: ['lock'],
   dagger: ['engrave', 'blade'],

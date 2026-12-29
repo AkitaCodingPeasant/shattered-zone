@@ -1505,7 +1505,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? 0xffffff : 0xff6060, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail ?? 0xffffff : 0xff6060, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）

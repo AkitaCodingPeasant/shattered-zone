@@ -175,7 +175,7 @@ const edgeDown = (s) => ({ ...s, ...Object.fromEntries(['windupPose', 'impactPos
 
 const POSES = {
   longsword, spear, dagger, poleaxe,
-  greatsword: longsword, saber: longsword, knightsword: longsword,
+  greatsword: longsword, saber: longsword, knightsword: longsword, sun_sword: longsword,
   boarspear: [spear[0], spear[0]],
   heron_spear: spear, heron_dash: spear, leafspear: spear,
   stiletto: dagger, skinner: dagger, hornknife: dagger,

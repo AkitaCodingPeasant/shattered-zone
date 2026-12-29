@@ -84,7 +84,7 @@ const BY_HOLD = { long: 'port', pistol: 'pistol', bow: 'bow', sword: 'tail', spe
 const BY_WEAPON = {
   blunderbuss: 'low', pipegun: 'low', doublebarrel: 'low', gildeddouble: 'low', boatgun: 'low', carbine: 'low',
   crossbow: 'low', heavyxbow: 'low', windlassxbow: 'low', repeater: 'low',
-  wallgun: 'shoulder', volleygun: 'shoulder', greatsword: 'shoulder', warhammer: 'shoulder', poleaxe: 'shoulder',
+  wallgun: 'shoulder', volleygun: 'shoulder', greatsword: 'shoulder', sun_sword: 'shoulder', warhammer: 'shoulder', poleaxe: 'shoulder',
   saber: 'trail', rapier: 'lead', hatchet: 'pump',
 };
 /** 這把武器的走路與跑步方式 */

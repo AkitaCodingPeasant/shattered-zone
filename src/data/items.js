@@ -48,8 +48,9 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 火器與弩：bloom 射擊擴散，每開一發散佈擴大多少弧度，停火後慢慢收回（回復速度與上限在 combatRules.js）。弩與雙管步槍偏小，連射穩
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
+ *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復、every 回復間隔秒數、move 移速倍率
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
- * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
+ * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
  *   以下有預設值（WEAPON_DEFAULTS）：aimTime 進入瞄準秒數、aimMove 瞄準時移速倍率、aimCone 瞄準扇形半角（弧度）、
  *   hipSpread 腰射散佈倍率、move 持握時移速倍率、reticle 瞄準時的準心樣式（瞄具決定）
@@ -125,6 +126,14 @@ export const ITEMS = {
   heron_spear: {
     name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight', fixedEngrave: 'thrust',
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, cast: MELEE_ATTACKS.heron_dash[0] },
+  },
+  // ---------- 開發者武器 ----------
+  // 只能從 Demo 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）
+  sun_sword: {
+    name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, demoOnly: true, noShop: true,
+    desc: '白刃鏤空，火在裡面流。',
+    blessing: { hp: 500, heal: 5, every: 0.1, move: 2 },
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 6, trail: 0xff8a2a, combo: MELEE_ATTACKS.sun_sword, bladeParry: true },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
@@ -260,7 +269,7 @@ const SIZES = {
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
   hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1],
   // 變體武器
-  greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
+  sun_sword: [4, 1], greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1], officerpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
   birchbow: [3, 1], antlerbow: [4, 1], windlassxbow: [2, 1], birchgun: [4, 1], leafspear: [4, 1],

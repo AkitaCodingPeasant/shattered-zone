@@ -22,6 +22,7 @@ import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
 import { ArenaScreen, ArenaHud } from './ui/arena.js';
 import { recoverKept, returnPasses } from './core/passes.js';
+import { giveSunSword } from './core/devGift.js';
 import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
@@ -115,7 +116,7 @@ const FIRST_QUEST = 'otto_register', FIRST_MAP = 'ferry';
 function playArrival(hideoutRaid) {
   if (save.intro?.next !== 'arrival') return;
   const target = save;
-  hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn, name: save.name, named: (name) => { target.name = name; } }, () => {
+  hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn, name: save.name, named: (name) => { target.name = name; giveSunSword(target); } }, () => {
     target.intro = { next: 'departure' };
     if (save === target) writeSave(save);
   });
