@@ -132,8 +132,9 @@ export class Player {
   updateSprint(dt, can) {
     const held = this.raid.input.isDown('ShiftLeft');
     if (this.winded && !held && this.stamina >= PLAYER.stamina.restart) this.winded = false;
+    if (this.sun.endless) { this.stamina = 1; this.winded = false; }
     this.sprinting = can && held && !this.winded;
-    if (this.sprinting) {
+    if (this.sprinting && !this.sun.endless) {
       this.stamina = Math.max(0, this.stamina - dt / this.runTime);
       if (!this.stamina) this.winded = true;
     } else if (!this.weapon?.dashing) this.stamina = Math.min(1, this.stamina + dt / this.restTime);
@@ -299,8 +300,8 @@ export class Player {
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
 
     // ---- 右鍵瞄準（遠程武器）----
-    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w && w.kind !== 'melee';
-    this.aimK = Math.max(0, Math.min(1, this.aimK + (this.aiming ? dt : -dt) / (w && w.kind !== 'melee' ? w.def.aimTime : AIM_TIME)));
+    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w?.canAim && !w.melee && !(w.kind === 'melee' && this.spell);
+    this.aimK = Math.max(0, Math.min(1, this.aimK + (this.aiming ? dt : -dt) / (w?.canAim ? w.def.aimTime : AIM_TIME)));
 
     // ---- 一般移動 ----
     const walkX = this.pos.x, walkZ = this.pos.z;
@@ -309,7 +310,7 @@ export class Player {
     this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
-      if (w && w.kind !== 'melee') speed *= 1 - (1 - w.def.aimMove) * this.aimK;
+      if (w?.canAim) speed *= 1 - (1 - w.def.aimMove) * this.aimK;
       if (this.heal || this.spell) speed *= 0.5;
       else if (w && w.kind === 'bow' && w.draw > 0) speed *= 0.55;
       else if (w && w.melee) speed *= w.meleeMoveMul;
@@ -456,6 +457,10 @@ export class Player {
         break;
 
       case 'melee': {
+        if (this.aiming) { // 有 aimShot 的近戰武器：完全舉起後才射得出去
+          if (down && can && this.aimK >= 1 && w.cool <= 0) this.shootAim(w);
+          break;
+        }
         if (down && can) {
           const fresh = !w.melee;
           if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
@@ -653,7 +658,7 @@ export class Player {
    */
   get sight() {
     const w = this.weapon;
-    const ranged = w && w.kind !== 'melee';
+    const ranged = !!w?.canAim;
     // 頭盔可能遮住視線（巨盔 -6m）
     const base = BASE_VIEW + armorView(this.armor);
     const far = ranged ? base + Math.max(0, w.def.aimView - BASE_VIEW) * this.aimK : base;
@@ -668,7 +673,7 @@ export class Player {
 
   /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
   spreadOf(w) {
-    if (!w || w.kind === 'melee') return 0;
+    if (!w || w.kind === 'melee') return w?.def.aimShot?.spread ?? 0;
     const pellets = (w.def.pellets || 1) > 1;
     const hip = pellets ? PELLET_HIP_MUL : HIP_MUL;
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
@@ -693,6 +698,16 @@ export class Player {
     this.recoilAnim = 1;
     // 拉栓步槍：打空自動換彈
     if (w.def.autoReload && w.mag <= 0) this.reload();
+  }
+
+  /** 近戰武器的瞄準射擊（def.aimShot）：不用彈藥，一次一發，要放開左鍵才能再射 */
+  shootAim(w) {
+    const s = w.def.aimShot, muzzle = muzzleOf(this.pos, this.yaw);
+    w.cool = 60 / s.rpm;
+    this.holdFire = true;
+    this.raid.fireHitscan(this, true, muzzle, this.aimYaw(muzzle), s.spread, s, 1, this.raid.aimTarget);
+    this.raid.kickAim(s);
+    this.recoilAnim = 1;
   }
 
   shootBow(w) {
@@ -842,7 +857,7 @@ export class Player {
       time: this.raid.elapsed,
       moving: moving ? 1 : 0,
       running: moving && this.sprinting && !melee && !parry,
-      aimK: w && w.kind !== 'melee' ? this.aimK : 0,
+      aimK: w?.canAim ? this.aimK : 0,
       recoil: this.recoilAnim,
       reload: w && w.reloading ? w.reloadProgress : null,
       feed: w?.feed,

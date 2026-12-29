@@ -45,6 +45,9 @@ export class Weapon {
   /** 裝上目前彈藥後的射擊數值（傷害、彈丸、散佈、穿甲 pen） */
   get shot() { return this.def.ammo ? shotDef(this.def, this.ammoId) : this.def; }
 
+  /** 能不能按住右鍵瞄準：遠程武器，以及有 aimShot 的近戰武器 */
+  get canAim() { return this.kind !== 'melee' || !!this.def.aimShot; }
+
   get usesMag() { return !!this.def.mag; }
   get mag() { return this.item.mag ?? 0; }
   set mag(v) { this.item.mag = v; }

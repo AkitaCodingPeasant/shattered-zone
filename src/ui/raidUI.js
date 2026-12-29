@@ -221,6 +221,7 @@ export class RaidUI {
       slots.push(`<div class="rune ${cls}"><span class="key">右鍵</span><span class="nm">刀返</span>`
         + `${cd > 0 ? `<span class="cd">${cd.toFixed(1)}</span>` : ''}</div>`);
     }
+    if (cw?.def.aimShot) slots.push(`<div class="rune ${p.aiming ? 'active buff' : 'ready'}"><span class="key">右鍵</span><span class="nm">瞄準射擊</span></div>`);
     setMarkup(el.runes, slots.join(''));
     // BUFF／DEBUFF
     setMarkup(el.buffs, p.status.summary().map((e) => `<div class="buff ${e.def.type}" style="--c:${e.def.color}" title="${e.def.name}：${e.def.desc}">`
@@ -243,7 +244,7 @@ export class RaidUI {
       el.wName.textContent = ITEMS[w.id].name;
       const stock = p.ammoFor(w), reserve = stock === Infinity ? '∞' : stock; // 藏身處的彈藥無限
       const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
-      if (w.kind === 'melee') setMarkup(el.wAmmo, '<span class="melee">近戰</span>');
+      if (w.kind === 'melee') setMarkup(el.wAmmo, p.aiming ? `<b>∞</b><span class="ammo-name">穿甲 ${w.def.aimShot.pen}</span>` : '<span class="melee">近戰</span>');
       else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">${w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : `裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}`}</span>${ammoName}`);
       else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
       else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
@@ -321,7 +322,7 @@ export class RaidUI {
     const { x, y } = r.input.mouse;
     el.crosshair.style.transform = `translate(${x}px, ${y}px)`;
     // 準星：四條線的間距 = 子彈在準星距離上可能偏離的範圍（近戰、空手固定）
-    const ranged = !!w && w.kind !== 'melee';
+    const ranged = !!w && (w.kind !== 'melee' || (w.canAim && p.aimK > 0));
     const gap = ranged ? Math.min(140, 3 + r.spreadPixels(p.spreadOf(w))) : 5;
     el.crosshair.style.setProperty('--g', `${gap.toFixed(1)}px`);
     this.critFlash = Math.max(0, this.critFlash - dt);

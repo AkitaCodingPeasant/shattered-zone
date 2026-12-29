@@ -30,6 +30,7 @@ export class SunSword {
     this.refresh();
   }
 
+  get endless() { return !!this.blessing?.stamina; }
   get move() { return this.blessing?.move ?? 1; }
 
   refresh() {
@@ -62,7 +63,7 @@ export class SunSword {
     if (!this.light) return;
     const w = p.weapon, held = !!w && !!ITEMS[w.item.id].blessing;
     const swing = held && !!(w.melee || p.spell);
-    sunFlare.value += ((swing ? 1 : 0) - sunFlare.value) * Math.min(1, dt * 12);
+    sunFlare.value += ((swing ? 1 : held ? p.aimK * 0.5 : 0) - sunFlare.value) * Math.min(1, dt * 12);
     if (!held) { this.light.intensity = 0; return; }
     const blade = p.mesh.userData.weaponMesh, [z0, z1] = SUN_SWORD_BLADE;
     blade.localToWorld(this.light.position.set(0, 0, (z0 + z1) / 2));

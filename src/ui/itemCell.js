@@ -59,6 +59,7 @@ export function describeItem(item) {
     const n = modCount(item);
     meta = `${KIND_NAME[w.kind]}${w.mag ? ` ${item.mag ?? w.mag}/${w.mag}` : ''}`;
     lines.push(weaponStats(w, item));
+    if (w.aimShot) lines.push(`按住右鍵瞄準、左鍵射擊：傷害 ${w.aimShot.damage}｜單發・不用彈藥｜射程 ${w.aimShot.range}m｜穿甲 ${w.aimShot.pen}`);
     if (n) lines.push('配件：' + Object.values(item.mods).filter(Boolean).map((m) => rarityPrefix(ITEMS[m.id]) + ITEMS[m.id].name).join('、'));
     const fixed = fixedEngraveOf(item.id);
     if (fixed) lines.push(`內建「${fixed.name}」（Q 施放，魔力 ${fixed.mana}，不可拆）：${fixed.desc}`);
@@ -113,7 +114,7 @@ export function describeItem(item) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
   if (d.desc) lines.push(d.desc);
-  if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%`);
+  if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}`);
   if (d.weapon && d.demoOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
     const from = sourcesOf(item.id), uses = recipesUsing(item.id);

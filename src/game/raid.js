@@ -813,7 +813,7 @@ export class Raid {
       _aimBest.copy(_aimHit);
     }
     this.aimTarget = best;
-    if (best && p.weapon?.kind !== 'melee') a.copy(_aimBest);
+    if (best && (p.weapon?.kind !== 'melee' || (p.weapon.canAim && p.aimK > 0))) a.copy(_aimBest);
   }
 
   get parryAim() { return this.aimTarget ? _aimBest : this.aimPoint; }
@@ -874,7 +874,7 @@ export class Raid {
     off.y = 0;  // 加回 p 之後，鏡頭高度跟著角色所在的地面
     // 瞄準時鏡頭往準星方向推遠（距離依武器與瞄具），看得到更遠的地方
     const k = this.player.alive ? this.player.aimK : 0;
-    off.multiplyScalar(CAMERA.lookAhead + (AIM_LOOK - CAMERA.lookAhead) * k);
+    off.multiplyScalar(CAMERA.lookAhead + ((this.player.weapon?.def.aimLook ?? AIM_LOOK) - CAMERA.lookAhead) * k);
     const maxOff = CAMERA.maxLookAhead + Math.max(0, push - CAMERA.maxLookAhead) * k;
     if (off.length() > maxOff) off.setLength(maxOff);
     if (this.invOpen) off.set(0, 0, 0);
@@ -1192,13 +1192,13 @@ export class Raid {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       this.traceBullet({ shooter, origin, from: shooter.pos, isPlayer,
         dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
-        damage: def.damage * dmgMul, pen: def.pen ?? 0, knock: def.knock, stagger: def.stagger, smash: def.smash, critTarget, checked, targets, parried: false, scatter: def.pellets > 1 }, hitInfo);
+        damage: def.damage * dmgMul, pen: def.pen ?? 0, knock: def.knock, stagger: def.stagger, smash: def.smash, critTarget, checked, targets, parried: false, scatter: def.pellets > 1, color: def.color, smoke: def.smoke }, hitInfo);
     }
     if (hitInfo.crit) this.onCrit();
     else if (hitInfo.hit) this.hitSound(hitInfo.armor);
     else if (hitInfo.cover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
     this.effects.muzzle(origin, isPlayer);
-    this.effects.smoke(origin, yaw);
+    this.effects.smoke(origin, yaw, def.smoke);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
     // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
     const power = def.damage * (def.pellets || 1);
@@ -1274,7 +1274,7 @@ export class Raid {
       this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
       return;
     }
-    this.effects.shotTrail(origin, end, shot.color ?? (isPlayer ? 0xffe08a : 0xff7a5a), shot.scatter);
+    this.effects.shotTrail(origin, end, shot.color ?? (isPlayer ? 0xffe08a : 0xff7a5a), shot.scatter, shot.smoke);
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
       this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from, weaponId: shot.weaponId });

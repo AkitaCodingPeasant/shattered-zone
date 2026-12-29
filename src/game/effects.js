@@ -11,6 +11,7 @@ const SWEEP = 0.07; // 揮砍軌跡掃過的秒數
 // 子彈路徑：先一道閃光，接著留下淡煙。width 是全寬（公尺），煙從 from 散開到 to，rise 每秒上飄多少公尺，霰彈的每顆彈丸乘上 pellet
 const FLASH = { life: 0.1, width: 0.16, opacity: 1 };
 const TRAIL = { life: 1.1, delay: 0.05, from: 0.1, to: 0.34, opacity: 0.3, rise: 0.14, pellet: 0.45, color: 0xe8e8e2, tile: 5 };
+const TINTED = { life: 1.7, opacity: 0.75, wide: 2, gap: 0.9, puffs: 70 }; // 有顏色的煙塵：wide 寬度倍率，每 gap 公尺一團，最多 puffs 團
 
 // 每幀更新函式寫在模組層級，避免每個特效都建立閉包
 const growImpact = (e, k) => e.obj.scale.setScalar(1 + (1 - k) * 1.5);
@@ -41,7 +42,7 @@ const fadeTrail = (e, k, dt) => {
   e.mat.opacity = e.baseOpacity * Math.min(1, t / TRAIL.delay) * k ** 1.4;
   e.from.y += TRAIL.rise * dt;
   e.to.y += TRAIL.rise * dt;
-  faceStreak(e, TRAIL.from + (TRAIL.to - TRAIL.from) * (1 - k * k));
+  faceStreak(e, (TRAIL.from + (TRAIL.to - TRAIL.from) * (1 - k * k)) * (e.wide ?? 1));
 };
 /** 飛散的火星與血滴：沿速度方向拉長，受重力落下 */
 const flySpark = (e, k, dt) => {
@@ -163,10 +164,23 @@ export class Effects {
     return e;
   }
 
-  /** 子彈飛過的路徑：一道閃光，隨後留下淡淡的煙痕再消失。scatter：霰彈的其中一顆，煙淡一點 */
-  shotTrail(from, to, color, scatter = false) {
+  /**
+   * 子彈飛過的路徑：一道閃光，隨後留下淡淡的煙痕再消失。scatter：霰彈的其中一顆，煙淡一點。
+   * smoke：有顏色的煙塵（聖劍．豔陽），比一般煙痕濃、寬，沿路再揚起一團團的塵
+   */
+  shotTrail(from, to, color, scatter = false, smoke = null) {
     this.streak('flash', from, to, FLASH.life, FLASH.opacity, fadeFlash).mat.color.setHex(color);
-    this.streak('smoke', from, to, TRAIL.life * (0.85 + Math.random() * 0.3), TRAIL.opacity * (scatter ? TRAIL.pellet : 1), fadeTrail).mat.color.setHex(TRAIL.color);
+    const e = this.streak('smoke', from, to, TRAIL.life * (smoke ? TINTED.life : 0.85 + Math.random() * 0.3), smoke ? TINTED.opacity : TRAIL.opacity * (scatter ? TRAIL.pellet : 1), fadeTrail);
+    e.mat.color.setHex(smoke ?? TRAIL.color);
+    e.wide = smoke ? TINTED.wide : 1;
+    if (!smoke) return;
+    const n = Math.min(TINTED.puffs, Math.floor(from.distanceTo(to) / TINTED.gap));
+    for (let i = 1; i <= n; i++) {
+      const p = this.puff(smoke, 0.2, 0.5 + Math.random() * 1.2, driftSmoke);
+      p.obj.position.lerpVectors(from, to, (i - Math.random() * 0.8) / n);
+      p.obj.scale.setScalar(0.5);
+      p.vel.set((Math.random() - 0.5) * 0.7, 0.2 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
+    }
   }
 
   impact(pos, color) {

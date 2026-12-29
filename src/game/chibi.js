@@ -555,7 +555,7 @@ const WEAPON_HOLD = {
   revolverrifle: { hold: 'long', grip: { r: [0, -0.04, -0.04], l: [0, -0.02, 0.52] }, reload: 'cylinder' },
   tuberifle: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'feed', cycle: 'bolt' },
   overunder: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.42] }, reload: 'break', breech: [0, 0.085, 0.3, 1] },
-  sun_sword: { hold: 'sword', grip: { r: [0, 0, 0], l: [0, 0, -0.17] } },
+  sun_sword: { hold: 'sword', aim: [0.2, Y(0.98), 0.2, 0], grip: { r: [0, 0, 0], l: [0, 0, -0.17] } },
   knightsword: { hold: 'sword', grip: { r: [0, 0, 0.035], l: [0, 0, -0.075] } },
   gildeddouble: { hold: 'long', grip: { r: [0, -0.02, -0.04], l: [0, -0.02, 0.38] }, reload: 'break', breech: [0, 0.056, 0.26] },
   hornbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.48], r: [-0.1, 0.012, 0.02] } },

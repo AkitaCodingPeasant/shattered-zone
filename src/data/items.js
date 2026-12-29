@@ -48,12 +48,15 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 火器與弩：bloom 射擊擴散，每開一發散佈擴大多少弧度，停火後慢慢收回（回復速度與上限在 combatRules.js）。弩與雙管步槍偏小，連射穩
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
- *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復、every 回復間隔秒數、move 移速倍率
+ *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復、every 回復間隔秒數、move 移速倍率、stamina 奔跑不耗體力
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
  * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
  *   以下有預設值（WEAPON_DEFAULTS）：aimTime 進入瞄準秒數、aimMove 瞄準時移速倍率、aimCone 瞄準扇形半角（弧度）、
  *   hipSpread 腰射散佈倍率、move 持握時移速倍率、reticle 瞄準時的準心樣式（瞄具決定）
+ * 近戰也能瞄準射擊：aimShot（按住右鍵舉起瞄準，左鍵一次一發、不用彈藥）{ damage, pen, range, spread, rpm, recoilV, noise,
+ *   color 子彈顏色、smoke 煙塵顏色 }，瞄準視野、秒數等沿用上面的欄位。不能和 bladeParry 並用（都是右鍵）
+ *   aimLook 瞄準時鏡頭往準星偏移的比例（不填用 raid.js 的 AIM_LOOK），越大能指得越遠，準星也越靈敏
  * 改裝後才會有：flags 特殊效果（見 mods.js），近戰招式的 bleed（命中造成流血）
  * 遊戲中一律讀 effectiveDef(item)（套用配件後的數值），不要直接讀 ITEMS[id].weapon。
  */
@@ -132,8 +135,10 @@ export const ITEMS = {
   sun_sword: {
     name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, demoOnly: true, noShop: true,
     desc: '白刃鏤空，火在裡面流。',
-    blessing: { hp: 500, heal: 5, every: 0.1, move: 2 },
-    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 6, trail: 0xff8a2a, combo: MELEE_ATTACKS.sun_sword, bladeParry: true },
+    blessing: { hp: 500, heal: 5, every: 0.1, move: 2, stamina: true },
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 6, trail: 0xff8a2a, combo: MELEE_ATTACKS.sun_sword,
+      aimView: 95, aimPush: 78, aimLook: 0.8, aimTime: 0.35, aimMove: 0.5, aimCone: 0.22, reticle: 'scope',
+      aimShot: { damage: 100, pen: 6, range: 100, spread: 0.0015, rpm: 240, recoilV: 1.2, noise: 40, color: 0xff5a1e, smoke: 0xf0642c } },
   },
   // ---------- 主武器：近戰 ----------
   longsword: {
