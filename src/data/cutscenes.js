@@ -214,7 +214,7 @@ export const CUTSCENES = [
     steps: [
       { fade: { to: 1, time: 0.3 }, wait: 0.35 },
       // 貼著棧橋跟在腳後
-      { act: { player: { at: [446.5, 168], face: 90 }, sailor: { ride: ['ship', -0.2, 1.75, -7] } }, move: { player: { to: [454, 168] } }, fade: { to: 0, time: 0.5 }, sound: 'water',
+      { wear: { weapon: false }, act: { player: { at: [446.5, 168], face: 90 }, sailor: { ride: ['ship', -0.2, 1.75, -7] } }, move: { player: { to: [454, 168] } }, fade: { to: 0, time: 0.5 }, sound: 'water',
         camera: [{ at: 'player', follow: true, zoom: 0.16, yaw: -112, pitch: 3, lift: 0.7, fov: 44 }, { at: 'player', follow: true, zoom: 0.13, yaw: -76, pitch: 3, lift: 1, fov: 44, time: 2.6, ease: 'linear' }], wait: 1.5 },
       { line: { name: '船夫', text: '「有證件的？上來吧，正要開船。」', time: 2.2, over: true }, camera: [{ at: 'sailor', zoom: 0.14, yaw: -62, pitch: 15, lift: 0.9, fov: 34, sway: 0.8 }, { at: 'sailor', zoom: 0.12, yaw: -72, pitch: 13, lift: 1, fov: 34, time: 1.8, ease: 'linear', sway: 0.8 }], wait: 1.6 },
       // 離岸：船從水面上的鏡頭前滑過，再拉到正上方
@@ -233,7 +233,7 @@ export const CUTSCENES = [
       merrick: { trader: 'merrick', at: [375.4, 246.2], face: -70 },
     },
     steps: [
-      { fade: { to: 1 }, act: { player: { ride: ['ship', 6.4, 1.75, 0.5], face: 60 }, sailor: { ride: ['ship', 4.9, 1.75, -0.6] } }, move: { ship: { to: [168, 287], speed: 2.6 } }, wait: 0.2 },
+      { fade: { to: 1 }, wear: { weapon: false }, act: { player: { ride: ['ship', 6.4, 1.75, 0.5], face: 60 }, sailor: { ride: ['ship', 4.9, 1.75, -0.6] } }, move: { ship: { to: [168, 287], speed: 2.6 } }, wait: 0.2 },
       // 越過船頭看見港城
       { fade: { to: 0, time: 0.8 }, sound: 'water',
         camera: [{ at: 'player', follow: true, zoom: 0.17, yaw: -28, pitch: 5, lift: 1.7, fov: 52 }, { at: 'player', follow: true, zoom: 0.24, yaw: -12, pitch: 8, lift: 2.4, fov: 52, time: 2.6, ease: 'linear' }], wait: 1 },
@@ -241,15 +241,15 @@ export const CUTSCENES = [
       // 靠岸：貼著碼頭地面，跳下船
       { act: { ship: { at: [168, 287] }, player: { at: [174.4, 283.2], face: 180, leap: { height: 0.7, time: 0.4 } } }, move: { player: { to: [172.6, 279.6], speed: 3.2 } },
         camera: [{ at: [174.2, 282], zoom: 0.15, yaw: 160, pitch: 2, lift: 0.7, fov: 50, roll: 4 }, { at: [173.6, 281.4], zoom: 0.14, yaw: 150, pitch: 3, lift: 0.9, fov: 50, roll: 0, time: 1.4, ease: 'out' }], wait: 1.3 },
-      // 走到木工房門口
-      { act: { player: { at: [366.6, 247.3], face: 90 } }, move: { player: { to: [372.3, 247.3], face: 90 } }, sound: 'creak',
+      // 走進木工房：沿著門外的平台，從門洞中間穿過去
+      { act: { player: { at: [367.2, 246.3], face: 90 } }, move: { player: { to: [372.2, 246.3], face: 90 } }, sound: 'creak',
         camera: [{ at: 'player', follow: true, zoom: 0.17, yaw: -62, pitch: 6, lift: 0.9, fov: 40, sway: 1 }, { at: 'player', follow: true, zoom: 0.12, yaw: -84, pitch: 5, lift: 1.1, fov: 40, time: 2.2, ease: 'linear', sway: 1 }], wait: 1.5 },
       // 桶子大特寫，玩家的腳停在旁邊
-      { camera: [{ at: [372.9, 248.3], zoom: 0.09, yaw: 88, pitch: 5, lift: 0.5, fov: 40, roll: -5 }, { at: [372.9, 248.3], zoom: 0.075, yaw: 92, pitch: 5, lift: 0.55, fov: 40, roll: -9, time: 0.8, ease: 'in' }], wait: 0.75 },
-      { line: { name: '拄手杖的人', text: '「別靠那個桶子！」', time: 1.3, over: true }, act: { player: { at: [372.3, 247.3], face: 90 }, merrick: { gesture: 'halt' } }, move: { player: null }, shake: 0.35,
+      { act: { player: { at: [372, 246.4] } }, move: { player: { to: [372.4, 247.1], speed: 1.4, face: 90 } }, camera: [{ at: [372.9, 248.3], zoom: 0.09, yaw: 88, pitch: 5, lift: 0.5, fov: 40, roll: -5 }, { at: [372.9, 248.3], zoom: 0.075, yaw: 92, pitch: 5, lift: 0.55, fov: 40, roll: -9, time: 0.8, ease: 'in' }], wait: 0.75 },
+      { line: { name: '拄手杖的人', text: '「別靠那個桶子！」', time: 1.3, over: true }, act: { player: { at: [372.4, 247.1], face: 90 }, merrick: { gesture: 'halt' } }, move: { player: null }, shake: 0.35,
         camera: [{ at: 'merrick', zoom: 0.14, yaw: -72, pitch: 1, lift: 1.1, fov: 40 }, { at: 'merrick', zoom: 0.075, yaw: -72, pitch: 1, lift: 1.25, fov: 40, time: 0.22, ease: 'out', sway: 0.6 }], wait: 1.2 },
       // 玩家退開一步
-      { move: { player: { to: [371.9, 246.2], speed: 1.8, back: true, face: 100 } }, camera: [{ at: 'player', zoom: 0.11, yaw: 74, pitch: 4, lift: 0.9, fov: 38, sway: 0.6 }, { at: 'player', zoom: 0.1, yaw: 82, pitch: 4, lift: 1, fov: 38, time: 1, sway: 0.6 }], wait: 0.9 },
+      { move: { player: { to: [372.2, 246.2], speed: 1.8, back: true, face: 100 } }, camera: [{ at: 'player', zoom: 0.11, yaw: 74, pitch: 4, lift: 0.9, fov: 38, sway: 0.6 }, { at: 'player', zoom: 0.1, yaw: 82, pitch: 4, lift: 1, fov: 38, time: 1, sway: 0.6 }], wait: 0.9 },
       { act: { merrick: { gesture: null, face: -90 } }, line: { name: '拄手杖的人', text: '「……好，現在可以說話了。」', time: 1.8 },
         camera: [{ at: 'merrick', zoom: 0.1, yaw: -112, pitch: 2, lift: 1.1, fov: 34, sway: 0.5 }, { at: 'merrick', zoom: 0.09, yaw: -106, pitch: 2, lift: 1.15, fov: 34, time: 1.8, ease: 'linear', sway: 0.5 }] },
       // 越過玩家肩膀
