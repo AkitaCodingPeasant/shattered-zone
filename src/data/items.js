@@ -246,11 +246,12 @@ const SIZES = {
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1], officerpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
+  birchbow: [3, 1], antlerbow: [4, 1], windlassxbow: [2, 1], birchgun: [4, 1], leafspear: [4, 1],
   matchlock: [4, 1], pipegun: [3, 1], silentgun: [4, 1],
   militiagun: [4, 1], gate_musket: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
-  helm_leather: [2, 1], raider_furcap: [2, 1], merchant_hat: [2, 1], witch_tricorn: [2, 1], // 帽子一律 2×1，頭盔一律 2×2
+  helm_leather: [2, 1], raider_furcap: [2, 1], merchant_hat: [2, 1], witch_tricorn: [2, 1], tribe_hat: [2, 1], // 帽子一律 2×1，頭盔一律 2×2
   helm_circlet: [2, 1], helm_halfmask: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2],       // 頭環扁平，面具窄長
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],

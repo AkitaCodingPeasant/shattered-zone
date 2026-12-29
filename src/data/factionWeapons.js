@@ -6,6 +6,7 @@
  *   黑商        奇特與暗殺用：管匣與轉輪步槍、排槍、多管手槍、連弩、刺客長銃
  *   獵巫者      精良的正規火器：燧發長槍、騎兵短銃、十字弩、刺劍、戰鎚
  *   曼斯頓正規軍 軍用制式：燧發長槍、拉栓步槍、大劍、長槍（還沒進戰局）
+ *   格森斯獵團  弓與獵具：白樺短弓、鹿角戰弓、絞盤獵弩、白樺獵槍、葉刃長矛（還沒進戰局）
  * 沒列的陣營（傭兵）用 enemy.js 的 ENEMY_TYPES。地圖的武器稀有度上限照樣套用，所以每一池都要有 2 級以下的武器。
  * 4 級武器只給隊長，城防重銃例外。
  */
@@ -45,6 +46,13 @@ export const FACTION_WEAPONS = {
     musketeer: [['musket', 5], ['rifle', 4], ['officerpistol', 2], ['carbine', 1.5], ['wallgun', 0.5], ['flintpistol', 0.5]],
     crossbowman: [['crossbow', 1]],
     captain: [['greatsword', 4], ['spear', 4], ['poleaxe', 2], ['heavyxbow', 0.6]],
+  },
+  tribe: {
+    bandit: [['hornknife', 6], ['hatchet', 3]],
+    swordsman: [['boarspear', 5], ['leafspear', 3], ['hatchet', 2]],
+    musketeer: [['musket', 5], ['birchgun', 4]],
+    crossbowman: [['birchbow', 4], ['longbow', 4], ['recurve', 3], ['warbow', 2], ['crossbow', 2], ['windlassxbow', 1.5]],
+    captain: [['leafspear', 6], ['boarspear', 3], ['antlerbow', 1], ['deerrifle', 0.5]],
   },
 };
 

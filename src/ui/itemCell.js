@@ -77,7 +77,7 @@ export function describeItem(item) {
     meta = `${a.slot === 'body' ? `射${a.ranged} 刃${a.melee}` : `射${a.ranged}`}${a.magic ? ` 魔${Math.round(a.magic * 100)}%` : ''}`
       + `<span class="dur ${dur <= 0 ? 'broken' : k < 0.4 ? 'low' : ''}">${dur <= 0 ? '損壞' : `${Math.ceil(dur)}/${Math.round(max)}`}</span>`;
     const res = [`抗射 ${a.ranged}`, a.slot === 'body' ? `抗刃 ${a.melee}` : null, `抗魔 ${Math.round(a.magic * 100)}%`].filter(Boolean).join('｜');
-    const extra = [a.move !== 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view}m` : null,
+    const extra = [a.move !== 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view > 0 ? '+' : ''}${a.view}m` : null,
       a.skillCd ? `位移技能冷卻 ×${a.skillCd}` : null,
       a.poise ? `被擊退、踉蹌 ×${a.poise}` : null,
       a.reload ? `換彈時間 ×${a.reload}` : null,

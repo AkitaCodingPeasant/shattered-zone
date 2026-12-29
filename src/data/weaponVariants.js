@@ -95,6 +95,37 @@ export const WEAPON_VARIANTS = {
     name: '戰弓', base: 'longbow', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
     weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 1.2, dmgMin: 22, dmgMax: 85, speedMin: 30, speedMax: 65, spreadMin: 0.01, spreadMax: 0.09, range: 52, recoilV: 0.4, noise: 9, aimView: 46, aimPush: 10, aimMove: 0.4, move: 0.95 },
   },
+  // 格森斯獵團的武器：奧菲娜販售
+  // 白樺短弓：弓裡拉得最快、拉弓時幾乎不減速；射程短、傷害低
+  birchbow: {
+    name: '白樺短弓', base: 'longbow', cat: 'weapon', value: 1400, stack: 1, rarity: 2,
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.4, dmgMin: 13, dmgMax: 40, speedMin: 24, speedMax: 46, spreadMin: 0.016, spreadMax: 0.09, range: 30, recoilV: 0.2, noise: 6, aimView: 36, aimPush: 7, aimMove: 0.92 },
+  },
+  // 鹿角戰弓：除了神工以外傷害最高、射得最遠的弓；拉弓時走很慢
+  antlerbow: {
+    name: '鹿角戰弓', base: 'longbow', cat: 'weapon', value: 8000, stack: 1, rarity: 4,
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 1.15, dmgMin: 24, dmgMax: 98, speedMin: 32, speedMax: 70, spreadMin: 0.007, spreadMax: 0.09, range: 56, recoilV: 0.4, noise: 9, aimView: 48, aimPush: 11, aimMove: 0.45, move: 0.95 },
+  },
+  // 絞盤獵弩：一次一發，單發重、很準、安靜；上弦慢，腰射很散
+  windlassxbow: {
+    name: '絞盤獵弩', base: 'crossbow', cat: 'weapon', value: 4200, stack: 1, rarity: 3,
+    weapon: { kind: 'xbow', slot: 'main', ammo: 'bolt', damage: 95, speed: 115, spread: 0.004, range: 56, mag: 1, rpm: 60, reload: 2.6, bloom: 0, recoilV: 0.7, noise: 9, aimView: 46, aimPush: 10, aimMove: 0.5, move: 0.93, aimTime: 0.4, hipSpread: 4 },
+  },
+  // 白樺獵槍：單發鉛丸的獵槍，比燧發長槍準、看得遠；裝填與瞄準慢
+  birchgun: {
+    name: '白樺獵槍', base: 'musket', cat: 'weapon', value: 4300, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 102, pellets: 1, spread: 0.005, range: 62, mag: 1, rpm: 60, reload: 2.8, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 54, aimPush: 12, aimTime: 0.4, aimMove: 0.5, hipSpread: 6 },
+  },
+  // 骨柄獵刀：比剝皮刀長、重一點，也流血
+  hornknife: {
+    name: '骨柄獵刀', base: 'dagger', cat: 'weapon', value: 1000, stack: 1, rarity: 2,
+    weapon: { kind: 'melee', slot: 'side', noise: 2, backstab: 2.5, pen: 2, backstabPierce: true, combo: MELEE_ATTACKS.hornknife },
+  },
+  // 葉刃長矛：搆得最遠，命中流血；出手慢、判定窄
+  leafspear: {
+    name: '葉刃長矛', base: 'spear', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
+    weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.leafspear },
+  },
   // 重弩：十字弩，4 發、上弦慢，單發傷害與箭速高
   heavyxbow: {
     name: '重弩', base: 'crossbow', cat: 'weapon', value: 8000, stack: 1, rarity: 4,

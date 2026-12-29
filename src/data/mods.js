@@ -42,6 +42,7 @@ export const WEAPON_SLOTS = {
   gate_hammer: [], heron_spear: ['head'], // 刻印是內建的，沒有刻印槽
   founder_cannon: ['lock', 'stock'],
   silentgun: ['lock', 'stock', 'sight'], // 消音管固定，沒有槍管槽
+  windlassxbow: ['limb', 'sight'], // 一次一發，沒有弩匣
   hunter_musket: ['barrel', 'lock', 'stock'], // 準心固定黃銅望遠，沒有瞄具槽
 };
 

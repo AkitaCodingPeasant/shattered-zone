@@ -97,6 +97,16 @@ export const MELEE_STATS = {
   heron_dash: [
     { name: '突進貫刺', damage: 85, range: 2.8, width: 0.7, pierce: true, windup: 0.2, recover: 0.5, missRecover: 0.9, chainAt: 1, lunge: 4.5, dash: 0.3, knock: 1.5, stagger: 0.45, heavy: true },
   ],
+  // 葉刃長矛：最長，命中流血
+  leafspear: [
+    { name: '踏步貫刺', damage: 52, range: 3.8, width: 0.5, pierce: true, windup: 0.32, recover: 0.5, chainAt: 0.58, lunge: 0.68, knock: 0.8, stagger: 0.3, bleed: true },
+  ],
+  // 骨柄獵刀：比剝皮刀長，稍慢，每段流血
+  hornknife: [
+    { name: '低身切入', damage: 25, range: 1.75, arc: 1.3, windup: 0.12, recover: 0.19, lunge: 0.27, knock: 0.25, stagger: 0.15, bleed: true },
+    { name: '反手回切', damage: 26, range: 1.8, arc: 1.4, windup: 0.11, recover: 0.19, lunge: 0.24, knock: 0.28, stagger: 0.16, bleed: true },
+    { name: '跨步突刺', damage: 37, range: 2, width: 0.55, windup: 0.18, recover: 0.34, chainAt: 0.62, lunge: 0.46, knock: 0.6, stagger: 0.26, heavy: true, bleed: true },
+  ],
   // 剝皮刀：每段流血
   skinner: [
     { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15, bleed: true },

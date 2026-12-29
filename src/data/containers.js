@@ -69,6 +69,7 @@ export const CONTAINERS = {
     ['militiagun', 6, 1, 1], ['pitchfork', 6, 1, 1], ['fowler', 4, 1, 1], ['hatchet', 4, 1, 1],
     ['revolverrifle', 3, 1, 1], ['tuberifle', 3, 1, 1], ['overunder', 3, 1, 1],
     ['matchlock', 3, 1, 1], ['pipegun', 3, 1, 1], ['officerpistol', 3, 1, 1], ['silentgun', 2, 1, 1],
+    ['hornknife', 4, 1, 1], ['birchbow', 4, 1, 1], ['leafspear', 3, 1, 1], ['windlassxbow', 3, 1, 1], ['birchgun', 3, 1, 1], ['antlerbow', 1, 1, 1],
     ['volleygun', 3, 1, 1], ['rapier', 3, 1, 1], ['warhammer', 3, 1, 1], ['pepperbox', 3, 1, 1], ['assassinxbow', 3, 1, 1], ['wallgun', 1, 1, 1],
     ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
     ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],

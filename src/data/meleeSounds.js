@@ -20,8 +20,8 @@ const SWINGS = {
   fist: { rise: 0.06, dur: 0.28, edge: [5000, 0.06], body: [[110, 1], [280, 0.3], [2200, 0.11]], punch: [100, 0.078] },
 };
 const STYLES = {
-  dagger: ['knife', 'cut'], stiletto: ['knife', 'stab'], skinner: ['knife', 'cut'],
-  spear: ['spear', 'stab'], heron_spear: ['spear', 'stab'], boarspear: ['spear', 'stab'], pitchfork: ['spear', 'stab'],
+  dagger: ['knife', 'cut'], stiletto: ['knife', 'stab'], skinner: ['knife', 'cut'], hornknife: ['knife', 'cut'],
+  spear: ['spear', 'stab'], heron_spear: ['spear', 'stab'], boarspear: ['spear', 'stab'], pitchfork: ['spear', 'stab'], leafspear: ['spear', 'stab'],
   hatchet: ['sword', 'chop'], poleaxe: ['heavy', 'chop'], greatsword: ['heavy', 'chop'],
   warhammer: ['heavy', 'blunt'], gate_hammer: ['heavy', 'blunt'],
 };

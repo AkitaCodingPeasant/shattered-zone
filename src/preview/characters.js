@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
-import { DRAFT_ARMOR, FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
+import { FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
 import { FACTION_WEAPONS } from '../data/factionWeapons.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
@@ -190,10 +190,9 @@ let layoutGroup = new THREE.Group();
 scene.add(layoutGroup);
 let center = new THREE.Vector3();
 
-// 草稿盔甲不是物品，只給外觀用的 id
-const armorItems = (ids) => ids.map((id) => id && (DRAFT_ARMOR[id] ? { id } : makeItem(id)));
-/** 算不算輕裝（被射倒會不會擊飛）；草稿盔甲還沒有重量，2 級以下當輕裝 */
-const isLight = ([body]) => DRAFT_ARMOR[body] ? DRAFT_ARMOR[body].ranged <= 2 : isLightArmor(armorItems([body])[0]);
+const armorItems = (ids) => ids.map((id) => id && makeItem(id));
+/** 算不算輕裝（被射倒會不會擊飛） */
+const isLight = ([body]) => isLightArmor(armorItems([body])[0]);
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
 const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
@@ -289,23 +288,13 @@ const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
-  // 格森斯獵團的武器：外觀定案後搬進 weaponVariants.js
-  birchbow: { name: '白樺短弓', base: 'recurve' },
-  antlerbow: { name: '鹿角戰弓', base: 'warbow' },
-  windlassxbow: { name: '絞盤獵弩', base: 'crossbow' },
-  birchgun: { name: '白樺獵槍', base: 'musket' },
-  hornknife: { name: '骨柄獵刀', base: 'skinner' },
-  leafspear: { name: '葉刃長矛', base: 'spear' },
 };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 只有模型的武器借用底版的數值 */
 const weaponDef = (id) => ITEMS[PREVIEW_MODELS[id]?.base ?? id].weapon;
-/** 格森斯獵團還沒進戰局，武器先列在這裡；其他陣營看 data/factionWeapons.js */
-const TRIBE_WEAPONS = ['birchbow', 'antlerbow', 'windlassxbow', 'birchgun', 'hornknife', 'leafspear', 'longbow', 'recurve', 'warbow', 'crossbow', 'musket', 'deerrifle', 'boarspear', 'hatchet'];
 /** 「武器」頁的分塊：每個陣營會拿的武器，沒有陣營拿的放最後一塊 */
 const WEAPON_GROUPS = (() => {
   const pools = Object.entries(FACTION_WEAPONS).map(([id, types]) => [id, FACTIONS[id].name, new Set(Object.values(types).flat().map(([w]) => w))]);
-  pools.push(['tribe', FACTIONS.tribe.name, new Set(TRIBE_WEAPONS)]);
   pools.push(['', '其他（Boss、神工與特殊武器）', new Set(PREVIEW_WEAPONS.filter((w) => !pools.some((p) => p[2].has(w))))]);
   return pools.map(([id, name, set]) => ({
     id: id || 'other', name, look: id || 'player',
@@ -321,7 +310,7 @@ const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
-  const nameOf = (id) => (id ? (ARMOR[id] ?? DRAFT_ARMOR[id]).name : '無');
+  const nameOf = (id) => (id ? ARMOR[id].name : '無');
   let cols = 0, rows = 0;
   if (ui.mode === 'armor') {
     // 一個陣營一塊：欄是頭盔、列是胸甲，只排自己陣營的裝備。每列塊數滿了就換行

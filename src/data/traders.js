@@ -3,7 +3,7 @@
  *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
  *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
  *   買價 = 物品價值 × BUY_MUL。
- * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。
+ * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
  * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外。
  *
  * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
@@ -15,6 +15,7 @@
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
 import { gunAmmo } from './ammo.js';
+import { FACTION_ARMOR } from './factionArmor.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
@@ -72,7 +73,7 @@ export const TRADERS = [
       '「有人跟著你嗎？……那就好。」', '「銀片擦乾淨再還我，指紋會說話。」'],
   },
   {
-    id: 'urga', name: '格森斯獵團', person: '奧菲娜', icon: 'longbow', desc: '弓、箭、近戰武器與背包',
+    id: 'urga', name: '格森斯獵團', person: '奧菲娜', icon: 'longbow', desc: '弓、箭、近戰武器、背包與獵團裝備',
     greetings: ['「你走路太大聲，獵物早跑了。」', '「坐。火邊還有位子。」',
       '「刀要自己磨。交給別人磨的刀，認不得你。」', '「帝國人說這裡是他們的地。風可不這麼說。」'],
   },
@@ -82,8 +83,11 @@ export const TRADER = Object.fromEntries(TRADERS.map((t) => [t.id, t]));
 const WEAPON_TRADER = { gun: 'merrick', xbow: 'margot', bow: 'urga', melee: 'urga' };
 const AMMO_TRADER = { bolt: 'margot', arrow: 'urga' }; // 沒列的（火器的四種口徑）歸博爾明
 
+const TRIBE_GOODS = new Set([...Object.values(FACTION_ARMOR.tribe).flat(), 'windlassxbow', 'birchgun']); // 弓與近戰本來就歸奧菲娜
+
 /** 物品的自家商人 id */
 export function homeTrader(id) {
+  if (TRIBE_GOODS.has(id)) return 'urga';
   const d = ITEMS[id];
   if (d.weapon) return WEAPON_TRADER[d.weapon.kind];
   if (d.ammo) return AMMO_TRADER[d.ammo.group] ?? 'merrick';

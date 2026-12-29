@@ -14,7 +14,6 @@ import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
 import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLeafMantle, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
-import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
 import { HAIR_COLORS, fitHairUnderHat, hasHairStyle, makeChibiHair } from './chibiHair.js';
@@ -423,16 +422,14 @@ export function makeArmorModel(id) {
   return g;
 }
 
-/** 盔甲定義：正式盔甲，或只有外觀的草稿（角色預覽用） */
-const lookOf = (id) => ARMOR[id] ?? DRAFT_ARMOR[id];
 /** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環與半面罩以外也藏頭髮），手套跟著胸甲換 */
 export function setChibiArmor(char, armor) {
   unmergeChibi(char);
   const u = char.userData;
   if (u.armorGroup) u.inner.remove(u.armorGroup);
   const g = new THREE.Group();
-  const bodyDef = armor[0] && lookOf(armor[0].id);
-  const headDef = armor[1] && lookOf(armor[1].id);
+  const bodyDef = armor[0] && ARMOR[armor[0].id];
+  const headDef = armor[1] && ARMOR[armor[1].id];
   const dressed = !bodyDef && !u.plain; // 沒穿胸甲：露出陣營的衣服（clothes.js）
   const body = BODY_LOOKS[bodyDef ? bodyDef.look : 'none'] || BODY_LOOKS.none;
   const glove = dressed && u.faction === 'witch' ? 'black' : body.glove; // 獵巫者的制服有黑手套
