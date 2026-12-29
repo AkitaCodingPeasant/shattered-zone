@@ -2,7 +2,7 @@
  * 各陣營專屬的整套盔甲。數值在 armor.js，等級就是抗射。每個陣營只穿自己的裝備，玩家才能從裝備認出對方。
  *
  * 特色：
- *   拾荒者 1～3（2、3 級還沒做）  輕、便宜、不耐用
+ *   拾荒者 1～3                   輕、便宜、不耐用
  *   劫掠民 1～3                   抗刃偏高
  *   黑商 2～5                     移動懲罰最小
  *   獵巫者 2～5                   耐久偏高、抗刃偏低，專門擋槍
@@ -14,7 +14,7 @@
 import { ARMOR, ARMOR_SLOTS } from './armor.js';
 
 export const FACTION_ARMOR = {
-  wanderer: { 1: ['armor_leather', 'helm_leather'] },
+  wanderer: { 1: ['armor_leather', 'helm_leather'], 2: ['scav_quilt', 'scav_pot'], 3: ['scav_scrap', 'scav_patch'] },
   raider: { 1: ['raider_furvest', 'raider_furcap'], 2: ['armor_chain', 'raider_studcap'], 3: ['armor_studded', 'raider_skull'] },
   merchant: { 2: ['merchant_padded', 'merchant_hat'], 3: ['armor_scale', 'merchant_scale'], 4: ['armor_vest', 'merchant_visor'], 5: ['merchant_king', 'merchant_mask'] },
   witch: { 2: ['witch_coat', 'witch_tricorn'], 3: ['witch_cuirass', 'witch_helm'], 4: ['witch_judge', 'helm_visor'], 5: ['witch_heavy', 'witch_mask'] },

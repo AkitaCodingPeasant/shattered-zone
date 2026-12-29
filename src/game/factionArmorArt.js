@@ -30,7 +30,87 @@ const K = {
   steelDark: () => mat('mSteelDark', 0x454d50, { r: 0.48, m: 0.36, side: D }),
 };
 
+// ---------- 拾荒者：苔綠舊布、各色補丁、麻繩、撿來的生鏽鐵片 ----------
+const S = {
+  moss: () => mat('sMoss', 0x66704a, { r: 0.95, side: D }),
+  mossDark: () => mat('sMossDark', 0x474e35, { r: 0.95, side: D }),
+  tan: () => mat('sTan', 0xa58d61, { r: 0.95, side: D }),
+  faded: () => mat('sFaded', 0x6d7f86, { r: 0.95, side: D }),
+  brick: () => mat('sBrick', 0x8d5a44, { r: 0.95, side: D }),
+  rope: () => mat('sRope', 0xc7ad78, { r: 0.95 }),
+  rust: () => mat('sRust', 0x8a5638, { r: 0.8, m: 0.15, side: D }),
+  tin: () => mat('sTin', 0x8b908d, { r: 0.6, m: 0.3, side: D }),
+  iron: () => mat('sIron', 0x565b5c, { r: 0.65, m: 0.3, side: D }),
+};
+/** 身體在高度 y 的半徑，補丁與鐵片貼著它排 */
+const bodyR = (y) => (y < 0.6 ? 0.306 + (y - 0.42) * 0.04 : 0.313 - Math.max(0, y - 0.6) ** 1.5 * 0.55);
+const skirtR = (y) => 0.372 - (y - 0.17) * 0.24;
+/** 繞著身體的麻繩，sag 是正面下垂多少 */
+const ropeRing = (r, y, t = 0.014, sag = 0) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(18, 0, TAU * 17 / 18).map((a) =>
+  new THREE.Vector3(Math.sin(a) * r, y - sag * Math.max(0, Math.cos(a)), Math.cos(a) * r)), true), 44, t, 5, true);
+/** 掛在身上的鐵片：寬 w、高 h，貼在角度 a、高度 y，歪 rot */
+const scrap = (a, y, w, h, rot, r) => new THREE.BoxGeometry(w, h, 0.018).rotateZ(rot).rotateX(y > 0.68 ? -0.3 : y < 0.42 ? -0.22 : 0).translate(0, y, r).rotateY(a);
+
 export const FACTION_BODY_LOOKS = {
+  // 拾荒者 2 級：各色舊布拼成的鋪棉外衣，每塊大小不一，縫線外露，腰間綁麻繩
+  scavQuilt: {
+    glove: 'leather', waist: 0.33, tabZ: 0.325,
+    build: () => {
+      const COLORS = ['moss', 'tan', 'moss', 'faded', 'moss', 'brick', 'tan'];
+      const pads = [], stitches = [];
+      [[0.45, 0.575, 7], [0.58, 0.72, 6], [0.725, 0.845, 6], [0.18, 0.3, 8], [0.305, 0.415, 7]].forEach(([y0, y1, n], k) => {
+        const r = k < 3 ? bodyR : skirtR;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i + (i % 2) * 0.22 + k * 0.37) * TAU / n, a1 = (i + 1 + ((i + 1) % n % 2) * 0.22 + k * 0.37) * TAU / n, w = a1 - a0 - 0.04;
+          pads.push([COLORS[(i * 3 + k * 2) % 7], sheet(4, 6, (p, q) => {
+            const t = p / 4, u = q / 6, y = y0 + (y1 - y0) * t, b = a0 + 0.02 + u * w;
+            const q1 = r(y) + 0.003 + 0.022 * (Math.sin(t * Math.PI) * Math.sin(u * Math.PI)) ** 0.5;
+            return [Math.sin(b) * q1, y, Math.cos(b) * q1];
+          })]);
+          // 跨過接縫的粗針腳
+          for (const t of [0.25, 0.5, 0.75]) { const y = y0 + (y1 - y0) * t; stitches.push(block(0.045, 0.011, 0.012, a0, r(y) + 0.014, y)); }
+        }
+      });
+      return [
+        shell('scavQuiltBase', STUDDED, S.mossDark()),
+        shell('scavQuiltSkirt', [[0.372, 0.17], [0.34, 0.3], [0.308, 0.44]], S.mossDark()),
+        ...['moss', 'tan', 'faded', 'brick'].map((c) => worn(merged(`scavQuilt_${c}`, () => pads.filter((p) => p[0] === c).map((p) => p[1])), S[c]())),
+        worn(merged('scavQuiltRope', () => [...stitches, ropeRing(0.332, 0.445, 0.016), ropeRing(0.336, 0.47, 0.014),
+          ...[-0.05, 0.06].map((x) => new THREE.CylinderGeometry(0.012, 0.016, 0.15, 6).rotateZ(x * 3).translate(x, 0.375, 0.372))]), S.rope()),
+        worn(merged('scavQuiltCollar', () => [flatRing(0.205, 0.038, 0.915)]), S.tan()),
+      ];
+    },
+  },
+  // 拾荒者 3 級：棉衣外用麻繩掛滿撿來的鐵片，胸口是一片鍋蓋，左右肩甲不成對
+  scavScrap: {
+    glove: 'leather', waist: 0.345, tabZ: 0.37,
+    build: () => [
+      shell('scavScrapBase', STUDDED, S.moss()),
+      shell('scavScrapSkirt', [[0.372, 0.17], [0.34, 0.3], [0.308, 0.44]], S.mossDark()),
+      worn(merged('scavScrapRust', () => [
+        ...[[0.62, 0.53, 0.16, 0.14, 0.12], [1.75, 0.65, 0.17, 0.2, -0.08], [2.75, 0.5, 0.18, 0.15, 0.1], [3.7, 0.7, 0.17, 0.17, -0.12], [5.0, 0.54, 0.16, 0.18, 0.09], [5.72, 0.75, 0.13, 0.13, -0.15]]
+          .map(([a, y, w, h, z]) => scrap(a, y, w, h, z, bodyR(y) + 0.02)),
+        ...[0.55, 2.1, 3.4, 4.75, 5.95].map((a, i) => scrap(a, 0.285, 0.15, 0.17, (i % 2 ? 1 : -1) * 0.09, 0.365)),
+      ]), S.rust()),
+      worn(merged('scavScrapTin', () => [
+        ...[[0.68, 0.74, 0.14, 0.15, -0.1], [1.2, 0.52, 0.15, 0.17, -0.1], [2.3, 0.72, 0.17, 0.16, 0.1], [3.25, 0.52, 0.17, 0.18, -0.06], [4.35, 0.65, 0.18, 0.2, 0.08], [5.62, 0.55, 0.14, 0.15, 0.14]]
+          .map(([a, y, w, h, z]) => scrap(a, y, w, h, z, bodyR(y) + 0.026)),
+        ...[0, 1.3, 2.75, 4.05, 5.4].map((a, i) => scrap(a, 0.275, 0.14, 0.18, (i % 2 ? -1 : 1) * 0.08, 0.372)),
+      ]), S.tin()),
+      // 胸口的鍋蓋：圓盤、邊框與提鈕
+      worn(merged('scavScrapLid', () => [
+        new THREE.CylinderGeometry(0.095, 0.135, 0.03, 22).rotateX(Math.PI / 2).translate(0, 0.645, 0.348),
+        new THREE.TorusGeometry(0.135, 0.013, 6, 24).translate(0, 0.645, 0.342),
+        new THREE.CylinderGeometry(0.03, 0.02, 0.035, 10).rotateX(Math.PI / 2).translate(0, 0.645, 0.378),
+      ]), S.iron()),
+      worn(merged('scavScrapRope', () => [ropeRing(0.35, 0.435, 0.016), ropeRing(0.386, 0.37, 0.011, 0.012),
+        // 斜過胸口、吊著鍋蓋的繩子
+        ...[-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.1, 0.735, 0.35], [0.165, 0.81, 0.3], [0.21, 0.88, 0.17]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z))), 10, 0.014, 5, false))]), S.rope()),
+      worn(merged('scavScrapCollar', () => [flatRing(0.205, 0.038, 0.915)]), S.brick()),
+      ...pauldron(1, [{ r: 0.165, x: 0.44, y: 0.7, m: S.rust(), rim: S.iron(), rimT: 0.011 }, { r: 0.19, x: 0.39, y: 0.785, m: S.tin(), rim: S.iron(), rimT: 0.012 }], 0.42),
+      ...pauldron(-1, [{ r: 0.175, x: 0.41, y: 0.76, m: S.rust(), rim: S.rope(), rimT: 0.013 }], 0.42),
+    ],
+  },
   // 劫掠民 1 級：翻毛皮背心，前襟與下襬露出毛，胸前兩條皮帶扣著鐵環
   raiderFurVest: {
     glove: 'leather', waist: 0.322, tabZ: 0.3,
@@ -233,7 +313,42 @@ const horn = (s) => sheet(9, 9, (i, j) => {
   return [s * (x - Math.sin(slope) * Math.cos(b) * r), y + Math.cos(slope) * Math.cos(b) * r, Math.sin(b) * r + 0.03 + 0.06 * t];
 });
 
+/** 拾荒者頭盔底下包的舊布：額前一圈，後頸垂下 */
+const scavCloth = () => [onHead(merged('scavCloth', () => [
+  sector([[0.322, 0.055], [0.341, 0.085], [0.336, 0.14]], 0, TAU, 28), sector([[0.385, -0.24], [0.36, -0.13], [0.338, 0.02], [0.336, 0.12]], Math.PI, 2.7, 18),
+]), S.moss())];
+/** 整頂往上抬，露出眼睛 */
+const lift = (d, parts) => { for (const p of parts) p.position.y += d; return parts; };
+
 export const FACTION_HEAD_LOOKS = {
+  // 拾荒者 2 級：倒扣的鐵鍋，兩側還留著提耳，底下墊著舊布
+  scavPot: () => [...lift(0.075, [
+    onHead(lathe('scavPot', [[0.352, 0.03], [0.345, 0.12], [0.33, 0.235], [0.3, 0.285], [0.24, 0.305], [0, 0.312]], 26), S.iron()),
+    onHead(merged('scavPotTin', () => [flatRing(0.355, 0.019, 0.035, 30),
+      // 提耳與鉚釘
+      ...[-1, 1].flatMap((s) => [new THREE.TorusGeometry(0.062, 0.016, 6, 14, Math.PI).rotateZ(-Math.PI / 2).scale(s, 1, 1).translate(s * 0.345, 0.15, 0),
+        ...[0.088, 0.212].map((y) => new THREE.SphereGeometry(0.024, 7, 5).translate(s * 0.345, y, 0))])]), S.tin()),
+    // 補過的破洞與鍋底的圈紋
+    onHead(merged('scavPotPatch', () => [sector([[0.352, 0.1], [0.346, 0.16], [0.338, 0.215]], 0.55, 0.42, 5)]), S.rust()),
+    onHead(rivets('scavPotRivets', [[0.4, 0.356, 0.115], [0.7, 0.356, 0.115], [0.4, 0.346, 0.2], [0.7, 0.346, 0.2]], 0.014), S.tin()),
+    onHead(merged('scavPotSoot', () => [flatRing(0.215, 0.011, 0.312, 26), flatRing(0.12, 0.009, 0.315, 20)]), S.tin()),
+  ]), ...scavCloth()],
+  // 拾荒者 3 級：兩頂破頭盔各鋸一半鉚在一起，一邊生鏽一邊白鐵，頰板也不成對
+  scavPatch: () => {
+    const dome = [[0.342, 0.0], [0.343, 0.09], [0.312, 0.2], [0.235, 0.295], [0.12, 0.345], [0, 0.355]];
+    const seam = dome.map(([r, y]) => [r + 0.004, y + 0.002]);
+    return [...lift(0.06, [
+      onHead(merged('scavPatchRust', () => [sector(dome, Math.PI / 2, Math.PI, 14), sector([[0.3, -0.2], [0.332, -0.09], [0.343, 0.03]], 1.35, 0.72, 6)]), S.rust()),
+      onHead(merged('scavPatchTin', () => [sector(dome, -Math.PI / 2, Math.PI, 14), sector([[0.32, -0.13], [0.336, -0.06], [0.343, 0.03]], -1.4, 0.95, 7),
+        sector([[0.35, 0.1], [0.32, 0.2], [0.285, 0.25]], 1.75, 0.6, 5)]), S.tin()),
+      onHead(merged('scavPatchIron', () => [
+        ...[0, Math.PI].map((a) => rib(seam, a, 0.026)), flatRing(0.344, 0.019, 0.02, 30),
+        new THREE.BoxGeometry(0.052, 0.17, 0.026).translate(0, -0.035, 0.352),
+      ]), S.iron()),
+      onHead(rivets('scavPatchRivets', [[0.353, 0.09], [0.322, 0.2], [0.245, 0.295]].flatMap(([r, y]) => [0, Math.PI].flatMap((a) => [-1, 1].map((s) => [a + s * 0.028 / r * 1.9, r, y])))
+        .concat([[1.55, 0.35, 0.12], [1.95, 0.35, 0.12]]), 0.016), S.rope()),
+    ]), ...scavCloth()];
+  },
   // 劫掠民 1 級：皮帽身、帽緣一圈毛，護耳與後頸也垂著毛
   raiderFurCap: () => [
     onHead(lathe('furCapDome', [[0.325, 0.03], [0.326, 0.12], [0.288, 0.22], [0.19, 0.305], [0.09, 0.335], [0, 0.34]], 20), M.hide()),

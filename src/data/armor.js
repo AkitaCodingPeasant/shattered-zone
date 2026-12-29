@@ -43,7 +43,9 @@ export const ARMOR = {
   armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
   armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
   armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
-  // 陣營專屬（套組與特色見 factionArmor.js）：劫掠民與黑商的只能從他們身上撿，獵巫者的瑪戈有賣
+  // 陣營專屬（套組與特色見 factionArmor.js）：拾荒者、劫掠民與黑商的只能從他們身上撿，獵巫者的瑪戈有賣
+  scav_quilt:      { name: '拼布棉甲',   slot: 'body', ranged: 2, melee: 2, magic: 0,    dur: 38,  move: 0.98, value: 750,   rarity: 1, noShop: true, look: 'scavQuilt' },
+  scav_scrap:      { name: '廢鐵掛甲',   slot: 'body', ranged: 3, melee: 2, magic: 0,    dur: 46,  move: 0.96, value: 1300,  rarity: 2, noShop: true, look: 'scavScrap' },
   raider_furvest:  { name: '毛皮背心',   slot: 'body', ranged: 1, melee: 2, magic: 0,    dur: 40,  move: 0.98, value: 480,   rarity: 1, noShop: true, look: 'raiderFurVest' },
   merchant_padded: { name: '油布夾甲',   slot: 'body', ranged: 2, melee: 2, magic: 0,    dur: 50,  move: 0.99, value: 1200,  rarity: 2, noShop: true, look: 'merchantPadded' },
   merchant_king:   { name: '走私王夾甲', slot: 'body', ranged: 5, melee: 3, magic: 0,    dur: 85,  move: 0.93, value: 6800,  rarity: 4, noShop: true, look: 'merchantKing' },
@@ -69,6 +71,8 @@ export const ARMOR = {
   helm_silver:   { name: '銀紋盔',   slot: 'head', ranged: 3, melee: 0, magic: 0.20, dur: 55, move: 0.99, value: 4000, rarity: 4, look: 'silver' },
   helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
   // 陣營專屬。布帽、毛皮帽這類帽子佔 2×1，頭盔佔 2×2（items.js 的 SIZES）
+  scav_pot:       { name: '鐵鍋盔',     slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 30, move: 0.99, value: 450,  rarity: 1, noShop: true, look: 'scavPot' },
+  scav_patch:     { name: '拼接鐵盔',   slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 38, move: 0.99, value: 950,  rarity: 2, noShop: true, look: 'scavPatch' },
   raider_furcap:  { name: '毛皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0, dur: 28, move: 1.0,  value: 320,  rarity: 1, noShop: true, look: 'raiderFurCap' },
   raider_studcap: { name: '鉚釘皮盔',   slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 38, move: 0.99, value: 700,  rarity: 2, noShop: true, look: 'raiderStudCap' },
   raider_skull:   { name: '獸骨鐵盔',   slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 48, move: 0.98, value: 1300, rarity: 2, noShop: true, look: 'raiderSkull' },
