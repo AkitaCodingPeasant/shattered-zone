@@ -549,7 +549,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 :is(#quest-pane, #log-pane) .q-row { flex-shrink: 0; }
 :is(#quest-pane, #log-pane) .q-detail { flex: 0 1 auto; min-height: 0; overflow: auto; }
 :is(#quest-pane, #log-pane) .q-detail .btns { position: sticky; bottom: -12px; margin: 6px 0 -12px; padding: 8px 0 12px; background: #171b17; } /* 內容要捲動時，按鈕也一直看得到 */
-.q-main { margin-left: 8px; color: #ff6a5a; font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.q-main { display: inline-block; position: relative; top: -2px; margin-left: 8px; padding: 0 7px; border-radius: 3px; background: #46322f; color: #ff7a6a; font-size: 12px; line-height: 18px; font-style: normal; font-weight: 700; white-space: nowrap; vertical-align: middle; }
 .q-talk { margin-top: 14px; padding-left: 12px; border-left: 2px solid #5c5236; }
 .q-talk h5 { margin: 0 0 4px; color: #d9a441; }
 .q-talk p { margin: 0 0 4px; line-height: 1.6; color: #d8d2c0; }
