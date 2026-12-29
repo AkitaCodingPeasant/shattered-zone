@@ -29,16 +29,16 @@ export function grantProgress(save, traderId, { trust = 0, goods, meets, maps } 
   addTo(p.maps, maps);
 }
 
-/** 某樣東西由哪個任務開放；key 是 rewards 的欄位 goods／meets／maps */
-function unlockText(key, id) {
-  const q = QUESTS.find((x) => x.rewards?.[key]?.includes(id));
+/** 地圖由哪個任務開放 */
+function mapQuestText(id) {
+  const q = QUESTS.find((x) => x.rewards?.maps?.includes(id));
   return q ? `完成${TRADER[q.trader].person}的任務「${q.title}」後開放` : '完成指定任務後開放';
 }
 export function mapUnlockText(id) {
   // 轉移撤離點：要先接任務的、直接就能走的
   const exits = DEPLOY_MAPS.flatMap((m) => mapObjects(m.id).EXTRACTS.filter((e) => e.to === id).map((e) => ({ m, e })));
   const hit = exits.find(({ e }) => e.quest) ?? exits[0];
-  if (!hit) return unlockText('maps', id);
+  if (!hit) return mapQuestText(id);
   const q = QUESTS.find((x) => x.id === hit.e.quest);
   return `${q ? `接下${TRADER[q.trader].person}的任務「${q.title}」，` : ''}從${hit.m.name}的「${hit.e.name}」離開一次後開放`;
 }
@@ -46,11 +46,15 @@ export function mapUnlockText(id) {
 /** 從轉移撤離點離開：永久開放目的地地圖 */
 export function openMap(save, id) { addTo(save.progress.maps, [id]); }
 
+/** 這件貨開放了沒：完成任務，或信任等級夠。還沒開放的不會出現在貨架上 */
+export function goodsOpen(save, traderId, id) {
+  const need = goodsLevel(id);
+  return need == null ? save.progress.goods.includes(id) : need <= trustOf(save, traderId).level;
+}
+
 /** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */
 export function offerOf(save, traderId, id) {
-  const need = goodsLevel(id);
-  if (need == null && !save.progress.goods.includes(id)) return { ok: false, left: 0, tag: '任務', why: unlockText('goods', id) };
-  if (need > trustOf(save, traderId).level) return { ok: false, left: 0, tag: `信任 ${need}`, why: `需要信任 ${need} 級` };
+  if (!goodsOpen(save, traderId, id)) return { ok: false, left: 0, tag: '', why: '還沒開放' };
   const left = stockLimit(id) - (save.progress.sold[id] || 0);
   if (left <= 0) return { ok: false, left: 0, tag: '售完', why: '已售完，下一局後補貨' };
   return { ok: true, left, tag: left === Infinity ? '' : `剩 ${left}`, why: '' };

@@ -2,7 +2,7 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
-import { traderMet, mapOpen, mapUnlockText, trustOf, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
+import { traderMet, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
@@ -417,7 +417,7 @@ export class StashScreen {
     const win = wid ? this.fw.get(wid) : null;
     switch (base) {
       case 'stash': return gridList(c.stash);
-      case 'shop': return this.trader ? gridList(this.shopGrid(this.tab), { readonly: true }) : null;
+      case 'shop': return this.trader ? gridList(this.shopGrid(c, this.tab), { readonly: true }) : null;
       case 'mail': { const m = this.curMail(c.save); return m ? gridList(mailGrid(m), { takeOnly: true, swapFallback: c.stash }) : null; }
       case 'pocket': return gridList(c.pockets, { swapFallback: c.stash });
       case 'pack': return c.carry.pack ? gridList(c.carry.pack, { swapFallback: c.stash }) : null;
@@ -460,22 +460,26 @@ export class StashScreen {
     return null;
   }
 
-  /** 商人的貨架格子：依類別、大小排整齊（每個商人建一次）；能不能買另外查 offer() */
-  shopGrid(tid) {
+  /** 商人的貨架格子：只放已開放的貨，依類別、大小排整齊；開放的貨變多才重排。能不能買另外查 offer() */
+  shopGrid(c, tid) {
     this.shops ||= new Map();
-    let g = this.shops.get(tid);
-    if (!g) {
-      const items = traderStock(tid).map((s) => {
+    let shop = this.shops.get(tid);
+    if (!shop) {
+      const goods = traderStock(tid).map((s) => {
         const it = buyItem(s);
         STOCK_OF.set(it, s);
         return it;
       });
-      g = new Grid(STASH_W, 1, items);
-      g.sort();
-      g.h = Math.max(g.h, SHOP_MIN_ROWS);
-      this.shops.set(tid, g);
+      this.shops.set(tid, shop = { goods, key: null, grid: null });
     }
-    return g;
+    const open = shop.goods.filter((it) => goodsOpen(c.save, tid, it.id)), key = open.map((it) => it.id).join();
+    if (key !== shop.key) {
+      shop.key = key;
+      shop.grid = new Grid(STASH_W, 1, open);
+      shop.grid.sort();
+      shop.grid.h = Math.max(shop.grid.h, SHOP_MIN_ROWS);
+    }
+    return shop.grid;
   }
 
   /** 貨架上的物品現在能不能買（見 progress.js 的 offerOf） */
@@ -886,7 +890,7 @@ export class StashScreen {
     $('trader-sub').innerHTML = [['shop', '交易', 0], ['quest', '任務', ready(t.id)]]
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
-    $('shop-grid').innerHTML = gridHTML(this.shopGrid(t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), offer: (it) => this.offer(c, it) });
+    $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), offer: (it) => this.offer(c, it) });
     const loot = this.looseLoot(c).reduce((sum, it) => sum + sellValue(t.id, it), 0);
     $('btn-sell-loot').textContent = `出售倉庫裡全部雜物（不含保留、容器內） $${fmt(loot)}`;
     $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折；名匠以上的武器再打對折`;

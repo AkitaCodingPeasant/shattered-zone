@@ -599,7 +599,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #shop-grid.drop-ok { animation: drop-zone-pulse .6s ease-in-out infinite alternate; }
 #shop-grid.drop-hover { animation: none; background: rgba(143,223,122,.12); box-shadow: 0 0 0 3px #c8ffb4, 0 0 18px 6px rgba(160,240,140,.75); }
 #shop-grid .badge { color: #e8d48a; }
-#shop-grid .offer-tag { position: absolute; left: 3px; top: 18px; z-index: 1; padding: 0 4px; border-radius: 3px; background: rgba(12,15,12,.85); color: #cfe0c8; font-size: 10px; line-height: 14px; }
+#shop-grid .offer-tag { position: absolute; left: 3px; top: 15px; z-index: 1; padding: 0 4px; border-radius: 3px; background: rgba(12,15,12,.85); color: #cfe0c8; font-size: 10px; line-height: 12px; }
 #shop-grid .locked > :not(.offer-tag) { opacity: .3; }
 #shop-grid .locked .offer-tag { color: #e8b070; }
 #stash-tabs button:disabled { cursor: default; }

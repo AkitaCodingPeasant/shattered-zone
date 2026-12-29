@@ -10,7 +10,6 @@ import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, materi
 
 /**
  * 商人的模型與站姿（角色預覽與局內演出使用）。商人不拿武器，手上是各自的隨身物。
- * 德里克還不是可以交易的商人（data/traders.js 沒有他），這裡只有模型。
  * 每人一個 build 函式，回傳：
  *   body 身上的衣物（inner 座標，高度用 y() 換算）、head 頭部（以頭心為原點）
  *   hand 兩手共用的手套袖口、boot 靴筒、held { r, l } 手上的隨身物（可再分成會動的零件）
@@ -40,7 +39,6 @@ const LOOKS = {
 /** 預覽用的名字與標籤顏色 */
 export const TRADER_MODELS = {
   ...Object.fromEntries(TRADERS.map(({ id, name, person }) => [id, { name: `${person}・${name}`, color: LOOKS[id].color }])),
-  derek: { name: '德里克・神祕的貴族', color: LOOKS.derek.color },
 };
 
 // ---------- 共用的造型工具 ----------

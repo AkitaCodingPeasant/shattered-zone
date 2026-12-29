@@ -4,13 +4,14 @@
  *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
  *   買價 = 物品價值 × BUY_MUL。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
+ * 德里克只賣 DEREK_GOODS 這幾樣，每樣每局 1 件。
  * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品、noShop。QUEST_GOODS 例外。
  *
- * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
+ * 開放條件（沒開放的貨不會出現在貨架上）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
  *   彈藥依穿甲等級，見 AMMO_LEVEL。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：德里克的貨 1、精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
@@ -34,7 +35,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
-  box_silver: 2, box_packs: 2, vault_iron: 2,
+  box_silver: 2, box_packs: 2,
   helm_circlet: 2,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
@@ -46,6 +47,9 @@ const AMMO_LEVEL = [1, 1, 1, 2, 3, 3, 4];
 export const QUEST_GOODS = ['vault_silver', 'bolt_ap', ...gunAmmo('_ap'), 'rune_blink', 'arrow_bodkin'];
 /** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
 const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', ...gunAmmo(), 'bolt', 'arrow'];
+
+/** 德里克的貨（少而精）與需要的信任等級；祕銀匣要完成任務才開放（QUEST_GOODS），不看這裡的等級。雜物的收購仍以奧托最好，鐵匣與手提箱歸德里克 */
+const DEREK_GOODS = { vault_iron: 1, rune_ink: 1, letter: 1, toolkit: 2, doctor_bag: 2, vault_steel: 3, mithril_bar: 3, box_case: 4, vault_silver: 4 };
 
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';
@@ -77,6 +81,11 @@ export const TRADERS = [
     greetings: ['「你走路太大聲，獵物早跑了。」', '「坐。火邊還有位子。」',
       '「刀要自己磨。交給別人磨的刀，認不得你。」', '「帝國人說這裡是他們的地。風可不這麼說。」'],
   },
+  {
+    id: 'derek', name: '神祕的貴族', person: '德里克', icon: 'vault_steel', desc: '貼身鐵匣與稀有雜物，樣數不多，每樣每局一件',
+    greetings: ['「我帶的東西不多，每一件都用得上。」', '「答應你的事，我會做到。沒答應的，別替我記著。」',
+      '「兩邊都說這裡是他們的。你先聽，別急著點頭。」', '「慢慢看。值得買的東西不怕你多想一會兒。」'],
+  },
 ];
 export const TRADER = Object.fromEntries(TRADERS.map((t) => [t.id, t]));
 
@@ -89,6 +98,7 @@ const TRIBE_GOODS = new Set([...Object.values(FACTION_ARMOR.tribe).flat(), 'wind
 export function homeTrader(id) {
   if (TRIBE_GOODS.has(id)) return 'urga';
   const d = ITEMS[id];
+  if (DEREK_GOODS[id] && d.cat !== 'loot') return 'derek';
   if (d.weapon) return WEAPON_TRADER[d.weapon.kind];
   if (d.ammo) return AMMO_TRADER[d.ammo.group] ?? 'merrick';
   if (d.armor) return 'margot';
@@ -129,11 +139,12 @@ function onShelf(id) {
 export function goodsLevel(id) {
   if (QUEST_GOODS.includes(id)) return null;
   const d = ITEMS[id];
-  return GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
+  return DEREK_GOODS[id] ?? GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
 }
 
 /** 每局最多買幾份（無限回傳 Infinity） */
 export function stockLimit(id) {
+  if (DEREK_GOODS[id]) return 1;
   const { ammo } = ITEMS[id];
   if (ammo) return ammo.pen >= BREACH_PEN ? BREACH_PACKS : ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
   return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;
@@ -142,7 +153,8 @@ export function stockLimit(id) {
 /** 商人的所有貨（含還沒開放的）[{ id, qty 一份幾個 }] */
 export function traderStock(traderId) {
   return Object.keys(ITEMS)
-    .filter((id) => onShelf(id) && (homeTrader(id) === traderId || (traderId === 'otto' && GUILD_SUPPLIES.includes(id))))
+    .filter((id) => (traderId === 'derek' ? DEREK_GOODS[id]
+      : onShelf(id) && (homeTrader(id) === traderId || (traderId === 'otto' && GUILD_SUPPLIES.includes(id)))))
     .map((id) => {
       const a = ITEMS[id].ammo;
       return { id, qty: a ? (a.pen >= AP_PEN ? AMMO_QTY_AP : AMMO_QTY) : 1 };
