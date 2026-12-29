@@ -9,7 +9,7 @@ import { OPERATIONS, OPERATION } from './operations.js';
  */
 export const LEVELS = [
   {
-    id: 'opening', name: '新手關・城外夜路', map: 'opening', note: '完整流程：開場動畫、按鍵引導、一路打到渡口，撤離後播結尾。裝備固定為新存檔的短刀。',
+    id: 'opening', name: '新手關・城外夜路', map: 'opening', note: '完整流程：開場動畫、按鍵引導、一路打到渡口，撤離後播結尾。裝備固定為新存檔的手弩與 10 支弩矢。',
     starts: [
       { name: '從開場動畫開始' },
       { name: '跳過動畫，從醒來開始', seen: ['opening'] },

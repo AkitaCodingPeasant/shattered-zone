@@ -12,6 +12,8 @@ export const VOICE_VOLUME = 0.12;
 export const VOICES = {
   隊長: { pitch: 330, wave: 'square', pace: 0.07 },
   隊友: { pitch: 523, wave: 'square', pace: 0.062 },
+  提燈的人: { pitch: 233, wave: 'square', pace: 0.08 },
+  槍手: { pitch: 294, wave: 'square', pace: 0.072 },
   船夫: { pitch: 294, wave: 'triangle', pace: 0.082 },
   奧托: { pitch: 392, wave: 'triangle', pace: 0.074 },
   徵收官歐德: { pitch: 440, wave: 'square', pace: 0.07 },

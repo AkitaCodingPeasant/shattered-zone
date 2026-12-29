@@ -18,7 +18,7 @@
 
 ## Demo 版與正式版
 
-`src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有一把短刀，離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
+`src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕，改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
 
 ## 藏身處
 

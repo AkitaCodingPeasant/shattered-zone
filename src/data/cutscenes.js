@@ -18,14 +18,16 @@
  *   once      true = 這個存檔看過一次就不再播
  *   again     另一段演出的 id：那一段看過之後才會播這一段（完整版只播一次，之後改播短版）
  *   solid     true = 牆不會變半透明。鏡頭都在室內拍時用，要自己確認鏡頭沒有進到牆裡
+ *   noBodies  true = 先藏起地圖上固定擺放的遺體（scriptedMaps.js），用步驟的 bodies: true 放回來
  *   empty     true = 藏起地圖上原有的敵人，不讓他們入鏡
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
  *   actors    演員 { 代號: { at, face, weapon, armor: [胸甲, 頭盔], lie, …外觀 } }，演完移除
  *               外觀五選一：boss（Boss 代號，另外做一個替身，不需要本人在場）、npc（questNpcs.js 的代號）、faction（陣營 id）、look（makeChibi 的選項）、
  *               trader（商人 id，有自己的模型；gesture 是一開始的手勢，見 traderModels.js 的 STAGE_POSES）
+ *               shade: 顏色，全身塗成同一種深色，只看得出輪廓
  *               lie: 'front' 一開始就用這種姿勢躺著；hide: true 一開始看不到
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
- *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
+ *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'longboat' 接應船（act 的 lamp: false 熄燈）、'lantern' 提燈、'factory' 一出現就在燃燒的工廠、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
  *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿、'bolt' 弩箭（scale 放大幾倍；鏡頭 0.5 公尺內的東西會被切掉，要拍大特寫就放大它）
  *               寫 weapon 代替 kind 就是被打飛的武器：{ weapon 物品 id, at 插在哪, face 握把歪向哪邊, tilt 歪幾度, hide }
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
@@ -46,6 +48,7 @@
  *                       delay 幾秒後才倒, laid: true 直接躺好, seed 換一組姿勢 }，倒下後一直躺著,
  *               clip: 播放 Boss 的招式影格（bossModels.js 有列 clips 的 Boss），停在最後一格；null = 回到站姿, aim: true 舉起手上的槍,
  *               rise: true 或秒數：從 fall 的 'front' 爬起來，回到原本站的位置 } }
+ *               crouch: true 停下來時單膝蹲著（走動會先站起來）；signal: true 舉起左拳示意停下
  *               swing: { index 連段第幾招, slow 前搖放慢幾倍 } 一般演員揮手上的近戰武器；aim: true 也能讓一般演員舉槍
  *               leap: { height, time } 跳起來；bloody: true／false 浪人刀上的血
  *               浪人的 clip：slash、double、counter、sweep、riposte、thrust（刀招，刀光與聲音自動配上）、parry 彈刀、draw 彈刀並拔槍、volley 三連射、snipe 單發、cleave 近鏡頭用的下劈（刀光很淡，看得清刀刃）、flick 甩血後垂刀。
@@ -54,8 +57,10 @@
  *               弩箭：shoot: { from 位置，或拿弩的演員（從弦上射出）, to, time } 直線飛過去；split: true 從中間裂成兩半翻開
  *               gesture: 商人的手勢，null = 恢復平常的待機
  *             citywall 與 gust 另有 blast: true 引爆（每段演出一次）；citywall 可以先用 charge: 秒數，讓石縫慢慢撐開透光（game/wallBlast.js）
+ *             factory 用 blast: true 崩塌；它的火光和槍口閃光共用一盞燈，有人要開槍之前先寫 lit: false
  *             wagon 的輪子會自己滾；jolt: { power 力道, hits 撞幾下 } 讓車身跟著箱子裡的敲打聲震動（'knock' 是三下）
  *             其他道具另有 { face, time }：慢慢轉過去（開門）、fall: { tilt 度, sink 公尺, time, delay }：倒塌
+ *   bodies    true／false：放回或藏起地圖上固定擺放的遺體
  *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
  *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
@@ -72,7 +77,7 @@
  *             最後放一個空的 {} 可以撐住長度。打鬥要讓命中、倒下、震動對在同一瞬間時用
  *   speed     人、道具與煙塵的快慢，0.3 = 慢動作。一直維持到下次改變；運鏡、wait 與字幕不受影響
  *   shake     畫面震動強度（1 = 很強），會自己平息
- *   sound     'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'water' 划水、
+ *   sound     'blaze' 大火、'rumble' 崩塌低鳴、'crack' 石牆龜裂、'blast' 大爆炸、'debris' 石塊砸落、'gust' 塵浪、'sting' 登場重音、'knock' 敲木箱、'cart' 馬車、'water' 划水、
  *             'clang' 遠處的刀劍聲、'cut' 砍中、'whirl' 武器打轉、'stab' 插進地面、'flick' 甩刀、'xbow' 弩發射、'split' 劈開箭、'march' 重甲腳步、'boots' 一群人跑步、'cock' 眾人扳起擊錘、'bell' 敲鐘、'slam' 重擊、'riser' 漸強、'ring' 耳鳴、'heart' 心跳、
  *             'latch' 門閂、'creak' 開門、'drag' 拖箱子、'cloth' 布料、'buckle' 扣環、'lamp' 點燈、'quill' 寫字、'book' 闔上簿子。可以寫成陣列
  *             走路與跑步的腳步聲會自動配上，不用寫；'march'、'boots' 的那一步改用它們。講話聲也是自動的，嗓音見 data/voices.js
@@ -82,102 +87,115 @@
 export const CUTSCENES = [
   // ---------- 新手關（data/maps/opening）----------
   {
-    // 護送箱子出城 → 箱子裡有聲音 → 紅光與城牆炸開 → 在翻倒的馬車旁醒來。陣亡重來不再播
-    id: 'opening', name: '新手關開場・護送箱子出城', once: true, on: { type: 'start', map: 'opening' },
+    // 工廠燒毀崩塌，小隊撤往河邊 → 交替掩護前進 → 接應船靠岸、滅燈、齊射 → 「不在名單上」→ 在隊友的遺體旁醒來。陣亡重來不再播
+    id: 'opening', name: '新手關開場・河灣滅口', once: true, noBodies: true, on: { type: 'start', map: 'opening' },
     props: {
-      cart: { kind: 'wagon', at: [71, 11.6], face: -62 },
-      wall: { kind: 'citywall', at: [112.5, 21] }, gust: { kind: 'gust', at: [59, 18], face: -90 },
+      plant: { kind: 'factory', at: [12, 25] }, gust: { kind: 'gust', at: [18, 38], face: 20 },
+      boat: { kind: 'longboat', at: [6, 83, -0.35], face: 103, hide: true }, lamp: { kind: 'lantern', at: [27, 73, 0.62], hide: true },
     },
-    beams: { red: { at: [112, 11], radius: 5, height: 45, color: 0xff2838 } },
     actors: {
-      lead: { look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 }, at: [68, 13.2], face: -62, weapon: 'flintpistol' },
-      mate: { look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 }, armor: ['armor_leather', null], at: [72.6, 13.4], face: -62 },
-      rear: { look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 }, armor: [null, 'helm_leather'], at: [73.4, 9.4], face: -62, weapon: 'hatchet' },
+      lead: { look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 }, at: [13, 33], face: 40, weapon: 'flintpistol' },
+      mate: { look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 }, armor: ['armor_leather', null], at: [11.4, 32.6], face: 40, weapon: 'rifle' },
+      rear: { look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 }, armor: [null, 'helm_leather'], at: [13.4, 31.2], face: 40, weapon: 'hatchet' },
+      scout: { look: { tunic: 0x4a4a5e, accent: 0x7a5a3a, skin: 0, hairStyle: 'tousled', hair: 1 }, armor: ['armor_leather', 'helm_leather'], at: [10.4, 31.4], face: 40, weapon: 'musket' },
+      ...Object.fromEntries([0, 1, 2, 3, 4].map((k) => [`g${k}`, { look: { tunic: 0x111318 }, armor: ['armor_leather', k % 2 ? 'helm_iron' : 'helm_leather'], shade: 0x0b0d12, at: [6, 83], face: 180, weapon: 'musket', hide: true }])),
     },
     steps: [
-      // 黑畫面先聽到車聲與隊長的話，台詞跨進第一個鏡頭
-      { fade: { to: 1 }, act: { player: { at: [76, 11], face: -62 } }, sound: 'cart', line: { name: '隊長', text: '「送到城外就結束了。別問箱子裡是什麼。」', time: 3, over: true },
-        move: { cart: { to: [58, 18.6], speed: 1.7 }, lead: { to: [55, 20.2], speed: 1.7 }, mate: { to: [59.6, 20.4], speed: 1.7 }, rear: { to: [60.4, 16.4], speed: 1.7 }, player: { to: [63, 17], speed: 1.7 } }, wait: 1.1 },
-      // 貼地跟著車輪
-      { fade: { to: 0, time: 0.4 }, sound: 'cart', wait: 1.8,
-        camera: [{ at: 'cart', follow: true, zoom: 0.17, yaw: -30, pitch: 5, lift: 0.7, fov: 50, roll: -4, sway: 1 }, { at: 'cart', follow: true, zoom: 0.14, yaw: 0, pitch: 7, lift: 0.8, fov: 50, roll: 0, time: 2.4, ease: 'linear', sway: 1 }] },
-      // 側面跟拍
-      { line: { name: '隊友', text: '「半夜出城，連守衛都沒問一句。」', time: 2, over: true }, wait: 1.6,
-        camera: [{ at: 'mate', follow: true, zoom: 0.13, yaw: -15, pitch: 9, fov: 34, sway: 1 }, { at: 'mate', follow: true, zoom: 0.11, yaw: -35, pitch: 8, fov: 34, time: 2, ease: 'linear', sway: 1 }] },
-      // 隊長正面，望遠壓縮
-      { line: { name: '隊長', text: '「少說話，看路。」', time: 1.3, over: true }, wait: 1.3,
-        camera: { at: 'lead', follow: true, zoom: 0.24, yaw: -66, pitch: 7, lift: 1.1, fov: 16, sway: 1.4 } },
-      // 正上方：敲打聲，全隊停住
-      { camera: [{ at: 'cart', follow: true, zoom: 0.5, yaw: -62, pitch: 88, roll: 10, fov: 36 }, { at: 'cart', follow: true, zoom: 0.36, yaw: -62, pitch: 88, roll: 0, fov: 36, time: 1.4, ease: 'linear' }], wait: 0.8 },
-      { sound: 'knock', act: { cart: { jolt: { power: 0.7, hits: 3 } } }, move: { cart: null, lead: null, mate: null, rear: null, player: null }, wait: 0.6 },
-      // 敲打聲接三個快切
-      { sound: 'knock', camera: [{ at: 'cart', zoom: 0.19, yaw: 112, pitch: 6, lift: 1.5, fov: 36, roll: 6 }, { at: 'cart', zoom: 0.14, yaw: 114, pitch: 6, lift: 1.5, fov: 36, roll: 6, time: 0.5, ease: 'out' }], shake: 0.12, act: { cart: { jolt: { power: 1, hits: 3 } }, mate: { face: 170 }, rear: { face: 215 }, lead: { face: 118 }, player: { face: -65 } }, wait: 0.6 },
-      { line: { name: '隊友', text: '「……箱子裡有聲音。」', time: 1.5, over: true }, camera: [{ at: 'mate', zoom: 0.085, yaw: 150, pitch: 6, lift: 1.15, fov: 34, sway: 1 }, { at: 'mate', zoom: 0.07, yaw: 158, pitch: 6, lift: 1.15, fov: 34, time: 1.4, sway: 1 }], wait: 1.3 },
-      { line: { name: '隊長', text: '「別碰它。」', time: 1, over: true }, camera: { at: 'lead', zoom: 0.075, yaw: 100, pitch: -4, lift: 1.1, fov: 38, roll: -8, sway: 0.6 }, wait: 0.9 },
-      { sound: ['knock', 'slam'], shake: 0.4, act: { cart: { jolt: { power: 1.9, hits: 3 } } }, camera: [{ at: 'cart', zoom: 0.13, yaw: 117, pitch: 4, lift: 1.5, fov: 32, roll: -8 }, { at: 'cart', zoom: 0.095, yaw: 117, pitch: 4, lift: 1.5, fov: 28, roll: -8, time: 0.3, ease: 'out' }], wait: 0.5 },
-      // 紅光掃過玩家的臉：推軌變焦
-      { sound: ['sting', 'riser'], light: { color: 0xff6a5c, power: 1.05, time: 0.25 }, act: { lead: { face: 98 }, mate: { face: 98 }, rear: { face: 98 }, player: { face: 98 } },
-        camera: [{ at: 'player', zoom: 0.07, yaw: 88, pitch: 3, lift: 1.1, fov: 60, roll: 0 }, { at: 'player', zoom: 0.24, yaw: 88, pitch: 3, lift: 1.1, fov: 17, time: 1.2, ease: 'in' }], wait: 1.25 },
-      // 反拍：四人的背影，光柱從城裡升起
-      { beam: { red: { to: 0.3, time: 1.4 } }, line: { name: '隊友', text: '「那是……什麼光？」', time: 1.8, over: true },
-        camera: [{ at: 'cart', zoom: 0.3, yaw: -72, pitch: 2, lift: 1.6, fov: 54, sway: 0.6 }, { at: 'cart', zoom: 0.25, yaw: -74, pitch: -4, lift: 3, fov: 60, time: 2.4, ease: 'linear', sway: 0.6 }], wait: 2 },
-      // 城牆：石塊被撐開，縫裡透出紅光
-      { sound: ['crack', 'rumble'], shake: 0.25, act: { wall: { charge: 1.5 } }, beam: { red: { to: 0.34, time: 1.4 } },
-        camera: [{ at: [112.5, 21], zoom: 0.62, yaw: 10, pitch: 1, lift: 3.4, fov: 46, roll: 4 }, { at: [112.5, 21], zoom: 0.54, yaw: 6, pitch: 1, lift: 3.2, fov: 46, roll: 1, time: 1, ease: 'linear' }], wait: 0.9 },
-      { sound: 'crack', shake: 0.5, camera: [{ at: [111.8, 22.5], zoom: 0.17, yaw: -24, pitch: -6, lift: 2.6, fov: 48, roll: -9 }, { at: [112.2, 22.5], zoom: 0.13, yaw: -18, pitch: -6, lift: 2.5, fov: 48, roll: -5, time: 0.6, ease: 'in' }], wait: 0.6 },
-      // 引爆：一閃，正常速度炸開，立刻壓成慢動作讓石塊飛過鏡頭
-      { sound: 'blast', shake: 1.6, speed: 1, act: { wall: { blast: true } }, light: { color: 0xffa060, power: 2.4 }, beam: { red: { to: 0.6 } }, fade: { to: 0.85, color: '#fff1dc' },
-        camera: [{ at: [112.5, 21], zoom: 0.56, yaw: -6, pitch: 3, lift: 3.6, fov: 54, roll: -3 }, { at: [112.5, 21], zoom: 0.78, yaw: -12, pitch: 4, lift: 4, fov: 54, roll: 4, time: 2, ease: 'out' }], wait: 0.07 },
-      { fade: { to: 0, color: '#fff1dc', time: 0.22 }, light: { color: 0xff7a58, power: 1.35, time: 2 }, wait: 0.14 },
-      { speed: 0.25, beam: { red: { to: 0.36, time: 1.2 } }, wait: 1 },
-      { speed: 1, sound: ['rumble', 'debris'], shake: 0.8, wait: 0.3 },
-      // 城樓腳下往上看：整座樓朝鏡頭倒下來
-      { speed: 0.8, sound: 'debris', shake: 0.6, camera: [{ at: [105, 23], zoom: 0.34, yaw: 34, pitch: 4, lift: 4.6, fov: 58, roll: -9 }, { at: [106, 24], zoom: 0.44, yaw: 42, pitch: 9, lift: 2.6, fov: 58, roll: -2, time: 1.3 }], wait: 0.95 },
-      { sound: ['slam', 'debris'], shake: 1.3, speed: 1, wait: 0.6 },
-      // 塵浪夾著碎石掃過來，把人掀翻：離城近的先被吹倒，慢動作一路掃到玩家
-      { sound: ['gust', 'slam'], shake: 1, speed: 0.55,
-        act: { gust: { blast: true }, cart: { jolt: { power: 1.6 } }, player: { fall: { kind: 'blown', delay: 0.6, seed: 11 } }, rear: { fall: { kind: 'tumble', seed: 5, delay: 0.1 } }, mate: { fall: { kind: 'blown', delay: 0.2, seed: 23 } }, lead: { fall: { kind: 'blown', delay: 0.3, seed: 41 } } },
-        camera: [{ at: 'cart', zoom: 0.21, yaw: -72, pitch: 6, lift: 1.3, fov: 54, roll: 3 }, { at: 'cart', zoom: 0.24, yaw: -74, pitch: 5, lift: 1.1, fov: 54, roll: -5, time: 1.2, ease: 'out' }], wait: 1 },
-      { sound: 'slam', shake: 0.6, speed: 0.5,
-        camera: [{ at: ['player', -0.3, 0], zoom: 0.15, yaw: 24, pitch: 5, lift: 0.8, fov: 46, roll: 6 }, { at: ['player', -1.4, 0], zoom: 0.12, yaw: 14, pitch: 5, lift: 0.45, fov: 46, roll: 14, time: 1.1 }], wait: 1.05 },
-      { fade: { to: 1, color: '#fff', time: 0.3 }, wait: 0.7 },
-      // 主觀視角：側躺著睜開眼，先看到破掉的空箱，再看到隊長
-      { speed: 1, act: { cart: { hide: true }, wall: { hide: true }, gust: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, player: { at: [21, 61], face: 20, fall: { kind: 'front', laid: true, side: -1, seed: 3 }, hide: true } },
-        beam: { red: { to: 0 } }, light: { color: 0xe0a4b0, power: 0.9 }, eyes: { open: 0, blur: 14 }, fade: { to: 0 }, sound: 'ring', camera: { at: [24, 58], zoom: 0.13, yaw: -45, pitch: 5, lift: 0.5, fov: 48, roll: 72, sway: 1.6 }, wait: 0.7 },
-      { eyes: { open: 0.4, blur: 9, time: 0.5 }, sound: 'heart', wait: 0.65 },
-      { eyes: { open: 0, time: 0.12 }, wait: 0.25 },
-      { eyes: { open: 0.75, blur: 1.5, time: 0.6 }, wait: 1.3 },
-      { eyes: { open: 0, time: 0.12 }, wait: 0.2 },
-      { eyes: { open: 0.85, blur: 0, time: 0.4 }, sound: 'heart', camera: { at: [26, 61], zoom: 0.13, yaw: -90, pitch: 5, lift: 0.4, fov: 48, roll: 72, sway: 1.6 }, wait: 1.1 },
-      // 正上方旋轉升起，看到整個翻車現場
-      { eyes: { open: 1, blur: 0 }, act: { player: { hide: false } }, smoke: [[19, 54], [22, 55]], dust: 0x5c5f66,
-        camera: [{ at: 'player', zoom: 0.12, yaw: 20, pitch: 88, lift: 0.4, fov: 42, roll: 40 }, { at: [21.5, 59], zoom: 0.62, yaw: 0, pitch: 84, lift: 0, fov: 42, roll: 0, time: 2 }], light: { time: 2.6 }, wait: 1.95 },
+      // 黑畫面先聽到火聲與隊長的話
+      { fade: { to: 1 }, act: { player: { at: [12, 30.4], face: 40 } }, sound: ['blaze', 'rumble'], light: { color: 0xffb27a, power: 1.15 }, line: { name: '隊長', text: '「燒乾淨了。走！」', time: 1.7, over: true }, wait: 0.9 },
+      // 貼地迎面：五個人從火光裡衝出來
+      { fade: { to: 0, time: 0.25 }, sound: ['blaze', 'boots'],
+        move: { lead: { to: [20, 42], run: true }, mate: { to: [18.2, 41.4], run: true }, rear: { to: [20.4, 40.2], run: true }, scout: { to: [17, 40], run: true }, player: { to: [18.6, 38.6], run: true } },
+        camera: [{ at: 'lead', follow: true, zoom: 0.17, yaw: 30, pitch: 2, lift: 1.2, fov: 58, roll: -4, sway: 1.6 }, { at: 'lead', follow: true, zoom: 0.22, yaw: 20, pitch: 1, lift: 1.7, fov: 52, roll: 0, time: 1.5, ease: 'linear', sway: 1.6 }], wait: 1.45 },
+      // 全景：屋頂陷落，正面往外倒，煙囪折斷，五個人影在前面跑
+      { act: { plant: { blast: true }, lead: { at: [18, 40] }, mate: { at: [16.4, 39] }, rear: { at: [18.8, 38] }, scout: { at: [14.8, 37.6] }, player: { at: [16.8, 36.4] } },
+        move: { lead: { to: [23, 48], run: true }, mate: { to: [21.4, 47], run: true }, rear: { to: [23.8, 46], run: true }, scout: { to: [19.8, 45.6], run: true }, player: { to: [21.8, 44.4], run: true } },
+        speed: 0.6, sound: ['blast', 'crack'], shake: 0.9, light: { color: 0xffa060, power: 1.7, time: 0.2 },
+        camera: [{ at: [13, 27], zoom: 0.62, yaw: 42, pitch: 2, lift: 4.6, fov: 56, roll: 3 }, { at: [13.5, 27], zoom: 0.68, yaw: 40, pitch: 2, lift: 4.8, fov: 56, roll: 0, time: 3, ease: 'linear' }], wait: 1.2 },
+      { sound: ['debris', 'rumble'], shake: 0.7, light: { color: 0xffb27a, power: 1.2, time: 1.2 }, wait: 1.5 },
+      // 熱浪夾著碎石從背後掃過，沒有人回頭
+      { speed: 0.7, act: { gust: { blast: true }, lead: { at: [18.6, 37.6] }, mate: { at: [16.8, 37] }, rear: { at: [19.6, 35.8] }, scout: { at: [15.4, 35.4] }, player: { at: [17.4, 34.6] } }, sound: ['gust', 'debris'], shake: 0.7,
+        move: { lead: { to: [22.4, 45], run: true }, mate: { to: [20.6, 44.4], run: true }, rear: { to: [23.4, 43.2], run: true }, scout: { to: [19.2, 42.8], run: true }, player: { to: [21.2, 42], run: true } },
+        camera: [{ at: 'player', follow: true, zoom: 0.34, yaw: 32, pitch: 4, lift: 1.3, fov: 32, roll: 5, sway: 1.4 }, { at: 'player', follow: true, zoom: 0.29, yaw: 26, pitch: 4, lift: 1.2, fov: 32, roll: -2, time: 1.7, ease: 'linear', sway: 1.4 }], wait: 1.6 },
+      // 正上方：前組蹲下警戒，後組從中間越過去
+      { speed: 1, light: { color: 0xe6cfd0, power: 1.35 }, act: { plant: { lit: false }, gust: { hide: true }, lead: { at: [20, 56], face: -25, crouch: true, aim: true }, mate: { at: [23.4, 56.6], face: 35, crouch: true, aim: true }, scout: { at: [22.6, 51.4], face: 0 }, rear: { at: [20.8, 50.8], face: 0 }, player: { at: [21.8, 49.8], face: 0 } },
+        move: { scout: { to: [23.4, 62.4], speed: 4.6, run: true, face: 40 }, rear: { to: [20.2, 61.8], speed: 4.6, run: true, face: -35 }, player: { to: [21.8, 60.2], speed: 4.6, run: true, face: 0 } },
+        camera: [{ at: [21.8, 54.5], zoom: 0.4, yaw: 0, pitch: 80, lift: 0, fov: 42, roll: 8 }, { at: [21.8, 58], zoom: 0.36, yaw: 0, pitch: 76, lift: 0, fov: 42, roll: 0, time: 2.7, ease: 'linear' }], wait: 1.3 },
+      { act: { scout: { crouch: true, aim: true }, rear: { crouch: true } }, wait: 1.1 },
+      // 貼地側面：後組蹲著，前組從鏡頭前跑過
+      { act: { lead: { at: [20.4, 57], face: 0, aim: false }, mate: { at: [22.6, 57.6], face: 0, aim: false }, scout: { at: [23.8, 62.4], face: 40 }, rear: { at: [20, 62], face: -30 }, player: { at: [21.6, 60.6], face: 0, crouch: true, aim: true } },
+        move: { lead: { to: [20.6, 67], speed: 4.6, run: true }, mate: { to: [22.4, 67.6], speed: 4.6, run: true } },
+        camera: [{ at: [21, 61.4], zoom: 0.27, yaw: 66, pitch: 3, lift: 0.7, fov: 36, roll: -3, sway: 1 }, { at: [21, 63], zoom: 0.25, yaw: 80, pitch: 3, lift: 0.7, fov: 36, roll: 0, time: 1.9, ease: 'linear', sway: 1 }], wait: 0.75 },
+      { line: { name: '隊友', text: '「新來的，跟緊。」', time: 1.4, over: true }, act: { scout: { aim: false, crouch: false, face: 210 } }, wait: 0.5 },
+      { move: { player: { to: [21.4, 66], speed: 4.6, run: true }, scout: { to: [23.6, 66.6], speed: 4.6, run: true } }, camera: [{ at: 'player', follow: true, zoom: 0.12, yaw: 20, pitch: 4, lift: 0.95, fov: 38, sway: 1.4 }, { at: 'player', follow: true, zoom: 0.1, yaw: 12, pitch: 4, lift: 1, fov: 38, time: 1, ease: 'linear', sway: 1.4 }], wait: 0.95 },
+      // 隊長舉拳，全隊停住
+      { act: { lead: { at: [21.4, 67], face: 0, signal: true, crouch: true }, mate: { at: [23.6, 66], face: 30, crouch: true, aim: true }, rear: { at: [19.4, 65.4], face: -30, crouch: true }, scout: { at: [24.2, 63.8], face: 60, crouch: true, aim: true }, player: { at: [21.6, 63.8], face: 0, crouch: true, aim: true } }, move: { lead: null, mate: null, rear: null, scout: null, player: null }, sound: 'cloth',
+        camera: [{ at: 'lead', zoom: 0.1, yaw: 22, pitch: -2, lift: 1, fov: 36, roll: -4, sway: 0.7 }, { at: 'lead', zoom: 0.088, yaw: 16, pitch: -2, lift: 1, fov: 36, roll: -2, time: 1.4, ease: 'linear', sway: 0.7 }], wait: 1.35 },
+      // 越過隊長的肩膀：河面上一盞燈
+      { act: { boat: { hide: false, at: [11, 82.4, 0] }, lead: { signal: false }, ...Object.fromEntries([0, 1, 2, 3, 4].map((k) => [`g${k}`, { hide: false, face: 180, ride: ['boat', -2.7 + k * 1.25, 0.1, k % 2 ? 0.25 : -0.25] }])) }, move: { boat: { to: [16.4, 80.8], speed: 2 } }, sound: 'water', light: { color: 0xc8c4dc, power: 0.9, time: 0.8 },
+        camera: [{ at: ['lead', -0.7, 0.6], zoom: 0.13, yaw: 150, pitch: 5, lift: 1.25, fov: 46, sway: 0.7 }, { at: ['lead', -1.1, 1.4], zoom: 0.14, yaw: 152, pitch: 4, lift: 1.35, fov: 38, time: 2.4, sway: 0.7 }], wait: 2.2 },
+      // 船靠岸，全隊第一次站直走出林子
+      { act: { lead: { at: [21.6, 70.4], face: 0, crouch: false }, mate: { at: [18.8, 69.4], face: 0, crouch: false, aim: false }, rear: { at: [25, 69], face: 0, crouch: false }, scout: { at: [16.4, 68], face: 0, crouch: false, aim: false }, player: { at: [23, 67.4], face: 0, crouch: false, aim: false }, boat: { at: [14, 80.8, 0], face: 92 } },
+        move: { lead: { to: [22, 75], speed: 1.7 }, mate: { to: [18.4, 73.6], speed: 1.6 }, rear: { to: [26, 73.6], speed: 1.6 }, scout: { to: [15.6, 71.8], speed: 1.5 }, player: { to: [23, 71.6], speed: 1.6 }, boat: { to: [20.6, 80], speed: 1.8 } }, sound: 'water',
+        line: { name: '隊友', text: '「還真的準時。」', time: 1.7, over: true },
+        camera: [{ at: [20.5, 75.4], zoom: 0.38, yaw: 104, pitch: 10, lift: 1, fov: 50, sway: 0.5 }, { at: [20.5, 76], zoom: 0.35, yaw: 98, pitch: 9, lift: 1, fov: 50, time: 2.8, ease: 'linear', sway: 0.5 }], wait: 2.3 },
+      { camera: [{ at: 'lead', follow: true, zoom: 0.13, yaw: -12, pitch: 3, lift: 1.05, fov: 34, sway: 0.7 }, { at: 'lead', follow: true, zoom: 0.115, yaw: -6, pitch: 3, lift: 1.05, fov: 34, time: 1.3, ease: 'linear', sway: 0.7 }], wait: 1.25 },
+      // 船燈特寫，燈滅，剩下一排人影
+      { move: { boat: null }, act: { boat: { at: [20.6, 80, 0], face: 90 } }, camera: [{ at: 'boat', zoom: 0.24, yaw: 190, pitch: 3, lift: 1.5, fov: 38 }, { at: 'boat', zoom: 0.21, yaw: 186, pitch: 3, lift: 1.4, fov: 38, time: 1.8, ease: 'linear' }], wait: 0.9 },
+      { act: { boat: { lamp: false } }, sound: 'latch', light: { color: 0x9aa4d0, power: 0.85, time: 0.12 }, wait: 0.95 },
+      { sound: 'cock', act: { g0: { aim: true }, g1: { aim: true }, g2: { aim: true }, g3: { aim: true }, g4: { aim: true } }, wait: 0.55 },
+      { line: { name: '隊長', text: '「等等，是自己——」', time: 1, over: true }, act: { lead: { signal: true } }, camera: [{ at: 'lead', zoom: 0.1, yaw: -8, pitch: 2, lift: 1.1, fov: 44 }, { at: 'lead', zoom: 0.17, yaw: -8, pitch: 2, lift: 1.1, fov: 24, time: 0.9, ease: 'in' }], wait: 0.85 },
+      // 齊射：槍火照亮船上的一排人
+      { speed: 0.45, act: { lead: { signal: false, fall: { kind: 'blown', push: 180, seed: 41 } } }, shake: 0.9, sound: 'slam', light: { color: 0xffd9a0, power: 1.5 },
+        camera: [{ at: [21.5, 76.6], zoom: 0.4, yaw: 96, pitch: 7, lift: 1.1, fov: 44, roll: -3 }, { at: [21.5, 76], zoom: 0.36, yaw: 104, pitch: 7, lift: 1, fov: 44, roll: 2, time: 1.8, ease: 'out' }],
+        cues: [
+          [0, { shot: [{ from: 'g2', to: 'lead' }] }], [0.05, { shot: [{ from: 'g0', to: 'mate' }], act: { mate: { fall: { kind: 'back', seed: 23 } } }, light: { color: 0x9aa4d0, power: 0.95, time: 0.7 } }],
+          [0.12, { shot: [{ from: 'g4', to: 'rear' }], shake: 0.5, act: { rear: { fall: { kind: 'tumble', seed: 5 } } } }], [0.3, { shot: [{ from: 'g1', to: 'scout' }], shake: 0.4, act: { scout: { fall: { kind: 'side', side: -1, seed: 9 } } } }], [0.75, {}],
+        ] },
+      // 主角轉身就跑，跑出兩步才中彈
+      { speed: 0.8, act: { player: { face: 180 } }, move: { player: { to: [23, 69.2], run: true, speed: 3.4 } },
+        camera: [{ at: 'player', follow: true, zoom: 0.13, yaw: 172, pitch: 3, lift: 1, fov: 44, roll: 4, sway: 2 }, { at: 'player', follow: true, zoom: 0.115, yaw: 178, pitch: 3, lift: 1, fov: 44, roll: -3, time: 0.8, ease: 'linear', sway: 2 }], wait: 0.55 },
+      { speed: 0.35, shot: [{ from: 'g3', to: 'player' }], sound: 'ring', shake: 0.7, move: { player: null }, act: { player: { fall: { kind: 'front', side: -1, seed: 3 } } }, wait: 1.3 },
+      { fade: { to: 1, time: 0.12 }, sound: 'slam', wait: 0.7 },
+      // 主觀視角：側躺在地上，只看得到靴子與晃動的提燈
+      { speed: 1, act: { player: { hide: true, at: [23, 69] }, boat: { hide: true }, g0: { hide: true }, g3: { hide: true }, g4: { hide: true }, g1: { ride: null, at: [24.6, 76], face: 180, aim: false }, g2: { ride: null, at: [21.8, 76.4], face: 180, aim: false }, lamp: { hide: false, at: [25, 75.8, 0.62] } },
+        move: { g1: { to: [23.5, 71.7], speed: 1.3 }, lamp: { to: [23.95, 71.5], speed: 1.3 }, g2: { to: [22.1, 72.5], speed: 1.1 } },
+        light: { color: 0xc8b8c4, power: 1.15 }, eyes: { open: 0, blur: 12 }, fade: { to: 0 }, camera: { at: [22.9, 72], zoom: 0.12, yaw: 180, pitch: 1, lift: 0.5, fov: 52, roll: 58, sway: 1.4 }, wait: 0.4 },
+      { eyes: { open: 0.65, blur: 3.5, time: 0.6 }, sound: 'heart', wait: 1.5 },
+      { line: { name: '提燈的人', text: '「名單上四個，都在這了。」', time: 2 }, wait: 2 },
+      { eyes: { open: 0, time: 0.14 }, wait: 0.25 },
+      { eyes: { open: 0.75, blur: 1.8, time: 0.4 }, act: { g2: { face: 170 } }, line: { name: '槍手', text: '「那這個呢？」', time: 1.3 }, wait: 1.4 },
+      { sound: 'heart', line: { name: '提燈的人', text: '「不在名單上。不用記。」', time: 2 }, wait: 2 },
+      { move: { g1: { to: [26, 77], speed: 1.4 }, lamp: { to: [26.35, 76.8], speed: 1.4 }, g2: { to: [22, 77], speed: 1.4 } }, wait: 0.9 },
+      { eyes: { open: 0, blur: 12, time: 0.9 }, wait: 1.1 },
+      { fade: { to: 1 }, act: { lamp: { hide: true }, g1: { hide: true }, g2: { hide: true }, lead: { hide: true }, mate: { hide: true }, rear: { hide: true }, scout: { hide: true }, player: { hide: false, face: 180, fall: { kind: 'front', laid: true, side: -1, seed: 3 } } }, bodies: true, sound: 'blaze', wait: 1.1 },
+      // 天亮前：正上方旋轉升起，河灣裡只剩他和四具遺體
+      { eyes: { open: 1, blur: 0 }, fade: { to: 0, time: 1 }, light: { color: 0xc4c2e0, power: 0.85 }, sound: 'water',
+        camera: [{ at: 'player', zoom: 0.12, yaw: 20, pitch: 88, lift: 0.4, fov: 42, roll: 40 }, { at: [21.6, 72], zoom: 0.62, yaw: 0, pitch: 84, lift: 0, fov: 42, roll: 0, time: 2.8 }], wait: 2.7 },
       // 貼地特寫：睜眼，雙手撐地
-      { act: { player: { rise: 3.1 } }, camera: [{ at: 'player', zoom: 0.1, yaw: 60, pitch: 6, lift: 0.3, fov: 40, roll: 8 }, { at: 'player', zoom: 0.11, yaw: 48, pitch: 5, lift: 0.5, fov: 40, roll: 0, time: 1.5 }], sound: 'heart', wait: 1.45 },
-      // 拉開，跪起身站穩
-      { camera: [{ at: 'player', zoom: 0.17, yaw: -20, pitch: 6, lift: 0.55, fov: 40 }, { at: 'player', zoom: 0.15, yaw: -8, pitch: 5, lift: 1, fov: 40, time: 1.6 }], wait: 1.65 },
-      // 望向空箱
-      { act: { player: { face: 135 } }, camera: [{ at: 'player', zoom: 0.12, yaw: -25, pitch: 14, lift: 1.1, fov: 40 }, { at: ['player', 1, -1], zoom: 0.16, yaw: -30, pitch: 18, lift: 0.8, fov: 40, time: 1.2 }], wait: 1.2 },
+      { act: { player: { rise: 3.1 } }, camera: [{ at: 'player', zoom: 0.1, yaw: 130, pitch: 6, lift: 0.3, fov: 40, roll: 8 }, { at: 'player', zoom: 0.11, yaw: 142, pitch: 5, lift: 0.5, fov: 40, roll: 0, time: 1.5 }], sound: 'heart', wait: 1.45 },
+      { light: { time: 2 }, camera: [{ at: 'player', zoom: 0.17, yaw: 200, pitch: 6, lift: 0.55, fov: 40 }, { at: 'player', zoom: 0.15, yaw: 192, pitch: 5, lift: 1, fov: 40, time: 1.6 }], wait: 1.65 },
+      // 回頭看隊友，河面上已經沒有船
+      { act: { player: { face: 0 } }, sound: 'water', camera: [{ at: 'player', zoom: 0.15, yaw: 168, pitch: 10, lift: 1.1, fov: 44 }, { at: ['player', -0.6, 2], zoom: 0.2, yaw: 176, pitch: 13, lift: 0.9, fov: 44, time: 1.8 }], wait: 1.9 },
     ],
   },
   {
     // 渡船離岸，回望燒紅的城
     id: 'opening_end', name: '新手關結尾・渡船離岸', on: { type: 'extract', map: 'opening', exit: '河邊渡口' },
-    props: { boat: { kind: 'boat', at: [200, 88, -0.35], face: -100 } },
-    beams: { red: { at: [180, 42], radius: 3.4, height: 70, color: 0xff2838 } },
+    props: { boat: { kind: 'boat', at: [200, 88, -0.35], face: -100 }, city: { kind: 'factory', at: [219, 52, 7], hide: true } }, // city：林子後面的火光，只看得到竄過樹頂的火與煙
     actors: { ferryman: { look: { faction: 'wanderer', tunic: 0x4c4a40, accent: 0x7a6648, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, at: [200, 88], face: -100 } },
     steps: [
       { fade: { to: 1, time: 0.35 }, wait: 0.4 },
       // 貼著水面，船從鏡頭前划過
       { act: { ferryman: { ride: ['boat', 1.2, 0.1, 0.2], face: -100 }, player: { ride: ['boat', -0.7, 0.1, -0.1], face: -100 } }, move: { boat: { to: [174, 92], speed: 1.6 } }, sound: 'water',
         fade: { to: 0, time: 0.7 }, camera: [{ at: [197, 88.6, 0.9], zoom: 0.24, yaw: -52, pitch: 4, lift: 0, fov: 38 }, { at: [194.5, 89, 0.9], zoom: 0.2, yaw: -30, pitch: 5, lift: 0, fov: 38, time: 2.4, ease: 'linear' }], wait: 1.1 },
-      { line: { name: '船夫', text: '「整條河都看得到那道紅光。」', time: 1.8, over: true }, wait: 1 },
+      { line: { name: '船夫', text: '「整條河都看得到那場火。」', time: 1.8, over: true }, wait: 1 },
       { camera: { at: 'ferryman', follow: true, zoom: 0.11, yaw: -70, pitch: 6, lift: 1.1, fov: 30, sway: 0.8 }, wait: 1 },
       // 船夫看他，玩家不說話
       { line: { name: '船夫', text: '「……就你一個？」', time: 1.4, over: true }, camera: [{ at: 'player', follow: true, zoom: 0.085, yaw: -75, pitch: 4, lift: 1.1, fov: 34, sway: 0.8 }, { at: 'player', follow: true, zoom: 0.065, yaw: -80, pitch: 4, lift: 1.1, fov: 34, time: 2, ease: 'linear', sway: 0.8 }], wait: 1.7 },
-      { act: { player: { face: 176 } }, light: { color: 0xff8a78, power: 0.9, time: 0.5 }, sound: 'rumble', wait: 0.6 },
-      // 越過肩膀仰望紅光，再切到正上方，小船漂在紅色的河上
-      { beam: { red: { to: 0.22 } }, camera: [{ at: 'player', follow: true, zoom: 0.13, yaw: 2, pitch: -4, lift: 1.9, fov: 54 }, { at: 'player', follow: true, zoom: 0.15, yaw: -2, pitch: -15, lift: 2.8, fov: 62, time: 2, ease: 'linear' }],
+      { act: { player: { face: 148 } }, light: { color: 0xffa878, power: 0.9, time: 0.5 }, sound: 'rumble', wait: 0.6 },
+      // 越過肩膀望向燒紅的城，再切到正上方，小船漂在映著火光的河上
+      { act: { city: { hide: false, lit: false } }, camera: [{ at: 'player', follow: true, zoom: 0.13, yaw: -30, pitch: -2, lift: 1.9, fov: 50 }, { at: 'player', follow: true, zoom: 0.15, yaw: -36, pitch: -6, lift: 2.4, fov: 54, time: 2, ease: 'linear' }],
         line: { name: '船夫', text: '「冒險者公會的燈還亮著。去那裡吧，他們會記得你的名字。」', time: 4, over: true }, wait: 2.2 },
       { camera: [{ at: 'boat', follow: true, zoom: 0.4, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 14 }, { at: 'boat', follow: true, zoom: 0.85, yaw: 20, pitch: 86, lift: 0, fov: 42, roll: 0, time: 3.4, ease: 'linear' }], sound: 'water', wait: 2.1 },
       { fade: { to: 1, time: 0.9 }, wait: 1.1 },

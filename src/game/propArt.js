@@ -863,7 +863,51 @@ function buildWagon() {
   return root;
 }
 
-const STAGE_BUILDS = { daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
+/** 提燈：鐵架、會亮的燈芯與光暈。原點在燈的中心 */
+function buildLantern(size = 1) {
+  const root = new THREE.Group(), lit = new THREE.Group();
+  const frame = new THREE.Mesh(merge([
+    box('iron', [0.2, 0.03, 0.2], [0, -0.14, 0]), box('iron', [0.22, 0.04, 0.22], [0, 0.14, 0]), box('iron', [0.05, 0.08, 0.05], [0, 0.19, 0]),
+    ...[-0.085, 0.085].flatMap((x) => [-0.085, 0.085].map((z) => box('iron', [0.02, 0.27, 0.02], [x, 0, z]))),
+  ]), propMaterial());
+  frame.castShadow = true;
+  lit.add(ownMesh(new THREE.BoxGeometry(0.13, 0.22, 0.13), new THREE.MeshBasicMaterial({ color: 0xffd890, toneMapped: false, fog: false })));
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const c = canvas.getContext('2d'), glow = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, alpha] of [[0, 0.8], [0.25, 0.32], [0.6, 0.08], [1, 0]]) glow.addColorStop(at, `rgba(255,190,100,${alpha})`);
+  c.fillStyle = glow;
+  c.fillRect(0, 0, 64, 64);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+  halo.userData.ownMaterial = true;
+  halo.scale.setScalar(2.2);
+  lit.add(halo);
+  root.add(frame, lit);
+  root.scale.setScalar(size);
+  root.userData.lamp = lit;
+  return root;
+}
+
+/** 接應船：比渡船長的平底船，船頭在 +z、掛著一盞燈。原點在水線，userData.lamp 是會熄滅的燈火 */
+function buildLongboat() {
+  const root = new THREE.Group(), side = 1.05, half = 3.6;
+  const hull = new THREE.Mesh(merge([
+    box('planks', [side * 2, 0.12, half * 2], [0, 0.02, 0]),
+    ...[-side, side].flatMap((x) => [box('beam', [0.14, 0.62, half * 2], [x, 0.26, 0]), box('planks', [0.24, 0.08, half * 2], [x, 0.6, 0])]),
+    box('beam', [side * 2 + 0.14, 0.62, 0.14], [0, 0.26, -half]),
+    box('planks', [side * 2 + 0.1, 0.12, 1.3], [0, 0.42, half + 0.42], -0.62),
+    ...[-2.3, 0, 2.3].map((z) => box('planks', [side * 2, 0.08, 0.36], [0, 0.4, z])),
+    box('beam', [0.1, 2.3, 0.1], [0, 1.3, half - 0.1]), box('beam', [0.08, 0.08, 0.7], [0, 2.4, half + 0.2]),
+  ]), propMaterial());
+  hull.castShadow = hull.receiveShadow = true;
+  const lantern = buildLantern(1.3);
+  lantern.position.set(0, 2.08, half + 0.48);
+  root.add(hull, lantern);
+  root.userData.lamp = lantern.userData.lamp;
+  return root;
+}
+
+const STAGE_BUILDS = { longboat: buildLongboat, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {

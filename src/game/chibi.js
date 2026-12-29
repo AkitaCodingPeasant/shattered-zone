@@ -576,6 +576,7 @@ const seg = (k, a, b) => clamp01((k - a) / (b - a));
 const smooth = (x) => x * x * (3 - 2 * x);
 const easeOut = (x) => 1 - (1 - x) ** 3;
 const SWEEP_TIME = 0.07;
+const CROUCH_DROP = 0.3; // 蹲下時身體降低幾公尺
 
 const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
@@ -600,6 +601,7 @@ export function bladeParryPose(time, contact = null) {
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
  *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、cast 施放 0～1
+ *  crouch 單膝蹲下 0～1（雙腳另外用 crouchFeet）、signal 舉起左拳示意停下 0～1，只有演出會用
  *  parry 刀返的架刀程度 guard 或甩刀進度 sweep（0～1）
  */
 export function poseChibi(char, st = {}) {
@@ -735,6 +737,10 @@ export function poseChibi(char, st = {}) {
     u.inner.rotation.z += tilt * work.w;
     u.inner.position.y -= drop * work.w;
   }
+  if (st.crouch) {
+    u.inner.rotation.x += 0.1 * st.crouch;
+    u.inner.position.y -= CROUCH_DROP * st.crouch;
+  }
   if (archer) u.head.quaternion.premultiply(_q.setFromAxisAngle(_v.set(0, 1, 0), -archer.turn));
   // 身體前傾、扭動時，頭大致維持看著前方
   if (step || body) u.head.quaternion.slerp(_q.copy(u.inner.quaternion).invert(), 0.8 * Math.min(1, walkK + runK));
@@ -766,6 +772,7 @@ export function poseChibi(char, st = {}) {
       w: 1,
     };
   }
+  if (st.signal > 0.01) hands.l = { p: new THREE.Vector3(-0.5, Y(1.3), 0.24), w: smooth(st.signal) };
   // 施放符文：左手往前伸，掌心發光
   const castW = st.cast != null ? smooth(seg(st.cast, 0, 0.25)) * (1 - smooth(seg(st.cast, 0.8, 1))) : 0;
   if (castW > 0) hands.l = { p: new THREE.Vector3(-0.08, Y(0.98), 0.5), w: castW };
@@ -901,6 +908,14 @@ export function poseChibiFeet(char, dt = 0, dx = 0, dz = 0, roll = 0, fixedTime 
       FOOT_Y + Math.max(0, side * lift), FOOT_Z + side * 0.24 * swing * gait.z);
     moveFoot(char.userData, boots[i], side);
   }
+}
+
+/** 單膝蹲下的雙腳：左腳踩在前面，右腳在後、腳尖著地。接在 poseChibiFeet() 之後呼叫 */
+export function crouchFeet({ userData: { boots } }, k) {
+  boots.forEach((boot, i) => {
+    boot.position.z += (i ? -0.24 : 0.17) * k;
+    if (i) { boot.position.y += 0.05 * k; boot.rotation.x += 0.9 * k; }
+  });
 }
 
 export const CHIBI_CENTER_Y = CENTER_Y;

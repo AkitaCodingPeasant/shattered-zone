@@ -210,19 +210,23 @@ export function finishOpening(save) {
   return save;
 }
 
-/** 新存檔：從新手關開始，身上只有一把短刀。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
+const OPENING_BOLTS = 10; // 新手關開始時口袋裡的弩矢，不含弩上的一發
+/** 新手關開始時身上的東西：上好弦的手弩、一小疊弩矢與錫匣 */
+export const openingLoadout = () => ({
+  weapons: [null, null, makeItem('handxbow')],
+  runes: [null, null, null], // 符文手環 Z／X／C
+  armor: [null, null],       // 胸甲、頭盔
+  pockets: [{ ...makeItem('bolt', OPENING_BOLTS), x: 0, y: 0 }], // 口袋（4 個 1×1）
+  backpack: null,            // 背著的背包（內容物在 backpack.contents）
+  vault: makeItem('vault_tin'), // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
+});
+
+/** 新存檔：從新手關開始，身上只有一把手弩與幾支弩矢。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
 export function defaultSave() {
   return {
     money: START_MONEY,
     stash: [],
-    loadout: {
-      weapons: [null, null, makeItem('dagger')],
-      runes: [null, null, null], // 符文手環 Z／X／C
-      armor: [null, null],                          // 胸甲、頭盔
-      pockets: [],                                  // 口袋（4 個 1×1）
-      backpack: null,                               // 背著的背包（內容物在 backpack.contents）
-      vault: makeItem('vault_tin'),                 // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
-    },
+    loadout: openingLoadout(),
     skill: 'roll',
     gotRunesV2: true,
     gotModsV1: true,

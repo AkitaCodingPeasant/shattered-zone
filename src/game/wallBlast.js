@@ -1,4 +1,4 @@
-// 演出專用的爆破場面：炸開的城牆（citywall）與掃過馬車隊的塵浪（gust）。用法見 data/cutscenes.js 的 props 與 act。
+// 演出專用的爆破場面：炸開的城牆（citywall）、燒到崩塌的工廠（factory）與夾著碎石的塵浪（gust）。用法見 data/cutscenes.js 的 props 與 act。
 // 城牆平常是完整的一面，由 fracture.js 先切成拼得起來的不規則碎塊，炸開才散掉。
 // 石塊逐塊模擬：受重力、落地彈跳、停下後墊高那一格，後來的石塊就會堆上去。石塊之間不互撞，數量才能多。
 // 亂數固定，每次播放都一樣，鏡頭才對得準。火是不透明的低面數圓球、煙是半透明的圓球，靠縮放出現與消失，全部用 InstancedMesh。
@@ -17,6 +17,13 @@ const TOWER = { x: 8.6, half: 1.95, height: 8.2, thick: 0.95, stump: 3, topple: 
 const CORE = new THREE.Vector3(0, 1.7, -2.2);                             // 爆心，在牆內側，石塊才會往外（+z）噴
 const CORE_R = 4.4;                                                       // 離爆心多近的石塊直接炸飛
 const FIRE = [[0, 0xfff6d8], [0.18, 0xffc04a], [0.45, 0xf0601e], [0.75, 0x8e2418], [1, 0x2c1a1c]].map(([k, c]) => [k, new THREE.Color(c)]);
+
+const PLANT = { half: 9, depth: 4.5, height: 5.6, thick: 0.6, roof: 2.8 }; // 工廠：半寬、半深、牆高、牆厚、屋脊比牆高多少
+const STACKS = [{ x: 5.6, z: -0.6, height: 13, stump: 5.2, at: 0.25 }, { x: -6.4, z: -1.6, height: 10.5, stump: 4.4, at: 1.5 }]; // 兩支煙囪：位置、高、斷在多高、幾秒後倒
+const STACK = { half: 0.95, thick: 0.4 };
+const DOOR = { half: 1.4, height: 3.1 }, WINDOWS = [-7, -4.1, 4.1, 7], WINDOW = { half: 0.7, from: 1.5, to: 3.7 };
+const BRICK = 0x8a5648, SOOT = 0x54403c, ROOF = 0x34333a; // 乘在石牆顏色上
+const BLAZE = { power: 240, range: 46 };                  // 火光照亮四周的亮度與距離
 
 const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
@@ -122,6 +129,7 @@ class BlastProp {
       batch.castShadow = batch.receiveShadow = true;
       for (const s of pieces) {
         s.i = batch.addInstance(batch.addGeometry(s.geometry));
+        if (s.tint) batch.setColorAt(s.i, _c.set(s.tint).multiplyScalar(this.range(0.86, 1.1)));
         s.geometry.dispose();
         s.geometry = null;
       }
@@ -358,6 +366,190 @@ export class CityWall extends BlastProp {
       s.at = TOWER.crumble + s.row * 0.035 + this.range(0, 0.12);
       s.push = new THREE.Vector3(this.range(-2.6, 0.8), 0, this.range(-0.6, 2.6));
     }
+  }
+}
+
+/**
+ * 燒起來的磚造工廠，正面朝 +z，原點在正中央的地面。一出現就在燒；blast：屋頂塌陷、正面往外倒、煙囪折斷。
+ * 塌掉之後繼續悶燒，lit: false 收掉照亮四周的火光（和槍口閃光共用一盞燈，要開槍之前先收）。
+ */
+export class Factory extends BlastProp {
+  constructor(raid, def, pos) {
+    super(raid, def, pos, { seed: 53, smoke: 420, fire: 720 });
+    const { half, depth, height, thick, roof } = PLANT, y0 = this.y0 = pos.y - 0.2;
+    this.lit = true;
+    this.heat = 1; // 火勢
+    const slab = (part, rect, d, spacing, tint, place) => fracture({ rect, depth: d, spacing: () => spacing, place }, this.rnd).map(({ center, size, geometry }) => {
+      const s = this.stone('piece', center, size, geometry);
+      return Object.assign(s, { part, tint });
+    });
+    const onZ = (x, z, sign) => (u, v, w) => new THREE.Vector3(pos.x + x + u, y0 + v, pos.z + z - sign * w);
+    const onX = (x, z, sign) => (u, v, w) => new THREE.Vector3(pos.x + x - sign * w, y0 + v, pos.z + z + u);
+    // 正面：門與四扇窗之間的牆
+    const front = (rect) => slab('front', rect, thick, 1.05, BRICK, onZ(0, depth, 1));
+    const holes = [...WINDOWS.map((x) => [x - WINDOW.half, x + WINDOW.half, WINDOW.from, WINDOW.to]), [-DOOR.half, DOOR.half, 0, DOOR.height]].sort((a, b) => a[0] - b[0]);
+    let left = -half;
+    for (const [a, b, low, high] of holes) {
+      front([left, 0, a, height]);
+      if (low) front([a, 0, b, low]);
+      front([a, high, b, height]);
+      left = b;
+    }
+    front([left, 0, half, height]);
+    slab('back', [-half, 0, half, height], thick, 1.5, SOOT, onZ(0, -depth, -1));
+    // 兩側的階梯形山牆，蓋住屋頂的三角形
+    for (const sign of [-1, 1]) {
+      const wall = (rect) => slab('side', rect, thick, 1.15, BRICK, onX(sign * half, 0, sign));
+      wall([-depth + thick, 0, depth - thick, height]);
+      for (const [w, a, b] of [[3.9, 0, 1.15], [2.5, 1.15, 2.3], [1.1, 2.3, 3.4]]) wall([-w, height + a, w, height + b]);
+    }
+    // 兩片斜屋頂
+    const run = depth + 0.35, slope = Math.hypot(run, roof), up = roof / slope, out = run / slope;
+    for (const sign of [-1, 1]) slab('roof', [-half + thick, 0, half - thick, slope], 0.3, 1.25, ROOF,
+      (u, v, w) => new THREE.Vector3(pos.x + u, y0 + height + v * up - w * out, pos.z + sign * (run - v * out - w * up)));
+    this.stacks = STACKS.map((def) => {
+      const { half: r, thick: t } = STACK, stones = [];
+      for (const sign of [-1, 1]) {
+        stones.push(...slab('stack', [-r, 0, r, def.height], t, 0.85, SOOT, onZ(def.x, def.z + sign * r, sign)));
+        stones.push(...slab('stack', [t - r, 0, r - t, def.height], t, 0.85, SOOT, onX(def.x + sign * r, def.z, sign)));
+      }
+      const lip = r + 0.18;
+      for (const sign of [-1, 1]) {
+        stones.push(...slab('stack', [-lip, def.height - 0.9, lip, def.height - 0.3], 0.3, 0.9, BRICK, onZ(def.x, def.z + sign * lip, sign)));
+        stones.push(...slab('stack', [-lip, def.height - 0.9, lip, def.height - 0.3], 0.3, 0.9, BRICK, onX(def.x + sign * lip, def.z, sign)));
+      }
+      return { ...def, stones, angle: 0.03, speed: 0.22, hinge: new THREE.Vector3(pos.x + def.x, y0 + def.stump, pos.z + def.z + STACK.half) };
+    });
+    for (let k = 0; k < 240; k++) {
+      const size = this.range(0.12, 0.38);
+      this.stone('chunk', new THREE.Vector3(pos.x + this.range(-half, half), y0 + this.range(1, height + 1.5), pos.z + this.range(-depth, depth)), new THREE.Vector3(size, size * this.range(0.6, 1), size)).hidden = true;
+    }
+    this.build();
+    // 屋裡的火光，從門窗透出來
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - 1.4, height - 0.6), new THREE.MeshBasicMaterial({ color: 0xff8a2c, toneMapped: false, fog: false }));
+    this.glow.position.set(pos.x, y0 + height / 2 - 0.1, pos.z + depth - thick - 0.7);
+    // 門楣上的記號：圓環裡一道往下的箭形。劇情之後才解釋
+    const iron = new THREE.MeshStandardMaterial({ color: 0x16151a, roughness: 0.7 });
+    this.sign = new THREE.Group();
+    const bar = (w, h, x, y, turn) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), iron); m.position.set(x, y, 0); m.rotation.z = turn; return m; };
+    this.sign.add(new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.1, 6, 20), iron), bar(0.15, 1.5, 0, 0, 0), bar(0.15, 0.72, -0.24, -0.36, 0.72), bar(0.15, 0.72, 0.24, -0.36, -0.72));
+    this.sign.position.set(pos.x, y0 + 4.45, pos.z + depth + 0.1);
+    this.root.add(this.glow, this.sign);
+    for (let k = 0; k < 90; k++) { this.burn(1 / 30); this.fire.update(1 / 30); this.smoke.update(1 / 30); } // 一開場就燒得很旺
+  }
+
+  act(a) {
+    super.act(a);
+    if (a.lit != null) this.lit = a.lit;
+    if (a.hide || a.lit === false) this.dim();
+  }
+
+  explode() {
+    const { rnd, pos, y0 } = this;
+    this.glow.visible = false;
+    for (const s of this.stones) {
+      const x = s.home.x - pos.x, z = s.home.z - pos.z, y = s.home.y - y0, mid = Math.abs(x) / PLANT.half;
+      if (s.kind === 'chunk') {
+        s.at = this.range(0.1, 0.9);
+        s.push = new THREE.Vector3(this.range(-5, 5), this.range(1, 8), this.range(-2, 9));
+        if (rnd() < 0.16) s.trail = 1.2;
+      } else if (s.part === 'roof') { // 屋脊中間先陷下去，往兩側蔓延
+        s.at = mid * 0.55 + this.range(0, 0.15);
+        s.push = new THREE.Vector3(-Math.sign(x) * this.range(0, 1), -1.5, -Math.sign(z) * this.range(0.3, 1.4));
+      } else if (s.part === 'front') { // 上半往外倒，下緣留一排殘牆
+        if (y < 0.9 + mid * 2.2 + this.range(-0.5, 0.5)) continue;
+        s.at = 0.4 + mid * 0.5 + this.range(0, 0.12);
+        s.push = new THREE.Vector3(this.range(-0.8, 0.8), this.range(-0.3, 1), 0.8 + y * this.range(0.45, 0.8));
+      } else if (s.part === 'side' || s.part === 'back') {
+        if (y < 2.4 + this.range(-0.8, 1.4)) continue;
+        s.at = 0.75 + this.range(0, 0.4);
+        s.push = new THREE.Vector3(-Math.sign(x) * this.range(0, 2) * (s.part === 'side' ? 1 : 0), 0, s.part === 'back' ? this.range(0, 2) : this.range(-0.6, 0.6));
+      }
+    }
+    // 屋頂塌下去，把火壓出門窗、往上衝
+    for (let k = 0; k < 150; k++) {
+      this.fire.add(_axis.set(pos.x + this.range(-7, 7), y0 + this.range(1, 5), pos.z + this.range(-2, 4)), _v.set(this.range(-4, 4), this.range(5, 19), this.range(-1, 9)),
+        { size: this.range(0.3, 1.1), life: this.range(0.6, 1.5), drag: 2.2, lift: 3, delay: this.range(0.1, 0.8) }, rnd);
+    }
+    for (let k = 0; k < 170; k++) {
+      this.fire.add(_axis.set(pos.x + this.range(-7, 7), y0 + 4, pos.z), _v.set(this.range(-9, 9), this.range(6, 20), this.range(-3, 13)), { size: this.range(0.04, 0.12), life: this.range(1.4, 3.6), drag: 0.6, lift: -6, delay: this.range(0.1, 0.9) }, rnd);
+    }
+    for (let k = 0; k < 90; k++) {
+      this.smoke.add(_axis.set(pos.x + this.range(-9, 9), y0 + this.range(0.3, 2), pos.z + 4 + this.range(0, 2)), _v.set(this.range(-5, 5), this.range(0.3, 4), this.range(3, 10)),
+        { size: this.range(0.9, 2.2), life: this.range(1.6, 3.2), drag: 1.5, lift: 0.8, color: 0x7c6a60, delay: this.range(0.5, 1.3) }, rnd);
+    }
+  }
+
+  /** 每秒往外冒的火與煙 */
+  burn(dt) {
+    const { rnd, pos, y0, heat } = this, { half, depth, height, roof } = PLANT, fallen = this.time > 0.9;
+    const often = (rate) => { let n = Math.floor(rate * dt); if (rnd() < rate * dt - n) n++; return n; };
+    for (let k = often(330 * heat); k > 0; k--) {
+      const spot = rnd();
+      if (fallen) _axis.set(pos.x + this.range(-half, half) * 0.9, y0 + this.range(0.2, 1.4), pos.z + this.range(-depth, depth));
+      else if (spot < 0.4) _axis.set(pos.x + [...WINDOWS, 0][Math.floor(rnd() * 5)] + this.range(-0.5, 0.5), y0 + this.range(1.8, 3.2), pos.z + depth + 0.1); // 從門窗竄出來
+      else { const z = this.range(-depth, depth); _axis.set(pos.x + this.range(-half, half) * 0.92, y0 + height + roof * (1 - Math.abs(z) / depth), pos.z + z); } // 屋頂
+      this.fire.add(_axis, _v.set(this.range(-0.7, 0.7), this.range(1.5, 4), !fallen && spot < 0.4 ? this.range(0.5, 1.6) : this.range(-0.5, 0.5)), { size: this.range(0.14, 0.62), life: this.range(0.45, 1), drag: 0.6, lift: 5 }, rnd);
+    }
+    for (let k = often(34 * heat); k > 0; k--) this.fire.add(_axis.set(pos.x + this.range(-half, half), y0 + this.range(3, 7), pos.z + this.range(-depth, depth)), _v.set(this.range(-1, 3), this.range(3, 8), this.range(0, 3)), { size: this.range(0.03, 0.08), life: this.range(1.2, 3), drag: 0.3, lift: 0.5 }, rnd); // 火星
+    for (let k = often(30 * Math.max(0.5, heat)); k > 0; k--) this.smoke.add(_axis.set(pos.x + this.range(-half, half) * 0.8, y0 + (fallen ? 1.5 : height + roof), pos.z + this.range(-2, 2)), _v.set(this.range(0.2, 2.2), this.range(3, 6), this.range(-0.6, 0.6)), { size: this.range(1.3, 3), life: this.range(3, 5), drag: 0.2, lift: 0.4, color: 0x3a3234 }, rnd);
+  }
+
+  tick(dt) {
+    const t = this.time;
+    if (t > 1.5) this.heat = Math.max(0.4, this.heat - dt * 0.12);
+    this.burn(dt);
+    this.glow.material.color.set(0xff8a2c).multiplyScalar(0.9 + 0.2 * this.rnd());
+    this.light(t);
+    if (t < 0) return;
+    if (t > 0.55 && this.sign.visible) { // 記號跟著正面牆掉下來
+      this.sign.position.y -= (t - 0.55) * 9 * dt;
+      this.sign.position.z += 2.6 * dt;
+      this.sign.rotation.x += 1.5 * dt;
+      if (this.sign.position.y < this.y0 + 0.3) this.sign.visible = false;
+    }
+    for (const s of this.stones) if (s.state === 'held' && s.at != null && t >= s.at) this.loose(s, s.push, 3);
+    this.stacks.forEach((stack, i) => { if (t >= stack.at) this.topple(stack, dt, i ? -1 : 1); });
+  }
+
+  /** 煙囪從中間折斷，往 side 那側與正面傾倒，碰到東西就散開 */
+  topple(stack, dt, side) {
+    stack.speed += Math.sin(stack.angle) * 2.6 * dt;
+    stack.angle += stack.speed * dt;
+    const axis = stack.axis ??= new THREE.Vector3(1, 0, -0.55 * side).normalize(), turn = new THREE.Quaternion().setFromAxisAngle(axis, stack.angle), arm = new THREE.Vector3();
+    for (const s of stack.stones) {
+      if (s.state !== 'held' || s.home.y < stack.hinge.y + ((s.home.x * 7.3) % 1) * 0.6) continue;
+      arm.subVectors(s.home, stack.hinge).applyQuaternion(turn);
+      s.p.copy(stack.hinge).add(arm);
+      s.q.copy(turn);
+      s.limit ??= this.range(0.8, 1.6);
+      if (stack.angle < s.limit && s.p.y > this.raid.world.heightAt(s.p.x, s.p.z) + 0.6) continue;
+      this.loose(s, _v.crossVectors(axis, arm).multiplyScalar(stack.speed * 0.8).add(_axis.set(this.range(-1, 1), this.range(-0.5, 1.5), this.range(-0.5, 1.5))), 3);
+    }
+  }
+
+  /** 搖曳的火光，借用槍口閃光的燈 */
+  light(t) {
+    if (!this.lit) return;
+    const { effects } = this.raid, { flash } = effects, burst = t > 0 ? 1.6 * Math.exp(-t * 1.2) : 0;
+    this.lamp ??= flash.distance;
+    flash.distance = BLAZE.range;
+    flash.position.set(this.pos.x, this.y0 + 6, this.pos.z + 8);
+    flash.intensity = BLAZE.power * (this.heat + burst) * (0.88 + 0.24 * this.rnd());
+    effects.flashT = 0.1;
+  }
+
+  dim() {
+    if (this.lamp == null) return;
+    const { effects } = this.raid;
+    effects.flash.distance = this.lamp;
+    effects.flash.intensity = effects.flashT = 0;
+    this.lamp = null;
+  }
+
+  dispose() {
+    this.dim();
+    super.dispose();
   }
 }
 

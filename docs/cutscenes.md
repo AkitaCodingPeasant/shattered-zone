@@ -22,6 +22,11 @@
 | 演員倒下與爬起來 | 步驟 `act` 的 `fall` 與 `rise`。倒下共用 `src/game/fallMotion.js`，爬起來的影格在 `src/game/riseMotion.js` |
 | 城牆爆破、塵浪與碎石 | 道具 `citywall`、`gust`，步驟 `act` 用 `charge`（石縫撐開透光）與 `blast`（引爆）。石塊、火與煙的模擬在 `src/game/wallBlast.js`，尺寸、爆心與城樓倒塌時間在檔案開頭。沒炸之前是完整的一面牆，由 `src/game/fracture.js` 先切成拼得起來的不規則碎塊 |
 | 打鬥場面 | `src/game/stageFight.js`：浪人替身的招式與刀光、演員揮刀開槍、彈開子彈、打飛後插在地上的武器、會被劈開的弩箭。只有畫面，沒有命中判定；用步驟的 `cues` 排節拍，範例是 `ronin_intro` |
+| 燃燒的工廠 | 道具 `factory` 一出現就在燒，`blast` 讓它崩塌並繼續悶燒。`src/game/wallBlast.js` 的 `Factory`，尺寸、煙囪與倒塌時間在檔案開頭。火光和槍口閃光共用一盞燈，有人要開槍前先寫 `lit: false` |
+| 蹲下與舉拳 | 步驟 `act` 的 `crouch`、`signal`。蹲著的人一移動就會站起來 |
+| 只看得出輪廓的人 | 演員填 `shade` |
+| 接應船與提燈 | 道具 `longboat`、`lantern`，在 `propArt.js` 的 `STAGE_BUILDS`；`lamp: false` 熄燈 |
+| 地圖上的遺體不要入鏡 | 演出填 `noBodies: true`，用步驟 `bodies: true` 放回來 |
 | 景深與移焦 | 步驟 `focus`，焦點可以跟著道具或浪人的槍口。模糊在 `src/game/depthFocus.js`，由 `src/game/vision.js` 的 `setFocus()` 在最後合成前套用，沒用到時不佔效能 |
 | 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前只有奧托 |
 | 逐件穿裝備 | 步驟 `wear`，只換玩家的外觀，演完恢復 |

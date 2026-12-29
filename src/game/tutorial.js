@@ -3,6 +3,7 @@ import { playTone } from '../core/audio.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
 const isRanged = (it) => !!it && ITEMS[it.id].cat === 'weapon' && ITEMS[it.id].weapon.kind !== 'melee';
+const holds = (w) => !!w && isRanged(w.item);
 const isHeal = (it) => ITEMS[it.id].cat === 'med';
 const hunting = (raid) => raid.enemies.filter((e) => !e.dead && e.foe?.actor === raid.player && !e.foe.wary && (e.state === 'combat' || e.state === 'track'));
 
@@ -12,9 +13,9 @@ const STEPS = {
   search: { done: (t) => t.raid.lootTarget?.kind === 'body' },
   bandage: { done: (t) => t.healed || t.carried(isHeal) },
   heal: { ready: (t) => t.raid.player.hp < t.raid.player.maxHp && t.carried(isHeal), done: (t) => t.healed },
-  gun: { done: (t) => t.guns.length > 0 || t.carried(isRanged) },
+  gun: { done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
   ammo: { done: (t) => t.guns.some((w) => w.mag > 0) || t.raid.player.bag.count('ball') > 0 },
-  equip: { ready: (t) => t.carried(isRanged), done: (t) => t.guns.length > 0 },
+  equip: { ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
   reload: { ready: (t) => t.guns.some((w) => t.raid.player.ammoFor(w) > 0), done: (t) => t.guns.some((w) => w.mag > 0) },
   switch: { ready: (t) => t.raid.player.weapons.filter(Boolean).length > 1, done: (t) => t.switched },
   run: { done: (t, s) => t.ran >= s.dist },
@@ -40,6 +41,7 @@ export class Tutorial {
     this.steps = ordered ? steps : [];
     this.tips = tips;
     this.learned = new Set(learned);
+    this.given = raid.player.states.find(holds)?.item.id ?? null; // 一開始就帶著的手弩：教撿槍與裝填時不算
     this.start = raid.player.pos.clone();
     this.last = raid.player.pos.clone();
     this.walked = this.ran = 0;
@@ -50,8 +52,8 @@ export class Tutorial {
     this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0 };
   }
 
-  /** 裝在身上的遠程武器 */
-  get guns() { return this.raid.player.states.filter((w) => w && isRanged(w.item)); }
+  /** 裝在身上的遠程武器，不含一開始就帶著的 */
+  get guns() { return this.raid.player.states.filter((w) => holds(w) && w.item.id !== this.given); }
   carried(test) { const { bag } = this.raid.player; return [bag.pockets, bag.pack].some((g) => g?.items.some(test)); }
 
   update(dt) {
@@ -108,7 +110,7 @@ export class Tutorial {
     if (this.tips.includes(cur)) {
       if (cur.melee && w?.kind === 'melee') text = w.def.backstab > 1 ? cur.stab : cur.melee;
     } else if (raid.invOpen) text = (raid.lootTarget && cur.loot) || cur.inv || text;
-    else if (cur.draw && !isRanged(w?.item)) text = cur.draw;
+    else if (cur.draw && !this.guns.includes(w)) text = cur.draw;
     return { text, done: this.doneT > 0 };
   }
 }

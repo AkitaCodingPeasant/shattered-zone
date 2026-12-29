@@ -11,7 +11,7 @@ import { SOUNDS as LAUNCH_SOUNDS } from '../data/weaponSounds.js';
 import { stepSound } from '../data/bodySounds.js';
 import { blips, voiceOf, VOICE_VOLUME } from '../data/voices.js';
 import { CameraRig } from './cameraRig.js';
-import { footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
+import { crouchFeet, footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
 import { closeEyes, makeFall, poseFall } from './fallMotion.js';
 import { makeBossModel } from './bossModels.js';
@@ -19,7 +19,7 @@ import { makeRise, riseEyes } from './riseMotion.js';
 import { aimPoint, RoninStage, StageBlade, StageBolt, stageBlood, stageClash, stageShot, StageSwing } from './stageFight.js';
 import { makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
-import { CityWall, Gust } from './wallBlast.js';
+import { CityWall, Factory, Gust } from './wallBlast.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
 const RETURN_TIME = 0.7;   // 演完鏡頭回到玩家身上的時間
@@ -46,9 +46,20 @@ const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
 /** 不是整件移動的道具：有自己的模擬 */
-const BLAST_PROPS = { citywall: CityWall, gust: Gust, bolt: StageBolt };
+const BLAST_PROPS = { citywall: CityWall, factory: Factory, gust: Gust, bolt: StageBolt };
+
+/** 演員填 shade 時全身用這種深色，只看得出輪廓 */
+function silhouette(mesh, color) {
+  const dark = new THREE.MeshStandardMaterial({ color, roughness: 1 });
+  mesh.traverse((o) => { if (o.isMesh) o.material = dark; });
+}
 
 const SOUNDS = {
+  // 大火：低沉的呼嘯加上木頭爆裂聲
+  blaze: () => {
+    playNoise({ vol: 0.4, from: 320, to: 130, dur: 3.2, type: 'lowpass' });
+    for (let k = 0; k < 14; k++) setTimeout(() => playNoise({ vol: 0.1 + (k % 4) * 0.05, from: 2600 - (k * 391) % 1500, to: 600, dur: 0.035, q: 2 }), k * 190 + (k * 67) % 130);
+  },
   cut: () => playLayers(FLESH_CUT, 0.5),
   xbow: () => playLayers(LAUNCH_SOUNDS.xbowShot, 0.6),
   split: () => { playLayers(PARRY_CLANG, 0.6); playNoise({ vol: 0.5, from: 2600, to: 700, dur: 0.1, q: 1.2 }); },
@@ -105,6 +116,8 @@ class Actor {
     this.goal = null;        // 移動中：{ to, speed, run, face }
     this.motion = null;      // 正在播的招式影格 { id, t }，只有用影格動作的 Boss 有；播完停在最後一格
     this.aimK = this.aimTo = 0; // 舉槍程度
+    this.crouchK = this.crouchTo = 0; // 蹲下程度
+    this.signalK = this.signalTo = 0; // 舉拳示意的程度
     this.swing = null;       // 正在揮的武器（stageFight.js 的 StageSwing）
     this.stage = null;       // 浪人的招式與刀光（stageFight.js 的 RoninStage）
     this.leap = null;        // 跳起來：{ height, time, t }
@@ -133,7 +146,7 @@ class Actor {
     this.ride = null;
   }
 
-  act({ face, fall, rise, hide, weapon, clip, aim, gesture, swing, leap, bloody }) {
+  act({ face, fall, rise, hide, weapon, clip, aim, crouch, signal, gesture, swing, leap, bloody }) {
     if (gesture !== undefined) this.gesture = gesture;
     if (face != null) this.wantYaw = rad(face);
     if (clip !== undefined) this.motion = clip && { id: clip, t: 0 };
@@ -141,6 +154,8 @@ class Actor {
     if (leap) this.leap = { ...leap, t: 0 };
     if (bloody != null) this.stage.blood.visible = bloody;
     if (aim != null) this.aimTo = aim ? 1 : 0;
+    if (crouch != null) this.crouchTo = crouch ? 1 : 0;
+    if (signal != null) this.signalTo = signal ? 1 : 0;
     if (fall) this.drop(fall);
     if (rise && this.fall) {
       this.rise = makeRise(this.fall, rise === true ? undefined : rise);
@@ -223,7 +238,10 @@ class Actor {
     if (!ride && footfall(mesh)) this.raid.cutscenes.step(pos, !!goal?.run);
     this.aimK += (this.aimTo - this.aimK) * (1 - Math.exp(-dt * 8));
     this.recoil *= Math.exp(-dt * 14);
-    poseChibi(mesh, { time, moving: goal ? 1 : 0, running: !!goal?.run && !swing, calm: !this.aimTo && !swing, aimK: this.aimK, recoil: this.recoil, ...swing });
+    this.crouchK += ((goal ? 0 : this.crouchTo) - this.crouchK) * (1 - Math.exp(-dt * 11)); // 走動時站起來，停下才蹲
+    this.signalK += (this.signalTo - this.signalK) * (1 - Math.exp(-dt * 12));
+    if (this.crouchK > 0.01) crouchFeet(mesh, this.crouchK);
+    poseChibi(mesh, { crouch: this.crouchK, signal: this.signalK, time, moving: goal ? 1 : 0, running: !!goal?.run && !swing, calm: !this.aimTo && !swing, aimK: this.aimK, recoil: this.recoil, ...swing });
     if (this.motion) this.motion.t += dt;
     mesh.userData.ownPose?.({ time, dt, pos, yaw: this.yaw, moving: !!goal, running: !!goal?.run, clip: this.motion?.id, t: this.motion?.t, aimK: this.aimK, gesture: this.gesture }); // 有專屬姿勢的 Boss 與手下
   }
@@ -262,7 +280,8 @@ class PropActor {
 
   jump(pos) { this.pos.copy(pos); this.goal = null; }
 
-  act({ face, time = 0, hide, fall, jolt }) {
+  act({ face, time = 0, hide, fall, jolt, lamp }) {
+    if (lamp != null) this.mesh.userData.lamp.visible = lamp;
     if (jolt) this.shake = { power: jolt.power ?? 1, hits: jolt.hits ?? 1, t: 0 };
     if (face != null && time) this.turn = { from: this.yaw, to: rad(face), time, t: 0 };
     else if (face != null) { this.yaw = rad(face); this.turn = null; }
@@ -398,6 +417,7 @@ export class Cutscenes {
     for (const [id, def] of Object.entries(scene.actors ?? {})) this.addActor(id, def);
     for (const [id, def] of Object.entries(scene.beams ?? {})) this.addBeam(id, def);
     if (scene.empty) for (const e of raid.enemies) e.mesh.visible = false; // 演完由 updateVisibility 恢復
+    if (scene.noBodies) this.showBodies(false);
     raid.showExtracts(false);
     raid.vision.setLit(true);
     raid.ui.cinema.open();
@@ -432,11 +452,18 @@ export class Cutscenes {
     const mesh = makeChibi(look);
     setChibiArmor(mesh, (def.armor ?? npc?.armor ?? [null, null]).map((it) => it && makeItem(it)));
     setChibiWeapon(mesh, def.weapon ?? null);
+    if (def.shade != null) silhouette(mesh, def.shade);
     mesh.rotation.y = rad(def.face ?? 0);
     const actor = new Actor(raid, mesh, this.point(def.at), true);
     if (def.lie) actor.act({ fall: { kind: def.lie, laid: true } });
     mesh.visible = !def.hide;
     this.actors.set(id, actor);
+  }
+
+  /** 地圖上固定擺放的遺體（scriptedMaps.js）藏起來或放回去 */
+  showBodies(on) {
+    this.cur.noBodies = !on;
+    for (const c of this.raid.containers) if (c.kind === 'body') c.mesh.visible = on;
   }
 
   /** 玩家身上的裝備逐件藏起來或穿上，只換外觀，不動真正的裝備 */
@@ -511,6 +538,7 @@ export class Cutscenes {
   /** 收掉畫面與演員，不執行 done */
   clear() {
     const { raid } = this;
+    if (this.cur.noBodies) this.showBodies(true);
     if (this.cur.bare) this.wear({ armor: true, helm: true, pack: true, weapon: true });
     raid.hideout?.showDoor(true);
     for (const actor of this.actors.values()) actor.dispose();
@@ -613,6 +641,7 @@ export class Cutscenes {
       actor.act(a);
     }
     if (step.wear) this.wear(step.wear);
+    if (step.bodies != null) this.showBodies(step.bodies);
     for (const [id, m] of Object.entries(step.move ?? {})) {
       if (!m) { this.actor(id).goal = null; continue; }
       this.actor(id).goal = { to: this.point(m.to), speed: m.speed ?? (m.run ? RUN : WALK), run: m.run, face: m.face, back: m.back };

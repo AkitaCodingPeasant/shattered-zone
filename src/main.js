@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
-import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen } from './core/save.js';
+import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { RECIPE } from './data/recipes.js';
@@ -56,7 +56,7 @@ const TEST = import.meta.env.DEV && testQ.has('test')
 const OPENING_MAP = 'opening';
 
 function mapTestLoadout(map) {
-  if (map === OPENING_MAP) return { weapons: [null, null, makeItem('dagger')], armor: [null, null], pockets: [], vault: makeItem('vault_tin'), skill: 'roll' };
+  if (map === OPENING_MAP) return { ...openingLoadout(), skill: 'roll' };
   // 鑰匙與門試驗場：鑰匙收在鐵匣裡的鑰匙串，憑證收在銀片包
   const keys = map === 'lock-test' && {
     backpack: makeItem('bag_mid'),
