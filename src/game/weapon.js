@@ -20,6 +20,7 @@ export class Weapon {
     this.reloadT = 0;
     this.reloadDur = 0;
     this.swapTo = null; // 換彈完成時要換成的彈藥 id；裝好之前彈匣裡還是原本的，中斷就不換
+    this.resume = null; // 換彈被位移技能打斷：{ swapTo }，動作結束後由 Player.resumeReload() 從頭再裝；cancel() 會清掉
     this.fed = 0;       // 逐發裝填（def.reloadEach）：這一輪已經裝了幾發
     this.bloom = 0;     // 射擊擴散目前累積多少（弧度）
     this.idle = 0;      // 距離上一次開火幾秒
@@ -139,6 +140,7 @@ export class Weapon {
     this.burstLeft = 0;
     this.reloadT = 0;
     this.swapTo = null;
+    this.resume = null;
     this.draw = 0;
     this.melee = null;
   }

@@ -400,6 +400,7 @@ export class Player {
       this.finishReload(w);
       raid.ui.invDirty = true;
     }
+    this.resumeReload(input, w);
     if (input.wasPressed('KeyR')) this.reload();
     this.updateAmmoPick(dt, input, w);
 
@@ -718,14 +719,26 @@ export class Player {
       // 配件：快裝機構換彈不中斷、扣弦箭台保持拉弓
       const f = w.def.flags || {};
       const { reloadT, reloadDur, swapTo, draw } = w;
+      const resume = w.reloading ? { swapTo } : w.resume; // 連續墊步時沿用上一次記下的
       w.cancel();
       if (f.reloadMobile) Object.assign(w, { reloadT, reloadDur, swapTo });
+      else w.resume = resume;
       if (f.drawHold) w.draw = draw;
     }
     this.heal = null;
     this.spell = null;
     playWhoosh(0.3);
     this.raid.effects.dust(this.pos);
+  }
+
+  /** 位移技能打斷的換彈，動作結束後從頭再裝。這時按著攻擊而且還有子彈，就先開槍、不裝了 */
+  resumeReload(input, w) {
+    if (!w.resume || this.skill.active) return;
+    const { swapTo } = w.resume;
+    w.resume = null;
+    if (input.mouse.down && !this.holdFire && this.triggerReady && w.mag > 0 && !this.raid.invOpen) return;
+    if (swapTo) this.loadAmmo(this.cur, swapTo);
+    else this.reload();
   }
 
   reload() {
