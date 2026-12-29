@@ -98,14 +98,11 @@ export function describeItem(item) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     const cells = packCells(item), sects = packSections(item);
     meta = `${sects ? `${cells} 格` : `${pack[0]}×${pack[1]}`}<span class="dur">${used}/${cells}</span>`;
-    lines.push(`容量 ${sects ? `${cells} 格（${sects.map(([, , w, h]) => `${w}×${h}`).join('＋')}）` : `${pack[0]}×${pack[1]} 格`}，已用 ${used} 格`,
-      ...(sects ? ['有分隔：物品要整件放在同一個隔間裡'] : []), '空背包可以收進背包裡；裝了東西的不行');
   } else if (box) {
     const [bw, bh] = box.size;
-    const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     const n = item.contents?.length || 0;
     meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
-    lines.push(box.count ? `可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）` : `容量 ${bw}×${bh} 格，已用 ${used} 格`, ...(box.vault
+    lines.push(...(box.count ? [`可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）`] : []), ...(box.vault
       ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
       : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
@@ -121,8 +118,6 @@ export function describeItem(item) {
     if (uses.length) lines.push(`用途：${uses.map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`).join('、')}`);
   }
   if (d.quest) lines.push(d.noVault ? '任務物品：不能賣給商人，也不能放進貼身鐵匣；弄丟了，下次進戰局可以再找到' : '任務物品：不能賣給商人；遺失了可以找委託人重寄');
-  const [sw, sh] = itemSize(item, false);
-  lines.push(`佔 ${sw}×${sh} 格`);
   const kind = w ? `${SLOT_NAME[w.slot]}・${KIND_NAME[w.kind]}` : d.armor ? ARMOR_SLOT_NAME[d.armor.slot]
     : rune?.bossSummon ? '召喚護符' : box?.vault ? '貼身鐵匣' : CAT_NAME[d.cat];
   const relic = d.boss ? `Boss 遺物：${BOSS_NAMES[d.boss]}` : '';
