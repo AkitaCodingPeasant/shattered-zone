@@ -25,7 +25,8 @@
 | 燃燒的工廠 | 道具 `factory` 一出現就在燒，`blast` 讓它崩塌並繼續悶燒。`src/game/wallBlast.js` 的 `Factory`，尺寸、煙囪與倒塌時間在檔案開頭。火光和槍口閃光共用一盞燈，有人要開槍前先寫 `lit: false` |
 | 蹲下與舉拳 | 步驟 `act` 的 `crouch`、`signal`。蹲著的人一移動就會站起來 |
 | 只看得出輪廓的人 | 演員填 `shade` |
-| 接應船與提燈 | 道具 `longboat`、`lantern`，在 `propArt.js` 的 `STAGE_BUILDS`；`lamp: false` 熄燈 |
+| 渡鴉 | 演員填 `raven: { weapon, spare, hair }`。用弩射擊時 `shot` 加 `bolt: true`，沒有槍火與煙 |
+| 接應船與提燈 | 道具 `ship`、`lantern`，在 `propArt.js` 的 `STAGE_BUILDS`；`lamp: false` 熄燈。船的篷頂底下是全黑的背板，人用 `ride` 站進去只看得到模糊的輪廓 |
 | 地圖上的遺體不要入鏡 | 演出填 `noBodies: true`，用步驟 `bodies: true` 放回來 |
 | 景深與移焦 | 步驟 `focus`，焦點可以跟著道具或浪人的槍口。模糊在 `src/game/depthFocus.js`，由 `src/game/vision.js` 的 `setFocus()` 在最後合成前套用，沒用到時不佔效能 |
 | 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前只有奧托 |

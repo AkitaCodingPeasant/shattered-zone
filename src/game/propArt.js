@@ -888,26 +888,78 @@ function buildLantern(size = 1) {
   return root;
 }
 
-/** 接應船：比渡船長的平底船，船頭在 +z、掛著一盞燈。原點在水線，userData.lamp 是會熄滅的燈火 */
-function buildLongboat() {
-  const root = new THREE.Group(), side = 1.05, half = 3.6;
+/** 船殼：沿長度取幾個斷面，每一格貼一塊木板。width(t)、sheer(t)：t 從船尾 -1 到船頭 1 */
+function hullGeometry(half, width, sheer) {
+  const rows = [[-0.7, 0.6], [0.35, 0.86], [1.15, 0.97], [null, 1]], cols = 14, parts = []; // 每一排：[高度（null = 舷緣）, 寬度比例]
+  const point = (t, [y, k], side) => [side * width(t) * k, y ?? sheer(t), t * half + (t > 0.9 ? (y ?? 2.6) * 0.3 : 0)];
+  const quad = (a, b, c, d, area) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.computeVertexNormals();
+    parts.push(mapTo(g, area));
+  };
+  for (let c = 0; c < cols; c++) {
+    const t0 = -1 + 2 * c / cols, t1 = -1 + 2 * (c + 1) / cols;
+    for (let r = 0; r < rows.length - 1; r++) {
+      quad(point(t0, rows[r], 1), point(t0, rows[r + 1], 1), point(t1, rows[r + 1], 1), point(t1, rows[r], 1), r === 2 ? 'beam' : 'planks');
+      quad(point(t1, rows[r], -1), point(t1, rows[r + 1], -1), point(t0, rows[r + 1], -1), point(t0, rows[r], -1), r === 2 ? 'beam' : 'planks');
+    }
+    for (const side of [1, -1]) { // 舷牆內側
+      const [a, b] = side > 0 ? [t1, t0] : [t0, t1];
+      quad(point(a, [SHIP.deck, 0.95], side), point(a, [null, 0.95], side), point(b, [null, 0.95], side), point(b, [SHIP.deck, 0.95], side), 'planks');
+    }
+    quad([-width(t0) * 0.97, SHIP.deck, t0 * half], [-width(t1) * 0.97, SHIP.deck, t1 * half], [width(t1) * 0.97, SHIP.deck, t1 * half], [width(t0) * 0.97, SHIP.deck, t0 * half], 'planks'); // 甲板
+  }
+  for (let r = 0; r < rows.length - 1; r++) quad(point(-1, rows[r], -1), point(-1, rows[r + 1], -1), point(-1, rows[r + 1], 1), point(-1, rows[r], 1), 'planks'); // 船尾
+  return parts;
+}
+
+/**
+ * 接應船：有船艙、桅杆與篷頂的河船，船頭在 +z，原點在水線。
+ * 篷頂底下三面是全黑的，只有 +x 那側打開，站在裡面的人（cutscenes.js 用 ride 放在 SHIP.deck 高度）只看得到模糊的輪廓。
+ * userData.lamp 是船頭會熄滅的燈火
+ */
+const SHIP = { half: 9.5, beam: 2.9, deck: 1.3, hold: [-4.4, 3], roof: 3.75 };
+function buildShip() {
+  const root = new THREE.Group(), { half, beam, deck, hold: [z0, z1], roof } = SHIP;
+  const width = (t) => Math.max(0.12, beam * (t > 0 ? 1 - t ** 2.8 : 1 - 0.3 * t * t)), sheer = (t) => 2 + 0.85 * t * t + (t > 0 ? 0.6 * t ** 4 : 0);
+  const long = z1 - z0, mid = (z0 + z1) / 2;
+  const post = (x, z, top, r = 0.13) => box('beam', [r, top - deck, r], [x, (top + deck) / 2, z]);
   const hull = new THREE.Mesh(merge([
-    box('planks', [side * 2, 0.12, half * 2], [0, 0.02, 0]),
-    ...[-side, side].flatMap((x) => [box('beam', [0.14, 0.62, half * 2], [x, 0.26, 0]), box('planks', [0.24, 0.08, half * 2], [x, 0.6, 0])]),
-    box('beam', [side * 2 + 0.14, 0.62, 0.14], [0, 0.26, -half]),
-    box('planks', [side * 2 + 0.1, 0.12, 1.3], [0, 0.42, half + 0.42], -0.62),
-    ...[-2.3, 0, 2.3].map((z) => box('planks', [side * 2, 0.08, 0.36], [0, 0.4, z])),
-    box('beam', [0.1, 2.3, 0.1], [0, 1.3, half - 0.1]), box('beam', [0.08, 0.08, 0.7], [0, 2.4, half + 0.2]),
-  ]), propMaterial());
+    ...hullGeometry(half, width, sheer),
+    // 船尾艙與艙頂欄杆
+    box('planks', [4.2, 2.3, 3.4], [0, deck + 1.15, -6.6]), box('beam', [4.7, 0.16, 3.9], [0, deck + 2.38, -6.6]),
+    ...[-2.1, 2.1].flatMap((x) => [box('beam', [0.1, 0.1, 3.6], [x, deck + 3.1, -6.6]), ...[-8.2, -6.6, -5].map((z) => box('beam', [0.1, 0.75, 0.1], [x, deck + 2.75, z]))]),
+    // 篷頂：往開口那側低下來，把裡面遮暗
+    mapTo(new THREE.BoxGeometry(5.9, 0.12, long + 0.9).rotateZ(-0.09).translate(0.15, roof, mid), 'bark'),
+    ...[z0, mid, z1].map((z) => post(2.55, z, roof - 0.2)), box('beam', [0.14, 0.2, long + 0.8], [2.75, roof - 0.32, mid]),
+    // 桅杆、橫桁與捲起來的帆
+    box('beam', [0.3, 10, 0.3], [0, deck + 5, 4.3]), box('beam', [6.6, 0.18, 0.18], [0, 9.1, 4.3]),
+    mapTo(new THREE.CylinderGeometry(0.34, 0.34, 6, 8).rotateZ(Math.PI / 2).translate(0, 8.78, 4.42), 'linen'),
+    // 船頭的燈柱與甲板上的貨
+    box('beam', [0.14, 2.4, 0.14], [0, 3.6, half - 1.6]), box('beam', [0.1, 0.1, 1], [0, 4.75, half - 1.2]),
+    box('crate', [0.9, 0.9, 0.9], [-0.9, deck + 0.45, 5.6]), box('crate', [0.7, 0.7, 0.7], [0.5, deck + 0.35, 5.9]),
+  ]), propMaterial().clone());
+  hull.material.side = THREE.DoubleSide;
+  hull.userData.ownMaterial = true;
   hull.castShadow = hull.receiveShadow = true;
-  const lantern = buildLantern(1.3);
-  lantern.position.set(0, 2.08, half + 0.48);
-  root.add(hull, lantern);
+  const black = new THREE.MeshBasicMaterial({ color: 0x030408, fog: false, side: THREE.DoubleSide });
+  const dark = (w, h, x, y, z, turn = 0) => { const m = ownMesh(new THREE.PlaneGeometry(w, h).rotateY(turn), black); m.position.set(x, y, z); root.add(m); };
+  const tall = roof - deck + 0.3;
+  dark(long + 0.6, tall, -1.7, deck + tall / 2, mid, Math.PI / 2);
+  for (const z of [z0 - 0.2, z1 + 0.2]) dark(4.2, tall, 0.4, deck + tall / 2, z);
+  const floor = ownMesh(new THREE.PlaneGeometry(4.2, long).rotateX(-Math.PI / 2), black);
+  floor.position.set(0.4, deck + 0.02, mid);
+  const lantern = buildLantern(1.7);
+  lantern.position.set(0, 4.35, half - 0.8);
+  root.add(hull, floor, lantern);
   root.userData.lamp = lantern.userData.lamp;
   return root;
 }
 
-const STAGE_BUILDS = { longboat: buildLongboat, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
+const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {

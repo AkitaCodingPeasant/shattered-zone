@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SOUNDS as LAUNCH_SOUNDS } from '../data/weaponSounds.js';
 import { playLayers, playShot } from '../core/audio.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS_SWING, PARRY_CLANG, swingSound } from '../data/meleeSounds.js';
@@ -158,9 +159,15 @@ export class StageSwing {
 }
 
 /** 開一槍。shooter 是演員；to 是瞄準的位置；deflect：被刀彈開，stray 是彈開後偏離來向幾度，0 = 原路彈回去打中開槍的人；smoke false = 不冒煙，免得擋住鏡頭 */
-export function stageShot(raid, view, shooter, to, { deflect = false, stray = 60, barrel = 0, smoke = true }) {
+export function stageShot(raid, view, shooter, to, { deflect = false, stray = 60, barrel = 0, smoke = true, bolt = false }) {
   const { effects } = raid, from = shooter.stage ? shooter.stage.muzzle(barrel) : muzzleOf(shooter.pos, shooter.yaw);
-  shooter.recoil = 1;
+  shooter.recoil = bolt ? 0.4 : 1;
+  if (bolt) { // 弩箭：沒有槍火與煙
+    playLayers(LAUNCH_SOUNDS.xbowShot, 0.6);
+    effects.shotTrail(from, to, 0xc8d2e6);
+    effects.impact(to, 0xc8d2e6);
+    return;
+  }
   effects.muzzle(from, false);
   if (smoke) effects.smoke(from, shooter.yaw);
   playShot(GUN_VOLUME, 0.8, 0.45);

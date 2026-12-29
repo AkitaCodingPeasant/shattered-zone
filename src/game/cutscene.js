@@ -14,7 +14,8 @@ import { CameraRig } from './cameraRig.js';
 import { crouchFeet, footfall, makeChibi, poseChibi, poseChibiFeet, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { FACTIONS } from './factions.js';
 import { closeEyes, makeFall, poseFall } from './fallMotion.js';
-import { makeBossModel } from './bossModels.js';
+import { makeBossModel, makeRaven } from './bossModels.js';
+import { poseRavenCape, RAVEN_HAIR } from './ravenModel.js';
 import { makeRise, riseEyes } from './riseMotion.js';
 import { aimPoint, RoninStage, StageBlade, StageBolt, stageBlood, stageClash, stageShot, StageSwing } from './stageFight.js';
 import { makeTraderModel, poseTrader } from './traderModels.js';
@@ -443,6 +444,16 @@ export class Cutscenes {
       mesh.rotation.y = rad(def.face ?? 0);
       const actor = new Actor(raid, mesh, this.point(def.at), true);
       actor.stage = stage;
+      actor.act({ hide: !!def.hide });
+      this.actors.set(id, actor);
+      return;
+    }
+    if (def.raven) {
+      const { weapon = 'crossbow', spare = 'longsword', hair = 0 } = def.raven, mesh = makeRaven(weapon, spare, RAVEN_HAIR[hair]);
+      if (def.shade != null) silhouette(mesh, def.shade);
+      else mesh.userData.ownPose = ({ dt, time, moving }) => poseRavenCape(mesh, { dt, time, moving: moving ? 1 : 0 });
+      mesh.rotation.y = rad(def.face ?? 0);
+      const actor = new Actor(raid, mesh, this.point(def.at), true);
       actor.act({ hide: !!def.hide });
       this.actors.set(id, actor);
       return;
