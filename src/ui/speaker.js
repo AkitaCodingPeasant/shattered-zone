@@ -5,7 +5,11 @@ import { renderModel } from './itemIcons.js';
 
 const VIEW = { y: 1.02, dist: 3.5 }; // 鏡頭看的高度與距離（公尺）：半身，連帽子和手上的東西
 const YAW = 0.35;                    // 稍微側向台詞那一邊
-const LIGHT = 0.6;                   // 和鏡子（mirror.js）一樣，顏色才接近戰局裡看到的
+// 暖色主光從台詞那一側的上方打來，另一側留暗，背後一道冷色輪廓光（欄位見 itemIcons.js 的 setLight）
+const LIGHT = {
+  env: 0.18, ambient: 0.12, sun: 4, color: 0xffe6c4, from: [2.8, 3.2, 2.6], shadow: true,
+  rim: { color: 0x9cc4ff, power: 3.5, from: [-3, 2, -2] },
+};
 
 /** 對話時畫面左下方的人像：用 NPC 自己的 3D 模型，持續播待機動作 */
 export class Speaker {
@@ -22,6 +26,7 @@ export class Speaker {
     if (!this.models.has(id)) {
       const mesh = makeNpcModel(id);
       mesh.rotation.y = YAW;
+      mesh.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
       this.models.set(id, mesh);
     }
     return this.models.get(id);

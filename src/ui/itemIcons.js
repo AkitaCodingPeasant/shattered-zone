@@ -11,7 +11,7 @@ import { MATERIAL_SAMPLES, modelOf, openModel } from '../game/itemModel.js';
  */
 const PX = 96;       // 每一格的圖片像素
 const MARGIN = 0.1;  // 四周留白（比例）
-let renderer = null, scene = null, camera = null, sun = null, ambient = null;
+let renderer = null, scene = null, camera = null, sun = null, ambient = null, rim = null;
 const cache = new Map();
 
 function setup() {
@@ -23,17 +23,32 @@ function setup() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   sun = new THREE.DirectionalLight();
-  sun.position.set(-2, 4, 3);
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -1.6, near: 0.5, far: 12 });
+  sun.shadow.normalBias = 0.03;
+  sun.shadow.radius = 3;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  rim = new THREE.DirectionalLight();
   ambient = new THREE.AmbientLight();
-  scene.add(sun, ambient);
+  scene.add(sun, ambient, rim);
   setLight(1);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
 }
 
-function setLight(k) {
-  scene.environmentIntensity = 0.7 * k;
-  sun.intensity = 1.6 * k;
-  ambient.intensity = 0.35 * k;
+/** 物品圖示的打光：平均、看得清楚。env 環境光、sun 主光、ambient 補光、from 主光方向 */
+const FLAT = { env: 0.7, sun: 1.6, ambient: 0.35, from: [-2, 4, 3] };
+/** light 是 FLAT 的亮度倍率，或自訂一組：另可加 shadow 投影、rim 輪廓光 { color, power, from } */
+function setLight(light) {
+  const k = typeof light === 'number' ? light : 1, l = typeof light === 'number' ? FLAT : light;
+  scene.environmentIntensity = l.env * k;
+  sun.intensity = l.sun * k;
+  sun.color.set(l.color ?? 0xffffff);
+  sun.position.set(...l.from);
+  sun.castShadow = !!l.shadow;
+  ambient.intensity = l.ambient * k;
+  rim.visible = !!l.rim;
+  if (l.rim) { rim.color.set(l.rim.color); rim.intensity = l.rim.power; rim.position.set(...l.rim.from); }
 }
 
 /** 依模型的外框調整正交鏡頭，讓模型剛好塞進 aspect（寬/高）的畫面 */
@@ -66,7 +81,7 @@ function frame(obj, dir, aspect) {
   camera.updateProjectionMatrix();
 }
 
-/** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視、鏡子用）。light 是亮度倍率 */
+/** 用離屏渲染器畫 obj，貼到 2D 畫布 canvas 上（詳情視窗的旋轉檢視、鏡子、對話人像用）。light 見 setLight */
 export function renderModel(obj, cam, canvas, w, h, light = 1) {
   if (!renderer) setup();
   if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
