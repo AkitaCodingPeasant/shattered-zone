@@ -10,6 +10,7 @@ import { modCandidates } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { Cinema } from './cinema.js';
+import { Speaker } from './speaker.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { RaidMap } from './raidMap.js';
 import { packGrid, boxGrid, holds } from '../core/grid.js';
@@ -72,6 +73,7 @@ export class RaidUI {
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
     this.cinema = new Cinema();
+    this.speaker = new Speaker($('speaker'));
     this.map = new RaidMap();
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
@@ -300,6 +302,8 @@ export class RaidUI {
     if (r.invOpen) this.updateAmmoLoad(w);
     const speech = !r.invOpen && r.dialogue.speech();
     el.speech.classList.toggle('hidden', !speech);
+    el.hud.classList.toggle('talking', !!speech); // 對話框占住畫面下方，其他面板先收起來
+    this.speaker.update(dt, speech?.npc);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
 
     // 新手引導

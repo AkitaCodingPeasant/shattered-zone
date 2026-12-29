@@ -126,7 +126,7 @@ export class OperationTracker {
       const { op } = s, { trigger } = op, name = trigger.npc ? QUEST_NPCS[trigger.npc].name : trigger.label;
       const note = this.run ? '先完成目前的特殊行動' : this.unmet(op);
       out.push(dialogue.opening({
-        ref: s, name, pos: s.pos, pages: [...(trigger.lines ?? []), this.briefing(op)],
+        ref: s, name, npc: trigger.npc, pos: s.pos, pages: [...(trigger.lines ?? []), this.briefing(op)],
         open: trigger.npc ? `和${name}說話` : trigger.text, note, ok: !note, close: '開始行動', hold: CONFIRM_TIME,
         done: () => { if (!this.run && !this.unmet(op)) this.start(s); },
       }));

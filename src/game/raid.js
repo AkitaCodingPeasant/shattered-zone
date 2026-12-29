@@ -744,7 +744,7 @@ export class Raid {
     for (const e of this.enemies) e.update(dt);
     this.paths.update(dt);
     this.updateSpells(dt);
-    this.dialogue.update();
+    this.dialogue.update(dt);
     this.updateInteraction(dt, input);
     this.quests?.update(dt, input);
     this.operations?.update(dt);

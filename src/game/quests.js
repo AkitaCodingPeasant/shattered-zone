@@ -313,7 +313,7 @@ export class QuestTracker {
     const t = [...this.npcs.keys()].find((x) => !x.done && dialogue.inReach(x.pos));
     if (!t) return null;
     const npc = this.npcs.get(t), { name } = npc;
-    return dialogue.opening({ ref: t, name, pos: t.pos, pages: t.o.lines, open: `和${name}說話`, done: () => {
+    return dialogue.opening({ ref: t, name, npc: t.o.npc, pos: t.pos, pages: t.o.lines, open: `和${name}說話`, done: () => {
       this.progress(t, 1);
       this.raid.cutscenes.emit('talk', { quest: t.q.id, goal: t.i }, { npc });
     } });

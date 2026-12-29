@@ -1,7 +1,7 @@
 /**
- * 演出裡角色講話的聲音：古早 RPG 對話框那種短短的「逼逼逼」聲，一個字一聲，標點會停頓。
+ * 角色講話的聲音（局內演出、戰局中和 NPC 對話）：古早 RPG 對話框那種短短的「逼逼逼」聲，一個字一聲，標點會停頓。
  * 像 Undertale 那樣，同一個人從頭到尾都是同一個音，沒有起伏，和台詞內容無關。
- * 由 core/audio.js 的 playBlip() 合成，cutscene.js 依字幕播放。不要做成擬真的人聲，使用者覺得有恐怖谷。
+ * 由 core/audio.js 的 playBlip() 合成，cutscene.js 依字幕、dialogue.js 依對話框播放。不要做成擬真的人聲，使用者覺得有恐怖谷。
  *
  * VOICES：說話的人（字幕上的名稱）→ 嗓音。沒列到的依名稱固定挑一種；名稱留空（旁白）不出聲。
  *   pitch  音高（Hz），個子越小越高
@@ -18,6 +18,9 @@ export const VOICES = {
   奧托: { pitch: 392, wave: 'triangle', pace: 0.074 },
   拄手杖的人: { pitch: 311, wave: 'triangle', pace: 0.058 }, // 博爾明報上名字之前
   博爾明: { pitch: 311, wave: 'triangle', pace: 0.058 },
+  瑪戈: { pitch: 415, wave: 'square', pace: 0.072 },
+  賽伊: { pitch: 466, wave: 'triangle', pace: 0.08 },
+  守燈人: { pitch: 262, wave: 'triangle', pace: 0.088 },
   徵收官歐德: { pitch: 440, wave: 'square', pace: 0.07 },
   鐵拳克西桑特: { pitch: 220, wave: 'square', pace: 0.082 },
   '鐵閘・奧德溫': { pitch: 247, wave: 'triangle', pace: 0.086 },
@@ -35,7 +38,7 @@ export function voiceOf(name) {
   return VOICES[name] ?? { pitch: 277 + (h % 8) * 35, wave: h % 2 ? 'square' : 'triangle', pace: 0.07 };
 }
 
-/** 一句台詞拆成一聲一聲：[{ at 第幾秒, dur, pitch, wave }]，在 seconds 秒內講完 */
+/** 一句台詞拆成一聲一聲：[{ at 第幾秒, dur, pitch, wave }]，在 seconds 秒內講完（Infinity＝照本來的語速） */
 export function blips(text, seconds, voice) {
   const chars = [...text.replace(/[「」『』（）\s]/g, '')], units = chars.reduce((n, c) => n + (REST[c] ?? 1), 0);
   const step = Math.min(voice.pace, (seconds * 0.92) / units), list = [];

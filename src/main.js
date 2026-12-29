@@ -277,6 +277,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (hideout) playArrival(nextRaid);
     await nextRaid.prewarm();
     warmIcons();
+    raidUI.speaker.warm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
     nextRaid.opening = opening;
