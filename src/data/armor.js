@@ -43,6 +43,14 @@ export const ARMOR = {
   armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
   armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
   armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
+  // 陣營專屬（套組與特色見 factionArmor.js）：劫掠民與黑商的只能從他們身上撿，獵巫者的瑪戈有賣
+  raider_furvest:  { name: '毛皮背心',   slot: 'body', ranged: 1, melee: 2, magic: 0,    dur: 40,  move: 0.98, value: 480,   rarity: 1, noShop: true, look: 'raiderFurVest' },
+  merchant_padded: { name: '油布夾甲',   slot: 'body', ranged: 2, melee: 2, magic: 0,    dur: 50,  move: 0.99, value: 1200,  rarity: 2, noShop: true, look: 'merchantPadded' },
+  merchant_king:   { name: '走私王夾甲', slot: 'body', ranged: 5, melee: 3, magic: 0,    dur: 85,  move: 0.93, value: 6800,  rarity: 4, noShop: true, look: 'merchantKing' },
+  witch_coat:      { name: '執法皮甲',   slot: 'body', ranged: 2, melee: 1, magic: 0,    dur: 60,  move: 0.97, value: 1100,  rarity: 2, look: 'witchCoat' },
+  witch_cuirass:   { name: '黑鋼胸甲',   slot: 'body', ranged: 3, melee: 2, magic: 0,    dur: 80,  move: 0.94, value: 2300,  rarity: 2, look: 'witchCuirass' },
+  witch_judge:     { name: '審判官甲',   slot: 'body', ranged: 4, melee: 3, magic: 0,    dur: 85,  move: 0.91, value: 3600,  rarity: 3, look: 'witchJudge' },
+  witch_heavy:     { name: '處刑者重甲', slot: 'body', ranged: 5, melee: 3, magic: 0,    dur: 120, move: 0.87, value: 6200,  rarity: 4, look: 'witchHeavy' },
   gate_coat:        { name: '守軍半身甲', slot: 'body', ranged: 1, melee: 1, magic: 0.10, dur: 40,  move: 0.98, value: 220,   rarity: 1, noShop: true, look: 'gateCoat' },
   // 白渡鴉的胸甲，只有白渡鴉會掉
   white_feather:    { name: '白羽鋼甲',   slot: 'body', ranged: 5, melee: 5, magic: 0,    dur: 110, move: 0.89, value: 12000, rarity: 6, noShop: true, look: 'cuirass' },
@@ -60,6 +68,17 @@ export const ARMOR = {
   helm_visor:    { name: '護面盔',   slot: 'head', ranged: 4, melee: 0, magic: 0,    dur: 60, move: 0.97, value: 2200, rarity: 3, look: 'visor', view: -3 },
   helm_silver:   { name: '銀紋盔',   slot: 'head', ranged: 3, melee: 0, magic: 0.20, dur: 55, move: 0.99, value: 4000, rarity: 4, look: 'silver' },
   helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
+  // 陣營專屬。布帽、毛皮帽這類帽子佔 2×1，頭盔佔 2×2（items.js 的 SIZES）
+  raider_furcap:  { name: '毛皮帽',     slot: 'head', ranged: 1, melee: 0, magic: 0, dur: 28, move: 1.0,  value: 320,  rarity: 1, noShop: true, look: 'raiderFurCap' },
+  raider_studcap: { name: '鉚釘皮盔',   slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 38, move: 0.99, value: 700,  rarity: 2, noShop: true, look: 'raiderStudCap' },
+  raider_skull:   { name: '獸骨鐵盔',   slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 48, move: 0.98, value: 1300, rarity: 2, noShop: true, look: 'raiderSkull' },
+  merchant_hat:   { name: '油布硬帽',   slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 32, move: 1.0,  value: 700,  rarity: 2, noShop: true, look: 'merchantHat' },
+  merchant_scale: { name: '鱗片盔',     slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 45, move: 0.99, value: 1500, rarity: 2, noShop: true, look: 'merchantScale' },
+  merchant_visor: { name: '護目鋼盔',   slot: 'head', ranged: 4, melee: 0, magic: 0, dur: 55, move: 0.98, value: 2400, rarity: 3, noShop: true, look: 'merchantGoggles', view: -3 },
+  merchant_mask:  { name: '走私王面甲', slot: 'head', ranged: 5, melee: 0, magic: 0, dur: 70, move: 0.98, value: 3700, rarity: 4, noShop: true, look: 'merchantMask', view: -6 },
+  witch_tricorn:  { name: '三角帽',     slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 36, move: 1.0,  value: 750,  rarity: 2, look: 'witchTricorn' },
+  witch_helm:     { name: '鋼簷三角盔', slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 58, move: 0.98, value: 1600, rarity: 2, look: 'witchHelm' },
+  witch_mask:     { name: '處刑者面甲', slot: 'head', ranged: 5, melee: 0, magic: 0, dur: 85, move: 0.96, value: 3400, rarity: 4, look: 'witchMask', view: -6 },
   // 焚風小隊的隊員掉落（見 items.js 的 SQUAD_DROPS），遮住整張臉
   flame_mask:    { name: '焚風小隊面具', slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 35, move: 1.0, value: 2400, rarity: 3, noShop: true, look: 'flameMask' },
   // 渡鴉戴的面罩，只有渡鴉會掉
@@ -176,7 +195,7 @@ export function repair(item) {
 /** 神工盔甲。敵人拿不到神工武器，但衛兵隊長與全裝傭兵有小機率換上其中一件（機率在 difficulty.js、mercenaryLoadout.js） */
 export const MASTER_ARMOR = Object.keys(ARMOR).filter((id) => ARMOR[id].rarity === 5);
 
-/** 甲級 0～3 對應的整套盔甲 [胸甲, 頭盔]，級數照胸甲的抗射。地圖設了 armorTiers（difficulty.js）就不分兵種，從這裡抽 */
+/** 甲級 0～3 對應的整套盔甲 [胸甲, 頭盔]，級數照胸甲的抗射；有專屬裝備的陣營改穿自己的（factionArmor.js）。地圖設了 armorTiers（difficulty.js）就不分兵種，從這裡抽 */
 export const ARMOR_TIERS = [
   [null, null],
   ['armor_leather', 'helm_leather'],
@@ -186,6 +205,7 @@ export const ARMOR_TIERS = [
 
 /**
  * 沒設 armorTiers 的地圖，敵人的盔甲：每個兵種一張表，[物品 id 或 null, 權重]
+ * 表裡寫的是中立裝備，只決定等級（抗射）：有專屬裝備的陣營會換成自己同等級的那件（factionArmor.js）
  * 耐久隨機 50%～100%
  */
 export const ENEMY_ARMOR = {

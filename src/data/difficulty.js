@@ -6,7 +6,8 @@
  *   ap               帶穿甲彈的機率倍率
  *   reaction         反應時間倍率（越大越慢）
  *   armorTiers       敵人甲級的權重 [[甲級, 權重]]（armor.js 的 ARMOR_TIERS）：和兵種無關，隊長除外；省略時依兵種的 ENEMY_ARMOR
- *   captainArmor     衛兵隊長的盔甲 { body, head }，各是 [[物品 id, 權重]]；省略時用 ENEMY_ARMOR 的 captain（板甲＋巨盔）
+ *   captainArmor     衛兵隊長的盔甲 { body, head }，各是 [[物品 id, 權重]]；省略時用 ENEMY_ARMOR 的 captain（板甲＋巨盔）。
+ *                    表裡寫中立裝備，只決定等級，敵人會換成自己陣營的那件（factionArmor.js）
  *   packs            敵人背的背包機率表 { 掉落表 id: [[背包 id, 機率]] }，省略時用 items.js 的 ENEMY_PACKS
  *   crateSwap        箱子開出的物品換成別的 { 原物品 id: 換成的 id }，用來避免前期地圖開出太強的裝備
  *   masterArmor      衛兵隊長的胸甲或頭盔換成神工盔甲的機率（armor.js 的 MASTER_ARMOR，掉落時耐久已受損）
@@ -43,8 +44,9 @@ const LEVELS = {
       body: [['armor_scale', 40], ['armor_vest', 35], ['armor_plate', 25]],
       head: [['helm_iron', 40], ['helm_visor', 40], ['helm_great', 20]],
     } },
-  // 斷風山驛：照預設，隊長偶爾穿神工盔甲
-  3: { masterArmor: 0.05 },
+  // 斷風山驛：照預設，隊長穿 4～5 級，偶爾穿神工盔甲
+  3: { masterArmor: 0.05,
+    captainArmor: { body: [['armor_plate', 70], ['armor_cuirass', 30]], head: [['helm_great', 1]] } },
 };
 
 export const difficultyOf = (level) => ({ ...DEFAULT_DIFFICULTY, ...LEVELS[level] });

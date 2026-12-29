@@ -1,31 +1,17 @@
 /**
- * 各陣營專屬的整套盔甲。等級照胸甲（頭盔）的抗射。
- * 目前只給角色預覽使用：敵人的穿戴、掉落與商店還是看 armor.js 和 difficulty.js。
+ * 各陣營專屬的整套盔甲。數值在 armor.js，等級就是抗射。每個陣營只穿自己的裝備，玩家才能從裝備認出對方。
  *
- * DRAFT_ARMOR：只有外觀、數值還沒定的盔甲，不是物品，戰局裡拿不到。數值定案後搬進 armor.js 的 ARMOR。
- *   name 名稱；slot 部位（body／head）；tier 等級；look 外觀（game/factionArmorArt.js）
+ * 特色：
+ *   拾荒者 1～3（2、3 級還沒做）  輕、便宜、不耐用
+ *   劫掠民 1～3                   抗刃偏高
+ *   黑商 2～5                     移動懲罰最小
+ *   獵巫者 2～5                   耐久偏高、抗刃偏低，專門擋槍
+ *   曼斯頓正規軍 3～5             最耐用、最重（還沒進戰局）
+ *
  * FACTION_ARMOR：陣營 → 等級 → [胸甲 id, 頭盔 id]，null 是還沒做的件
  * NEUTRAL_ARMOR：不屬於任何陣營的組合，玩家與傭兵在預覽裡穿這些
  */
-export const DRAFT_ARMOR = {
-  raider_furvest: { name: '毛皮背心',   slot: 'body', tier: 1, look: 'raiderFurVest' },
-  raider_furcap:  { name: '毛皮帽',     slot: 'head', tier: 1, look: 'raiderFurCap' },
-  raider_studcap: { name: '鉚釘皮盔',   slot: 'head', tier: 2, look: 'raiderStudCap' },
-  raider_skull:   { name: '獸骨鐵盔',   slot: 'head', tier: 3, look: 'raiderSkull' },
-  merchant_padded: { name: '油布夾甲',  slot: 'body', tier: 2, look: 'merchantPadded' },
-  merchant_king:  { name: '走私王夾甲', slot: 'body', tier: 5, look: 'merchantKing' },
-  merchant_hat:   { name: '油布硬帽',   slot: 'head', tier: 2, look: 'merchantHat' },
-  merchant_scale: { name: '鱗片盔',     slot: 'head', tier: 3, look: 'merchantScale' },
-  merchant_visor: { name: '護目鋼盔',   slot: 'head', tier: 4, look: 'merchantGoggles' },
-  merchant_mask:  { name: '走私王面甲', slot: 'head', tier: 5, look: 'merchantMask' },
-  witch_coat:    { name: '執法皮甲',   slot: 'body', tier: 2, look: 'witchCoat' },
-  witch_cuirass: { name: '黑鋼胸甲',   slot: 'body', tier: 3, look: 'witchCuirass' },
-  witch_judge:   { name: '審判官甲',   slot: 'body', tier: 4, look: 'witchJudge' },
-  witch_heavy:   { name: '處刑者重甲', slot: 'body', tier: 5, look: 'witchHeavy' },
-  witch_tricorn: { name: '三角帽', slot: 'head', tier: 2, look: 'witchTricorn' },
-  witch_helm:    { name: '鋼簷三角盔', slot: 'head', tier: 3, look: 'witchHelm' },
-  witch_mask:    { name: '處刑者面甲', slot: 'head', tier: 5, look: 'witchMask' },
-};
+import { ARMOR, ARMOR_SLOTS } from './armor.js';
 
 export const FACTION_ARMOR = {
   wanderer: { 1: ['armor_leather', 'helm_leather'] },
@@ -38,3 +24,16 @@ export const FACTION_ARMOR = {
 export const NEUTRAL_ARMOR = [
   ['armor_robe', 'helm_circlet'], ['armor_silvermail', 'helm_silver'], ['armor_rampart', 'helm_rampart'], ['armor_bladebreak', null],
 ];
+
+/** 陣營自己最接近 tier 級的裝備 id（part：0 胸甲、1 頭盔）。沒有專屬裝備的陣營（傭兵）回傳 null */
+export function factionPiece(faction, part, tier) {
+  let best = null, gap = Infinity;
+  for (const [level, set] of Object.entries(FACTION_ARMOR[faction] ?? {})) {
+    const d = Math.abs(level - tier);
+    if (set[part] && d < gap) { best = set[part]; gap = d; }
+  }
+  return best;
+}
+
+/** 把中立裝備 id 換成陣營自己同等級的那件；null（沒穿）與沒有專屬裝備的陣營維持原樣 */
+export const factionWear = (faction, id) => id && (factionPiece(faction, ARMOR_SLOTS.indexOf(ARMOR[id].slot), ARMOR[id].ranged) ?? id);

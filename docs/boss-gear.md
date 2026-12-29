@@ -101,7 +101,7 @@
 ## 新增一件 Boss 遺物的清單
 
 1. 數值：武器加在 `items.js`（`boss`、`rarity: 5`，必要時加 `base`），盔甲加在 `armor.js`（`boss`、`rarity`、`look`）。
-2. 尺寸：武器在 `items.js` 的 `SIZES` 補上（弩類 2 格、長槍 4 格…）。胸甲與頭部預設 2×2，皮帽與頭環 2×1、面具 1×2 也列在 `SIZES`。
+2. 尺寸：武器在 `items.js` 的 `SIZES` 補上（弩類 2 格、長槍 4 格…）。胸甲與頭部預設 2×2，帽子與頭環 2×1、面具 1×2 也列在 `SIZES`。
 3. 掉落：加進 `BOSS_DROPS[bossId]`，件數規則不同就加 `BOSS_DROP_COUNTS`。
 4. 外觀：武器在 `BOSS_WEAPON_LOOKS` 用物品 id 當鍵（`base` 決定模型與握法，`deco` 加外裝，`mechanism`／`pose` 加活動零件）。盔甲在 `*_BODY_LOOKS`／`*_HEAD_LOOKS` 加外觀，遮臉的頭部外觀加進 `FACE_COVER`。
 5. 特殊效果：照上面「盔甲」的方式加欄位與彙總函式，並在使用的地方讀取。

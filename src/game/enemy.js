@@ -5,6 +5,7 @@ import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS
 import { ENEMY_MOD_GRADES } from '../data/mods.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
 import { ENEMY_ARMOR, ARMOR_TIERS, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
+import { factionPiece, factionWear } from '../data/factionArmor.js';
 import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
@@ -39,7 +40,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  tunic：衣服顏色，省略時用陣營色（Boss 競技場的隊伍色）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
- * 盔甲見 armor.js 的 ENEMY_ARMOR、ARMOR_TIERS；死亡時盔甲一定掉落
+ * 盔甲等級見 armor.js 的 ENEMY_ARMOR、ARMOR_TIERS，換成陣營自己的裝備見 factionArmor.js；死亡時盔甲一定掉落
  */
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
@@ -151,7 +152,7 @@ function usedArmor(id) {
 function rollTierArmor(tiers, faction) {
   const tier = pickW(tiers);
   return ['body', 'head'].map((slot, i) => {
-    let id = ARMOR_TIERS[tier][i];
+    let id = tier ? factionPiece(faction, i, tier) ?? ARMOR_TIERS[tier][i] : null;
     if (tier === 1 && faction === 'witch' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
     return id && usedArmor(id);
   });
@@ -164,7 +165,7 @@ function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers,
   if (!table) return [null, null];
   const master = Math.random() < masterChance ? pick(MASTER_ARMOR) : null;
   return ['body', 'head'].map((slot) => {
-    let id = pickW(table[slot]);
+    let id = factionWear(faction, pickW(table[slot]));
     if (faction === 'witch' && typeId !== 'captain' && Math.random() < WITCH_GEAR[slot]) id = slot === 'body' ? 'armor_robe' : 'helm_circlet';
     if (master && ARMOR[master].slot === slot) id = master;
     return id && usedArmor(id);

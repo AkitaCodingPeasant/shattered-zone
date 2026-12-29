@@ -165,7 +165,7 @@ export class EnemyFieldActions {
       if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c)) || (e.group && !e.group.allowsLoot(e, c))) continue;
       const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
       const upgrade = body && (bestWeaponSlot(e, body) >= 0 ||
-        body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i])));
+        (e.f.upgrades && body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i]))));
       if (!upgrade && !hasSupplies(c)) continue;
       const priority = upgrade ? 1 : 0;
       if (priority < bestPriority || (priority === bestPriority && distance >= bestDistance)) continue;
@@ -192,6 +192,7 @@ export class EnemyFieldActions {
       }
       e.setLootWeapon(item);
     }
+    if (!e.f.upgrades) return; // 拾荒者只換武器，不穿別人的盔甲
     const armor = e.armor.slice();
     for (const [i, item] of c.body.armor.entries()) {
       if (armorScore(item) <= armorScore(armor[i])) continue;

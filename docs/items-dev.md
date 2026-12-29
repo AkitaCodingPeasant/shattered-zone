@@ -13,12 +13,12 @@
 | 「出售全部雜物」跳過哪些 | `screens.js` 的 `keptIds()`：手動標記的 `save.keep` 加上 `game/quests.js` 的 `neededItems()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
 | 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型、握法與配件安裝位置見 [角色模型與動作](animation.md) |
-| 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列 |
+| 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列。陣營專屬的同時加進 `src/data/factionArmor.js` 的 `FACTION_ARMOR`，那個陣營的敵人就會穿上；只能撿到的標 `noShop`。帽子在 `items.js` 的 `SIZES` 填 2×1，頭盔不用填（預設 2×2） |
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生 |
-| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
+| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `demoOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js` |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |

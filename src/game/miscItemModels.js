@@ -412,6 +412,63 @@ const BUILDERS = {
     // 箱裡露出的捲毯
     for (const [x, m] of [[-0.42, M.red], [0.42, M.linen]]) add(g, cyl(0.15, 0.6), m, [x, 0.02, 0.12], [0, 0, HALF]);
   },
+  // 帽子架：十字腳的木立柱，三層橫桿各掛一頂，頂端再戴一頂三角帽
+  box_hats: (g, M) => {
+    for (const a of [0, HALF]) add(g, rbox(1.3, 0.12, 0.16, 0.04), M.walnut, [0, -1.72, 0], [0, a + Math.PI / 4]);
+    add(g, cyl(0.17, 0.16, 0.1), M.walnut, [0, -1.6, 0]);
+    add(g, cyl(0.075, 3.2), M.oak, [0, -0.1, 0]);
+    for (const y of [-0.62, 0.22, 1.02]) {
+      add(g, cyl(0.045, 1.24), M.oak, [0, y, 0.06], [0, 0, HALF]);
+      add(g, ball(0.11), M.brass, [0, y, 0.06]);
+      for (const x of [-0.62, 0.62]) add(g, ball(0.07), M.brass, [x, y, 0.06]);
+    }
+    // 帽身是半球，brim 帽簷半徑（0 = 沒有）
+    const hat = (x, y, mt, band, brim) => {
+      add(g, lathe([[0.31, 0], [0.31, 0.12], [0.26, 0.28], [0.14, 0.38], [0, 0.4]]), mt, [x, y, 0.14]);
+      add(g, cyl(0.325, 0.08), band, [x, y + 0.05, 0.14]);
+      if (brim) add(g, cyl(brim, 0.045, brim), mt, [x, y, 0.14]);
+    };
+    hat(-0.45, 0.98, M.darkLeather, M.brass, 0.46);
+    hat(0.45, 0.98, M.steel, M.dark, 0);
+    hat(-0.45, 0.18, M.iron, M.brass, 0.4);
+    hat(0.45, 0.18, M.leather, M.linen, 0);
+    hat(-0.45, -0.66, M.linenShade, M.red, 0.44);
+    hat(0.45, -0.66, M.brass, M.dark, 0);
+    // 頂端的三角帽
+    add(g, lathe([[0.3, 0], [0.28, 0.2], [0.18, 0.32], [0, 0.35]]), M.blackWood, [0, 1.56, 0.04]);
+    add(g, slab([[-0.62, 0.2], [0, -0.1], [0.62, 0.2], [0.34, 0.16], [0, 0.1], [-0.34, 0.16]], 0.5), M.blackWood, [0, 1.52, -0.12]);
+    add(g, slab([[-0.62, 0.25], [0, -0.03], [0.62, 0.25], [0.62, 0.18], [0, -0.11], [-0.62, 0.18]], 0.06), M.red, [0, 1.52, 0.4]);
+  },
+  // 衣櫃：高大的胡桃木雙門櫃，門往兩側打開，橫桿上掛著皮甲、紅外套與鋼甲
+  box_wardrobe: (g, M) => {
+    add(g, rbox(1.5, 3.3, 0.1, 0.03), M.walnut, [0, 0, -0.42]);
+    for (const x of [-0.73, 0.73]) add(g, rbox(0.12, 3.3, 0.9, 0.03), M.walnut, [x, 0, 0]);
+    add(g, rbox(1.36, 3.1, 0.03, 0.01), M.hole, [0, 0, -0.35]);
+    for (const y of [-1.12, -1.6, 1.58]) add(g, rbox(1.5, 0.12, 0.9, 0.03), M.walnut, [0, y, 0]);
+    add(g, rbox(1.74, 0.16, 1.02, 0.05), M.oak, [0, 1.72, 0]);
+    add(g, slab([[-0.62, 0], [0.62, 0], [0.4, 0.14], [0, 0.26], [-0.4, 0.14]], 0.12), M.oak, [0, 1.8, 0.36]);
+    add(g, ball(0.08), M.brass, [0, 1.92, 0.5]);
+    for (const x of [-0.66, 0.66]) for (const z of [-0.34, 0.34]) add(g, rbox(0.2, 0.2, 0.2, 0.05), M.oak, [x, -1.76, z]);
+    // 底層抽屜
+    add(g, rbox(1.3, 0.34, 0.08, 0.03), M.oak, [0, -1.36, 0.42]);
+    for (const x of [-0.35, 0.35]) add(g, ball(0.055), M.brass, [x, -1.36, 0.49]);
+    // 打開的門
+    for (const s of [-1, 1]) {
+      add(g, rbox(0.62, 2.6, 0.08, 0.03), M.walnut, [s * 0.98, 0.23, 0.66], [0, -s * 1.02]);
+      add(g, rbox(0.4, 2.2, 0.1, 0.03), M.oak, [s * 0.98, 0.23, 0.66], [0, -s * 1.02]);
+    }
+    // 橫桿與掛著的衣服
+    add(g, cyl(0.035, 1.36), M.brass, [0, 1.3, 0.05], [0, 0, HALF]);
+    const coat = (x, mt, trim, low) => {
+      add(g, ring(0.07, 0.016), M.steel, [x, 1.3, 0.05], [0, HALF]);
+      add(g, slab([[-0.09, 1.16], [0.09, 1.16], [0.22, 1.02], [0.2, 0.3], [0.23, low], [-0.23, low], [-0.2, 0.3], [-0.22, 1.02]], 0.3, { bevel: 0.03 }), mt, [x, 0, -0.05]);
+      add(g, rbox(0.42, 0.09, 0.34, 0.02), trim, [x, 0.34, 0.1]);
+      add(g, rbox(0.035, 1.02 - low, 0.03, 0.01), trim, [x, 0.56 + low / 2, 0.29]);
+    };
+    coat(-0.44, M.leather, M.brass, -0.4);
+    coat(0, M.red, M.edge, -0.8);
+    coat(0.44, M.steel, M.dark, -0.25);
+  },
   // 貼身鐵匣：同一個匣型，材質依等級不同；錫匣較窄、沒有包帶，黃銅匣較長
   vault_tin: (g, M) => vaultBox(g, M, { body: M.tin, trim: M.dark, lock: M.iron, w: 0.8, straps: [] }),
   vault_brass: (g, M) => vaultBox(g, M, { body: M.brass, trim: M.darkLeather, lock: M.dark, w: 1.7, straps: [-0.55, 0.55] }),

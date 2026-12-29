@@ -362,7 +362,7 @@ export const CUTSCENES = [
       x: { faction: 'merchant', at: [507.2, 344.2], face: 140, weapon: 'crossbow', hide: true },
       g: { faction: 'merchant', at: [521.4, 337.4], face: -60, weapon: 'spear' },
       h: { faction: 'merchant', at: [520.6, 345.6], face: -140, weapon: 'hatchet' },
-      boss: { faction: 'merchant', armor: ['armor_chain', null], at: [524.6, 341.4], face: -90, weapon: 'greatsword' },
+      boss: { faction: 'merchant', armor: ['merchant_padded', null], at: [524.6, 341.4], face: -90, weapon: 'greatsword' },
     },
     steps: [
       // 玩家走上石坪，前面傳來刀劍聲

@@ -23,6 +23,9 @@ function weaponStats(w, item) {
 
 const ammoText = (id) => `${ITEMS[id].name}（穿甲 ${ITEMS[id].ammo.pen}）`;
 
+/** 容器說明裡「只能放」的名稱，沒列的用 CAT_NAME */
+const BOX_CAT_NAME = { pack: '空的背包', head: '帽子與頭盔', body: '胸甲與衣服' };
+
 /** 彈藥效果說明 */
 export function ammoTip(a) {
   const out = [`穿甲 ${a.pen}`];
@@ -104,7 +107,7 @@ export function describeItem(item) {
     meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
     lines.push(box.count ? `可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）` : `容量 ${bw}×${bh} 格，已用 ${used} 格`, ...(box.vault
       ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
-      : [`只能放：${box.cats.map((c) => (c === 'pack' ? '空的背包' : CAT_NAME[c])).join('、')}`, '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
+      : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
     const uses = usesText(item);
     meta = uses || '不限次數';

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
-import { DRAFT_ARMOR, FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
+import { FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -189,10 +189,9 @@ let layoutGroup = new THREE.Group();
 scene.add(layoutGroup);
 let center = new THREE.Vector3();
 
-// 草稿盔甲不是物品，只給外觀用的 id
-const armorItems = (ids) => ids.map((id) => (!id ? null : DRAFT_ARMOR[id] ? { id } : makeItem(id)));
-/** 算不算輕裝（被射倒會不會擊飛）；草稿盔甲還沒有重量，2 級以下當輕裝 */
-const isLight = ([body]) => (DRAFT_ARMOR[body] ? DRAFT_ARMOR[body].tier <= 2 : isLightArmor(armorItems([body])[0]));
+const armorItems = (ids) => ids.map((id) => id && makeItem(id));
+/** 算不算輕裝（被射倒會不會擊飛） */
+const isLight = ([body]) => isLightArmor(armorItems([body])[0]);
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
 const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
@@ -296,7 +295,7 @@ const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
-  const nameOf = (id) => (id ? (ARMOR[id] ?? DRAFT_ARMOR[id]).name : '無');
+  const nameOf = (id) => (id ? ARMOR[id].name : '無');
   let cols = 0, rows = 0;
   if (ui.mode === 'armor') {
     // 一個陣營一塊：欄是頭盔、列是胸甲，只排自己陣營的裝備。每列塊數滿了就換行
