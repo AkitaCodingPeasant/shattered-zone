@@ -5,7 +5,8 @@ import { fabric, hood } from './elementTrio.js';
 import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
- * 五位商人的模型與站姿（角色預覽與局內演出使用）。商人不拿武器，手上是各自的隨身物。
+ * 商人的模型與站姿（角色預覽與局內演出使用）。商人不拿武器，手上是各自的隨身物。
+ * 德里克還不是可以交易的商人（data/traders.js 沒有他），這裡只有模型。
  * 每人一個 build 函式，回傳：
  *   body 身上的衣物（inner 座標，高度用 y() 換算）、head 頭部（以頭心為原點）
  *   hand 兩手共用的手套袖口、boot 靴筒、held { r, l } 手上的隨身物（可再分成會動的零件）
@@ -31,9 +32,13 @@ const LOOKS = {
   merrick: { scale: [1.0, 1.09, 1.0], tunic: 0xe9dfc8, skin: 0, hair: 3, hairStyle: 'slickback', tint: material(0xac7a30, 0.7), eyes: material(0x1f4650, 0.4), color: '#ffc27a', build: merrick },
   sai: { scale: [0.94, 0.98, 0.95], tunic: 0x2c2838, skin: 1, hair: 2, hairStyle: 'hoodTousled', eyes: material(0x7a5ad0, 0.4), color: '#c9b6ff', build: sai },
   urga: { scale: [1.06, 1.12, 1.06], tunic: 0x4d6242, skin: 0, hair: 4, hairStyle: 'parted', tint: material(0xf3f1ea, 0.82), eyes: material(0x285a30, 0.4), color: '#b9dc9a', build: urga },
+  derek: { scale: [0.97, 1.11, 0.95], tunic: 0x2b2e35, skin: 0, hair: 4, hairStyle: 'lowTied', tint: material(0xf2f5fa, 0.8), eyes: material(0x86cff5, 0.35), color: '#a9c8ea', build: derek },
 };
 /** 預覽用的名字與標籤顏色 */
-export const TRADER_MODELS = Object.fromEntries(TRADERS.map(({ id, name, person }) => [id, { name: `${person}・${name}`, color: LOOKS[id].color }]));
+export const TRADER_MODELS = {
+  ...Object.fromEntries(TRADERS.map(({ id, name, person }) => [id, { name: `${person}・${name}`, color: LOOKS[id].color }])),
+  derek: { name: '德里克・神祕的貴族', color: LOOKS.derek.color },
+};
 
 // ---------- 共用的造型工具 ----------
 const group = (...parts) => new THREE.Group().add(...parts);
@@ -375,6 +380,65 @@ function urga() {
   return { body, head, hand: wrist, boot: boot(leather, fur), held: { r: { staff: [staff, [0, 0, 0], [0, 0, 0]] } } };
 }
 
+// ---------- 德里克：神祕的中年貴族，白色束髮與短鬚、深藍灰大衣、單邊短披肩 ----------
+/** 修短的鬍鬚：沿著下顎的一片，中間避開嘴，往兩側收窄接到鬢角 */
+function shortBeard(mat) {
+  const half = 1.32;
+  return fabric([0, 0.12, 0.35, 0.6, 0.85, 1], 36, (t, u) => {
+    const a = (u * 2 - 1) * half, side = Math.abs(a) / half;
+    const top = -0.135 + 0.155 * smoothstep(side, 0.3, 1), bottom = -0.262 + 0.2 * smoothstep(side, 0.35, 1);
+    const h = top + (bottom - top) * t;
+    // 上下緣貼著臉，中間才有厚度
+    const r = 0.298 + 0.026 * Math.sin(Math.PI * t) ** 0.6 * (1 - 0.45 * side) + 0.003 * Math.cos(a * 44);
+    const flat = Math.sqrt(Math.max(0.001, r * r - h * h));
+    return [Math.sin(a) * flat, h, Math.cos(a) * flat];
+  }, mat);
+}
+function derek() {
+  const slate = cloth(0x566273), dark = cloth(0x353d4b), charcoal = cloth(0x4a4c53), black = cloth(0x1b1c21), boots = material(0x1d1b1e, 0.6), white = cloth(0xf0eee8);
+  const hair = LOOKS.derek.tint;
+  const gap = 0.62;
+  const coat = [[0.9, 0.23], [0.8, 0.292], [0.62, 0.293], [0.47, 0.29], [0.36, 0.322], [0.26, 0.352], [0.17, 0.378]];
+  // 披肩只蓋左肩：從胸前繞過左側到背後中央
+  const cape = [[0.95, 0.205], [0.905, 0.292], [0.83, 0.372], [0.73, 0.41], [0.62, 0.428], [0.52, 0.44]];
+  const from = -0.42, to = -Math.PI - 0.12;
+  const capePoint = (t, a, out = 0) => {
+    const i = Math.min(cape.length - 2, Math.floor(t * (cape.length - 1))), k = t * (cape.length - 1) - i;
+    const h = cape[i][0] + (cape[i + 1][0] - cape[i][0]) * k, r = cape[i][1] + (cape[i + 1][1] - cape[i][1]) * k + out;
+    return [Math.sin(a) * r * 1.06 * (1 + 0.03 * t * t * Math.cos(a * 9)), y(h), Math.cos(a) * r * 0.95 * (1 + 0.03 * t * t * Math.cos(a * 9))];
+  };
+  const rows = cape.map((_, i) => i / (cape.length - 1));
+  const capeEdge = (a) => cord(rows.map((t) => new THREE.Vector3(...capePoint(t, a, 0.003))), 0.01, silver, 20);
+  const body = group(trousers(black), drape(coat, slate, { gap, folds: 7, amp: 0.045 }), ...edging(coat, gap, 0.01, dark),
+    // 馬甲與白領巾
+    wrap([[0.3, 0.33], [0.288, 0.44], [0.287, 0.62], [0.278, 0.75], [0.24, 0.86]], 0, 0.95, charcoal, 10),
+    wrap([[0.25, 0.85], [0.214, 0.95]], 0, TAU, white, 24),
+    // 立領：前面敞開
+    wrap([[0.276, 0.845], [0.262, 0.915], [0.268, 0.975]], Math.PI, TAU - 1.35, dark, 24),
+    fabric(rows, 34, (t, u) => capePoint(t, from + (to - from) * u), dark),
+    capeEdge(from), capeEdge(to),
+    cord(Array.from({ length: 30 }, (_, i) => new THREE.Vector3(...capePoint(1, from + (to - from) * i / 29, 0.002))), 0.01, silver, 60),
+    sleeve(1, slate, 0.12), belt(black, 0.44, 0.322, 0.02), slab(0.06, 0.05, 0.016, 0.004, silver, 0, y(0.44), 0.31));
+  for (const [i, h] of [0.85, 0.795].entries()) body.add(plate([[-0.032 - i * 0.012, 0.03], [0.032 + i * 0.012, 0.03], [0.046 + i * 0.01, -0.035], [0, -0.055], [-0.046 - i * 0.01, -0.035]], 0.014, 0.007, white, 0, y(h), 0.28 - i * 0.002));
+  for (const h of [0.52, 0.6, 0.68]) body.add(stud(0.012, silver, 0, y(h), 0.277));
+  for (const h of [0.52, 0.61, 0.7]) { const at = onBody(0.5, 0.298, h); body.add(stud(0.015, silver, at.x, at.y, at.z)); }
+  // 固定披肩的銀釦與橫過胸前的細鏈
+  const clasp = capePoint(0.25, from, 0.012), pin = onBody(0.62, 0.302, 0.83);
+  body.add(stud(0.026, brightSilver, ...clasp), stud(0.02, brightSilver, pin.x, pin.y, pin.z),
+    ...[0.055, 0.095].map((sag) => cord([clasp, [(clasp[0] + pin.x) / 2, (clasp[1] + pin.y) / 2 - sag, 0.315], [pin.x, pin.y, pin.z]], 0.0065, silver)));
+
+  const head = group(shortBeard(hair), stud(0.03, material(0xe5b48e, 0.75), 0, -0.045, 0.306));
+  for (const s of sides) head.add(tapered([[s * 0.002, -0.093, 0.304], [s * 0.05, -0.104, 0.302], [s * 0.1, -0.122, 0.284], [s * 0.128, -0.158, 0.262]], 0.024, hair),
+    placed(slab(0.088, 0.019, 0.022, 0.006, hair, 0, 0, 0), [s * 0.103, 0.088, 0.273], [-0.3, s * 0.35, s * 0.1]));
+
+  // 演出用：真的通行證，平常收在大衣裡
+  const pass = group(slab(0.15, 0.22, 0.006, 0.002, parchment, 0, 0, 0), slab(0.13, 0.006, 0.002, 0.0005, silver, 0, 0.09, 0.004),
+    ...[0, 1, 2, 3].map((i) => slab(i === 3 ? 0.05 : 0.1, 0.008, 0.002, 0.0005, ink, i === 3 ? -0.025 : 0, 0.06 - i * 0.028, 0.004)),
+    placed(cylinder(0.022, 0.01, dark, 0, 0, 0, 14), [0.035, -0.065, 0.006], [Math.PI / 2, 0, 0]));
+  return { body, head, hand: group(gloved(black), cuff(slate, silver)), boot: boot(boots, dark, 0.094),
+    held: { r: { pass: [pass, [0, 0.13, 0.06], [-0.25, 0, 0]] } } };
+}
+
 // ---------- 組裝 ----------
 const templates = new Map();
 function template(id) {
@@ -480,6 +544,15 @@ const GESTURES = {
     inner.rotation.x += 0.05;
     head.rotation.set(0.05, 0.5 * (beat(t, 5.5, 1, 0.8, 0.22) - beat(t, 5.5, 2.5, 0.9, 0.22)), 0);
   },
+  // 雙手背在身後，偶爾低頭撫鬚思索，再抬眼看人
+  derek(t, { hands, head }) {
+    const think = beat(t, 9, 3, 2.6, 0.6), look = beat(t, 9, 6.4, 1.4, 0.3), stroke = think * Math.sin(t * 4);
+    // 手從身側繞到前面，不穿過身體
+    const out = Math.sin(Math.PI * think);
+    setHand(hands.l, -0.1, 0.46, -0.39, 0, 2, 0);
+    setHand(hands.r, 0.1 + 0.02 * think + 0.36 * out, 0.47 + 0.45 * think - 0.012 * stroke, -0.39 + 0.76 * think, 0, -2 * (1 - think), 0);
+    head.rotation.set(0.16 * think - 0.05 * look, 0.1 * think + 0.08 * Math.sin(t * 0.45) * (1 - think), 0);
+  },
   // 拄著木杖，轉頭看肩上的貓頭鷹並伸手逗牠
   urga(t, { hands, head }) {
     const pet = beat(t, 7, 2.2, 2.2, 0.5);
@@ -490,7 +563,7 @@ const GESTURES = {
 };
 
 /** 只在演出裡拿出來的東西 */
-const STAGE_ITEMS = ['lantern', 'order'];
+const STAGE_ITEMS = ['lantern', 'order', 'pass'];
 /** 演出指定的姿勢（步驟 act 的 gesture）：show 是手上拿的東西，pose 走路時也照用 */
 const STAGE_POSES = {
   otto: {
@@ -540,6 +613,14 @@ const STAGE_POSES = {
       head.rotation.set(0.04, 0, 0);
     } },
   },
+  derek: {
+    // 單手遞出通行證，另一手仍背在身後
+    give: { show: ['pass'], pose(t, { hands, head }) {
+      setHand(hands.l, -0.1, 0.46, -0.39, 0, 2, 0);
+      setHand(hands.r, 0.22, 0.68 + 0.006 * Math.sin(t * 2), 0.5);
+      head.rotation.set(0.02, 0, 0);
+    } },
+  },
 };
 
 /** 接在 poseChibi 之後。待機與走路有專屬拿法，跑步沿用共用的空手跑姿；st.gesture 是演出指定的姿勢 */
@@ -551,6 +632,7 @@ export function poseTrader(model, st) {
     stage.pose(st.time, { hands, head, inner });
     return;
   }
+  for (const [name, item] of Object.entries(items)) item.visible = !STAGE_ITEMS.includes(name);
   setLedger(items, !st.moving);
   // 跑步時把長杖橫提在身側
   for (const pole of [items.cane, items.staff]) if (pole) pole.rotation.x = st.running && st.moving ? 1.3 : 0;
@@ -558,6 +640,7 @@ export function poseTrader(model, st) {
   else if (!st.running) {
     const swing = Math.cos(gait.phase);
     if (id === 'otto') setHand(hands.l, -0.35, 0.62 + 0.012 * swing, 0.13, 0, 0.15, 0); // 簿子夾在身側
+    if (id === 'derek') setHand(hands.l, -0.1, 0.46, -0.39, 0, 2, 0);
     if (id === 'margot') setHand(hands.l, -0.23, 0.52, -0.33, 0, 0.6, 0);
     if (id === 'merrick' || id === 'urga') {
       // 杖尖隨步伐往前點地，抬起時離地

@@ -78,9 +78,9 @@ const FACTION_LIST = [
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color })),
 ];
 const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下' };
+const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下', give: '遞出證件' };
 // 商人不拿武器，只有這些動作
-const TRADER_ACTIONS = new Set(['idle', 'walk', 'calm', 'run']);
+const TRADER_ACTIONS = new Set(['idle', 'walk', 'calm', 'run', 'give']);
 // 倒下方式選單：直接指定動作，或模擬受擊情況（game/fallMotion.js 的 pickFall 參數）
 const FALL_CASES = {
   front: { name: '正面中彈', cause: 'shot', push: Math.PI },
@@ -747,7 +747,7 @@ function syncMeleeControls() {
   actionTime = 0;
 }
 function syncActions() {
-  const traders = showsTraders(), usable = (k) => !traders || TRADER_ACTIONS.has(k);
+  const traders = showsTraders(), usable = (k) => (traders ? TRADER_ACTIONS.has(k) : k !== 'give');
   for (const b of $('actions').children) b.hidden = !usable(b.dataset.k);
   if (!usable(ui.action)) $('actions').querySelector('[data-k="idle"]').click();
 }
@@ -877,7 +877,7 @@ function frame(now) {
       const footMotion = a.boss === 'ronin' ? st.followUp ?? roninMotion : st.attackMotion;
       poseChibiFeet(a.mesh, dt, stepX, stepZ, roll, ui.fixedTime, footMotion);
       poseChibi(a.mesh, st);
-      if (a.trader) poseTrader(a.mesh, st);
+      if (a.trader) poseTrader(a.mesh, ui.action === 'give' ? { ...st, gesture: 'give' } : st);
       if (st.running && ELEMENT_TRIO[a.boss]) poseTrioRun(a.mesh, a.boss);
       if (isRaven(a.boss)) poseRavenCape(a.mesh, { ...st, rolling: !!roll });
       if (a.boss === 'warden') poseWardenRun(a.mesh, st.running ? 1 : 0);

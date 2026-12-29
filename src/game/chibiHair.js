@@ -14,6 +14,10 @@ export const HAIR_STYLES = {
   slickback: '後梳油頭',
 };
 
+/** 角色專用、不開放給玩家選的髮型：低束髮（德里克） */
+const NPC_STYLES = ['lowTied'];
+export const hasHairStyle = (style) => Object.hasOwn(HAIR_STYLES, style) || NPC_STYLES.includes(style);
+
 /** 一般角色隨機用的髮色。玩家能選的更多，序號共用（data/appearance.js） */
 export const HAIR_COLORS = COLORS.hair.slice(0, COMMON_HAIR);
 
@@ -23,7 +27,7 @@ export const PLAYER_HAIR = { style: DEFAULT_LOOK.hairStyle, color: colorIndex('h
 const geometryByStyle = new Map();
 const materialByColor = new Map();
 let tie;
-const TIES = { ronin: [0, 0.083, -0.332], tied: [0, 0.092, -0.335] }; // 綁髮帶的位置
+const TIES = { ronin: [0, 0.083, -0.332], tied: [0, 0.092, -0.335], lowTied: [0, -0.115, -0.318] }; // 綁髮帶的位置
 
 function surface(positions, index) {
   const geo = new THREE.BufferGeometry();
@@ -142,7 +146,7 @@ const combed = (rim, body, comb, line) => (x, y, z, polar, a) => {
   return body * inside + comb * (0.3 + 0.7 * inside) * (0.5 + 0.5 * Math.cos(line(x, y, z, a))) ** 0.7 - 0.014 * (1 - inside);
 };
 const SIDE_PART = hairline(1.02, 1.6, 2.02, 0.012), TOUSLED = hairline(1.1, 1.62, 2.02, 0.03);
-const TIED = hairline(1.0, 1.55, 1.98, 0.01), FRINGE = hairline(1.14, 1.66, 2.05, 0.02);
+const TIED = hairline(1.0, 1.55, 1.98, 0.01), LOW_TIED = hairline(1.0, 1.78, 2.2, 0.01), FRINGE = hairline(1.14, 1.66, 2.05, 0.02);
 
 const BUILD = {
   cropped: () => [scalp((a) => 1.02 + 0.47 * (1 - Math.cos(a)) / 2, 0.995)],
@@ -204,6 +208,19 @@ const BUILD = {
     strand([[0, 0.09, -0.33], [-0.03, 0.05, -0.4], [-0.05, -0.05, -0.425], [-0.07, -0.165, -0.418]], 0.046, 0.036),
     strand([[-0.15, 0.246, 0.15], [-0.216, 0.17, 0.212], [-0.246, 0.04, 0.214], [-0.226, -0.055, 0.226]], 0.032, 0.022),
     strand([[0.19, 0.212, 0.14], [0.238, 0.13, 0.186], [0.252, 0.03, 0.192]], 0.028, 0.02),
+  ],
+  // 後梳到頸後低低束起，長馬尾貼著背，額前只落下一綹
+  lowTied: () => [
+    scalp(LOW_TIED, 1.03, combed(LOW_TIED, 0.012, 0.012, (x, y) => x * 50 * (1 + 0.4 * smoothstep(-y, -0.2, 0.05))), 0.8),
+    strand([[0.01, 0.262, 0.165], [0.012, 0.322, 0.06], [0.004, 0.318, -0.09], [0, 0.16, -0.27], [0, -0.09, -0.31]], 0.054, 0.03),
+    ...[-1, 1].flatMap((s) => [
+      strand([[s * 0.098, 0.25, 0.158], [s * 0.118, 0.302, 0.05], [s * 0.116, 0.27, -0.11], [s * 0.08, 0.1, -0.282], [s * 0.015, -0.095, -0.312]], 0.05, 0.028),
+      strand([[s * 0.192, 0.196, 0.132], [s * 0.222, 0.212, 0.02], [s * 0.21, 0.14, -0.14], [s * 0.128, -0.005, -0.27], [s * 0.02, -0.105, -0.312]], 0.048, 0.027),
+      strand([[s * 0.268, 0.085, 0.09], [s * 0.298, 0.075, -0.02], [s * 0.254, 0.005, -0.162], [s * 0.148, -0.08, -0.265], [s * 0.02, -0.12, -0.312]], 0.044, 0.026),
+    ]),
+    strand([[0, -0.11, -0.312], [0.004, -0.15, -0.37], [0.012, -0.28, -0.402], [-0.004, -0.42, -0.405], [0.016, -0.54, -0.42]], 0.066, 0.046),
+    strand([[0.012, -0.11, -0.315], [0.034, -0.17, -0.375], [0.046, -0.29, -0.392], [0.05, -0.42, -0.408]], 0.04, 0.032),
+    strand([[0.052, 0.27, 0.16], [0.118, 0.222, 0.232], [0.178, 0.12, 0.262], [0.196, 0.015, 0.254], [0.176, -0.055, 0.262]], 0.03, 0.021),
   ],
   ronin: () => [
     // 額前留出完整髮際線，只在太陽穴兩側各留一束長髮。

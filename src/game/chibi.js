@@ -14,7 +14,7 @@ import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
-import { HAIR_COLORS, HAIR_STYLES, makeChibiHair } from './chibiHair.js';
+import { HAIR_COLORS, hasHairStyle, makeChibiHair } from './chibiHair.js';
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
 import { makeBootParts, makeCape as cape, makeClothes } from './clothes.js';
@@ -132,7 +132,7 @@ export function makeChibi(opts = {}) {
 
 export function setChibiHair(char, style = 'cropped', color = 0) {
   const u = char.userData;
-  if (!Object.hasOwn(HAIR_STYLES, style)) style = 'cropped';
+  if (!hasHairStyle(style)) style = 'cropped';
   if (!Number.isInteger(color) || !COLORS.hair[color]) color = 0;
   if (u.hairStyle === style && u.hairColor === color) return;
   unmergeChibi(char);
