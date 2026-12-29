@@ -75,6 +75,7 @@ import { ArenaMatch } from './arena.js';
 import { Interactions } from './interactions.js';
 import { Door } from './doors.js';
 import { GroundItems, GroundView } from './groundItems.js';
+import { MATERIAL_SAMPLES } from './itemModel.js';
 import { spendKey, keyNames } from './keyUse.js';
 import { makeTruce } from './truce.js';
 import { makeWeaponMesh } from './models.js';
@@ -2632,12 +2633,15 @@ export class Raid {
     this.ui.renderInv();
   }
 
-  /** 拖到背包介面外：丟在地上 */
+  /** 拖到背包介面外：丟在地上。正在看屍體或箱子時留在原本的畫面，東西放進腳邊的地面物品 */
   invDropOutside(src, idx) {
     const from = this.invList(src);
     if (!from || from.readonly || !from.get(idx) || !this.player.alive) return;
     if (boxOf(from.get(idx))) { this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a'); return; }
-    const pile = this.lootTarget && this.lootTarget.kind === 'pile' ? this.lootTarget : this.dropPile();
+    const loot = this.lootTarget;
+    let pile = loot;
+    if (!loot) pile = this.lootTarget = this.dropPile();
+    else if (loot.kind !== 'pile') pile = this.pileAtFeet() ?? this.dropPile();
     if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
   }
@@ -2852,10 +2856,12 @@ export class Raid {
     if (!transfer(list, idx, p.bag) && !quiet) this.ui.message(packOf(it) ? '已經背著背包了' : '背包已滿', '#ff8a6a');
   }
 
-  dropPile() {
-    const c = this.addContainer('pile', this.player.pos, []);
-    this.lootTarget = c;
-    return c;
+  dropPile() { return this.addContainer('pile', this.player.pos, []); }
+
+  /** 腳邊已經有的地面物品（不含擺放點），連續丟東西才會放在同一堆 */
+  pileAtFeet() {
+    const { pos } = this.player;
+    return this.containers.find((c) => c.kind === 'pile' && !c.pickup && c.pos.distanceTo(pos) < 1);
   }
 
   // =========================================================
@@ -2912,9 +2918,9 @@ export class Raid {
     samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
     samples.position.y = -50;
-    const ground = new GroundView(['bandage', 'ruby', 'rune_echo', 'ball', 'bag_mid', 'armor_plate'].map((id) => ({ id })), this.vision, { glow: true });
-    ground.root.position.y = -50;
-    this.scene.add(ground.root);
+    // 地上的物品：整場保留，著色器才不會在撿走最後一件時被釋放、下次丟下又要重編
+    this.groundSamples = MATERIAL_SAMPLES.map((id) => new GroundView([{ id }], this.vision, { glow: true }));
+    for (const { root } of this.groundSamples) { root.position.y = -50; this.scene.add(root); }
     this.scene.add(samples);
     const r = this.renderer;
     r.setRenderTarget(this.vision.sceneRT);
@@ -2938,7 +2944,7 @@ export class Raid {
       for (const [o, culled, visible] of restore) { o.frustumCulled = culled; o.visible = visible; }
       r.setRenderTarget(null);
       this.scene.remove(samples);
-      ground.dispose();
+      for (const { root } of this.groundSamples) this.scene.remove(root);
       samples.children[samples.children.length - 4].material.dispose();
       this.effects.releaseAll();
     }
@@ -2968,6 +2974,7 @@ export class Raid {
     this.ui.unbind();
     this.player.runes.dispose();
     this.ground.dispose();
+    for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本
     this.quests?.dispose();
     this.operations?.dispose();
     this.vision.dispose();

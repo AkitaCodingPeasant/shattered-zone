@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ITEMS } from '../data/items.js';
-import { modelOf, openModel } from '../game/itemModel.js';
+import { MATERIAL_SAMPLES, modelOf, openModel } from '../game/itemModel.js';
 
 /**
  * 物品格的 3D 圖示：用一個離屏的渲染器把模型畫成圖片（每種物品畫一次，之後用快取）。
@@ -79,6 +79,21 @@ export function renderModel(obj, cam, canvas, w, h, light = 1) {
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, w, h);
   g.drawImage(renderer.domElement, 0, 0);
+}
+
+let warmed = false;
+/** 進戰局前先建好渲染器、編譯各種材質，第一次打開背包或箱子才不會卡頓。樣本不釋放，著色器才會留著 */
+export function warmIcons() {
+  if (warmed) return;
+  warmed = true;
+  if (!renderer) setup();
+  const models = MATERIAL_SAMPLES.map((id) => openModel(id).obj);
+  scene.add(...models);
+  renderer.setSize(PX, PX, false);
+  frame(models[0], [0, 0, 1], 1);
+  for (const o of models) o.traverse((m) => { m.frustumCulled = false; });
+  renderer.render(scene, camera);
+  scene.remove(...models);
 }
 
 /** 物品圖示的網址（data URL）；沒有圖示回傳 null。ref 同 modelOf；w、h 是物品不旋轉時的格數 */

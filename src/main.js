@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { warmIcons } from './ui/itemIcons.js';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio } from './core/audio.js';
@@ -275,6 +276,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
     await nextRaid.prewarm();
+    warmIcons();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
     nextRaid.opening = opening;
