@@ -543,10 +543,13 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .q-row .q-from { margin-left: auto; color: #9aa39a; font-size: 12px; }
 .q-row .q-ready + .q-from { margin-left: 0; }
 #log-pane .q-row.done { opacity: 1; }
-/* 任務分頁：列表和內容各自捲動，列表再長也看得到內容 */
-#log-pane { overflow: hidden; }
-#log-pane .q-list { max-height: 38%; overflow: auto; }
-#log-pane .q-detail { min-height: 0; overflow: auto; }
+/* 任務內容固定在欄底，列表用上面剩下的空間；內容長時列表縮到三列多，各自捲動 */
+:is(#quest-pane, #log-pane) { overflow: hidden; }
+:is(#quest-pane, #log-pane) .q-list { flex: 1 1 0; min-height: 130px; overflow: auto; }
+:is(#quest-pane, #log-pane) .q-row { flex-shrink: 0; }
+:is(#quest-pane, #log-pane) .q-detail { flex: 0 1 auto; min-height: 0; overflow: auto; }
+:is(#quest-pane, #log-pane) .q-detail .btns { position: sticky; bottom: -12px; margin: 6px 0 -12px; padding: 8px 0 12px; background: #171b17; } /* 內容要捲動時，按鈕也一直看得到 */
+.q-main { margin-left: 8px; color: #ff6a5a; font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
 .q-talk { margin-top: 14px; padding-left: 12px; border-left: 2px solid #5c5236; }
 .q-talk h5 { margin: 0 0 4px; color: #d9a441; }
 .q-talk p { margin: 0 0 4px; line-height: 1.6; color: #d8d2c0; }

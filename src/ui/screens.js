@@ -4,6 +4,7 @@ import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
+import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
@@ -924,7 +925,21 @@ export class StashScreen {
   }
 
   /** 商人的任務 */
-  renderQuests(c, t) { $('quest-pane').innerHTML = this.questsHTML(c, traderQuests(c.save, t.id)); }
+  renderQuests(c, t) { this.fillQuests($('quest-pane'), () => this.questsHTML(c, traderQuests(c.save, t.id))); }
+
+  /** 重畫任務欄。留在原本的捲動位置，選中的任務一定看得到；換了任務，內容從頭看起 */
+  fillQuests(pane, html) {
+    const old = pane.dataset, top = (s) => pane.querySelector(s)?.scrollTop || 0;
+    const listTop = old.key === this.qkey ? top('.q-list') : 0, detailTop = top('.q-detail'), before = old.sel;
+    pane.innerHTML = html();
+    old.key = this.qkey;
+    old.sel = `${this.qkey}.${this.qsel[this.qkey]}`;
+    const list = pane.querySelector('.q-list');
+    if (!list) return;
+    list.scrollTop = listTop;
+    list.querySelector('.on').scrollIntoView({ block: 'nearest' });
+    if (old.sel === before) pane.querySelector('.q-detail').scrollTop = detailTop;
+  }
 
   /** 任務分頁：所有商人的任務，分成進行中（含可接的）與已完成 */
   renderLog(c) {
@@ -933,15 +948,7 @@ export class StashScreen {
     const ready = list.filter((x) => canComplete(c.save, x.q, c.stash)).length;
     $('log-sub').innerHTML = [['open', '進行中', ready], ['done', '已完成', 0]]
       .map(([k, n, r]) => `<button data-log="${k}" class="${this.log === k ? 'on' : ''}">${n}${r ? `<span class="badge-n">${r}</span>` : ''}</button>`).join('');
-    // 重畫後留在原本的捲動位置；換了任務，內容從頭看起
-    const pane = $('log-pane'), old = pane.dataset, top = (s) => pane.querySelector(s)?.scrollTop || 0;
-    const listTop = old.key === this.qkey ? top('.q-list') : 0, detailTop = top('.q-detail'), before = old.sel;
-    pane.innerHTML = this.questsHTML(c, list.filter((x) => (x.status === 'done') === done), { from: true, recap: done });
-    old.key = this.qkey;
-    old.sel = `${this.qkey}.${this.qsel[this.qkey]}`;
-    if (!pane.querySelector('.q-list')) return;
-    pane.querySelector('.q-list').scrollTop = listTop;
-    if (old.sel === before) pane.querySelector('.q-detail').scrollTop = detailTop;
+    this.fillQuests($('log-pane'), () => this.questsHTML(c, list.filter((x) => (x.status === 'done') === done), { from: true, recap: done }));
   }
 
   /** 已完成任務的劇情回顧：委託內容、接受時的話、和 NPC 的對話、交付時的話 */
@@ -949,7 +956,7 @@ export class StashScreen {
     const said = (list) => list.map((p) => speech(save, q.trader, p));
     const person = TRADER[q.trader].person;
     const talk = (who, lines) => (lines?.length ? `<div class="q-talk"><h5>${who}</h5>${lines.map((p) => `<p>${p}</p>`).join('')}</div>` : '');
-    return `<div class="q-detail"><h4>${q.title}</h4>
+    return `<div class="q-detail"><h4>${q.title}${mainTag(q)}</h4>
       <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
       ${talk(person, said(q.accept))}
       ${q.objectives.filter((o) => o.type === 'talk').map((o) => talk(`${QUEST_NPCS[o.npc].name}・${o.label}`, o.lines)).join('')}
@@ -964,7 +971,7 @@ export class StashScreen {
     this.qsel[this.qkey] = sel.q.id;
     const rows = list.map(({ q, status }) => `
       <div class="q-row ${status} ${q === sel.q ? 'on' : ''}" data-quest="${q.id}">
-        ${recap ? '' : `<span class="q-st">${QUEST_STATE[status]}</span>`}<span>${q.title}</span>
+        ${recap ? '' : `<span class="q-st">${QUEST_STATE[status]}</span>`}<span>${q.title}${mainTag(q)}</span>
         ${status === 'active' && canComplete(save, q, stash) ? '<span class="q-ready">可交付</span>' : ''}
         ${from ? `<span class="q-from">${TRADER[q.trader].person}</span>` : ''}
       </div>`).join('');
@@ -991,7 +998,7 @@ export class StashScreen {
       : '';
     return `<div class="q-list">${rows}</div>
       <div class="q-detail">
-        <h4>${q.title}</h4>
+        <h4>${q.title}${mainTag(q)}</h4>
         <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
         <h5>目標</h5><ul class="q-objs">${objs}</ul>
         ${q.give ? `<h5>${gift ? '提供裝備' : '任務物品'}</h5><div class="dim small">接受時寄到信箱：${itemsText(q.give)}${gift ? '（完成後歸你，弄丟了不會補寄）' : status === 'active' ? '（弄丟了可以請委託人重寄）' : ''}</div>` : ''}

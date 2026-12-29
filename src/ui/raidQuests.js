@@ -31,6 +31,9 @@ function objectiveRow({ o, cur, need, here, stored, carried }, title) {
 }
 
 /** 戰局背包旁的任務與目標統計 */
+/** 主線任務名稱後面的標籤，支線沒有 */
+export const mainTag = (q) => (q.side ? '' : '<em class="q-main">主線任務</em>');
+
 export class RaidQuestPanel {
   constructor(el) {
     this.el = el;
@@ -66,7 +69,7 @@ export class RaidQuestPanel {
     const groups = tracker?.inventoryGroups() ?? [];
     const list = groups.map(({ q, objectives }) => `
       <details data-quest-id="${q.id}">
-        <summary>${q.title}<span class="dim">${tally(objectives)}</span></summary>
+        <summary>${q.title}${mainTag(q)}<span class="dim">${tally(objectives)}</span></summary>
         <ul class="q-objs">${objectives.map((o) => objectiveRow(o)).join('')}</ul>
       </details>
     `).join('') || EMPTY;
