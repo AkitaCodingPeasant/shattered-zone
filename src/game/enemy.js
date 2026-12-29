@@ -19,6 +19,7 @@ import { Skill } from './skills.js';
 import { makeVisClip } from './vision.js';
 import { skipHiddenMatrices } from './matrices.js';
 import { unmergeChibi } from './chibiMerge.js';
+import { HAIR_STYLES } from './chibiHair.js';
 import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
@@ -301,7 +302,7 @@ export class Enemy {
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
   makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain' });
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', hairStyle: pick(Object.keys(HAIR_STYLES)) });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;

@@ -12,7 +12,7 @@ import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
-import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLongCape, makeRegularCloth, makeStrawHat, makeTricorn, raiderRag, witchSilver } from './factionGear.js';
+import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeStrawHat, makeTricorn, makeWitchCape, raiderRag, witchSilver } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
 import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
@@ -114,16 +114,16 @@ export function makeChibi(opts = {}) {
 
   root.userData = {
     chibi: true, inner, head, torso, faceParts, eyes, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
-    bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, skin, accent, faction: opts.faction ?? 'player',
+    bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, captain: !!opts.captain, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
     headGear: null, run: { k: 0, walk: 0, calm: 0, time: 0, ...gaitStyles(null, null) },
   };
-  addGear(root, opts.faction ?? 'player', opts.captain);
+  addGear(root, opts.faction ?? 'player');
   if (!opts.plain) root.userData.hatFit = HAT_FIT[opts.faction] ?? null;
   if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
   // 帽子與面罩跟著頭轉（造型函式用的是 inner 座標）
   for (const o of [...inner.children]) if (o.userData.hat || o.userData.worn) { o.position.y -= HEAD_Y; head.add(o); }
-  // 隊長：背後多一件陣營色披風（獵巫者人人有披風，改成銀滾邊）
+  // 隊長：背後多一件陣營色披風（獵巫者人人有披風，改成至少有 3 級的銀滾邊）
   if (opts.captain && opts.faction !== 'witch') {
     const c = cape(mat(`capeCaptain${tunicHex}`, darken(tunicHex, 0.2), { r: 0.85, side: THREE.DoubleSide }), 0.72);
     inner.add(c);
@@ -316,14 +316,14 @@ function addMercenaryHeadwear(char) {
   u.mercenaryFeather = feather;
 }
 
-function addGear(char, faction, captain) {
+function addGear(char, faction) {
   const u = char.userData;
   const add = (...o) => { u.inner.add(...o); u.gear.push(...o); };
   const D = THREE.DoubleSide;
   switch (faction) {
     case 'player': break; // 玩家背後的背包依實際背的背包顯示（setChibiPack）
-    case 'witch': // 三角帽、蓋住雙肩的深紅長披風與四芒星銀扣；隊長的披風有銀滾邊
-      add(hat(makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver())), makeLongCape(captain));
+    case 'witch': // 三角帽。深紅披風跟著胸甲等級換，在 setChibiArmor 處理
+      add(hat(makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver())));
       break;
     case 'merchant': {
       // 遮口鼻的布巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
@@ -448,6 +448,8 @@ export function setChibiArmor(char, armor) {
     g.add(ring(body.waist, 0.034, accent, 0.43),
       part(boxG(0.16, 0.22, 0.025), accent, 0, Y(0.3), body.tabZ, -0.12));
   }
+  // 獵巫者的披風：等級看胸甲，正式盔甲用抗射等級。素面身體（焚風等 Boss）有自己的披風
+  if (u.faction === 'witch' && !u.plain) g.add(makeWitchCape(Math.max(bodyDef?.tier ?? bodyDef?.ranged ?? 0, u.captain ? 3 : 0)));
   u.inner.add(g);
   u.armorGroup = g;
   u.matsDirty = true;

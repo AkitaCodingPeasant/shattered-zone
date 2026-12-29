@@ -20,7 +20,89 @@ const W = {
 };
 const LONG_SKIRT = [[0.385, 0.13], [0.365, 0.24], [0.33, 0.38], [0.305, 0.47]];
 
+// ---------- 黑商：霧灰油布、暗鋼、琥珀色 ----------
+const K = {
+  oil: () => mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }),
+  wet: () => mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D }),
+  amber: () => mat('mAmber', 0xb87a2c, { r: 0.45, m: 0.3, side: D }),
+  lens: () => mat('mLens', 0xffb648, { r: 0.2, e: 0x8a4a0c }),
+  steel: () => mat('mSteel', 0x8d979b, { r: 0.42, m: 0.38, side: D }),
+  steelDark: () => mat('mSteelDark', 0x454d50, { r: 0.48, m: 0.36, side: D }),
+};
+
 export const FACTION_BODY_LOOKS = {
+  // 劫掠民 1 級：翻毛皮背心，前襟與下襬露出毛，胸前兩條皮帶扣著鐵環
+  raiderFurVest: {
+    glove: 'leather', waist: 0.322, tabZ: 0.3,
+    build: () => {
+      const spots = [
+        // 前襟兩側、下襬一圈、胸下一圈
+        ...[-1, 1].flatMap((s) => row(6, 0.47, 0.82).map((y) => [s * 0.3, y > 0.75 ? 0.29 : 0.315, y, 0.11])),
+        ...row(24, 0.32, TAU - 0.32).map((a) => [a, 0.318, 0.36, 0.15]), ...row(20, 0.42, TAU - 0.42).map((a) => [a, 0.325, 0.27, 0.13]),
+      ];
+      return [
+        shell('leather', [[0.29, 0.34], [0.303, 0.42], [0.307, 0.6], [0.291, 0.76], [0.246, 0.86], [0.18, 0.93]], M.hide()),
+        worn(merged('furVestInner', () => [
+          sector([[0.31, 0.42], [0.313, 0.6], [0.298, 0.76], [0.255, 0.86]], 0, 0.5, 5),
+          ...[1.0, Math.PI, TAU - 1.0].map((a) => rib([[0.306, 0.42], [0.31, 0.6], [0.294, 0.76], [0.249, 0.86]], a, 0.011)),
+        ]), M.hideDark()),
+        ...[0, 1].map((odd) => worn(merged(`furVest${odd}`, () => spots.filter((_, i) => i % 2 === odd)
+          .map(([a, r, y, len], i) => furTuft(i * 2 + odd, a, r, y, len, 0.22, 0.062))), furMat(odd))),
+        worn(merged('furVestStraps', () => [0.53, 0.66].map((y) => sector([[0.334, y - 0.024], [0.334, y + 0.024]], 0, 1.5, 12))), M.oak()),
+        worn(merged('furVestRings', () => [0.53, 0.66].flatMap((y) => [new THREE.TorusGeometry(0.036, 0.011, 6, 14).translate(0, y, 0.342),
+          ...[-0.5, 0.5].map((a) => new THREE.SphereGeometry(0.018, 7, 5).translate(Math.sin(a) * 0.337, y, Math.cos(a) * 0.337))])), M.iron()),
+      ];
+    },
+  },
+  // 黑商 2 級：絎縫的油布夾甲，一格格鼓起的襯墊，右襟一排琥珀扣
+  merchantPadded: {
+    glove: 'leather', waist: 0.33, tabZ: 0.325,
+    build: () => {
+      // 一塊襯墊：四邊收進底布，中間鼓起
+      const pad = (a, y0, y1, r, w) => sheet(4, 4, (i, j) => {
+        const t = i / 4, u = j / 4, bulge = 0.03 * Math.sin(t * Math.PI) ** 0.6 * Math.sin(u * Math.PI) ** 0.6, b = a + (u - 0.5) * w, k = r(y0 + (y1 - y0) * t) + bulge;
+        return [Math.sin(b) * k, y0 + (y1 - y0) * t, Math.cos(b) * k];
+      });
+      const body = (y) => (y < 0.6 ? 0.306 + (y - 0.42) * 0.04 : 0.313 - Math.max(0, y - 0.6) ** 1.5 * 0.55), skirt = (y) => 0.372 - (y - 0.17) * 0.24;
+      return [
+        shell('merchPadBase', STUDDED, K.wet()),
+        shell('merchPadSkirt', [[0.372, 0.17], [0.34, 0.3], [0.308, 0.44]], K.wet()),
+        worn(merged('merchPads', () => [[0.45, 0.545], [0.55, 0.645], [0.65, 0.745], [0.75, 0.84]].flatMap(([y0, y1], n) =>
+          row(12, 0, TAU * 11 / 12).map((a) => pad(a + (n % 2) * TAU / 24, y0, y1, body, TAU / 12 * 0.95)))
+          .concat(row(12, 0, TAU * 11 / 12).flatMap((a) => [pad(a, 0.19, 0.3, skirt, TAU / 12 * 0.93), pad(a + TAU / 24, 0.305, 0.41, skirt, TAU / 12 * 0.93)]))), K.oil()),
+        worn(merged('merchPadTrim', () => [flatRing(0.205, 0.034, 0.915), sector([[0.342, 0.45], [0.346, 0.6], [0.33, 0.75], [0.285, 0.855]], 0.2, 0.2, 3)]), M.hideDark()),
+        worn(rivets('merchPadButtons', [[0.5, 0.355], [0.59, 0.357], [0.68, 0.35], [0.77, 0.332]].map(([y, r]) => [0.2, r, y]), 0.022), K.amber()),
+      ];
+    },
+  },
+  // 黑商 5 級：油布大衣底下藏著整副暗鋼甲，銅邊、疊片肩甲，胸口一盞琥珀燈扣
+  merchantKing: {
+    glove: 'blackSteel', waist: 0.35, tabZ: 0.385,
+    build: () => {
+      const lames = [[0.392, 0.17, 0.352, 0.28], [0.374, 0.255, 0.336, 0.36], [0.356, 0.335, 0.32, 0.44]];
+      return [
+        worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), K.steelDark()),
+        worn(merged('kingLames', () => lames.map(([r0, y0, r1, y1]) => sector([[r0 - 0.026, y0 + 0.004], [r0, y0], [r1, y1]], 0, TAU, 28))), K.steel()),
+        // 從兩側與背後垂到小腿的油布大衣
+        worn(merged('kingCoat', () => [sector([[0.435, 0.12], [0.412, 0.24], [0.375, 0.38], [0.35, 0.47]], Math.PI, TAU - 1.7, 26)]), K.oil()),
+        worn(merged('kingCoatHem', () => [sector([[0.441, 0.105], [0.43, 0.165]], Math.PI, TAU - 1.7, 26), sector([[0.27, 0.87], [0.262, 0.94], [0.285, 0.985]], Math.PI, 4.4, 20)]), K.wet()),
+        worn(merged('kingTrim', () => [
+          ...lames.map(([r, y]) => flatRing(r, 0.009, y + 0.002, 32)), flatRing(0.225, 0.024, 0.905),
+          ...[-0.85, 0.85].map((a) => rib([[0.44, 0.12], [0.417, 0.24], [0.38, 0.38], [0.355, 0.47]], a, 0.012)),
+          // 胸甲兩側往領口收的銅飾
+          ...[-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.55, 0.345, 0.46], [0.5, 0.36, 0.6], [0.36, 0.36, 0.72], [0.3, 0.31, 0.83]].map(([a, r, y]) =>
+            new THREE.Vector3(Math.sin(a * s) * r, y, Math.cos(a) * r + 0.012))), 14, 0.011, 5, false)),
+          new THREE.TorusGeometry(0.062, 0.015, 7, 20).translate(0, 0.66, 0.392),
+        ]), K.amber()),
+        worn(merged('kingLamp', () => [new THREE.SphereGeometry(0.052, 14, 8).scale(1, 1, 0.45).translate(0, 0.66, 0.392)]), K.lens()),
+        ...both((s) => pauldron(s, [
+          { r: 0.155, x: 0.47, y: 0.675, m: K.steelDark(), rim: K.amber(), rimT: 0.01 },
+          { r: 0.185, x: 0.435, y: 0.75, m: K.steel(), rim: K.amber(), rimT: 0.01 },
+          { r: 0.21, x: 0.385, y: 0.82, m: K.steelDark(), rim: K.amber(), rimT: 0.014 },
+        ], 0.4)),
+      ];
+    },
+  },
   // 2 級：雙排銀扣的黑皮長甲，下襬滾紅邊
   witchCoat: {
     glove: 'black', waist: 0.325, tabZ: 0.33,
@@ -118,14 +200,6 @@ export const FACTION_BODY_LOOKS = {
 };
 
 // ---------- 黑商頭盔：後頸一律垂著霧灰油布，配琥珀色 ----------
-const K = {
-  oil: () => mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }),
-  wet: () => mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D }),
-  amber: () => mat('mAmber', 0xb87a2c, { r: 0.45, m: 0.3, side: D }),
-  lens: () => mat('mLens', 0xffb648, { r: 0.2, e: 0x8a4a0c }),
-  steel: () => mat('mSteel', 0x8d979b, { r: 0.42, m: 0.38, side: D }),
-  steelDark: () => mat('mSteelDark', 0x454d50, { r: 0.48, m: 0.36, side: D }),
-};
 /** 後頸的油布垂簾，top 是上緣高度 */
 const neckCloth = (top = 0.08) => [
   onHead(merged(`merchNeck${top}`, () => [sector([[0.4, -0.27], [0.372, -0.16], [0.345, -0.04], [0.336, top]], Math.PI, 3.5, 22)]), K.oil()),
@@ -242,14 +316,14 @@ export const FACTION_HEAD_LOOKS = {
   merchantMask: () => [
     onHead(lathe('smugglerDome', [[0.335, -0.2], [0.348, -0.05], [0.345, 0.1], [0.312, 0.21], [0.23, 0.3], [0.11, 0.35], [0, 0.36]], 26), K.steelDark()),
     onHead(geo('armor:smugglerFace', () => {
-      const g = sector([[0.27, -0.31], [0.325, -0.22], [0.352, -0.1], [0.356, 0.03], [0.35, 0.13]], 0, 2.1, 20), p = g.attributes.position;
+      const g = sector([[0.285, -0.31], [0.347, -0.21], [0.36, -0.1], [0.361, 0.03], [0.355, 0.13]], 0, 2.1, 20), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 0.05 * Math.max(0, 1 - Math.abs(Math.atan2(p.getX(i), p.getZ(i))) / 0.55) * Math.max(0, Math.min(1, (0.02 - p.getY(i)) / 0.12)));
       g.computeVertexNormals();
       return g;
     }), K.steel()),
-    onHead(merged('smugglerVents', () => [-1, 1].flatMap((s) => [-0.13, -0.175, -0.22].map((y, i) => block(0.075 - i * 0.012, 0.016, 0.03, s * 0.3, 0.362 - i * 0.012, y)))), M.black()),
+    onHead(merged('smugglerVents', () => [-1, 1].flatMap((s) => [-0.13, -0.175, -0.22].map((y, i) => block(0.075 - i * 0.012, 0.016, 0.03, s * 0.3, 0.372 - i * 0.008, y)))), M.black()),
     onHead(merged('smugglerTrim', () => [
-      sector([[0.361, 0.12], [0.355, 0.15]], 0, 2.14, 20), ...[-1.05, 1.05].map((a) => rib([[0.275, -0.31], [0.33, -0.22], [0.357, -0.1], [0.361, 0.03], [0.355, 0.13]], a, 0.013)),
+      sector([[0.361, 0.12], [0.355, 0.15]], 0, 2.14, 20), ...[-1.05, 1.05].map((a) => rib([[0.288, -0.31], [0.35, -0.21], [0.363, -0.1], [0.364, 0.03], [0.358, 0.13]], a, 0.013)),
       ...[-0.5, 0.5, Math.PI].map((a) => rib([[0.354, 0.13], [0.316, 0.212], [0.234, 0.302], [0.002, 0.364]], a, 0.012)),
       new THREE.SphereGeometry(0.04, 8, 6).translate(0, 0.365, 0),
     ]), K.amber()),

@@ -66,27 +66,54 @@ export function makeTricorn(felt, trim, star) {
   return o;
 }
 
-/** 長披風的輪廓：[高度, 半徑, 正面開口的一半（弧度）]。上面蓋住雙肩，手肘以下往兩側敞開 */
-const CAPE = [[0.955, 0.215, 0.42], [0.89, 0.33, 0.48], [0.81, 0.412, 0.62], [0.72, 0.448, 0.86], [0.61, 0.46, 1.16], [0.46, 0.465, 1.36], [0.3, 0.478, 1.42], [0.16, 0.5, 1.44]];
-const capePoint = (i, u) => {
-  const [y, r0, open] = CAPE[i], k = i / (CAPE.length - 1);
-  const a = open + (TAU - open * 2) * u, r = r0 + 0.026 * k * Math.cos(u * TAU * 7);
-  return [Math.sin(a) * r * 1.06, y, Math.cos(a) * r * 0.95 - 0.015];
+/** 披風的輪廓：[高度, 半徑, 正面開口的一半（弧度）]。上面蓋住雙肩，手肘以下往兩側敞開 */
+const SHOULDER = [[0.955, 0.215, 0.42], [0.89, 0.33, 0.48], [0.81, 0.412, 0.62], [0.72, 0.448, 0.86], [0.61, 0.46, 1.16]];
+const CAPES = {
+  short: [...SHOULDER, [0.53, 0.466, 1.24], [0.46, 0.472, 1.3]],
+  long: [...SHOULDER, [0.46, 0.465, 1.36], [0.3, 0.478, 1.42], [0.16, 0.5, 1.44]],
+  grand: [...SHOULDER, [0.46, 0.468, 1.32], [0.28, 0.492, 1.36], [0.1, 0.53, 1.38]],
+  mantle: [[0.96, 0.225, 0.46], [0.9, 0.342, 0.52], [0.82, 0.428, 0.66], [0.735, 0.468, 0.88], [0.665, 0.486, 1.02]], // 疊在外面的肩披
 };
-/** 蓋住雙肩、垂到小腿的長披風。silver 為真時加銀色滾邊（隊長） */
-export function makeLongCape(silver = false) {
-  const cols = 56, last = CAPE.length - 1;
-  const o = new THREE.Group();
+/** out 是往外多推多少，讓滾邊與寬邊浮在布面上 */
+function capePoint(name, i, u, out = 0) {
+  const pts = CAPES[name], [y, r0, open] = pts[i], k = i / (pts.length - 1);
+  const a = open + (TAU - open * 2) * u, r = r0 + 0.026 * k * Math.cos(u * TAU * 7) + out;
+  return [Math.sin(a) * r * 1.06, y, Math.cos(a) * r * 0.95 - 0.015];
+}
+const line = (pts, t) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), pts.length * 2, t, 5, false);
+/** 布邊的滾邊：下襬與左右兩道前緣 */
+const capeHem = (name, t) => {
+  const last = CAPES[name].length - 1;
+  return [line(Array.from({ length: 57 }, (_, j) => capePoint(name, last, j / 56)), t), ...[0, 1].map((u) => line(CAPES[name].map((_, i) => capePoint(name, i, u)), t * 0.85))];
+};
+/**
+ * 獵巫者的披風，依胸甲等級變化：1 級以下短披風、2 級垂到小腿、3 級加銀滾邊、
+ * 4 級再加肩披與背後的銀星、5 級更長，加黑色寬邊、立領、大銀星與胸前銀鍊。
+ */
+export function makeWitchCape(tier) {
+  const cols = 56, name = tier >= 5 ? 'grand' : tier >= 2 ? 'long' : 'short', last = CAPES[name].length - 1;
+  const o = new THREE.Group(), cloth = mat('witchCape', WITCH.cape, { r: 0.95, side: D }), black = mat('witchCapeBlack', WITCH.black, { r: 0.85, side: D });
   o.position.y = Y(0);
-  o.add(part(geo('witchCape', () => sheet(last, cols, (i, j) => capePoint(i, j / cols))), mat('witchCape', WITCH.cape, { r: 0.95, side: D })));
-  const line = (pts, t) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), pts.length * 2, t, 5, false);
-  if (silver) o.add(part(geo('witchCapeHem', () => join([
-    line(Array.from({ length: 57 }, (_, j) => capePoint(last, j / 56)), 0.013),
-    ...[0, 1].map((u) => line(CAPE.map((_, i) => capePoint(i, u)), 0.011)),
-  ])), witchSilver()));
-  // 頸前的銀鍊與四芒星扣
-  o.add(part(geo('witchClasp', () => line([[-0.15, 0.885, 0.27], [0, 0.85, 0.335], [0.15, 0.885, 0.27]], 0.012)), witchSilver()),
-    part(fourStar(0.082), witchSilver(), 0, 0.845, 0.33, -0.2));
+  const cape = (n) => part(geo(`witchCape:${n}`, () => sheet(CAPES[n].length - 1, cols, (i, j) => capePoint(n, i, j / cols))), cloth);
+  o.add(cape(name));
+  // 頸前的銀鍊、四芒星扣與各級的銀飾，合成一個幾何
+  o.add(part(geo(`witchCapeSilver:${Math.max(2, tier)}`, () => join([
+    line([[-0.15, 0.885, 0.27], [0, 0.85, 0.335], [0.15, 0.885, 0.27]], 0.012),
+    ...(tier >= 3 ? capeHem(name, 0.009 + 0.003 * (tier - 2)) : []),
+    ...(tier >= 4 ? [...capeHem('mantle', 0.012), fourStar(tier >= 5 ? 0.17 : 0.115).clone().rotateY(Math.PI).translate(0, tier >= 5 ? 0.43 : 0.47, -0.462)] : []),
+    ...(tier >= 5 ? [
+      // 黑寬邊上緣的銀線、立領的滾邊、兩肩之間垂下的兩道銀鍊與肩扣
+      line(Array.from({ length: 57 }, (_, j) => { const a = capePoint(name, last, j / 56, 0.006), b = capePoint(name, last - 1, j / 56, 0.006); return a.map((v, k) => v + (b[k] - v) * 0.5); }), 0.008),
+      line(Array.from({ length: 21 }, (_, j) => { const a = 0.75 + (TAU - 1.5) * j / 20; return [Math.sin(a) * 0.285, 1.03, Math.cos(a) * 0.27 - 0.015]; }), 0.011),
+      ...[0.77, 0.7].map((y, i) => line([[-0.3, 0.87, 0.24], [-0.16, y + 0.03, 0.385], [0, y - 0.02 * i, 0.435], [0.16, y + 0.03, 0.385], [0.3, 0.87, 0.24]], 0.009)),
+      ...[-1, 1].map((s) => new THREE.SphereGeometry(0.034, 10, 7).translate(s * 0.3, 0.87, 0.24)),
+    ] : []),
+  ])), witchSilver()), part(fourStar(0.082), witchSilver(), 0, 0.845, 0.33, -0.2));
+  if (tier >= 4) o.add(cape('mantle'));
+  if (tier >= 5) o.add(part(geo('witchCapeBlack', () => join([
+    sheet(3, cols, (i, j) => { const a = capePoint(name, last, j / cols, 0.005), b = capePoint(name, last - 1, j / cols, 0.005); return a.map((v, k) => v + (b[k] - v) * 0.5 * i / 3); }),
+    sheet(3, 24, (i, j) => { const a = 0.75 + (TAU - 1.5) * j / 24, r = 0.225 + 0.06 * (i / 3) ** 1.5; return [Math.sin(a) * r, 0.93 + 0.1 * i / 3, Math.cos(a) * r * 0.95 - 0.015]; }),
+  ])), black));
   return o;
 }
 
