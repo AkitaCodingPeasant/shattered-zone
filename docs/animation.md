@@ -25,7 +25,7 @@
 ## 角色預覽與資源
 
 - 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵和商人有自己的分類，其他 Boss 都在合覽看。
-- 「Boss 陣容」選「商人」可看奧托、瑪歌、梅瑞克、賽伊、烏爾加和德里克，只有待機、走路、巡邏、跑步，另有「遞出證件」（奧托是委託單、德里克是通行證）。德里克（代號 `derek`）目前只有模型，不在 `src/data/traders.js`；他的低束髮 `lowTied` 是角色專用，不會出現在玩家的鏡子裡。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 仍用 `src/data/questNpcs.js` 的外觀。
+- 「Boss 陣容」選「商人」可看奧托、瑪戈、博爾明、賽伊、奧菲娜和德里克，只有待機、走路、巡邏、跑步，另有「遞出證件」（奧托是委託單、德里克是通行證）。德里克（代號 `derek`）目前只有模型，不在 `src/data/traders.js`；他的低束髮 `lowTied` 是角色專用，不會出現在玩家的鏡子裡。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 仍用 `src/data/questNpcs.js` 的外觀。
 - 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
 - 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「典獄長・男爵巴斯蒂安」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。

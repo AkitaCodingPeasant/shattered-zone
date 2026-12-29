@@ -107,7 +107,7 @@ function slickbackFlow(x, y, z, polar, a) {
 }
 
 // 橢圓截面的髮束沿曲線收尖，順著梳髮方向做出表面起伏。
-function strand(coords, width, depth) {
+export function strand(coords, width, depth) {
   const path = new THREE.CatmullRomCurve3(coords.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const rows = 10, sides = 10;
   const frame = path.computeFrenetFrames(rows, false);

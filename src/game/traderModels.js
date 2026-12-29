@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TRADERS } from '../data/traders.js';
 import { makeChibi } from './chibi.js';
+import { strand } from './chibiHair.js';
 import { fabric, hood } from './elementTrio.js';
 import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
@@ -135,7 +136,7 @@ function otto() {
     held: { l: { order: [order, [0.02, 0.05, 0.1], [-0.9, 0, 0]], open: [open, [0.14, 0.07, 0.05], [-0.3, 0, 0]], closed: [closed, [0.035, 0.05, 0.02], [0.1, 0.1, 0]] }, r: { quill: [quill, [-0.012, 0.03, 0.045], [-0.35, 0, -0.38]], lantern: [lantern, [0, -0.05, 0.03], [0, 0, 0]] } } };
 }
 
-// ---------- 瑪歌：獵巫審判官，寬簷帽、黑長外套紅滾邊、銀徽、封蠟令狀 ----------
+// ---------- 瑪戈：獵巫審判官，寬簷帽、黑長外套紅滾邊、銀徽、封蠟令狀 ----------
 function margot() {
   const black = cloth(0x2c2930), dark = cloth(0x1d1b20), red = cloth(0xa3202c), wine = cloth(0x671b25), wax = material(0xb8242f, 0.45);
   const coat = [[0.9, 0.23], [0.8, 0.292], [0.62, 0.293], [0.47, 0.288], [0.34, 0.33], [0.22, 0.375], [0.11, 0.415]];
@@ -170,7 +171,7 @@ function margot() {
     held: { r: { writ: [writ, [0, 0.05, 0.02], [0.45, 0, -0.25]] } } };
 }
 
-// ---------- 梅瑞克：蒸氣龐克紳士火藥商，燕尾服、單片目鏡、懷錶、手杖 ----------
+// ---------- 博爾明：蒸氣龐克紳士火藥商，燕尾服、單片目鏡、懷錶、手杖 ----------
 /** 齒輪：正面朝 +z */
 function gear(r, teeth, mat, depth = 0.014) {
   const points = Array.from({ length: teeth * 4 }, (_, i) => {
@@ -278,7 +279,7 @@ function sai() {
     held: { l: { fan: [fan, [0, 0.02, 0.03], [-0.25, 0.1, 0]] }, r: { chip: [runeChip(3, 1.35), [0, 0.2, 0], [0, 0, 0]] } } };
 }
 
-// ---------- 烏爾加：格森斯獵團首領、德魯伊，鹿角葉冠、白長髮、葉片披肩、長木杖、肩上的貓頭鷹 ----------
+// ---------- 奧菲娜：格森斯獵團首領、德魯伊，鹿角葉冠、白長髮、葉片披肩、長木杖、肩上的貓頭鷹 ----------
 const spiritGlow = material(0xb6ff9a, 0.3);
 spiritGlow.emissive.setHex(0x3fae3a);
 spiritGlow.emissiveIntensity = 0.8;
@@ -353,6 +354,12 @@ function urga() {
     circlet.add(tapered([p(0.2, 0.06, 0.03), p(0.3, 0.2, 0.0), p(0.42, 0.31, -0.02), p(0.42, 0.52, 0.02)], 0.032, bone, 18), tapered([p(0.27, 0.16, 0.01), p(0.25, 0.27, 0.06), p(0.27, 0.36, 0.1)], 0.022, bone), tapered([p(0.405, 0.3, -0.02), p(0.51, 0.34, 0), p(0.56, 0.44, 0.03)], 0.021, bone));
   }
   const head = group(placed(circlet, [0, 0.145, -0.01], [-0.12, 0, 0]));
+  // 斜長瀏海：從分線往一側斜掃過額頭，髮尾垂到臉頰
+  for (const [points, w, d] of [
+    [[[-0.075, 0.285, 0.15], [0.0, 0.215, 0.272], [0.1, 0.12, 0.305], [0.176, 0.0, 0.296], [0.205, -0.15, 0.272]], 0.06, 0.03],
+    [[[-0.05, 0.295, 0.14], [0.05, 0.235, 0.262], [0.155, 0.145, 0.286], [0.225, 0.02, 0.268], [0.236, -0.12, 0.25]], 0.062, 0.032],
+    [[[-0.095, 0.27, 0.16], [-0.04, 0.195, 0.28], [0.045, 0.122, 0.308], [0.125, 0.045, 0.312], [0.168, -0.06, 0.297]], 0.05, 0.026],
+  ]) head.add(mesh(strand(points, w, d), whiteHair, 0, 0, 0));
   const paint = cloth(0x3f7d46);
   for (const s of sides) {
     // 兩側細髮辮，綁著木環與葉片
