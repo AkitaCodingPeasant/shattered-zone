@@ -7,7 +7,7 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
-import { grantProgress, mapOpen, openMap, traderMet } from '../core/progress.js';
+import { grantProgress, mapOpen, openMap, speech, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
 
@@ -39,6 +39,7 @@ export const missingNote = (player, id) => (player.vault?.contents?.some((it) =>
 /** 目標的說明文字 */
 export function objText(o) {
   switch (o.type) {
+    case 'pay': return `支付 $${o.amount.toLocaleString()}`;
     case 'handover': return `上交 ${itemName(o.item)} ×${o.count}`;
     case 'retrieve': return `在${mapName(o.map)}找到${itemName(o.item)}並帶出來（${o.area}）`;
     case 'talk': return `在${mapName(o.map)}的${o.label}和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
@@ -92,6 +93,7 @@ export const traderQuests = (save, traderId) => allQuests(save).filter((x) => x.
 /** 目標目前的進度（上交物品、帶出道具看倉庫裡有幾個） */
 export function objProgress(save, q, i, stash) {
   const o = q.objectives[i];
+  if (o.type === 'pay') return Math.min(o.amount, save.money);
   if (fromStash(o)) return Math.min(objNeed(o), stash.count(o.item));
   return Math.min(objNeed(o), rec(save, q.id)?.prog?.[i] || 0);
 }
@@ -116,7 +118,7 @@ export function acceptQuest(save, q) {
   if (questStatus(save, q) !== 'available') return false;
   save.quests[q.id] = { state: 'active', prog: q.objectives.map((o) => (o.type === 'transit' && mapOpen(save, o.to) ? 1 : 0)) };
   if (q.give?.length) {
-    sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: q.accept.join('\n'), items: makeAll(q.give) });
+    sendMail(save, { from: q.trader, title: `任務物品：${q.title}`, text: speech(save, q.trader, q.accept.join('\n')), items: makeAll(q.give) });
   }
   return true;
 }
@@ -124,13 +126,16 @@ export function acceptQuest(save, q) {
 /** 交付：扣掉上交的物品、錢直接入帳、物品寄到信箱，並給信任與解鎖 */
 export function completeQuest(save, q, stash, force = false) {
   if (!force && !canComplete(save, q, stash)) return false;
-  for (const o of q.objectives) if (fromStash(o)) stash.consume(o.item, objNeed(o));
+  for (const o of q.objectives) {
+    if (fromStash(o)) stash.consume(o.item, objNeed(o));
+    if (o.type === 'pay') save.money = Math.max(0, save.money - o.amount); // 強制交付時可能不夠付
+  }
   save.quests[q.id].state = 'done';
   const rw = q.rewards || {};
   save.money += rw.money || 0;
   grantProgress(save, q.trader, rw);
   const items = makeAll(rw.items);
-  const lines = [...q.complete];
+  const lines = q.complete.map((p) => speech(save, q.trader, p));
   if (rw.money) lines.push(`（報酬 $${rw.money.toLocaleString()} 已入帳）`);
   if (items.length || rw.money) sendMail(save, { from: q.trader, title: `任務完成：${q.title}`, text: lines.join('\n'), items });
   return true;
@@ -190,6 +195,7 @@ export class QuestTracker {
       if (!q || st.state !== 'active') continue;
       const objectives = q.objectives.map((o, i) => {
         const need = objNeed(o);
+        if (o.type === 'pay') return { o, cur: 0, need, here: true }; // 回倉庫才付
         if (fromStash(o)) {
           const here = !o.map || o.map === mapId;
           if (o.type === 'retrieve' && here && owned(o.item) < need) raid.placeQuestItem(o.item, o.spots);

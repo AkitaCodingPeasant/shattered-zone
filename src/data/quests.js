@@ -10,7 +10,7 @@ import { gunAmmo } from './ammo.js';
  *   requires  前置任務 id（完成後才能接；null = 一開始就能接）
  *   needsMap  這張地圖開放後才能接（地圖 id，可和 requires 並用；不填 = 不限）
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
- *   story     委託頁面的劇情段落
+ *   story     委託頁面的劇情段落。story、accept、complete 可以寫 {名字}、{稱呼}（playerName.js）
  *   accept / complete  接受、交付時商人說的話（兩三句）
  *   give      接受時寄到信箱的任務物品 [[物品 id, 數量]]（遺失了可以在委託頁面重寄）
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
@@ -19,6 +19,7 @@ import { gunAmmo } from './ammo.js';
  *               會開放地圖或商人的任務，目標只能在已經開放的地圖（或同一個任務的 transit 會開放的地圖），也不要求打 Boss
  *   objectives 目標清單，type：
  *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）
+ *     pay       付錢 { amount }：交付時從帳上扣
  *     retrieve  帶出道具 { item, map, spots: [[x, y]…], area }：任務進行中、手上還沒有這件道具時，進戰局才隨機出現在
  *                 其中一個候選點（格；可以在桌面上）。交付時和上交物品一樣從倉庫扣。area 是說明文字裡的大概區域，候選點不會標在地圖上。
  *                 道具要設 noVault（items.js）。陣亡弄丟了，下一局會再出現
@@ -52,10 +53,10 @@ export const QUESTS = [
     id: 'otto_register', trader: 'otto', requires: null, title: '順路的東西',
     story: [
       '第一次出門，奧托在門邊塞給你一張委託單：修門板的鐵釘，補皮甲的皮革。都是柳渡村隨處撿得到的東西。',
-      '登記簿上你的名字已經寫回去了。同一頁還有三個名字，他沒有劃掉。',
+      '地下室的房錢記在帳上。跑腿，是還錢最快的辦法。',
     ],
-    accept: ['「順路就好，不急。」', '「鐵釘和皮革，放進倉庫再跟我說。……活著回來比較重要。」'],
-    complete: ['「數量對。門板今天就能修好。」', '「你隊上其他人的那幾行，我還留著。等你想劃的時候再說。」'],
+    accept: ['「順路就好，不急。」', '「鐵釘和皮革，放進倉庫再跟我說。」'],
+    complete: ['「數量對。門板今天就能修好。」', '「還走得回來，看來那間房沒租錯人。」'],
     objectives: [{ type: 'handover', item: 'nails', count: 3 }, { type: 'handover', item: 'leather', count: 2 }],
     rewards: { money: 1000, items: [['bandage', 3]], trust: TRUST_REWARD.quest },
   },
@@ -183,6 +184,14 @@ export const QUESTS = [
 
   // ---------- 支線 ----------
   {
+    id: 'otto_rent', trader: 'otto', side: true, requires: 'otto_register', title: '房錢',
+    story: ['地下室的房錢、藥錢和燈油，奧托一筆一筆記在帳上。', '他沒有催，只是每次都把帳本攤在你看得到的地方。'],
+    accept: ['「不急。但帳不會自己變少。」'],
+    complete: ['「清了。這是收據。」', '「欠錢會還的人，在這裡不多。」'],
+    objectives: [{ type: 'pay', amount: 5000 }],
+    rewards: { trust: TRUST_REWARD.major },
+  },
+  {
     id: 'otto_medicine', trader: 'otto', side: true, requires: 'otto_register', title: '常備藥',
     story: ['公會後面有間小房間，專門收容走得回來、卻站不住的人。藥櫃快空了。', '奧托從不提這間房間，只在登記簿最後一頁記著用掉幾卷繃帶。'],
     accept: ['「繃帶和治療藥劑。不急，但也別太久。」'],
@@ -233,7 +242,7 @@ export const QUESTS = [
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 /** 目標需要的數量（地點、道具、對話 = 1） */
-export const objNeed = (o) => (o.type === 'kill' || o.type === 'handover' ? o.count : 1);
+export const objNeed = (o) => (o.type === 'pay' ? o.amount : o.type === 'kill' || o.type === 'handover' ? o.count : 1);
 /** 交付時從倉庫扣物品的目標 */
 export const fromStash = (o) => o.type === 'handover' || o.type === 'retrieve';
 /** 目標開放了沒；isDone(序號) 回傳那個目標達成了沒 */

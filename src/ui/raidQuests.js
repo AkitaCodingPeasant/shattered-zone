@@ -2,6 +2,7 @@ import { fromStash } from '../data/quests.js';
 import { MODE_HINT, objText } from '../game/quests.js';
 
 const TYPES = [
+  ['pay', '付錢'],
   ['handover', '上交物品'],
   ['retrieve', '帶出道具'],
   ['talk', '對話'],
@@ -18,13 +19,14 @@ const EMPTY = '<p class="dim">目前沒有進行中的任務。</p>';
 function objectiveRow({ o, cur, need, here, stored, carried }, title) {
   const pending = cur >= need && o.mode === 'raid';
   const location = fromStash(o) && (o.type === 'handover' || stored || carried) ? `倉庫 ${stored} 個・身上 ${carried} 個（上交時從倉庫扣除）`
+    : o.type === 'pay' ? '回倉庫後支付'
     : here === false ? '目標位於其他地圖' : '';
   const hint = [location, MODE_HINT[o.mode]].filter(Boolean).join('。');
   return `<li class="${completed({ o, cur, need }) ? 'ok' : ''}">
     <span>${title ? `<span class="q-hint">${title}</span>` : ''}${objText(o)}
       ${hint ? `<span class="q-hint">${hint}</span>` : ''}
     </span>
-    <b>${cur}/${need}${pending ? '<span class="raid-quest-pending">待撤離</span>' : ''}</b>
+    <b>${o.type === 'pay' ? '' : `${cur}/${need}`}${pending ? '<span class="raid-quest-pending">待撤離</span>' : ''}</b>
   </li>`;
 }
 

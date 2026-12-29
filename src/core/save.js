@@ -5,6 +5,7 @@ import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { mailGrid } from './mail.js';
+import { DEFAULT_NAME } from '../data/playerName.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -37,8 +38,8 @@ export function slotInfo(n) {
   const raw = localStorage.getItem(keyOf(n));
   if (!raw) return null;
   try {
-    const { money, stats, savedAt, progress, opening } = JSON.parse(raw);
-    return { money, stats: { ...stats }, savedAt, opening: !!opening, maps: progress?.maps ?? [] };
+    const { name, intro, money, stats, savedAt, progress, opening } = JSON.parse(raw);
+    return { name: name ?? (opening || intro?.next === 'arrival' ? null : DEFAULT_NAME), money, stats: { ...stats }, savedAt, opening: !!opening, maps: progress?.maps ?? [] };
   } catch { return { broken: true }; }
 }
 
@@ -177,7 +178,7 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
-/** 起始物資：[物品 id, 數量]。離開新手關後由奧托當面交還（演出 hideout_arrival），前四件直接穿上 */
+/** 起始物資：[物品 id, 數量]。離開新手關後由奧托給玩家（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
   ['musket', 1], ['militiagun', 2], ['handxbow', 2],
@@ -213,7 +214,7 @@ function wearStartGear(lo, items) {
 }
 
 /**
- * 新手關結束（撤離或跳過）：奧托交還起始物資，之後照平常從藏身處開始。
+ * 新手關結束（撤離或跳過）：奧托給起始物資，之後照平常從藏身處開始。
  * save.intro 是還沒播的序章：{ next: 'arrival' 進藏身處 → 'departure' 第一次出發, worn 演出裡要逐件穿上的部位 }，播完刪掉，舊存檔沒有。
  */
 export function finishOpening(save) {
@@ -241,6 +242,7 @@ export const openingLoadout = () => ({
 /** 新存檔：從新手關開始，身上只有一把手弩與幾支弩矢。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
 export function defaultSave() {
   return {
+    // name 玩家的名字：序章登記後才有（data/playerName.js）
     money: START_MONEY,
     stash: [],
     loadout: openingLoadout(),
@@ -380,6 +382,7 @@ export function loadSave() {
       s.armory ||= freshArmory();
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
+      if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;
     }
   } catch { /* 存檔損壞時重來 */ }

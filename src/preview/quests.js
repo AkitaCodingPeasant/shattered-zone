@@ -48,7 +48,7 @@ const placeName = (id) => (id === ANY ? '不限地圖' : id === HOME ? '不用�
 const bossMaps = (boss) => [...new Set((BOSS_SPAWNS[boss] || []).filter((s) => !s.simulationOnly).map((s) => s.map))];
 /** 目標在哪些地圖進行：目標寫的地圖 → 特殊行動的地圖 → Boss 出現的地圖；上交物品沒有地點 */
 function goalMaps(o) {
-  if (o.type === 'handover') return [];
+  if (o.type === 'handover' || o.type === 'pay') return [];
   if (o.map) return [o.map];
   if (o.type === 'operation') return [OPERATION[o.op].map];
   const maps = o.target?.boss ? bossMaps(o.target.boss) : [];

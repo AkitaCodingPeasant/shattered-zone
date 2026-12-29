@@ -86,7 +86,7 @@ if (import.meta.env.DEV) window.__game = { get raid() { return raid; }, renderer
 
 const stash = new StashScreen(() => save, (s) => { save = s; }, () => departHideout(), () => goHideout());
 
-const mirror = new MirrorScreen(() => save, () => goHideout());
+const mirror = new MirrorScreen(() => save, () => goHideout(), input);
 
 function goStash() {
   state = 'stash';
@@ -108,11 +108,11 @@ function hideoutKit() {
 // ---- 序章（save.intro，見 core/save.js）----
 const FIRST_QUEST = 'otto_register', FIRST_MAP = 'ferry';
 
-/** 第一次進藏身處：奧托交還裝備。中途離開的話下次再播 */
+/** 第一次進藏身處：奧托給裝備、登記名字。中途離開的話下次再播 */
 function playArrival(hideoutRaid) {
   if (save.intro?.next !== 'arrival') return;
   const target = save;
-  hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn }, () => {
+  hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn, name: save.name, named: (name) => { target.name = name; } }, () => {
     target.intro = { next: 'departure' };
     if (save === target) writeSave(save);
   });

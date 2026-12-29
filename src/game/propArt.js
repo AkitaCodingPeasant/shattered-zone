@@ -794,7 +794,7 @@ function buildDaylight() {
   return root;
 }
 
-/** 登記簿的特寫：攤開的兩頁，字跡只是潦草的筆畫。左頁都劃掉了，右頁有剛寫上的一行與三行還沒劃掉的 */
+/** 登記簿的特寫：攤開的兩頁，字跡只是潦草的筆畫，全部劃掉了。最後一行空著，由 userData.write(名字) 寫上 */
 function buildLedger() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -831,9 +831,7 @@ function buildLedger() {
     c.beginPath(); c.moveTo(x - 8, y + 4 - rnd() * 8); c.lineTo(x + w + 14, y - 4 + rnd() * 8); c.stroke();
   };
   for (let k = 0; k < 8; k++) row(76, 80 + k * 74, 200 + rnd() * 120, '#6b5a45', true);
-  for (let k = 0; k < 3; k++) row(588, 80 + k * 74, 210 + rnd() * 110, '#6b5a45', true);
-  for (let k = 3; k < 6; k++) row(588, 80 + k * 74, 210 + rnd() * 110, '#4a3b2c', false);
-  row(588, 80 + 6 * 74, 270, '#16100c', false);
+  for (let k = 0; k < 6; k++) row(588, 80 + k * 74, 210 + rnd() * 110, '#6b5a45', true);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
@@ -842,6 +840,13 @@ function buildLedger() {
   const page = ownMesh(new THREE.PlaneGeometry(0.94, 0.625).rotateX(-Math.PI / 2).translate(0, 0.036, 0), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
   page.receiveShadow = true;
   root.add(cover, page);
+  /** 在最後一行寫上名字 */
+  root.userData.write = (name) => {
+    c.fillStyle = '#16100c';
+    c.font = "58px 'DFKai-SB', 'BiauKai', 'KaiTi', serif";
+    c.fillText(name, 588, 80 + 6 * 74 + 16, 380);
+    map.needsUpdate = true;
+  };
   return root;
 }
 

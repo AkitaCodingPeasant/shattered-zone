@@ -21,6 +21,8 @@ import { aimPoint, RoninStage, StageBlade, StageBolt, stageBlood, stageClash, st
 import { makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
 import { CityWall, Factory, Gust } from './wallBlast.js';
+import { DEFAULT_NAME } from '../data/playerName.js';
+import { askName, closeNameDialog } from '../ui/nameDialog.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
 const RETURN_TIME = 0.7;   // 演完鏡頭回到玩家身上的時間
@@ -391,7 +393,7 @@ export class Cutscenes {
   // ---------- 觸發 ----------
   /**
    * 發生了某件事：播放符合的演出。live 是可以入鏡的本人 { 代號: 有 mesh、pos 的角色 }，
-   * live.worn 是步驟 wear 會動到的裝備（見 data/cutscenes.js）。done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
+   * live.worn 是步驟 wear 會動到的裝備，live.name、live.named(名字) 是步驟 ask 的預填與回答（見 data/cutscenes.js）。done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
    */
   emit(type, data = {}, live = {}, done = null) {
     if (!this.raid.player.alive || this.raid.ended) return false;
@@ -432,7 +434,7 @@ export class Cutscenes {
     this.focus.copy(this.home.pos);
     Object.assign(rig, { yaw: this.home.yaw, pitch: this.home.pitch, zoom: 1, roll: 0 });
     this.fov = CAMERA.fov;
-    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null, cues: [], focus: null };
+    this.cur = { scene, live, done, i: -1, t: 0, time: 0, line: null, cam: null, follow: null, sway: 0, speed: 1, eyes: null, open: 1, blur: 0, shake: 0, fade: null, black: 0, skip: 0, leaving: null, asking: false, name: live.name ?? DEFAULT_NAME, cues: [], focus: null };
     this.actors = new Map();
     this.beams = new Map();
     raid.hideout?.showDoor(!scene.props?.door);
@@ -573,6 +575,7 @@ export class Cutscenes {
   /** 收掉畫面與演員，不執行 done */
   clear() {
     const { raid } = this;
+    if (this.cur.asking) closeNameDialog();
     if (this.cur.noBodies) this.showBodies(true);
     if (this.cur.bare) this.wear({ armor: true, helm: true, pack: true, weapon: true });
     raid.hideout?.showDoor(true);
@@ -628,12 +631,19 @@ export class Cutscenes {
   // ---------- 播放 ----------
   update(dt) {
     const { cur } = this, { input } = this.raid;
+    if (cur.asking) { // 等玩家輸入：步驟與字幕停住，畫面照樣動
+      this.clock += dt;
+      this.frame(dt);
+      return;
+    }
     cur.t += dt;
     cur.time += dt * cur.speed;
     this.clock += dt;
     if (cur.leaving) {
       cur.leaving.t += dt;
-      if (cur.leaving.t >= cur.leaving.time) { this.finish(); return; }
+      if (cur.leaving.t >= cur.leaving.time) {
+        if (cur.unasked) this.ask(cur.unasked); else { this.finish(); return; }
+      }
     } else {
       cur.skip = input.isDown('Space') ? cur.skip + dt : 0;
       this.raid.ui.cinema.skip(clamp01(cur.skip / SKIP_HOLD));
@@ -706,7 +716,25 @@ export class Cutscenes {
     if (step.blood) stageBlood(raid, this.actor(step.blood.from).stage.bladeTip(), rad(step.blood.yaw));
     for (const at of step.smoke ?? []) raid.effects.smoke(this.point(at).add(new THREE.Vector3(0, SMOKE_LIFT, 0)), Math.random() * Math.PI * 2, step.dust);
     // 沒有新台詞的步驟讓上一句繼續（跨鏡頭的台詞）
-    if (step.line) this.say({ ...step.line, left: lineTime(step.line) });
+    if (step.line) {
+      const text = step.line.text.replaceAll('{名字}', cur.name);
+      this.say({ ...step.line, text, left: lineTime({ ...step.line, text }) });
+    }
+    if (step.ask) this.ask(step.ask);
+  }
+
+  /** 跳出輸入欄問名字，寫到道具 id（登記簿）上 */
+  ask(id) {
+    const { cur } = this;
+    cur.asking = true;
+    cur.unasked = null;
+    askName(this.raid.input, cur.name, (name) => {
+      cur.asking = false;
+      this.say(null); // 問句不要蓋住簿子上的名字
+      cur.name = name;
+      this.actor(id).mesh.userData.write(name);
+      cur.live.named?.(name);
+    });
   }
 
   say(line) {
@@ -773,6 +801,7 @@ export class Cutscenes {
   /** 演完：鏡頭回到玩家身上。跳過或畫面已經全黑／全白就直接切回去 */
   leave(skipped) {
     const { cur } = this;
+    if (skipped) cur.unasked = cur.scene.steps.slice(cur.i + 1).find((s) => s.ask)?.ask; // 跳過也要問名字
     this.say(null);
     cur.focus = null;
     cur.cues = [];
@@ -820,7 +849,7 @@ export class Cutscenes {
     raid.vision.cutaway.update(focus, dt, raid.camera, rig.yaw, !cur.scene.solid);
     raid.effects.update(slow);
     this.talk(dt);
-    if (cur.line && (cur.line.left -= dt) <= 0) this.say(null);
+    if (cur.line && !cur.asking && (cur.line.left -= dt) <= 0) this.say(null);
     if (cur.eyes) {
       const { from, to, time } = cur.eyes;
       cur.eyes.t += dt;

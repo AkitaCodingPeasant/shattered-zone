@@ -111,6 +111,14 @@ body.cinema #hud { visibility: hidden; }
   background: linear-gradient(90deg, rgba(224,176,64,.5) calc(var(--k, 0) * 100%), transparent 0); }
 #cinema.on #cinema-skip { opacity: 1; }
 #cinema-skip.holding { color: #fff; }
+/* 輸入名字：序章登記、鏡子改名 */
+#name-box { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 32vh; }
+body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
+#name-box.hidden { display: none; }
+#name-box form { display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: #e9d9b0; border: 2px solid #5e2028; border-radius: 4px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+#name-box label { color: #5b4630; font-size: 15px; }
+#name-box input { width: 220px; padding: 6px 4px; background: transparent; border: 0; border-bottom: 2px solid #8a6a3a; outline: none; color: #16100c; font: 24px 'DFKai-SB', 'BiauKai', 'KaiTi', serif; }
+#name-box button { margin: 0; width: auto; }
 :is(#actions, #ammo-pick) .act {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; margin-top: 2px;
   background: rgba(0,0,0,.45); border-left: 3px solid transparent; color: #a9aca2; overflow: hidden;
@@ -791,6 +799,8 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #mirror { gap: 36px; }
 #mirror .card { width: min(440px, 46vw); min-width: 0; max-height: 94vh; overflow: auto; padding: 22px 28px; }
 #mirror h1 { font-size: 26px; margin: 0; }
+.mirror-name { display: flex; align-items: center; gap: 12px; }
+.mirror-name b { font-size: 18px; color: #e8c470; }
 #mirror h3 { margin: 12px 0 6px; font-size: 15px; }
 .mirror-glass { display: flex; flex-direction: column; gap: 12px; }
 .mirror-glass canvas {

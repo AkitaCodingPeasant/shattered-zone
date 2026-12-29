@@ -2,7 +2,7 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEMO_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF } from '../data/traders.js';
-import { traderMet, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
+import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
@@ -244,7 +244,7 @@ export class StashScreen {
     $('btn-pack-to-stash').addEventListener('click', () => storeAll('pack'));
     $('btn-sort').addEventListener('click', () => this.mutate(({ stash }) => stash.sort()));
     $('btn-reset').addEventListener('click', () => {
-      if (!confirm(`確定要清除存檔 ${currentSlot()} 重新開始？`)) return;
+      if (!confirm(`確定要清除存檔 ${currentSlot()}「${this.getSave().name}」重新開始？`)) return;
       this.setSave(finishOpening(defaultSave())); // 重置不必再跑一次新手關
       writeSave(this.getSave());
       this.fw.closeAll();
@@ -801,11 +801,11 @@ export class StashScreen {
     const q = QUEST[this.qsel[this.qkey]];
     if (!q) return;
     if (act === 'accept' && acceptQuest(c.save, q)) {
-      this.say(q.accept);
+      this.say(q.accept.map((p) => speech(c.save, q.trader, p)));
       this.flash(q.give ? `接受任務「${q.title}」，任務物品已寄到信箱` : `接受任務「${q.title}」`);
     } else if (act === 'complete' || act === 'force') {
       if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
-      this.say(q.complete);
+      this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
       const rw = q.rewards || {};
       this.flash(`完成任務「${q.title}」${rw.money ? `，獲得 $${fmt(rw.money)}` : ''}${rw.items?.length ? '，獎勵物品已寄到信箱' : ''}`);
     } else if (act === 'resend' && resendQuestItems(c.save, q)) this.flash('任務物品已重新寄到信箱');
@@ -876,7 +876,7 @@ export class StashScreen {
     $('trader-trust').textContent = `信任 ${trust.level} 級（${trust.next ? `${trust.points}/${trust.next}` : '已滿'}）`;
     if (this.greetFor !== t.id) {
       // 每次拜訪（切到這個商人）說一句寒暄
-      const lines = t.greetings || [];
+      const lines = (t.greetings || []).map((p) => speech(c.save, t.id, p));
       this.say(lines.length ? [lines[Math.floor(Math.random() * lines.length)]] : []);
     }
     $('trader-sub').innerHTML = [['shop', '交易', 0], ['quest', '任務', ready(t.id)]]
@@ -945,14 +945,15 @@ export class StashScreen {
   }
 
   /** 已完成任務的劇情回顧：委託內容、接受時的話、和 NPC 的對話、交付時的話 */
-  recapHTML(q) {
+  recapHTML(save, q) {
+    const said = (list) => list.map((p) => speech(save, q.trader, p));
     const person = TRADER[q.trader].person;
     const talk = (who, lines) => (lines?.length ? `<div class="q-talk"><h5>${who}</h5>${lines.map((p) => `<p>${p}</p>`).join('')}</div>` : '');
     return `<div class="q-detail"><h4>${q.title}</h4>
-      <div class="q-story">${q.story.map((p) => `<p>${p}</p>`).join('')}</div>
-      ${talk(person, q.accept)}
+      <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
+      ${talk(person, said(q.accept))}
       ${q.objectives.filter((o) => o.type === 'talk').map((o) => talk(`${QUEST_NPCS[o.npc].name}・${o.label}`, o.lines)).join('')}
-      ${talk(person, q.complete)}</div>`;
+      ${talk(person, said(q.complete))}</div>`;
   }
 
   /** 任務列表與選中任務的委託內容。from 列表標出委託的商人，recap 下面改成劇情回顧 */
@@ -967,14 +968,14 @@ export class StashScreen {
         ${status === 'active' && canComplete(save, q, stash) ? '<span class="q-ready">可交付</span>' : ''}
         ${from ? `<span class="q-from">${TRADER[q.trader].person}</span>` : ''}
       </div>`).join('');
-    if (recap) return `<div class="q-list">${rows}</div>${this.recapHTML(sel.q)}`;
+    if (recap) return `<div class="q-list">${rows}</div>${this.recapHTML(save, sel.q)}`;
     const { q, status } = sel;
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
-      const cur = status === 'done' ? need : status === 'active' || fromStash(o) ? objProgress(save, q, i, stash) : 0;
+      const cur = status === 'done' ? need : status === 'active' || fromStash(o) || o.type === 'pay' ? objProgress(save, q, i, stash) : 0;
       const hint = [fromStash(o) && status !== 'done' ? `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個）` : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
-        <b>${cur >= need ? '✔' : `${cur}/${need}`}</b></li>`;
+        <b>${cur >= need ? '✔' : o.type === 'pay' ? `$${fmt(cur)}/$${fmt(need)}` : `${cur}/${need}`}</b></li>`;
     }).join('');
     const rw = q.rewards || {};
     const rewards = [rw.money ? `<span class="q-money">$${fmt(rw.money)}</span>` : '', ...(rw.items || []).map(([id, n]) => `<span>${itemsText([[id, n]])}</span>`),
@@ -990,7 +991,7 @@ export class StashScreen {
     return `<div class="q-list">${rows}</div>
       <div class="q-detail">
         <h4>${q.title}</h4>
-        <div class="q-story">${q.story.map((p) => `<p>${p}</p>`).join('')}</div>
+        <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
         <h5>目標</h5><ul class="q-objs">${objs}</ul>
         ${q.give ? `<h5>任務物品</h5><div class="dim small">接受時寄到信箱：${itemsText(q.give)}${status === 'active' ? '（弄丟了可以請委託人重寄）' : ''}</div>` : ''}
         <h5>報酬</h5><div class="q-rewards">${rewards}</div>

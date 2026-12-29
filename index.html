@@ -70,6 +70,15 @@
     <div id="cinema-skip">按住 Space 跳過</div>
   </div>
 
+  <!-- ===== 輸入名字（ui/nameDialog.js） ===== -->
+  <div id="name-box" class="hidden">
+    <form autocomplete="off">
+      <label for="name-field">名字</label>
+      <input id="name-field" type="text" maxlength="8" spellcheck="false">
+      <button class="primary">確定</button>
+    </form>
+  </div>
+
   <!-- ===== 戰局背包 ===== -->
   <div id="inv" class="hidden">
     <div class="inv-panel">
@@ -331,6 +340,7 @@
     </div>
     <div class="card">
       <h1>鏡子</h1>
+      <div class="mirror-name"><b id="mirror-name"></b><button id="btn-mirror-name">改名</button></div>
       <div id="mirror-options"></div>
       <div class="mirror-btns">
         <button id="btn-mirror-undo" title="變回打開鏡子前的樣子">復原</button>

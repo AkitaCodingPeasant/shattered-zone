@@ -1,6 +1,7 @@
 import { DEFAULT_MAP, DEPLOY_MAPS, mapObjects } from '../data/map.js';
 import { QUESTS } from '../data/quests.js';
 import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
+import { DEFAULT_NAME, callName } from '../data/playerName.js';
 
 /**
  * 長期進度：地圖與商人的解鎖、商人信任、任務開放的貨、限量貨的已買數量。
@@ -18,6 +19,12 @@ export function trustOf(save, traderId) {
   const points = save.progress.trust[traderId] || 0;
   const level = TRUST_STEPS.filter((n) => points >= n).length;
   return { level, points, next: TRUST_STEPS[level] ?? null };
+}
+
+/** 商人說的話：{名字} 換成玩家的名字，{稱呼} 依信任等級換成那位商人的叫法 */
+export function speech(save, traderId, text) {
+  const name = save.name ?? DEFAULT_NAME;
+  return text.replaceAll('{名字}', name).replaceAll('{稱呼}', callName(name, trustOf(save, traderId).level));
 }
 
 /** 任務報酬裡的長期獎勵（欄位見 data/quests.js）；trust 給委託的商人 */

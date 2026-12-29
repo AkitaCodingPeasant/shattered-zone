@@ -3,10 +3,11 @@ import { COLORS, DEFAULT_LOOK, colorIndex } from '../data/appearance.js';
 import { HAIR_STYLES } from '../game/chibiHair.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiLook, setChibiPack } from '../game/chibi.js';
 import { writeSave } from '../core/save.js';
+import { askName } from './nameDialog.js';
 import { renderModel } from './itemIcons.js';
 
 /**
- * 藏身處的鏡子：換髮型、髮色、眼睛、皮膚、衣服的顏色（可選的在 data/appearance.js）。
+ * 藏身處的鏡子：換髮型、髮色、眼睛、皮膚、衣服的顏色，也能改名（可選的在 data/appearance.js）。
  * 點了立刻存檔，走出鏡子時由 Hideout.equip() 套到身上。滑鼠可能是自己畫的游標，所以只用按鈕，不用調色盤輸入框。
  */
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const START_YAW = 0.35; // 打開時稍微側身
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 export class MirrorScreen {
-  constructor(getSave, onClose) {
+  constructor(getSave, onClose, input) {
     this.getSave = getSave;
     this.canvas = document.querySelector('#mirror canvas');
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
@@ -26,6 +27,10 @@ export class MirrorScreen {
     this.time = 0;
     $('btn-mirror-done').addEventListener('click', onClose);
     $('btn-mirror-undo').addEventListener('click', () => this.set(this.before));
+    $('btn-mirror-name').addEventListener('click', () => {
+      const save = this.getSave();
+      askName(input, save.name, (name) => { save.name = name; writeSave(save); $('mirror-name').textContent = name; });
+    });
     $('mirror-options').addEventListener('click', (e) => {
       const { kind, id } = e.target.closest('button')?.dataset ?? {};
       if (kind) this.set({ ...this.look, [kind]: id });
@@ -53,6 +58,7 @@ export class MirrorScreen {
 
   open() {
     this.before = this.look;
+    $('mirror-name').textContent = this.getSave().name;
     this.mesh ??= makeChibi({ faction: 'player' });
     this.yaw = START_YAW;
     this.view = 'body';

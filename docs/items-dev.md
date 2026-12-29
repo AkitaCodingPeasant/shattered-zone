@@ -40,7 +40,8 @@
 ## 存檔、死亡掉落與任務
 
 - 三個存檔各自獨立，讀寫都在 `src/core/save.js`：`openSlot()` 切換，`loadSave()`、`writeSave()` 只動目前的存檔，`slotInfo()` 給選存檔畫面（`src/ui/saveSlots.js`）。存檔 1 沿用舊的 key。換存檔時 `StashScreen.reset()` 清掉畫面狀態。
-- 新存檔帶 `opening: true`，`main.js` 看到它就進新手關，不開倉庫；撤離或跳過時 `finishOpening()` 刪掉它、交還起始物資，並留下 `save.intro`（還沒播的序章：`arrival` → `departure`，播完刪掉）。舊存檔沒有這個欄位。新手引導學過的步驟記在 `save.tips`，同時刪掉；步驟文字在 `src/data/tutorial.js`，完成條件在 `src/game/tutorial.js`。「走過一次可以跳過」記在 `localStorage` 的 `grayzone_opening_done`，不屬於任何存檔。
+- 新存檔帶 `opening: true`，`main.js` 看到它就進新手關，不開倉庫；撤離或跳過時 `finishOpening()` 刪掉它、給起始物資，並留下 `save.intro`（還沒播的序章：`arrival` → `departure`，播完刪掉）。舊存檔沒有這個欄位。新手引導學過的步驟記在 `save.tips`，同時刪掉；步驟文字在 `src/data/tutorial.js`，完成條件在 `src/game/tutorial.js`。「走過一次可以跳過」記在 `localStorage` 的 `grayzone_opening_done`，不屬於任何存檔。
+- 玩家的名字是 `save.name`，序章登記後才有，舊存檔補預設名。字數、預設名與商人的稱呼在 `src/data/playerName.js`；商人的台詞要顯示 `{名字}`、`{稱呼}` 時，先經過 `core/progress.js` 的 `speech()`。
 - 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack, vault }`。`vault` 是裝備中的貼身鐵匣，陣亡時由 `main.js` 的 `onRaidEnd()` 保留。戰局中它不算在 `player.bag` 裡，所以彈藥與醫療用品不會從鐵匣消耗。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
 - 死亡掉落由 `raid.onEnemyKilled()` 建立。一般敵人掉身上的武器與盔甲，物資依 `LOOT` 與 `ENEMY_PACKS` 配置。Boss 遺物件數由 `rollBossDrops()` 決定，細節見 [Boss 裝備說明](boss-gear.md)。
 - 任務進度存在 `save.quests[id] = { state, prog }`。正常入場時把副本交給 `QuestTracker`，Boss 模擬與試玩不追蹤。`onEnemyKilled()` 回報擊殺，指定武器取 `applyDamage()` 記下的 `lastPlayerWeapon`。

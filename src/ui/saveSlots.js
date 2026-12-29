@@ -18,7 +18,7 @@ function slotHTML(n) {
   const maps = info.maps.length > 1 ? `已開放 ${info.maps.length} 張地圖` : info.maps.map((id) => mapInfo(id).name).join('');
   const detail = [`出擊 ${raids}｜撤離 ${extracted}｜陣亡 ${deaths}`, maps].filter(Boolean).join('｜');
   return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}">
-    <div><b>存檔 ${n}<em>$${fmt(info.money)}</em></b><span>${detail}</span>${info.savedAt ? `<span>上次遊玩 ${when(info.savedAt)}</span>` : ''}</div>
+    <div><b>${info.name ?? `存檔 ${n}`}<em>$${fmt(info.money)}</em></b><span>${info.name ? `存檔 ${n}｜` : ''}${detail}</span>${info.savedAt ? `<span>上次遊玩 ${when(info.savedAt)}</span>` : ''}</div>
     <button data-open="${n}" class="primary">繼續</button>${remove}</div>`;
 }
 
@@ -30,7 +30,7 @@ export function bindSaveSlots({ onOpen, onDelete, onBack }) {
     const button = e.target.closest('button');
     const { open, delete: remove, skip } = button?.dataset ?? {};
     if (open) onOpen(+open, skip != null, button);
-    else if (remove && confirm(`確定要刪除存檔 ${remove}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
+    else if (remove && confirm(`確定要刪除存檔 ${remove}${slotInfo(+remove)?.name ? `「${slotInfo(+remove).name}」` : ''}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
       deleteSlot(+remove);
       onDelete(+remove);
       renderSaveSlots();
