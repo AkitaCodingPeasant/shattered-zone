@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
+import { DRAFT_ARMOR, FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -41,9 +42,6 @@ import { RONIN_ATTACKS, RONIN_FOLLOW_DURATION, roninFollowUpAt, roninMotionAt, p
 const $ = (id) => document.getElementById(id);
 
 // ---------- 選項 ----------
-const BODIES = [null, 'armor_leather', 'armor_studded', 'armor_chain', 'armor_plate', 'armor_robe',
-  'armor_vest', 'armor_scale', 'armor_cuirass', 'armor_silvermail', 'armor_rampart', 'armor_bladebreak'];
-const HEADS = [null, 'helm_leather', 'helm_iron', 'helm_great', 'helm_circlet', 'helm_visor', 'helm_silver', 'helm_rampart'];
 const SETS = [
   { name: '無盔甲', ids: [null, null] },
   { name: '皮甲＋皮帽', ids: ['armor_leather', 'helm_leather'] },
@@ -77,6 +75,10 @@ const FACTION_LIST = [
   { id: 'player', name: '玩家', color: 0x4f91ad },
   ...Object.entries(FACTIONS).map(([id, f]) => ({ id, name: f.name, color: f.color, accent: f.accent })),
 ];
+/** 「盔甲組合」頁的分塊：每個陣營自己的胸甲與頭盔，加上「無」。傭兵代表中立裝備 */
+const ARMOR_GROUPS = [...Object.entries(FACTION_ARMOR).map(([id, sets]) => [id, FACTIONS[id].name, Object.values(sets)]), ['mercenary', '中立裝備（玩家與傭兵）', NEUTRAL_ARMOR]]
+  .map(([id, name, sets]) => ({ id, name, bodies: [null, ...sets.map((s) => s[0]).filter(Boolean)], heads: [null, ...sets.map((s) => s[1]).filter(Boolean)] }));
+const ARMOR_ROW_WIDTH = 24; // 一列最寬幾公尺，超過就換行
 const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
 const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下', give: '遞出證件' };
 // 商人不拿武器，只有這些動作
@@ -96,7 +98,7 @@ const FALL_CYCLE = 4, FALL_START = 0.4; // 每輪秒數、站多久後倒下
 const FERRY_KINDS = { ferry_shield: 'shield', ferry_spear: 'spear', ferry_bow: 'bow' };
 const bossInfo = (id) => BOSSES[id] ?? ELEMENT_TRIO[id] ?? { name: FERRY_GUARDS[FERRY_KINDS[id]].name, color: '#a9cfc9' };
 
-const ui = { mode: 'armor', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
+const ui = { mode: 'armor', armorFaction: '', bossLineup: 'comparison', action: 'idle', faction: 'player', weapon: 'musket', mod: '', set: 1, yaw: 0, spin: false, speed: 1, fixedTime: null };
 const hairPreview = { style: '', color: '', ironHelmet: true };
 let meleeWeaponIds = [];
 let actionTime = 0;
@@ -178,7 +180,10 @@ let layoutGroup = new THREE.Group();
 scene.add(layoutGroup);
 let center = new THREE.Vector3();
 
-const armorItems = (ids) => ids.map((id) => (id ? makeItem(id) : null));
+// 草稿盔甲不是物品，只給外觀用的 id
+const armorItems = (ids) => ids.map((id) => (!id ? null : DRAFT_ARMOR[id] ? { id } : makeItem(id)));
+/** 算不算輕裝（被射倒會不會擊飛）；草稿盔甲還沒有重量，2 級以下當輕裝 */
+const isLight = ([body]) => (DRAFT_ARMOR[body] ? DRAFT_ARMOR[body].tier <= 2 : isLightArmor(armorItems([body])[0]));
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
 const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
@@ -222,7 +227,7 @@ function makeActor({ faction, armor, boss, spare, hair, trader, weaponId, hairSt
     return shape;
   });
   const defaultHair = [mesh.userData.hairStyle, mesh.userData.hairColor];
-  return { mesh, old, boss, trader, light: !boss && isLightArmor(armorItems(armor)[0]), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
+  return { mesh, old, boss, trader, light: !boss && isLight(armor), defaultHair, weapon: w, weaponId, attackShapes, t0: (seed * 0.37) % 1.5, state: { melee: { wait: 0 } } };
 }
 
 function updateHairPreview() {
@@ -278,39 +283,56 @@ const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
-  const nameOf = (id) => (id ? ARMOR[id].name : '無');
+  const nameOf = (id) => (id ? (ARMOR[id] ?? DRAFT_ARMOR[id]).name : '無');
   let cols = 0, rows = 0;
   if (ui.mode === 'armor') {
-    cols = HEADS.length; rows = BODIES.length;
-    BODIES.forEach((b, r) => HEADS.forEach((h, c) => {
-      place(makeActor({ faction: fac, armor: [b, h], weaponId: wid, seed: r * 5 + c }), c * DX, r * DZ);
-    }));
-    HEADS.forEach((h, c) => layoutGroup.add(label(nameOf(h), c * DX - 0.4, -1.1)));
-    BODIES.forEach((b, r) => layoutGroup.add(label(nameOf(b), -1.9, r * DZ)));
-    // 旁邊另站一排：Boss 遺物（一般比例小人穿戴）
-    const bx = (HEADS.length + 0.9) * DX;
-    layoutGroup.add(label('Boss 裝備', bx, -1.4, 0.32, '#ffd27a'));
-    BOSS_GEAR_SETS.forEach((s, r) => {
-      place(makeActor({ faction: fac, armor: s.ids, weaponId: s.weaponId === undefined ? wid : s.weaponId, seed: 40 + r }), bx, r * DZ);
-      layoutGroup.add(label(s.name, bx, r * DZ + 1.0, 0.22, '#ffd27a'));
-    });
-    // 再旁邊一排：各種背包（轉過身讓背後朝鏡頭）
-    const px = bx + 1.6 * DX;
-    layoutGroup.add(label('背包', px, -1.4, 0.32, '#e0c49a'));
-    PACK_IDS.forEach((id, r) => {
-      const a = makeActor({ faction: fac, armor: ['armor_studded', null], weaponId: wid, pack: id, seed: 50 + r });
-      a.yawOffset = Math.PI * 0.8;
-      place(a, px, r * DZ);
-      layoutGroup.add(label(ITEMS[id].name, px, r * DZ + 1.0, 0.22, '#e0c49a'));
-    });
-    cols += 4;
+    // 一個陣營一塊：欄是頭盔、列是胸甲，只排自己陣營的裝備。每列塊數滿了就換行
+    const GAP = 1.4 * DX, shown = ARMOR_GROUPS.filter((g) => !ui.armorFaction || g.id === ui.armorFaction);
+    let x = 0, z = 0, low = 0, right = 0;
+    for (const g of shown) {
+      const { bodies, heads } = g;
+      if (x > 0 && x + (heads.length - 1) * DX > ARMOR_ROW_WIDTH) { x = 0; z = low + 2.3 * DZ; }
+      layoutGroup.add(label(g.name, x - 1.9, z - 2.6, 0.42, '#ffd27a'));
+      heads.forEach((h, c) => layoutGroup.add(label(nameOf(h), x + c * DX, z - 1.85, 0.3)));
+      bodies.forEach((b, r) => {
+        layoutGroup.add(label(nameOf(b), x - 1.6, z + r * DZ + 0.75, 0.3));
+        heads.forEach((h, c) => place(makeActor({ faction: g.id, armor: [b, h], weaponId: wid, seed: r * 5 + c }), x + c * DX, z + r * DZ));
+      });
+      right = Math.max(right, x + (heads.length - 1) * DX);
+      low = Math.max(low, z + (bodies.length - 1) * DZ);
+      x += (heads.length - 1) * DX + GAP + DX;
+    }
+    cols = 1 + right / DX; rows = 1 + low / DZ;
+    if (!ui.armorFaction) {
+      // 旁邊另站兩排：Boss 遺物、各種背包（轉過身讓背後朝鏡頭）
+      const bx = right + 1.9 * DX, px = bx + 1.6 * DX;
+      layoutGroup.add(label('Boss 裝備', bx, -1.4, 0.32, '#ffd27a'), label('背包', px, -1.4, 0.32, '#e0c49a'));
+      BOSS_GEAR_SETS.forEach((s, r) => {
+        place(makeActor({ faction: 'player', armor: s.ids, weaponId: s.weaponId === undefined ? wid : s.weaponId, seed: 40 + r }), bx, r * DZ);
+        layoutGroup.add(label(s.name, bx, r * DZ + 1.0, 0.22, '#ffd27a'));
+      });
+      PACK_IDS.forEach((id, r) => {
+        const a = makeActor({ faction: 'player', armor: ['armor_studded', null], weaponId: wid, pack: id, seed: 50 + r });
+        a.yawOffset = Math.PI * 0.8;
+        place(a, px, r * DZ);
+        layoutGroup.add(label(ITEMS[id].name, px, r * DZ + 1.0, 0.22, '#e0c49a'));
+      });
+      cols = 1 + px / DX;
+    }
   } else if (ui.mode === 'faction') {
-    cols = SETS.length; rows = FACTION_LIST.length;
-    FACTION_LIST.forEach((f, r) => SETS.forEach((s, c) => {
-      place(makeActor({ faction: f.id, armor: s.ids, weaponId: wid, seed: r * 6 + c }), c * DX, r * DZ);
-    }));
-    SETS.forEach((s, c) => layoutGroup.add(label(s.name, c * DX - 0.7, -1.1, 0.26)));
-    FACTION_LIST.forEach((f, r) => layoutGroup.add(label(f.name, -2.1, r * DZ)));
+    // 一列一個陣營，一欄一個等級，只穿自己陣營的裝備；玩家與傭兵沒有專屬裝備，排中立的組合
+    const FZ = DZ * 1.15;
+    cols = 6; rows = 1 + (FACTION_LIST.length - 1) * FZ / DZ;
+    ['無裝備', '1 級', '2 級', '3 級', '4 級', '5 級'].forEach((name, c) => layoutGroup.add(label(name, c * DX, -1.1, 0.26)));
+    FACTION_LIST.forEach((f, r) => {
+      const own = FACTION_ARMOR[f.id];
+      const sets = own ? Object.entries(own) : NEUTRAL_ARMOR.map((ids, i) => [i + 1, ids]);
+      layoutGroup.add(label(own ? f.name : `${f.name}（中立裝備）`, -2.3, r * FZ));
+      for (const [c, ids] of [[0, [null, null]], ...sets]) {
+        place(makeActor({ faction: f.id, armor: ids, weaponId: wid, seed: r * 6 + +c }), c * DX, r * FZ);
+        if (+c) layoutGroup.add(label(ids.filter(Boolean).map(nameOf).join('＋'), c * DX, r * FZ + 1.0, 0.17));
+      }
+    });
   } else if (ui.mode === 'weapons') {
     const ids = [...PREVIEW_WEAPONS, null];
     cols = 6; rows = Math.ceil(ids.length / cols);
@@ -445,6 +467,9 @@ function buildLayout() {
   }
   center.set(((cols - 1) * DX) / 2, 0, ((rows - 1) * DZ) / 2);
   $('regular-options').hidden = ui.mode === 'boss' || ui.mode === 'hair';
+  $('armor-faction-row').hidden = ui.mode !== 'armor';
+  $('faction-row').hidden = ui.mode === 'armor' || ui.mode === 'faction' || ui.mode === 'falls';
+  $('armorset-row').hidden = ui.mode !== 'weapons' && ui.mode !== 'single';
   $('boss-options').hidden = ui.mode !== 'boss';
   $('boss-hair-options').hidden = !showsIronFist();
   $('hair-style-options').hidden = ui.mode === 'hair';
@@ -776,6 +801,8 @@ $('fall-kind').onchange = () => { fallSeed++; actionTime = 0; };
 $('fall-again').onclick = () => { fallSeed++; actionTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
+$('armor-faction').replaceChildren(new Option('全部陣營', ''), ...ARMOR_GROUPS.map((g) => new Option(g.name, g.id)));
+$('armor-faction').onchange = (e) => { ui.armorFaction = e.target.value; buildLayout(); };
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
 $('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };

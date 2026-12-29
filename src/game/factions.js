@@ -19,17 +19,17 @@ export const FACTIONS = {
     wary: { raider: true },
   },
   witch: {
-    name: '獵巫者', color: 0x8c1c24, weight: 30,
+    name: '獵巫者', color: 0x8c1c24, accent: 0x7e1b24, weight: 30,
     attacks: { player: true, merchant: true, raider: true },
     wary: { wanderer: true, mercenary: true },
   },
   raider: {
-    name: '劫掠民', color: 0x8a6232, weight: 35, loots: true,
+    name: '劫掠民', color: 0x8a6232, accent: 0xb65a24, weight: 35, loots: true,
     attacks: { player: true, witch: true },
     wary: { merchant: true, mercenary: true },
   },
   wanderer: {
-    name: '拾荒者', color: 0x5f7350, weight: 15, flees: true, loots: true,
+    name: '拾荒者', color: 0x5f7350, accent: 0x9a7b3f, weight: 15, flees: true, loots: true,
     attacks: {},
     wary: {},
   },
@@ -37,6 +37,12 @@ export const FACTIONS = {
     name: '傭兵', color: 0x29292b, loots: true, upgrades: true,
     attacks: {},
     wary: { witch: true, raider: true },
+  },
+  // 曼斯頓正規軍：目前只有外觀（角色預覽），沒有出現比例，敵對關係未定
+  regular: {
+    name: '曼斯頓正規軍', color: 0x7f7d7a, accent: 0xb9342b, weight: 0,
+    attacks: {},
+    wary: {},
   },
 };
 

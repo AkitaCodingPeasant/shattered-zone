@@ -52,13 +52,21 @@
       <p class="help">每輪 4 秒，每輪換一次姿勢。「倒下動作」排列固定一欄一種動作。無甲或輕甲被射倒時大多會擊飛，可在「盔甲組合」選「正面中彈」比較。</p>
     </div>
     <div id="regular-options">
-      <h3>陣營</h3>
-      <select id="faction"></select>
+      <div id="armor-faction-row">
+        <h3><label for="armor-faction">顯示哪些組合</label></h3>
+        <select id="armor-faction"></select>
+      </div>
+      <div id="faction-row">
+        <h3><label for="faction">陣營</label></h3>
+        <select id="faction"></select>
+      </div>
       <h3>武器</h3>
       <select id="weapon"></select>
       <select id="weapon-mod" title="配件外觀：能裝的武器才會換上"></select>
-      <h3>盔甲（武器排列用）</h3>
-      <select id="armorset"></select>
+      <div id="armorset-row">
+        <h3><label for="armorset">盔甲</label></h3>
+        <select id="armorset"></select>
+      </div>
     </div>
     <div id="hair-style-options">
       <h3><label for="hair-style">髮型</label></h3>

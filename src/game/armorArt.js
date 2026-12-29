@@ -14,7 +14,7 @@ import { BODY_SCALE, HEAD_Y, Y, geo, lathe, mat, part, shell, sphere, torus } fr
 const D = THREE.DoubleSide;
 const TAU = Math.PI * 2;
 
-const M = {
+export const M = {
   hide: () => mat('aLeather', 0x86593a, { r: 0.88, side: D }),
   hideDark: () => mat('aLeatherDark', 0x5a3a24, { r: 0.88, side: D }),
   patch: () => mat('aLeatherPatch', 0xa67a4e, { r: 0.92, side: D }),
@@ -43,27 +43,27 @@ const M = {
 
 // ---------- 小工具 ----------
 /** 幾個幾何合成一個（結果依 key 快取） */
-const merged = (key, make) => geo(`armor:${key}`, () => mergeGeometries(make()));
+export const merged = (key, make) => geo(`armor:${key}`, () => mergeGeometries(make()));
 /** 用胸甲座標（世界高度、未套比例）做好的幾何，貼到身上 */
-function worn(g, m) {
+export function worn(g, m) {
   const o = part(g, m, 0, Y(0));
   o.scale.set(...BODY_SCALE);
   return o;
 }
 /** 繞軀幹的一片：pts 由下往上，中心角 a、寬 w（弧度） */
-const sector = (pts, a, w, seg = 6) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, a - w / 2, w);
+export const sector = (pts, a, w, seg = 6) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, a - w / 2, w);
 /** 一圈（或一段）鉚釘：spots = [[角度, 半徑, 高度], ...] */
-const rivets = (key, spots, size) => merged(key, () => spots.map(([a, r, y]) =>
+export const rivets = (key, spots, size) => merged(key, () => spots.map(([a, r, y]) =>
   new THREE.SphereGeometry(size, 5, 4).translate(Math.sin(a) * r, y, Math.cos(a) * r)));
-const row = (n, from, to) => Array.from({ length: n }, (_, i) => from + (to - from) * (n > 1 ? i / (n - 1) : 0));
+export const row = (n, from, to) => Array.from({ length: n }, (_, i) => from + (to - from) * (n > 1 ? i / (n - 1) : 0));
 /** 沿著輪廓的邊條：pts 同 lathe，角度 a */
-const rib = (pts, a, t) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
+export const rib = (pts, a, t) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
   pts.map(([r, y]) => new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r))), 14, t, 5, false);
 /** 兩點之間的細繩 */
 const cord = (a, b, t) => new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...b)), 1, t, 5, false);
-const flatRing = (r, t, y, ts = 24) => new THREE.TorusGeometry(r, t, 6, ts).rotateX(Math.PI / 2).translate(0, y, 0);
+export const flatRing = (r, t, y, ts = 24) => new THREE.TorusGeometry(r, t, 6, ts).rotateX(Math.PI / 2).translate(0, y, 0);
 /** 鎖環面：把輪廓切成一列列往外翻的細環，odd 選單數或雙數列（兩種深淺交錯才看得出鎖環） */
-function mailRows(pts, step, odd, a = Math.PI, w = TAU, seg = 20) {
+export function mailRows(pts, step, odd, a = Math.PI, w = TAU, seg = 20) {
   const rows = [];
   for (let i = 1; i < pts.length; i++) {
     const [r0, y0] = pts[i - 1], [r1, y1] = pts[i];
@@ -93,7 +93,7 @@ function dagged(rTop, yTop, rLow, yLow, teeth, depth) {
   return g;
 }
 /** 肩甲：layers = [{ r, x, y, m, rim }]，由上往下疊，每層是壓扁的半球加邊條 */
-function pauldron(s, layers, tilt = 0.4) {
+export function pauldron(s, layers, tilt = 0.4) {
   return layers.map(({ r, x, y, m, rim, rimT = 0.014, long = 1.12 }) => {
     const g = new THREE.Group();
     g.position.set(s * x, Y(y), 0);
@@ -112,7 +112,7 @@ function pauldron(s, layers, tilt = 0.4) {
 /** 中稜的形狀 0～1：角度 a、高度 y */
 const chestRidge = (a, y, peak) => Math.max(0, 1 - Math.abs(a) / 0.6) * Math.max(0, 1 - Math.abs(y - peak) / 0.3);
 /** 正面往前推出中稜的胸甲：最突出的高度 peak、推出 push 公尺 */
-function ridgedChest(pts, peak, push) {
+export function ridgedChest(pts, peak, push) {
   const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -123,7 +123,7 @@ function ridgedChest(pts, peak, push) {
   return g;
 }
 /** 繞身體放一塊朝外的方塊：角度 a、半徑 r、高度 y */
-const block = (w, h, d, a, r, y) => new THREE.BoxGeometry(w, h, d).rotateY(a).translate(Math.sin(a) * r, y, Math.cos(a) * r);
+export const block = (w, h, d, a, r, y) => new THREE.BoxGeometry(w, h, d).rotateY(a).translate(Math.sin(a) * r, y, Math.cos(a) * r);
 /** 一圈城垛 */
 const merlons = (n, r, y, w, h, d, from = 0, to = TAU * (n - 1) / n) => row(n, from, to).map((a) => block(w, h, d, a, r, y));
 /** 一列圓頭鱗片：n 片，每片下緣是半圓，法線一律朝外（flat 越大越朝上） */
@@ -150,17 +150,17 @@ function scaleRow([rTop, yTop, rLow, yLow], n, phase = 0, flat = 0.25) {
 }
 /** 一列列往下蓋的鱗片，odd 選單數或雙數列（兩列錯開半片） */
 const scales = (rows, odd) => rows.filter((_, i) => i % 2 === (odd ? 1 : 0)).map((r) => scaleRow(r, 13, odd ? TAU / 26 : 0));
-const both = (fn) => [-1, 1].flatMap(fn);
+export const both = (fn) => [-1, 1].flatMap(fn);
 
 // =========================================================
 //  胸甲
 // =========================================================
 const HIDE = [[0.29, 0.34], [0.303, 0.42], [0.307, 0.6], [0.291, 0.76], [0.246, 0.86], [0.18, 0.93]];
-const STUDDED = [[0.295, 0.36], [0.308, 0.44], [0.313, 0.6], [0.298, 0.76], [0.252, 0.86], [0.18, 0.93]];
+export const STUDDED = [[0.295, 0.36], [0.308, 0.44], [0.313, 0.6], [0.298, 0.76], [0.252, 0.86], [0.18, 0.93]];
 const MAIL = [[0.338, 0.2], [0.325, 0.28], [0.304, 0.4], [0.308, 0.6], [0.293, 0.77], [0.245, 0.87], [0.19, 0.92]];
 const MAIL_COLLAR = [[0.325, 0.755], [0.285, 0.83], [0.215, 0.92]];
-const CUIRASS = [[0.305, 0.42], [0.318, 0.48], [0.338, 0.62], [0.325, 0.74], [0.275, 0.84], [0.2, 0.91]];
-const CAVALRY = [[0.32, 0.43], [0.336, 0.49], [0.353, 0.62], [0.337, 0.75], [0.285, 0.85], [0.205, 0.91]];
+export const CUIRASS = [[0.305, 0.42], [0.318, 0.48], [0.338, 0.62], [0.325, 0.74], [0.275, 0.84], [0.2, 0.91]];
+export const CAVALRY = [[0.32, 0.43], [0.336, 0.49], [0.353, 0.62], [0.337, 0.75], [0.285, 0.85], [0.205, 0.91]];
 const GOWN = [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]];
 const MANTLE = [[0.375, 0.64], [0.36, 0.73], [0.305, 0.84], [0.2, 0.93]];
 
@@ -512,11 +512,21 @@ export const ARMOR_BODY_LOOKS = {
 //  頭盔（座標相對頭的中心）
 // =========================================================
 const IRON = [[0.332, -0.02], [0.332, 0.05], [0.31, 0.15], [0.25, 0.25], [0.14, 0.34], [0.04, 0.385], [0, 0.39]];
-const AVENTAIL = [[0.335, -0.24], [0.33, -0.1], [0.328, 0]];
-const GREAT = [[0.33, -0.29], [0.343, -0.1], [0.345, 0.1], [0.328, 0.2], [0.255, 0.285], [0.12, 0.325], [0, 0.33]];
+export const AVENTAIL = [[0.335, -0.24], [0.33, -0.1], [0.328, 0]];
+export const GREAT = [[0.33, -0.29], [0.343, -0.1], [0.345, 0.1], [0.328, 0.2], [0.255, 0.285], [0.12, 0.325], [0, 0.33]];
 /** 面甲尖嘴往前推出的距離：角度 a、相對頭中心的高度 y */
 const snout = (a, y) => Math.max(0, 1 - Math.abs(a) / 0.95) ** 1.4 * Math.max(0, 1 - Math.abs(y + 0.09) / 0.2) * 0.15;
-const onHead = (g, m) => part(g, m, 0, HEAD_Y);
+export const onHead = (g, m) => part(g, m, 0, HEAD_Y);
+
+/** 盔頂由前到後的短盔纓，上緣剪成一撮撮 */
+export const brushCrest = () => geo('armor:brushCrest', () => {
+  const s = new THREE.Shape(), at = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
+  s.moveTo(...at(0.75, 0.35));
+  for (let i = 0; i <= 16; i++) s.lineTo(...at(0.75 - i / 16 * 2.35, i % 2 ? 0.425 : 0.46));
+  for (let i = 0; i <= 10; i++) s.lineTo(...at(-1.6 + i / 10 * 2.35, 0.34));
+  return new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.012, bevelSegments: 1 })
+    .translate(0, 0, -0.025).rotateY(-Math.PI / 2);
+});
 
 export const ARMOR_HEAD_LOOKS = {
   // 粗製：六片皮縫成的帽子，兩側護耳用麻繩縫邊
@@ -605,8 +615,9 @@ export const ARMOR_HEAD_LOOKS = {
       ...both((s) => [part(small, M.gem(), s * 0.2, HEAD_Y + 0.085, 0.262)]),
     ];
   },
-  // 精工：圓盔加上可掀的尖嘴面甲
-  visor: () => [
+  // 精工：圓盔加上可掀的尖嘴面甲，盔頂一道短盔纓（陣營色）
+  visor: (u) => [
+    ...(u.mercenaryFeather ? [] : [onHead(brushCrest(), mat(`plume${u.accent}`, u.accent, { r: 0.9 }))]),
     onHead(lathe('visorDome', [[0.335, -0.2], [0.345, -0.05], [0.342, 0.08], [0.31, 0.19], [0.23, 0.28], [0.11, 0.34], [0, 0.37]], 24), M.steelDark()),
     onHead(geo('armor:visorSnout', () => {
       // 面甲：正面往前收成一個尖嘴

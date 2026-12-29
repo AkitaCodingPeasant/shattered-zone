@@ -6,6 +6,8 @@
 |---|---|
 | 角色的身體與握法 | `src/game/chibi.js` 的 `WEAPON_HOLD` 等，共用尺寸、材質與基本幾何在 `src/game/chibiParts.js` |
 | 一般胸甲與頭盔 | `src/game/armorArt.js` 的 `ARMOR_BODY_LOOKS`、`ARMOR_HEAD_LOOKS`。格式、幾何工具與各稀有度的外觀風格寫在同檔開頭。同材質的小零件要合成一個幾何，減少繪製次數 |
+| 陣營的帽子、披風等標誌 | `src/game/factionGear.js` 做零件，`src/game/chibi.js` 的 `addGear()` 決定誰戴什麼。標了 `hat()` 的戴頭盔時收起，其餘穿盔甲也留著 |
+| 陣營專屬盔甲 | 外觀在 `src/game/factionArmorArt.js`，各陣營的等級與套組在 `src/data/factionArmor.js`。`DRAFT_ARMOR` 是數值未定的草稿，只有角色預覽看得到，戰局與商店都拿不到 |
 | 武器模型 | `src/game/weaponArt.js` 的 `WEAPON_BUILDERS`（一把一組零件）。材質、造型工具、各稀有度的外觀風格與不能改的位置寫在同檔開頭 |
 | 配件的外觀 | `src/game/weaponModArt.js`。`LOOKS` 是配件造型，`MOUNTS` 是每把武器的安裝位置；新武器有瞄具、槍口、劍首或弩匣槽時要加一筆，原廠零件用 `weaponArt.js` 的 `stock()` 包起來才會被換掉。角色預覽的武器選單下方可選配件 |
 | 合併武器網格與舊版角色模型 | `src/game/models.js` 的 `makeWeaponMesh()` 等模型函式 |
@@ -27,6 +29,8 @@
 - 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵和商人有自己的分類，其他 Boss 都在合覽看。
 - 「Boss 陣容」選「商人」可看奧托、瑪戈、博爾明、賽伊、奧菲娜和德里克，只有待機、走路、巡邏、跑步，另有「遞出證件」（奧托是委託單、德里克是通行證）。德里克（代號 `derek`）目前只有模型，不在 `src/data/traders.js`；他的低束髮 `lowTied` 是角色專用，不會出現在玩家的鏡子裡。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 外觀在 `src/data/questNpcs.js`：填 `trader` 就用商人模型（目前只有賽伊），其他人仍用 `look`。
 - 黑商的陣營標誌是霧灰油布短披與腰間點亮的油燈，穿盔甲、戴頭盔都留著；尖長兜帽戴頭盔時收起。油布配色 `OILCLOTH` 與油燈 `makeOilLamp()` 在 `src/game/clothes.js`，賽伊共用同一套，但他的油燈是熄的。陣營的衣服色 `color` 與腰帶色 `accent` 在 `src/game/factions.js`。
+- 其他陣營的標誌：獵巫者是深紅長披風與四芒星銀扣（隊長的披風有銀滾邊），沒戴頭盔時是三角帽；劫掠民是整圈毛皮，鐵鏽橘頭巾；拾荒者是背上的鋪蓋捲，破邊草帽；曼斯頓正規軍是紅鐵雙色的披肩、前襬與背後布條，扁軍帽。正規軍目前只有外觀，出現比例是 0，不會進戰局。
+- 「盔甲組合」依陣營分塊，每塊只排該陣營自己的胸甲與頭盔，可用「顯示哪些組合」只看一個陣營；「陣營」一列一個陣營、一欄一個等級。兩頁都讀 `src/data/factionArmor.js`，新盔甲加進清單就會出現；不屬於任何陣營的放 `NEUTRAL_ARMOR`，由玩家與傭兵穿。
 - 狂怒費里的牛角獨眼重盔、疊片重甲、掙斷的鎖鏈、背部符文匣與架銃姿勢在 `src/game/wardenModel.js`。奔跑由同檔的 `poseWardenRun()` 處理：上身前傾並隨腳步晃動，雙手把符文銃橫抱在胸前。蓄力和開火時，槍管上緣與背部的符文會發光。
 
 - 男爵巴斯蒂安（開發時簡稱典獄長，程式代號 `baron`，`warden` 是狂怒費里）軍禮服、披肩和口枷在 `src/game/baronModel.js`，腥紅斧槍在 `bossGear.js` 的 `baronHalberdGun()`，後梳油頭是 `chibiHair.js` 的 `slickback`。招式的關鍵影格在 `src/game/baronMotion.js`，時間、位移與戰鬥數值在 `src/data/baron.js`，戰鬥行為在 `src/game/baron.js`，身體位移直接取自影格的 `travel`。Boss 陣容選「典獄長・男爵巴斯蒂安」再按「攻擊」，可連播或單選招式，鏡頭會跟著他移動；「裝填」和「翻滾」也有專屬動作。
