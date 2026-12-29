@@ -8,6 +8,7 @@ import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { KEYS } from './keys.js';
 import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
+import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
 export const CAT_NAME = { quest: '任務物品', pack: '背包', box: '容器', weapon: '武器', rune: '符文', engrave: '刻印', mod: '配件', armor: '盔甲', ammo: '彈藥', med: '醫療', loot: '雜物', key: '鑰匙', keyring: '鑰匙串', token: '銀片憑證', doc: '文件' };
@@ -15,7 +16,7 @@ export const CAT_ORDER = { box: 0, weapon: 1, armor: 2, pack: 3, rune: 4, engrav
 export const KIND_NAME = { gun: '火器', bow: '弓', xbow: '弩', melee: '近戰' };
 export const SLOT_NAME = { main: '主武器', side: '短武器' };
 /**
- * 稀有度 1～6：所有物品都依這個分級（rarity 欄位；彈藥依穿甲等級），任務物品除外（維持金色）。
+ * 稀有度 1～6：所有物品都依這個分級（rarity 欄位），任務物品除外（維持金色）。彈藥只借用顏色表示穿甲（ammo.js 的 PEN_RARITY）。
  * 1～5 越高越強、越貴；6 傳世（紅）代表特殊（Boss 遺物、召喚護符），不表示比 5 強。
  * 武器價值的基準：制式是「好用」（主武器約 2000、短武器約 1000），精工約 2 倍、名匠約 4 倍、神工 10 倍以上。
  * 只有配件的稀有度會影響數值（見 mods.js 的 MOD_GRADES）。
@@ -31,7 +32,7 @@ export const RARITY = [
   { name: '傳世', color: '#e85a50' },
 ];
 /** 物品定義的稀有度（沒有分級的回傳 null） */
-export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.ammo.pen)) : null);
+export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : null);
 
 /**
  * 武器 weapon 欄位依 kind 不同：
@@ -47,7 +48,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? Math.min(5, Math.max(1, d.a
  * 遠程共通：bloom 每發散佈擴大量（連射越打越散，會自動收回）
  *         recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
- * 共通：slot（main 主武器 / side 短武器）、ammo（彈藥種類 = 預設彈藥的 id，見 AMMO_GROUPS）、noise（聲音傳播距離，公尺）
+ * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
  * 近戰：pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
  *   以下有預設值（WEAPON_DEFAULTS）：aimTime 進入瞄準秒數、aimMove 瞄準時移速倍率、aimCone 瞄準扇形半角（弧度）、
@@ -64,15 +65,15 @@ export const ITEMS = {
   rifle: {
     name: '拉栓步槍', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
     // 5 發彈匣；每發之間拉栓 cycle 0.5 秒，打空自動換彈（autoReload）
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, noise: 40, aimView: 46, aimPush: 10 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 66, pellets: 1, spread: 0.01, range: 52, mag: 5, rpm: 120, cycle: 0.5, autoReload: true, reload: 3.0, bloom: 0.015, recoilV: 1.3, noise: 40, aimView: 46, aimPush: 10 },
   },
   blunderbuss: {
     name: '喇叭槍', cat: 'weapon', value: 1800, stack: 1, rarity: 1,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 10, spread: 0.2, range: 14, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 2, noise: 40, aimView: 32, aimPush: 4 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 14, pellets: 10, spread: 0.2, range: 14, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 2, noise: 40, aimView: 32, aimPush: 4 },
   },
   doublebarrel: {
     name: '雙管獵槍', cat: 'weapon', value: 2100, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 15, pellets: 7, spread: 0.12, range: 18, mag: 2, rpm: 200, reload: 1.73, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 15, pellets: 7, spread: 0.12, range: 18, mag: 2, rpm: 200, reload: 1.73, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
   },
   // ---------- 主武器：弓弩 ----------
   longbow: {
@@ -143,7 +144,7 @@ export const ITEMS = {
   // ---------- 短武器 ----------
   flintpistol: {
     name: '燧發手槍', cat: 'weapon', value: 900, stack: 1, rarity: 1,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 2.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 55, pellets: 1, spread: 0.03, range: 26, mag: 1, rpm: 60, reload: 2.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   dagger: {
     name: '短刀', cat: 'weapon', value: 500, stack: 1, rarity: 1,
@@ -158,21 +159,8 @@ export const ITEMS = {
   },
 
   // ---------- 彈藥 ----------
-  // ammo：group 種類（武器的 ammo 欄位）、pen 穿甲等級、dmg 傷害倍率、pellets 彈丸數倍率（總傷害不變）、spread 散佈倍率
-  ball:        { name: '鉛丸',     cat: 'ammo', value: 6,  stack: 40, ammo: { group: 'ball', pen: 2 } },
-  ball_ap:     { name: '鐵芯丸',   cat: 'ammo', value: 16, stack: 40, ammo: { group: 'ball', pen: 4, dmg: 0.85 } },
-  ball_shot:   { name: '散彈包',   cat: 'ammo', value: 5,  stack: 40, ammo: { group: 'ball', pen: 1, pellets: 1.5, spread: 1.4, spreadAdd: 0.02 } },
-  ball_heavy:  { name: '重鉛丸',   cat: 'ammo', value: 9,  stack: 40, ammo: { group: 'ball', pen: 1, dmg: 1.2 } },
-  ball_steel:  { name: '鋼芯丸',   cat: 'ammo', value: 32, stack: 40, ammo: { group: 'ball', pen: 5, dmg: 0.8 } },
-  ball_breach: { name: '破甲丸',   cat: 'ammo', value: 75, stack: 40, ammo: { group: 'ball', pen: 6, dmg: 0.7 } },
-  arrow:       { name: '獵箭',     cat: 'ammo', value: 4,  stack: 40, ammo: { group: 'arrow', pen: 2 } },
-  arrow_broad: { name: '寬頭箭',   cat: 'ammo', value: 7,  stack: 40, ammo: { group: 'arrow', pen: 1, dmg: 1.25 } },
-  arrow_bodkin:{ name: '錐頭箭',   cat: 'ammo', value: 12, stack: 40, ammo: { group: 'arrow', pen: 4, dmg: 0.9 } },
-  arrow_steel: { name: '鋼錐箭',   cat: 'ammo', value: 28, stack: 40, ammo: { group: 'arrow', pen: 5, dmg: 0.85 } },
-  bolt:        { name: '鐵頭弩矢', cat: 'ammo', value: 5,  stack: 40, ammo: { group: 'bolt', pen: 3 } },
-  bolt_ap:     { name: '鋼錐弩矢', cat: 'ammo', value: 14, stack: 40, ammo: { group: 'bolt', pen: 5, dmg: 0.9 } },
-  bolt_broad:  { name: '寬刃弩矢', cat: 'ammo', value: 8,  stack: 40, ammo: { group: 'bolt', pen: 1, dmg: 1.25 } },
-  bolt_breach: { name: '破甲弩矢', cat: 'ammo', value: 60, stack: 40, ammo: { group: 'bolt', pen: 6, dmg: 0.8 } },
+  // （口徑、穿甲等級與數值在 ammo.js）
+  ...AMMO,
 
   // ---------- 符文銀片（rune 指向 runes.js）----------
   rune_quake:  { name: '震地擊符文', cat: 'rune', value: 1600, stack: 1, rarity: 3, rune: 'quake' },
@@ -231,7 +219,7 @@ export const ITEMS = {
   box_case:   { name: '手提箱', cat: 'box', value: 12000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
   box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
   box_mods:   { name: '改裝配件箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
-  box_ammo:   { name: '彈藥箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，鉛丸、箭和弩矢分格放好。' },
+  box_ammo:   { name: '彈藥箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
   box_weapons: { name: '武器箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [10, 4], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
   box_packs:  { name: '行囊箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
   // 開發版限定（demoOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
@@ -256,8 +244,9 @@ const SIZES = {
   hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1],
   // 變體武器
   greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
-  carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1],
+  carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1], officerpistol: [2, 1],
   recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
+  matchlock: [4, 1], pipegun: [3, 1], silentgun: [4, 1],
   militiagun: [4, 1], gate_musket: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
   revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
   knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
@@ -328,7 +317,7 @@ export const MODS_BY_RARITY = {};
 for (const id of MOD_ITEM_IDS) (MODS_BY_RARITY[ITEMS[id].rarity] ||= []).push(id);
 export const AMMO_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].ammo);
 export const ARMOR_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].armor);
-/** 彈藥種類 → 這一類的所有彈藥 id（第一個是預設） */
+/** 口徑 → 這一種的所有彈藥 id，火器依穿甲由低到高（預設彈藥的 id 就是口徑名稱） */
 export const AMMO_GROUPS = {};
 for (const id of AMMO_IDS) (AMMO_GROUPS[ITEMS[id].ammo.group] ||= []).push(id);
 /** 彈藥數值（不是彈藥回傳 null） */
@@ -337,7 +326,7 @@ export const ammoOf = (id) => (ITEMS[id] && ITEMS[id].ammo) || null;
 const SHOT_CACHE = new Map();
 /**
  * 武器數值 def 裝上彈藥 ammoId 後的射擊數值（傷害、彈丸數、散佈、穿甲 pen）。快取。
- * 散彈包：彈丸變多、每顆傷害變小，總傷害不變。
+ * 密集霰彈：彈丸變多、每顆傷害變小，總傷害不變。
  */
 export function shotDef(def, ammoId) {
   const a = ammoOf(ammoId) || ammoOf(def.ammo);
@@ -376,12 +365,12 @@ export const engraveFits = (engId, weaponId) => {
   return !!e && !!weaponId && (e.weapons.includes(weaponId) || e.weapons.includes(weaponBase(weaponId)));
 };
 
-/** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件。箱子的在 containers.js，這裡是敵人身上的 */
+/** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件，OWN_AMMO 是敵人自己武器的彈藥（ownAmmo）。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
-  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], ['ball', 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
-  merc: { rolls: [2, 3], entries: [['ball', 20, 6, 14], ['bolt', 20, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
-  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], ['ball', 15, 10, 20]] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], [OWN_AMMO, 15, 10, 20]] },
 };
 
 export function makeItem(id, qty = 1) {
@@ -458,13 +447,16 @@ export const ENEMY_PACKS = {
 /** Boss 不背背包，但口袋比較大：死亡時掉落表骰幾次 */
 export const BOSS_LOOT_ROLLS = 2;
 
-/** 骰敵人的背包（沒背回傳 null）。packs：地圖自己的機率表（difficulty.js 的 packs） */
-export function rollEnemyPack(tableId, packs = ENEMY_PACKS) {
+/** 敵人的掉落表要換掉的 id：自己武器用的彈藥，給 rollLoot 的 swap 用。weaponId 沒有或是近戰就隨機一種口徑 */
+export const ownAmmo = (weaponId) => ({ [OWN_AMMO]: ITEMS[weaponId]?.weapon?.ammo ?? pick(CALIBER_IDS) });
+
+/** 骰敵人的背包（沒背回傳 null）。swap 同 rollLoot；packs：地圖自己的機率表（difficulty.js 的 packs） */
+export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}) {
   let r = Math.random();
   for (const [id, p] of packs[tableId] || []) {
     if ((r -= p) < 0) {
       const it = makeItem(id);
-      it.contents = rollLoot(tableId);
+      it.contents = rollLoot(tableId, swap);
       return it;
     }
   }

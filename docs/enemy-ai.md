@@ -25,6 +25,21 @@
 
 聽得到的敵人聲音會在玩家腳邊顯示灰色方位扇形，包括腳步、開火、上弦或換彈、搜尋、治療和衝刺。音量與提示會隨距離減弱。
 
+### 陣營武器
+
+每個陣營都有槍、弩、近戰，常見武器互相共用，再各加幾把招牌。敵人掉落的彈藥是他手上武器的口徑。
+
+| 陣營 | 風格 | 招牌武器 |
+|---|---|---|
+| 拾荒者 | 老舊拼湊，沒有配件與穿甲彈 | 鏽火繩槍、鐵管槍、草叉 |
+| 劫掠民 | 民用火槍與獵具 | 民兵火槍、喇叭槍、長管鳥槍、長柄斧、剝皮刀 |
+| 黑商 | 奇特與暗殺用的武器 | 管匣、轉輪與雙管步槍、四管排槍、多管手槍、連弩、暗殺手弩、刺客長銃 |
+| 獵巫者 | 精良的正規火器 | 燧發長槍、騎兵短銃、十字弩、刺劍、戰鎚 |
+
+- 少數黑商火槍手拿**刺客長銃**，在 20～34 公尺外狙擊，槍聲很小。瞄準要 1.8 秒，整段都有紅線，看不到人時也看得到線。
+- 鏽火繩槍、鐵管槍與刺客長銃商人不賣，只能從敵人身上或武器箱取得。
+- 傭兵不分陣營，什麼都拿。
+
 ### 陣營關係
 
 列是自己，欄是對方。⚔ 看到就打；⚠ 戒備；· 不主動攻擊，被打才反擊；🏃 逃跑。
@@ -157,7 +172,7 @@
 
 | 改動 | 入口 |
 |---|---|
-| 兵種血量、武器池、視野、反應與普通移動 | `src/game/enemy.js` 的 `ENEMY_TYPES`、`STANDARD_ENEMY_MOVEMENT`。裝甲的選取規則在 `src/data/armor.js` 的 `ENEMY_ARMOR`（依兵種）與 `ARMOR_TIERS`（不分兵種的甲級，地圖用 `difficulty.js` 的 `armorTiers` 開啟），各地圖隊長的盔甲是 `captainArmor`。這些表寫的是中立裝備、只決定等級，`src/data/factionArmor.js` 的 `factionPiece()`、`factionWear()` 再換成陣營自己的那件。掉落時的耐久折損是 `wearDropped()` |
+| 兵種血量、武器池、視野、反應與普通移動 | `src/game/enemy.js` 的 `ENEMY_TYPES`、`STANDARD_ENEMY_MOVEMENT`。各陣營的武器池與特定武器的打法在 `src/data/factionWeapons.js`。裝甲的選取規則在 `src/data/armor.js` 的 `ENEMY_ARMOR`（依兵種）與 `ARMOR_TIERS`（不分兵種的甲級，地圖用 `difficulty.js` 的 `armorTiers` 開啟），各地圖隊長的盔甲是 `captainArmor`。這些表寫的是中立裝備、只決定等級，`src/data/factionArmor.js` 的 `factionPiece()`、`factionWear()` 再換成陣營自己的那件。掉落時的耐久折損是 `wearDropped()` |
 | 各地圖的敵人強度：兵種比例、武器上限、穿甲彈、反應、傭兵裝備權重 | `src/data/difficulty.js`，地圖在 `maps/index.js` 用 `difficulty` 指定等級，陣營比例用 `factions` |
 | 陣營、主動敵對、戒備與記仇 | `src/game/factions.js` 的 `FACTIONS`、`sameCombatSide()`，`Enemy.hostileTo()`、`onAttacked()`，以及 `Raid.provoke()` |
 | 來彈警戒、同伴遭擊殺及找掩體 | `src/data/enemyField.js` 的 `NEAR_SHOT_RANGE`，`Raid.warnNearbyOfShot()` 與 `onEnemyKilled()`，`Enemy.reactToShot()`、`Enemy.update()` 和 `World.findCoverPath()` |

@@ -1,7 +1,7 @@
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 
 /**
- * 變體武器：現有武器的變體（同一套機制，外觀與數值不同，不用新彈藥）。
+ * 變體武器：現有武器的變體（同一套機制，外觀與數值不同）。
  * rarity：稀有度 1～6（見 items.js 的 RARITY）
  * base：底版武器 id（握法以外沿用它的機制，例如拉栓、上弦、弓的拉弓）
  * 其餘欄位與 items.js 的 ITEMS 相同；weapon 欄位說明見 items.js 檔頭。
@@ -50,32 +50,38 @@ export const WEAPON_VARIANTS = {
   // 獵鹿步槍：拉栓步槍，3 發、拉栓慢，但準、傷害高、看得遠
   deerrifle: {
     name: '獵鹿步槍', base: 'rifle', cat: 'weapon', value: 8000, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 120, pellets: 1, spread: 0.004, range: 72, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 3.4, bloom: 0.015, recoilV: 1.6, noise: 42, aimView: 60, aimPush: 13, aimMove: 0.5, aimTime: 0.55, hipSpread: 8 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 120, pellets: 1, spread: 0.004, range: 72, mag: 3, rpm: 120, cycle: 0.8, autoReload: true, reload: 3.4, bloom: 0.015, recoilV: 1.6, noise: 42, aimView: 60, aimPush: 13, aimMove: 0.5, aimTime: 0.55, hipSpread: 8 },
   },
   // 輕型拉栓槍：拉栓步槍，7 發、拉栓快，傷害低、越打越散
   lightrifle: {
     name: '輕型拉栓槍', base: 'rifle', cat: 'weapon', value: 7500, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 56, pellets: 1, spread: 0.011, range: 44, mag: 7, rpm: 180, cycle: 0.35, autoReload: true, reload: 2.8, bloom: 0.014, recoilV: 1.1, noise: 38, aimView: 42, aimPush: 9 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 56, pellets: 1, spread: 0.011, range: 44, mag: 7, rpm: 180, cycle: 0.35, autoReload: true, reload: 2.8, bloom: 0.014, recoilV: 1.1, noise: 38, aimView: 42, aimPush: 9 },
   },
   // 船用喇叭槍：更大的喇叭口，彈丸多，射程更短、裝填慢
   boatgun: {
     name: '船用喇叭槍', base: 'blunderbuss', cat: 'weapon', value: 3800, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 14, pellets: 14, spread: 0.24, range: 11, mag: 1, rpm: 60, reload: 2.6, bloom: 0.03, recoilV: 2.4, noise: 42, aimView: 30, aimPush: 4, move: 0.95 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 14, pellets: 14, spread: 0.24, range: 11, mag: 1, rpm: 60, reload: 2.6, bloom: 0.03, recoilV: 2.4, noise: 42, aimView: 30, aimPush: 4, move: 0.95 },
   },
   // 短管雙管槍：鋸短的雙管獵槍，改放短武器欄
   sawnoff: {
     name: '短管雙管槍', base: 'doublebarrel', cat: 'weapon', value: 1500, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 13, pellets: 7, spread: 0.18, range: 12, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 2.0, noise: 38, aimView: 30, aimPush: 4 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'shot', damage: 13, pellets: 7, spread: 0.18, range: 12, mag: 2, rpm: 200, reload: 1.9, bloom: 0.03, recoilV: 2.0, noise: 38, aimView: 30, aimPush: 4 },
   },
   // 雙管手槍：上下兩根槍管，2 發
   twinpistol: {
     name: '雙管手槍', base: 'flintpistol', cat: 'weapon', value: 1300, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 40, pellets: 1, spread: 0.035, range: 26, mag: 2, rpm: 200, reload: 2.1, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 40, pellets: 1, spread: 0.035, range: 26, mag: 2, rpm: 200, reload: 2.1, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   // 決鬥手槍：細長槍管，準、傷害高，瞄準慢
   duelpistol: {
     name: '決鬥手槍', base: 'flintpistol', cat: 'weapon', value: 4000, stack: 1, rarity: 4,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 100, pellets: 1, spread: 0.008, range: 32, mag: 1, rpm: 60, reload: 1.8, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6, aimTime: 0.45, hipSpread: 4 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 100, pellets: 1, spread: 0.008, range: 32, mag: 1, rpm: 60, reload: 1.8, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6, aimTime: 0.45, hipSpread: 4 },
+  },
+
+  // 軍官手槍：傷害與準度在燧發手槍和決鬥手槍之間
+  officerpistol: {
+    name: '軍官手槍', base: 'flintpistol', cat: 'weapon', value: 2000, stack: 1, rarity: 3,
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 75, pellets: 1, spread: 0.018, range: 30, mag: 1, rpm: 60, reload: 2.0, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 36, aimPush: 6 },
   },
 
   // ---------- 弓弩 ----------
@@ -111,10 +117,25 @@ export const WEAPON_VARIANTS = {
     name: '守軍火槍', base: 'musket', cat: 'weapon', value: 500, stack: 1, rarity: 1, noShop: true,
     weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.024, range: 42, mag: 1, rpm: 60, reload: 2.6, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 44, aimPush: 10 },
   },
+  // 鏽火繩槍：拾荒者的老槍，最便宜的長槍，不準、裝得慢；只能撿，不能改裝
+  matchlock: {
+    name: '鏽火繩槍', base: 'musket', cat: 'weapon', value: 350, stack: 1, rarity: 1, noShop: true,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 62, pellets: 1, spread: 0.034, range: 34, mag: 1, rpm: 60, reload: 3.2, bloom: 0.02, recoilV: 1.6, noise: 40, aimView: 40, aimPush: 9 },
+  },
+  // 鐵管槍：拾荒者用水管拼的單發霰彈槍，射程很短；只能撿，不能改裝
+  pipegun: {
+    name: '鐵管槍', base: 'blunderbuss', cat: 'weapon', value: 250, stack: 1, rarity: 1, noShop: true,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 13, pellets: 8, spread: 0.19, range: 11, mag: 1, rpm: 60, reload: 2.8, bloom: 0.03, recoilV: 2, noise: 38, aimView: 30, aimPush: 4 },
+  },
+  // 刺客長銃：黑商的暗殺槍，包著皮的長消音管。遠、準、槍聲小；單發、裝得很慢，腰射非常散
+  silentgun: {
+    name: '刺客長銃', base: 'musket', cat: 'weapon', value: 4500, stack: 1, rarity: 3, noShop: true,
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 95, pellets: 1, spread: 0.005, range: 64, mag: 1, rpm: 60, reload: 3.6, bloom: 0.02, recoilV: 1.2, noise: 14, aimView: 58, aimPush: 13, aimTime: 0.55, aimMove: 0.45, hipSpread: 8 },
+  },
   // 長管鳥槍：打得遠的散彈；單發、瞄準慢
   fowler: {
     name: '長管鳥槍', base: 'blunderbuss', cat: 'weapon', value: 1900, stack: 1, rarity: 2,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 12, pellets: 9, spread: 0.09, range: 26, mag: 1, rpm: 60, reload: 2.2, bloom: 0.03, recoilV: 1.6, noise: 40, aimView: 32, aimPush: 4, aimTime: 0.35 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 12, pellets: 9, spread: 0.09, range: 26, mag: 1, rpm: 60, reload: 2.2, bloom: 0.03, recoilV: 1.6, noise: 40, aimView: 32, aimPush: 4, aimTime: 0.35 },
   },
   // 四管排槍：約 1 秒打完四發，之後裝填很久
   volleygun: {
@@ -129,17 +150,17 @@ export const WEAPON_VARIANTS = {
   // 轉輪步槍：不用拉栓，六發連開；越打越散、射程短，打完一次裝六發要很久
   revolverrifle: {
     name: '轉輪步槍', base: 'rifle', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 54, pellets: 1, spread: 0.016, range: 40, mag: 6, rpm: 190, autoReload: true, reload: 4.2, bloom: 0.03, recoilV: 1.4, noise: 40, aimView: 40, aimPush: 8 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 54, pellets: 1, spread: 0.016, range: 40, mag: 6, rpm: 190, autoReload: true, reload: 4.2, bloom: 0.03, recoilV: 1.4, noise: 40, aimView: 40, aimPush: 8 },
   },
   // 管匣步槍（暫名）：8 發，一次填一發（每發 0.65 秒），隨時能停下來開槍
   tuberifle: {
     name: '管匣步槍', base: 'rifle', cat: 'weapon', value: 4200, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 58, pellets: 1, spread: 0.011, range: 48, mag: 8, rpm: 120, cycle: 0.55, autoReload: true, reload: 0.65, reloadEach: true, bloom: 0.015, recoilV: 1.2, noise: 40, aimView: 44, aimPush: 9 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 58, pellets: 1, spread: 0.011, range: 48, mag: 8, rpm: 120, cycle: 0.55, autoReload: true, reload: 0.65, reloadEach: true, bloom: 0.015, recoilV: 1.2, noise: 40, aimView: 44, aimPush: 9 },
   },
   // 雙管步槍：上下兩管，很快補第二發，單發重
   overunder: {
     name: '雙管步槍', base: 'doublebarrel', cat: 'weapon', value: 4500, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 92, pellets: 1, spread: 0.012, range: 50, mag: 2, rpm: 200, reload: 2.6, bloom: 0.02, recoilV: 1.7, noise: 42, aimView: 46, aimPush: 10 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 92, pellets: 1, spread: 0.012, range: 50, mag: 2, rpm: 200, reload: 2.6, bloom: 0.02, recoilV: 1.7, noise: 42, aimView: 46, aimPush: 10 },
   },
   // 短柄斧：短武器正面打用；背刺弱、距離短
   hatchet: {
@@ -164,7 +185,7 @@ export const WEAPON_VARIANTS = {
   // 轉管手槍：短武器連開五發；很散、裝填久
   pepperbox: {
     name: '轉管手槍', base: 'flintpistol', cat: 'weapon', value: 2000, stack: 1, rarity: 3,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 26, pellets: 1, spread: 0.06, range: 16, mag: 5, rpm: 200, reload: 3.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 26, pellets: 1, spread: 0.06, range: 16, mag: 5, rpm: 200, reload: 3.4, bloom: 0.03, recoilV: 1.2, noise: 36, aimView: 34, aimPush: 5 },
   },
   // 暗殺手弩：安靜、單發重；裝填慢、射程短
   assassinxbow: {
@@ -182,7 +203,7 @@ export const WEAPON_VARIANTS = {
   // 鎏金雙管：雙管獵槍，彈丸更重、裝填快、打得稍遠
   gildeddouble: {
     name: '鎏金雙管', base: 'doublebarrel', cat: 'weapon', value: 26000, stack: 1, rarity: 5,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 17, pellets: 7, spread: 0.11, range: 20, mag: 2, rpm: 200, reload: 1.4, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'shot', damage: 17, pellets: 7, spread: 0.11, range: 20, mag: 2, rpm: 200, reload: 1.4, bloom: 0.03, recoilV: 1.4, noise: 38, aimView: 34, aimPush: 6 },
   },
   // 角木長弓：長弓，滿弓傷害與箭速高，拉得還比較快
   hornbow: {
@@ -192,11 +213,11 @@ export const WEAPON_VARIANTS = {
   // 王室拉栓槍：拉栓步槍，傷害高、拉栓與換彈都快
   royalrifle: {
     name: '王室拉栓槍', base: 'rifle', cat: 'weapon', value: 28000, stack: 1, rarity: 5,
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 72, pellets: 1, spread: 0.008, range: 56, mag: 5, rpm: 180, cycle: 0.45, autoReload: true, reload: 2.4, bloom: 0.013, recoilV: 1.2, noise: 40, aimView: 50, aimPush: 11 },
+    weapon: { kind: 'gun', slot: 'main', ammo: 'long', damage: 72, pellets: 1, spread: 0.008, range: 56, mag: 5, rpm: 180, cycle: 0.45, autoReload: true, reload: 2.4, bloom: 0.013, recoilV: 1.2, noise: 40, aimView: 50, aimPush: 11 },
   },
   // 王室決鬥槍：決鬥手槍的上下雙管版，2 發，不用慢慢瞄
   royalpistol: {
     name: '王室決鬥槍', base: 'flintpistol', cat: 'weapon', value: 12000, stack: 1, rarity: 5,
-    weapon: { kind: 'gun', slot: 'side', ammo: 'ball', damage: 90, pellets: 1, spread: 0.012, range: 30, mag: 2, rpm: 120, reload: 2.2, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6 },
+    weapon: { kind: 'gun', slot: 'side', ammo: 'small', damage: 90, pellets: 1, spread: 0.012, range: 30, mag: 2, rpm: 120, reload: 2.2, bloom: 0.03, recoilV: 1.3, noise: 36, aimView: 38, aimPush: 6 },
   },
 };

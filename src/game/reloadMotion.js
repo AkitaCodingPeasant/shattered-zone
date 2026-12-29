@@ -393,10 +393,10 @@ const paper = () => mat('loadPaper', 0xf0e2bd, { r: 0.9 });
 const shaft = () => mat('arrowShaft', 0xd8b878);
 /** 沿 z 軸的圓柱 */
 const stick = (r, len, m, x = 0, y = 0, z = 0) => part(cyl(r, r, len, 8), m, x, y, z, Math.PI / 2);
-const pair = (dx, dy) => [-1, 1].flatMap((s) => [stick(0.042, 0.13, shellRed(), s * dx, s * dy, 0.13), stick(0.046, 0.05, brass(), s * dx, s * dy, 0.05)]);
+const pair = (dx, dy, shell = shellRed()) => [-1, 1].flatMap((s) => [stick(0.042, 0.13, shell, s * dx, s * dy, 0.13), stick(0.046, 0.05, brass(), s * dx, s * dy, 0.05)]);
 const HELD = {
   muzzle: () => [stick(0.04, 0.19, paper(), 0, 0.02, -0.12), stick(0.043, 0.03, shellRed(), 0, 0.02, -0.15)],
-  break: (H) => (H.breech[3] ? pair(0, 0.045) : pair(0.052, 0)),
+  break: (H) => (H.breech[3] ? pair(0, 0.045, brass()) : pair(0.052, 0)),
   clip: () => [part(boxG(0.03, 0.03, 0.24), mat('loadIron', 0x3a3e46, { r: 0.5, m: 0.3 }), 0, -0.02, 0),
     ...[-2, -1, 0, 1, 2].map((i) => part(cyl(0.018, 0.024, 0.17, 7), brass(), 0, -0.1, i * 0.046))],
   crank: () => [-1, 0, 1].flatMap((i) => [stick(0.015, 0.46, shaft(), i * 0.045, 0, 0.08), part(boxG(0.05, 0.012, 0.1), shellRed(), i * 0.045, 0.015, -0.11),
@@ -414,7 +414,7 @@ const SPENT = { break: 2, cylinder: 6 };
 export function makeReloadProps(u) {
   const style = reloadStyle(u.hold), held = new THREE.Group(), spent = new THREE.Group();
   for (const o of HELD[style]?.(u.hold) ?? []) held.add(o);
-  for (let i = 0; i < (SPENT[style] ?? 0); i++) spent.add(style === 'break' ? stick(0.044, 0.15, shellRed()) : stick(0.024, 0.12, brass()));
+  for (let i = 0; i < (SPENT[style] ?? 0); i++) spent.add(style === 'break' ? stick(0.044, 0.15, u.hold.breech[3] ? brass() : shellRed()) : stick(0.024, 0.12, brass()));
   held.visible = spent.visible = false;
   return { held, spent };
 }

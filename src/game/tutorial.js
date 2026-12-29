@@ -14,7 +14,7 @@ const STEPS = {
   bandage: { done: (t) => t.healed || t.carried(isHeal) },
   heal: { ready: (t) => t.raid.player.hp < t.raid.player.maxHp && t.carried(isHeal), done: (t) => t.healed },
   gun: { done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
-  ammo: { done: (t) => t.guns.some((w) => w.mag > 0) || t.raid.player.bag.count('ball') > 0 },
+  ammo: { done: (t) => t.guns.some((w) => w.mag > 0) || ['long', 'small'].some((id) => t.raid.player.bag.count(id) > 0) },
   equip: { ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
   reload: { ready: (t) => t.guns.some((w) => t.raid.player.ammoFor(w) > 0), done: (t) => t.guns.some((w) => w.mag > 0) },
   switch: { ready: (t) => t.raid.player.weapons.filter(Boolean).length > 1, done: (t) => t.switched },

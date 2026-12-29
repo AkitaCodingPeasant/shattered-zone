@@ -19,7 +19,7 @@ const _move = new THREE.Vector3();
 
 /** 小隊成員的兵種設定，套上裝備強度 */
 function squadProfile(type, gear, color) {
-  const base = enemyProfile(type, difficultyOf()), pool = ENEMY_TYPES[type].weapons;
+  const base = enemyProfile(type, null, difficultyOf()), pool = ENEMY_TYPES[type].weapons;
   const [low, high] = gear.weaponRarity, rarity = ([id]) => ITEMS[id].rarity;
   const fits = pool.filter((w) => rarity(w) >= low && rarity(w) <= high);
   const best = Math.max(...pool.map(rarity)), worst = Math.min(...pool.map(rarity));

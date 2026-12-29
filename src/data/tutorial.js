@@ -18,7 +18,7 @@ export const TUTORIAL = {
       { id: 'bandage', text: '從隊友的遺體上找出繃帶', loot: '[右鍵] 點物品，快速拿走。找出繃帶', near: 22 },
       { id: 'gun', text: '從隊友的遺體上拿走步槍', loot: '[右鍵] 點步槍，直接裝到身上', near: 22 },
       { id: 'heal', text: '按 [H] 使用繃帶', inv: '按 [Tab] 關上背包，再按 [H] 使用繃帶' },
-      { id: 'ammo', text: '搜索隊長，拿走鉛丸', near: 22 },
+      { id: 'ammo', text: '搜索隊長，拿走長彈', near: 22 },
       // 只拿了手槍時才會出現：手槍和手弩同一欄，拿走後在背包裡
       { id: 'equip', text: '按 [Tab] 打開背包', inv: '[右鍵] 點手槍，裝到身上', loot: '按 [Tab] 結束搜索' },
       { id: 'switch', text: '按 [1] [2] [3] 切換武器', inv: '按 [Tab] 關上背包，再按 [1] [2] [3] 切換武器' },

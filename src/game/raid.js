@@ -12,7 +12,7 @@ import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
+import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
@@ -331,7 +331,7 @@ export class Raid {
       for (let i = 0; i < size; i++) {
         const type = i === 0 && fixed === 'guard' ? 'captain' : pickWeighted(this.difficulty.types);
         const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
-        const e = new Grunt(this, type, pos, faction, enemyProfile(type, this.difficulty));
+        const e = new Grunt(this, type, pos, faction, enemyProfile(type, faction, this.difficulty));
         members.push(e);
         this.enemies.push(e);
         scene.add(e.mesh);
@@ -488,7 +488,7 @@ export class Raid {
 
   /** 跟著 Boss 出現的一般敵人。difficulty 是強度等級，省略時用預設強度 */
   spawnEscort({ type, cell, difficulty }, faction) {
-    const enemy = new Grunt(this, type, this.world.cellCenter(...cell), faction, enemyProfile(type, difficultyOf(difficulty)));
+    const enemy = new Grunt(this, type, this.world.cellCenter(...cell), faction, enemyProfile(type, faction, difficultyOf(difficulty)));
     this.enemies.push(enemy);
     this.scene.add(enemy.mesh);
     return enemy;
@@ -498,7 +498,7 @@ export class Raid {
   placeScripted({ squads = [], bodies = [] }) {
     for (const { faction, style, wake, members: list } of squads) {
       const members = list.map(({ type, at, face, weapon, armor, posts }) => {
-        const profile = enemyProfile(type, this.difficulty);
+        const profile = enemyProfile(type, faction, this.difficulty);
         const e = new Grunt(this, type, this.world.cellCenter(...at), faction, weapon ? { ...profile, weapon } : profile);
         e.yaw = (face * Math.PI) / 180;
         if (armor) e.setLootArmor(armor.map((id) => id && makeItem(id)));
@@ -554,8 +554,9 @@ export class Raid {
     const [w, h] = e.isBoss ? CONTAINER_INFO.body.bossGrid : CONTAINER_INFO.body.grid;
     const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
     const gear = e.spawnGear;
-    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot)).flat();
-    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs);
+    const swap = ownAmmo(e.weapon?.id);
+    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
+    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap);
     e.bag = new Carry(pockets, () => e.pack);
     e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
     if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
@@ -1209,12 +1210,13 @@ export class Raid {
     // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
     const power = def.damage * (def.pellets || 1);
     const echo = power < 80 ? 0.35 : Math.min(1, 0.4 + (power - 80) / 100);
+    const loud = Math.min(1, (def.noise ?? 36) / 36); // 噪音低的槍（刺客長銃）聽起來也小聲
     if (isPlayer) {
-      playShot(0.75, tone, echo);
+      playShot(0.75 * loud, tone, echo * loud);
       this.shake = Math.min(this.shake + 0.55, 1);
       this.ui.flashGun();
       this.makeNoise(origin, def.noise);
-    } else this.enemySound(shooter, 'gun', origin, (vol, pan) => playShot(vol, tone, echo, pan));
+    } else this.enemySound(shooter, 'gun', origin, (vol, pan) => playShot(vol * loud, tone, echo * loud, pan));
   }
 
   /** 彈丸或飛行物從 origin 往 (dx, dz) 飛了 distance 公尺：通知場上有東西可以射的 Boss（索爾坎的銅鈴）。 */

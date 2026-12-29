@@ -8,11 +8,13 @@
  *
  * 開放條件（貨架上沒開放的貨也看得到，標出條件）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
+ *   彈藥依穿甲等級，見 AMMO_LEVEL。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
  * 限量（stockLimit，每打完一局補滿）：精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
+import { gunAmmo } from './ammo.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
@@ -36,12 +38,13 @@ const GOODS_LEVEL = {
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
-  ball_steel: 3, arrow_steel: 3,
 };
+/** 彈藥依穿甲 0～6 需要的信任等級 */
+const AMMO_LEVEL = [1, 1, 1, 2, 3, 3, 4];
 /** 完成任務才開放的貨 */
-export const QUEST_GOODS = ['vault_silver', 'bolt_ap', 'ball_ap', 'rune_blink', 'arrow_bodkin'];
+export const QUEST_GOODS = ['vault_silver', 'bolt_ap', ...gunAmmo('_ap'), 'rune_blink', 'arrow_bodkin'];
 /** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
-const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', 'ball', 'bolt', 'arrow'];
+const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', ...gunAmmo(), 'bolt', 'arrow'];
 
 /** 一開始就認識的商人 */
 export const FIRST_TRADER = 'otto';
@@ -59,7 +62,7 @@ export const TRADERS = [
       '「公會有公會的規矩。破壞規矩的人，也包括穿這身衣服的。」', '「站直。甲要合身才擋得住東西。」'],
   },
   {
-    id: 'merrick', name: '島嶼火藥商', person: '博爾明', icon: 'powder_keg', desc: '火器與鉛丸類彈藥',
+    id: 'merrick', name: '島嶼火藥商', person: '博爾明', icon: 'powder_keg', desc: '火器與各種口徑的子彈',
     greetings: ['「來得正好！別靠那桶太近，剛到的貨。」', '「魔術師練十年，我的客人練一個下午。」',
       '「聽見沒有？遠處那一聲，八成是我賣的。」', '「價錢好談，火種先放門外。」'],
   },
@@ -77,13 +80,13 @@ export const TRADERS = [
 export const TRADER = Object.fromEntries(TRADERS.map((t) => [t.id, t]));
 
 const WEAPON_TRADER = { gun: 'merrick', xbow: 'margot', bow: 'urga', melee: 'urga' };
-const AMMO_TRADER = { ball: 'merrick', bolt: 'margot', arrow: 'urga' };
+const AMMO_TRADER = { bolt: 'margot', arrow: 'urga' }; // 沒列的（火器的四種口徑）歸博爾明
 
 /** 物品的自家商人 id */
 export function homeTrader(id) {
   const d = ITEMS[id];
   if (d.weapon) return WEAPON_TRADER[d.weapon.kind];
-  if (d.ammo) return AMMO_TRADER[d.ammo.group];
+  if (d.ammo) return AMMO_TRADER[d.ammo.group] ?? 'merrick';
   if (d.armor) return 'margot';
   if (d.rune || d.engrave || d.mod) return 'sai';
   if (d.pack) return 'urga';
@@ -115,11 +118,15 @@ export function sellValue(traderId, it) {
 function onShelf(id) {
   const d = ITEMS[id], rarity = rarityOf(d);
   if (d.boss || d.noShop || d.quest || d.cat === 'loot') return false;
-  return QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
+  return !!d.ammo || QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
 }
 
 /** 需要的信任等級；完成任務才開放的貨回傳 null */
-export const goodsLevel = (id) => (QUEST_GOODS.includes(id) ? null : GOODS_LEVEL[id] ?? RARITY_LEVEL[rarityOf(ITEMS[id])] ?? 1);
+export function goodsLevel(id) {
+  if (QUEST_GOODS.includes(id)) return null;
+  const d = ITEMS[id];
+  return GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
+}
 
 /** 每局最多買幾份（無限回傳 Infinity） */
 export function stockLimit(id) {

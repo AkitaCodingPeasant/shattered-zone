@@ -6,7 +6,8 @@ import { ENEMY_MOD_GRADES } from '../data/mods.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
 import { ENEMY_ARMOR, ARMOR_TIERS, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
-import { LOOT_AWARENESS, SCAVENGER_WEAPON, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
+import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
+import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
 import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
@@ -25,7 +26,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
 
 /**
  * 敵人種類
- *  weapons：武器池 [[武器 id, 權重], ...]，生成時依權重抽一把（同一類武器，AI 不用變；4 級只有衛兵隊長會拿）。
+ *  weapons：武器池 [[武器 id, 權重], ...]，生成時依權重抽一把。各陣營有自己的池（factionWeapons.js），這裡的給傭兵陣營與競技場。
  *           指定 weapon（Boss、傭兵、試玩場哨兵）時優先用 weapon
  *  windupMul：近戰前搖倍率（比玩家慢，留反應時間）
  *  aimTime：遠程瞄準時間
@@ -96,12 +97,12 @@ export const ENEMY_TYPES = {
  */
 const _flee = new THREE.Vector3();
 
-/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js） */
-export function enemyProfile(typeId, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers, captainArmor } = DEFAULT_DIFFICULTY) {
-  const t = ENEMY_TYPES[typeId];
+/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js）與陣營的武器池 */
+export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, reaction, masterArmor, armorTiers, captainArmor } = DEFAULT_DIFFICULTY) {
+  const t = ENEMY_TYPES[typeId], pool = FACTION_WEAPONS[faction]?.[typeId] ?? t.weapons;
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
-    weapons: t.weapons.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
+    weapons: pool.filter(([id]) => ITEMS[id].rarity <= maxWeaponRarity),
     ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction, ...(typeId === 'captain' ? { masterArmor, armorTable: captainArmor } : { armorTiers }),
   };
 }
@@ -173,7 +174,7 @@ function rollArmor(typeId, faction, { masterArmor: masterChance = 0, armorTiers,
 }
 
 export class Enemy {
-  constructor(raid, typeId, pos, faction = 'raider', profile = enemyProfile(typeId)) {
+  constructor(raid, typeId, pos, faction = 'raider', profile = enemyProfile(typeId, faction)) {
     this.raid = raid;
     this.handling = new HandlingSounds();
     this.typeId = typeId;
@@ -216,10 +217,10 @@ export class Enemy {
     this.kbX = this.kbZ = 0;
 
     const weaponId = this.t.weapon ?? (this.t.weapons ? pickW(this.t.weapons) : null);
-    const weakWeapon = faction === 'wanderer' && weaponId ? SCAVENGER_WEAPON[ITEMS[weaponId].weapon.kind] : null;
-    this.weapon = weaponId ? new Weapon(rollWeapon(weakWeapon || weaponId, weakWeapon ? null : this.t.mods, this.t.modGrades)) : null;
+    const poor = faction === 'wanderer'; // 拾荒者的武器沒有配件，也不帶穿甲彈
+    this.weapon = weaponId ? new Weapon(rollWeapon(weaponId, poor ? null : this.t.mods, this.t.modGrades)) : null;
     // 穿甲彈：這一類裡穿甲 4～5 的隨機一種（穿甲 6 只有傭兵會帶）
-    if (!weakWeapon && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
+    if (!poor && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
       this.weapon.ammoId = pick(AMMO_GROUPS[this.weapon.def.ammo].filter((id) => ITEMS[id].ammo.pen === 4 || ITEMS[id].ammo.pen === 5));
     }
     this.armor = this.t.armor ? this.t.armor.map((id) => id ? wornArmor(id) : null) : rollArmor(typeId, faction, this.t);
@@ -245,7 +246,11 @@ export class Enemy {
   }
 
   refreshEquipmentStats() {
-    const w = this.weapon;
+    const w = this.weapon, tactics = WEAPON_TACTICS[w?.id];
+    if (tactics || this.plainT) { // 換了武器就換打法，換回一般武器時還原
+      this.plainT ??= this.t;
+      this.t = { ...this.plainT, ...tactics };
+    }
     this.isMelee = !w || w.kind === 'melee';
     this.moveMul = armorMove(this.armor);
     // 視野：兵種的基礎視野＋瞄具加成＋頭盔
@@ -263,7 +268,7 @@ export class Enemy {
       });
     } else if (this.weapon) {
       this.aimLine = makeAimLine();
-      this.mesh.add(this.aimLine);
+      (this.t.warnAll ? this.raid.scene : this.mesh).add(this.aimLine); // 遠處的狙擊手看不到人，紅線照樣要看得到
     }
   }
 
@@ -1047,7 +1052,7 @@ export class Enemy {
   /** 紅色預警線：長度到牆為止，越接近開火越亮 */
   updateAimLine() {
     const line = this.aimLine;
-    if (this.aimT == null || (this.typeId !== 'josh' && this.aimDuration - this.aimT > AIM_LINE_LEAD)) {
+    if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > AIM_LINE_LEAD)) {
       line.visible = false;
       return;
     }
@@ -1059,7 +1064,10 @@ export class Enemy {
     line.visible = true;
     line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, Math.hypot(len, slope * len));
     line.rotation.x = -Math.atan(slope);
-    line.position.set(0.24, 1.0 + slope * len / 2, 0.9 + len / 2);
+    if (this.t.warnAll) {
+      line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');
+      line.position.set(m.x + Math.sin(this.yaw) * len / 2, m.y + slope * len / 2, m.z + Math.cos(this.yaw) * len / 2);
+    } else line.position.set(0.24, 1.0 + slope * len / 2, 0.9 + len / 2);
     line.material.opacity = 0.25 + 0.6 * k;
     if (this.weapon.kind === 'gun') this.raid.warnMercenariesOfGun(this, m, this.yaw, slope, len);
   }

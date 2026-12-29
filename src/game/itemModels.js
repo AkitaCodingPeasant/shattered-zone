@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CALIBER_IDS, GUN_GRADES } from '../data/ammo.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
@@ -123,7 +124,7 @@ export function makeRunePlate(id, glow = PLATE_GLOW.rune) {
   return g;
 }
 
-// ---------- 彈藥：每一類一個造型（鉛丸火藥、箭矢、弩矢），同類的彈藥換彈頭與紙包顏色 ----------
+// ---------- 彈藥：每一類一個造型（火器四種口徑、箭矢、弩矢），同類的彈藥只換彈頭與羽毛 ----------
 const std = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function diagonal(g) {
@@ -161,55 +162,72 @@ function shaftModel({ len, r, head, headLen, headR, headSegs, broad = false, col
   return g;
 }
 
+const LEAD = 0x868c96;
+const bulletMetal = (color) => std(color, 0.35, 0.4);
+const fix = (g, geo, mat, y, x = 0, z = 0) => {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  g.add(m);
+};
+/** 同一種子彈並排幾顆：spots 是每顆的 [x, y]，build 畫一顆（沿 +y，彈頭在上） */
+function cartridges(spots, build) {
+  const g = new THREE.Group();
+  for (const [x, y] of spots) {
+    const one = new THREE.Group();
+    build(one);
+    one.position.set(x, y, 0);
+    g.add(one);
+  }
+  g.rotation.set(0.35, 0, -0.4);
+  const out = new THREE.Group();
+  out.add(g);
+  return out;
+}
+
 const AMMO_MODELS = {
-  // 鉛丸火藥：三顆鉛丸，後面躺一支短胖的紙包火藥（兩端用繩子紮起）
-  ball: ({ wrap = 0xc8b48a, metal = 0x6f747b, size = 0.085, tip = 0, spots = [[-0.12, -0.08, 0.06], [0.1, -0.1, 0.08], [-0.01, -0.2, 0.12]] }) => {
-    const g = new THREE.Group();
-    const paper = std(wrap, 0.95);
-    const lead = std(metal, 0.3, 0.6);
-    const cart = new THREE.Group();
-    cart.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 16), paper));
-    for (const s of [-1, 1]) {
-      const end = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 8), paper);
-      end.scale.y = 0.35;
-      end.position.y = s * 0.15;
-      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 6, 16), std(0x7a4f2c));
-      tie.rotation.x = Math.PI / 2;
-      tie.position.y = s * 0.11;
-      cart.add(end, tie);
+  // 四種口徑各有自己的外形與彈殼材質，同口徑只換彈頭的金屬色
+  small: ({ metal = LEAD }) => cartridges([[-0.13, -0.04], [0.13, 0.04]], (g) => { // 藍紙包的短胖子彈
+    fix(g, new THREE.CylinderGeometry(0.115, 0.115, 0.22, 16), std(0x3f6ea8, 0.9), -0.1);
+    fix(g, new THREE.CylinderGeometry(0.122, 0.122, 0.035, 16), std(0xd8d2c4, 0.9), -0.01);
+    fix(g, new THREE.SphereGeometry(0.105, 18, 12), bulletMetal(metal), 0.04);
+  }),
+  ball: ({ metal = LEAD }) => cartridges([[0, 0]], (g) => { // 米色紙包、尾端紮起，頂著一顆大鉛丸
+    const paper = std(0xe2cfa2, 0.95);
+    fix(g, new THREE.CylinderGeometry(0.15, 0.15, 0.36, 18), paper, -0.06);
+    fix(g, new THREE.ConeGeometry(0.15, 0.16, 18).rotateX(Math.PI), paper, -0.31);
+    fix(g, new THREE.TorusGeometry(0.152, 0.016, 6, 20).rotateX(Math.PI / 2), std(0x7a4f2c), 0.09);
+    fix(g, new THREE.SphereGeometry(0.17, 20, 14), bulletMetal(metal), 0.2);
+  }),
+  long: ({ metal = LEAD }) => cartridges([[-0.1, -0.03], [0.1, 0.03]], (g) => { // 細長的黃銅彈殼、尖彈頭
+    const brass = std(0xd9a23a, 0.35, 0.55);
+    fix(g, new THREE.CylinderGeometry(0.095, 0.095, 0.035, 16), brass, -0.36);
+    fix(g, new THREE.CylinderGeometry(0.07, 0.083, 0.44, 16), brass, -0.12);
+    fix(g, new THREE.CylinderGeometry(0.056, 0.06, 0.12, 16), bulletMetal(metal), 0.15);
+    fix(g, new THREE.ConeGeometry(0.056, 0.2, 16), bulletMetal(metal), 0.31);
+  }),
+  shot: ({ metal = LEAD }) => cartridges([[0, 0]], (g) => { // 粗紅紙殼、銅底，開口露出小彈丸
+    fix(g, new THREE.CylinderGeometry(0.2, 0.2, 0.15, 20), std(0xd9a23a, 0.35, 0.55), -0.25);
+    fix(g, new THREE.CylinderGeometry(0.185, 0.185, 0.36, 20), std(0xb8322a, 0.75), 0.0);
+    for (let i = 0; i < 7; i++) {
+      const a = i * Math.PI / 3, r = i < 6 ? 0.112 : 0;
+      fix(g, new THREE.SphereGeometry(0.062, 12, 8), bulletMetal(metal), 0.19, Math.cos(a) * r, Math.sin(a) * r);
     }
-    cart.rotation.z = Math.PI / 2 - 0.35;
-    cart.position.set(0.02, 0.1, -0.12);
-    g.add(cart);
-    for (const [x, y, z] of spots) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(size, 18, 14), lead);
-      b.position.set(x, y, z);
-      g.add(b);
-      if (!tip) continue; // 穿甲彈：前端露出尖錐鋼芯
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(size * 0.72, size * 1.9, 14), std(tip, 0.3, 0.55));
-      cone.position.set(x, y + size * 1.25, z);
-      g.add(cone);
-    }
-    return g;
-  },
+  }),
   arrow: (look) => diagonal(shaftModel({ len: 1.1, r: 0.016, head: 0xa0a6ad, headLen: 0.12, headR: 0.04, headSegs: 4, vanes: 3, vaneLen: 0.2, vaneW: 0.06, wood: 0xa57a4a, feather: 0xd8d2c4, ...look })),
   bolt: (look) => diagonal(shaftModel({ len: 0.62, r: 0.026, head: 0x8c9299, headLen: 0.12, headR: 0.05, headSegs: 4, vanes: 2, vaneLen: 0.16, vaneW: 0.07, wood: 0x6f4d2e, feather: 0x5e4a34, ...look })),
 };
 
-const PAIR = [[-0.13, -0.16, 0.08], [0.11, -0.18, 0.1]];
-/** 同類彈藥的差異，沒列的用該類的基本造型。紙包與羽毛的顏色跟著穿甲：1 灰、4 紫、5 橘、6 紅 */
+/** 火器彈頭的金屬色，依穿甲 0～6：軟鉛偏白、重鉛偏黑、鐵芯深灰、鋼芯亮銀、破甲金色 */
+const GUN_METAL = [0xc4c8ce, 0x5f646c, LEAD, 0xa89a84, 0x3c4149, 0xf2f6fb, 0xe6b550];
+/** 箭與弩矢的差異，沒列的用該類的基本造型。羽毛的顏色跟著穿甲：1 灰、4 紫、5 紅、6 橘 */
 const AMMO_LOOKS = {
-  ball_ap: { wrap: 0x8a72b8, metal: 0x565d66, size: 0.075, tip: 0x9aa3ae, spots: PAIR },
-  ball_steel: { wrap: 0xc98236, metal: 0x8b95a3, size: 0.075, tip: 0xe6ecf4, spots: PAIR },
-  ball_breach: { wrap: 0x9c3a30, metal: 0x3a3f48, size: 0.09, tip: 0xe6b550, spots: [[0, -0.17, 0.1]] },
-  ball_heavy: { wrap: 0x9a9ea5, metal: 0x5c6067, size: 0.14, spots: [[0, -0.14, 0.1]] },
-  ball_shot: { wrap: 0x8f9298, size: 0.045, spots: [[-0.16, -0.08, 0.08], [-0.06, -0.07, 0.12], [0.06, -0.09, 0.12], [0.16, -0.08, 0.08], [-0.11, -0.17, 0.12], [0, -0.18, 0.14], [0.11, -0.17, 0.12], [-0.05, -0.26, 0.12], [0.06, -0.26, 0.12]] },
+  ...Object.fromEntries(CALIBER_IDS.flatMap((c) => GUN_GRADES.map(({ suffix }, pen) => [c + suffix, { metal: GUN_METAL[pen] }]))),
   arrow_broad: { headR: 0.1, headLen: 0.2, broad: true, feather: 0x9a9ea5 },
   arrow_bodkin: { headR: 0.032, headLen: 0.24, head: 0x6e757f, feather: 0x8a72b8 },
-  arrow_steel: { headR: 0.036, headLen: 0.28, head: 0xe6ecf4, collar: 0x8b95a3, feather: 0xc98236 },
-  bolt_ap: { headR: 0.042, headLen: 0.24, head: 0xc3cad4, feather: 0xc98236 },
+  arrow_steel: { headR: 0.036, headLen: 0.28, head: 0xe6ecf4, collar: 0x8b95a3, feather: 0x9c3a30 },
+  bolt_ap: { headR: 0.042, headLen: 0.24, head: 0xc3cad4, feather: 0x9c3a30 },
   bolt_broad: { headR: 0.11, headLen: 0.18, broad: true, feather: 0x9a9ea5 },
-  bolt_breach: { headR: 0.055, headLen: 0.26, head: 0x3a3f48, collar: 0xe6b550, feather: 0x9c3a30 },
+  bolt_breach: { headR: 0.055, headLen: 0.26, head: 0x3a3f48, collar: 0xe6b550, feather: 0xc98236 },
 };
 
 export function makeAmmoModel(id, group) {

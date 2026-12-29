@@ -124,14 +124,14 @@ export function describeItem(item) {
   return { d, w, meta, lines, kind: rarityPrefix(d) + kind, relic };
 }
 
-/** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的稀有度就是穿甲等級 */
+/** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的顏色表示穿甲等級 */
 export const rarityColor = (d) => RARITY[rarityOf(d)]?.color ?? null;
 
 /** 物品的格子邊框顏色：稀有度；沒有分級的（任務物品）依種類 */
 export const itemColor = (d) => rarityColor(d) ?? CAT_COLOR[d.cat];
 
-/** 名稱前的稀有度標示，例如「名匠・」 */
-export const rarityPrefix = (d) => (rarityOf(d) ? `${RARITY[rarityOf(d)].name}・` : '');
+/** 名稱前的稀有度標示，例如「名匠・」；彈藥的顏色只表示穿甲，不標 */
+export const rarityPrefix = (d) => (rarityOf(d) && !d.ammo ? `${RARITY[rarityOf(d)].name}・` : '');
 
 /**
  * 物品圖示的 <img>（沒有圖示回傳空字串）。

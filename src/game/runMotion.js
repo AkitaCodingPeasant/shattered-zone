@@ -82,7 +82,7 @@ CALM_STYLES.pistol = CALM_STYLES.dash = CALM_STYLES.pump = style({ at: [0.4, Y(0
 // 沒列在這裡的武器依握持方式（chibi.js 的 HOLDS）決定。有 base 的 Boss 武器跟著原型。
 const BY_HOLD = { long: 'port', pistol: 'pistol', bow: 'bow', sword: 'tail', spear: 'spear', dagger: 'dash' };
 const BY_WEAPON = {
-  blunderbuss: 'low', doublebarrel: 'low', gildeddouble: 'low', boatgun: 'low', carbine: 'low',
+  blunderbuss: 'low', pipegun: 'low', doublebarrel: 'low', gildeddouble: 'low', boatgun: 'low', carbine: 'low',
   crossbow: 'low', heavyxbow: 'low', repeater: 'low',
   wallgun: 'shoulder', volleygun: 'shoulder', greatsword: 'shoulder', warhammer: 'shoulder', poleaxe: 'shoulder',
   saber: 'trail', rapier: 'lead', hatchet: 'pump',

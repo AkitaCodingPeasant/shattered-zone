@@ -1,6 +1,7 @@
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { mapInfo } from '../data/map.js';
 import { BOSS_NAMES, ITEMS, makeItem } from '../data/items.js';
+import { ammoFits } from '../core/loadedAmmo.js';
 import { packGrid, packItems } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { deepClone } from '../core/util.js';
@@ -15,22 +16,22 @@ const SETS = {
   current: { name: '目前出戰裝備' },
   eliteRifle: {
     name: '頂級槍手 · 王室拉栓槍、騎士長劍、城壁重甲',
-    weapons: [['royalrifle', { barrel: 'mod_longbarrel_4', stock: 'mod_lightstock_4', sight: 'mod_peepsight_4' }], ELITE_SWORD, 'royalpistol'], ammo: 'ball_steel',
+    weapons: [['royalrifle', { barrel: 'mod_longbarrel_4', stock: 'mod_lightstock_4', sight: 'mod_peepsight_4' }], ELITE_SWORD, 'royalpistol'], ammo: ['long_steel', 'small_steel'],
     armor: ['armor_rampart', 'helm_silver'], runes: ELITE_RUNES, skill: 'roll', pack: 'bag_large', medkits: 6,
   },
   eliteCrossbow: {
     name: '頂級弩手 · 紫配件重弩、騎士長劍、斷刃重甲',
-    weapons: [['heavyxbow', { limb: 'mod_steellimb_4', magazine: 'mod_bigmag_4', sight: 'mod_peepsight_4' }], ELITE_SWORD, 'twinhandxbow'], ammo: 'bolt_ap',
+    weapons: [['heavyxbow', { limb: 'mod_steellimb_4', magazine: 'mod_bigmag_4', sight: 'mod_peepsight_4' }], ELITE_SWORD, 'twinhandxbow'], ammo: ['bolt_ap'],
     armor: ['armor_bladebreak', 'helm_silver'], runes: ELITE_RUNES, skill: 'roll', pack: 'bag_large', medkits: 6,
   },
   crossbow: {
     name: '穿甲弩手 · 十字弩、鋼錐弩矢、鉚釘皮甲',
-    weapons: ['crossbow', null, 'dagger'], ammo: 'bolt_ap',
+    weapons: ['crossbow', null, 'dagger'], ammo: ['bolt_ap'],
     armor: ['armor_studded', 'helm_iron'], runes: ['rune_quake'], skill: 'roll',
   },
   rifle: {
-    name: '穿甲槍手 · 線膛槍、鐵芯丸、板甲',
-    weapons: ['rifle', null, 'dagger'], ammo: 'ball_ap',
+    name: '穿甲槍手 · 拉栓步槍、鐵芯長彈、板甲',
+    weapons: ['rifle', null, 'dagger'], ammo: ['long_ap'],
     armor: ['armor_plate', 'helm_great'], runes: ['rune_quake'], skill: 'roll',
   },
   melee: {
@@ -132,8 +133,10 @@ export function simulatorLoadout(id, save) {
   const bag = [];
   for (let left = set.medkits ?? 3; left > 0; left -= 3) bag.push(makeItem('medkit', Math.min(left, 3)));
   if (set.ammo) {
-    for (const w of weapons) if (w && ITEMS[w.id].weapon.ammo === ITEMS[weapons[0].id].weapon.ammo) w.ammo = set.ammo;
-    bag.push(makeItem(set.ammo, 40), makeItem(set.ammo, 30));
+    for (const id of set.ammo) {
+      for (const w of weapons) if (w && ammoFits(w, id)) w.ammo = id;
+      bag.push(makeItem(id, 40), makeItem(id, 30));
+    }
   }
   const extraAmmo = addSecondWeapon(weapons);
   if (extraAmmo) bag.push(extraAmmo);

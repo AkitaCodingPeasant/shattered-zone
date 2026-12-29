@@ -1,4 +1,5 @@
 import { TRUST_REWARD } from './traders.js';
+import { gunAmmo } from './ammo.js';
 
 /**
  * 任務（跟商人掛勾）。進度存在 save.quests[id] = { state: 'active' | 'done', prog: [每個目標的進度] }，
@@ -224,9 +225,9 @@ export const QUESTS = [
     id: 'merrick_demo', trader: 'merrick', side: true, requires: 'margot_consignee', title: '現場示範',
     story: ['港城的買家還在觀望，嫌火器又吵又慢，不如一把好弩。', '博爾明說，與其跟他們講道理，不如讓他們親耳聽見。但示範的人要是死了，生意也就跟著死了。'],
     accept: ['「六聲，六個，然後走著離開港城。」', '「一定要走著離開！客人會盯著看。」'],
-    complete: ['「你聽見了嗎？今天早上門口排了隊！」', '「鐵芯丸本來不賣外人的。你算自己人。」'],
+    complete: ['「你聽見了嗎？今天早上門口排了隊！」', '「鐵芯彈本來不賣外人的。你算自己人。」'],
     objectives: [{ type: 'kill', count: 6, weapon: { kind: 'gun' }, map: 'harbor', mode: 'raid' }],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest, goods: ['ball_ap'] },
+    rewards: { money: 3500, trust: TRUST_REWARD.quest, goods: gunAmmo('_ap') },
   },
 ];
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

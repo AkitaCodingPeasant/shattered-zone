@@ -1,13 +1,14 @@
 import { armoryItems, freshArmory } from './armory.js';
 import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
-import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, weaponSlots, slotsFor } from '../data/items.js';
+import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
+import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { mailGrid } from './mail.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
-  makeItem('ball_ap', 30), makeItem('ball_shot', 30), makeItem('arrow_broad', 40), makeItem('arrow_bodkin', 30), makeItem('bolt_ap', 30)];
+  makeItem('ball_ap', 30), makeItem('shot_heavy', 30), makeItem('arrow_broad', 40), makeItem('arrow_bodkin', 30), makeItem('bolt_ap', 30)];
 
 /**
  * 三個各自獨立的存檔。存檔 1 沿用只有一個存檔時的 key，所以舊存檔會直接出現在存檔 1。
@@ -145,6 +146,22 @@ function returnEngraves(save) {
   if (!out.length) return;
   const g = stashGrid(save); // 不整理倉庫，只找空位補進去
   for (const it of out) g.addGrow(it, 9999);
+}
+
+/** 火器改分四種口徑：舊的散彈包換成密集霰彈，槍裡的鉛丸換成那把槍的口徑、同樣穿甲的彈種 */
+function splitCalibers(save) {
+  const visit = (list) => {
+    for (const it of list || []) {
+      if (!it) continue;
+      if (it.id === 'ball_shot') it.id = 'shot_heavy';
+      const kinds = AMMO_GROUPS[ITEMS[it.id]?.weapon?.ammo];
+      if (it.ammo && kinds && !kinds.includes(it.ammo)) it.ammo = kinds[ITEMS[it.ammo]?.ammo.pen ?? 1]; // 四種口徑都依穿甲 0～6 排
+      visit(it.contents);
+    }
+  };
+  const lo = save.loadout, { goods } = save.progress;
+  for (const list of [save.stash, lo.weapons, lo.pockets, [lo.backpack, lo.vault], save.shipment, armoryItems(save), ...(save.mail || []).map((m) => m.items)]) visit(list);
+  if (goods.includes('ball_ap')) for (const id of gunAmmo('_ap')) if (!goods.includes(id)) goods.push(id);
 }
 
 /** 舊任務的信號燈籠已經不存在：從所有格子、容器與信件附件移除 */
@@ -352,6 +369,7 @@ export function loadSave() {
         s.helmSizeV1 = s.helmSizeV2 = true;
         refitHelms(s, all ? isHelm : (it) => it.id === 'helm_leather' || it.id === 'helm_circlet');
       }
+      splitCalibers(s);
       returnEngraves(s);
       refitWeaponBoxes(s);
       s.quests ||= {};

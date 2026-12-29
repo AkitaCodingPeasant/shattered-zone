@@ -18,7 +18,7 @@ const boltGun = { sight: { iron: [0, 0.108, 0.065], scope: [0, 0.155, 0.27], s: 
 const bow = (z) => ({ sight: { iron: [-0.1, 0, z + 0.09], scope: [-0.135, 0.095, z - 0.03], s: 0.85, tilt: 0.28 } });
 const pommel = (r, z, grip) => ({ pommel: { r, z, grip } });
 export const MOUNTS = {
-  musket: long(0.096, 0.32, 0.36), carbine: long(0.096, 0.28, 0.3), volleygun: long(0.105, 0.24, 0.26), wallgun: long(0.14, 0.34, 0.38, 1.2),
+  musket: long(0.096, 0.32, 0.36), silentgun: long(0.096, 0.32, 0.36), carbine: long(0.096, 0.28, 0.3), volleygun: long(0.105, 0.24, 0.26), wallgun: long(0.14, 0.34, 0.38, 1.2),
   rifle: boltGun, deerrifle: boltGun, lightrifle: boltGun, royalrifle: boltGun, tuberifle: boltGun,
   revolverrifle: long(0.174, 0.26, 0.32), doublebarrel: long(0.11, 0.4, 0.44), gildeddouble: long(0.122, 0.44, 0.5), overunder: long(0.175, 0.4, 0.44),
   longbow: bow(0.5), recurve: bow(0.47), warbow: bow(0.5), hornbow: bow(0.485),

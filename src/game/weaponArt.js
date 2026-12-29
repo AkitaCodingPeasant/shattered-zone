@@ -16,7 +16,7 @@ export const M = {
   wood: std(0x7a5532, 0.8), darkWood: std(0x4f3522, 0.78), walnut: std(0x8c5633, 0.7), oak: std(0xa87445, 0.75),
   cherry: std(0x74351f, 0.6), oldWood: std(0x8f7a5e, 0.92), blackStock: std(0x232428, 0.75), redwood: std(0x7c2320, 0.55),
   // 金屬
-  iron: std(0x4a4e55, 0.5, 0.35), gunmetal: std(0x68707c, 0.45, 0.35), blackSteel: std(0x2c3037, 0.5, 0.35),
+  iron: std(0x4a4e55, 0.5, 0.35), rust: std(0x7d4c32, 0.85, 0.15), gunmetal: std(0x68707c, 0.45, 0.35), blackSteel: std(0x2c3037, 0.5, 0.35),
   steel: std(0xd3d8df, 0.3, 0.4), fuller: std(0x949ba5, 0.4, 0.4), silver: std(0xe6ebf2, 0.28, 0.3),
   brass: std(0xc2983f, 0.4, 0.4), bronze: std(0xa56a3c, 0.45, 0.4), gold: std(0xf0b93e, 0.28, 0.4), blued: std(0x34507f, 0.35, 0.35),
   // 其他
@@ -340,6 +340,32 @@ export const WEAPON_BUILDERS = {
     flintlock(0.068, 0.035, 0.15, M.iron, M.iron), wrap(0.066, 0.36, 0.48, M.rope, 4, 0.03), wrap(0.058, 0.69, 0.78, M.rope, 3, 0.03),
     box(0.142, 0.07, 0.075, M.iron, 0, -0.035, -0.22), guard(-0.072, 0.0, M.iron, 0.13), box(0.012, 0.02, 0.02, M.iron, 0, 0.1, 1.09),
   ],
+  // 鏽火繩槍：裂開的舊木托、生鏽槍管、夾著火繩的蛇形桿，火繩垂在旁邊
+  matchlock: () => [
+    longStock(-0.3, 0.74, M.oldWood, 0.112), barrel(0.034, 0.08, 1.08, 0.056, M.rust, { ring: M.rust }),
+    box(0.02, 0.06, 0.2, M.rust, 0.066, 0.03, 0.12), box(0.034, 0.02, 0.06, M.iron, 0.078, 0.066, 0.2),
+    at(sideProfile([[0, -0.02], [0.07, -0.075], [0.125, -0.05], [0.14, 0.02], [0.118, 0.03], [0.1, -0.03], [0.065, -0.045], [0, 0.02]], 0.02, 0.003, M.rust), 0.084, 0.04, 0.1),
+    ball(0.02, M.ember, 0.084, 0.165, 0.13), rod(0.012, 0.14, M.rope, 0.04, 0.17, 0.084), at(rod(0.012, 0.2, M.rope, 0), 0.1, 0.09, -0.07, -1.0),
+    wrap(0.068, 0.3, 0.38, M.rope, 3, 0.028), wrap(0.064, 0.62, 0.7, M.rope, 3, 0.028), box(0.146, 0.06, 0.11, M.tan, 0, -0.045, -0.14),
+    guard(-0.074, 0.0, M.rust, 0.12),
+  ],
+  // 鐵管槍：木板托、整根水管、接頭與鐵絲，尾端用彈簧撞針敲
+  pipegun: () => [
+    sideProfile([[0.0, -0.27], [0.03, -0.26], [0.03, 0.46], [-0.06, 0.46], [-0.07, 0.04], [-0.16, -0.12], [-0.17, -0.27]], 0.12, 0.008, M.oldWood),
+    rod(0.052, 0.78, M.iron, 0.47, 0.066), rod(0.07, 0.1, M.rust, 0.16, 0.066), rod(0.066, 0.05, M.rust, 0.58, 0.066), rod(0.062, 0.04, M.rust, 0.84, 0.066),
+    rod(0.04, 0.006, M.recess, 0.862, 0.066), rod(0.026, 0.12, M.steel, 0.06, 0.066), rod(0.045, 0.025, M.rust, -0.005, 0.066),
+    wrap(0.085, 0.24, 0.32, M.rope, 4, 0.03), wrap(0.078, 0.4, 0.45, M.gunmetal, 3, 0.03), box(0.124, 0.05, 0.08, M.tan, 0, -0.02, -0.18),
+    box(0.012, 0.06, 0.014, M.iron, 0, -0.08, 0.05), at(box(0.03, 0.012, 0.09, M.iron), 0, -0.095, 0.09, 0.5),
+  ],
+  // 刺客長銃：黑木托、包皮的粗消音管、黑鋼望遠瞄具，只有一點琥珀銅色
+  silentgun: () => [
+    longStock(-0.36, 0.78, M.blackStock, 0.1), barrel(0.027, 0.08, 1.02, 0.058, M.blackSteel),
+    rod(0.056, 0.5, M.leather, 1.23, 0.058), rod(0.062, 0.03, M.bronze, 0.985, 0.058), rod(0.062, 0.03, M.bronze, 1.475, 0.058), rod(0.024, 0.006, M.recess, 1.492, 0.058),
+    ...[1.1, 1.23, 1.36].map((z) => rod(0.059, 0.016, M.blackSteel, z, 0.058)),
+    flintlock(0.064, 0.035, 0.15, M.blackSteel, M.bronze, 0.9), stock('sight', scope(0.175, 0.06, 0.46, M.blackSteel, M.bronze)),
+    band(0.5, M.blackSteel, 0.106), band(0.75, M.bronze, 0.104, 0.092, 0.024, 0.03), ...[-0.06, -0.1, -0.14].map((z) => box(0.13, 0.15, 0.026, M.leather, 0, -0.03, z)),
+    butt(-0.365, M.blackSteel, 0.2, -0.082, 0.134), guard(-0.075, 0.0, M.blackSteel),
+  ],
   // 守軍火槍：深色木托、黑鐵件、深紅纏布，和城堡火槍手的制服一套
   gate_musket: () => [
     longStock(-0.34, 0.9, M.darkWood, 0.108), barrel(0.032, 0.08, 1.23, 0.058, M.blackSteel),
@@ -526,6 +552,13 @@ export const WEAPON_BUILDERS = {
     ...[0, 1, 2].map((i) => at(box(0.126, 0.012, 0.075, M.silver), 0, -0.09 - i * 0.038, -0.075 - i * 0.034, 0.5)),
     box(0.128, 0.05, 0.085, M.silver, 0, -0.225, -0.21), guard(-0.055, 0.02, M.silver, 0.12), box(0.01, 0.022, 0.022, M.silver, 0, 0.1, 0.55),
     rod(0.008, 0.2, M.oak, 0.42, 0.0),
+  ],
+  // 軍官手槍：胡桃木握把、亮鋼槍管與槍機、黃銅帽、紅色纏布與掛環
+  officerpistol: () => [
+    sideProfile(PISTOL, 0.094, 0.017, M.walnut), barrel(0.038, 0.075, 0.51, 0.055, M.steel, { ring: M.brass }),
+    flintlock(0.064, 0.03, 0.12, M.steel, M.brass, 0.8), box(0.012, 0.045, 0.15, M.brass, -0.062, 0.02, 0.12), box(0.104, 0.08, 0.026, M.brass, 0, 0.022, 0.25),
+    ...[0, 1].map((i) => at(box(0.13, 0.03, 0.1, M.redCloth), 0, -0.1 - i * 0.04, -0.09 - i * 0.034, 0.5)), rod(0.008, 0.16, M.steel, 0.37, 0.0),
+    pistolCap(M.brass), at(hoop(0.026, 0.007, M.steel, 0), 0, -0.262, -0.215, 0, Math.PI / 2), guard(-0.058, 0.02, M.brass, 0.11), box(0.01, 0.022, 0.02, M.brass, 0, 0.108, 0.48),
   ],
   // 王室決鬥槍：白骨握把、上下兩根烤藍長槍管、金槍機
   royalpistol: () => [

@@ -12,7 +12,8 @@
 | 藏身處的製作配方 | `src/data/recipes.js`。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |
 | 「出售全部雜物」跳過哪些 | `screens.js` 的 `keptIds()`：手動標記的 `save.keep` 加上 `game/quests.js` 的 `neededItems()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
-| 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型、握法與配件安裝位置見 [角色模型與動作](animation.md) |
+| 彈藥 | `src/data/ammo.js`。火器彈藥的 id 是口徑（`small`、`ball`、`long`、`shot`）加等級字尾，`gunAmmo('_ap')` 列出四種口徑的同一級。圖示在 `itemModels.js` 的 `AMMO_MODELS`：同口徑只換彈頭顏色 |
+| 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`，要給敵人拿的加進 `factionWeapons.js`。`ammo` 填口徑。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型、握法與配件安裝位置見 [角色模型與動作](animation.md) |
 | 新盔甲 | `src/data/armor.js` 設定 `look` 與數值，再接上 `BODY_LOOKS` 或 `HEAD_LOOKS`，以及角色預覽排列。陣營專屬的同時加進 `src/data/factionArmor.js` 的 `FACTION_ARMOR`，那個陣營的敵人就會穿上；只能撿到的標 `noShop`。帽子在 `items.js` 的 `SIZES` 填 2×1，頭盔不用填（預設 2×2） |
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |

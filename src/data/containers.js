@@ -1,3 +1,8 @@
+import { gunAmmo } from './ammo.js';
+
+/** 四種口徑同一級的火器彈藥，每種口徑的權重都是 w */
+const guns = (suffix, w, min, max) => gunAmmo(suffix).map((id) => [id, w, min, max]);
+
 /**
  * 戰局裡可以搜的箱子。遊戲、地圖預覽與編輯器共用，外觀在 game/containerArt.js。
  *   label   名稱；short 編輯器分區統計用的一個字
@@ -13,8 +18,8 @@ export const CONTAINERS = {
   crate: { label: '木箱', short: '木', reveal: 0.6, grid: [5, 4], size: [1.5, 0.9, 1.1], foot: ['xx'], rolls: [2, 4], loot: [
     ['nails', 20, 1, 4], ['leather', 10, 1, 3], ['iron_bar', 8, 1, 1], ['planks', 7, 1, 1], ['cloth_bolt', 6, 1, 1],
     ['tool_file', 4, 1, 1], ['tool_chisel', 4, 1, 1], ['tool_hammer', 4, 1, 1], ['tool_tongs', 3, 1, 1], ['tool_saw', 3, 1, 1],
-    ['ball', 7, 6, 14], ['arrow', 7, 8, 20], ['bolt', 7, 6, 14], ['bandage', 8, 1, 2],
-    ['ball_shot', 3, 6, 12], ['arrow_broad', 3, 6, 14], ['ball_heavy', 2, 6, 12], ['bolt_broad', 2, 6, 12],
+    ...guns('', 1.8, 6, 14), ['arrow', 7, 8, 20], ['bolt', 7, 6, 14], ['bandage', 8, 1, 2],
+    ...guns('_soft', 0.6, 6, 12), ...guns('_heavy', 0.6, 6, 12), ['arrow_broad', 3, 6, 14], ['bolt_broad', 2, 6, 12],
     ['lamp', 4, 1, 1], ['helm_leather', 2, 1, 1], ['armor_leather', 1.5, 1, 1], ['bag_pouch', 2, 1, 1],
   ] },
   barrel: { label: '木桶', short: '桶', reveal: 0.4, grid: [4, 4], size: [1.7, 1.0, 0.85], foot: ['xx'], rolls: [2, 4], loot: [
@@ -43,13 +48,15 @@ export const CONTAINERS = {
     ['bandage', 40, 1, 3], ['medkit', 23, 1, 1], ['herbs', 12, 1, 3], ['suture', 9, 1, 1], ['scalpel', 7, 1, 1], ['distiller', 6, 1, 1], ['bonesaw', 4, 1, 1], ['doctor_bag', 0.8, 1, 1],
   ] },
   ammo: { label: '彈藥箱', short: '彈', reveal: 0.6, grid: [5, 3], size: [1.5, 0.6, 0.75], foot: ['xx'], rolls: [2, 4], loot: [
-    ['ball', 20, 10, 24], ['arrow', 14, 15, 30], ['bolt', 14, 10, 24], ['ball_shot', 6, 8, 16], ['arrow_broad', 6, 8, 16], ['ball_heavy', 6, 8, 16], ['bolt_broad', 6, 8, 16],
-    ['ball_ap', 8, 6, 14], ['arrow_bodkin', 7, 8, 16], ['bolt_ap', 7, 6, 14], ['ball_steel', 4, 4, 10], ['arrow_steel', 4, 4, 10], ['ball_breach', 1.5, 3, 6], ['bolt_breach', 1.5, 3, 6],
+    ...guns('', 4.5, 10, 24), ...guns('_soft', 1.2, 8, 16), ...guns('_heavy', 1.5, 8, 16), ...guns('_hard', 1.3, 8, 16),
+    ['arrow', 14, 15, 30], ['bolt', 14, 10, 24], ['arrow_broad', 6, 8, 16], ['bolt_broad', 6, 8, 16],
+    ...guns('_ap', 1.6, 6, 14), ...guns('_steel', 1, 4, 10), ...guns('_breach', 0.4, 3, 6),
+    ['arrow_bodkin', 7, 8, 16], ['bolt_ap', 7, 6, 14], ['arrow_steel', 4, 4, 10], ['bolt_breach', 1.5, 3, 6],
     ['sulfur', 12, 1, 3], ['saltpeter', 12, 1, 3], ['powder_keg', 5, 1, 1],
   ] },
   weapon: { label: '武器箱', short: '武', reveal: 0.8, grid: [6, 4], size: [1.7, 0.6, 0.8], foot: ['xx'], rolls: [1, 3], loot: [
-    ['ball', 9, 10, 24], ['arrow', 7, 15, 30], ['bolt', 7, 10, 24],
-    ['ball_ap', 3, 6, 14], ['arrow_bodkin', 3, 8, 16], ['bolt_ap', 3, 6, 14],
+    ...guns('', 2.2, 10, 24), ['arrow', 7, 15, 30], ['bolt', 7, 10, 24],
+    ...guns('_ap', 0.8, 6, 14), ['arrow_bodkin', 3, 8, 16], ['bolt_ap', 3, 6, 14],
     ['armor_leather', 4, 1, 1], ['armor_studded', 2, 1, 1], ['armor_chain', 2, 1, 1], ['helm_leather', 4, 1, 1], ['helm_iron', 2, 1, 1],
     ['armor_vest', 1, 1, 1], ['armor_scale', 1, 1, 1], ['helm_visor', 1, 1, 1],
     ['musket', 4, 1, 1], ['rifle', 3, 1, 1], ['blunderbuss', 5, 1, 1], ['doublebarrel', 4, 1, 1], ['longbow', 6, 1, 1],
@@ -61,6 +68,7 @@ export const CONTAINERS = {
     ['greatsword', 3, 1, 1], ['poleaxe', 3, 1, 1], ['boatgun', 3, 1, 1], ['warbow', 3, 1, 1],
     ['militiagun', 6, 1, 1], ['pitchfork', 6, 1, 1], ['fowler', 4, 1, 1], ['hatchet', 4, 1, 1],
     ['revolverrifle', 3, 1, 1], ['tuberifle', 3, 1, 1], ['overunder', 3, 1, 1],
+    ['matchlock', 3, 1, 1], ['pipegun', 3, 1, 1], ['officerpistol', 3, 1, 1], ['silentgun', 2, 1, 1],
     ['volleygun', 3, 1, 1], ['rapier', 3, 1, 1], ['warhammer', 3, 1, 1], ['pepperbox', 3, 1, 1], ['assassinxbow', 3, 1, 1], ['wallgun', 1, 1, 1],
     ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
     ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
