@@ -21,6 +21,7 @@ import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
 import { ArenaScreen, ArenaHud } from './ui/arena.js';
 import { MirrorScreen } from './ui/mirror.js';
+import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 
 // ---- 渲染器 ----
@@ -372,6 +373,7 @@ function onRaidEnd(res) {
 
 /** 依戰局狀態決定滑鼠用來瞄準、操作背包（或藏身處的倉庫），還是交還給系統 */
 function syncInputMode() {
+  if (nameDialogOpen()) { input.setMode(false); return; } // 正在輸入名字
   const live = state === 'raid' && !paused && !!raid?.player.alive && !raid.arena?.finished;
   const stashOpen = state === 'mirror' || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
   input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));

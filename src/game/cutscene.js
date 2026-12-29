@@ -393,7 +393,7 @@ export class Cutscenes {
   // ---------- 觸發 ----------
   /**
    * 發生了某件事：播放符合的演出。live 是可以入鏡的本人 { 代號: 有 mesh、pos 的角色 }，
-   * live.worn 是步驟 wear 會動到的裝備，live.name、live.named(名字) 是步驟 ask 的預填與回答（見 data/cutscenes.js）。done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
+   * live.worn 是步驟 wear 會動到的裝備，live.name、live.named(名字) 是步驟 ask 沒輸入時用的名字與回答（見 data/cutscenes.js）。done 在全部播完後執行。回傳有沒有演出；沒有的話 done 不會執行。
    */
   emit(type, data = {}, live = {}, done = null) {
     if (!this.raid.player.alive || this.raid.ended) return false;
@@ -642,7 +642,7 @@ export class Cutscenes {
     if (cur.leaving) {
       cur.leaving.t += dt;
       if (cur.leaving.t >= cur.leaving.time) {
-        if (cur.unasked) this.ask(cur.unasked); else { this.finish(); return; }
+        if (cur.unasked) this.ask(); else { this.finish(); return; }
       }
     } else {
       cur.skip = input.isDown('Space') ? cur.skip + dt : 0;
@@ -720,19 +720,18 @@ export class Cutscenes {
       const text = step.line.text.replaceAll('{名字}', cur.name);
       this.say({ ...step.line, text, left: lineTime({ ...step.line, text }) });
     }
-    if (step.ask) this.ask(step.ask);
+    if (step.ask) this.ask();
   }
 
-  /** 跳出輸入欄問名字，寫到道具 id（登記簿）上 */
-  ask(id) {
+  /** 跳出輸入欄問名字 */
+  ask() {
     const { cur } = this;
     cur.asking = true;
-    cur.unasked = null;
+    cur.unasked = false;
     askName(this.raid.input, cur.name, (name) => {
       cur.asking = false;
-      this.say(null); // 問句不要蓋住簿子上的名字
+      this.say(null); // 問句不要蓋住接著的簿子特寫
       cur.name = name;
-      this.actor(id).mesh.userData.write(name);
       cur.live.named?.(name);
     });
   }
@@ -801,7 +800,7 @@ export class Cutscenes {
   /** 演完：鏡頭回到玩家身上。跳過或畫面已經全黑／全白就直接切回去 */
   leave(skipped) {
     const { cur } = this;
-    if (skipped) cur.unasked = cur.scene.steps.slice(cur.i + 1).find((s) => s.ask)?.ask; // 跳過也要問名字
+    if (skipped) cur.unasked = cur.scene.steps.slice(cur.i + 1).some((s) => s.ask); // 跳過也要問名字
     this.say(null);
     cur.focus = null;
     cur.cues = [];

@@ -65,7 +65,7 @@
  *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
  *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
- *   ask       道具代號（登記簿）：停下來跳出輸入欄讓玩家寫名字，寫完出現在簿子上。跳過演出時也會問。台詞裡的 {名字} 會換成回答，結果交給 live.named
+ *   ask       true：停下來跳出輸入欄讓玩家寫名字。跳過演出時也會問。台詞裡的 {名字} 會換成回答，結果交給 live.named
  *   fade      { to 0～1, color 預設黑, time }
  *   light     { color, power 亮度倍率, time }：把整個場景的光線染色；{ time } 恢復原狀。演完自動恢復
  *   beam      { 代號: { to 不透明度 0～1, time } }
@@ -241,7 +241,7 @@ export const CUTSCENES = [
       // 地圖桌：登記簿。問完名字才繼續
       { wear: { weapon: false }, act: { trunk: { hide: true }, otto: { hide: false, at: [18.2, 16.6], face: -90, gesture: 'pause' }, player: { at: [15.4, 16.7], face: 90 } }, line: { name: '奧托', text: '「住下來就要登記。名字？」', time: 2.4, over: true },
         camera: [{ at: 'otto', zoom: 0.09, yaw: -56, pitch: 7, lift: 0.95, fov: 36, sway: 0.5 }, { at: 'otto', zoom: 0.08, yaw: -46, pitch: 9, lift: 0.95, fov: 36, time: 1.6, ease: 'linear', sway: 0.5 }], wait: 1.7 },
-      { ask: 'ledger', wait: 0.15 },
+      { ask: true, wait: 0.15 },
       // 簿子特寫：整頁劃掉的名字，最後一行是玩家
       { act: { ledger: { hide: false }, otto: { gesture: 'write' } }, sound: 'quill', camera: [{ at: [16.7, 18.5, 0.9], zoom: 0.03, yaw: 0, pitch: 80, lift: 0, fov: 34 }, { at: [16.76, 18.78, 0.9], zoom: 0.026, yaw: 0, pitch: 76, lift: 0, fov: 34, time: 1.4 }], wait: 1.9 },
       { act: { ledger: { hide: true }, otto: { gesture: 'pause' } }, line: { name: '奧托', text: '「……{名字}。好，記下了。」', time: 2, over: true }, camera: [{ at: 'otto', zoom: 0.075, yaw: -78, pitch: 4, lift: 1.05, fov: 30, sway: 0.5 }, { at: 'otto', zoom: 0.066, yaw: -78, pitch: 4, lift: 1.05, fov: 30, time: 1.8, ease: 'linear', sway: 0.5 }], wait: 1.7 },

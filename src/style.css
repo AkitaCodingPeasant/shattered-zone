@@ -112,12 +112,13 @@ body.cinema #hud { visibility: hidden; }
 #cinema.on #cinema-skip { opacity: 1; }
 #cinema-skip.holding { color: #fff; }
 /* 輸入名字：序章登記、鏡子改名 */
-#name-box { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 32vh; }
+#name-box { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: center; justify-content: center; }
 body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #name-box.hidden { display: none; }
 #name-box form { display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: #e9d9b0; border: 2px solid #5e2028; border-radius: 4px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
 #name-box label { color: #5b4630; font-size: 15px; }
 #name-box input { width: 220px; padding: 6px 4px; background: transparent; border: 0; border-bottom: 2px solid #8a6a3a; outline: none; color: #16100c; font: 24px 'DFKai-SB', 'BiauKai', 'KaiTi', serif; }
+#name-box input::placeholder { color: #a39577; opacity: 1; }
 #name-box button { margin: 0; width: auto; }
 :is(#actions, #ammo-pick) .act {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; margin-top: 2px;

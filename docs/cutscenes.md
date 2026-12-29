@@ -32,7 +32,7 @@
 | 景深與移焦 | 步驟 `focus`，焦點可以跟著道具或浪人的槍口。模糊在 `src/game/depthFocus.js`，由 `src/game/vision.js` 的 `setFocus()` 在最後合成前套用，沒用到時不佔效能 |
 | 商人演員與手勢 | 演員填 `trader`，步驟 `act` 用 `gesture`。手勢與手上的東西在 `src/game/traderModels.js` 的 `STAGE_POSES`，目前只有奧托 |
 | 逐件穿裝備 | 步驟 `wear`，只換玩家的外觀，演完恢復 |
-| 中途問玩家名字 | 步驟 `ask` 填登記簿的道具代號，輸入欄是 `src/ui/nameDialog.js`。播放時給 `live.named` 才會存起來，模擬器不會改存檔 |
+| 中途問玩家名字 | 步驟 `ask: true`，輸入欄是 `src/ui/nameDialog.js`。播放時給 `live.named` 才會存起來，模擬器不會改存檔 |
 | 演出接著載入場景 | `raidUI.cinema.hold(顏色)` 蓋住畫面，`deploy()` 載好後會 `release()` |
 | 黑邊、台詞、跳過提示 | `src/ui/cinema.js` 與 `style.css` 的「局內演出」 |
 
