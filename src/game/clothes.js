@@ -157,6 +157,19 @@ const CLOTHES = {
     [silver(), ...buckle],
     [cloth(LEATHER), buckleHole],
   ],
+  // 獵團：深綠獵裝、咖啡皮褲與護腕、白色腰布，胸前交叉皮繩（葉片披肩與白毛領在 factionGear.js）
+  tribe: ({ tunic, accent }) => [
+    [cloth(tunic), () => hem(0.17, 0, { jag: 0.05, folds: 0.014 }), ...sleeves],
+    [cloth(shade(tunic, -0.4)), () => hem(0.166, 0.006, { high: 0.215, jag: 0.05, folds: 0.014 }), () => wrap(0, 0.5, 0.46, 0.86, 0.008)],
+    [cloth(accent), ...tabard, ...[0.52, 0.6, 0.68].flatMap((h) => [-1, 1].map((s) => () => {
+      const r = bodyR(h) + 0.016, r1 = bodyR(h + 0.06) + 0.016;
+      return tube([at(-s * 0.2, r, h), at(0, (r + r1) / 2 + 0.004, h + 0.03), at(s * 0.2, r1, h + 0.06)], 0.009);
+    }))],
+    [cloth(0x5c412b), trousers, ...cuffs],
+    [cloth(LEATHER), belt(), ...pouch(1.15), ...pouch(-1.2)],
+    [cloth(0xe0d4b4), ...buckle, () => ball(0.016, at(1.15, 0.375, 0.375)), () => ball(0.016, at(-1.2, 0.375, 0.375))],
+    [cloth(DARK_LEATHER), buckleHole],
+  ],
   // 傭兵：直縫的厚棉甲衣，胸前兩條扣帶
   mercenary: ({ tunic, accent }) => [
     [cloth(shade(tunic, 0.045)), () => wrap(0, TAU, 0.42, 0.85, 0.012, 30), () => hem(0.2, 0.004, { folds: 0.008 }), ...sleeves],
@@ -175,7 +188,7 @@ const CLOTHES = {
 const TRIM = {
   player: (tunic) => shade(tunic, -0.5), witch: (tunic) => tunic, merchant: (tunic) => shade(tunic, -0.6),
   raider: () => 0xb65a24, wanderer: () => 0x9a7b3f, mercenary: (tunic) => shade(tunic, 0.16),
-  regular: () => 0x8a4238,
+  regular: () => 0x8a4238, tribe: () => 0xf3e8cd,
 };
 /** 這個角色沒穿胸甲時的衣服。trim 是指定的陣營色 */
 export function makeClothes({ faction, tunicHex: tunic, trim }) {

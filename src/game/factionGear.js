@@ -220,6 +220,36 @@ export function makeBedroll() {
   return o;
 }
 
+// ---------- 格森斯獵團 ----------
+export const TRIBE = { leaf: 0x679552, leafDark: 0x47764a, white: 0xfaf0d8 };
+const whiteFur = (odd) => (odd ? mat('tribeFurShade', 0xdccdab, { r: 1, side: D }) : mat('tribeFur', TRIBE.white, { r: 1, side: D }));
+/** 一片葉子：從 (角度 a, 半徑 r, 高度 y) 往外下方垂，len 長、w 寬、out 往外張多少（弧度）；中間有葉脈的摺痕 */
+export const leafAt = (a, r, y, len, w, out = 0.4) => sheet(7, 4, (i, j) => {
+  const t = i / 7, u = j / 2 - 1, x = u * w / 2 * Math.sin(Math.PI * t ** 0.72) ** 0.85;
+  const lean = out * (1 - 0.35 * t), rise = 0.016 * (1 - Math.abs(u)) * Math.sin(Math.PI * t);
+  return [x, y - len * t * Math.cos(lean) + rise * Math.sin(lean), r + len * t * Math.sin(lean) + rise * Math.cos(lean) - x * x * 0.9];
+}).rotateY(a);
+/** 一圈白毛：rows 是每排的 [半徑, 高度, 長度, 往外翹多少] */
+export function whiteFurRing(key, rows, n = 18, from = 0, to = TAU) {
+  return [0, 1].map((odd) => part(geo(`tribeFur:${key}${odd}`, () => join(rows.flatMap(([r, y, len, out], k) =>
+    Array.from({ length: n }, (_, i) => i).filter((i) => (i + k) % 2 === odd)
+      .map((i) => furTuft(k * n + i, from + (to - from) * (i + (k % 2) * 0.5) / n, r, y, len, out, 0.062))))), whiteFur(odd)));
+}
+/** 獵團的標誌：葉片疊成的綠披肩，領口一圈白毛。穿盔甲也留著 */
+export function makeLeafMantle() {
+  const leaves = [[0.355, 0.845, 17, 0.23, 0.27], [0.29, 0.915, 14, 0.21, 0.62]].flatMap(([r, y, n, len, out], k) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = 0.5 + (TAU - 1) * i / (n - 1); // 正面留開口
+      return [(i + k) % 2, () => leafAt(a, r, y, len * (0.92 + 0.16 * noise(k * 20 + i)), 0.155, out)];
+    }));
+  const o = new THREE.Group();
+  o.position.y = Y(0);
+  o.scale.set(1.12, 1, 0.98);
+  o.add(...[TRIBE.leaf, TRIBE.leafDark].map((c, odd) => part(geo(`tribeLeaves${odd}`, () => join(leaves.filter((l) => l[0] === odd).map((l) => l[1]()))), mat(`tribeLeaf${odd}`, c, { r: 0.85, side: D }))),
+    ...whiteFurRing('collar', [[0.225, 0.965, 0.13, 1.0], [0.262, 0.93, 0.13, 0.65]], 17));
+  return o;
+}
+
 // ---------- 正規軍 ----------
 export const REGULAR = { red: 0x8a4238, iron: 0x7f7d7a };
 const regularCloth = (side) => (side > 0 ? mat('regularRed', REGULAR.red, { r: 0.9, side: D }) : mat('regularIron', REGULAR.iron, { r: 0.85, side: D }));

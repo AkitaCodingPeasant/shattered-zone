@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
 import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
-import { FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
+import { DRAFT_ARMOR, FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { FACTIONS, addFactionGear } from '../game/factions.js';
 import { Weapon } from '../game/weapon.js';
@@ -189,9 +189,10 @@ let layoutGroup = new THREE.Group();
 scene.add(layoutGroup);
 let center = new THREE.Vector3();
 
-const armorItems = (ids) => ids.map((id) => id && makeItem(id));
-/** 算不算輕裝（被射倒會不會擊飛） */
-const isLight = ([body]) => isLightArmor(armorItems([body])[0]);
+// 草稿盔甲不是物品，只給外觀用的 id
+const armorItems = (ids) => ids.map((id) => id && (DRAFT_ARMOR[id] ? { id } : makeItem(id)));
+/** 算不算輕裝（被射倒會不會擊飛）；草稿盔甲還沒有重量，2 級以下當輕裝 */
+const isLight = ([body]) => DRAFT_ARMOR[body] ? DRAFT_ARMOR[body].ranged <= 2 : isLightArmor(armorItems([body])[0]);
 const factionOf = (id) => FACTION_LIST.find((f) => f.id === id);
 
 const isRaven = (boss) => boss === 'raven' || boss === 'whiteRaven';
@@ -287,15 +288,26 @@ const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
+  // 格森斯獵團的武器：外觀定案後搬進 weaponVariants.js
+  birchbow: { name: '白樺短弓', base: 'recurve' },
+  antlerbow: { name: '鹿角戰弓', base: 'warbow' },
+  windlassxbow: { name: '絞盤獵弩', base: 'crossbow' },
+  birchgun: { name: '白樺獵槍', base: 'musket' },
+  hornknife: { name: '骨柄獵刀', base: 'skinner' },
+  leafspear: { name: '葉刃長矛', base: 'spear' },
 };
+/** 「盔甲組合」頁裡，陣營專屬武器排在該陣營下方，一人一把 */
+const FACTION_OWN_WEAPONS = { tribe: ['birchbow', 'antlerbow', 'windlassxbow', 'birchgun', 'hornknife', 'leafspear'] };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 選了配件而且這把裝得上時，回傳裝好配件的武器 */
 const withMod = (id) => (ui.mod && ITEMS[id] && modFits(ui.mod, id) ? { id, mods: { [modSlotOf(ui.mod)]: { id: ui.mod } } } : id);
+/** 只有模型的武器借用底版的數值 */
+const weaponDef = (id) => ITEMS[PREVIEW_MODELS[id]?.base ?? id].weapon;
 const weaponName = (id) => id ? (PREVIEW_MODELS[id] ?? ITEMS[id]).name : '空手';
 function buildLayout() {
   clearLayout();
   const fac = ui.faction, wid = ui.weapon || null;
-  const nameOf = (id) => (id ? ARMOR[id].name : '無');
+  const nameOf = (id) => (id ? (ARMOR[id] ?? DRAFT_ARMOR[id]).name : '無');
   let cols = 0, rows = 0;
   if (ui.mode === 'armor') {
     // 一個陣營一塊：欄是頭盔、列是胸甲，只排自己陣營的裝備。每列塊數滿了就換行
@@ -312,6 +324,16 @@ function buildLayout() {
       });
       right = Math.max(right, x + (heads.length - 1) * DX);
       low = Math.max(low, z + (bodies.length - 1) * DZ);
+      const own = FACTION_OWN_WEAPONS[g.id];
+      if (own) {
+        const wz = z + (bodies.length + 0.25) * DZ, sets = Object.values(FACTION_ARMOR[g.id]);
+        own.forEach((id, c) => {
+          place(makeActor({ faction: g.id, armor: c ? sets[(c - 1) % sets.length] : [null, null], weaponId: id, seed: 30 + c }), x + c * DX * 1.1, wz);
+          layoutGroup.add(label(weaponName(id), x + c * DX * 1.1, wz + 1.0, 0.28));
+        });
+        right = Math.max(right, x + (own.length - 1) * DX * 1.1);
+        low = wz;
+      }
       x += (heads.length - 1) * DX + GAP + DX;
     }
     cols = 1 + right / DX; rows = 1 + low / DZ;
@@ -667,7 +689,7 @@ function stateFor(a, t, dt) {
 
 /** 定格用：從頭模擬近戰連段到時間 t */
 function meleeAt(a, st, t) {
-  const w = new Weapon(makeItem(a.weaponId));
+  const w = new Weapon(makeItem(PREVIEW_MODELS[a.weaponId]?.base ?? a.weaponId));
   let wait = 0;
   const dt = 1 / 120;
   for (let x = 0; x < t; x += dt) {
@@ -756,8 +778,8 @@ function syncMeleeControls() {
     : [];
   const select = $('melee-step');
   const previous = select.value;
-  const individual = meleeWeaponIds.flatMap((id) => ITEMS[id].weapon.combo.map((attack, index) => {
-    const name = meleeWeaponIds.length > 1 ? `${ITEMS[id].name}・${attack.name}` : attack.name;
+  const individual = meleeWeaponIds.flatMap((id) => weaponDef(id).combo.map((attack, index) => {
+    const name = meleeWeaponIds.length > 1 ? `${weaponName(id)}・${attack.name}` : attack.name;
     return new Option(name, `${id}:${index}`);
   }));
   if (ui.action === 'attack' && showsIronFist()) {
@@ -814,7 +836,7 @@ $('fall-again').onclick = () => { fallSeed++; actionTime = 0; };
 buttons($('speeds'), { 1: '1×', 0.5: '0.5×', 0.25: '0.25×' }, 'speed');
 $('faction').innerHTML = FACTION_LIST.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
 $('armor-faction').replaceChildren(new Option('全部陣營', ''), ...ARMOR_GROUPS.map((g) => new Option(g.name, g.id)));
-$('armor-faction').onchange = (e) => { ui.armorFaction = e.target.value; buildLayout(); };
+$('armor-faction').onchange = (e) => { ui.armorFaction = e.target.value; showLayout(); };
 $('faction').onchange = (e) => { ui.faction = e.target.value; buildLayout(); };
 $('weapon').replaceChildren(...['', ...PREVIEW_WEAPONS].map((id) => new Option(weaponName(id), id, false, id === ui.weapon)));
 $('weapon').onchange = (e) => { ui.weapon = e.target.value; buildLayout(); };
@@ -871,7 +893,7 @@ function frame(now) {
   const attacks = new Map();
   for (const id of meleeWeaponIds) {
     if (!selectedWeapon || id === selectedWeapon) {
-      attacks.set(id, meleeAttackAt(ITEMS[id].weapon.combo, ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1));
+      attacks.set(id, meleeAttackAt(weaponDef(id).combo, ui.fixedTime ?? actionTime, selectedWeapon ? +selectedStep : -1));
     }
   }
   const ironMotion = ui.action === 'attack' && showsIronFist() && (!selectedWeapon || selectedWeapon === 'ironFist')

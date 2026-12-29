@@ -83,7 +83,7 @@ CALM_STYLES.pistol = CALM_STYLES.dash = CALM_STYLES.pump = style({ at: [0.4, Y(0
 const BY_HOLD = { long: 'port', pistol: 'pistol', bow: 'bow', sword: 'tail', spear: 'spear', dagger: 'dash' };
 const BY_WEAPON = {
   blunderbuss: 'low', pipegun: 'low', doublebarrel: 'low', gildeddouble: 'low', boatgun: 'low', carbine: 'low',
-  crossbow: 'low', heavyxbow: 'low', repeater: 'low',
+  crossbow: 'low', heavyxbow: 'low', windlassxbow: 'low', repeater: 'low',
   wallgun: 'shoulder', volleygun: 'shoulder', greatsword: 'shoulder', warhammer: 'shoulder', poleaxe: 'shoulder',
   saber: 'trail', rapier: 'lead', hatchet: 'pump',
 };

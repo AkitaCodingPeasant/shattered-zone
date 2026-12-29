@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HEAD_Y, Y, geo, lathe, mat, part, shell } from './chibiParts.js';
 import { AVENTAIL, CAVALRY, CUIRASS, GREAT, M, STUDDED, block, both, flatRing, mailRows, merged, onHead, pauldron, rib, ridgedChest, rivets, row, scaleRow, sector, worn } from './armorArt.js';
 import { OILCLOTH } from './clothes.js';
-import { WITCH, fourStar, furMat, furTuft, makeHeadband, makeTricorn, makeWitchHat, raiderRag, sheet } from './factionGear.js';
+import { TRIBE, WITCH, fourStar, furMat, furTuft, leafAt, makeHeadband, makeTricorn, makeWitchHat, raiderRag, sheet, whiteFurRing } from './factionGear.js';
 
 /**
  * 陣營專屬盔甲的外觀，格式同 armorArt.js。清單與等級在 data/factionArmor.js。
@@ -51,7 +52,126 @@ const ropeRing = (r, y, t = 0.014, sag = 0) => new THREE.TubeGeometry(new THREE.
 /** 掛在身上的鐵片：寬 w、高 h，貼在角度 a、高度 y，歪 rot */
 const scrap = (a, y, w, h, rot, r) => new THREE.BoxGeometry(w, h, 0.018).rotateZ(rot).rotateX(y > 0.68 ? -0.3 : y < 0.42 ? -0.22 : 0).translate(0, y, r).rotateY(a);
 
+// ---------- 格森斯獵團：咖啡皮革、深綠布、墨綠鋼、白骨與白鹿皮 ----------
+const T = {
+  hide: () => mat('tHide', 0x7a5334, { r: 0.85, side: D }),
+  dark: () => mat('tHideDark', 0x49301f, { r: 0.88, side: D }),
+  tan: () => mat('tTan', 0xa9845a, { r: 0.95, side: D }),
+  green: () => mat('tGreen', 0x4a7449, { r: 0.92, side: D }),
+  steel: () => mat('tSteel', 0x7c9f80, { r: 0.4, m: 0.36, side: D }),
+  steelDark: () => mat('tSteelDark', 0x4f7259, { r: 0.45, m: 0.36, side: D }),
+  bone: () => mat('tBone', 0xf0dfb6, { r: 0.7, side: D }),
+  white: () => mat('tWhite', TRIBE.white, { r: 0.92, side: D }),
+};
+/** 沿著點彎曲、越來越細的圓條；taper 是末端細掉的比例（0 不變細） */
+function spike(points, r, seg = 10, taper = 0.85) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), { normals, binormals } = curve.computeFrenetFrames(seg);
+  return sheet(seg, 7, (i, j) => {
+    const t = i / seg, b = j / 7 * TAU, k = i === seg && taper ? 0 : r * (1 - taper * t ** 1.3), p = curve.getPoint(t);
+    return p.addScaledVector(normals[i], Math.cos(b) * k).addScaledVector(binormals[i], Math.sin(b) * k).toArray();
+  });
+}
+/** 一支鹿角：主幹與分叉，s 是左右 */
+const antler = (s, r, beam, tines) => [[beam, r], ...tines.map((t) => [t, r * 0.68])].map(([pts, k]) => spike(pts.map(([x, y, z]) => [s * x, y, z]), k, 12, 0.8));
+/** 橫放的骨管，貼在角度 a、高度 y */
+const pipe = (a, y, r, w) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-0.5, 0, 0.5].map((u) => new THREE.Vector3(Math.sin(a + u * w) * r, y, Math.cos(a + u * w) * r))), 6, 0.0215, 6, false);
+const tribeSkirt = (low) => [sector([[0.378, low], [0.346, 0.3], [0.31, 0.45]], 0, TAU, 28)];
+/** 葉形肩甲：一層層往外垂的鋼葉，layers 由下往上 [x, 高度, 長度, 材質]，骨白葉脈 */
+const leafPauldron = (s, layers) => layers.flatMap(([x, y, len, m], k) => {
+  const g = new THREE.Group();
+  g.position.set(s * x, Y(y), 0);
+  g.add(part(geo(`armor:tribeLeafPlate${len}`, () => mergeGeometries([-0.62, 0.62, 0].map((a, i) => leafAt(a, 0.02 + (i === 2 ? 0.012 : 0), i === 2 ? 0.008 : 0, len, 0.25, 0.95)))), m),
+    part(geo(`armor:tribeLeafVein${len}`, () => mergeGeometries([-0.62, 0.62, 0].map((a, i) => {
+      const at = (t) => { const lean = 0.95 * (1 - 0.35 * t), up = 0.016 * Math.sin(Math.PI * t) + 0.003; return [0, (i === 2 ? 0.008 : 0) - len * t * Math.cos(lean) + up * Math.sin(lean), 0.02 + (i === 2 ? 0.012 : 0) + len * t * Math.sin(lean) + up * Math.cos(lean)]; };
+      return spike([0.04, 0.35, 0.7, 1].map(at), 0.009, 8, 0.5).rotateY(a);
+    }))), T.white()));
+  g.rotation.y = s * Math.PI / 2;
+  return [g];
+});
+/** 頭盔後頸的白毛 */
+const tribeNeck = () => whiteFurRing('neck', [[0.325, -0.12, 0.2, 0.3], [0.33, -0.04, 0.19, 0.3], [0.305, 0.02, 0.16, 0.35]], 12, Math.PI - 1.2, Math.PI + 1.2).map((o) => { o.position.y = HEAD_Y; return o; });
+
 export const FACTION_BODY_LOOKS = {
+  // ---------- 格森斯獵團 ----------
+  // 2 級：咖啡皮甲，胸前白皮繩交叉，綠布下襬
+  tribeHide: {
+    glove: 'leather', waist: 0.325, tabZ: 0.325,
+    build: () => [
+      shell('tribeHide', STUDDED, T.hide()),
+      worn(merged('tribeHideSkirt', () => tribeSkirt(0.17)), T.green()),
+      worn(merged('tribeHideFlaps', () => row(6, 0.75, TAU - 0.75).map((a) => leafAt(a, 0.318, 0.45, 0.2, 0.3, 0.16))), T.hide()),
+      worn(merged('tribeHideDark', () => [
+        sector([[0.319, 0.46], [0.323, 0.6], [0.308, 0.75], [0.264, 0.86]], 0, 0.5, 6),
+        ...[1.05, Math.PI, TAU - 1.05].map((a) => rib(STUDDED.map(([r, y]) => [r + 0.003, y]), a, 0.01)),
+      ]), T.dark()),
+      worn(merged('tribeHideLace', () => [0.5, 0.585, 0.67, 0.755].flatMap((y) => [-1, 1].map((s) => {
+        const r = y > 0.7 ? 0.312 : 0.332, r1 = y > 0.6 ? 0.304 : 0.332;
+        return spike([[-s * 0.1, y, r - 0.01], [0, y + 0.035, r + 0.004], [s * 0.1, y + 0.07, r1]], 0.0095, 6, 0);
+      }))), T.white()),
+    ],
+  },
+  // 3 級：皮甲外掛滿橫排的白骨管，皮肩甲滾骨邊
+  tribeBone: {
+    glove: 'leather', waist: 0.34, tabZ: 0.345,
+    build: () => [
+      shell('tribeHide', STUDDED, T.hide()),
+      worn(merged('tribeBoneSkirt', () => tribeSkirt(0.17)), T.green()),
+      worn(merged('tribeBonePipes', () => [0.49, 0.545, 0.6, 0.655, 0.71, 0.765].flatMap((y) => {
+        const r = bodyR(y) + 0.024;
+        return [...[-0.27, 0.27, -0.82, 0.82].map((a) => pipe(a, y, r, 0.47)), ...[Math.PI - 0.62, Math.PI, Math.PI + 0.62].map((a) => pipe(a, y, r, 0.55))];
+      })), T.bone()),
+      worn(merged('tribeBoneStraps', () => [0, -0.55, 0.55, -1.1, 1.1, Math.PI - 0.31, Math.PI + 0.31, Math.PI - 0.93, Math.PI + 0.93].map((a) =>
+        sector([[0.342, 0.465], [0.346, 0.6], [0.336, 0.7], [0.318, 0.79]], a, 0.085, 2))), T.dark()),
+      worn(merged('tribeBoneFlaps', () => row(8, 0.5, TAU - 0.5).map((a) => leafAt(a, 0.32, 0.45, 0.2, 0.25, 0.16))), T.hide()),
+      worn(merged('tribeBoneTips', () => row(8, 0.5, TAU - 0.5).map((a) => new THREE.SphereGeometry(0.02, 7, 5).translate(Math.sin(a) * 0.352, 0.255, Math.cos(a) * 0.352))), T.bone()),
+      ...both((s) => pauldron(s, [{ r: 0.17, x: 0.42, y: 0.715, m: T.hide(), rim: T.bone(), rimT: 0.013 }], 0.42)),
+    ],
+  },
+  // 4 級：墨綠鋼胸甲，裙甲與肩甲都打成葉片，骨白滾邊
+  tribeWarden: {
+    glove: 'leather', waist: 0.345, tabZ: 0.38,
+    build: () => [
+      worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), T.steel()),
+      worn(merged('tribeWardenSkirt', () => tribeSkirt(0.15)), T.hide()),
+      worn(merged('tribeWardenLeaves', () => row(9, 0.42, TAU - 0.42).map((a) => leafAt(a, 0.335, 0.45, 0.25, 0.25, 0.2))), T.steel()),
+      worn(merged('tribeWardenLeavesDark', () => row(8, 0.72, TAU - 0.72).map((a) => leafAt(a, 0.342, 0.375, 0.21, 0.22, 0.2))), T.steelDark()),
+      worn(merged('tribeWardenTrim', () => [flatRing(0.312, 0.014, 0.43, 28), flatRing(0.222, 0.024, 0.905),
+        // 胸口的葉脈：中稜往兩側分枝
+        spike([[0, 0.47, 0.375], [0, 0.62, 0.392], [0, 0.78, 0.335]], 0.012, 8, 0.3),
+        ...both((s) => [[0.52, 0.09], [0.6, 0.12], [0.68, 0.11]].map(([y, w]) => spike([[0, y, 0.386 - Math.abs(y - 0.6) * 0.12], [s * w * 0.6, y + 0.05, 0.362], [s * w * 1.25, y + 0.085, 0.318 - Math.max(0, y - 0.6) * 0.25]], 0.009, 6, 0.4))),
+      ]), T.white()),
+      ...both((s) => leafPauldron(s, [[0.42, 0.79, 0.27, T.steelDark()], [0.36, 0.865, 0.27, T.steel()]])),
+    ],
+  },
+  // 5 級：厚重的墨綠鋼甲，背後披整張白鹿皮，胸口鑲鹿角
+  tribeStag: {
+    glove: 'blackSteel', waist: 0.365, tabZ: 0.4,
+    build: () => [
+      worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), T.steelDark()),
+      worn(merged('tribeStagSkirt', () => tribeSkirt(0.14)), T.hide()),
+      worn(merged('tribeStagPlates', () => [
+        ...row(9, 0.42, TAU - 0.42).map((a) => leafAt(a, 0.35, 0.46, 0.29, 0.27, 0.22)),
+        ...[-0.62, 0.62].map((a) => sector([[0.384, 0.58], [0.372, 0.68], [0.352, 0.76], [0.3, 0.85]], a, 0.72, 8)),
+      ]), T.steel()),
+      worn(merged('tribeStagTrim', () => [flatRing(0.33, 0.016, 0.44, 30), flatRing(0.232, 0.026, 0.9),
+        ...both((s) => [
+          spike([[s * 0.012, 0.53, 0.425], [s * 0.075, 0.6, 0.41], [s * 0.125, 0.69, 0.372], [s * 0.1, 0.79, 0.325]], 0.017, 10, 0.75),
+          spike([[s * 0.07, 0.595, 0.412], [s * 0.05, 0.66, 0.415], [s * 0.045, 0.71, 0.39]], 0.012, 6, 0.8),
+          spike([[s * 0.118, 0.675, 0.38], [s * 0.17, 0.7, 0.345], [s * 0.2, 0.75, 0.3]], 0.012, 6, 0.8),
+        ]).flat(),
+      ]), T.bone()),
+      // 白鹿皮：從兩肩垂到小腿，下緣收成兩條腿與短尾
+      worn(geo('armor:tribePelt', () => sheet(10, 26, (i, j) => {
+        const t = i / 10, u = j / 13 - 1, half = 1.75 - 0.55 * t, a = Math.PI + u * half;
+        const legs = 0.17 * Math.exp(-(((Math.abs(u) - 0.72) / 0.2) ** 2)) + 0.1 * Math.exp(-((u / 0.13) ** 2));
+        const y = 0.93 - (0.56 + legs) * t, r = 0.255 + 0.205 * Math.min(1, t * 1.8) + 0.03 * t + 0.014 * t * Math.cos(u * 14);
+        return [Math.sin(a) * r, y, Math.cos(a) * r];
+      })), T.white()),
+      worn(merged('tribePeltSpine', () => [spike([[0, 0.9, -0.31], [0, 0.72, -0.462], [0, 0.45, -0.487], [0, 0.3, -0.5]], 0.034, 12, 0.7).scale(1, 1, 1),
+        ...both((s) => [[0.7, 0.13], [0.56, 0.2], [0.44, 0.13]].map(([y, x]) => new THREE.SphereGeometry(0.026, 8, 5).translate(s * x, y, -Math.sqrt(0.482 ** 2 - x * x) - 0.004)))]), T.tan()),
+      ...both((s) => leafPauldron(s, [[0.47, 0.745, 0.27, T.steelDark()], [0.42, 0.82, 0.28, T.steel()], [0.35, 0.89, 0.25, T.steelDark()]])),
+    ],
+  },
   // 拾荒者 2 級：各色舊布拼成的鋪棉外衣，每塊大小不一，縫線外露，腰間綁麻繩
   scavQuilt: {
     glove: 'leather', waist: 0.33, tabZ: 0.325,
@@ -321,6 +441,82 @@ const scavCloth = () => [onHead(merged('scavCloth', () => [
 const lift = (d, parts) => { for (const p of parts) p.position.y += d; return parts; };
 
 export const FACTION_HEAD_LOOKS = {
+  // ---------- 格森斯獵團：等級越高鹿角越大 ----------
+  // 2 級：綠呢獵帽，前尖後翹，帽側插兩根白羽毛
+  tribeHat: () => {
+    const brim = (a, t) => { const f = Math.max(0, Math.cos(a)) ** 1.6; return [Math.sin(a) * (0.3 + 0.085 * t), 0.1 + (0.15 * (1 - f) - 0.02 * f) * t ** 1.2, Math.cos(a) * (0.3 + (0.075 + 0.15 * f) * t)]; };
+    return [
+      onHead(geo('armor:tribeHatFelt', () => mergeGeometries([sheet(4, 44, (i, j) => brim(j / 44 * TAU, i / 4)),
+        new THREE.LatheGeometry([[0.303, 0.09], [0.297, 0.18], [0.25, 0.285], [0.15, 0.345], [0, 0.36]].map(([r, y]) => new THREE.Vector2(r, y)), 24)])), T.green()),
+      onHead(merged('tribeHatEdge', () => [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(40, 0, TAU * 39 / 40).map((a) => new THREE.Vector3(...brim(a, 1))), true), 80, 0.013, 5, true),
+        sector([[0.311, 0.115], [0.306, 0.185]], 0, TAU, 26)]), T.hide()),
+      onHead(merged('tribeHatFeathers', () => [[0.46, 0.13, 0], [0.36, 0.11, 0.35]].map(([len, w, turn]) =>
+        leafAt(0, 0, 0, len, w, 0).rotateX(2.25).rotateY(0.15 - turn).translate(0.3, 0.17, 0.05))), T.white()),
+      onHead(merged('tribeHatPin', () => [new THREE.SphereGeometry(0.034, 9, 7).translate(0.31, 0.165, 0.06)]), T.bone()),
+    ];
+  },
+  // 3 級：皮盔加綠布圈，一對還沒分岔的短鹿角，後頸白毛
+  tribeHorn: () => {
+    const dome = [[0.334, 0.0], [0.336, 0.09], [0.305, 0.2], [0.225, 0.295], [0.11, 0.342], [0, 0.35]];
+    return lift(0.05, [
+      onHead(lathe('tribeHornDome', dome, 24), T.hide()),
+      onHead(merged('tribeHornDark', () => [
+        ...[0, 1, 2, 3].map((k) => rib(dome.map(([r, y]) => [r + 0.003, y]), k * Math.PI / 2, 0.018)),
+        ...[-1.45, 1.45].map((a) => sector([[0.29, -0.2], [0.322, -0.09], [0.336, 0.03]], a, 0.72, 6)),
+        ...both((s) => [new THREE.TorusGeometry(0.052, 0.018, 6, 14).rotateX(Math.PI / 2).rotateZ(-s * 0.75).translate(s * 0.235, 0.265, 0.04)]),
+      ]), T.dark()),
+      onHead(merged('tribeHornBand', () => [sector([[0.343, 0.04], [0.352, 0.075], [0.343, 0.115]], 0, TAU, 28)]), T.green()),
+      onHead(merged('tribeHorns', () => both((s) => [spike([[0.21, 0.24, 0.04], [0.285, 0.34, 0.03], [0.32, 0.45, 0.02]].map(([x, y, z]) => [s * x, y, z]), 0.042, 10, 0.7),
+        spike([[0.27, 0.315, 0.03], [0.3, 0.35, 0.09], [0.305, 0.41, 0.13]].map(([x, y, z]) => [s * x, y, z]), 0.028, 8, 0.8)])), T.bone()),
+      ...tribeNeck(),
+    ]);
+  },
+  // 4 級：墨綠鋼盔、骨白中稜與護鼻，一對兩叉鹿角
+  tribeAntler: () => {
+    const dome = [[0.342, -0.02], [0.345, 0.08], [0.314, 0.2], [0.235, 0.298], [0.12, 0.352], [0, 0.362]];
+    return lift(0.05, [
+      onHead(lathe('tribeAntlerDome', dome, 26), T.steel()),
+      onHead(merged('tribeAntlerGuards', () => [
+        ...[-1.3, 1.3].map((a) => leafAt(a, 0.337, 0.06, 0.31, 0.27, -0.12)), sector([[0.352, 0.02], [0.356, 0.05], [0.35, 0.09]], 0, TAU, 28),
+      ]), T.steelDark()),
+      onHead(merged('tribeAntlerTrim', () => [
+        ...[0, Math.PI].map((a) => rib(dome.map(([r, y]) => [r + 0.004, y + 0.002]), a, 0.02)),
+        new THREE.BoxGeometry(0.046, 0.15, 0.026).translate(0, -0.03, 0.354),
+        ...both((s) => [new THREE.TorusGeometry(0.056, 0.016, 6, 14).rotateX(Math.PI / 2).rotateZ(-s * 0.75).translate(s * 0.24, 0.27, 0)]),
+      ]), T.white()),
+      onHead(merged('tribeAntlers', () => both((s) => antler(s, 0.046, [[0.215, 0.24, 0], [0.33, 0.35, -0.05], [0.42, 0.49, -0.07], [0.42, 0.65, -0.02]], [
+        [[0.32, 0.335, -0.045], [0.37, 0.37, 0.06], [0.39, 0.46, 0.14]], [[0.415, 0.48, -0.07], [0.5, 0.52, -0.03], [0.545, 0.61, 0.01]],
+      ]))), T.bone()),
+      ...tribeNeck(),
+    ]);
+  },
+  // 5 級：半面鋼盔，額前一圈鋼葉冠，頭頂蓋白鹿皮，四叉大鹿角
+  tribeCrown: () => {
+    const dome = [[0.345, -0.05], [0.35, 0.08], [0.32, 0.205], [0.24, 0.305], [0.12, 0.36], [0, 0.37]];
+    return lift(0.04, [
+      onHead(lathe('tribeCrownDome', dome, 26), T.steelDark()),
+      onHead(merged('tribeCrownGuards', () => [
+        ...both((s) => [sector([[0.3, -0.27], [0.338, -0.17], [0.352, -0.05], [0.35, 0.06]], s * 1.13, 1.2, 10)]),
+        new THREE.BoxGeometry(0.056, 0.2, 0.03).translate(0, -0.03, 0.362),
+      ]), T.steel()),
+      // 葉冠：一圈朝上的鋼葉，正中最高
+      onHead(merged('tribeCrownLeaves', () => row(9, -1.6, 1.6).map((a, i) => leafAt(0, 0, 0, 0.2 - Math.abs(i - 4) * 0.014, 0.14, 0).rotateZ(Math.PI).rotateX(0.06).translate(0, 0.05, 0.38).rotateY(a))), T.steel()),
+      onHead(merged('tribeCrownTrim', () => [
+        sector([[0.358, 0.03], [0.366, 0.055], [0.358, 0.085]], 0, TAU, 28),
+        ...both((s) => [rib([[0.304, -0.27], [0.342, -0.17], [0.356, -0.05], [0.354, 0.05]], s * 0.53, 0.012)]),
+      ]), T.bone()),
+      // 白鹿皮：從葉冠後面蓋過頭頂垂到肩上，邊緣一圈長毛
+      onHead(merged('tribeCrownPelt', () => [
+        sector([[0.374, 0.09], [0.342, 0.215], [0.26, 0.32], [0.135, 0.378], [0, 0.388]], 0, TAU, 30),
+        sector([[0.43, -0.3], [0.396, -0.16], [0.378, -0.02], [0.374, 0.1]], Math.PI, 2.7, 20),
+      ]), T.white()),
+      ...whiteFurRing('crown', [[0.362, -0.03, 0.24, 0.3], [0.385, -0.13, 0.24, 0.25]], 14, Math.PI - 1.35, Math.PI + 1.35).map((o) => { o.position.y = HEAD_Y; return o; }),
+      onHead(merged('tribeCrownAntlers', () => both((s) => antler(s, 0.056, [[0.215, 0.255, 0], [0.36, 0.38, -0.07], [0.52, 0.53, -0.1], [0.57, 0.72, -0.05], [0.5, 0.88, 0.03]], [
+        [[0.3, 0.325, -0.03], [0.34, 0.37, 0.12], [0.33, 0.47, 0.22]], [[0.43, 0.44, -0.09], [0.47, 0.5, 0.05], [0.46, 0.61, 0.13]],
+        [[0.535, 0.57, -0.095], [0.65, 0.61, -0.09], [0.72, 0.71, -0.06]], [[0.57, 0.71, -0.055], [0.65, 0.79, -0.05], [0.67, 0.89, -0.02]],
+      ]))), T.bone()),
+    ]);
+  },
   // 拾荒者 2 級：倒扣的鐵鍋，兩側還留著提耳，底下墊著舊布
   scavPot: () => [...lift(0.075, [
     onHead(lathe('scavPot', [[0.352, 0.03], [0.345, 0.12], [0.33, 0.235], [0.3, 0.285], [0.24, 0.305], [0, 0.312]], 26), S.iron()),

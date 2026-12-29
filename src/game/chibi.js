@@ -12,8 +12,9 @@ import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
-import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
+import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLeafMantle, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
+import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
 import { HAIR_COLORS, fitHairUnderHat, hasHairStyle, makeChibiHair } from './chibiHair.js';
@@ -277,7 +278,7 @@ const worn = (o) => { o.userData.worn = true; return o; };
 /** 各陣營的帽子蓋住頭髮的高度範圍（chibiHair.js 的 fitHairUnderHat）；劫掠民的頭巾只壓中間一圈 */
 const HAT_FIT = { wanderer: [0.11], regular: [0.07], mercenary: [0.06], raider: [0.02, 0.18] };
 /** 露出頭髮的頭盔（帽子形）蓋住頭髮的高度範圍 */
-const HELMET_FIT = { witchTricorn: TRICORN_FIT };
+const HELMET_FIT = { witchTricorn: TRICORN_FIT, tribeHat: [0.09] };
 const FEATHER_MOUNT = {
   cap: [0.18, 0.29, -0.12],
   iron: [0.20, 0.25, -0.10],
@@ -355,6 +356,9 @@ function addGear(char, faction) {
     case 'regular': // 紅鐵雙色的披肩、前襬與背後布條，寬帽舌軍帽
       add(hat(makeArmyCap()), ...makeRegularCloth());
       break;
+    case 'tribe': // 葉片披肩與白毛領，平常不戴帽子
+      add(makeLeafMantle());
+      break;
     case 'mercenary': {
       const black = mat('mercenaryBlack', 0x222225, { r: 0.9, side: D });
       add(cape(black, 0.52),
@@ -419,14 +423,16 @@ export function makeArmorModel(id) {
   return g;
 }
 
+/** 盔甲定義：正式盔甲，或只有外觀的草稿（角色預覽用） */
+const lookOf = (id) => ARMOR[id] ?? DRAFT_ARMOR[id];
 /** 依盔甲 [胸甲, 頭盔] 換外觀；戴頭盔時藏起帽子（頭環與半面罩以外也藏頭髮），手套跟著胸甲換 */
 export function setChibiArmor(char, armor) {
   unmergeChibi(char);
   const u = char.userData;
   if (u.armorGroup) u.inner.remove(u.armorGroup);
   const g = new THREE.Group();
-  const bodyDef = armor[0] && ARMOR[armor[0].id];
-  const headDef = armor[1] && ARMOR[armor[1].id];
+  const bodyDef = armor[0] && lookOf(armor[0].id);
+  const headDef = armor[1] && lookOf(armor[1].id);
   const dressed = !bodyDef && !u.plain; // 沒穿胸甲：露出陣營的衣服（clothes.js）
   const body = BODY_LOOKS[bodyDef ? bodyDef.look : 'none'] || BODY_LOOKS.none;
   const glove = dressed && u.faction === 'witch' ? 'black' : body.glove; // 獵巫者的制服有黑手套
@@ -521,6 +527,13 @@ const WEAPON_HOLD = {
   twinpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.085, 0.43] },
   duelpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.59] },
   officerpistol: { hold: 'pistol', grip: { r: [0, -0.04, -0.07] }, muzzle: [0, 0.055, 0.51] },
+  // 格森斯獵團的武器
+  birchbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.46], r: [-0.1, 0.012, 0.05] } },
+  antlerbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0.01] } },
+  windlassxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', nose: 1.02, cycle: 'string' },
+  birchgun: { ...MUSKET_HOLD, muzzle: [0, 0.058, 1.36] },
+  hornknife: { hold: 'dagger', grip: { r: [0, 0, 0] } },
+  leafspear: { hold: 'spear', grip: { r: [0, 0, 0], l: [0, 0, 0.62] } },
   recurve: { hold: 'bow', grip: { l: [-0.1, 0, 0.47], r: [-0.1, 0.012, 0.045] } },
   warbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
   heavyxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', nose: 1.02, cycle: 'string' },

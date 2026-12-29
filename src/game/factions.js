@@ -44,6 +44,12 @@ export const FACTIONS = {
     attacks: {},
     wary: {},
   },
+  // 格森斯獵團：目前只有外觀（角色預覽），沒有出現比例，敵對關係未定
+  tribe: {
+    name: '格森斯獵團', color: 0x4c7a4e, accent: 0xf3e8cd, weight: 0,
+    attacks: {},
+    wary: {},
+  },
 };
 
 // 戒備與流彈
