@@ -81,13 +81,19 @@ function capePoint(name, i, u, out = 0) {
   return [Math.sin(a) * r * 1.06, y, Math.cos(a) * r * 0.95 - 0.015];
 }
 const line = (pts, t) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), pts.length * 2, t, 5, false);
+/** 披風表面上高度 y 的點 */
+function capeAt(name, y, u, out) {
+  const pts = CAPES[name], i = pts.findIndex(([h]) => h <= y), t = (pts[i - 1][0] - y) / (pts[i - 1][0] - pts[i][0]);
+  const a = capePoint(name, i - 1, u, out), b = capePoint(name, i, u, out);
+  return a.map((v, k) => v + (b[k] - v) * t);
+}
 /** 布邊的滾邊：下襬與左右兩道前緣 */
 const capeHem = (name, t) => {
   const last = CAPES[name].length - 1;
   return [line(Array.from({ length: 57 }, (_, j) => capePoint(name, last, j / 56)), t), ...[0, 1].map((u) => line(CAPES[name].map((_, i) => capePoint(name, i, u)), t * 0.85))];
 };
 /**
- * 獵巫者的披風，依胸甲等級變化：1 級以下短披風、2 級垂到小腿、3 級加銀滾邊、
+ * 獵巫者的披風，依胸甲等級變化：1 級以下短披風、2 級垂到小腿、3 級加銀滾邊與橫過背後的銀帶、
  * 4 級再加肩披與背後的銀星、5 級更長，加黑色寬邊、立領、大銀星與胸前銀鍊。
  */
 export function makeWitchCape(tier) {
@@ -100,6 +106,11 @@ export function makeWitchCape(tier) {
   o.add(part(geo(`witchCapeSilver:${Math.max(2, tier)}`, () => join([
     line([[-0.15, 0.885, 0.27], [0, 0.85, 0.335], [0.15, 0.885, 0.27]], 0.012),
     ...(tier >= 3 ? capeHem(name, 0.009 + 0.003 * (tier - 2)) : []),
+    // 3 級：橫過背後的寬銀帶，兩端各一顆扣
+    ...(tier === 3 ? [
+      sheet(3, 40, (i, j) => capeAt(name, 0.675 - 0.11 * i / 3, 0.17 + 0.66 * j / 40, i % 3 ? 0.02 : 0.004)),
+      ...[0.17, 0.83].map((u) => new THREE.SphereGeometry(0.066, 12, 8).translate(...capeAt(name, 0.62, u, 0.008))),
+    ] : []),
     ...(tier >= 4 ? [...capeHem('mantle', 0.012), fourStar(tier >= 5 ? 0.17 : 0.115).clone().rotateY(Math.PI).translate(0, tier >= 5 ? 0.43 : 0.47, -0.462)] : []),
     ...(tier >= 5 ? [
       // 黑寬邊上緣的銀線、立領的滾邊、兩肩之間垂下的兩道銀鍊與肩扣
@@ -115,6 +126,26 @@ export function makeWitchCape(tier) {
     sheet(3, 24, (i, j) => { const a = 0.75 + (TAU - 1.5) * j / 24, r = 0.225 + 0.06 * (i / 3) ** 1.5; return [Math.sin(a) * r, 0.93 + 0.1 * i / 3, Math.cos(a) * r * 0.95 - 0.015]; }),
   ])), black));
   return o;
+}
+
+// ---------- 黑商 ----------
+/** 圍在脖子上的灰圍巾，打結後兩端一長一短垂在胸前（偏右側，不擋住胸口的扣子） */
+export function makeScarf() {
+  const m = mat('merchScarf', 0x74726e, { r: 0.95, side: D }), stripe = mat('merchScarfStripe', 0x4b4b4c, { r: 0.95, side: D });
+  // 垂下的布條：貼著胸甲外側往下，k 是離布面多遠
+  const at = (x, low, w, t, u, k = 0) => {
+    const y = 0.9 + (low - 0.9) * t;
+    return [x + (u - 0.5) * w * (0.75 + 0.25 * t) - 0.02 * t, y, 0.3 + 0.115 * Math.min(1, t * 2.6) ** 0.7 - 0.02 * Math.max(0, t - 0.4) + 0.008 * Math.cos(u * Math.PI * 2) + k];
+  };
+  const ends = [[-0.195, 0.47, 0.115, 0], [-0.065, 0.58, 0.105, 0.012]];
+  return [
+    part(geo('merchScarf', () => join([
+      new THREE.LatheGeometry([[0.24, 0.875], [0.312, 0.88], [0.338, 0.91], [0.325, 0.945], [0.275, 0.968], [0.2, 0.965]].map(([r, y]) => new THREE.Vector2(r, y)), 28).scale(1, 1, 0.95),
+      new THREE.SphereGeometry(0.06, 12, 8).scale(1.15, 0.9, 0.75).translate(-0.13, 0.895, 0.315),
+      ...ends.map(([x, low, w, k]) => sheet(10, 5, (i, j) => at(x, low, w, i / 10, j / 5, k))),
+    ])), m, 0, Y(0)),
+    part(geo('merchScarfStripe', () => join(ends.flatMap(([x, low, w, k]) => [0.8, 0.91].map((t) => sheet(1, 5, (i, j) => at(x, low, w * 1.02, t + 0.05 * i, j / 5, k + 0.004)))))), stripe, 0, Y(0)),
+  ];
 }
 
 // ---------- 劫掠民 ----------

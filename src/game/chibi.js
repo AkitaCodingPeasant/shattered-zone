@@ -12,7 +12,7 @@ import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
-import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeStrawHat, makeTricorn, makeWitchCape, raiderRag, witchSilver } from './factionGear.js';
+import { WITCH, makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeRegularCloth, makeScarf, makeStrawHat, makeTricorn, makeWitchCape, raiderRag, witchSilver } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
 import { DRAFT_ARMOR } from '../data/factionArmor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
@@ -326,13 +326,12 @@ function addGear(char, faction) {
       add(hat(makeTricorn(mat('witchBlack', WITCH.black, { r: 0.85, side: D }), mat('witchTrim', WITCH.trim, { r: 0.85 }), witchSilver())));
       break;
     case 'merchant': {
-      // 遮口鼻的布巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
+      // 灰圍巾、蓋到手肘的短披（下襬浸濕）、腰間點亮的油燈、高筒靴的泥
       const oil = mat('merchOil', OILCLOTH.cape, { r: 0.6, side: D }), wet = mat('merchWet', OILCLOTH.wet, { r: 0.5, side: D });
-      const wrap = mat('merchWrap', OILCLOTH.wrap, { r: 0.92, side: D });
       const lamp = makeOilLamp();
       lamp.position.set(-0.485, Y(0.53), 0.1);
       add(
-        worn(part(sphere(0.313, 18, 8, Math.PI / 2 - 1.25, 2.5, Math.PI * 0.55, Math.PI * 0.27), wrap, 0, HEAD_Y, 0)),
+        ...makeScarf(),
         part(lathe('oilCape', [[0.438, 0.56], [0.434, 0.64], [0.42, 0.74], [0.375, 0.82], [0.29, 0.89], [0.2, 0.94]], 22, 1.35), oil, 0, Y(0)),
         part(lathe('oilCapeHem', [[0.447, 0.52], [0.442, 0.585]], 22, 1.33), wet, 0, Y(0)),
         lamp);
