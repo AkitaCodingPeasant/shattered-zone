@@ -15,9 +15,9 @@ const YARD = [[191, 39], [192, 58], [198, 44], [199, 53], [205, 38], [206, 50], 
 // 後段的隊伍也等玩家走近才醒，前一場的槍聲不會把下一場的人引過來
 const YARD_NEAR = { x: 202, y: 47, r: 34 }, LANE_NEAR = { x: 232, y: 62, r: 16 }, DOCK_NEAR = { x: 234, y: 76, r: 16 };
 
-// 劫掠民與獵巫者各穿自己陣營的裝備
-const FUR = ['raider_furvest', 'raider_furcap'], FUR_SKULL = ['raider_furvest', 'raider_skull'], CHAIN_SKULL = ['armor_chain', 'raider_skull'];
-const COAT = ['witch_coat', 'witch_helm'], CUIRASS = ['witch_cuirass', 'witch_helm'];
+// 新手關的敵人只穿 2 級以下的陣營盔甲（等級見 factionArmor.js），武器不限
+const FUR = ['raider_furvest', 'raider_furcap'], FUR_STUD = ['raider_furvest', 'raider_studcap'], CHAIN = ['armor_chain', 'raider_studcap'];
+const COAT = ['witch_coat', 'witch_tricorn'];
 
 export const SCRIPTED_MAPS = {
   opening: {
@@ -25,27 +25,27 @@ export const SCRIPTED_MAPS = {
     squads: [
       // 林間小路：第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
       { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [89, 51], face: 95, weapon: 'dagger', armor: FUR }] },
-      { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [99, 51], face: 270, weapon: 'hatchet', armor: FUR_SKULL }] },
+      { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [99, 51], face: 270, weapon: 'hatchet', armor: FUR_STUD }] },
       // 南側小徑：守在轉彎後
-      { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [87, 74], face: 270, weapon: 'dagger', armor: FUR_SKULL }] },
+      { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [87, 74], face: 270, weapon: 'dagger', armor: FUR_STUD }] },
       // 農舍：院子、倉房門口各一人，劍士在屋內
-      { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [112, 69], face: 180, weapon: 'dagger', armor: FUR_SKULL }, { type: 'crossbowman', at: [114, 63], face: 200, weapon: 'crossbow', armor: FUR_SKULL }] },
-      { faction: 'raider', style: 'post', members: [{ type: 'swordsman', at: [104, 65], face: 270, weapon: 'longsword', armor: CHAIN_SKULL }] },
+      { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [112, 69], face: 180, weapon: 'dagger', armor: FUR_STUD }, { type: 'crossbowman', at: [114, 63], face: 200, weapon: 'crossbow', armor: FUR_STUD }] },
+      { faction: 'raider', style: 'post', members: [{ type: 'swordsman', at: [104, 65], face: 270, weapon: 'longsword', armor: CHAIN }] },
       // 城牆外：從破口出來的劫掠民，撞上趕來封鎖的獵巫者
       { faction: 'raider', style: 'post', wake: CLASH, members: [
-        { type: 'crossbowman', at: [142, 33], face: 60, weapon: 'crossbow', armor: FUR_SKULL }, { type: 'bandit', at: [138, 38], face: 90, weapon: 'dagger', armor: FUR_SKULL }, { type: 'swordsman', at: [146, 36], face: 60, weapon: 'longsword', armor: CHAIN_SKULL }] },
+        { type: 'crossbowman', at: [142, 33], face: 60, weapon: 'crossbow', armor: FUR_STUD }, { type: 'bandit', at: [138, 38], face: 90, weapon: 'dagger', armor: FUR_STUD }, { type: 'swordsman', at: [146, 36], face: 60, weapon: 'longsword', armor: CHAIN }] },
       { faction: 'witch', style: 'post', wake: CLASH, members: [
-        { type: 'musketeer', at: [157, 47], face: 235, weapon: 'musket', armor: CUIRASS }, { type: 'swordsman', at: [154, 43], face: 240, weapon: 'longsword', armor: COAT }] },
+        { type: 'musketeer', at: [157, 47], face: 235, weapon: 'musket', armor: COAT }, { type: 'swordsman', at: [154, 43], face: 240, weapon: 'longsword', armor: COAT }] },
       // 河岸小路：來回巡邏
-      { faction: 'witch', style: 'route', members: [{ type: 'swordsman', at: [138, 77], face: 270, weapon: 'saber', armor: CUIRASS }, { type: 'musketeer', at: [141, 77], face: 270, weapon: 'carbine', armor: COAT }] },
+      { faction: 'witch', style: 'route', members: [{ type: 'swordsman', at: [138, 77], face: 270, weapon: 'saber', armor: COAT }, { type: 'musketeer', at: [141, 77], face: 270, weapon: 'carbine', armor: COAT }] },
       // 城外貨場：兩名槍手隔著貨堆夾擊，一定要打過去
-      { faction: 'witch', style: 'sentry', wake: YARD_NEAR, members: [{ type: 'musketeer', at: [214, 42], face: 270, weapon: 'musket', armor: CUIRASS, posts: YARD }] },
-      { faction: 'witch', style: 'sentry', wake: YARD_NEAR, members: [{ type: 'musketeer', at: [215, 54], face: 270, weapon: 'carbine', armor: CUIRASS, posts: YARD }] },
+      { faction: 'witch', style: 'sentry', wake: YARD_NEAR, members: [{ type: 'musketeer', at: [214, 42], face: 270, weapon: 'musket', armor: COAT, posts: YARD }] },
+      { faction: 'witch', style: 'sentry', wake: YARD_NEAR, members: [{ type: 'musketeer', at: [215, 54], face: 270, weapon: 'carbine', armor: COAT, posts: YARD }] },
       // 渡口林道
       { faction: 'witch', style: 'post', wake: LANE_NEAR, members: [{ type: 'swordsman', at: [232, 62], face: 200, weapon: 'greatsword', armor: COAT }] },
       // 渡口：隊長守在棧橋前，火槍手在貨堆後掩護
       { faction: 'witch', style: 'sentry', wake: DOCK_NEAR, members: [{ type: 'captain', at: [234, 76], face: 180, weapon: 'spear', armor: COAT }] },
-      { faction: 'witch', style: 'sentry', wake: DOCK_NEAR, members: [{ type: 'musketeer', at: [238, 77], face: 200, weapon: 'musket', armor: CUIRASS, posts: [[239, 79], [229, 76]] }] },
+      { faction: 'witch', style: 'sentry', wake: DOCK_NEAR, members: [{ type: 'musketeer', at: [238, 77], face: 200, weapon: 'musket', armor: COAT, posts: [[239, 79], [229, 76]] }] },
     ],
     bodies: [
       { name: '隊長', at: [52, 75], face: 170, look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 },
