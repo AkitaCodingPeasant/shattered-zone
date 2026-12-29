@@ -2900,6 +2900,7 @@ export class Raid {
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
    */
   async prewarm() {
+    this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');

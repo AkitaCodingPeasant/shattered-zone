@@ -231,6 +231,7 @@ button.demo { background: #2a3550; border-color: #4a6090; }
    載入到開場前幾幀先用幾乎看不見的濃度畫過，戰鬥中第一次受傷、被瞄準時才不會卡頓（raidUI.js 的 WARM_FRAMES） */
 #hud.warm :is(#vignette, #gun-flash, #sniper-warning) { opacity: .01 !important; }
 #hud.warm #sniper-warning { display: block !important; width: 60px; }
+#hud.warm #crosshair :is(.scope, .rl) { display: block !important; opacity: .01; --p: .5; }
 /* 準星：中間空心的四條短線，--g 是線到中心的距離（隨散佈變大） */
 #sniper-warning {
   position: fixed; left: 0; top: 0; height: 3px; pointer-events: none;

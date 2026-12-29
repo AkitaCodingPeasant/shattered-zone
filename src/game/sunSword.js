@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS } from '../data/items.js';
+import { CUT_LAYER } from './cutaway.js';
+import { OUTLINE_LAYER } from './vision.js';
 import { SUN_SWORD_BLADE, sunFlare } from './sunSwordArt.js';
 
 const LIGHT = { color: 0xff8a30, power: 16, flare: 14, distance: 10, decay: 1.4 }; // 火光照亮周圍，flare 是揮砍時多亮多少
@@ -26,12 +28,29 @@ export class SunSword {
     this.blessing = null;
     this.healT = 0;
     this.emberT = 0;
-    this.light = null; // 第一次帶在身上才建立，平常不多花一盞燈
+    this.light = null; // 沒帶這把劍的戰局不多花一盞燈
     this.refresh();
   }
 
   get endless() { return !!this.blessing?.stamina; }
   get move() { return this.blessing?.move ?? 1; }
+
+  /**
+   * 戰局開始、預先編譯著色器之前呼叫。場景裡燈的數量一變，所有材質都要重新編譯，
+   * 所以燈要先放好：進場就帶著劍，或在藏身處（隨時可能從倉庫拿出來）。
+   */
+  prewarm() {
+    if (this.blessing || this.player.raid.hideout) this.addLight();
+  }
+
+  addLight() {
+    if (this.light) return;
+    this.light = new THREE.PointLight(LIGHT.color, 0, LIGHT.distance, LIGHT.decay);
+    // 描邊、半透明那兩輪也要照到，每輪燈的數量才會一樣（見 Raid.prewarm）
+    this.light.layers.enable(OUTLINE_LAYER);
+    this.light.layers.enable(CUT_LAYER);
+    this.player.raid.scene.add(this.light);
+  }
 
   refresh() {
     const p = this.player, was = this.blessing;
@@ -55,11 +74,8 @@ export class SunSword {
   }
 
   updateFire(dt) {
-    const p = this.player, { scene, effects, elapsed } = p.raid;
-    if (this.blessing && !this.light) {
-      this.light = new THREE.PointLight(LIGHT.color, 0, LIGHT.distance, LIGHT.decay);
-      scene.add(this.light);
-    }
+    const p = this.player, { effects, elapsed } = p.raid;
+    if (this.blessing) this.addLight(); // 戰局中途才拿到劍（正常玩不會發生）
     if (!this.light) return;
     const w = p.weapon, held = !!w && !!ITEMS[w.item.id].blessing;
     const swing = held && !!(w.melee || p.spell);
