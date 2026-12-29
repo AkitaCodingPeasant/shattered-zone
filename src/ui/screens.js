@@ -5,7 +5,7 @@ import { TRADERS, TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, is
 import { traderMet, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, MODE_HINT } from '../game/quests.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -217,6 +217,7 @@ export class StashScreen {
         if (need > 0) store.box_ammo(makeItem(id, need));
       }
       c.save.money += RESTOCK_MONEY;
+      c.save.demoForce = true; // 任務頁多出「強制交付」
       const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
       this.flash(`${got ? `補齊了 ${got}與彈藥` : '武器與鑰匙已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
@@ -795,15 +796,15 @@ export class StashScreen {
     el.hidden = !lines.length;
   }
 
-  /** 任務按鈕：accept 接受 / complete 交付 / resend 重寄任務物品 */
+  /** 任務按鈕：accept 接受 / complete 交付 / force 強制交付（Demo） / resend 重寄任務物品 */
   questAction(c, act) {
     const q = QUEST[this.qsel[this.qkey]];
     if (!q) return;
     if (act === 'accept' && acceptQuest(c.save, q)) {
       this.say(q.accept);
       this.flash(q.give ? `接受任務「${q.title}」，任務物品已寄到信箱` : `接受任務「${q.title}」`);
-    } else if (act === 'complete') {
-      if (!completeQuest(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
+    } else if (act === 'complete' || act === 'force') {
+      if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
       this.say(q.complete);
       const rw = q.rewards || {};
       this.flash(`完成任務「${q.title}」${rw.money ? `，獲得 $${fmt(rw.money)}` : ''}${rw.items?.length ? '，獎勵物品已寄到信箱' : ''}`);
@@ -983,6 +984,7 @@ export class StashScreen {
     const lost = status === 'active' ? lostQuestItems(save, q) : [];
     const btns = status === 'available' ? '<button data-qact="accept" class="primary">接受委託</button>'
       : status === 'active' ? `<button data-qact="complete" class="${canComplete(save, q, stash) ? 'primary' : 'dim'}">交付任務</button>`
+        + (DEMO && save.demoForce ? '<button data-qact="force" class="demo">強制交付</button>' : '')
         + (lost.length ? `<button data-qact="resend">重新寄送 ${itemsText(lost)}</button>` : '')
       : '';
     return `<div class="q-list">${rows}</div>

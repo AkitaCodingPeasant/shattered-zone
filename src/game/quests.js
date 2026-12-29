@@ -7,7 +7,7 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
-import { grantProgress, mapOpen, traderMet } from '../core/progress.js';
+import { grantProgress, mapOpen, openMap, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
 
@@ -122,8 +122,8 @@ export function acceptQuest(save, q) {
 }
 
 /** 交付：扣掉上交的物品、錢直接入帳、物品寄到信箱，並給信任與解鎖 */
-export function completeQuest(save, q, stash) {
-  if (!canComplete(save, q, stash)) return false;
+export function completeQuest(save, q, stash, force = false) {
+  if (!force && !canComplete(save, q, stash)) return false;
   for (const o of q.objectives) if (fromStash(o)) stash.consume(o.item, objNeed(o));
   save.quests[q.id].state = 'done';
   const rw = q.rewards || {};
@@ -134,6 +134,14 @@ export function completeQuest(save, q, stash) {
   if (rw.money) lines.push(`（報酬 $${rw.money.toLocaleString()} 已入帳）`);
   if (items.length || rw.money) sendMail(save, { from: q.trader, title: `任務完成：${q.title}`, text: lines.join('\n'), items });
   return true;
+}
+
+/** Demo 測試用：不管目標有沒有達成，直接交付進行中的任務。倉庫裡有的上交物品照扣，轉移撤離點的目的地也照樣開放 */
+export function forceQuest(save, q, stash) {
+  if (questStatus(save, q) !== 'active') return false;
+  save.quests[q.id].prog = q.objectives.map(objNeed);
+  for (const o of q.objectives) if (o.type === 'transit') openMap(save, o.to);
+  return completeQuest(save, q, stash, true);
 }
 
 /** 存檔裡（倉庫、背包與容器內容、身上、信箱）這種物品有幾個 */
