@@ -1034,7 +1034,7 @@ export class Raid {
       const seen = this.partlySeen(e, footY, sight, boundsFor);
       if (seen) e.seenAt = this.elapsed;
       // 隊友正看著的 Boss 整隻顯示，視野陰影照常蓋在上面
-      const shared = p.alive && e.isBoss && this.simulationAllies.some((ally) => ally.alive && ally.sees && ally.target === e);
+      const shared = p.alive && !!e.isBoss && this.simulationAllies.some((ally) => ally.alive && ally.sees && ally.target === e);
       // 被標記（探知範圍內、探測箭的探測區內、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
       // 身體不受標記影響，仍依視野顯示全部、一部分或完全不顯示。
       const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) ||
@@ -1044,6 +1044,7 @@ export class Raid {
       e.clip.mark(marked);
       e.clip.seen(p.alive && (seen || shared));
       e.indicator.userData.show(!p.alive || shared || (seen && this.bodySeen(e, footY, sight)));
+      // 一定要是布林值：Three.js 只略過 visible === false，undefined 會當成看得見，全圖的敵人每幀都要檢查
       // 玩家死亡後整隻顯示，樓板擋住的除外
       e.mesh.visible = p.alive ? marked || seen || shared : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));
     }

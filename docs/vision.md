@@ -83,6 +83,7 @@
 - **戰鬥中才出現的畫面要先畫過**：第一次畫到的著色器或網頁特效會卡住 60～120 毫秒。3D 特效加進 `Effects.prewarm()` 或 `raid.prewarm()`；HUD 上平常隱藏的漸層與模糊陰影加進 `style.css` 的 `#hud.warm`。
 - **每一輪繪製的光源要相同**：`raid.prewarm()` 讓所有燈加入 `OUTLINE_LAYER` 與 `CUT_LAYER`。新增圖層或繪製輪次時，燈也要加入，否則 Three.js 每幀都會重新檢查敵人材質。燈要在 `raid.prewarm()` 編譯之前就放進場景，平常把亮度設 0：戰局中途增減燈會讓所有著色器重編，走到新地點、第一次攻擊都會卡頓（聖劍．豔陽的火光見 `sunSword.js` 的 `prewarm()`）。
 - **`game/matrices.js`**：地圖、樓板與箱子建好後用 `freezeMatrices()` 凍結，之後若要移動裡面的零件，得再呼叫一次。敵人隱藏時由 `skipHiddenMatrices()` 略過，這段期間要讀 `matrixWorld` 必須先呼叫 `updateWorldMatrix()`。
+- **`visible` 一定要是布林值**：Three.js 只略過 `visible === false`，`undefined` 會當成看得見。角色的 `mesh.visible` 若變成 `undefined`，全圖看不見的敵人每一輪繪製都會被逐個零件檢查，港城的幀數會少一半。
 - 合成著色器對已在陰影裡的像素提早返回，地形與樓板的檢查只留給可視圖內的像素。
 
 ## 敵人與屍體顯示（`raid.updateVisibility`，每幀）
