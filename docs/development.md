@@ -69,11 +69,9 @@
 - **全面壓制**：同欄位、同為遠程或近戰的武器，價值不更高而且各項都不輸時，詳情會提醒。
 - 計算在 `src/preview/weaponMetrics.js`，假設操作完美，不含配件、後座力與背刺。改了 `game/weapon.js` 的出手時序或 `raid.js` 的命中算法時要一起改。共用的倍率放在 `src/data/combatRules.js`。
 
-## 環境音
+## 聲音與滑鼠設定
 
-風、溪河、海浪、火堆與蟲鳴都是合成的循環素材。頻譜、起伏與各種音量在 `src/data/ambience.js`，波形由 `src/core/ambientBeds.js` 計算（不碰 WebAudio，可以在 Node 匯出來和真實錄音比對），播放在 `audio.js` 的 `warmAmbience()`、`setAmbience()`。`src/game/ambience.js` 每 0.3 秒依玩家周圍的水面、火源、草地、高度、室內與時刻決定音量。競技場沒有環境音。
-
-音量、環境音與滑鼠靈敏度存在 `src/core/settings.js`，三個存檔共用。
+音量與滑鼠靈敏度存在 `src/core/settings.js`，三個存檔共用。
 
 ## 陣亡鏡頭
 

@@ -16,7 +16,7 @@ import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQU
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
-import { setListenerIndoor, warmAmbience, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
+import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { quality } from '../core/quality.js';
 import { World } from './world.js';
@@ -26,7 +26,6 @@ import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
 import { KillCam, armsName, killedBy } from './killCam.js';
-import { Ambience } from './ambience.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { ENEMY_TYPES, enemyProfile } from './enemy.js';
@@ -451,7 +450,6 @@ export class Raid {
     this.tutorial = arena ? null : new Tutorial(this, { steps: [], tips: [], ...TUTORIAL[info.id] }, { learned: [...tips ?? [], ...hints], ordered: !spawnAt, onHint });
 
     this.arena = arena && new ArenaMatch(this, arena); // Boss 競技場（game/arena.js）
-    this.ambience = arena ? null : new Ambience(this);
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
@@ -908,7 +906,6 @@ export class Raid {
     this.hideout?.update(dt);
     this.vision.update(this.player.pos, dt, sight);
     this.vision.cutaway.update(this.player.pos, dt, this.camera, this.view.yaw);
-    this.ambience?.update(dt);
     for (const door of this.doors) door.update(dt);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
@@ -3045,7 +3042,6 @@ export class Raid {
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
    */
   async prewarm() {
-    if (this.ambience) warmAmbience();
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
@@ -3128,7 +3124,6 @@ export class Raid {
   dispose() {
     this.cutscenes.abort();
     this.ui.unbind();
-    this.ambience?.dispose();
     this.player.runes.dispose();
     this.ground.dispose();
     for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本

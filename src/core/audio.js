@@ -1,8 +1,6 @@
 // 以 WebAudio 合成音效；只有撤離與任務完成的短配樂用音檔
 import extractUrl from '../assets/music/extract.mp3';
 import questUrl from '../assets/music/quest.mp3';
-import { AMBIENCE, BEDS } from '../data/ambience.js';
-import { makeBed } from './ambientBeds.js';
 import { settings, onSetting } from './settings.js';
 
 let ctx = null;
@@ -37,7 +35,6 @@ export function initAudio() {
 
 onSetting((id, value) => {
   if (id === 'volume') master?.gain.setTargetAtTime(MASTER_GAIN * value, ctx.currentTime, 0.02);
-  if (id === 'ambience') ambientBus?.gain.setTargetAtTime(value, ctx.currentTime, 0.02);
 });
 
 /** 槍聲專用的輸出：先經過限幅器，多把槍同時開火也不會爆音 */
@@ -332,41 +329,6 @@ export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
   o.connect(f).connect(g).connect(master);
   o.start(t);
   o.stop(end + 0.01);
-}
-
-// ---------- 環境音：循環播放，音量由 game/ambience.js 依周圍決定 ----------
-let ambientBus = null;
-const beds = new Map(); // 種類 → { buffer, gain, panner }
-const AMBIENT_STOP = 0.25; // 離開戰局時淡出的時間常數（秒）
-
-/** 先把循環素材算好（全部約 0.4 秒，只算一次），在載入戰局時呼叫，戰局中才不會卡 */
-export function warmAmbience() {
-  if (!ctx || ambientBus) return;
-  ambientBus = ctx.createGain();
-  ambientBus.gain.value = settings.ambience;
-  ambientBus.connect(master);
-  for (const [id, bed] of Object.entries(BEDS)) {
-    const wave = makeBed(bed), buffer = ctx.createBuffer(1, wave.length, bed.rate);
-    buffer.copyToChannel(wave, 0);
-    const src = ctx.createBufferSource(), gain = ctx.createGain(), panner = ctx.createStereoPanner();
-    src.buffer = buffer;
-    src.loop = true;
-    gain.gain.value = 0;
-    src.connect(gain).connect(panner).connect(ambientBus);
-    src.start();
-    beds.set(id, { gain, panner });
-  }
-  // 分頁切到背景時遊戲停住，循環的聲音也要跟著停
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else ctx.resume(); });
-}
-
-/** 每種環境音現在的 [音量 0～1, 左右 -1～1]；null = 全部淡出 */
-export function setAmbience(levels) {
-  for (const [id, { gain, panner }] of beds) {
-    const [vol, pan] = levels?.[id] ?? [0, 0], t = ctx.currentTime;
-    gain.gain.setTargetAtTime(vol, t, levels ? AMBIENCE.fade : AMBIENT_STOP);
-    if (vol > 0) panner.pan.setTargetAtTime(pan, t, AMBIENCE.fade);
-  }
 }
 
 // ---------- 短配樂：唯一用音檔的聲音，由 tools/music/stingers.py 合成 ----------
