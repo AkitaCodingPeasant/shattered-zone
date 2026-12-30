@@ -1086,6 +1086,7 @@ export class Raid {
         if (!e.corpseFound && (!p.alive || this.partlySeen(e, footY, sight, boundsFor))) {
           e.corpseFound = true;
           e.clip.set(false);
+          e.clip.hide(false); // 死在視野外的，活著時最後一次設定是整隻不畫
         }
         e.mesh.visible = !!e.corpseFound && (deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, e.pos));
         continue;

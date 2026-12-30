@@ -109,7 +109,7 @@ indicator    = shared || (seen && bodySeen(e))   // 頭上的 ! / ?
 - 新增顯形效果時：在 `marked` 加條件，不要另開顯示路徑。
 - 每幀的 CPU 可見度檢查、相機與 `Vision.update()` 共用一份玩家視野資料。同一輪中，角色輪廓取樣與樓板遮擋都需要包圍盒時，只量一次。下一輪會依最新模型姿勢重新量測。
 
-屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切、一直完整顯示。
+屍體（`e.dead`）：玩家沒看過（`e.corpseFound`）之前不顯示。看過一次（`partlySeen`，或玩家已死亡）之後，就關掉裁切與 `clip.hide`、一直完整顯示。
 
 ## 地上的物品（`game/groundItems.js`）
 
