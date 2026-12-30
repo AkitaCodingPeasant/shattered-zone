@@ -6,6 +6,7 @@ import { abyssSurface } from '../data/abyssGeometry.js';
 import { addAbyss, addSuspensionBridges } from './abyssArt.js';
 import { addCover, COVER_H } from './coverArt.js';
 import { addTexturedProps, TEXTURED_PROPS } from './propArt.js';
+import { lampSpot } from './lampLight.js';
 import { makeWater } from './waterArt.js';
 import { addWaterfalls } from './waterfallArt.js';
 import { makeGroundMaterial, SHADE_BASE } from './groundArt.js';
@@ -186,7 +187,8 @@ function buildGround(scene, map) {
     }
   }
   // 燈下的暖光烘在共用地面貼圖，光源數量不隨區域增加。
-  const lights = map.props.flatMap((p) => (p.kind === 'lamp' ? [[p.cx, p.cz, 3.8]] : p.kind === 'fire' ? [[p.cx, p.cz, 5], [p.cx, p.cz, 3]]
+  const lights = map.props.flatMap((p) => (p.kind === 'lamp' ? [[...lampSpot(map, p), 3.8]] : p.kind === 'torch' || p.kind === 'walltorch' ? [[p.cx, p.cz, 2.8]]
+    : p.kind === 'fire' || p.kind === 'campfire' ? [[p.cx, p.cz, 5], [p.cx, p.cz, 3]]
     : p.kind === 'lanterns' ? [-1.6, 1.6].map((o) => (p.turn % 2 ? [p.cx + o, p.cz, 2.8] : [p.cx, p.cz + o, 2.8])) : []));
   for (const [lx, lz, radius] of lights) {
     const u = lx * step, v = lz * step;
@@ -623,6 +625,7 @@ const BOX = 'box';
 const POST = 'post';
 const LEAVES = 'leaves';
 const GLOW = 'glow';
+const ROOF = 'roof'; // 四角錐
 
 // 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。馬車、貨堆有貼圖，在 propArt.js。
 const MODELS = {
@@ -659,11 +662,41 @@ const MODELS = {
     [BOX, 'red', [0.74, 0.95, 0.08], [-0.2, 2.03, 0.72]],
     [BOX, 'ochre', [0.18, 0.36, 0.085], [-0.2, 2.05, 0.72]],
   ],
+  // 路燈：石座木柱，頂端是有小屋頂的提燈；柱子在正中央，才會和照亮的範圍對齊
   lamp: [
-    [POST, 'iron', [0.13, 2.29, 0.13], [-0.69, 1.145, -0.7]],
-    [BOX, 'iron', [0.29, 0.10, 0.29], [-0.69, 2.21, -0.7]],
-    [GLOW, 'flame', [0.23, 0.32, 0.23], [-0.69, 2.37, -0.7]],
-    [BOX, 'iron', [0.31, 0.11, 0.31], [-0.69, 2.59, -0.7]],
+    [BOX, 'stone', [0.44, 0.2, 0.44], [0, 0.1, 0]],
+    [BOX, 'dark', [0.17, 1.9, 0.17], [0, 1.05, 0]],
+    [BOX, 'wood', [0.56, 0.09, 0.12], [0, 1.88, 0]], [BOX, 'wood', [0.12, 0.09, 0.56], [0, 1.88, 0]],
+    [BOX, 'wood', [0.4, 0.06, 0.4], [0, 1.99, 0]],
+    [GLOW, 'flame', [0.32, 0.42, 0.32], [0, 2.23, 0]],
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => [BOX, 'dark', [0.06, 0.46, 0.06], [x * 0.17, 2.25, z * 0.17]]),
+    [ROOF, 'wood', [0.44, 0.2, 0.44], [0, 2.57, 0]],
+  ],
+  // 立式火把：插在地上的木棍，頂端的鐵籃燒著浸油的布
+  torch: [
+    [POST, 'wood', [0.11, 1.5, 0.11], [0, 0.75, 0]], [POST, 'dark', [0.3, 0.12, 0.3], [0, 0.06, 0]],
+    [POST, 'iron', [0.25, 0.2, 0.25], [0, 1.54, 0]],
+    [GLOW, 'ember', [0.19, 0.18, 0.19], [0, 1.68, 0], 0.4],
+    [GLOW, 'flame', [0.13, 0.32, 0.13], [0, 1.84, 0], 0.12, 0.08],
+  ],
+  // 壁掛火把：北邊是牆，火把從鐵架往外斜
+  walltorch: [
+    [BOX, 'iron', [0.16, 0.34, 0.06], [0, 1.45, -0.47]], [BOX, 'iron', [0.07, 0.07, 0.24], [0, 1.52, -0.37]],
+    [POST, 'wood', [0.09, 0.7, 0.09], [0, 1.56, -0.28], 0.38],
+    [POST, 'iron', [0.18, 0.12, 0.18], [0, 1.88, -0.15], 0.38],
+    [GLOW, 'ember', [0.16, 0.16, 0.16], [0, 1.98, -0.12], 0.3],
+    [GLOW, 'flame', [0.12, 0.3, 0.12], [0, 2.13, -0.1], 0.08, 0.08],
+  ],
+  // 營火：一圈石頭，中間的木柴靠成錐形
+  campfire: [
+    ...Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5; return [BOX, k % 3 ? 'stone' : 'stoneLight', [0.3, 0.2 + 0.05 * (k % 2), 0.26], [0.74 * Math.sin(a), 0.1, 0.74 * Math.cos(a)], 0.1 * (k % 3), 0.12 * (k % 2)]; }),
+    [BOX, 'dark', [1.0, 0.06, 1.0], [0, 0.03, 0]],
+    [BOX, 'wood', [0.13, 0.85, 0.13], [0, 0.35, 0.2], -0.6], [BOX, 'wood', [0.13, 0.85, 0.13], [0, 0.35, -0.2], 0.6],
+    [BOX, 'dark', [0.13, 0.85, 0.13], [0.2, 0.35, 0], 0, 0.6], [BOX, 'dark', [0.13, 0.85, 0.13], [-0.2, 0.35, 0], 0, -0.6],
+    [GLOW, 'ember', [0.62, 0.2, 0.62], [0, 0.14, 0]],
+    [GLOW, 'ember', [0.34, 0.5, 0.34], [0.03, 0.42, 0.04], 0.1, -0.1],
+    [GLOW, 'flame', [0.24, 0.62, 0.24], [-0.04, 0.62, 0], 0.1, 0.12],
+    [GLOW, 'flame', [0.15, 0.4, 0.15], [0.14, 0.5, -0.1], -0.12, -0.18],
   ],
   // 火堆：還在燒的斷木。地上的火光烘在地面貼圖
   fire: [
@@ -708,7 +741,8 @@ function addScenery(scene, map) {
   };
 
   const textured = new Map([...TEXTURED_PROPS].map((kind) => [kind, []]));
-  for (const { kind, turn, cx, cz } of map.props) {
+  for (const prop of map.props) {
+    const { kind, turn } = prop, [cx, cz] = lampSpot(map, prop);
     const yaw = turn * Math.PI / 2, cos = Math.cos(yaw), sin = Math.sin(yaw);
     const ground = cellHeight(map, Math.floor(cx), Math.floor(cz));
     if (textured.has(kind)) { textured.get(kind).push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
@@ -748,6 +782,7 @@ function addScenery(scene, map) {
     [POST]: new THREE.CylinderGeometry(0.47, 0.5, 1, 8),
     [LEAVES]: new THREE.IcosahedronGeometry(0.95, 0),
     [GLOW]: new THREE.BoxGeometry(1, 1, 1),
+    [ROOF]: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
   };
   for (const [shape, entries] of parts) {
     const luminous = shape === GLOW;

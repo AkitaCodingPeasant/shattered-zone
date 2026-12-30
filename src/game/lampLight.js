@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
 import { LAMPS } from '../data/dayCycle.js';
-import { LEVEL_H } from '../data/terrain.js';
+import { LEVEL_H, isVoidFloor } from '../data/terrain.js';
 
 /**
  * 路燈與火堆在夜晚照亮周圍。開局時把整張地圖的燈光算成一張俯視的貼圖，合成畫面時每個像素查一次（vision.js），
@@ -14,13 +14,31 @@ const WALL_BITE = 0.8;  // 照進牆裡多深，牆的頂面與側面才會亮
 const BODY = 1.05;      // 爐灶自己就擋光（佔 2×2 公尺），從它的外緣開始射線
 const HALF_LEVEL = LEVEL_H / 2;
 
+/**
+ * 道具畫在哪裡（格）。路燈佔 2×2 格、柱子在正中央；其中有牆、水或比較低的格子時，往站得住的那幾格靠，
+ * 才不會埋進牆裡或懸在崖外。模型、地面的光暈與照亮的範圍都用這個位置。其他道具就是佔地中心。
+ */
+export function lampSpot(map, { kind, cx, cz }) {
+  if (kind !== 'lamp') return [cx, cz];
+  let top = -Infinity, cells = [];
+  for (const dz of [-0.5, 0.5]) for (const dx of [-0.5, 0.5]) {
+    const i = Math.floor(cz + dz) * map.W + Math.floor(cx + dx), level = map.level[i];
+    if (map.wallType[i] || isVoidFloor(map.floor[i]) || level < top) continue;
+    if (level > top) { top = level; cells = []; }
+    cells.push([dx, dz]);
+  }
+  if (!cells.length) return [cx, cz];
+  const mean = (k) => cells.reduce((sum, c) => sum + c[k], 0) / cells.length;
+  return [cx + mean(0), cz + mean(1)];
+}
+
 export function makeLampMap(world) {
   const { map } = world, W = Math.ceil(map.W * CELL * PX), H = Math.ceil(map.H * CELL * PX);
   const lamps = map.props.filter((p) => LAMPS[p.kind]);
   if (!lamps.length) return null;
   const data = new Uint8Array(W * H * 2), reach = new Float32Array(RAYS);
-  for (const { kind, cx, cz } of lamps) {
-    const { radius, power } = LAMPS[kind], x = cx * CELL, z = cz * CELL;
+  for (const prop of lamps) {
+    const { radius, power } = LAMPS[prop.kind], [cx, cz] = lampSpot(map, prop), x = cx * CELL, z = cz * CELL;
     const solid = world.sightOpaque[world.cellIndex(x, z)] === 1;
     const level = Math.round(world.heightAt(x, z) / HALF_LEVEL);
     for (let i = 0; i < RAYS; i++) {

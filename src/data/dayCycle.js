@@ -24,6 +24,9 @@ export const LAMPS = {
   lamp: { radius: 9, power: 1 },
   lanterns: { radius: 8, power: 0.9 },
   fire: { radius: 10, power: 1 },
+  campfire: { radius: 10, power: 1 },
+  torch: { radius: 7, power: 0.9 },
+  walltorch: { radius: 7, power: 0.9 },
   furnace: { radius: 7, power: 0.9 },
   stove: { radius: 6, power: 0.7 },
 };

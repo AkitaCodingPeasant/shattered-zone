@@ -64,6 +64,10 @@ export const FOOTPRINTS = {
   tent: ['###', '###', '###'],
   banner: ['..', '..'],
   lamp: ['..', '..'],
+  // 火把：立式插在地上；壁掛的北邊要是牆。營火只擋路
+  torch: ['.'],
+  walltorch: ['.'],
+  campfire: ['--', '--'],
   bollard: ['..', '..'],
   awning: ['....'],
   lanterns: Array(7).fill('.'),
