@@ -58,7 +58,7 @@ export class Grunt extends Enemy {
   }
 
   get mergesModel() { return true; }
-  get aimDuration() { return this.quick ? this.t.quickShot : super.aimDuration * (this.posts ? GUNNER.aim : 1); }
+  get aimDuration() { return this.quick ? this.t.quickShot[this.weapon.kind] : super.aimDuration * (this.posts ? GUNNER.aim : 1); }
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }

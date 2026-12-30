@@ -94,13 +94,13 @@ export const MAP_EVENTS = {
  *   reaction 反應時間、aimTime 瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 攻擊間隔（都是倍率，越小越強）
  *   dodge    至少有這個機率翻滾閃開玩家的攻擊
  *   hp       生命倍率
- *   quickShot 遠程看到敵人後，第一發幾秒射出（不用反應與瞄準時間；之後的射擊照一般節奏）
+ *   quickShot 遠程看到敵人後，第一發幾秒射出，依武器種類分：gun 火槍、xbow 弩、bow 弓（不用反應與瞄準時間；之後的射擊照一般節奏）
  *   melee    拿近戰武器的人：dodge 翻滾機率、run 實際的奔跑速度（公尺／秒，不受盔甲重量影響）
  */
 const TRAINED = { reaction: 0.6, aimTime: 0.75, aimErr: 0.55, windup: 0.85, gap: 0.75, dodge: 0.45 };
 export const ELITE = {
   elite: { ...TRAINED, name: '精銳', badge: 'cloth' },
-  suppress: { ...TRAINED, name: '鎮壓', badge: 'plume', hp: 1.5, quickShot: 0.15, melee: { dodge: 0.7, run: PLAYER.sprint * 1.1 } },
+  suppress: { ...TRAINED, name: '鎮壓', badge: 'plume', hp: 1.5, quickShot: { gun: 0.2, xbow: 0.15, bow: 0.15 }, melee: { dodge: 0.7, run: PLAYER.sprint * 1.1 } },
 };
 /** 地圖強度表（difficulty.js）沒列的陣營在事件裡用的裝備等級，格式同 gear */
 export const EVENT_GEAR = {

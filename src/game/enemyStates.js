@@ -169,7 +169,7 @@ const combat = {
       : alert ? 0.25 : e.t.reaction * (0.5 + e.pos.distanceTo(foe.pos) / e.view);
     e.coverAt = 0;
     // 鎮壓部隊的槍手：槍裡有彈就馬上開火；看到人時還在裝填的照一般節奏
-    e.quick = !!e.t.quickShot && !e.isMelee && e.weapon.ready();
+    e.quick = !!e.t.quickShot?.[e.weapon.kind] && !e.isMelee && e.weapon.ready();
     if (e.quick) e.alertT = e.attackGap = 0;
   },
   update(e, dt) {
