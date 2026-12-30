@@ -14,6 +14,7 @@
  * STAG_SLIDE：滑步。near 對手多近時往後滑，dist、time 滑多遠、花多久，count 最多連續幾次，gap 兩次之間的停頓，rest 用完後多久才能再滑。
  *   dodge 有人瞄準他開火時往旁邊滑開的機率（和往後滑共用次數），step 開火的瞬間先滑開多久。
  * STAG_TRAIL：箭後面拖的魔法軌跡。color 顏色，length 最長幾公尺，width 全寬，opacity 濃度，fade 箭停下後多久散掉。
+ *   motes 沿路飄散的光點：gap 每隔幾公尺一顆，size 大小，life 各自飄多久，drift 往四周飄的速度，rise 往上飄的速度。
  */
 export const STAG_PROFILE = {
   hp: 240, speed: 4.2, run: 6.4, view: 34, fov: Math.PI * 0.8, reaction: 0.1, poise: 0.5, dmgMul: 1,
@@ -35,4 +36,7 @@ export const STAG_VOLLEY = {
 
 export const STAG_SLIDE = { near: 9, dist: 4.5, time: 0.35, count: 2, gap: 0.25, rest: 3, dodge: 0.5, step: 0.05 };
 
-export const STAG_TRAIL = { color: 0x4fe39a, length: 9, width: 0.42, opacity: 0.7, fade: 0.35 };
+export const STAG_TRAIL = {
+  color: 0x4fe39a, length: 9, width: 0.17, opacity: 0.75, fade: 0.35,
+  motes: { gap: 0.45, size: 0.36, life: [0.45, 1.1], drift: 0.8, rise: 0.5 },
+};

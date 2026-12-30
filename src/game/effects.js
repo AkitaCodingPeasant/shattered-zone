@@ -103,6 +103,48 @@ const followArrow = (e, k, dt) => {
   faceStreak(e, e.width * (0.5 + 0.5 * k));
 };
 
+// 魔法光點：一道軌跡的光點共用一個 Points，只畫一次。滿了就從最舊的開始重用
+const MOTES = 104;
+let moteMap;
+/** 圓形光點的貼圖：中間亮、往外淡出 */
+function moteTexture() {
+  const n = 32, data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.hypot((i % n + 0.5) / n * 2 - 1, (Math.floor(i / n) + 0.5) / n * 2 - 1);
+    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 1.5], i * 4);
+  }
+  const map = new THREE.DataTexture(data, n, n);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+/** 沿著飛行物經過的路徑撒光點，各自飄散、變淡 */
+const driftMotes = (e, k, dt) => {
+  const { arrow, motes, last } = e, { position, color } = e.obj.geometry.attributes, spread = () => (Math.random() - 0.5) * 2;
+  if (arrow) {
+    const dx = arrow.x - last.x, dy = arrow.y - last.y, dz = arrow.z - last.z, d = Math.hypot(dx, dy, dz);
+    if (dt > 0 && d < 1e-6) e.arrow = null;
+    else e.life = e.max;
+    for (e.left += d; e.left >= motes.gap; e.left -= motes.gap) {
+      const i = e.next++ % MOTES, f = d ? 1 - (e.left - motes.gap) / d : 1, r = 0.06;
+      position.setXYZ(i, last.x + dx * f + spread() * r, last.y + dy * f + spread() * r, last.z + dz * f + spread() * r);
+      e.vel.set([spread() * motes.drift, motes.rise * (0.3 + Math.random()), spread() * motes.drift], i * 3);
+      e.ages[i] = e.lives[i] = motes.life[0] + Math.random() * (motes.life[1] - motes.life[0]);
+    }
+    last.set(arrow.x, arrow.y, arrow.z);
+  }
+  e.mat.opacity = e.baseOpacity;
+  const slow = 1 - Math.min(0.5, dt * 1.2);
+  for (let i = 0; i < MOTES; i++) {
+    if (e.ages[i] <= 0) continue;
+    e.ages[i] -= dt;
+    position.setXYZ(i, position.getX(i) + e.vel[i * 3] * dt, position.getY(i) + e.vel[i * 3 + 1] * dt, position.getZ(i) + e.vel[i * 3 + 2] * dt);
+    e.vel[i * 3] *= slow; e.vel[i * 3 + 2] *= slow;
+    color.setW(i, Math.max(0, e.ages[i] / e.lives[i]));
+  }
+  position.needsUpdate = color.needsUpdate = true;
+};
+
 /** 扇形依角度順序繪製，隨時間長出；長條（突刺）則往前伸長 */
 const revealSlash = (e, k) => {
   const f = Math.min(1, ((1 - k) * e.max) / SWEEP);
@@ -196,8 +238,8 @@ export class Effects {
     return e;
   }
 
-  /** 飛行物 arrow（raid.projectiles 的一筆）後面拖一道半透明的魔法軌跡 */
-  arrowTrail(arrow, { color, length, width, opacity, fade }) {
+  /** 飛行物 arrow（raid.projectiles 的一筆）後面拖一道半透明的魔法軌跡，沿路飄散光點 */
+  arrowTrail(arrow, { color, length, width, opacity, fade, motes }) {
     const e = this.spawn('magicTrail', () => {
       const mat = new THREE.MeshBasicMaterial({ map: magicMap ??= magicTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
       return { obj: new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat), mat, from: new THREE.Vector3(), to: new THREE.Vector3(), camera: this.camera };
@@ -207,6 +249,23 @@ export class Effects {
     e.from.set(arrow.x, arrow.y, arrow.z);
     e.to.copy(e.from);
     followArrow(e, 1, 0);
+    const m = this.spawn('magicMotes', () => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MOTES * 4).fill(1), 4));
+      const mat = new THREE.PointsMaterial({ map: moteMap ??= moteTexture(), transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending });
+      const obj = new THREE.Points(geo, mat);
+      obj.frustumCulled = false; // 光點一直在動，不重算包圍球
+      return { obj, mat, vel: new Float32Array(MOTES * 3), ages: new Float32Array(MOTES), lives: new Float32Array(MOTES), last: new THREE.Vector3() };
+    }, motes.life[1], 1, driftMotes);
+    Object.assign(m, { arrow, motes, next: 0, left: 0 });
+    m.ages.fill(0);
+    const { color: tint } = m.obj.geometry.attributes;
+    for (let i = 0; i < MOTES; i++) tint.setW(i, 0);
+    tint.needsUpdate = true;
+    m.mat.size = motes.size;
+    m.mat.color.setHex(color);
+    m.last.copy(e.from);
   }
 
   /**
@@ -368,6 +427,7 @@ export class Effects {
     const p = new THREE.Vector3(0, -50, 0);
     this.tracer(p, p, 0xffffff);
     this.shotTrail(p, p, 0xffffff);
+    this.arrowTrail({ x: p.x, y: p.y, z: p.z, dx: 0, dz: 1 }, { color: 0xffffff, length: 1, width: 0.1, opacity: 1, fade: 1, motes: { gap: 1, size: 0.1, life: [1, 1], drift: 0, rise: 0 } });
     this.impact(p, 0xffffff);
     this.dust(p);
     this.shockwave(p, 1);
