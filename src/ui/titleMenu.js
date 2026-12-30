@@ -3,6 +3,9 @@ import { SLOTS, currentSlot, slotInfo } from '../core/save.js';
 import { fmt } from '../core/util.js';
 import { MenuScene } from '../game/menuScene.js';
 
+/** 還沒有任何存檔時是燒著的工廠（新手關的開場），有了存檔換成柳渡村。開發模式可用 ?menu=代號 指定 */
+const sceneId = () => (DEV_TOOLS && new URLSearchParams(location.search).get('menu')) || (SLOTS.some(slotInfo) ? 'ferry' : 'factory');
+
 /** 主選單與選存檔畫面共用的背景，以及主選單的項目（滑鼠或上下鍵選，Enter 確定） */
 const $ = (id) => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -38,14 +41,16 @@ export class TitleMenu {
     $('btn-start').textContent = SLOTS.some(slotInfo) ? '選擇存檔' : '開始遊戲';
     if (!resume.hidden) resume.querySelector('small').replaceChildren(...info.opening ? ['還沒離開城外'] : [info.name ?? `存檔 ${currentSlot()}`, el('i', ''), el('b', `$${fmt(info.money)}`)]);
     this.choose(this.items.find((b) => !b.hidden));
-    if (this.scene) { this.scene.dress(this.getSave()); return; }
+    const id = sceneId();
+    if (this.scene?.id === id) { this.scene.dress(this.getSave()); return; }
+    if (this.scene) this.close(); // 建立或刪光存檔後換背景
     if (this.loading) return;
     this.loading = requestAnimationFrame(() => {
       this.loading = requestAnimationFrame(() => {
         this.loading = 0;
         const canvas = document.createElement('canvas'); // 釋放過的 canvas 不能再用，每次換新的
         try {
-          this.scene = new MenuScene(canvas, this.getSave());
+          this.scene = new MenuScene(canvas, id, this.getSave());
           this.scene.render(0);
         } catch (error) { console.error('主選單背景載入失敗', error); this.close(); return; } // 沒有背景也能用
         $('title-bg').replaceChildren(canvas);
