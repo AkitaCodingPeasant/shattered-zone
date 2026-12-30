@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>商人商品表 — 破碎邊境</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.45 system-ui, sans-serif; color: #ddd; background: #16181b; color-scheme: dark; }
+    :focus-visible { outline: 2px solid #8fc1f0; outline-offset: 1px; }
+    header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #202328; border-bottom: 1px solid #353a41; }
+    h1 { margin: 0 10px 0 0; font-size: 15px; color: #ffd34d; }
+    #tabs { display: contents; }
+    button { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; background: #2c3037; color: #ddd; border: 1px solid #444b55; border-radius: 4px; font: inherit; cursor: pointer; }
+    button img { width: 30px; height: 30px; object-fit: contain; }
+    button.on { background: #6b5320; border-color: #ffd34d; }
+    main { padding: 14px 16px 40px; }
+    .who { margin: 0 0 12px; color: #a9b1ba; }
+    .who b { margin-right: 8px; font-size: 18px; color: #ffd34d; }
+    .lv { display: grid; grid-template-columns: 132px 1fr; margin-bottom: 12px; background: #1d2024; border: 1px solid #353a41; border-radius: 6px; }
+    .lv > aside { padding: 12px; background: #262a30; border-right: 1px solid #353a41; border-radius: 6px 0 0 6px; }
+    .lv > aside b { display: block; font-size: 17px; color: #ffd34d; }
+    .lv > aside span { display: block; color: #a9b1ba; }
+    .lv > aside .warn { margin-top: 6px; color: #f0a070; }
+    .lv.quest > aside b { color: #8fd0c8; }
+    .cats { padding: 10px 12px 2px; min-width: 0; }
+    .cat { display: grid; grid-template-columns: 44px 1fr; margin-bottom: 8px; }
+    .cat > span { padding-top: 6px; color: #a9b1ba; }
+    .items { display: flex; flex-wrap: wrap; gap: 6px; }
+    .it { width: 124px; padding: 5px 6px; background: #24282d; border: 1px solid #3a4048; border-top: 3px solid var(--c); border-radius: 4px; }
+    .it > img { display: block; width: 100%; height: 56px; object-fit: contain; }
+    .it .nm { font-weight: 600; color: var(--c); }
+    .it .row { display: flex; justify-content: space-between; gap: 4px; }
+    .it .price { color: #e8d48a; }
+    .it .left { color: #a9b1ba; }
+    .it .from { color: #8fd0c8; font-size: 12px; }
+    .it .warn { color: #f0a070; font-size: 12px; }
+    .it.swap { width: 190px; border-color: #3f7f79; border-top-color: var(--c); }
+    .it .tag { color: #8fd0c8; font-weight: 600; }
+    .needs { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #3f7f79; }
+    .needs div { display: flex; align-items: center; gap: 6px; }
+    .needs img { width: 26px; height: 26px; object-fit: contain; }
+    .needs b { margin-left: auto; }
+    @media (max-width: 700px) { .lv { grid-template-columns: 1fr; } .lv > aside { border-right: 0; border-radius: 6px 6px 0 0; } }
+  </style>
+</head>
+<body>
+  <header><h1>商人商品表</h1><nav id="tabs"></nav></header>
+  <main id="main"></main>
+  <script type="module" src="/src/preview/traders.js"></script>
+</body>
+</html>
