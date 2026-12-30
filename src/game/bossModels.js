@@ -6,6 +6,7 @@ import { outfitRonin } from './roninModel.js';
 import { outfitWarden } from './wardenModel.js';
 import { outfitBaron } from './baronModel.js';
 import { outfitCollector } from './collectorModel.js';
+import { outfitStagArcher } from './stagArcherModel.js';
 import { applyPose, clipPose } from './bossClips.js';
 import { outfitDuelist } from './duelistModel.js';
 import { duelistStance } from './duelistMotion.js';
@@ -43,6 +44,8 @@ export const BOSSES = {
   founder: { name: BOSS_NAMES.founder, color: '#f0b45a' },
   ferryKnight: { name: BOSS_NAMES.ferryKnight, color: '#8fd0cd' },
   gatekeeper: { name: BOSS_NAMES.gatekeeper, color: '#e0b060' },
+  // 只有模型，戰鬥還沒做
+  stagArcher: { name: BOSS_NAMES.stagArcher, weaponId: 'longbow', weaponLook: 'still_bow', color: '#a9cdb0' },
 };
 
 const ferryGuard = (kind, skin) => ({ chibi: { tunic: 0x857a60, skin, hair: 0 }, outfit: (char) => outfitFerryGuard(char, kind), stance: ferryGuardStance(kind) });
@@ -227,6 +230,12 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     setChibiWeapon(char, weaponId ?? null);
     outfitCollector(char);
     char.userData.ownRun = true;
+    return char;
+  }
+  if (id === 'stagArcher') {
+    const char = makeChibi({ plain: true, tunic: 0x2f4a3c, skin: 0, hair: 0, hairStyle: 'antlered' });
+    outfitStagArcher(char);
+    setChibiWeapon(char, weaponId ?? null);
     return char;
   }
   if (id === 'ronin') {

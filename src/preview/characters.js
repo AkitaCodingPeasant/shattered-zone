@@ -289,6 +289,7 @@ const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
+  still_bow: { name: '靜林長弓', base: 'longbow' },
 };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 只有模型的武器借用底版的數值 */
@@ -455,6 +456,18 @@ function buildLayout() {
         place(makeActor({ trader: id, armor: [null, null] }), index * TRADER_SPACING, 0);
         layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
       });
+    } else if (ui.bossLineup === 'stagArcher') {
+      // 正面、側面、背面，再加一名普通小人拿同一把弓比較身高
+      const views = [['正面', 0], ['側面', Math.PI * 0.45], ['背面', Math.PI]];
+      cols = views.length + 1;
+      views.forEach(([name, yaw], c) => {
+        const a = makeActor({ boss: 'stagArcher' });
+        a.yawOffset = yaw;
+        place(a, c * DX, 0);
+        layoutGroup.add(label(c ? name : bossInfo('stagArcher').name, c * DX, 1.35, 0.25, '#a9cdb0'));
+      });
+      place(makeActor({ faction: 'player', armor: [null, null], weaponId: 'still_bow' }), views.length * DX, 0);
+      layoutGroup.add(label('玩家拿靜林長弓', views.length * DX, 1.35, 0.25, '#a9cdb0'));
     } else if (ui.bossLineup === 'baron') {
       cols = 1;
       addBoss('baron', 0, 0, 2.05);

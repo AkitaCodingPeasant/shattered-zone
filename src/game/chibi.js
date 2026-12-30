@@ -524,6 +524,7 @@ const WEAPON_HOLD = {
   // 格森斯獵團的武器
   birchbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.46], r: [-0.1, 0.012, 0.05] } },
   antlerbow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0.01] } },
+  still_bow: { hold: 'bow', grip: { l: [-0.1, 0, 0.5], r: [-0.1, 0.012, 0] } },
   windlassxbow: { hold: 'long', grip: { r: [0, -0.03, -0.06], l: [0, -0.03, 0.4] }, reload: 'crank', nose: 1.02, cycle: 'string' },
   birchgun: { ...MUSKET_HOLD, muzzle: [0, 0.058, 1.36] },
   hornknife: { hold: 'dagger', grip: { r: [0, 0, 0] } },
