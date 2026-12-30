@@ -90,7 +90,7 @@ class Convoy extends Kind {
 
   marks() {
     const end = this.idleT ? this.wagon.pos : this.route.at(-1);
-    return [...(this.idleT ? [] : [{ type: 'route', points: this.route }]), { type: 'circle', pos: end, r: 9 }];
+    return [...(this.idleT ? [] : [{ type: 'route', points: this.route }]), { type: 'circle', pos: end, r: 9 }, ...(this.wagon ? [{ type: 'wagon', pos: this.wagon.pos }] : [])];
   }
   text() { return this.idleT ? '貨車沒有人看守' : '護送中'; }
 }
@@ -236,7 +236,7 @@ class HeavyConvoy extends Convoy {
     const den = d.at(d.map.dens[plan.foe]);
     this.route = [wagon.pos.clone(), den];
     foes.goTo(den, { weights: d.road, limit: 200000, done: () => { if (foes.path) this.route = [wagon.pos.clone(), ...foes.path]; } });
-    this.t = Math.min(this.t, CONVOY.limit - 420); // 拉回去還要走一段
+    this.t = Math.min(this.t, CONVOY.limit - CONVOY.haul); // 拉回去還要走一段
   }
 
   end() {

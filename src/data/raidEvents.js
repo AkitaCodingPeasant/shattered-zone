@@ -108,13 +108,13 @@ export const SQUADS = {
 
 /**
  * CONVOY 車隊：guards 一般車隊的人數、nightGuards 黑商夜運的人數、ferryGuards 柳渡村的人數；pace 前進速度（公尺／秒）；
- *   limit 最久走多久；linger 護衛全滅後地圖再標多久；
+ *   limit 最久走多久，haul 貨車被搶走後至少再給多久拉回去；linger 護衛全滅後地圖再標多久；
  *   ambush 遇伏擊的機率、at 伏擊點在路線的幾成、trigger 貨車多近時動手、off 離路多遠；tidy 贏家整理多久再拉車走；
  *   leash 奧德溫、艾德蒙和手下押送時，只理會離車隊這麼近的敵人（玩家不受限）；
  *   relief 打贏的一方叫人補齊倒下的：從離貨車 far 公尺以上的地方跑來（pace），最多等 limit 秒
  * WAGON 貨車：pry 撬開要按住多久；guard 護衛在這個距離內不能撬；noise 撬車的聲音多遠聽得到、every 每隔多久一聲；park 停多久後變成掩體
  */
-export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.9, limit: 720, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60, leash: 30, relief: { far: 70, pace: 4, limit: 120 } };
+export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.3, limit: 1080, haul: 600, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60, leash: 30, relief: { far: 70, pace: 4, limit: 120 } };
 export const WAGON = { pry: 8, guard: 25, noise: 40, every: 1.6, park: 2.5 };
 
 /** exitShut 暫時封閉多久、永久關閉與另開新點的機率；far 不選離玩家這麼近的；keep 至少留幾處不用鑰匙的 */

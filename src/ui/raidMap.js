@@ -107,6 +107,12 @@ export class RaidMap {
         c.stroke();
         c.setLineDash([]);
       }
+      if (m.type === 'wagon') { // 車隊現在的位置：實心菱形
+        const x = m.pos.x * k, y = m.pos.z * k, s = 11;
+        c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y); c.lineTo(x, y + s); c.lineTo(x - s, y); c.closePath();
+        c.fillStyle = line; c.strokeStyle = '#20242a';
+        c.fill(); c.stroke();
+      }
       if (m.type === 'band') { // 大軍：還沒掃過的範圍上色，前線畫一條線與箭頭
         const x = m.x * k, from = Math.max(0, m.from * k), to = Math.min(c.canvas.height, m.to * k), size = 7 * Math.max(1, k / 2);
         c.fillRect(Math.min(x, m.end * k), from, Math.abs(m.end * k - x), to - from);
