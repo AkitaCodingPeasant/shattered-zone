@@ -29,16 +29,16 @@ function stageSpawn(op, stage) {
   return at ?? [op.trigger.x, op.trigger.y];
 }
 
-/** 分組的事件清單；stageText(階段) 回傳階段的目標文字，mapName(地圖 id) 回傳地圖名稱。每個起點的 setup 交給 Raid 的 event */
-export function eventGroups(stageText, mapName) {
+/** 模擬器的類型與各自的清單，byMap = 先選地點再選事件；stageText(階段) 回傳階段的目標文字。每個起點的 setup 交給 Raid 的 event */
+export function eventGroups(stageText) {
   return [
-    { name: '隨機事件', events: eventSimList(mapName) },
+    { name: '特殊事件', byMap: true, events: eventSimList() },
     { name: '劇情關卡', events: LEVELS.map(({ id, name, map, note, starts }) => ({
       kind: 'level', id, name, map, note,
       starts: starts.map((s) => ({ name: s.name, setup: { spawn: s.spawn ?? null, seen: s.seen ?? [] } })),
     })) },
     { name: '特殊行動', events: OPERATIONS.map((op) => ({
-      kind: 'operation', id: op.id, name: op.name + sample(op), map: op.map, note: op.brief,
+      kind: 'operation', id: op.id, name: op.name + sample(op), map: op.map, note: op.brief?.replaceAll('<br>', ''),
       starts: [
         { name: '從觸發點開始（已帶必要道具）', setup: { spawn: stageSpawn(op, 0), stage: null } },
         ...op.stages.map((s, i) => ({ name: `第 ${i + 1} 階段：${s.text ?? stageText(s)}`, setup: { spawn: stageSpawn(op, i), stage: i } })),

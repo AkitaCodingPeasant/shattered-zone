@@ -512,6 +512,9 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 :is(#boss-sim, #event-sim) :is(h2, p) { margin: 4px 0; }
 :is(#boss-sim, #event-sim) label { display: flex; align-items: center; gap: 6px; }
 :is(#boss-sim, #event-sim) select { background: #252a25; color: inherit; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
+#event-sim-kind { display: flex; gap: 4px; }
+#event-sim-kind button { flex: 1; padding: 6px 4px; }
+#event-sim-kind button[aria-pressed="true"] { border-color: #d8b35c; color: #ffe3a1; }
 #event-sim .field { flex-direction: column; align-items: stretch; }
 .sim-error { color: #ff8a6a; }
 .card {

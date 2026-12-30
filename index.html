@@ -178,8 +178,10 @@
   <div id="event-sim" class="screen hidden">
     <div class="card">
       <h2>特殊事件模擬器</h2>
-      <label class="field">事件 <select id="event-sim-event"></select></label>
-      <label class="field">起點 <select id="event-sim-from"></select></label>
+      <div id="event-sim-kind" role="group" aria-label="類型"></div>
+      <label class="field">地點 <select id="event-sim-map"></select></label>
+      <label class="field"><span id="event-sim-event-label"></span> <select id="event-sim-event"></select></label>
+      <label class="field"><span id="event-sim-from-label"></span> <select id="event-sim-from"></select></label>
       <label class="field">玩家套裝 <select id="event-sim-loadout"></select></label>
       <label><input id="event-sim-enemies" type="checkbox" checked> 地圖上的一般敵人</label>
       <label><input id="event-sim-invincible" type="checkbox"> 玩家無敵</label>

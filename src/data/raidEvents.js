@@ -210,10 +210,9 @@ const variantsOf = (id, map) => {
   if (id === 'clash') return map.fronts.map((f, i) => [f.name, { front: i }]);
   return SIM_VARIANTS[id] ?? [['開始', {}]];
 };
-/** names：地圖 id → 名稱 */
-export function eventSimList(names) {
+export function eventSimList() {
   return Object.entries(MAP_EVENTS).flatMap(([map, def]) => [...def.small ?? SMALL_EVENTS, ...def.big ? BIG_EVENTS : []].map((id) => ({
-    kind: 'random', id, map, name: `${names(map)}・${EVENTS[id].name}`, note: SIM_NOTE[id] ?? '',
+    kind: 'random', id, map, name: EVENTS[id].name, note: SIM_NOTE[id] ?? '',
     starts: variantsOf(id, def).map(([name, variant, clock]) => ({ name, setup: { spawn: null, variant, clock: clock ?? (EVENTS[id].day === 0 ? 23 : 12) } })),
   })));
 }
