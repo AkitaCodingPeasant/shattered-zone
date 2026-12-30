@@ -12,7 +12,7 @@ const sides = [-1, 1];
 const cloth = (color) => material(color, 0.93);
 const coat = cloth(0x456b57), coatDark = cloth(0x2d483b), lining = cloth(0xc9c3ae), linen = cloth(0xf0ece0), trousers = cloth(0x3a3530);
 const hide = material(0x7a5638, 0.88), leather = material(0x3b2a20, 0.85);
-const antler = material(0xcdb591, 0.72), burr = material(0x8a6c4c, 0.85);
+const antler = material(0xcdb591, 0.72);
 const lid = material(0x3a2c26, 0.85), browHair = material(0xaaa59b, 0.9), gem = material(0x5fd3a2, 0.18), gemDark = material(0x2f8f6b, 0.25);
 
 /** 鹿角：根部在額頭兩側偏低處，先往外平伸，轉折後再向上；每邊主幹加三支分叉，掛細銀環與寶石墜 */
@@ -31,7 +31,6 @@ function antlers() {
       o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...dir).normalize());
       g.add(o);
     };
-    ring(0.035, 0.012, burr, p(rx + 0.006, ry + 0.002, rz + 0.004), p(0.7, 0.14, 0.6));
     ring(0.031, 0.006, brightSilver, p(0.25, 0.197, 0.253), p(1, 0.12, 0.05));
     ring(0.031, 0.006, brightSilver, p(0.268, 0.2, 0.253), p(1, 0.16, 0));
     // 墜子掛在轉折處下方，落在臉的外側
