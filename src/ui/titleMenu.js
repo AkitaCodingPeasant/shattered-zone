@@ -1,0 +1,66 @@
+import { DEV_TOOLS } from '../config.js';
+import { SLOTS, currentSlot, slotInfo } from '../core/save.js';
+import { fmt } from '../core/util.js';
+import { MenuScene } from '../game/menuScene.js';
+
+/** 主選單與選存檔畫面共用的背景，以及主選單的項目（滑鼠或上下鍵選，Enter 確定） */
+const $ = (id) => document.getElementById(id);
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+
+export class TitleMenu {
+  /** onContinue(存檔編號, 顯示載入文字的元素) */
+  constructor(getSave, { onContinue }) {
+    this.getSave = getSave;
+    this.scene = null;
+    this.items = [...document.querySelectorAll('#title-nav button')];
+    $('title-dev').hidden = !DEV_TOOLS;
+    const label = $('btn-continue').querySelector('span');
+    $('btn-continue').addEventListener('click', () => { if (!label.disabled) onContinue(currentSlot(), label); });
+    for (const item of this.items) item.addEventListener('pointerenter', () => this.choose(item));
+    addEventListener('keydown', (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step || $('menu').classList.contains('hidden')) return;
+      e.preventDefault();
+      const shown = this.items.filter((b) => !b.hidden), at = shown.findIndex((b) => b.classList.contains('on'));
+      this.choose(shown[(at + step + shown.length) % shown.length]);
+    });
+  }
+
+  choose(item) {
+    for (const b of this.items) b.classList.toggle('on', b === item);
+    item.focus({ preventScroll: true });
+  }
+
+  /** 打開主選單：更新「繼續」的存檔摘要。背景第一次要載入地圖，先讓選單畫出來再載入，好了才淡入 */
+  open() {
+    const info = slotInfo(currentSlot()), resume = $('btn-continue');
+    resume.hidden = !info || !!info.broken;
+    $('btn-start').textContent = SLOTS.some(slotInfo) ? '選擇存檔' : '開始遊戲';
+    if (!resume.hidden) resume.querySelector('small').replaceChildren(...info.opening ? ['還沒離開城外'] : [info.name ?? `存檔 ${currentSlot()}`, el('i', ''), el('b', `$${fmt(info.money)}`)]);
+    this.choose(this.items.find((b) => !b.hidden));
+    if (this.scene) { this.scene.dress(this.getSave()); return; }
+    if (this.loading) return;
+    this.loading = requestAnimationFrame(() => {
+      this.loading = requestAnimationFrame(() => {
+        this.loading = 0;
+        const canvas = document.createElement('canvas'); // 釋放過的 canvas 不能再用，每次換新的
+        try {
+          this.scene = new MenuScene(canvas, this.getSave());
+          this.scene.render(0);
+        } catch (error) { console.error('主選單背景載入失敗', error); this.close(); return; } // 沒有背景也能用
+        $('title-bg').replaceChildren(canvas);
+      });
+    });
+  }
+
+  render(dt) { this.scene?.render(dt); }
+
+  /** 進戰局或藏身處：放掉背景 */
+  close() {
+    cancelAnimationFrame(this.loading);
+    this.loading = 0;
+    this.scene?.dispose();
+    this.scene = null;
+    $('title-bg').replaceChildren();
+  }
+}

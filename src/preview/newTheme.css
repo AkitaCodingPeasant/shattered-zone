@@ -1,43 +1,6 @@
-/* 新介面風格的試作：鐵灰底、羊皮紙白字、黃銅線，腥紅只給重點與危險操作。
-   主選單用在 /menu-lab.html；下半部蓋在 style.css 上，開發模式用 /?style=new 看倉庫等畫面 */
-:root {
-  --iron-0: #0b0c0e; --iron-1: #131518; --iron-2: #1b1e22; --iron-3: #262a2f; --edge: #393c40; --edge-warm: #57492f;
-  --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --brass-hi: #ecd093; --crimson: #b3282f; --crimson-lo: #56191d;
-  --serif: "Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "PMingLiU", serif;
-}
-
-/* ===== 主選單 ===== */
-body.title-lab { margin: 0; height: 100vh; overflow: hidden; background: #000; color: var(--paper); font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; user-select: none; }
-#bg { position: fixed; inset: 0; width: 100%; height: 100%; }
-#title-shade { position: fixed; inset: 0; pointer-events: none; background:
-  linear-gradient(90deg, rgba(6,7,9,.86) 0%, rgba(6,7,9,.6) 24%, transparent 52%),
-  linear-gradient(0deg, rgba(6,7,9,.6) 0%, transparent 24%), radial-gradient(ellipse at 60% 50%, transparent 55%, rgba(4,5,7,.6) 100%); }
-#title-menu { position: fixed; left: 7vw; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 7vh; }
-/* 標題從一道裂縫斷成兩半，下半微微錯開 */
-#title-menu h1 { position: relative; margin: 0; font: 900 clamp(60px, 6.6vw, 118px)/1.12 var(--serif); letter-spacing: .07em; white-space: nowrap; }
-#title-menu h1 span { display: block; color: var(--paper); text-shadow: 0 4px 30px rgba(0,0,0,.6);
-  clip-path: polygon(-5% -20%, 105% -20%, 105% 36%, 83% 47%, 74% 39%, 57% 58%, 46% 49%, 31% 66%, 20% 57%, -5% 71%); }
-#title-menu h1 span + span { position: absolute; inset: 0; transform: translate(.055em, .045em);
-  clip-path: polygon(-5% 71%, 20% 57%, 31% 66%, 46% 49%, 57% 58%, 74% 39%, 83% 47%, 105% 36%, 105% 130%, -5% 130%); }
-#title-menu nav { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-#title-menu nav button { position: relative; display: flex; align-items: baseline; gap: 22px; padding: 9px 40px 9px 0; background: none; border: 0; cursor: pointer;
-  font: 600 25px/1.3 var(--serif); letter-spacing: .14em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
-#title-menu nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 3px; background: var(--crimson); transform: rotate(-58deg); transition: width .18s; }
-#title-menu nav button.on { color: #fff6e0; padding-left: 38px; }
-#title-menu nav button.on::before { width: 28px; }
-#title-menu nav small { font: 14px "Segoe UI", "Microsoft JhengHei", sans-serif; letter-spacing: .03em; color: var(--paper-dim); }
-#title-menu nav small i { display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: #6b6455; }
-#title-menu nav small b { color: var(--brass); font-weight: 600; }
-#title-dev { position: fixed; right: 28px; bottom: 22px; display: flex; gap: 18px; }
-#title-dev button { padding: 4px 0; background: none; border: 0; font: 13px "Segoe UI", "Microsoft JhengHei", sans-serif; color: #8f8878; text-shadow: 0 1px 4px #000; cursor: pointer; }
-#title-dev button:hover { color: var(--paper); }
-#lab { position: fixed; right: 28px; top: 20px; display: flex; gap: 14px; font-size: 13px; }
-#lab a { color: #8f8878; text-decoration: none; text-shadow: 0 1px 4px #000; }
-#lab a.on { color: var(--brass-hi); }
-body.shot #lab { display: none; }
-
+/* 遊戲內畫面新風格的試作（還沒定案）：蓋在 style.css 上，開發模式用 /?style=new 看。顏色變數在 style.css 的主選單段 */
 /* ===== 遊戲內的畫面 ===== */
-body:not(.title-lab) {
+body {
   background: var(--iron-0); color: var(--paper);
   & .dim { color: var(--paper-dim); }
   & button { background: linear-gradient(#24272b, #1a1d20); border: 1px solid var(--edge); border-radius: 0; color: #d6ccb6; }

@@ -432,9 +432,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
   min-width: 380px; display: flex; flex-direction: column; gap: 12px;
 }
 .card h1 { margin: 0 0 6px; }
-.menu-card h1 { font-size: 48px; letter-spacing: 6px; }
 .sub { margin: 0; color: #8a9a86; letter-spacing: 2px; }
-.howto { line-height: 1.9; padding-left: 20px; }
 .g { color: #6dff96; }
 #result-title.ok { color: #6dff96; }
 #result-title.fail { color: #ff6a6a; }
@@ -835,3 +833,40 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #mirror .swatch { width: 36px; height: 36px; padding: 0; background: var(--c); border: 2px solid #4a524a; }
 #mirror .swatch:is(:hover, .vhover) { border-color: #b9c0b2; }
 #mirror .swatch.on { border-color: #111412; box-shadow: 0 0 0 2px #ffd27a; }
+
+/* ===== 主選單 ===== */
+/* 主選單的配色：鐵灰底、羊皮紙白字、黃銅線，腥紅只給重點 */
+:root {
+  --iron-0: #0b0c0e; --iron-1: #131518; --iron-2: #1b1e22; --iron-3: #262a2f; --edge: #393c40; --edge-warm: #57492f;
+  --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --brass-hi: #ecd093; --crimson: #b3282f; --crimson-lo: #56191d;
+  --serif: "Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "PMingLiU", serif;
+}
+#title-bg { position: fixed; inset: 0; background: #0a0a0c; }
+#title-bg canvas { display: block; width: 100%; height: 100%; animation: title-in 1.2s ease-out; }
+@keyframes title-in { from { opacity: 0; } }
+body:not(:has(> :is(#menu, #saves):not(.hidden))) #title-bg { display: none; }
+#menu { flex-direction: column; align-items: flex-start; gap: 7vh; padding-left: 7vw; color: var(--paper); background:
+  linear-gradient(90deg, rgba(6,7,9,.86) 0%, rgba(6,7,9,.6) 24%, transparent 52%),
+  linear-gradient(0deg, rgba(6,7,9,.6) 0%, transparent 24%), radial-gradient(ellipse at 60% 50%, transparent 55%, rgba(4,5,7,.6) 100%); }
+#saves { background: rgba(6,7,9,.6); }
+#saves .card { background: rgba(19,21,24,.94); border-color: var(--edge-warm); border-radius: 0; }
+/* 標題從一道裂縫斷成兩半，下半微微錯開 */
+#menu h1 { position: relative; margin: 0; font: 900 clamp(60px, 6.6vw, 118px)/1.12 var(--serif); letter-spacing: .07em; white-space: nowrap; }
+#menu h1 span { display: block; text-shadow: 0 4px 30px rgba(0,0,0,.6);
+  clip-path: polygon(-5% -20%, 105% -20%, 105% 36%, 83% 47%, 74% 39%, 57% 58%, 46% 49%, 31% 66%, 20% 57%, -5% 71%); }
+#menu h1 span + span { position: absolute; inset: 0; transform: translate(.055em, .045em);
+  clip-path: polygon(-5% 71%, 20% 57%, 31% 66%, 46% 49%, 57% 58%, 74% 39%, 83% 47%, 105% 36%, 105% 130%, -5% 130%); }
+#title-nav { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#title-nav button { position: relative; display: flex; align-items: baseline; gap: 22px; padding: 9px 40px 9px 0; background: none; border: 0; outline: none;
+  font: 600 25px/1.3 var(--serif); letter-spacing: .14em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
+#title-nav button[hidden] { display: none; }
+#title-nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 3px; background: var(--crimson); transform: rotate(-58deg); transition: width .18s; }
+#title-nav button.on { color: #fff6e0; padding-left: 38px; }
+#title-nav button.on::before { width: 28px; }
+#title-nav small { font: 14px "Segoe UI", "Microsoft JhengHei", sans-serif; letter-spacing: .03em; color: var(--paper-dim); }
+#title-nav small i { display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: #6b6455; }
+#title-nav small b { color: var(--brass); font-weight: 600; }
+#title-dev { position: absolute; right: 28px; bottom: 22px; display: flex; gap: 18px; }
+#title-dev[hidden] { display: none; }
+#title-dev button { padding: 4px 0; background: none; border: 0; font-size: 13px; color: #8f8878; text-shadow: 0 1px 4px #000; }
+#title-dev button:hover { color: var(--paper); }

@@ -20,6 +20,10 @@
 
 「Dev」指開發測試用的功能；「試玩版（demo）」指之後給玩家的版本，範圍見 [劇情背景](story.md#試玩版)。`src/config.js` 的 `DEV_TOOLS` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕（按過補齊軍械庫後，進行中的任務會多出「強制交付」，不看目標直接完成），改成 `false` 時隱藏，打包試玩版或正式版前要改。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
 
+## 主選單
+
+選單項目在 `src/ui/titleMenu.js`，背景是 `src/game/menuScene.js`：柳渡村溪口的黃昏，角色穿目前存檔的外觀與裝備。鏡頭與船的位置用柳渡村的座標寫死，改溪口地形後要回主選單看一次構圖。背景用自己的渲染器，進戰局或藏身處時釋放。兩個模擬器跟著 `DEV_TOOLS` 顯示。
+
 ## 藏身處
 
 藏身處是一場特別的戰局：`main.js` 的 `goHideout()` 用 `Raid` 載入 `src/data/maps/hideout`，並帶入 `hideout` 選項。
@@ -51,7 +55,7 @@
 | `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點。此頁也會打包進正式建置 |
 | `/editor.html` | 開發模式的地圖編輯器 |
 | `/weapons.html` | 開發模式的武器調整工具，見[武器調整工具](#武器調整工具) |
-| `/menu-lab.html` | 開發模式的主選單新風格試作，`?scene=hideout`（藏身處夜景）或 `ferry`（渡口黃昏）。遊戲本體加 `?style=new` 可看倉庫等畫面套用新風格（`src/preview/newTheme.css`），兩者都還沒定案 |
+| `/?style=new` | 開發模式：倉庫等畫面套用新介面風格的試作（`src/preview/newTheme.css`），還沒定案 |
 | `/quests.html` | 開發模式的任務線檢視（唯讀）：任務順序、目標、報酬與累計，可依地點篩選，並列出還沒接上任務的商人、地圖與貨品 |
 | `/?test=<地圖>&x=<格>&y=<格>` | 開發模式指定出生格直接進戰局，包含試玩用的[特殊行動](special-operations.md#開發入口)與[演出](cutscenes.md#試玩)。結束時不寫存檔 |
 

@@ -27,6 +27,7 @@ import { giveSunSword } from './core/devGift.js';
 import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
+import { TitleMenu } from './ui/titleMenu.js';
 
 // ---- 渲染器 ----
 const renderer = new THREE.WebGLRenderer();
@@ -201,6 +202,7 @@ function goShipping(to) {
 function goMenu() {
   state = 'menu';
   showScreen('menu');
+  title.open();
 }
 
 function goSaves() {
@@ -288,6 +290,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     state = 'raid';
     if (!watching) input.setMode(true);
     showScreen(null);
+    title.close();
     return true;
   } catch (error) {
     renderer.setRenderTarget(null);
@@ -418,14 +421,17 @@ function setPaused(v) {
 
 // ---- 按鈕 ----
 document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goSaves(); });
+/** 打開存檔 n 開始玩。button 是顯示載入文字的元素 */
+function playSlot(n, skip, button) {
+  save = openSlot(n);
+  stash.reset();
+  if (save.opening && skip) { finishOpening(save); writeSave(save); }
+  if (save.opening) deploy(null, { opening: true, button });
+  else goHideout(button);
+}
+const title = new TitleMenu(() => save, { onContinue: (n, label) => playSlot(n, false, label) });
 bindSaveSlots({
-  onOpen: (n, skip, button) => {
-    save = openSlot(n);
-    stash.reset();
-    if (save.opening && skip) { finishOpening(save); writeSave(save); }
-    if (save.opening) deploy(null, { opening: true, button });
-    else goHideout(button);
-  },
+  onOpen: playSlot,
   onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
   onBack: goMenu,
 });
@@ -554,6 +560,7 @@ function frame(now) {
       input.uiCursor.update();
       if (state === 'mirror') mirror.update(dt);
     }
+    if (state === 'menu' || state === 'saves') title.render(dt);
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
       menuFrameTimes.push(frameMs);
@@ -566,8 +573,7 @@ function frame(now) {
   input.endFrame();
 }
 requestAnimationFrame(frame);
-showScreen('menu');
-if (TEST) { goStash(); deploy(); }
+if (TEST) { goStash(); deploy(); } else goMenu();
 
 // 開發模式下暴露狀態，方便在主控台除錯
 if (import.meta.env.DEV) {
