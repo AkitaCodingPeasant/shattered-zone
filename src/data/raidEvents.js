@@ -1,4 +1,5 @@
 import { gunAmmo } from './ammo.js';
+import { BOSS_NAMES } from './items.js';
 
 /**
  * 戰局隨機事件的數值與地點。行為在 game/raidEvents.js（計時與共用零件）和 game/raidEventKinds.js（每種事件）。
@@ -19,7 +20,7 @@ import { gunAmmo } from './ammo.js';
  *   small        只從這幾種小事件抽；省略＝全部
  *   routes       車隊路線的兩端 [[x, y], [x, y]]，兩個方向都會走
  *   convoy       白天的一般車隊可能是哪些陣營；夜晚固定是黑商
- *   heavy        重兵車隊 [{ faction, boss, guards 護送人數, foe 伏擊方, foes 人數, foeBoss, foeBossChance }]
+ *   heavy        重兵車隊 [{ faction, boss, guards 護送人數（不含 Boss 自己的手下）, foe 伏擊方, foes 人數, foeBoss, foeBossChance }]
  *   dens         陣營的地盤：伏擊方搶到貨車後拉回這裡
  *   passing      Boss 過境會來哪幾位（平常不在這張地圖的）
  *   spots        臨時撤離點 [{ name, x, y }]
@@ -52,7 +53,11 @@ export const MAP_EVENTS = {
   harbor: {
     big: true, convoy: ['witch'],
     routes: [[[54, 192], [600, 68]], [[660, 398], [54, 192]], [[396, 420], [102, 54]], [[70, 302], [664, 334]]],
-    heavy: [{ faction: 'witch', boss: 'ironFist', guards: 8, foe: 'raider', foes: 12, foeBoss: 'josh', foeBossChance: 0.5 }],
+    heavy: [
+      { faction: 'witch', boss: 'ironFist', guards: 8, foe: 'raider', foes: 12, foeBoss: 'josh', foeBossChance: 0.5 },
+      { faction: 'witch', boss: 'gatekeeper', guards: 6, foe: 'raider', foes: 10, foeBoss: 'josh', foeBossChance: 0.5 },
+      { faction: 'witch', boss: 'ferryKnight', guards: 6, foe: 'raider', foes: 10, foeBoss: 'josh', foeBossChance: 0.5 },
+    ],
     dens: { raider: [104, 68] },
     passing: ['hunter'],
     spots: [{ name: '接應・港口碼頭', x: 215, y: 285 }, { name: '接應・外港街', x: 500, y: 240 }, { name: '接應・修道院後山', x: 470, y: 70 }, { name: '接應・南岸倉庫街', x: 270, y: 345 }],
@@ -64,6 +69,8 @@ export const MAP_EVENTS = {
     routes: [[[576, 191], [239, 388]], [[582, 58], [57, 49]], [[576, 191], [25, 278]], [[239, 388], [582, 58]]],
     heavy: [
       { faction: 'witch', boss: 'leon', guards: 6, foe: 'tribe', foes: 12 },
+      { faction: 'witch', boss: 'gatekeeper', guards: 6, foe: 'tribe', foes: 10 },
+      { faction: 'witch', boss: 'ferryKnight', guards: 6, foe: 'tribe', foes: 10 },
       { faction: 'tribe', guards: 11, foe: 'witch', foes: 12 }, // 獵團的 Boss 之後再補，先由精銳隊長帶隊
     ],
     dens: { tribe: [508, 50], witch: [140, 190] },
@@ -102,10 +109,11 @@ export const SQUADS = {
 /**
  * CONVOY 車隊：guards 一般車隊的人數、nightGuards 黑商夜運的人數、ferryGuards 柳渡村的人數；pace 前進速度（公尺／秒）；
  *   limit 最久走多久；linger 護衛全滅後地圖再標多久；
- *   ambush 遇伏擊的機率、at 伏擊點在路線的幾成、trigger 貨車多近時動手、off 離路多遠；tidy 贏家整理多久再拉車走
+ *   ambush 遇伏擊的機率、at 伏擊點在路線的幾成、trigger 貨車多近時動手、off 離路多遠；tidy 贏家整理多久再拉車走；
+ *   leash 奧德溫、艾德蒙和手下押送時，只理會離車隊這麼近的敵人（玩家不受限）
  * WAGON 貨車：pry 撬開要按住多久；guard 護衛在這個距離內不能撬；noise 撬車的聲音多遠聽得到、every 每隔多久一聲；park 停多久後變成掩體
  */
-export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.9, limit: 720, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60 };
+export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.9, limit: 720, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60, leash: 30 };
 export const WAGON = { pry: 8, guard: 25, noise: 40, every: 1.6, park: 2.5 };
 
 /** exitShut 暫時封閉多久、永久關閉與另開新點的機率；far 不選離玩家這麼近的；keep 至少留幾處不用鑰匙的 */
@@ -182,7 +190,7 @@ const SIM_NOTE = {
 };
 const variantsOf = (id, map) => {
   if (id === 'convoy') return [...map.convoy.map((f) => [{ witch: '獵巫者', tribe: '格森斯獵團' }[f], { faction: f }, 12]), ['黑商夜運', { faction: 'merchant' }, 23]];
-  if (id === 'heavyConvoy') return map.heavy.map((h, i) => [{ witch: '獵巫者押送', tribe: '獵團押送' }[h.faction], { heavy: i }]);
+  if (id === 'heavyConvoy') return map.heavy.map((h, i) => [`${{ witch: '獵巫者押送', tribe: '獵團押送' }[h.faction]}${h.boss ? `・${BOSS_NAMES[h.boss]}` : ''}`, { heavy: i }]);
   if (id === 'bossPass') return map.passing.map((boss) => [{ hunter: '杭特', josh: '賈許', ironFist: '鐵拳' }[boss], { boss }]);
   if (id === 'clash') return map.fronts.map((f, i) => [f.name, { front: i }]);
   return SIM_VARIANTS[id] ?? [['開始', {}]];

@@ -32,6 +32,7 @@ export class MarchGroup extends EnemyGroup {
     this.failed = false;   // 最近一次 goTo 走不到
     this.waitT = 0;
     this.boss = null;      // 一起走的 Boss（用自己的行為，跟著集合點走）
+    this.followers = [];   // Boss 的手下，站在隊伍後面的位置
     this.parked = false;   // 固定駐守：離玩家遠就跟一般敵人一樣休眠
   }
 
@@ -42,8 +43,8 @@ export class MarchGroup extends EnemyGroup {
   split(e) { e.regrouping = false; return this; } // 走散的人等一下再跟
   plan() {}
   /** 沒有人在交戰、搜索 */
-  get calm() { return this.alive.every((e) => e.resting) && !(this.boss?.alive && this.boss.sees); }
-  get units() { return this.boss?.alive ? [...this.alive, this.boss] : this.alive; }
+  get calm() { return this.alive.every((e) => e.resting) && this.followers.every((e) => !e.alive || e.resting) && !(this.boss?.alive && this.boss.sees); }
+  get units() { return [...this.alive, ...[this.boss, ...this.followers].filter((e) => e?.alive)]; }
 
   /** 出發去 pos。done(走得到, 路線長度)；weights 讓路線避開某些格子（World.findPath） */
   goTo(pos, { weights = null, limit = PATH_LIMIT, done = null } = {}) {
@@ -86,7 +87,8 @@ export class MarchGroup extends EnemyGroup {
   /** e 在隊形裡的位置；那裡站不了人就用集合點 */
   slotOf(e) {
     if (e.slotAt?.group === this && this.raid.elapsed < e.slotAt.until) return e.slotAt.pos;
-    const [x, z] = this.formation[Math.max(0, this.alive.indexOf(e)) % this.formation.length], { world } = this.raid;
+    const n = this.followers.includes(e) ? this.alive.length + this.followers.indexOf(e) : Math.max(0, this.alive.indexOf(e));
+    const [x, z] = this.formation[n % this.formation.length], { world } = this.raid;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     const pos = new THREE.Vector3(this.rally.x + sin * z - cos * x, this.rally.y, this.rally.z + cos * z + sin * x);
     pos.y = world.walkHeightAt(pos.x, pos.z, this.rally.y);

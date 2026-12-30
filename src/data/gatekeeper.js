@@ -4,7 +4,7 @@
  *
  * GATEKEEPER_PROFILE：Enemy 的兵種設定。guard 天生護甲，規則見 warden.js，露出破綻時歸零。
  * GATEKEEPER_AI：gap 兩次出招之間走動多久，turn 平時轉速，near 這個距離內用重鎚，hide 對手躲到只剩一把槍打得到（槍手倒光後是奧德溫自己看不到）多久後改用衝撞，far 比這更遠時開始用跑的，追到 walk 以內才改回走路（兩者差太近會在跑和走之間抖動）。
- * GATEKEEPER_HUNT：離開中庭 grace 秒後開始追擊，回到中庭 back 秒後結束；giveUp 沒人看到對手多久後退回中庭。
+ * GATEKEEPER_HUNT：field 押送車隊時離隊伍多遠算離開（代替中庭）；離開中庭 grace 秒後開始追擊，回到中庭 back 秒後結束；giveUp 沒人看到對手多久後退回中庭，escortGiveUp 押送時多久後回到車隊。
  *   run 奔跑速度（平時用兵種設定），gap 出招間隔的倍率，stuck 破綻時間的倍率。
  * GATEKEEPER_COMMAND：下令齊射。hit 舉鎚到開火，lock 開火前多久鎖定方向（之後紅線變粗、不再跟著人），end 收招，
  *   gap 兩次齊射至少隔多久（中間要排得下輪射，見 GATE_GUNNER_AI.round），ripple 每名火槍手依序晚多久開火，
@@ -27,7 +27,7 @@ export const GATEKEEPER_PROFILE = {
 
 export const GATEKEEPER_AI = { gap: [0.9, 1.4], turn: 5, near: 3.1, hide: 1, far: 9, walk: 5 };
 
-export const GATEKEEPER_HUNT = { grace: 2, back: 1, giveUp: 20, run: 7, gap: 0.7, stuck: 0.6 };
+export const GATEKEEPER_HUNT = { field: 26, grace: 2, back: 1, giveUp: 20, escortGiveUp: 6, run: 7, gap: 0.7, stuck: 0.6 };
 
 export const GATEKEEPER_COMMAND = { hit: 1, lock: 0.25, end: 1.5, gap: 9.5, ripple: 0.05, hush: 1.5 };
 

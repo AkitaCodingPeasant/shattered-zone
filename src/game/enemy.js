@@ -4,6 +4,7 @@ import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
 import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS, AMMO_GROUPS } from '../data/items.js';
 import { ENEMY_MOD_GRADES, MODS } from '../data/mods.js';
+import { CONVOY } from '../data/raidEvents.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
 import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
@@ -714,8 +715,21 @@ export class Enemy {
     }
   }
 
-  /** 跟著行軍隊伍走的 Boss（marchGroup.js） */
+  /** 押送中不理會離車隊太遠的人，免得被路過的敵人引走；玩家除外 */
+  outsideMarch(o) {
+    if (!this.marching || o === this.raid.player) return false;
+    const { rally } = this.marching;
+    return Math.hypot(o.pos.x - rally.x, o.pos.z - rally.z) > CONVOY.leash;
+  }
+
+  /** 跟著行軍隊伍走的 Boss 與手下（marchGroup.js）：手下站在隊形裡，Boss 走在集合點附近 */
   followMarch(dt) {
+    if (this.marching.followers.includes(this)) {
+      const to = this.marching.slotOf(this), off = Math.hypot(to.x - this.pos.x, to.z - this.pos.z);
+      if (off > (this.path.length ? 0.9 : 2)) this.chase(dt, to, off > 14 ? this.t.run : this.t.speed * (off > 6 ? 1 : off > 3 ? 0.75 : 0.5));
+      else { this.path = []; this.face(this.marching.heading, dt, 2); }
+      return;
+    }
     const { rally } = this.marching, d = this.pos.distanceTo(rally);
     if (d > (this.path.length ? 2.2 : 3.6)) this.chase(dt, rally, d > 12 ? this.t.run : this.t.speed);
     else this.path = [];

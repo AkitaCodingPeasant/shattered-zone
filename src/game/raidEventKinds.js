@@ -99,7 +99,8 @@ class Convoy extends Kind {
 class HeavyConvoy extends Convoy {
   static can(d) { return !!d.map.heavy && Convoy.can(d); }
   pickFaction() {
-    this.plan = this.d.map.heavy[this.v.heavy ?? randInt(0, this.d.map.heavy.length - 1)];
+    const { heavy } = this.d.map, open = heavy.filter((h) => !h.boss || this.canEscort(h.boss));
+    this.plan = heavy[this.v.heavy] ?? pick(open.length ? open : heavy);
     return this.plan.faction;
   }
   get title() { return `${FACTIONS[this.faction].name}重兵車隊`; }
@@ -118,21 +119,31 @@ class HeavyConvoy extends Convoy {
     this.d.lure(this.route[Math.floor(this.route.length / 2)]);
   }
 
-  /** Boss 跟著 group 走。這局已經有同一位時就由他來；死了、正在交戰或玩家看得到他，就沒有 Boss */
-  escortBoss(id, group) {
+  /** 這局已經有同一位 Boss 時，死了、正在交戰或玩家看得到他就不能來；還在等玩家入場的，玩家不能在附近 */
+  canEscort(id) {
     const { raid, d } = this, old = raid.bosses.find((b) => b.typeId === id);
-    if (old && (!old.alive || old.sees || !d.clear(old.pos, 45))) return null;
+    if (old) return old.alive && !old.sees && d.clear(old.pos, 45);
+    const post = raid.entrances.find(([boss]) => boss === id)?.[1];
+    return !post || d.clear(raid.world.cellCenter(...post.boss), 45);
+  }
+
+  /** Boss 和他的手下跟著 group 走。這局已經有同一位時就由他來，不會出現兩個 */
+  escortBoss(id, group) {
+    if (!this.canEscort(id)) return null;
+    const { raid, d } = this, old = raid.bosses.find((b) => b.typeId === id);
+    raid.entrances = raid.entrances.filter(([boss]) => boss !== id);
     let boss = old;
     const units = old ? [old, ...(old.members ?? []).filter((m) => m.alive)] : d.spawnBoss(id, group.rally);
     boss = units[0];
     for (const e of units) {
       if (old) { const to = raid.world.randomFloorNear(group.rally, 5) ?? group.rally; e.pos.copy(to); e.syncMesh(0, 0, 0); }
       e.path = [];
+      e.marching = group;
+      if (!e.gate) e.alwaysActive = true; // 奧德溫一隊的 alwaysActive 是唯讀，行軍時本來就不休眠
     }
-    boss.marching = group;
     boss.home = group.rally;
-    boss.alwaysActive = true;
     group.boss = boss;
+    group.followers = units.slice(1);
     return boss;
   }
 

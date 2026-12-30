@@ -62,8 +62,11 @@ class FerryGuard extends ClipBoss {
     super.update(dt);
   }
 
+  canSee(o) { return !this.outsideMarch(o) && super.canSee(o); }
+
   /** 守在原地，追丟了人就走回來。 */
   doPatrol(dt) {
+    if (this.marching) { this.followMarch(dt); return; }
     if (flatDist(this.pos, this.home) > 0.6) this.chase(dt, this.home, this.t.speed);
   }
 

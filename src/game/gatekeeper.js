@@ -33,6 +33,7 @@ const crashSound = (vol) => { playNoise({ vol, from: 420, to: 60, dur: 0.4, type
 /**
  * 奧德溫和火槍手共用的情報，並判斷對手有沒有離開中庭：
  *  待命（engaged 為 false，只理會進到中庭的人）→ 交戰 → 對手離開中庭一下子就 hunting（追擊）→ 回到中庭恢復交戰；甩掉視線夠久就退回待命
+ * 押送車隊時（boss.marching）沒有中庭：以隊伍四周 GATEKEEPER_HUNT.field 公尺當範圍，看到誰都應戰，躲起來就不知道人在哪裡
  */
 class GateWatch {
   /** arena 是中庭與四周迴廊的範圍 [x, y, 寬, 深]（格），沒有就不會追擊 */
@@ -59,7 +60,10 @@ class GateWatch {
   get alive() { return this.gunners.filter((g) => g.alive); }
   get seen() { return this.raid.elapsed - this.seenAt < 0.3; }
 
+  get march() { return this.boss.marching ?? null; }
+
   inside(pos) {
+    if (this.march) return flatDist(pos, this.march.rally) <= GATEKEEPER_HUNT.field;
     if (!this.arena) return true;
     const [x, y, w, h] = this.arena;
     return pos.x >= x * CELL && pos.x < (x + w) * CELL && pos.z >= y * CELL && pos.z < (y + h) * CELL;
@@ -71,6 +75,7 @@ class GateWatch {
       this.engaged = true;
       this.crossT = 0;
       this.volleyAt = this.raid.elapsed + 0.8;
+      if (this.march) for (const g of this.gunners) g.holdHere();
     }
     this.foe = foe;
     this.seenAt = this.raid.elapsed;
@@ -96,10 +101,10 @@ class GateWatch {
     if (!foe?.alive) { this.standDown(); return; }
     const inside = this.inside(foe.pos);
     // 中庭四面都有人盯著，躲在柱子後面也知道人在哪裡
-    if (inside || units.some((u) => u.target === foe && u.sees)) {
+    if ((inside && !this.march) || units.some((u) => u.target === foe && u.sees)) {
       this.seenAt = raid.elapsed;
       this.known.copy(foe.pos);
-    } else if (lost > GATEKEEPER_HUNT.giveUp) { this.standDown(); return; }
+    } else if (lost > (this.march ? GATEKEEPER_HUNT.escortGiveUp : GATEKEEPER_HUNT.giveUp)) { this.standDown(); return; }
     if ((this.lineT -= dt) <= 0) {
       this.lineT = LINE_CHECK;
       this.openGuns = this.alive.filter((g) => g.hasLine(foe)).length;
@@ -137,7 +142,7 @@ class GateWatch {
   }
 
   /** 待命時只理會走進中庭的人，免得隔著拱門被引出來 */
-  notices(o) { return this.engaged || this.inside(o.pos); }
+  notices(o) { return this.engaged || !!this.march || this.inside(o.pos); }
 
   /** 對手躲起來了：最多只剩一把槍打得到他；槍手倒光後看奧德溫自己看不看得到 */
   get hidden() {
@@ -166,9 +171,9 @@ class GateWatch {
 /** 奧德溫和火槍手共用：待命時的反應與走回原位 */
 const watchman = (Base) => class extends Base {
   /** 走回原位的路上不能因為離玩家太遠而停下 */
-  get alwaysActive() { return this.gate.engaged || flatDist(this.pos, this.home) > 1; }
-  canSee(o) { return this.gate.notices(o) && super.canSee(o); }
-  hear(pos) { if (this.gate.inside(pos)) super.hear(pos); }
+  get alwaysActive() { return !!this.marching || this.gate.engaged || flatDist(this.pos, this.home) > 1; }
+  canSee(o) { return !this.outsideMarch(o) && this.gate.notices(o) && super.canSee(o); }
+  hear(pos) { if (this.gate.march || this.gate.inside(pos)) super.hear(pos); }
   /** 被擦過的子彈驚動：知道是誰開的槍就直接應戰 */
   reactToShot(from, shooter = null) {
     if (this.dead || this.gate.engaged) return;
@@ -179,6 +184,7 @@ const watchman = (Base) => class extends Base {
     if (!this.dead && attacker?.alive && !sameCombatSide(this, attacker) && !this.gate.engaged) this.gate.engage(attacker);
   }
   doPatrol(dt) {
+    if (this.marching) { this.followMarch(dt); return; }
     if (flatDist(this.pos, this.home) > 0.5) this.chase(dt, this.home, this.t.speed);
     else this.face(this.homeYaw, dt, 3);
   }
@@ -406,6 +412,12 @@ class GateGunner extends watchman(Enemy) {
   get aimDuration() { return this.free ? GATE_GUNNER_AI.aimTime : super.aimDuration; }
   /** 不等口令，自己開火 */
   get free() { return this.gate.hunting || !this.gate.boss.alive; }
+
+  /** 押送途中遇敵：就地列陣 */
+  holdHere() {
+    this.home = this.pos.clone();
+    this.post.copy(this.home);
+  }
 
   setHunt(on) {
     this.t.run = on ? GATE_GUNNER_AI.run : GATE_GUNNER.run;
