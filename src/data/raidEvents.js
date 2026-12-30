@@ -71,7 +71,7 @@ export const MAP_EVENTS = {
       { faction: 'witch', boss: 'leon', guards: 6, foe: 'tribe', foes: 14 },
       { faction: 'witch', boss: 'gatekeeper', guards: 6, foe: 'tribe', foes: 11 },
       { faction: 'witch', boss: 'ferryKnight', guards: 7, foe: 'tribe', foes: 10 },
-      { faction: 'tribe', boss: 'stagArcher', guards: 11, foe: 'witch', foes: 8 },
+      { faction: 'tribe', boss: 'stagArcher', guards: 10, foe: 'witch', foes: 10 },
     ],
     dens: { tribe: [508, 50], witch: [140, 190] },
     passing: ['josh', 'ironFist'],
