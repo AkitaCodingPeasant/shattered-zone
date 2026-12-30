@@ -45,7 +45,7 @@
 - 渡鴉（精銳部隊）的模型在 `src/game/ravenModel.js`，由 `bossModels.js` 的 `makeRaven(武器, 背上的武器, 髮型, 是否為白渡鴉)` 組成，外觀和實際穿的盔甲、背包無關。髮型有三種（`RAVEN_HAIR`），從兜帽開口露出，同一隊不重複。`holdRaven()` 依手上的武器顯示背上那把，`poseRavenCape()` 接在 `poseChibi()` 之後讓披風飄動。角色預覽的 Boss 陣容選「渡鴉與白渡鴉」可並排看四種配備與三種髮型；白渡鴉是同一套模型換色（`whiten()`）。
 - 渡口騎士蒼鷺・艾德蒙（程式代號 `ferryKnight`）的模型在 `src/game/ferryKnightModel.js`，招式影格在 `ferryKnightMotion.js`，戰鬥行為在 `ferryKnight.js`。手下（盾兵、槍兵、弩兵各兩名）的模型、影格、行為在 `ferryGuardModel.js`、`ferryGuardMotion.js`、`ferryGuard.js`。全部數值在 `src/data/ferryKnight.js`，影格的出手與收招時間也讀這裡。大盾的弧度就是擋得住的角度（`FERRY_SHIELD.arc`，120 度）。弩兵探頭時真的會往旁邊移動位置，影格只擺身體的傾斜，所以預覽裡看不到橫移。全隊共用的情報與近身名額在 `ferryKnight.js` 的 `FerryBand`。他在柳渡村的裝船碼頭出現，遺物長矛與頭盔沿用這份模型（`BOSS_WEAPON_LOOKS.heron_spear`、`FERRY_HEAD_LOOKS`）。Boss 陣容選「蒼鷺・艾德蒙與小隊」查看外觀。
 
-- 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定前襟、尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。
+- 鳳凰騎士三人（雷恩、萊特、羅蘭）在 `src/game/elementTrio.js`，白袍、桂冠與背後的鳳凰徽共用，元素色（`looks` 的 `accent`、`glow`）決定尾羽與寶石，肩上的火焰、閃電、冰晶在 `shoulderCrest()`。
 - 符文銃的模型在 `src/game/models.js` 的 `makeRuneGun()`。在角色預覽選「單一角色」和「符文銃」可查看槍身與握法。「攻擊」會播放快速連射，槍身水平後退再回位，雙手跟隨握點移動。
 
 - 走路與跑步的前傾、踏步和腳尖方向跟著移動方向（`gait.x`、`gait.z`），不是面向：玩家永遠面向滑鼠，會側著跑或倒著跑。裝填、治療與攻擊會蓋過跑步的拿法。費里、男爵、利西昂、克西桑特與鳳凰騎士設了 `userData.ownRun`，使用自己的跑姿。

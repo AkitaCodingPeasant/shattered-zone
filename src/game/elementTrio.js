@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeChibi } from './chibi.js';
-import { brightSilver, cord, cylinder, darkSilver, dome, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, wrap, y } from './bossGear.js';
+import { brightSilver, cord, cylinder, darkSilver, dome, fuse, leather, leatherEdge, material, mesh, plate, sheet, silver, slab, stud, y } from './bossGear.js';
 
 const gold = material(0xffc54b, 0.35, 0.48);
 const paleGold = material(0xffe497, 0.33, 0.36);
@@ -19,7 +19,6 @@ const sparkGlow = material(0xffe36b, 0.4);
 sparkGlow.emissive.setHex(0xa87a08);
 const frostGlow = material(0xa9ecff, 0.3);
 frostGlow.emissive.setHex(0x1f7fa8);
-const TAU = Math.PI * 2;
 const sides = [-1, 1];
 const looks = {
   rain: { hairStyle: 'parted', hair: 3, tint: material(0xffd471, 0.83), eyes: material(0xd51c23, 0.4), gem: ruby, tunic: 0x6b2417, accent: flameRed, glow: emberGlow },
@@ -127,20 +126,10 @@ function tailFeathers(accent) {
   return g;
 }
 
-/** 前襟：元素色布料、金邊與一顆寶石 */
-function tabard(accent, glow) {
-  const g = new THREE.Group();
-  const cut = [[0.338, 0.13], [0.322, 0.28], [0.306, 0.42]];
-  g.add(wrap(cut, 0, 0.86, accent, 6), wrap([[0.343, 0.122], [0.339, 0.158]], 0, 0.88, goldTrim, 6),
-    ...sides.map((s) => cord(cut.map(([r, h]) => onBody(s * 0.43, r + 0.003, h)), 0.0095, goldTrim, 10)),
-    wrap([[0.308, 0.385], [0.316, 0.41]], 0, TAU, accent, 24), crystal(gold, 0, y(0.27), 0.316, 0.036, 0.062), crystal(glow, 0, y(0.27), 0.33, 0.022, 0.04));
-  return g;
-}
-
 function armor(id) {
   const { gem, accent, glow } = looks[id];
   const g = new THREE.Group();
-  g.add(longRobe(), tabard(accent, glow), tailFeathers(accent), backCrest(glow));
+  g.add(longRobe(), tailFeathers(accent), backCrest(glow));
   const belt = mesh(new THREE.CylinderGeometry(0.304, 0.299, 0.091, 24), leather, 0, y(0.435), 0);
   belt.scale.z = 0.83;
   g.add(belt, slab(0.105, 0.067, 0.025, 0.006, gold, 0, y(0.435), 0.252),

@@ -3,7 +3,7 @@
  *
  * COLORS 每一類的可選顏色：id（存檔用，不要改）、name 顯示名稱、hex 顏色。
  *   hair   髮色。前 COMMON_HAIR 個也是敵人隨機用的髮色，模型用序號指定，新顏色只能加在最後面
- *   eyes   眼睛　skin 皮膚　tunic 衣服。穿胸甲時看不到；accent 是盔纓的顏色，不填就比衣服淺一點
+ *   eyes   眼睛　skin 皮膚　tunic 衣服。穿胸甲時大多看不到；accent 是盔纓的顏色，不填就比衣服淺一點
  * DEFAULT_LOOK 還沒照過鏡子時的樣子。hairStyle 是髮型，種類在 game/chibiHair.js 的 HAIR_STYLES
  */
 export const COLORS = {
