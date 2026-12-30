@@ -247,18 +247,18 @@ export const ITEMS = {
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
   // count：算件數的容器（行囊箱、帽子架、衣櫃），每件不論大小只佔一個位子，size 是位子的排法；背包要空的才放得進去
   // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱、行囊箱、銀片包、帽子架、衣櫃例外，補齊的東西裝在裡面）
-  box_junk: { name: '雜物箱', cat: 'box', value: 3000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
+  box_junk: { name: '雜物箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
   // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc；鑰匙串是容器，也算 keyring；盔甲依部位算 head、body）；key 鑰匙、token 銀片憑證見 keys.js
-  box_potion: { name: '藥水盒', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
-  box_silver: { name: '銀片包', cat: 'box', value: 4000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
-  box_folder: { name: '檔案夾', cat: 'box', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
-  box_keys:   { name: '鑰匙串', cat: 'box', holdAs: 'keyring', value: 2000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
-  box_case:   { name: '手提箱', cat: 'box', value: 12000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
-  box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
-  box_mods:   { name: '改裝配件箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
-  box_ammo:   { name: '彈藥箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
-  box_weapons: { name: '武器箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [10, 4], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
-  box_packs:  { name: '行囊箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
+  box_potion: { name: '藥水盒', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
+  box_silver: { name: '銀片包', cat: 'box', value: 30000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
+  box_folder: { name: '檔案夾', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
+  box_keys:   { name: '鑰匙串', cat: 'box', holdAs: 'keyring', value: 15000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
+  box_case:   { name: '手提箱', cat: 'box', value: 80000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
+  box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
+  box_mods:   { name: '改裝配件箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
+  box_ammo:   { name: '彈藥箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
+  box_weapons: { name: '武器箱', cat: 'box', value: 90000, stack: 1, rarity: 3, box: { size: [10, 4], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
+  box_packs:  { name: '行囊箱', cat: 'box', value: 30000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
   // 開發版限定（devOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
   box_hats:     { name: '帽子架', cat: 'box', value: 0, stack: 1, rarity: 2, devOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['head'], count: true }, desc: '高高的木製立架，一層一層掛滿帽子和頭盔。' },
   box_wardrobe: { name: '衣櫃',   cat: 'box', value: 0, stack: 1, rarity: 2, devOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['body'], count: true }, desc: '雙門大衣櫃，再厚重的胸甲也掛得進去。' },
@@ -409,7 +409,7 @@ export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
   bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
   merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
-  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 15, 1, 1], [OWN_AMMO, 15, 10, 20]] },
+  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20]] },
 };
 
 export function makeItem(id, qty = 1) {

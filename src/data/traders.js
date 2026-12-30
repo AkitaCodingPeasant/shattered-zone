@@ -3,16 +3,20 @@
  *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
  *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
  *   買價 = 物品價值 × BUY_MUL。
+ *   一般容器（貼身鐵匣除外）收購時再乘 SELL_BOX，買得貴、賣得便宜。
+ * 以物易物（BARTER）：列在裡面的商品在那位商人那裡只能用雜物換，不收錢，每局 1 件；其他商人有賣的同款照樣用錢買。
+ *   材料的總價要略高於商品的價值，不然換來轉賣會賺錢。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
  * 商人另外賣自己陣營（factions）用的武器、盔甲與背包，同一件貨可以有好幾位商人賣，限量各自計算。收購價仍照 homeTrader()。
  * 德里克只賣 DEREK_GOODS 這幾樣，每樣每局 1 件。
+ * 容器目前只賣 SHOP_BOXES 這幾樣，其他的試玩版之後再開放（熟鐵匣改由支線取得，任務還沒做）。
  * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品。noShop 不依類別上架，只有同陣營的商人會賣。QUEST_GOODS 例外。
  *
  * 開放條件（沒開放的貨不會出現在貨架上）：
- *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外。
+ *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外，以物易物的商品看 BARTER 的 level。
  *   彈藥依穿甲等級，見 AMMO_LEVEL。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：德里克的貨 1、精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
@@ -24,13 +28,14 @@ import { FACTION_PACKS } from './factionPacks.js';
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
 export const SELL_FINE = 0.5; // 名匠以上（稀有度 4+）的武器收購倍率
+export const SELL_BOX = 0.2;  // 一般容器的收購倍率
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
 const AP_PEN = 4;
 const AP_PACKS = 3;                    // 高穿甲彈藥每局幾份
 const BREACH_PEN = 6, BREACH_PACKS = 1; // 穿甲 6 的彈藥
 const RARITY_STOCK = { 3: 2, 4: 1, 5: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
-export const TRUST_STEPS = [0, 100, 300, 600]; // 信任等級 1～4 需要的信任
+export const TRUST_STEPS = [0, 200, 500, 900]; // 信任等級 1～4 需要的信任
 /** 給任務與特殊行動用的標準信任獎勵 */
 export const TRUST_REWARD = { quest: 50, major: 100, repeat: 20 };
 
@@ -38,12 +43,45 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
-  vault_iron: 2, box_silver: 2, box_packs: 2,
+  vault_brass: 2, box_silver: 2, box_packs: 2,
   helm_circlet: 2,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
 };
+/** 目前上架的容器與鐵匣 */
+const SHOP_BOXES = ['box_junk', 'vault_tin', 'vault_brass'];
+
+/** 以物易物：商人 id → { 商品 id: { level 需要的信任等級, items 材料 [[物品 id, 數量]] } } */
+export const BARTER = {
+  otto: {
+    bag_basket: { level: 1, items: [['leather', 6], ['cloth_bolt', 1]] },
+    box_junk: { level: 2, items: [['smuggler_coin', 30], ['gold', 3], ['toolkit', 4]] },
+  },
+  margot: {
+    armor_chain: { level: 1, items: [['chain', 4], ['iron_bar', 1], ['tool_tongs', 1]] },
+    helm_circlet: { level: 2, items: [['blank_silver', 2], ['rune_ink', 2]] },
+    army_helm: { level: 2, items: [['medal', 3], ['leather', 3]] },
+    witch_judge: { level: 2, items: [['letter', 2], ['old_book', 1]] },
+  },
+  merrick: {
+    boatgun: { level: 2, items: [['powder_keg', 2], ['gears', 3], ['tool_caliper', 1]] },
+    officerpistol: { level: 2, items: [['sea_chart', 1], ['amber', 1]] },
+    rifle: { level: 3, items: [['toolkit', 1], ['tool_caliper', 2], ['springs', 2], ['powder_keg', 1]] },
+  },
+  sai: {
+    rune_quake: { level: 2, items: [['smuggler_coin', 3]] },
+    bag_mid: { level: 2, items: [['smuggler_coin', 4]] },
+    rune_wall: { level: 2, items: [['blank_silver', 2], ['rune_ink', 1]] },
+    eng_wave: { level: 2, items: [['blank_silver', 1], ['rune_ink', 1], ['tool_chisel', 3]] },
+    mod_brassscope_3: { level: 2, items: [['lamp', 3], ['tool_caliper', 1], ['pocketwatch', 1]] },
+  },
+};
+/** 商人 traderId 的 id 要用什麼換：[[物品 id, 數量]]；用錢買的回傳 null */
+export const barterOf = (traderId, id) => BARTER[traderId]?.[id]?.items ?? null;
+/** 這樣物品能不能拿去和某位商人交換 */
+export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object.values(goods).some((g) => g.items.some(([need]) => need === id)));
+
 /** 彈藥依穿甲 0～6 需要的信任等級 */
 const AMMO_LEVEL = [1, 1, 1, 2, 3, 3, 4];
 /** 完成任務才開放的貨 */
@@ -62,7 +100,7 @@ export const HIDDEN_TRADER = 'derek';
 /** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、factions 所屬陣營（賣這些陣營的裝備）、greetings 每次拜訪隨機說一句（{稱呼} 會換成對玩家的叫法，見 playerName.js）。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
   {
-    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', factions: ['wanderer', 'raider'], desc: '醫療用品、容器、公會備品，以及拾荒者與劫掠民的裝備；雜物在這裡賣最好',
+    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', factions: ['wanderer', 'raider'], desc: '醫療用品、公會備品，以及拾荒者與劫掠民的裝備；雜物在這裡賣最好',
     greetings: ['「登記簿在這裡，名字寫清楚一點。」', '「公會不選邊。我也一樣。」',
       '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」', '「{稱呼}，樓下的燈記得熄。燈油也要錢。」'],
   },
@@ -127,7 +165,7 @@ export const canSell = (it) => !isFilledBox(it) && !ITEMS[it.id].quest && !ITEMS
 
 /** 商人 traderId 收購 id 的倍率 */
 export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF) *
-  (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : 1);
+  (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : 1) * (ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : 1);
 
 /** 賣給商人的價格（武器配件、背包內容物各自依類別算） */
 export function sellValue(traderId, it) {
@@ -143,20 +181,21 @@ export function sellValue(traderId, it) {
 
 function onShelf(id, traderId) {
   const d = ITEMS[id], rarity = rarityOf(d);
-  if (d.boss || (d.noShop && !FACTION_GOODS[traderId].has(id)) || d.quest || d.cat === 'loot') return false;
+  if (d.boss || (d.noShop && !FACTION_GOODS[traderId].has(id)) || d.quest || d.cat === 'loot' || (d.box && !SHOP_BOXES.includes(id))) return false;
   return !!d.ammo || QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
 }
 
-/** 需要的信任等級；完成任務才開放的貨回傳 null */
-export function goodsLevel(id) {
+/** 商人 traderId 賣 id 需要的信任等級；完成任務才開放的貨回傳 null */
+export function goodsLevel(id, traderId) {
+  if (BARTER[traderId]?.[id]) return BARTER[traderId][id].level;
   if (QUEST_GOODS.includes(id)) return null;
   const d = ITEMS[id];
   return DEREK_GOODS[id] ?? GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
 }
 
 /** 每局最多買幾份（無限回傳 Infinity） */
-export function stockLimit(id) {
-  if (DEREK_GOODS[id]) return 1;
+export function stockLimit(id, traderId) {
+  if (DEREK_GOODS[id] || barterOf(traderId, id)) return 1;
   const { ammo } = ITEMS[id];
   if (ammo) return ammo.pen >= BREACH_PEN ? BREACH_PACKS : ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
   return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;

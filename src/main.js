@@ -170,6 +170,7 @@ function useHideout(use) {
   }
   goStash();
   if (use === 'deploy') stash.openDeploy(() => goHideout());
+  if (use === 'stash-up') stash.openStashUp();
   if (use === 'craft') stash.openCraft();
   if (use === 'armory') stash.openArmory();
 }

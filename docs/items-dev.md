@@ -18,7 +18,9 @@
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
-| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
+| 以物易物 | `src/data/traders.js` 的 `BARTER`：商人、商品、信任等級與材料。材料總價要略高於商品價值，不然換來轉賣會賺錢 |
+| 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`，費用寫成 `{ money, items }`，付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
+| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。要上架就加進 `traders.js` 的 `SHOP_BOXES`（試玩版只有雜物箱、錫匣、黃銅匣）。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js`。新模型用了沒出現過的材質組合（雙面、透明、貼圖、平面著色等）時，要在同檔的 `MATERIAL_SAMPLES` 補一件，否則第一次丟到地上會因編譯著色器而卡頓 |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
@@ -36,6 +38,8 @@
 - 有分隔的背包在 `items.js` 填 `sections`（每個隔間 `[x, y, 寬, 高]`，`pack` 是外框），`Grid.fits()` 只讓物品放在單一隔間內，沒蓋到的格子不能用。模型加在 `itemModels.js` 的 `PACK_BUILDERS`，哪些陣營會背填在 `factionPacks.js`，掛在身上的高度在 `chibi.js` 的 `PACK_MOUNT`。敵人背的背包是 `ENEMY_PACKS`，前期地圖用 `difficulty.js` 的 `packs` 另外指定。
 - 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
+
+- 倉庫的列數固定，滿了就放不下。玩家的操作用 `stash.add()`，整份放不放得下先問 `canAdd()`；非玩家操作送回來的東西用 `save.js` 的 `stashOrMail()`，放不下會寄到信箱。倉庫的 `addGrow()` 會無視等級，只給舊存檔轉換與 Dev 按鈕用。
 
 ## 存檔、死亡掉落與任務
 

@@ -2,6 +2,7 @@ import { ITEMS, packOf } from '../data/items.js';
 import { armorFits } from '../data/armor.js';
 import { ARMORY } from '../data/hideout.js';
 import { Grid } from './grid.js';
+import { payCost } from './costs.js';
 
 /**
  * 藏身處的軍械廳（data/hideout.js 的 ARMORY）。存在 save.armory：
@@ -9,14 +10,13 @@ import { Grid } from './grid.js';
  */
 export const freshArmory = () => ({ level: { dolls: 0, rack: 0 }, dolls: [], rack: [] });
 
-/** 下一級的價錢，滿級回傳 null */
+/** 下一級的費用 { money, items }，滿級回傳 null */
 export const upgradeCost = (save, id) => ARMORY[id].costs[save.armory.level[id]] ?? null;
 
-/** 付錢升一級；滿級或錢不夠回傳 false */
-export function upgradeArmory(save, id) {
+/** 付費用升一級，材料從倉庫 stash 扣；滿級或付不起回傳 false */
+export function upgradeArmory(save, id, stash) {
   const cost = upgradeCost(save, id);
-  if (cost == null || save.money < cost) return false;
-  save.money -= cost;
+  if (!cost || !payCost(save, stash, cost)) return false;
   save.armory.level[id]++;
   if (id === 'dolls') save.armory.dolls.push({ armor: [null, null], backpack: null });
   return true;

@@ -398,6 +398,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .igrid.count { --slot: calc(var(--cs) * 2 + 2px); grid-template-columns: repeat(var(--w), var(--slot)); grid-auto-rows: var(--slot); }
 .igrid .cell { width: auto; aspect-ratio: auto; padding: 3px; font-size: 11px; }
 .igrid .cell.gbg { background: #1b1f1b; border: 1px solid #2a2f2a; }
+.igrid .cell.gbg.over { background: #15120f; border-color: #3a2a22; }
 .igrid .cell.gi { z-index: 1; }
 /* 商店裡的背包：只能看 */
 .grid-preview { margin-top: 10px; }
@@ -667,6 +668,18 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #shop-grid.drop-ok { animation: drop-zone-pulse .6s ease-in-out infinite alternate; }
 #shop-grid.drop-hover { animation: none; background: rgba(143,223,122,.12); box-shadow: 0 0 0 3px #c8ffb4, 0 0 18px 6px rgba(160,240,140,.75); }
 #shop-grid .badge { color: #e8d48a; }
+#shop-grid .badge.swap { color: #8fd0c8; line-height: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+/* 倉庫的擴建面板，以及費用、以物易物的材料 */
+#btn-stash-up { margin-left: 12px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
+#stash.shipping #btn-stash-up { display: none; }
+#stash-up { flex-shrink: 0; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 12px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-sizing: border-box; width: calc(var(--cs) * 12 + 22px); }
+#stash-up:not(:empty) { display: flex; }
+#stash-up:empty { display: none; }
+#stash-up b { flex-shrink: 0; color: #e8c470; }
+#stash-up button { margin-left: auto; flex-shrink: 0; }
+.ar-cost { margin: -2px 0 12px; }
+.swap-needs { margin-top: 10px; }
+.swap-needs .cr-needs { flex-direction: column; }
 #shop-grid .offer-tag { position: absolute; left: 3px; top: 15px; z-index: 1; padding: 0 4px; border-radius: 3px; background: rgba(12,15,12,.85); color: #cfe0c8; font-size: 10px; line-height: 12px; }
 #shop-grid .locked > :not(.offer-tag) { opacity: .3; }
 #shop-grid .locked .offer-tag { color: #e8b070; }

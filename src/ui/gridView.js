@@ -12,6 +12,7 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   revealed    剛揭示的物品（播出現動畫）
  *   searching   正在搜索的物品（顯示進度條）；其他看不到的物品顯示「?」
  *   price       (物品) => 價格：格子上顯示價格而不是數量（商人貨架）
+ *   swap        (物品) => 是不是以物易物：是的話價格改成交換圖示（商人貨架）
  *   offer       (物品) => { ok, tag, why }：不能買的變暗，tag 標在左上角（商人貨架，見 core/progress.js）
  *   lock        true：鎖定的物品底色變淺（倉庫）
  */
@@ -23,7 +24,8 @@ export function gridHTML(grid, src, opts = {}) {
   let html = '';
   for (let i = 0; i < w * h; i++) {
     if (!usable(i % w, Math.floor(i / w))) { html += `<div class="void" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`; continue; }
-    html += `<div class="cell empty gbg" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
+    const over = Math.floor(i / w) >= (grid.limit ?? Infinity) ? ' over' : ''; // 超出倉庫等級的列：只能拿走
+    html += `<div class="cell empty gbg${over}" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
   }
   for (const [x, y, sw, sh] of sections ?? []) html += `<div class="sect" style="grid-column:${x + 1}/span ${sw};grid-row:${y + 1}/span ${sh}"></div>`;
   for (const it of grid.items) {
@@ -38,7 +40,7 @@ export function gridHTML(grid, src, opts = {}) {
     }
     const offer = opts.offer?.(it);
     const cls = [isActive(it) ? 'active' : '', opts.lock && it.lock ? 'pinned' : '', it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, tag: offer?.tag, note: offer?.why });
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why });
   }
   return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }

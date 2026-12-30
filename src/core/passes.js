@@ -1,6 +1,6 @@
 import { ITEMS } from '../data/items.js';
 import { armoryItems } from './armory.js';
-import { stashGrid } from './save.js';
+import { stashOrMail } from './save.js';
 
 /**
  * 通行證一類的特殊道具（items.js 的 keepOnDeath、pass）：陣亡時回到倉庫，抵達目的地時收回。
@@ -19,10 +19,10 @@ function pull(list, match) {
   return out;
 }
 
-/** 陣亡：res 裡會遺失的 keepOnDeath 道具送回倉庫（貼身鐵匣裡的本來就會留著），回傳送回的物品 */
+/** 陣亡：res 裡會遺失的 keepOnDeath 道具送回倉庫，倉庫滿了改寄到信箱（貼身鐵匣裡的本來就會留著），回傳送回的物品 */
 export function recoverKept(save, res) {
   const kept = [res.pockets, res.backpack?.contents].flatMap((list) => pull(list, (d) => d.keepOnDeath));
-  for (const it of kept) stashGrid(save).addGrow(it, 9999);
+  stashOrMail(save, kept, { title: '送回來的東西', text: '倉庫滿了，先放在這裡。' });
   return kept;
 }
 

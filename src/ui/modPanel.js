@@ -140,9 +140,10 @@ function ammoDetail(ammo, { editable, loadable, loadHint, choices }) {
  * item：武器；where：所在位置的文字；editable / detachable：能否安裝／拆卸
  * loadable：能否在這裡裝填，不能時顯示 loadHint；ammoChoices：能裝填的彈藥（core/loadedAmmo.js）
  * sel：選中的槽位序號、FIXED_ENGRAVE 或 AMMO_SLOT；candidates：能裝進選中槽的配件（core/slots.js 的 modCandidates）；buttons：[{ act, label }]
+ * inner：按鈕上面額外的 HTML（以物易物的材料）
  * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
-export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [] }) {
+export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [], inner = '' }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
@@ -178,5 +179,6 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${fixed && sel === FIXED_ENGRAVE ? fixedEffects(item, fixed) : ''}
     ${selMod ? `<div class="mp-effects">${modEffects(selMod.id).length ? effects.map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.text}</span>`).join('') : ''}</div>` : ''}
     ${editable && selKey ? `<h4>可用配件・${MOD_SLOTS[selKey]} <span class="dim small">滑鼠移上去預覽數值，左鍵裝上</span></h4>${cands}` : ''}
-    <div class="mp-btns">${buttons.map((b) => `<button data-act="${b.act}">${b.label}</button>`).join('')}</div>`;
+    ${inner}
+    <div class="mp-btns">${buttons.map((b) => `<button data-act="${b.act}" class="${b.cls || ''}">${b.label}</button>`).join('')}</div>`;
 }

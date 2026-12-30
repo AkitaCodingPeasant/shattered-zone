@@ -77,6 +77,50 @@ export const JUNK_BUILDERS = {
     for (const x of [-0.95, 0.95]) add(g, rope([[x, -0.47, 0], [x, 0, 0.1], [x, 0.47, 0], [x, 0, -0.1]], 0.03, true), M.twine);
   },
 
+  // 兩片葉板繞著中間的軸，各有三個釘孔
+  hinges: (g, M) => {
+    for (const s of [-1, 1]) {
+      add(g, slab([[0, -0.42], [s * 0.4, -0.3], [s * 0.52, 0], [s * 0.4, 0.3], [0, 0.42]], 0.06), M.iron, [s * 0.08, 0, 0], [0, s * 0.3, 0]);
+      for (const y of [-0.22, 0, 0.22]) add(g, cyl(0.045, 0.04), M.steel, [s * 0.3, y, s * -0.03 + 0.05], [HALF]);
+    }
+    add(g, cyl(0.08, 0.95), M.steel);
+    for (const y of [-0.5, 0.5]) add(g, ball(0.1), M.brass, [0, y]);
+    return tilt(g, -0.3, 0.2, 0.1);
+  },
+  rope: (g, M) => {
+    for (let i = 0; i < 4; i++) add(g, ring(0.42 - (i % 2) * 0.03, 0.095), M.twine, [0, -0.26 + i * 0.15], [HALF]);
+    add(g, rope([[0.36, 0.2, 0.2], [0.2, 0.4, 0.36], [-0.1, 0.1, 0.52], [-0.16, -0.42, 0.52]], 0.08), M.twine);
+    add(g, cyl(0.1, 0.1), M.red, [-0.16, -0.4, 0.52]);
+    return tilt(g, 0, 0, 0.5);
+  },
+  bricks: (g) => {
+    const mats = [tinted(0xa4533a), tinted(0x8c4430), tinted(0xb5654a)];
+    for (const [x, y, z, k] of [[-0.44, -0.24, 0, 0], [0.44, -0.24, 0.03, 1], [0, 0.16, 0, 2]]) add(g, rbox(0.82, 0.36, 0.46, 0.03), mats[k], [x, y, z]);
+    return tilt(g, 0, 0.3, 0.25);
+  },
+  chain: (g, M) => {
+    for (let i = 0; i < 6; i++) {
+      const link = add(g, ring(0.17, 0.05), i % 2 ? M.steel : M.iron, [-0.78 + i * 0.31, Math.sin(i * 1.3) * 0.14, 0], [i % 2 ? HALF : 0, 0, 0]);
+      link.scale.x = 1.35;
+    }
+  },
+  springs: (g, M) => {
+    for (const [x, y, r, h, mt] of [[-0.2, 0, 0.2, 0.95, M.steel], [0.27, -0.12, 0.15, 0.7, M.brass]]) {
+      const pts = [];
+      for (let i = 0; i <= 48; i++) { const a = (i / 8) * Math.PI * 2; pts.push([x + Math.cos(a) * r, y - h / 2 + (h * i) / 48, Math.sin(a) * r]); }
+      add(g, rope(pts, 0.035), mt);
+    }
+    return tilt(g, -0.3, 0.2, 0.2);
+  },
+  lock_core: (g, M) => {
+    add(g, cyl(0.3, 0.72, 0.3, 28), M.brass, [0, 0, 0], [HALF]);
+    add(g, rbox(0.24, 0.34, 0.66, 0.05), M.brass, [0, -0.36, 0]);
+    add(g, cyl(0.21, 0.06, 0.21, 28), M.steel, [0, 0, 0.37], [HALF]);
+    add(g, rbox(0.06, 0.26, 0.04, 0.01), M.hole, [0, 0, 0.4]);
+    for (let i = 0; i < 4; i++) add(g, cyl(0.035, 0.12), M.steel, [0, 0.32, -0.24 + i * 0.16]);
+    return tilt(g, 0, 0.55, 0.25);
+  },
+
   // ---------- 工具 ----------
   tool_file: (g, M) => {
     handle(g, M.oak, 0.09, 0.42, -0.46);
@@ -249,6 +293,39 @@ export const JUNK_BUILDERS = {
     for (const y of [-0.55, 0.55]) add(g, ring(0.175, 0.02), M.brass, [-0.42, y, 0], [HALF]);
     add(g, slab([[-0.2, 0], [0, 0.32], [0.2, 0], [0, -0.32]], 0.02), M.brass, [0.04, 0.1, 0.18]);
     return tilt(g, 0, 0.05, 0.25);
+  },
+  // 兩疊銀幣，最上面一枚斜靠著
+  smuggler_coin: (g, M) => {
+    const coin = (pos, rot) => { add(g, cyl(0.27, 0.07, 0.27, 28), M.steel, pos, rot); };
+    for (let i = 0; i < 5; i++) coin([-0.2 + (i % 2) * 0.03, -0.42 + i * 0.08, 0]);
+    for (let i = 0; i < 3; i++) coin([0.32 - (i % 2) * 0.03, -0.42 + i * 0.08, 0.1]);
+    coin([0.16, 0.2, 0.1], [HALF - 0.2, 0, 0.1]);
+    add(g, ring(0.2, 0.018), M.dark, [0.16, 0.21, 0.145], [-0.2]);
+    add(g, slab([[-0.09, 0], [0, 0.12], [0.09, 0], [0, -0.12]], 0.02, { bevel: 0.004 }), M.dark, [0.16, 0.21, 0.14], [-0.2]);
+  },
+  medal: (g, M) => {
+    for (const s of [-1, 1]) add(g, slab([[-0.13, 0], [0.13, 0], [0.13, 0.62], [-0.13, 0.62]], 0.03), s > 0 ? M.red : M.linen, [s * 0.1, 0.02, s * 0.02], [0, 0, -s * 0.28]);
+    const star = [];
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + HALF, r = i % 2 ? 0.24 : 0.4; star.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    add(g, slab(star, 0.06), M.gold, [0, -0.24, 0.06]);
+    add(g, cyl(0.17, 0.06, 0.17, 28), M.brass, [0, -0.24, 0.12], [HALF]);
+    add(g, ring(0.17, 0.02), M.gold, [0, -0.24, 0.15]);
+  },
+  amber: (g, M) => {
+    const stone = add(g, new THREE.IcosahedronGeometry(0.44, 1), tinted(0xd98a1e, { roughness: 0.15, metalness: 0.1, flatShading: true }));
+    stone.scale.set(0.9, 1.1, 0.65);
+    add(g, ball(0.07), M.hole, [0.02, 0.02, 0.3]).scale.y = 1.6;
+    for (const s of [-1, 1]) for (const y of [-0.05, 0.03, 0.1]) add(g, rope([[0.02, y, 0.31], [0.02 + s * 0.1, y + 0.04, 0.3], [0.02 + s * 0.14, y - 0.03, 0.29]], 0.01), M.hole);
+    return tilt(g, 0.2);
+  },
+  // 攤開的海圖，兩端捲起
+  sea_chart: (g, M) => {
+    add(g, rbox(1.4, 0.8, 0.03, 0.01), M.paper);
+    for (const s of [-1, 1]) add(g, cyl(0.09, 0.9), M.paper, [s * 0.74, 0, 0.05]);
+    add(g, slab([[-0.6, -0.3], [-0.2, -0.32], [-0.1, -0.05], [-0.34, 0.12], [-0.3, 0.3], [-0.6, 0.32]], 0.01, { bevel: 0.003 }), tinted(0x8a9a62), [0, 0, 0.025]);
+    add(g, slab([[0.2, 0.05], [0.42, 0.02], [0.46, 0.22], [0.28, 0.28]], 0.01, { bevel: 0.003 }), tinted(0x8a9a62), [0, 0, 0.025]);
+    for (let i = 0; i < 6; i++) add(g, rbox(0.06, 0.02, 0.01, 0.003), M.red, [-0.02 + i * 0.1, -0.2 + Math.sin(i * 0.8) * 0.06, 0.028], [0, 0, 0.3]);
+    add(g, ring(0.09, 0.012), M.blue, [0.5, -0.25, 0.028]);
   },
   candlestick: (g, M) => {
     add(g, lathe([[0, -0.85], [0.4, -0.85], [0.4, -0.78], [0.14, -0.68], [0.08, -0.5], [0.14, -0.35], [0.07, -0.2], [0.07, 0.1], [0.13, 0.2], [0.26, 0.28], [0.26, 0.33], [0, 0.33]], 32), M.steel);

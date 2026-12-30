@@ -1,17 +1,20 @@
 /**
  * 藏身處：玩家平時待的 3D 場景（地圖在 maps/hideout），行為在 game/hideout.js。
  *
+ * 擴建費用一律寫成 { money 錢, items 材料 [[物品 id, 數量]] }，兩種可以只填一種；付款在 core/costs.js，材料從倉庫扣（含容器裡的）。
+ *
  * STATIONS 可以按 E 的地點：
  *   id、name；x, y 位置（格線座標，可以是小數）；reach 多近能按（公尺）
- *   use     按下後做什麼：'stash' 開倉庫、'deploy' 選地圖出發、'craft' 開倉庫的製作分頁（配方在 recipes.js，用同一個 id）、'mirror' 換外觀（appearance.js）、'armory' 開倉庫的軍械廳分頁；沒有 use＝還沒擴建的空位
+ *   use     按下後做什麼：'stash' 開倉庫、'stash-up' 開倉庫並打開擴建面板、'deploy' 選地圖出發、'craft' 開倉庫的製作分頁（配方在 recipes.js，用同一個 id）、'mirror' 換外觀（appearance.js）、'armory' 開倉庫的軍械廳分頁；沒有 use＝還沒擴建的空位
  *   text    互動文字；note 補充說明
  * DUMMIES 訓練場的假人：
  *   x, y 站的格子；yaw 面向（弧度，-π/2＝朝西）
  * DUMMY_STATS 假人頭上的統計：
  *   reset 多久沒被打就歸零（秒，裝填、上弦時不倒數）；hurt 被打中後搖晃多久（秒）
  * ARMORY 軍械廳的兩個設施（存在 save.armory，由 core/armory.js 處理）：
- *   name；costs 升到 1、2、3 級的價錢，付了立即完成
+ *   name；costs 升到 1、2、3 級的費用，付了立即完成
  *   dolls 更衣廳每升一級多一個假人；rack 武器架的 sizes 是 1、2、3 級的牆面格數 [寬, 高]
+ * STASH_LEVELS 倉庫 1 級起每一級的 { rows 幾列, cost 升到這一級的費用 }，寬度固定是 config.js 的 STASH_W；目前等級存在 save.stashLevel，由 core/stashSize.js 處理
  * DOLL_SPOTS 假人站的格子；DOLL_Y 站在底座上的高度（公尺）；DOLL_YAW 轉向（弧度，0＝朝南），側一點才看得到背包
  * RACK_WALL 武器牆：x, y 中心（格線座標）；cell 一格多大（公尺）；tilt 板面和地面的夾角（弧度）；h 板面中心離地高度（公尺）
  */
@@ -22,6 +25,7 @@ export const EXIT_DOOR = { frame: [4.5, 9.52], hinge: [3.74, 9.62] };
 
 export const STATIONS = [
   { id: 'stash', name: '倉庫', x: 12, y: 7.5, reach: 3.6, use: 'stash', text: '打開倉庫', note: '也可以隨時按 Tab' },
+  { id: 'stashup', name: '擴建倉庫', x: 12, y: 7.5, reach: 3.6, use: 'stash-up', text: '擴建倉庫' },
   { id: 'map', name: '地圖桌', x: 17, y: 19, reach: 3, use: 'deploy', text: '查看地圖，準備出發' },
   { id: 'stairs', name: '出口', x: 5, y: 12, reach: 2.4, use: 'deploy', text: '出發' },
   { id: 'mirror', name: '鏡子', x: 10.5, y: 29, reach: 2, use: 'mirror', text: '照鏡子', note: '換髮型與顏色' },
@@ -39,9 +43,27 @@ export const DUMMIES = [
 ];
 
 export const ARMORY = {
-  dolls: { name: '更衣廳', costs: [5000, 20000, 60000] },
-  rack: { name: '武器架', costs: [8000, 25000, 70000], sizes: [[8, 4], [9, 5], [10, 6]] },
+  dolls: { name: '更衣廳', costs: [
+    { money: 2000, items: [['cloth_bolt', 2], ['planks', 1]] },
+    { money: 12000, items: [['cloth_bolt', 4], ['rope', 4], ['lamp', 2]] },
+    { money: 60000 },
+  ] },
+  rack: { name: '武器架', sizes: [[8, 4], [9, 5], [10, 6]], costs: [
+    { money: 4000, items: [['planks', 2], ['nails', 8]] },
+    { money: 18000, items: [['iron_bar', 3], ['hinges', 4], ['tool_drill', 1]] },
+    { money: 50000, items: [['chain', 4], ['gears', 2], ['toolkit', 1]] },
+  ] },
 };
+export const STASH_LEVELS = [
+  { rows: 10 },
+  { rows: 14, cost: { items: [['planks', 2], ['nails', 10]] } },
+  { rows: 20, cost: { money: 8000, items: [['planks', 4], ['iron_bar', 3], ['hinges', 4]] } },
+  { rows: 28, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
+  { rows: 40, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
+];
+/** 哪些設施的擴建用得到這樣物品（名稱） */
+export const upgradesUsing = (id) => [['倉庫', STASH_LEVELS.map((l) => l.cost)], ...Object.values(ARMORY).map((a) => [a.name, a.costs])]
+  .filter(([, costs]) => costs.some((c) => c?.items?.some(([need]) => need === id))).map(([name]) => name);
 export const DOLL_SPOTS = [[24, 6], [26, 6], [28, 6]];
 export const DOLL_Y = 0.16;
 export const DOLL_YAW = 0.75;

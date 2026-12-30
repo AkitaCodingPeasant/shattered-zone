@@ -19,12 +19,14 @@ export function startCraft(save, recipe, stash) {
   return true;
 }
 
-/** 領取成品放進倉庫，回傳配方（還沒好回傳 null） */
+/** 領取成品放進倉庫，回傳配方（還沒好、倉庫放不下回傳 null） */
 export function collectCraft(save, station, stash) {
   if (!craftDone(save, station)) return null;
   const recipe = RECIPE[craftAt(save, station).id];
+  const it = makeItem(...recipe.out);
+  if (!stash.canAdd(it)) return null;
+  stash.add(it);
   delete save.crafts[station];
-  stash.addGrow(makeItem(...recipe.out), 9999);
   return recipe;
 }
 

@@ -7,6 +7,8 @@ import { fmt } from '../core/util.js';
 import { iconURL } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
 import { CRAFT_STATIONS, recipesUsing } from '../data/recipes.js';
+import { upgradesUsing } from '../data/hideout.js';
+import { usedInBarter } from '../data/traders.js';
 import { ARMOR_SLOT_NAME, durOf, maxDurOf, repairCost } from '../data/armor.js';
 
 const r1 = (v) => +v.toFixed(1);
@@ -117,9 +119,11 @@ export function describeItem(item) {
   if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}`);
   if (d.weapon && d.devOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
-    const from = sourcesOf(item.id), uses = recipesUsing(item.id);
+    const from = sourcesOf(item.id), ups = upgradesUsing(item.id);
+    const uses = [...recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`),
+      ...(ups.length ? [`擴建${ups.join('、')}`] : []), ...(usedInBarter(item.id) ? ['和商人交換'] : [])];
     if (from.length) lines.push(`常見於：${from.join('、')}`);
-    if (uses.length) lines.push(`用途：${uses.map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`).join('、')}`);
+    if (uses.length) lines.push(`用途：${uses.join('；')}`);
   }
   if (d.pass) lines.push(`帶在身上時，${d.pass.place}的守軍不會攻擊你；你先動手就失效`, `抵達${mapInfo(d.pass.to).name}時收回`);
   if (d.keepOnDeath) lines.push('陣亡時會回到倉庫');
@@ -152,9 +156,12 @@ export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
   return `<img class="${cls} rot" src="${url}" alt="" draggable="false" style="width:${len(w)};height:${len(h)}">`;
 }
 
+/** 以物易物的圖示：一來一往兩個箭頭 */
+const SWAP_ICON = '<svg viewBox="0 0 20 16" width="20" height="16"><path d="M2 5h13M11.5 1.5 15 5l-3.5 3.5M18 11H5M8.5 7.5 5 11l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 /**
  * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
- * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、attrs 額外屬性字串
+ * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、swap 改顯示交換圖示（以物易物）、attrs 額外屬性字串
  *       noBadge 不顯示右下角的數量
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
@@ -168,7 +175,7 @@ export function itemCell(item, src, idx, opts = {}) {
   const broken = d.armor && durOf(item) <= 0 ? 'broken' : '';
   const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
   // 右下角：商店價格、可堆疊物品的數量
-  const badge = opts.noBadge ? '' : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
+  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
   // 盔甲：底部一條耐久
   const dur = d.armor ? Math.max(0, durOf(item) / maxDurOf(item)) : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
@@ -176,7 +183,7 @@ export function itemCell(item, src, idx, opts = {}) {
     ${icon}
     ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
     <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
-    ${badge ? `<div class="badge">${badge}</div>` : ''}
+    ${badge ? `<div class="badge${opts.swap ? ' swap' : ''}">${badge}</div>` : ''}
     ${dur != null ? `<div class="durbar ${dur <= 0 ? 'broken' : dur < 0.4 ? 'low' : ''}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
   </div>`;
 }

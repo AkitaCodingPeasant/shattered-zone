@@ -1,10 +1,11 @@
 import { armoryItems, freshArmory } from './armory.js';
-import { START_MONEY, STASH_W, STASH_H, POCKETS } from '../config.js';
+import { START_MONEY, STASH_W, POCKETS } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
-import { mailGrid } from './mail.js';
+import { mailGrid, sendMail } from './mail.js';
+import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME } from '../data/playerName.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
@@ -45,8 +46,43 @@ export function slotInfo(n) {
 
 export function deleteSlot(n) { localStorage.removeItem(keyOf(n)); }
 
-/** 倉庫：數量與扣除（交付任務用）也算容器裡的東西，先扣外面的再扣容器裡的 */
+/** 物品最低佔到第幾列 */
+const bottomOf = (items) => items.reduce((m, it) => Math.max(m, it.y + itemSize(it)[1]), 0);
+
+/**
+ * 倉庫：數量與扣除（交付任務用）也算容器裡的東西，先扣外面的再扣容器裡的。
+ * limit 是目前等級能用的列數。舊存檔或 Dev 發的東西可能超出去，超出的留在原地、可以拿走，但不能再往那裡放。
+ */
 class StashGrid extends Grid {
+  constructor(limit, items) {
+    const bottom = bottomOf(items);
+    super(STASH_W, Math.max(limit, bottom), items);
+    this.limit = limit;
+  }
+
+  fits(it, x, y, r = !!it.r, ignore = it) {
+    return y + this.size(it, r)[1] <= this.limit && super.fits(it, x, y, r, ignore);
+  }
+
+  /** 不管等級、一定放得下：只給舊存檔轉換與 Dev 按鈕用，玩家的操作用 add() */
+  addGrow(it, maxH) {
+    const { limit } = this;
+    this.limit = Infinity;
+    const left = super.addGrow(it, maxH);
+    this.limit = limit;
+    return left;
+  }
+
+  /** 整理。擺完反而比原本更超出等級的列數，就維持原樣 */
+  sort() {
+    const { limit } = this, before = this.items.map((it) => [it, { ...it }]);
+    this.limit = Infinity;
+    super.sort();
+    this.limit = limit;
+    if (bottomOf(this.items) <= Math.max(limit, bottomOf(before.map(([, old]) => old)))) return;
+    this.items.splice(0, Infinity, ...before.map(([it, old]) => { delete it.r; return Object.assign(it, old); }));
+  }
+
   /** 倉庫裡所有容器的格子（含鐵匣裡的容器） */
   boxes(items = this.items) { return items.map(boxGrid).filter(Boolean).flatMap((g) => [g, ...this.boxes(g.items)]); }
   count(id) { return this.boxes().reduce((s, g) => s + g.count(id), super.count(id)); }
@@ -57,13 +93,13 @@ class StashGrid extends Grid {
   }
 }
 
-/**
- * 倉庫格子：直接包住 save.stash（物品帶 x、y、r）。高度至少 STASH_H，
- * 舊存檔轉換時放不下的物品會往下長，所以高度取兩者較大的。
- */
-export function stashGrid(save) {
-  const bottom = save.stash.reduce((m, it) => Math.max(m, it.y + itemSize(it)[1]), 0);
-  return new StashGrid(STASH_W, Math.max(STASH_H, bottom), save.stash);
+/** 倉庫格子：直接包住 save.stash（物品帶 x、y、r），列數看倉庫等級 */
+export const stashGrid = (save) => new StashGrid(stashRows(save), save.stash);
+
+/** 東西放進倉庫，放不下的附在一封信裡寄到信箱（letter：{ title, text }） */
+export function stashOrMail(save, items, letter) {
+  const g = stashGrid(save), rest = items.filter((it) => g.add(it) > 0);
+  if (rest.length) sendMail(save, { ...letter, items: rest });
 }
 
 /** 口袋格子（直接包住 loadout.pockets） */
@@ -263,6 +299,7 @@ export function defaultSave() {
     progress: freshProgress(), // 商人與地圖的解鎖、信任、限量（core/progress.js）
     mail: [],    // 信箱（core/mail.js）
     crafts: {},  // 藏身處進行中的製作（core/crafting.js）
+    stashLevel: 1, // 倉庫等級（core/stashSize.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
@@ -378,6 +415,7 @@ export function loadSave() {
       s.mail ||= [];
       s.crafts ||= {};
       s.armory ||= freshArmory();
+      s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著

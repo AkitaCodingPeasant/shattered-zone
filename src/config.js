@@ -9,9 +9,8 @@ export const EXTRACT_SHARE = 0.5; // 每局開放地圖上多少比例的撤離�
 export const EXTRACT_MIN_TRAVEL = 120; // 從出生點到候選撤離點的最短直線距離（公尺）
 export const BOSS_MIN_SPAWN = 45;   // Boss 地點離玩家出生點至少多遠（公尺），太近的這局不抽
 export const POCKETS = 4;         // 口袋：4 個 1×1 的格子
-export const STASH_W = 12;        // 倉庫與商人貨架寬（格）
+export const STASH_W = 12;        // 倉庫與商人貨架寬（格）；倉庫的高度看等級，見 data/hideout.js 的 STASH_LEVELS
 export const SHIP_GRID = [5, 5];   // 轉移撤離點的託運格（寬、高）
-export const STASH_H = 40;        // 倉庫高（格）
 export const START_MONEY = 1500;
 export const DEV_TOOLS = true;    // 開發工具：倉庫顯示 Dev 按鈕（補齊軍械庫、信任全滿、全部解鎖）；給玩家的版本（試玩版、正式版）改成 false
 

@@ -55,21 +55,21 @@ export function openMap(save, id) { addTo(save.progress.maps, [id]); }
 
 /** 這件貨開放了沒：完成任務，或信任等級夠。還沒開放的不會出現在貨架上 */
 export function goodsOpen(save, traderId, id) {
-  const need = goodsLevel(id);
+  const need = goodsLevel(id, traderId);
   return need == null ? save.progress.goods.includes(id) : need <= trustOf(save, traderId).level;
 }
 
 /** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */
 export function offerOf(save, traderId, id) {
   if (!goodsOpen(save, traderId, id)) return { ok: false, left: 0, tag: '', why: '還沒開放' };
-  const left = stockLimit(id) - (save.progress.sold[`${traderId}.${id}`] || 0);
+  const left = stockLimit(id, traderId) - (save.progress.sold[`${traderId}.${id}`] || 0);
   if (left <= 0) return { ok: false, left: 0, tag: '售完', why: '已售完，下一局後補貨' };
   return { ok: true, left, tag: left === Infinity ? '' : `剩 ${left}`, why: '' };
 }
 
 export function recordSale(save, traderId, id) {
   const { sold } = save.progress, key = `${traderId}.${id}`;
-  if (stockLimit(id) !== Infinity) sold[key] = (sold[key] || 0) + 1;
+  if (stockLimit(id, traderId) !== Infinity) sold[key] = (sold[key] || 0) + 1;
 }
 
 /** 打完一局：限量貨補滿 */
