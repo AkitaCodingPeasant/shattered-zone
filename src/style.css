@@ -496,7 +496,6 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #result { flex-direction: column; text-align: center; background: radial-gradient(ellipse at center, rgba(6,8,6,.86) 0%, rgba(6,8,6,.72) 100%); animation: result-shade 1.6s ease-out; }
 @keyframes result-shade { from { opacity: .35; } }
 #result-title { margin: 0; font-size: clamp(56px, 7.5vw, 120px); line-height: 1.2; letter-spacing: .12em; text-indent: .12em; }
-#result-title.long { font-size: clamp(32px, 3.5vw, 56px); }
 #result-title.ok { color: #6dff96; }
 #result-title.fail { color: #ff6a6a; }
 #result-body > * { margin: 0; animation: result-in .35s ease-out both; }

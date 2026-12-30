@@ -428,9 +428,9 @@ function onRaidEnd(res) {
   if (arrival) { toasts.forEach(questToast); playScene(arrival.scene, goStash); return; }
   closeRaid();
   state = 'result';
-  renderResult(res, resultFromBossTest, false, event);
+  const extracted = renderResult(res, resultFromBossTest, false, event);
   showScreen('result');
-  if (res.outcome === 'extracted') playMusic('extract');
+  if (extracted) playMusic('extract');
   toasts.forEach(questToast); // 配樂播完才會跳出來
 }
 

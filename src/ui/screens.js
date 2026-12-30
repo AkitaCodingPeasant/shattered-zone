@@ -1183,7 +1183,7 @@ export class StashScreen {
 
 /**
  * 結算畫面。event：特殊事件模擬器的設定（Raid 的 event）。
- * 模擬與新手關只有標題和幾個數字；正式戰局多了收益（陣亡是損失和保住的東西）和有事才出現的小字。
+ * 回傳是不是撤離成功。模擬與新手關只有標題和幾個數字；正式戰局多了收益（陣亡是損失和保住的東西）和有事才出現的小字。
  */
 export function renderResult(res, bossTest = false, opening = false, event = null) {
   const real = !bossTest && !opening && !event;
@@ -1193,27 +1193,15 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   $('btn-result-go').textContent = `直接前往${travel}`;
   $('btn-result-ok').textContent = opening ? '從頭再來' : real ? '回到藏身處' : '回到模擬設定';
 
-  const show = (ok, title, body) => {
-    $('result-title').textContent = title;
-    $('result-title').className = `${ok ? 'ok' : 'fail'}${title.length > 6 ? ' long' : ''}`; // 模擬器的標題帶名字，字縮小
-    $('result-body').innerHTML = body;
-  };
-  const extracted = res.outcome === 'extracted';
+  // 標題只有兩種。模擬器沒有撤離點，達成目標（擊敗 Boss、特殊行動成功）就算撤離成功
+  const extracted = event?.kind === 'operation' ? !!res.operations[0]?.ok : bossTest ? res.outcome === 'bossDown' : res.outcome === 'extracted';
+  $('result-title').textContent = extracted ? '撤離成功' : '陣亡';
+  $('result-title').className = extracted ? 'ok' : 'fail';
   const m = Math.floor(res.elapsed / 60), s = String(Math.floor(res.elapsed % 60)).padStart(2, '0');
   const stats = `<p class="r-stats"><span>${real ? '存活' : '測試時間'}<b>${m}:${s}</b></span><span>擊殺<b>${res.kills}</b></span></p>`;
-
-  if (opening) { show(false, '你沒能離開', '<p class="r-place">那一夜，沒有人活著走出城外。</p>'); return; }
-  if (event) {
-    const op = res.operations[0], ok = event.kind === 'operation' ? !!op?.ok : extracted;
-    show(ok, op ? `特殊行動${ok ? '成功' : '失敗'}：${op.name}` : ok ? '撤離成功' : '模擬結束', stats);
-    return;
-  }
-  if (bossTest) {
-    const down = res.outcome === 'bossDown';
-    show(down, down
-      ? (res.bossDefeatedByPlayer ? `你擊敗了${res.bossName}` : `${res.bossName}已被其他陣營擊敗`)
-      : (res.outcome === 'mia' ? '模擬時間到' : '模擬結束'), stats);
-    return;
+  if (!real) {
+    $('result-body').innerHTML = opening ? '<p class="r-place">那一夜，沒有人活著走出城外。</p>' : stats;
+    return extracted;
   }
 
   const money = extracted ? res.endValue - res.startValue : itemValue(res.vault) - res.endValue;
@@ -1225,10 +1213,11 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     ...res.operations.map((op) => `特殊行動・${op.name}：${op.ok ? '成功' : '失敗'}`),
     ...(res.crafted ?? []).map((r) => `藏身處的${CRAFT_STATIONS[r.station]}做好了${ITEMS[r.out[0]].name}`),
   ].filter(Boolean);
-  show(extracted, extracted ? '撤離成功' : '陣亡', `
+  $('result-body').innerHTML = `
     <p class="r-place">${res.place}</p>
     <p class="r-money ${money < 0 ? 'neg' : 'pos'}">${money < 0 ? '-' : '+'}$${fmt(Math.abs(money))}</p>
     ${kept.length ? `<div class="r-kept" aria-label="保住的東西">${kept.map((it, i) => itemCell(it, 'result', i)).join('')}</div>` : ''}
     ${stats}
-    ${news.length ? `<p class="r-news">${news.join('<br>')}</p>` : ''}`);
+    ${news.length ? `<p class="r-news">${news.join('<br>')}</p>` : ''}`;
+  return extracted;
 }
