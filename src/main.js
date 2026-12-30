@@ -50,6 +50,8 @@ document.getElementById('app').appendChild(renderer.domElement);
 const input = new Input(renderer.domElement);
 const raidUI = new RaidUI();
 
+if (import.meta.env.DEV && new URLSearchParams(location.search).get('style') === 'new') import('./preview/newTheme.css'); // 新介面風格的試作
+
 let save = loadSave();
 // 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>，直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
 const testQ = new URLSearchParams(location.search);

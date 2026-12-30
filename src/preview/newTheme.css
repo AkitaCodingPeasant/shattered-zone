@@ -1,0 +1,103 @@
+/* 新介面風格的試作：鐵灰底、羊皮紙白字、黃銅線，腥紅只給重點與危險操作。
+   主選單用在 /menu-lab.html；下半部蓋在 style.css 上，開發模式用 /?style=new 看倉庫等畫面 */
+:root {
+  --iron-0: #0b0c0e; --iron-1: #131518; --iron-2: #1b1e22; --iron-3: #262a2f; --edge: #393c40; --edge-warm: #57492f;
+  --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --brass-hi: #ecd093; --crimson: #b3282f; --crimson-lo: #56191d;
+  --serif: "Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "PMingLiU", serif;
+}
+
+/* ===== 主選單 ===== */
+body.title-lab { margin: 0; height: 100vh; overflow: hidden; background: #000; color: var(--paper); font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; user-select: none; }
+#bg { position: fixed; inset: 0; width: 100%; height: 100%; }
+#title-shade { position: fixed; inset: 0; pointer-events: none; background:
+  linear-gradient(90deg, rgba(6,7,9,.86) 0%, rgba(6,7,9,.6) 24%, transparent 52%),
+  linear-gradient(0deg, rgba(6,7,9,.6) 0%, transparent 24%), radial-gradient(ellipse at 60% 50%, transparent 55%, rgba(4,5,7,.6) 100%); }
+#title-menu { position: fixed; left: 7vw; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 7vh; }
+/* 標題從一道裂縫斷成兩半，下半微微錯開 */
+#title-menu h1 { position: relative; margin: 0; font: 900 clamp(60px, 6.6vw, 118px)/1.12 var(--serif); letter-spacing: .07em; white-space: nowrap; }
+#title-menu h1 span { display: block; color: var(--paper); text-shadow: 0 4px 30px rgba(0,0,0,.6);
+  clip-path: polygon(-5% -20%, 105% -20%, 105% 36%, 83% 47%, 74% 39%, 57% 58%, 46% 49%, 31% 66%, 20% 57%, -5% 71%); }
+#title-menu h1 span + span { position: absolute; inset: 0; transform: translate(.055em, .045em);
+  clip-path: polygon(-5% 71%, 20% 57%, 31% 66%, 46% 49%, 57% 58%, 74% 39%, 83% 47%, 105% 36%, 105% 130%, -5% 130%); }
+#title-menu nav { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#title-menu nav button { position: relative; display: flex; align-items: baseline; gap: 22px; padding: 9px 40px 9px 0; background: none; border: 0; cursor: pointer;
+  font: 600 25px/1.3 var(--serif); letter-spacing: .14em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
+#title-menu nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 3px; background: var(--crimson); transform: rotate(-58deg); transition: width .18s; }
+#title-menu nav button.on { color: #fff6e0; padding-left: 38px; }
+#title-menu nav button.on::before { width: 28px; }
+#title-menu nav small { font: 14px "Segoe UI", "Microsoft JhengHei", sans-serif; letter-spacing: .03em; color: var(--paper-dim); }
+#title-menu nav small i { display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: #6b6455; }
+#title-menu nav small b { color: var(--brass); font-weight: 600; }
+#title-dev { position: fixed; right: 28px; bottom: 22px; display: flex; gap: 18px; }
+#title-dev button { padding: 4px 0; background: none; border: 0; font: 13px "Segoe UI", "Microsoft JhengHei", sans-serif; color: #8f8878; text-shadow: 0 1px 4px #000; cursor: pointer; }
+#title-dev button:hover { color: var(--paper); }
+#lab { position: fixed; right: 28px; top: 20px; display: flex; gap: 14px; font-size: 13px; }
+#lab a { color: #8f8878; text-decoration: none; text-shadow: 0 1px 4px #000; }
+#lab a.on { color: var(--brass-hi); }
+body.shot #lab { display: none; }
+
+/* ===== 遊戲內的畫面 ===== */
+body:not(.title-lab) {
+  background: var(--iron-0); color: var(--paper);
+  & .dim { color: var(--paper-dim); }
+  & button { background: linear-gradient(#24272b, #1a1d20); border: 1px solid var(--edge); border-radius: 0; color: #d6ccb6; }
+  & button:is(:hover, .vhover):not(:disabled) { background: linear-gradient(#30332f, #24241f); border-color: var(--brass); color: #fff3d8; }
+  & button.primary { background: linear-gradient(#d3ad63, #a67f3d); border-color: #e8cb8c; color: #1d1509; font-family: var(--serif); font-weight: 700; text-shadow: 0 1px 0 rgba(255,240,200,.35); }
+  & button.primary:is(:hover, .vhover):not(:disabled) { background: linear-gradient(#ecca82, #ba9149); border-color: #fff0c8; color: #1d1509; }
+  & button.danger { background: linear-gradient(#5e1d21, #441417); border-color: #84322f; color: #f0cfc4; }
+  & button.dev { background: none; border: 1px dashed #4a4d52; color: #878b90; font-size: 13px; }
+  & .screen { background: radial-gradient(ellipse at 50% 30%, #202327 0%, #121416 55%, #090a0b 100%); }
+  & :is(#pause, #result) { background: rgba(7,8,10,.84); }
+  & :is(h1, h2) { font-family: var(--serif); font-weight: 900; letter-spacing: .08em; }
+
+  /* 面板：直角、雙線框 */
+  & :is(.card, .q-detail, #mail-view, .cr-card, .ar-doll, .mod-panel.boxed, #more-pop, #skill-pop, .inv-panel) {
+    background: linear-gradient(#1c1f22, #15171a); border: 1px solid var(--edge-warm); border-radius: 0; outline: 1px solid rgba(200,161,89,.12); outline-offset: -5px; }
+  & .fwin .mp-head { background: #23241f; border-color: var(--edge-warm); }
+  & .save-slot { background: linear-gradient(90deg, #23262a, #1a1c1f); border: 0; border-left: 3px solid #44474b; border-radius: 0; }
+  & .save-slot.on { border-color: var(--crimson); }
+  & .save-slot b { font: 700 18px var(--serif); }
+  & .save-slot em { color: var(--brass); font: 600 15px "Segoe UI", sans-serif; }
+
+  /* 倉庫頂條：分頁不用方框，選中的下方一條黃銅線 */
+  & #stash header::before { background: linear-gradient(#17191c, #101214); border-bottom: 1px solid var(--edge-warm); }
+  & .tile { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--paper-dim); }
+  & .tile:is(:hover, .vhover):not(:disabled) { background: rgba(200,161,89,.07); border-color: transparent; }
+  & .tile.on { background: linear-gradient(transparent, rgba(200,161,89,.18)); border-color: var(--brass); color: var(--brass-hi); }
+  & .tile:disabled { background: none; color: #55585c; }
+  & #stash .money { color: var(--brass-hi); font-family: var(--serif); }
+  & #btn-hideout { background: none; border: 0; font: 600 16px var(--serif); }
+  & #btn-more { background: none; border: 0; }
+
+  /* 欄位標題 */
+  & .stash-cols section h3 { font: 700 16px/1.4 var(--serif); letter-spacing: .06em; color: #dccfae; }
+  & :is(#trader-name, .q-detail h4, #mail-view h4, .ar-head b, .mp-head b) { color: var(--brass-hi); font-family: var(--serif); }
+  & :is(.side-tabs, .sub-tabs) button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--paper-dim); font-size: 14px; }
+  & :is(.side-tabs, .sub-tabs) button.on { background: none; border-color: var(--brass); color: var(--brass-hi); }
+  & .trader-say { background: none; border: 0; border-left: 2px solid var(--brass); border-radius: 0; font-family: var(--serif); }
+  & :is(.q-row, .m-row) { background: #1a1c1f; border-color: #2c2f33; border-radius: 0; }
+  & :is(.q-row, .m-row).on { background: linear-gradient(90deg, #34301f, #1d1e1f); border-color: var(--brass); }
+
+  /* 物品格：稀有度改成下緣一條線加淡淡的底光，不再整圈彩色框 */
+  & .cell { background: linear-gradient(#24272a, #1b1d20); border: 1px solid #34373b; }
+  & .cell:is(:hover, .vhover) { background: linear-gradient(#33363a, #26292c); border-color: #6d6249; }
+  & .cell.empty, & .igrid .cell.gbg { background: #141619; border: 1px solid #22252a; }
+  & .cell.has-ic { background: linear-gradient(0deg, color-mix(in srgb, var(--c, #777) 24%, #1b1d20), #1d2023 60%); border-color: #3a3d41; box-shadow: inset 0 -2px 0 var(--c, #555); }
+  & .cell.has-ic:is(:hover, .vhover) { background: linear-gradient(0deg, color-mix(in srgb, var(--c, #777) 38%, #24272a), #2a2d31 60%); border-color: var(--brass); }
+  & .cell .val { color: var(--brass-hi); }
+  & .empty-label { color: #4f5358; }
+
+  & #stash-toast { background: #22201a; border: 1px solid var(--edge-warm); border-radius: 0; color: var(--brass-hi); }
+  &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: #121416; border-color: #24272a; }
+  & #btn-ready, & #btn-deploy { font-size: 21px; padding: 12px 48px; }
+
+  /* 選地圖：沒選的只留名字 */
+  & #map-select > * { background: none; border: 0; border-left: 3px solid #33363a; border-radius: 0; }
+  & #map-select > .on { background: linear-gradient(90deg, rgba(200,161,89,.2), transparent); border-color: var(--brass); color: inherit; }
+  & #map-select b { font: 700 18px var(--serif); }
+  & .map-view { border-color: var(--edge-warm); border-radius: 0; }
+
+  /* 解釋性的句子（正式做時直接從程式刪掉） */
+  & .skill-card.on b::after { color: var(--brass-hi); font-family: "Segoe UI", sans-serif; }
+  & :is(#stash-hint, #trader-hint, #shop-pane .pane-foot, #deploy header .dim, .inv-hint span, #sec-craft h3 .dim, #sec-armory h3 .dim, h3:has(#load-vault-count) .small, #mirror-hint) { display: none; }
+}
