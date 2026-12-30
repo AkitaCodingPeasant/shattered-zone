@@ -37,7 +37,9 @@ export class MarchGroup extends EnemyGroup {
     this.parked = false;   // 固定駐守：離玩家遠就跟一般敵人一樣休眠
   }
 
-  get dormant() { return this.parked && super.dormant; }
+  get dormant() { return this.parked && !(this.vanguard?.alive && !this.vanguard.resting) && super.dormant; }
+  /** 帶頭的盾兵倒了 */
+  get shieldDown() { return !!this.vanguard?.dead; }
   /** 還在趕路 */
   get busy() { return !!this.path; }
   allowsLoot() { return false; }

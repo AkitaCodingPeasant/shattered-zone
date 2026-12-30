@@ -151,13 +151,13 @@ export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 }
 export const SIGHTING = { every: 8, off: 8, r: 18 };
 export const LOCKDOWN = { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] };
 export const GARRISON = { time: 600, size: 4, crate: [5, 9] };
-/** 駐守的盾兵：和渡口盾兵同一套打法（data/ferryKnight.js），生命等再乘 ELITE.suppress */
-export const GARRISON_SHIELD = { ...FERRY_GUARDS.shield, name: '盾兵' };
+/** 駐守的盾兵：和渡口盾兵同一套打法（data/ferryKnight.js），生命等再乘 ELITE.suppress。keep 走到離對手多近才停：會一路貼上去用盾推人 */
+export const GARRISON_SHIELD = { ...FERRY_GUARDS.shield, name: '盾兵', keep: 1.3 };
 /**
  * 近戰兵躲在盾兵背後推進：behind 離盾兵背後多遠、side 兩人以上時左右錯開多少、
- *   out 盾兵離對手這麼近就衝出去、self 對手離自己這麼近也直接打、back 對手拉開到離盾兵這麼遠就躲回去、far 離盾兵太遠就不躲了
+ *   out 盾兵離對手這麼近就衝出去、self 對手離自己這麼近也直接打、near、wait 盾兵在這個距離內幾秒還追不上（對手邊退邊打、或走不到）也衝出去、back 對手拉開到離盾兵這麼遠就躲回去、far 離盾兵太遠就不躲了
  */
-export const SHELTER = { behind: 1.5, side: 0.7, out: 7, self: 4, back: 12, far: 25 };
+export const SHELTER = { behind: 1.5, side: 0.7, out: 7, self: 4, near: 12, wait: 3, back: 16, far: 25 };
 export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 720, wait: 30, aid: 25, hear: 40, detour: 170 };
 export const CLASH = { size: 15, more: 5, half: 7, stare: 30, gather: 100, clean: 180, limit: 600 };
 

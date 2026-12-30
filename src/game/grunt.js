@@ -7,6 +7,7 @@ import { EnemyGroup } from './enemyGroup.js';
 import { nextState, STATES } from './enemyStates.js';
 import { chooseFoe } from './enemyTargeting.js';
 import { organize } from './enemySquad.js';
+import { followShield } from './shelter.js';
 import { sameCombatSide, STRAY_PROVOKE, WARY_WATCH } from './factions.js';
 
 const _side = new THREE.Vector3();
@@ -49,6 +50,7 @@ export class Grunt extends Enemy {
     this.spot = null;
     this.spots = null;
     this.searchFoe = null;
+    this.hideT = 0;               // 盾兵已經夠近、卻還躲在後面多久了
     this.brokeOut = false;        // 已經離開盾兵背後衝出去（shelter.js）
     this.quick = false;           // 剛看到敵人，下一發馬上射出（t.quickShot）
     // 沒有編隊的人自成一隊，守在出生的位置
@@ -201,7 +203,7 @@ export class Grunt extends Enemy {
 
   /** 正在互相打的第三方不算在敵方人數內 */
   countSides(ours) {
-    if (!OUTNUMBERED.types.includes(this.typeId)) return;
+    if (!OUTNUMBERED.types.includes(this.typeId) || (this.isMelee && this.group.vanguard)) return; // 有盾兵的隊伍，近戰兵不退守
     let foes = 0;
     for (const f of this.memory.foes.values()) {
       const { actor } = f;
@@ -240,7 +242,8 @@ export class Grunt extends Enemy {
 
   /** 追擊上限只管對方沒還手的追逐；交火中一律繼續打，停火 CHASE.recentHit 秒後才算追過頭 */
   updateLeash() {
-    if (this.memory.underFire) { this.leashed = false; return; }
+    const { vanguard } = this.group; // 跟著盾兵推進時不受追擊上限限制
+    if (this.memory.underFire || (this.isMelee && vanguard?.alive && !vanguard.resting)) { this.leashed = false; return; }
     if (this.resting) return;
     const d = this.pos.distanceTo(this.origin);
     if (this.foe) this.leashLimit = CHASE.leash[this.memory.tier(this.foe)];
@@ -283,7 +286,7 @@ export class Grunt extends Enemy {
   }
 
   /** 執行目前狀態的行動；渡鴉用自己的打法取代其中幾種 */
-  act(dt) { STATES[this.state].update(this, dt); }
+  act(dt) { if (!followShield(this, dt)) STATES[this.state].update(this, dt); }
 
   // ---------- 走位 ----------
   /** 走路時往旁邊讓開隊友；旁邊沒空間就照原路走，可以短暫穿過 */

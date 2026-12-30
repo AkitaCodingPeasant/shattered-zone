@@ -267,6 +267,8 @@ const track = {
     if (e.posts && !f.blind && e.raid.elapsed - f.infoAt < GUNNER.memory && holdPost(e, dt, f.pos)) return;
     // 盾兵還在推進：繼續跟在他後面
     if (e.isMelee && e.group.vanguard?.state === 'combat' && advanceBehindShield(e, dt, f.pos)) return;
+    // 盾兵倒了：直接衝過去，不包圍也不守著
+    if (e.isMelee && e.group.shieldDown) { if (approach(e, dt, f, e.t.run)) lose(); return; }
     if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
       if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();

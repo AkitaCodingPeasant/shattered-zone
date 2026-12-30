@@ -1,4 +1,5 @@
 import { ELITE, GARRISON_SHIELD } from '../data/raidEvents.js';
+import { rand } from '../core/util.js';
 import { ShieldGuard } from './ferryGuard.js';
 
 /** 盾兵從隊友那裡得到的情報：有人看得到對手，他就知道對手在哪裡。介面同 ferryKnight.js 的 FerryBand */
@@ -30,11 +31,37 @@ export class SquadShield extends ShieldGuard {
     this.name = `${this.f.name}・${this.t.name}`;
     this.forced = true;
     this.band.guards.push(this);
+    this.tellT = 0;
   }
 
   /** 沒有固定駐守時不休眠 */
   get alwaysActive() { return !!this.marching && !this.marching.parked; }
   paceAt() { return this.t.speed; }
+
+  update(dt) {
+    super.update(dt);
+    if (this.dead || this.state !== 'combat' || !this.sees || (this.tellT -= dt) > 0) return;
+    this.tellT = rand(0.2, 0.3);
+    this.tell(this.target);
+  }
+
+  /** 把對手的位置告訴全隊 */
+  tell(actor) {
+    if (!actor?.alive) return;
+    const news = { actor, pos: actor.pos, hitUsAt: this.raid.elapsed };
+    for (const e of this.band.group?.alive ?? []) {
+      if (!e.hostileTo(actor)) continue;
+      e.memory.told(news);
+      if (e.resting) e.thinkSoon();
+    }
+  }
+
+  /** 倒下時全隊都知道是誰，近戰兵從現在的位置重新算追擊上限，直接衝過去 */
+  die() {
+    super.die();
+    for (const e of this.band.group?.alive ?? []) e.origin.copy(e.pos);
+    this.tell(this.target);
+  }
 
   lead(group) {
     this.marching = this.band.group = group;

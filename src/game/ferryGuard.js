@@ -159,7 +159,7 @@ export class ShieldGuard extends FerryGuard {
       this.play('shove', { hits: new Set(), anchor: null });
       return;
     }
-    this.goTo(dt, to, this.paceAt(d), S.keep);
+    this.goTo(dt, to, this.paceAt(d), this.t.keep ?? S.keep);
   }
 
   advance(dt, a) {
