@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildMap } from '../data/map.js';
-import { buildMapArt, cellHeight } from './mapArt.js';
+import { buildMapArt, cellHeight, waterHeight } from './mapArt.js';
 import { buildPlatformMeshes, platformDecks } from './platforms.js';
 import { buildProp } from './propArt.js';
 import { makeChibi, poseChibi, poseChibiFeet } from './chibi.js';
@@ -107,7 +107,7 @@ function ferry() {
   mainLight(scene, 0xffa45c, 3.4, at, sunDir.clone().setY(0.34));
   const player = addPlayer(scene, at, Math.PI + 0.3);
   const barge = buildProp('barge');
-  barge.position.set(185.7, ground - 0.35, 243.6);
+  barge.position.set(185.7, waterHeight(map, 185, 243) - 0.5, 243.6); // 船底吃水約 0.35
   barge.rotation.y = 0.35;
   scene.add(barge);
   scene.traverse((o) => { if (o.name === 'river') o.material.roughness = 0.32; }); // 映出夕陽的反光

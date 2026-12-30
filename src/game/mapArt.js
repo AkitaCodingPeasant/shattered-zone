@@ -97,6 +97,9 @@ export function cellHeight(map, x, y) {
   return wallBaseHeight(map, y * map.W + x);
 }
 
+/** 水域格的水面高度 */
+export function waterHeight(map, x, y) { return map.level[y * map.W + x] * LEVEL_H - WATER_DROP; }
+
 /** 高山格整格由 addMountains 畫，地面與崖壁都跳過 */
 function isMountain(map, i) { return map.wallType[i] > 0 && map.wallStyle[i] === WALL_STYLE.mountain; }
 function isWater(map, i) { return map.floor[i] === TERRAIN.water; }
