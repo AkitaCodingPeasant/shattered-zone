@@ -3,6 +3,7 @@ import { CELL, CUTAWAY } from '../config.js';
 import { LEVEL_H, SIGHT_LEVELS, sightSkipTop } from '../data/terrain.js';
 import { Cutaway, CUT_LAYER } from './cutaway.js';
 import { DepthFocus } from './depthFocus.js';
+import { LAMP_GLSL, makeLampMap } from './lampLight.js';
 import { placeMergedParts } from './chibiMerge.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
@@ -386,6 +387,7 @@ export class Vision {
     this.resize();
 
     // ---- 合成 ----
+    this.lampMap = makeLampMap(world);
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: {
         ...slabUniforms,
@@ -408,6 +410,9 @@ export class Vision {
         projInv: { value: new THREE.Matrix4() },
         viewInv: { value: new THREE.Matrix4() },
         darkness: { value: DARKNESS },
+        tLamps: { value: this.lampMap },
+        lampPower: { value: 0 },
+        lampSize: { value: new THREE.Vector2(this.mapW, this.mapH) },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -508,6 +513,7 @@ export class Vision {
           }
           return vis;
         }
+        ${LAMP_GLSL}
         void main() {
           vec4 col = texture2D(tColor, vUv);
           float depth = texture2D(tDepth, vUv).x;
@@ -517,10 +523,11 @@ export class Vision {
           vec3 ghostPoint = worldAt(vUv, ghostDepth);
           vec3 ghostNormal = cross(dFdx(ghostPoint), dFdy(ghostPoint));
           float vis = depth < 1.0 ? visibility(wp, normal, depth) : 1.0;
+          if (depth < 1.0) col.rgb *= lampLight(wp);
           col.rgb *= mix(1.0 - darkness, 1.0, vis);
           if (ghostDepth < 1.0 && ghostDepth < depth) {
             vec4 cut = texture2D(tGhost, vUv); // a = 挖開的程度（見 cutaway.js）
-            vec3 ghost = cut.rgb * mix(1.0 - darkness, 1.0, visibility(ghostPoint, ghostNormal, ghostDepth));
+            vec3 ghost = cut.rgb * lampLight(ghostPoint) * mix(1.0 - darkness, 1.0, visibility(ghostPoint, ghostNormal, ghostDepth));
             col.rgb = mix(col.rgb, ghost, mix(1.0, ${CUTAWAY.opacity.toFixed(3)}, cut.a));
           }
           // 紅色輪廓：本身要描、而且旁邊有不用描的像素。畫在半透明的牆之後，才不會被沖淡
@@ -583,6 +590,9 @@ ${PLATFORM_SIGHT}
 
   /** 演出的景深：{ distance 對焦距離（公尺）, blur 最大模糊半徑（畫面高度的比例）}，null = 關閉 */
   setFocus(focus) { this.focus = focus; }
+
+  /** 路燈照亮周圍的強度，0 = 不亮 */
+  setLamps(power) { this.quadMat.uniforms.lampPower.value = this.lampMap ? power : 0; }
 
   /** 演出時取消視野外的暗色 */
   setLit(on) { this.quadMat.uniforms.darkness.value = on ? 0 : DARKNESS; }
@@ -873,6 +883,7 @@ ${PLATFORM_SIGHT}
     this.ghostRT.depthTexture.dispose();
     this.cutaway.dispose();
     this.quadMat.dispose();
+    this.lampMap?.dispose();
     this.quad.geometry.dispose();
     this.fan.geometry.dispose();
     this.fan.material.dispose();

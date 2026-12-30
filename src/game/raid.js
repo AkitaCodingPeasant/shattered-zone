@@ -227,7 +227,6 @@ export class Raid {
     scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(sky.sun, sky.sunPower));
     this.lightBase = { sky: this.hemi.color.clone(), sun: sun.color.clone(), skyPower: sky.skyPower, sunPower: sky.sunPower };
-    this.updateDaylight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.autoUpdate = false;
@@ -245,6 +244,8 @@ export class Raid {
     this.paths = new PathQueue(this.world);
     this.riverTime = this.world.buildMeshes(scene);
     this.vision = new Vision(renderer, this.world, scene);
+    this.vision.setLamps(sky.lamps);
+    this.updateDaylight();
 
     // ---- 出生點與撤離點（隨機開放全部撤離點的 EXTRACT_SHARE）----
     const bossSite = bossTest?.site;
@@ -556,6 +557,7 @@ export class Raid {
     hemi.groundColor.lerpColors(a.ground, b.ground, k);
     scene.fog.color.lerpColors(a.fog, b.fog, k);
     scene.background.copy(scene.fog.color);
+    this.vision.setLamps(mix('lamps'));
     if (this.lightFade) return;
     hemi.color.copy(base.sky);
     sun.color.copy(base.sun);

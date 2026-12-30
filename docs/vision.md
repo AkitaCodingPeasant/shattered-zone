@@ -123,3 +123,9 @@ indicator    = shared || (seen && bodySeen(e))   // 頭上的 ! / ?
 - 自動化瀏覽器的規則見 AGENTS.md。
 - 抖動：固定鏡頭（覆寫 `raid.updateCamera`，保留太陽那段）、一小步一小步移動玩家並截圖，統計來回翻轉的像素。平順移動時，每個像素最多只會翻一次。
 - 能見度：直接呼叫 `raid.partlySeen(e, y)`、`world.hasSightLOS(...)`，並讀 `e.mesh.visible`。
+
+## 日夜與路燈
+
+- 光線的顏色、時刻表與發光道具的範圍在 `src/data/dayCycle.js`，`Raid.updateDaylight()` 依 `raid.clock` 漸變。
+- 路燈不用 Three.js 的光源。`src/game/lampLight.js` 在開局把所有燈的光算成一張俯視貼圖（被牆擋住、記錄燈的高度），`vision.js` 合成畫面時每個像素查一次，把顏色乘亮。花費和燈的數量無關，內建顯示卡每幀約 0.5 毫秒，白天不查。
+- 新增會發光的地圖道具：在 `LAMPS` 加上種類、半徑與亮度。演出移動的道具不在貼圖裡，不會照亮周圍。
