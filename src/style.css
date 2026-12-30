@@ -213,7 +213,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 .skill-card:is(:hover, .vhover) { border-color: #6a746a; }
 .skill-card.on { border-color: #6fb3ff; background: #1f2a33; }
 .skill-card.on b::after { content: '　✓ 已選擇'; color: #6fb3ff; font-weight: normal; font-size: 12px; }
-button.demo { background: #2a3550; border-color: #4a6090; }
+button.dev { background: #2a3550; border-color: #4a6090; }
 #keys {
   position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
   font-size: 11px; color: rgba(255,255,255,.4); white-space: nowrap;

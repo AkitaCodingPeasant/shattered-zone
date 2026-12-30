@@ -56,6 +56,6 @@ npm run dev
 - [遊玩指南](docs/gameplay.md)：操作、撤離、整理物品、買賣和任務
 - [戰鬥規則](docs/combat.md)：武器、符文、刻印與刀返
 - [敵人與小隊](docs/enemy-ai.md)：敵人陣營、傭兵小隊與 Boss 模擬
-- [Boss 裝備說明](docs/boss-gear.md)：Boss 遺物、掉落與 Demo 召喚護符
+- [Boss 裝備說明](docs/boss-gear.md)：Boss 遺物、掉落與 Dev 召喚護符
 - [地圖與編輯工具](docs/maps.md)：地圖、高低差、掩體與地圖編輯器
 - [專案工作規則與開發入口](AGENTS.md)：修改程式、地圖或文件

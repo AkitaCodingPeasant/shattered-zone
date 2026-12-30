@@ -143,7 +143,7 @@ export function completeQuest(save, q, stash, force = false) {
   return true;
 }
 
-/** Demo 測試用：不管目標有沒有達成，直接交付進行中的任務。倉庫裡有的上交物品照扣，轉移撤離點的目的地也照樣開放 */
+/** Dev 測試用：不管目標有沒有達成，直接交付進行中的任務。倉庫裡有的上交物品照扣，轉移撤離點的目的地也照樣開放 */
 export function forceQuest(save, q, stash) {
   if (questStatus(save, q) !== 'active') return false;
   save.quests[q.id].prog = q.objectives.map(objNeed);

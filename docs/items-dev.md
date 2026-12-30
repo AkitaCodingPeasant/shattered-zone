@@ -1,6 +1,6 @@
 # 物品與存檔開發
 
-玩家操作見 [遊玩指南](gameplay.md)。遺物、內建刻印、Demo 召喚護符與開發者武器見 [Boss 裝備說明](boss-gear.md)。
+玩家操作見 [遊玩指南](gameplay.md)。遺物、內建刻印、Dev 召喚護符與開發者武器見 [Boss 裝備說明](boss-gear.md)。
 
 ## 常見改動
 
@@ -18,7 +18,7 @@
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
 | 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
-| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `demoOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
+| 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。商人會自動上架。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js`。新模型用了沒出現過的材質組合（雙面、透明、貼圖、平面著色等）時，要在同檔的 `MATERIAL_SAMPLES` 補一件，否則第一次丟到地上會因編譯著色器而卡頓 |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
@@ -27,7 +27,7 @@
 | 特殊行動 | `src/data/operations.js`，見 [特殊行動設計](special-operations.md#開發入口) |
 | 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve` 列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
 | 任務 NPC | 外觀在 `src/data/questNpcs.js`，位置與台詞在任務的 `talk` 目標，模型在 `src/game/questNpc.js`，對話時左下方的人像在 `src/ui/speaker.js`，嗓音在 `src/data/voices.js`。不放進 `raid.enemies`，所以敵人看不到、子彈也打不到 |
-| 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Demo 軍械庫的發放清單在 `src/ui/screens.js` |
+| 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Dev 軍械庫的發放清單在 `src/ui/screens.js` |
 
 ## 物品、格子與顯示
 
@@ -43,7 +43,7 @@
 - 三個存檔各自獨立，讀寫都在 `src/core/save.js`：`openSlot()` 切換，`loadSave()`、`writeSave()` 只動目前的存檔，`slotInfo()` 給選存檔畫面（`src/ui/saveSlots.js`）。存檔 1 沿用舊的 key。換存檔時 `StashScreen.reset()` 清掉畫面狀態。
 - 新存檔帶 `opening: true`，`main.js` 看到它就進新手關，不開倉庫；撤離或跳過時 `finishOpening()` 刪掉它、給起始物資，並留下 `save.intro`（還沒播的序章：`arrival` → `departure`，播完刪掉）。舊存檔沒有這個欄位。新手引導學過的步驟記在 `save.tips`，同時刪掉；步驟文字在 `src/data/tutorial.js`，完成條件在 `src/game/tutorial.js`。「走過一次可以跳過」記在 `localStorage` 的 `grayzone_opening_done`，不屬於任何存檔。
 - 玩家的名字是 `save.name`，序章登記後才有，舊存檔補預設名。字數、預設名與商人的稱呼在 `src/data/playerName.js`；商人的台詞要顯示 `{名字}`、`{稱呼}` 時，先經過 `core/progress.js` 的 `speech()`。
-- 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack, vault }`。`vault` 是裝備中的貼身鐵匣，陣亡時由 `main.js` 的 `onRaidEnd()` 保留。戰局中它不算在 `player.bag` 裡，所以彈藥與醫療用品不會從鐵匣消耗。新增物品欄位時要考慮舊存檔與既有 Demo 補發。
+- 存檔的出戰裝備格式為 `loadout { weapons, runes, armor, pockets, backpack, vault }`。`vault` 是裝備中的貼身鐵匣，陣亡時由 `main.js` 的 `onRaidEnd()` 保留。戰局中它不算在 `player.bag` 裡，所以彈藥與醫療用品不會從鐵匣消耗。新增物品欄位時要考慮舊存檔與既有 Dev 補發。
 - 死亡掉落由 `raid.onEnemyKilled()` 建立。一般敵人掉身上的武器與盔甲，物資依 `LOOT` 與 `ENEMY_PACKS` 配置。Boss 遺物件數由 `rollBossDrops()` 決定，細節見 [Boss 裝備說明](boss-gear.md)。
 - 任務進度存在 `save.quests[id] = { state, prog }`。正常入場時把副本交給 `QuestTracker`，Boss 模擬與試玩不追蹤。`onEnemyKilled()` 回報擊殺，指定武器取 `applyDamage()` 記下的 `lastPlayerWeapon`。
 - 託運（轉移撤離點直接前往下一張地圖）沿用倉庫畫面：`StashScreen.openShipping()` 把 `ctx().stash` 換成 `src/core/shipment.js` 的託運格，內容暫存在 `save.shipment`，由 `deliverShipment()` 送進倉庫。格數是 `config.js` 的 `SHIP_GRID`。

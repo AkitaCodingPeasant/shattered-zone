@@ -68,7 +68,7 @@ export function describeItem(item) {
     meta = `魔力 ${rune.mana}`;
     lines.push(rune.desc, `魔力 ${rune.mana}${rune.cd ? `｜冷卻 ${rune.cd}s` : ''}`);
     if (d.engrave) lines.push(`刻印槽，可刻在：${modFitsText(item.id)}（Q 施放）`);
-    if (rune.bossSummon) lines.push('裝在符文手環上，以 Z／X／C 施放。由 Demo 軍械庫發放，可重複使用。');
+    if (rune.bossSummon) lines.push('裝在符文手環上，以 Z／X／C 施放。由 Dev 軍械庫發放，可重複使用。');
   } else if (slot) {
     meta = MOD_SLOTS[slot];
     lines.push(...modEffects(item.id).map((e) => `${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}`), `${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`);
@@ -115,7 +115,7 @@ export function describeItem(item) {
   if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
   if (d.desc) lines.push(d.desc);
   if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}`);
-  if (d.weapon && d.demoOnly) lines.push('開發者武器：不能賣給商人');
+  if (d.weapon && d.devOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
     const from = sourcesOf(item.id), uses = recipesUsing(item.id);
     if (from.length) lines.push(`常見於：${from.join('、')}`);

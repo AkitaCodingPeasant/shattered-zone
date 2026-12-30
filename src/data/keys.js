@@ -5,7 +5,7 @@
  *   name、value、rarity、desc  同一般物品
  *   token     true＝銀片憑證，收在銀片包；省略＝鑰匙，收在鑰匙串（手提箱兩種都收）
  *   uses      可以開幾次，用完消失；省略＝不限次數。物品實例的 uses 記剩餘次數，價值照比例下降
- *   demoOnly  只在試驗場使用，不能賣
+ *   devOnly  只在試驗場使用，不能賣
  * 所有鑰匙都不上架（noShop），取得方式由掉落或任務另外設定。
  *
  * 鎖記著「哪些鑰匙能開」，所以一把鑰匙可以對多個鎖，一個鎖也可以有多把鑰匙。放在 maps/<id>/objects.js：
@@ -43,10 +43,10 @@ export const KEYS = {
   key_villager: { name: '鄉民鑰匙', value: 3000, rarity: 3, desc: '海崖港城外的鄉民共用的鑰匙，打得開南田農舍、林邊農舍和漁村的修網屋。' },
   key_resident: { name: '住民鑰匙', value: 3000, rarity: 3, desc: '海崖港城城內民宅的鑰匙，河岸、西街和東街三間小屋用的是同一種鎖。' },
   key_fisher: { name: '漁人鑰匙', value: 8000, rarity: 4, uses: 10, desc: '柳渡村漁人共用的鑰匙，帶著魚腥味，打得開濕地燻魚場的船屋。' },
-  key_test_copper: { name: '銅鑰匙', value: 3000, rarity: 3, demoOnly: true, desc: '試驗用：同時打得開寶庫和捷徑。' },
-  key_test_iron: { name: '鐵鑰匙', value: 1200, rarity: 2, uses: 2, demoOnly: true, desc: '試驗用：打得開上鎖的武器箱與保險箱。鑰匙齒已經快磨平了。' },
-  key_test_rusty: { name: '鏽鑰匙', value: 300, rarity: 1, uses: 1, demoOnly: true, desc: '試驗用：這把鑰匙不會發給你，用來看缺鑰匙時的提示。' },
-  token_test: { name: '鬥場憑證', value: 5000, rarity: 4, token: true, uses: 1, demoOnly: true, desc: '試驗用：刻著通行紋路的銀片，打得開鬥場大門。' },
+  key_test_copper: { name: '銅鑰匙', value: 3000, rarity: 3, devOnly: true, desc: '試驗用：同時打得開寶庫和捷徑。' },
+  key_test_iron: { name: '鐵鑰匙', value: 1200, rarity: 2, uses: 2, devOnly: true, desc: '試驗用：打得開上鎖的武器箱與保險箱。鑰匙齒已經快磨平了。' },
+  key_test_rusty: { name: '鏽鑰匙', value: 300, rarity: 1, uses: 1, devOnly: true, desc: '試驗用：這把鑰匙不會發給你，用來看缺鑰匙時的提示。' },
+  token_test: { name: '鬥場憑證', value: 5000, rarity: 4, token: true, uses: 1, devOnly: true, desc: '試驗用：刻著通行紋路的銀片，打得開鬥場大門。' },
 };
 
 /** 鎖的設定有沒有問題：回傳錯誤訊息，沒問題回傳 null */

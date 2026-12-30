@@ -16,9 +16,9 @@
 
 槍聲在 `src/core/audio.js` 的 `playShot()`，音量與回音的倍率集中在檔案開頭。室內範圍由 `src/data/rooms.js` 在載入地圖時從牆和地板推算，地圖不必另外標記；木地板與軍械庫地板一律算室內。
 
-## Demo 版與正式版
+## Dev 工具（與試玩版不同）
 
-`src/config.js` 的 `DEMO` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕（按過補齊軍械庫後，進行中的任務會多出「強制交付」，不看目標直接完成），改成 `false` 時隱藏。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
+「Dev」指開發測試用的功能；「試玩版（demo）」指之後給玩家的版本，範圍見 [劇情背景](story.md#試玩版)。`src/config.js` 的 `DEV_TOOLS` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕（按過補齊軍械庫後，進行中的任務會多出「強制交付」，不看目標直接完成），改成 `false` 時隱藏，打包試玩版或正式版前要改。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
 
 ## 藏身處
 

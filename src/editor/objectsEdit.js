@@ -189,7 +189,7 @@ const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點
 function lootOptions(now) {
   const option = (id, name) => `<option value="${id}" ${id === now ? 'selected' : ''}>${name}</option>`;
   const groups = {};
-  for (const [id, d] of Object.entries(ITEMS)) if (!d.boss && !d.demoOnly) (groups[d.cat] ??= []).push(option(id, d.name));
+  for (const [id, d] of Object.entries(ITEMS)) if (!d.boss && !d.devOnly) (groups[d.cat] ??= []).push(option(id, d.name));
   return `<optgroup label="隨機一件">${Object.entries(GROUND_LOOT).map(([id, t]) => option(id, t.name)).join('')}</optgroup>`
     + Object.entries(groups).map(([cat, list]) => `<optgroup label="${CAT_NAME[cat] ?? cat}">${list.join('')}</optgroup>`).join('');
 }

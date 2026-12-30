@@ -131,9 +131,9 @@ export const ITEMS = {
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, cast: MELEE_ATTACKS.heron_dash[0] },
   },
   // ---------- 開發者武器 ----------
-  // 只能從 Demo 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）
+  // 只能從 Dev 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）
   sun_sword: {
-    name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, demoOnly: true, noShop: true,
+    name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, devOnly: true, noShop: true,
     desc: '白刃鏤空，火在裡面流。',
     blessing: { hp: 500, heal: 5, every: 0.1, move: 2, stamina: true },
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 6, trail: 0xff8a2a, combo: MELEE_ATTACKS.sun_sword,
@@ -259,9 +259,9 @@ export const ITEMS = {
   box_ammo:   { name: '彈藥箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
   box_weapons: { name: '武器箱', cat: 'box', value: 8000, stack: 1, rarity: 3, box: { size: [10, 4], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
   box_packs:  { name: '行囊箱', cat: 'box', value: 4000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
-  // 開發版限定（demoOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
-  box_hats:     { name: '帽子架', cat: 'box', value: 0, stack: 1, rarity: 2, demoOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['head'], count: true }, desc: '高高的木製立架，一層一層掛滿帽子和頭盔。' },
-  box_wardrobe: { name: '衣櫃',   cat: 'box', value: 0, stack: 1, rarity: 2, demoOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['body'], count: true }, desc: '雙門大衣櫃，再厚重的胸甲也掛得進去。' },
+  // 開發版限定（devOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
+  box_hats:     { name: '帽子架', cat: 'box', value: 0, stack: 1, rarity: 2, devOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['head'], count: true }, desc: '高高的木製立架，一層一層掛滿帽子和頭盔。' },
+  box_wardrobe: { name: '衣櫃',   cat: 'box', value: 0, stack: 1, rarity: 2, devOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['body'], count: true }, desc: '雙門大衣櫃，再厚重的胸甲也掛得進去。' },
   // 貼身鐵匣：裝在身上的鐵匣欄，陣亡時連內容物一起保留。不限 cats，但放不下武器、盔甲、背包和其他鐵匣（見 core/grid.js）
   // 等級順序：錫匣（開局就有）→ 黃銅匣 → 熟鐵匣 → 精鋼匣 → 祕銀匣
   vault_tin:    { name: '錫匣',   cat: 'box', value: 500,   stack: 1, rarity: 1, box: { size: [1, 1], vault: true }, desc: '巴掌大的錫匣，只裝得下一件小東西，死了也帶得回來。' },
@@ -318,13 +318,13 @@ for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'a
 
 // ---------- 鑰匙與銀片憑證（依 keys.js）----------
 for (const [id, k] of Object.entries(KEYS)) {
-  ITEMS[id] = { name: k.name, cat: k.token ? 'token' : 'key', value: k.value, stack: 1, rarity: k.rarity, key: { uses: k.uses }, desc: k.desc, demoOnly: k.demoOnly, noShop: true };
+  ITEMS[id] = { name: k.name, cat: k.token ? 'token' : 'key', value: k.value, stack: 1, rarity: k.rarity, key: { uses: k.uses }, desc: k.desc, devOnly: k.devOnly, noShop: true };
 }
 
-// ---------- Demo 召喚護符 ----------
-export const DEMO_SUMMON_IDS = Object.keys(SUMMON_RUNES);
-for (const id of DEMO_SUMMON_IDS) {
-  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rarity: 6, rune: id, demoOnly: true, noShop: true };
+// ---------- Dev 召喚護符 ----------
+export const DEV_SUMMON_IDS = Object.keys(SUMMON_RUNES);
+for (const id of DEV_SUMMON_IDS) {
+  ITEMS[id] = { name: `${SUMMON_RUNES[id].name}護符`, cat: 'rune', value: 0, stack: 1, rarity: 6, rune: id, devOnly: true, noShop: true };
 }
 
 // ---------- 尺寸 ----------
@@ -390,7 +390,7 @@ export function shotDef(def, ammoId) {
   return d;
 }
 
-export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && !ITEMS[id].demoOnly);
+export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && !ITEMS[id].devOnly);
 export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engrave);
 /** 物品對應的符文定義（不是符文銀片回傳 null） */
 export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);
@@ -506,7 +506,7 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
 export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
 /** 正式的鑰匙與銀片憑證（不含試驗用的） */
-export const KEY_ITEM_IDS = Object.keys(KEYS).filter((id) => !KEYS[id].demoOnly);
+export const KEY_ITEM_IDS = Object.keys(KEYS).filter((id) => !KEYS[id].devOnly);
 /** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
 export const usesText = (it) => {
   const max = ITEMS[it.id].key?.uses;

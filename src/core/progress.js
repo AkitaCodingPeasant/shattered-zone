@@ -75,7 +75,7 @@ export function recordSale(save, traderId, id) {
 /** 打完一局：限量貨補滿 */
 export function restock(save) { save.progress.sold = {}; }
 
-// ---------- Demo 按鈕 ----------
+// ---------- Dev 按鈕 ----------
 export function unlockAll(save) {
   addTo(save.progress.maps, DEPLOY_MAPS.map((m) => m.id));
   addTo(save.progress.met, TRADERS.map((t) => t.id));

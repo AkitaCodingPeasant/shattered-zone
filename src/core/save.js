@@ -239,7 +239,7 @@ export const openingLoadout = () => ({
   vault: makeItem('vault_tin'), // 貼身鐵匣（內容物在 vault.contents），陣亡時保留
 });
 
-/** 新存檔：從新手關開始，身上只有一把手弩與幾支弩矢。要全套裝備測試時用倉庫的「Demo：補齊軍械庫」 */
+/** 新存檔：從新手關開始，身上只有一把手弩與幾支弩矢。要全套裝備測試時用倉庫的「Dev：補齊軍械庫」 */
 export function defaultSave() {
   return {
     // name 玩家的名字：序章登記後才有（data/playerName.js）
@@ -280,6 +280,7 @@ export function loadSave() {
         dropRemovedItems(s);
       }
       while (s.loadout.weapons.length < 3) s.loadout.weapons.push(null);
+      if (s.demoForce) { s.devForce = true; delete s.demoForce; } // 欄位改名：Demo 按鈕改叫 Dev
       if (!s.skill || s.skill === 'sprint') s.skill = 'roll'; // sprint：已移除的「高速衝刺」
       // 舊存檔沒有符文手環：補上空手環，倉庫送一張震地擊
       if (!s.loadout.runes) {

@@ -13,7 +13,7 @@ export const STASH_W = 12;        // 倉庫與商人貨架寬（格）
 export const SHIP_GRID = [5, 5];   // 轉移撤離點的託運格（寬、高）
 export const STASH_H = 40;        // 倉庫高（格）
 export const START_MONEY = 1500;
-export const DEMO = true;         // Demo 版：倉庫顯示 Demo 按鈕（補齊軍械庫、信任全滿、全部解鎖）；正式版改成 false
+export const DEV_TOOLS = true;    // 開發工具：倉庫顯示 Dev 按鈕（補齊軍械庫、信任全滿、全部解鎖）；給玩家的版本（試玩版、正式版）改成 false
 
 export const PLAYER = {
   hp: 100,
