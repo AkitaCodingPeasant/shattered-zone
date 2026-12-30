@@ -7,6 +7,8 @@ import { fanOffsets, limitFanHits } from './fanShot.js';
 import { makeAimLine, muzzleOf } from './models.js';
 
 const SLIDE_TURNS = [0, 0.6, -0.6, 1.2, -1.2]; // 滑退方向和正後方的夾角，前面的走不通才試後面的
+const VELOCITY_LAG = 0.1;                    // 估算對手速度的平滑時間
+const _v = new THREE.Vector3();
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
@@ -22,6 +24,10 @@ export class StagArcher extends Enemy {
     this.isBoss = true;
     this.ward = null;       // 護送對象 { pos }，沒有就守著出生點
     this.act = null;
+    this.velocity = new THREE.Vector3(); // 對手的移動速度，預判用
+    this.tracked = { who: null, pos: new THREE.Vector3() };
+    this.lead = this.pickLead();
+    this.shotYaw = null;    // 單射的紅線方向，沒有就不畫
     this.side = Math.random() < 0.5 ? 1 : -1;
     this.flipT = 0;
     this.gapT = 0;          // 下一次出手前還要多久
@@ -94,6 +100,8 @@ export class StagArcher extends Enemy {
   // ---------- 戰鬥 ----------
   doCombat(dt) {
     const t = this.target;
+    this.track(dt);
+    this.shotYaw = null;
     this.gapT -= dt;
     this.volleyT -= dt;
     this.slideT -= dt;
@@ -107,21 +115,41 @@ export class StagArcher extends Enemy {
       if (this.chase(dt, this.lastKnown, this.t.run) || this.lostT > STAG_AI.giveUp) this.enterSearch(this.lastKnown, true);
       return;
     }
-    this.face(yaw, dt, STAG_AI.turn);
+    const aim = this.yawTo(_v.copy(t.pos).addScaledVector(this.velocity, this.lead * d / STAG_SHOT.shot.speed));
+    const wait = Math.max(this.gapT, (1 - this.drawn) * STAG_SHOT.draw, STAG_SHOT.lock - this.seenT); // 離放箭還有多久
+    this.face(wait <= STAG_SHOT.warn ? aim : yaw, dt, STAG_AI.turn);
     if (d < STAG_SLIDE.near && this.trySlide(yaw)) return;
     const covered = world.coverBetween(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
-    if (covered || d > STAG_AI.far + 4) { this.chase(dt, t.pos, this.t.run); return; }
+    if (covered || d > STAG_AI.far + 4) { this.seenT = 0; this.chase(dt, t.pos, this.t.run); return; }
     this.path = [];
     this.glide(dt, yaw, d, STAG_AI.glide * (this.drawn > 0 ? STAG_SHOT.slow : 1));
-    if (Math.abs(angleDiff(this.yaw, yaw)) > 0.1) return;
-    if (this.volleyT <= 0 && d <= STAG_VOLLEY.range) {
+    const volley = this.volleyT <= 0 && d <= STAG_VOLLEY.range;
+    if (!volley && wait <= STAG_SHOT.warn) this.shotYaw = aim;
+    if (Math.abs(angleDiff(this.yaw, volley ? yaw : aim)) > 0.1) return;
+    if (volley) {
       this.act = { kind: 'volley', t: 0, wave: 0, shot: 0, start: STAG_VOLLEY.windup, yaw };
       this.drawn = 0;
-    } else if (this.drawn >= 1 && this.gapT <= 0 && this.seenT >= STAG_SHOT.lock) {
-      this.loose(yaw, STAG_SHOT.shot);
+    } else if (wait <= 0) {
+      this.loose(aim, STAG_SHOT.shot);
       this.drawn = 0;
+      this.lead = this.pickLead();
+      this.shotYaw = null;
       this.gapT = rand(...STAG_SHOT.gap);
     }
+  }
+
+  /** 下一箭預判多少（STAG_SHOT.aims） */
+  pickLead() {
+    let r = Math.random();
+    return (STAG_SHOT.aims.find(([chance]) => (r -= chance) < 0) ?? STAG_SHOT.aims[0])[1];
+  }
+  /** 估算對手的移動速度 */
+  track(dt) {
+    const t = this.sees ? this.target : null, { velocity, tracked } = this;
+    if (t && t === tracked.who && dt > 0) velocity.lerp(_v.subVectors(t.pos, tracked.pos).divideScalar(dt).setY(0).clampLength(0, STAG_SHOT.maxLead), 1 - Math.exp(-dt / VELOCITY_LAG));
+    else velocity.set(0, 0, 0);
+    tracked.who = t;
+    if (t) tracked.pos.copy(t.pos);
   }
 
   /** 附近有敵人就拉弓、拉滿後一直拉著；沒有敵人就放下 */
@@ -241,17 +269,17 @@ export class StagArcher extends Enemy {
   update(dt) {
     if (!this.dead) this.tickDraw(dt);
     super.update(dt);
-    if (this.state !== 'combat') this.act = null;
+    if (this.state !== 'combat') { this.act = null; this.shotYaw = null; }
     this.showWarnings();
   }
-  /** 紅線：散射時每支箭一條；看到對手、拉著弓時一條 */
+  /** 紅線：散射時每支箭一條；單射在放箭前一刻才亮一條 */
   showWarnings() {
     const a = this.act, volley = a?.kind === 'volley';
     const lines = Object.values(this.warnings);
     for (const line of lines) line.visible = false;
-    if (this.dead || !(volley || (!a && this.drawn > 0 && this.state === 'combat' && this.sees))) return;
+    if (this.dead || !(volley || (!a && this.shotYaw != null))) return;
     const from = muzzleOf(this.pos, this.yaw), k = this.drawK, spot = this.aimSpot();
-    const { range } = (volley ? STAG_VOLLEY : STAG_SHOT).shot, base = volley ? a.yaw : this.yaw;
+    const { range } = (volley ? STAG_VOLLEY : STAG_SHOT).shot, base = volley ? a.yaw : this.shotYaw;
     const slope = this.raid.slopeTo(from, spot.x, spot.y, spot.z);
     (volley ? this.offsets(a.wave).slice(a.shot) : [0]).forEach((offset, i) => {
       const yaw = base + offset, dx = Math.sin(yaw), dz = Math.cos(yaw), line = lines[i], thick = k > 0.8 ? 1.8 : 1;

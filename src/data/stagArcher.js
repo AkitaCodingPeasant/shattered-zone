@@ -6,7 +6,8 @@
  * STAG_AI：near、far 想保持的距離，glide 橫移速度，turn 轉身速度，flip 每隔多久換一次橫移方向，
  *   giveUp 多久沒看到對手就改成搜索，leash 離護送對象（沒有就是出生點）最遠多遠，超過就放棄追擊。
  * STAG_SHOT：單射。ready 敵人在多近時就先拉弓（不必看到人），draw 拉滿要多久，lock 拉滿後要看到對手多久才放箭，
- *   slow 拉著弓時的橫移倍率，gap 放箭後多久才能再放，shot 射擊數值。
+ *   slow 拉著弓時的橫移倍率，gap 放箭後多久才能再放，warn 放箭前多久才亮紅線，shot 射擊數值。
+ *   aims 每箭瞄哪裡的 [機率, 預判比例]：0 是對手現在的位置，1 是照他現在的走法、箭到時會在的位置，0.5 是兩點的中點。maxLead 預判時採用的目標速度上限。
  * STAG_VOLLEY：散射，邊移動邊連放幾輪。counts 每輪支數，每輪差一支，才會落在前一輪的空隙；step 相鄰兩支的夾角。
  *   每輪從正上方看順時針依序射出，sweep 秒內射完。windup 第一輪的預告，lock 第一支紅線出現後多久鎖定方向，
  *   next 射完一輪後隔多久射下一輪，end 收勢多久，slow 散射與收勢時的橫移倍率，
@@ -24,7 +25,8 @@ export const STAG_PROFILE = {
 export const STAG_AI = { near: 14, far: 22, glide: 4.2, turn: 9, flip: [0.9, 2], giveUp: 6, leash: 60 };
 
 export const STAG_SHOT = {
-  ready: 40, draw: 0.6, lock: 0.1, slow: 0.75, gap: [0.6, 1],
+  ready: 40, draw: 0.6, lock: 0.1, slow: 0.75, gap: [0.6, 1], warn: 0.25,
+  aims: [[0.35, 0], [0.35, 1], [0.3, 0.5]], maxLead: 7,
   shot: { damage: 65, pen: 5, speed: 70, range: 45, spread: 0.01 },
 };
 
