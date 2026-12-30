@@ -119,6 +119,8 @@ indicator    = shared || (seen && bodySeen(e))   // 頭上的 ! / ?
 
 `raid.updateCamera` 讓太陽跟著玩家移動，但目標點對齊陰影貼圖的像素（`SUN_AXIS_X`／`SUN_AXIS_Y`、`SHADOW_TEXEL`），所以走路時影子邊緣不會閃。改陰影範圍（`SHADOW_HALF`）或解析度（`SHADOW_RES`）時，這個對齊會自動跟著。
 
+更新次數與開關由畫質決定（`src/core/quality.js` 的 `shadows`），在 `raid.render()` 套用。關掉時把 `shadow.intensity` 設 0 並停止更新，不要改 `castShadow`：那會讓所有著色器重編，戰局中切換會卡頓。
+
 ## 驗證方式
 
 - 自動化瀏覽器的規則見 AGENTS.md。

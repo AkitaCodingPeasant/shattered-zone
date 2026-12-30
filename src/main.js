@@ -30,11 +30,13 @@ import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 import { TitleMenu } from './ui/titleMenu.js';
+import { bindDisplayPanel, displayPanelOpen, showDisplayPanel } from './ui/displayPanel.js';
+import { quality } from './core/quality.js';
 
 // ---- 渲染器 ----
 const renderer = new THREE.WebGLRenderer();
 const MAX_RENDER_PIXELS = 1920 * 1080;
-let renderScale = 1;
+let renderScale = quality().scale ?? 1;
 
 function resizeRenderer() {
   const width = Math.max(1, innerWidth);
@@ -444,6 +446,7 @@ function syncInputMode() {
 
 function setPaused(v) {
   paused = v;
+  showDisplayPanel(false);
   syncInputMode();
   if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
@@ -502,9 +505,14 @@ document.getElementById('btn-abandon').addEventListener('click', () => {
   raid.deathT = 0;
 });
 
-addEventListener('resize', () => {
+function resizeView() {
   resizeRenderer();
   if (raid) raid.resize();
+}
+addEventListener('resize', resizeView);
+bindDisplayPanel(() => {
+  renderScale = quality().scale ?? 1; // 選「自動」時從最清楚重新開始
+  resizeView();
 });
 
 // ---- 主迴圈 ----
@@ -517,7 +525,7 @@ let slowFrames = 0;
 let scaleAfter = 0;
 
 function adjustRenderScale(now, frameMs) {
-  if (document.hidden || paused || frameMs >= 250 || now < scaleAfter) {
+  if (quality().scale || document.hidden || paused || frameMs >= 250 || now < scaleAfter) {
     frameWindowStart = 0;
     return;
   }
@@ -562,6 +570,7 @@ function frame(now) {
   if (state === 'raid' && raid) {
     if (input.wasPressed('Escape')) {
       if (raid.invOpen) raid.closeInv();
+      else if (paused && displayPanelOpen()) showDisplayPanel(false);
       else if (!paused && raidUI.map.close()) { /* 先關大地圖 */ }
       else if (!paused && raid.player.runes.cancelAim()) { /* 先取消符文瞄準 */ }
       else setPaused(!paused);

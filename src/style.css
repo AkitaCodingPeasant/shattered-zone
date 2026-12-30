@@ -474,6 +474,12 @@ button.dev { background: #2a3550; border-color: #4a6090; }
   background: radial-gradient(ellipse at center, #1f2620 0%, #0c0e0c 100%);
 }
 #pause { background: rgba(8,10,8,.8); }
+#pause .card[hidden] { display: none; }
+#pause:has(#pause-display:not([hidden])) { background: rgba(8,10,8,.3); } /* 看得到畫質的差別 */
+.display-row { display: flex; align-items: center; justify-content: space-between; gap: 28px; margin: 4px 0 10px; }
+#display-quality { display: flex; gap: 6px; }
+#display-quality button { min-width: 62px; padding: 7px 12px; }
+#display-quality button[aria-pressed="true"] { border-color: #d8b35c; color: #ffe3a1; }
 #pause-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 34px; margin: 4px 0 10px; font-size: 14px; }
 #pause-keys div { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 #pause-keys dt { display: flex; gap: 3px; }

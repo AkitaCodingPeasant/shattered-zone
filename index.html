@@ -348,7 +348,7 @@
 
   <!-- ===== 暫停 ===== -->
   <div id="pause" class="screen hidden">
-    <div class="card">
+    <div id="pause-main" class="card">
       <h1>暫停</h1>
       <dl id="pause-keys">
         <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移動</dd></div>
@@ -371,7 +371,13 @@
         <div><dt><kbd>L</kbd></dt><dd>俯視</dd></div>
       </dl>
       <button id="btn-resume" class="primary">繼續</button>
+      <button id="btn-display">顯示</button>
       <button id="btn-abandon" class="danger">放棄戰局（視為陣亡）</button>
+    </div>
+    <div id="pause-display" class="card" hidden>
+      <h1>顯示</h1>
+      <div class="display-row"><span>畫質</span><div id="display-quality" role="group" aria-label="畫質"></div></div>
+      <button id="btn-display-back">返回</button>
     </div>
   </div>
 

@@ -18,6 +18,7 @@ import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
+import { quality } from '../core/quality.js';
 import { World } from './world.js';
 import { PLAYER_SEARCH_VOLUME, RUMMAGE_GAP, openSound, rummageSound } from '../data/bodySounds.js';
 import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swingSound } from '../data/meleeSounds.js';
@@ -103,7 +104,6 @@ const nextHidden = (grid) => grid?.items.filter(hiddenItem).sort((a, b) => a.y -
 
 const AIM_LOOK = 0.5;      // 瞄準時鏡頭往準星方向偏移的比例（不瞄準時是 CAMERA.lookAhead）
 const AIM_KICK_TIME = 0.1; // 每發後座力移動準星的時間（秒）
-const SHADOW_INTERVAL = 1 / 30;
 // 太陽：相對玩家的位置固定；陰影貼圖範圍 ±SHADOW_HALF 公尺、SHADOW_RES 像素
 const SUN_OFFSET = new THREE.Vector3(18, 27, -12);
 const SHADOW_HALF = 34, SHADOW_RES = 1024;
@@ -231,7 +231,8 @@ export class Raid {
     sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.autoUpdate = false;
     sun.shadow.needsUpdate = true;
-    this.nextShadowUpdate = SHADOW_INTERVAL / 2;
+    this.nextShadowUpdate = 0;
+    this.shadowRate = null; // 目前套用的陰影更新次數（core/quality.js）
     Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 90 });
     sun.shadow.bias = -0.0006;
     scene.add(sun, sun.target);
@@ -3049,12 +3050,21 @@ export class Raid {
   render() {
     const scene = this.cutscenes.active;
     this.riverTime.value = this.elapsed + this.cutscenes.clock;
-    if (scene) this.sun.shadow.needsUpdate = true;
-    const delay = this.elapsed - this.nextShadowUpdate;
-    if (delay >= 0) {
-      this.sun.shadow.needsUpdate = true;
-      this.nextShadowUpdate += (Math.floor(delay / SHADOW_INTERVAL) + 1) * SHADOW_INTERVAL;
+    const { shadow } = this.sun, rate = quality().shadows;
+    // 暫停中換畫質也要馬上重畫。關陰影只調成透明、不拿掉燈的陰影，著色器才不用重編
+    if (rate !== this.shadowRate) {
+      this.shadowRate = rate;
+      shadow.intensity = rate ? 1 : 0;
+      shadow.needsUpdate = true;
+      this.nextShadowUpdate = this.elapsed;
     }
+    if (scene) shadow.needsUpdate = true;
+    const delay = this.elapsed - this.nextShadowUpdate;
+    if (rate && delay >= 0) {
+      shadow.needsUpdate = true;
+      this.nextShadowUpdate += (Math.floor(delay * rate) + 1) / rate;
+    }
+    if (!rate) shadow.needsUpdate = false;
     const outline = !scene && this.player.alive && this.enemies.some((e) => !e.dead && e.mesh.visible);
     this.vision.render(this.scene, this.camera, outline);
   }
