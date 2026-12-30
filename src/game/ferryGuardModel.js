@@ -3,6 +3,7 @@ import { FERRY_SHIELD } from '../data/ferryKnight.js';
 import { brass, brightSilver, cord, cylinder, dome, fuse, material, mesh, onBody, plate, slab, stud, tapered, wrap, y } from './bossGear.js';
 import { heron, ivory, lathe, mail, rope, slit, steel, steelDark, strap, teal, tealDark, wood } from './ferryKnightModel.js';
 import { setChibiWeapon } from './chibi.js';
+import { makeTroopPlume } from './troopBadge.js';
 
 /**
  * 渡口騎士艾德蒙的手下：盾兵、槍兵、弩兵。和騎士同一套青綠、象牙白與蒼鷺紋章，裝備簡單得多。
@@ -17,7 +18,7 @@ const quiltDark = material(0x857a60, 0.97);
 const SHIELD_ARC = FERRY_SHIELD.arc;
 const SHIELD_R = 0.66, SHIELD_TALL = 1.24;
 /** 原點是左手的握把，+z 是正面 */
-function shield() {
+function shield(crested) {
   const g = new THREE.Group(), body = new THREE.Group(), half = SHIELD_ARC / 2, h = SHIELD_TALL / 2;
   body.position.set(0, 0, 0.08 - SHIELD_R);
   g.add(body);
@@ -31,9 +32,18 @@ function shield() {
     body.add(wall(SHIELD_R, SHIELD_R + 0.04, -h + 0.06, h - 0.05, s * half * 0.72, 0.075, ivory), cord([at(s * half, SHIELD_R + 0.018, -h), at(s * half, SHIELD_R + 0.018, 0), at(s * half, SHIELD_R + 0.018, h)], 0.034, steel, 4));
     for (const v of [-0.4, 0, 0.4]) body.add(front(stud(0.024, brass, 0, 0, 0), s * half * 0.93, v, 0.045));
   }
-  const crest = heron();
-  crest.scale.setScalar(2.3);
-  body.add(front(crest, -0.03, 0.06, 0.036));
+  if (crested) {
+    const crest = heron();
+    crest.scale.setScalar(2.3);
+    body.add(front(crest, -0.03, 0.06, 0.036));
+  } else {
+    // 三道人字紋，和正規軍的背旗相同
+    for (const v of [0.24, 0.02, -0.2]) for (const s of SIDES) {
+      const bar = front(slab(0.3, 0.09, 0.02, 0.005, ivory, 0, 0, 0), s * 0.19, v, 0.045);
+      bar.rotation.set(0, s * 0.19, -s * 0.5, 'YXZ');
+      body.add(bar);
+    }
+  }
   g.add(slab(0.18, 0.045, 0.05, 0.012, strap, 0, 0, 0));
   return fuse(g);
 }
@@ -124,8 +134,22 @@ const glove = (cuff) => fuse(new THREE.Group().add(mesh(new THREE.SphereGeometry
 const SCALES = { shield: [1.12, 1.1, 1.1], spear: [1, 1.08, 1], bow: [0.96, 1, 0.96] };
 const HEADS = { shield: bucketHelm, spear: kettleHat, bow: hood };
 const parts = {};
-/** kind：'shield' 盾兵、'spear' 槍兵、'bow' 弩兵 */
-export function outfitFerryGuard(char, kind) {
+/** 正規軍的配色：青綠換成軍紅、象牙白換成淺鐵灰、蒼鷺紋章拿掉 */
+const armyRed = material(0x9a4030, 0.95), armyIron = material(0xc9cbc6, 0.8);
+const ARMY = new Map([[teal, armyRed], [tealDark, material(0x5e2a22, 0.96)], [ivory, armyIron]]);
+armyRed.side = THREE.DoubleSide;
+/** 渡口盾兵的裝備換成正規軍配色，頭上插羽飾 */
+export function outfitRegularShield(char) {
+  outfitFerryGuard(char, 'shield', false);
+  const { inner, head } = char.userData;
+  inner.traverse((o) => { if (o.isMesh && ARMY.has(o.material)) o.material = ARMY.get(o.material); });
+  const plume = makeTroopPlume('regular');
+  plume.position.set(0, 0.28, -0.05);
+  head.add(plume);
+}
+
+/** kind：'shield' 盾兵、'spear' 槍兵、'bow' 弩兵；crest 盾上要不要有蒼鷺紋章 */
+export function outfitFerryGuard(char, kind, crest = true) {
   parts[kind] ??= { body: body(kind), head: HEADS[kind](), glove: glove(kind === 'shield' ? steel : kind === 'spear' ? steelDark : tealDark) };
   const own = parts[kind], u = char.userData;
   char.scale.set(...SCALES[kind]);
@@ -135,9 +159,10 @@ export function outfitFerryGuard(char, kind) {
   u.head.add(own.head.clone());
   for (const hand of Object.values(u.hands)) hand.add(own.glove.clone());
   if (kind === 'shield') {
-    parts.pavise ??= shield();
+    const pavise = crest ? 'pavise' : 'plainPavise';
+    parts[pavise] ??= shield(crest);
     parts.sword ??= shortSword();
-    u.shield = parts.pavise.clone();
+    u.shield = parts[pavise].clone();
     u.hands.l.add(u.shield);
     u.pivot.add(parts.sword.clone());
   } else if (kind === 'spear') {

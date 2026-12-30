@@ -506,7 +506,7 @@ export const FACTION_HEAD_LOOKS = {
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(row(9, -1.25, 1.25).map((a) => { const r = 0.27 + 0.135 * Math.cos(a); return new THREE.Vector3(Math.sin(a) * r, -0.19, Math.cos(a) * r); })), 16, 0.0125, 6, false),
         new THREE.CylinderGeometry(0.03, 0.045, 0.06, 10).translate(0, 0.37, -0.02),
       ]), M.silver()),
-      ...(u.mercenaryFeather ? [] : [1, -1].map((s) => onHead(merged(`armyPlume${s}`, () => row(5, 0, 4).map((k) => spike([
+      ...(u.ownPlume ? [] : [1, -1].map((s) => onHead(merged(`armyPlume${s}`, () => row(5, 0, 4).map((k) => spike([
         [s * 0.012, 0.385, -0.02], [s * (0.03 + k * 0.012), 0.47 - k * 0.018, -0.13], [s * (0.045 + k * 0.022), 0.4 - k * 0.03, -0.32], [s * (0.04 + k * 0.024), 0.2 - k * 0.02, -0.45 + k * 0.01]],
       0.043, 12, 0.7))), s > 0 ? A.red() : A.iron()))),
     ];
@@ -745,7 +745,7 @@ export const FACTION_HEAD_LOOKS = {
       ...[-1.1, 1.1].map((a) => rib([[0.333, -0.29], [0.358, -0.1], [0.36, 0.1], [0.342, 0.2]], a, 0.013)),
     ]), M.silver()),
     part(fourStar(0.082), M.silver(), 0, HEAD_Y + 0.155, 0.41, -0.16),
-    ...(u.mercenaryFeather ? [] : [part(geo('armor:witchCrest', () => {
+    ...(u.ownPlume ? [] : [part(geo('armor:witchCrest', () => {
       const s = new THREE.Shape();
       s.moveTo(0.16, 0.29); s.quadraticCurveTo(0.12, 0.47, -0.08, 0.45);
       for (const [x, y] of [[-0.2, 0.44], [-0.21, 0.38], [-0.33, 0.34], [-0.31, 0.27], [-0.43, 0.17], [-0.39, 0.1], [-0.45, -0.04], [-0.37, 0.0]]) s.lineTo(x, y);

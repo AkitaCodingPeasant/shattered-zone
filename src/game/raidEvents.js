@@ -9,6 +9,7 @@ import { enemyProfile } from './enemy.js';
 import { Grunt } from './grunt.js';
 import { FACTION_IDS } from './factions.js';
 import { MarchGroup } from './marchGroup.js';
+import { SquadShield } from './squadShield.js';
 import { hiddenFrom } from './reinforcements.js';
 import { KINDS } from './raidEventKinds.js';
 
@@ -217,6 +218,11 @@ export class RaidEvents {
       if (t.attackGap) t.attackGap = t.attackGap.map((v) => v * k.gap);
       t.skill ??= 'roll';
       t.dodge = Math.max(t.dodge ?? 0, k.dodge);
+      t.hp = Math.round(t.hp * (k.hp ?? 1));
+      t.name = k.name + t.name;
+      t.badge = k.badge;
+      t.quickShot = k.quickShot;
+      t.meleeTraits = k.melee;
     }
     const e = new Grunt(raid, type, pos, faction, { ...t, attacks, wary });
     e.forced = true; // 事件的人：打他們不會讓整張地圖的同陣營記仇
@@ -225,10 +231,12 @@ export class RaidEvents {
 
   /**
    * 建立一隊並進場，一幀一個人。done(group)。
-   * at 進場位置；size 人數；march 給 MarchGroup 的選項；carry 隊長身上多帶的物品 id
+   * at 進場位置；size 人數；march 給 MarchGroup 的選項；carry 隊長身上多帶的物品 id；shield 多帶一名盾兵，近戰兵躲在他後面推進
    */
-  squad({ faction, size, at, elite, attacks, wary, march = {}, carry = null, captain = true }, done = () => {}) {
+  squad({ faction, size, at, elite, attacks, wary, march = {}, carry = null, captain = true, shield = false }, done = () => {}) {
     const { raid } = this, types = SQUADS[faction], units = [];
+    let bearer = null;
+    if (shield) this.jobs.push({ left: 1, add: () => { bearer = new SquadShield(raid, at, faction, { elite, attacks, wary }); }, done: () => {} });
     this.jobs.push({
       left: size,
       add: () => {
@@ -238,6 +246,10 @@ export class RaidEvents {
       done: () => {
         const group = new MarchGroup(raid, at, units, march);
         this.join(units);
+        if (bearer) {
+          this.join([bearer]);
+          bearer.lead(group);
+        }
         if (carry) units[0].unpackedLoot.push(makeItem(carry));
         done(group);
       },

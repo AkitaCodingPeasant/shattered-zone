@@ -49,12 +49,14 @@ export class Grunt extends Enemy {
     this.spot = null;
     this.spots = null;
     this.searchFoe = null;
+    this.brokeOut = false;        // 已經離開盾兵背後衝出去（shelter.js）
+    this.quick = false;           // 剛看到敵人，下一發馬上射出（t.quickShot）
     // 沒有編隊的人自成一隊，守在出生的位置
     this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
 
   get mergesModel() { return true; }
-  get aimDuration() { return super.aimDuration * (this.posts ? GUNNER.aim : 1); }
+  get aimDuration() { return this.quick ? this.t.quickShot : super.aimDuration * (this.posts ? GUNNER.aim : 1); }
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }
@@ -185,6 +187,7 @@ export class Grunt extends Enemy {
 
   fire(...args) {
     super.fire(...args);
+    this.quick = false;
     this.onStruck();
   }
 

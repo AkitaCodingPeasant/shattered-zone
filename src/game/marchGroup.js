@@ -33,6 +33,7 @@ export class MarchGroup extends EnemyGroup {
     this.waitT = 0;
     this.boss = null;      // 一起走的 Boss（用自己的行為，跟著集合點走）
     this.followers = [];   // Boss 的手下，站在隊伍後面的位置
+    this.vanguard = null;  // 走在最前面的盾兵（squadShield.js），也算在 followers 裡
     this.parked = false;   // 固定駐守：離玩家遠就跟一般敵人一樣休眠
   }
 
@@ -93,7 +94,8 @@ export class MarchGroup extends EnemyGroup {
   /** e 在隊形裡的位置；那裡站不了人就用集合點 */
   slotOf(e) {
     if (e.slotAt?.group === this && this.raid.elapsed < e.slotAt.until) return e.slotAt.pos;
-    const n = this.followers.includes(e) ? this.alive.length + this.followers.indexOf(e) : Math.max(0, this.alive.indexOf(e));
+    const front = this.vanguard?.alive ? 1 : 0;
+    const n = e === this.vanguard ? 0 : front + (this.followers.includes(e) ? this.alive.length + this.followers.indexOf(e) : Math.max(0, this.alive.indexOf(e)));
     const [x, z] = this.formation[n % this.formation.length], { world } = this.raid;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     const pos = new THREE.Vector3(this.rally.x + sin * z - cos * x, this.rally.y, this.rally.z + cos * z + sin * x);

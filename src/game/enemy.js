@@ -51,6 +51,7 @@ const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有�
 const GAP_SPREAD_ADD = 0.05;
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
 const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
+const QUICK_TURN = 14;       // 看到人馬上開火的槍手，轉身對準的速度（弧度／秒）
 const FLEE_DIST = 14;       // 逃跑時一次往外跑多遠
 const FLEE_CALM = 3;        // 看不到威脅多久後停止逃跑
 const CORNERED_DIST = 2.5;  // 威脅追到這麼近就反擊
@@ -248,12 +249,14 @@ export class Enemy {
 
   refreshEquipmentStats() {
     const w = this.weapon, tactics = WEAPON_TACTICS[w?.id];
-    if (tactics || this.plainT) { // 換了武器就換打法，換回一般武器時還原
+    if (tactics || this.plainT || this.t.meleeTraits) { // 換了武器就換打法，換回一般武器時還原
       this.plainT ??= this.t;
       this.t = { ...this.plainT, ...tactics };
     }
     this.isMelee = !w || w.kind === 'melee';
     this.moveMul = armorMove(this.armor);
+    const { meleeTraits: m } = this.t; // 鎮壓部隊拿近戰武器的人（data/raidEvents.js 的 ELITE）
+    if (m && this.isMelee) Object.assign(this.t, { dodge: m.dodge, run: m.run / this.moveMul });
     // 視野：兵種的基礎視野＋瞄具加成＋頭盔
     this.view = this.t.view + (w ? Math.max(0, w.def.aimView - ITEMS[w.id].weapon.aimView) : 0) + armorView(this.armor);
   }
@@ -309,7 +312,7 @@ export class Enemy {
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
   makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', hairStyle: pick(Object.keys(HAIR_STYLES)) });
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, hairStyle: pick(Object.keys(HAIR_STYLES)) });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
@@ -809,7 +812,7 @@ export class Enemy {
     const { near, far, reach, speed } = this.fireBand();
     if (this.aimT != null) {
       // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
-      this.face(desired, dt, 2.2);
+      this.face(desired, dt, this.quick ? QUICK_TURN : 2.2);
       this.aimT += dt;
       if (this.aimT >= this.aimDuration) { this.fire(); this.aimT = null; this.attackGap = rand(0.3, 0.8); }
       return;
@@ -836,7 +839,7 @@ export class Enemy {
       this.path = [];
     }
     this.attackGap -= dt;
-    if (this.attackGap <= 0 && !covered && w.ready() && d <= reach && Math.abs(angleDiff(this.yaw, desired)) < 0.3 && this.clearShot()) {
+    if (this.attackGap <= 0 && !covered && w.ready() && d <= reach && (this.quick || Math.abs(angleDiff(this.yaw, desired)) < 0.3) && this.clearShot()) {
       this.aimT = 0;
       this.shotEvasionChecks = null;
     }

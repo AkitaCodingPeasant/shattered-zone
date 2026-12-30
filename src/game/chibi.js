@@ -14,6 +14,7 @@ import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { STAG_BODY_LOOKS } from './stagArcherModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
 import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLeafMantle, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
+import { makeTroopCloth, makeTroopPlume } from './troopBadge.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
@@ -50,7 +51,7 @@ const darken = (hex, k) => new THREE.Color(hex).multiplyScalar(1 - k).getHex();
 // =========================================================
 /**
  * opts：tunic 衣服顏色、accent 陣營色（袖口、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
- *       skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
+ *       badge 事件部隊的標誌（troopBadge.js）、skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
  */
 export function makeChibi(opts = {}) {
   const root = new THREE.Group();
@@ -116,6 +117,7 @@ export function makeChibi(opts = {}) {
     chibi: true, inner, head, torso, faceParts, eyes, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
     bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, captain: !!opts.captain, skin, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
+    badge: opts.badge ?? null, ownPlume: opts.badge === 'plume' || opts.faction === 'mercenary', // ownPlume：有自己的羽飾，頭盔不加盔纓
     headGear: null, run: { k: 0, walk: 0, calm: 0, time: 0, ...gaitStyles(null, null) },
   };
   addGear(root, opts.faction ?? 'player');
@@ -445,6 +447,8 @@ export function setChibiArmor(char, armor) {
   u.headGear.position.y = -HEAD_Y;
   u.head.add(u.headGear);
   if (headDef && HEAD_LOOKS[headDef.look]) u.headGear.add(...HEAD_LOOKS[headDef.look](u));
+  if (u.badge === 'plume') u.headGear.add(makeTroopPlume(u.faction));
+  if (u.badge === 'cloth') g.add(...makeTroopCloth(u.faction, u.captain));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
   // 獵巫者的披風：等級看胸甲的抗射。素面身體（焚風等 Boss）有自己的披風
   if (u.faction === 'witch' && !u.plain) g.add(makeWitchCape(Math.max(bodyDef?.ranged ?? 0, u.captain ? 3 : 0)));

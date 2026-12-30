@@ -581,8 +581,8 @@ export const ARMOR_HEAD_LOOKS = {
       ...[-1, 1].map((s) => new THREE.SphereGeometry(0.034, 8, 6).translate(s * 0.345, 0.1, 0)),
     ]), M.silver()),
     onHead(geo('armor:greatNeck', () => sector([[0.365, -0.33], [0.338, -0.25]], Math.PI, 3.4, 16)), M.steelDark()),
-    // 傭兵另有黑羽毛，不加鬃毛
-    ...(!u.mercenaryFeather ? [
+    // 傭兵與鎮壓部隊另有羽飾，不加鬃毛
+    ...(!u.ownPlume ? [
       part(geo('armor:greatCrest', () => {
         const s = new THREE.Shape();
         s.moveTo(0.2, 0.25);
@@ -617,7 +617,7 @@ export const ARMOR_HEAD_LOOKS = {
   },
   // 精工：圓盔加上可掀的尖嘴面甲，盔頂一道短盔纓（陣營色）
   visor: (u) => [
-    ...(u.mercenaryFeather ? [] : [onHead(brushCrest(), mat(`plume${u.accent}`, u.accent, { r: 0.9 }))]),
+    ...(u.ownPlume ? [] : [onHead(brushCrest(), mat(`plume${u.accent}`, u.accent, { r: 0.9 }))]),
     onHead(lathe('visorDome', [[0.335, -0.2], [0.345, -0.05], [0.342, 0.08], [0.31, 0.19], [0.23, 0.28], [0.11, 0.34], [0, 0.37]], 24), M.steelDark()),
     onHead(geo('armor:visorSnout', () => {
       // 面甲：正面往前收成一個尖嘴
@@ -695,6 +695,6 @@ export const ARMOR_HEAD_LOOKS = {
         sector([[0.37, 0.0], [0.371, 0.024]], s * 0.43, 0.6, 5)]),
     ]), M.gold()),
     part(geo('rampartHelmGem', () => new THREE.OctahedronGeometry(0.04)), M.gem(), 0, HEAD_Y + 0.165, 0.365),
-    ...(!u.mercenaryFeather ? [part(geo('armor:rampartFlag', () => new THREE.ConeGeometry(0.055, 0.2, 8)), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.42, 0)] : []),
+    ...(!u.ownPlume ? [part(geo('armor:rampartFlag', () => new THREE.ConeGeometry(0.055, 0.2, 8)), mat(`plume${u.accent}`, u.accent, { r: 0.9 }), 0, HEAD_Y + 0.42, 0)] : []),
   ],
 };

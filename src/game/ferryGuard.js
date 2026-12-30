@@ -28,8 +28,9 @@ export function showStrikeWarnings(unit, a, strikes) {
 
 /** 艾德蒙手下的共用行為。band 是全隊共用的情報與名額（ferryKnight.js 的 FerryBand）。 */
 class FerryGuard extends ClipBoss {
-  constructor(raid, role, pos, faction, band, strikes = {}) {
-    super(raid, `ferry_${role}`, pos, faction, FERRY_GUARDS[role], FERRY_GUARD_CLIPS[role]);
+  /** id 模型代號、profile 兵種數值：別的陣營借用同一套打法時才給 */
+  constructor(raid, role, pos, faction, band, strikes = {}, { id = `ferry_${role}`, profile = FERRY_GUARDS[role] } = {}) {
+    super(raid, id, pos, faction, profile, FERRY_GUARD_CLIPS[role]);
     this.name = this.t.name;
     this.isBoss = false;
     this.role = role;
@@ -112,9 +113,9 @@ class FerryGuard extends ClipBoss {
 }
 
 /** 盾兵：舉盾慢慢逼近，正面擋住遠程與近戰。身後的弩兵探頭時停下來架盾，被貼上就推開。 */
-class ShieldGuard extends FerryGuard {
-  constructor(raid, pos, faction, band) {
-    super(raid, 'shield', pos, faction, band, { shove: FERRY_SHOVE });
+export class ShieldGuard extends FerryGuard {
+  constructor(raid, pos, faction, band, own) {
+    super(raid, 'shield', pos, faction, band, { shove: FERRY_SHOVE }, own);
     this.sparkAt = 0;
   }
 
@@ -145,17 +146,20 @@ class ShieldGuard extends FerryGuard {
   /** 躲在這面盾後面的弩兵正在探頭。 */
   get covering() { return this.band.guards.some((g) => g.alive && g.cover === this && g.peeking); }
 
+  /** 離對手 d 公尺時的推進速度 */
+  paceAt(d) { return d > FERRY_SHIELD.far ? this.t.run : this.t.speed; }
+
   think(dt) {
     const S = FERRY_SHIELD, to = this.lastKnown, d = flatDist(this.pos, to);
     if (this.covering) { this.play('brace'); return; }
-    if (!this.exposed) { this.pursue(dt, d > S.far ? this.t.run : this.t.speed, GIVE_UP); return; }
+    if (!this.exposed) { this.pursue(dt, this.paceAt(d), GIVE_UP); return; }
     this.lostT = 0;
     this.face(this.yawTo(to), dt, S.turn);
     if (d <= FERRY_SHOVE.start && this.gapT <= 0 && this.band.hasOpening && Math.abs(angleDiff(this.yaw, this.yawTo(to))) < 0.5 && this.straightTo(to, 0.1)) {
       this.play('shove', { hits: new Set(), anchor: null });
       return;
     }
-    this.goTo(dt, to, d > S.far ? this.t.run : this.t.speed, S.keep);
+    this.goTo(dt, to, this.paceAt(d), S.keep);
   }
 
   advance(dt, a) {

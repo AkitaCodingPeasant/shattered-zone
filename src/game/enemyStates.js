@@ -3,6 +3,7 @@ import { CHASE, GUNNER, HOLD, OUTNUMBERED, SEARCH, SPACING } from '../data/enemy
 import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
 import { doIdle } from './enemyGroup.js';
 import { holdPost } from './coverGunner.js';
+import { advanceBehindShield } from './shelter.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
 
@@ -167,11 +168,15 @@ const combat = {
     e.alertT = from === 'track' || now - foe.hitMeAt < 1 ? 0
       : alert ? 0.25 : e.t.reaction * (0.5 + e.pos.distanceTo(foe.pos) / e.view);
     e.coverAt = 0;
+    // 鎮壓部隊的槍手：槍裡有彈就馬上開火；看到人時還在裝填的照一般節奏
+    e.quick = !!e.t.quickShot && !e.isMelee && e.weapon.ready();
+    if (e.quick) e.alertT = e.attackGap = 0;
   },
   update(e, dt) {
     const p = e.target;
     if (e.alertT > 0) { e.alertT -= dt; watchPoint(e, dt, p.pos); return; }
     const d = e.pos.distanceTo(p.pos), close = d <= CHASE.closeRange;
+    if (e.isMelee && advanceBehindShield(e, dt, p.pos)) return;
     if (e.rushes) {
       if (!close && e.aimT == null && (e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
       if (e.isMelee) e.meleeCombat(dt, d, e.yawTo(p.pos));
@@ -189,7 +194,7 @@ const combat = {
     }
     e.rangedCombat(dt, d, e.yawTo(p.pos));
   },
-  exit(e) { e.aimT = null; e.holding = false; },
+  exit(e) { e.aimT = null; e.holding = false; e.quick = false; },
 };
 
 /** 前往消失點；包抄的人先走完指定的路線 */
@@ -260,6 +265,8 @@ const track = {
     const lose = () => { f.lost = true; e.thinkSoon(); };
     // 據點槍手：視線斷了先守在掩體，不急著追
     if (e.posts && !f.blind && e.raid.elapsed - f.infoAt < GUNNER.memory && holdPost(e, dt, f.pos)) return;
+    // 盾兵還在推進：繼續跟在他後面
+    if (e.isMelee && e.group.vanguard?.state === 'combat' && advanceBehindShield(e, dt, f.pos)) return;
     if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
       if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();

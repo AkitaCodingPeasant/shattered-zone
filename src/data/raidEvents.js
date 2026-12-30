@@ -1,4 +1,6 @@
+import { PLAYER } from '../config.js';
 import { gunAmmo } from './ammo.js';
+import { FERRY_GUARDS } from './ferryKnight.js';
 import { BOSS_NAMES } from './items.js';
 
 /**
@@ -87,13 +89,18 @@ export const MAP_EVENTS = {
 };
 
 /**
- * 事件士兵的技巧加成（乘在 enemy.js 的兵種數值上）：裝備普通、反應與準頭比較好。
+ * 事件士兵的加成（乘在 enemy.js 的兵種數值上），裝備不變。elite 是精銳部隊；suppress 是鎮壓部隊（全面封鎖、重兵駐守），再多一層強化。
+ *   name     名字前面加的字；badge 辨識用的外觀（troopBadge.js）：'cloth' 左肩的陣營色短披風（對比色寬條紋加徽記）與隊長背旗、'plume' 陣營色羽飾
  *   reaction 反應時間、aimTime 瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 攻擊間隔（都是倍率，越小越強）
  *   dodge    至少有這個機率翻滾閃開玩家的攻擊
+ *   hp       生命倍率
+ *   quickShot 遠程看到敵人後，第一發幾秒射出（不用反應與瞄準時間；之後的射擊照一般節奏）
+ *   melee    拿近戰武器的人：dodge 翻滾機率、run 實際的奔跑速度（公尺／秒，不受盔甲重量影響）
  */
+const TRAINED = { reaction: 0.6, aimTime: 0.75, aimErr: 0.55, windup: 0.85, gap: 0.75, dodge: 0.45 };
 export const ELITE = {
-  guard: { reaction: 0.85, aimTime: 0.9, aimErr: 0.8, windup: 0.95, gap: 0.9, dodge: 0.25 },
-  elite: { reaction: 0.6, aimTime: 0.75, aimErr: 0.55, windup: 0.85, gap: 0.75, dodge: 0.45 },
+  elite: { ...TRAINED, name: '精銳', badge: 'cloth' },
+  suppress: { ...TRAINED, name: '鎮壓', badge: 'plume', hp: 1.5, quickShot: 0.15, melee: { dodge: 0.7, run: PLAYER.sprint * 1.1 } },
 };
 /** 地圖強度表（difficulty.js）沒列的陣營在事件裡用的裝備等級，格式同 gear */
 export const EVENT_GEAR = {
@@ -135,7 +142,7 @@ export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 }
 /**
  * LOCKDOWN 全面封鎖：time 關多久、squads 幾隊、size 每隊幾人、hear 聽到玩家開槍會來查看的距離、leg 每隊換地點的距離
  * SIGHTING 搜索隊在地圖上的大概位置：every 幾秒更新一次、off 最多偏差多遠、r 圓圈半徑
- * GARRISON 重兵駐守：time 多久、size 每處幾人、crate 軍需箱離撤離點多遠 [最近, 最遠]（撤離圈半徑 2.6，要留到站在箱子旁也不會撤離）
+ * GARRISON 重兵駐守：time 多久、size 每處幾人（另外再加一名盾兵）、crate 軍需箱離撤離點多遠 [最近, 最遠]（撤離圈半徑 2.6，要留到站在箱子旁也不會撤離）
  * ARMY 大軍壓境：lanes 幾隊、size 每隊幾人、gap 隊距、step 每次往前推多遠、pace 速度、limit 最久多久、
  *   wait 落後太久就不等了、aid 旁邊的隊伍來支援多久、hear 多遠的聲音才會理會、detour 路太繞就放棄這一段
  * CLASH 邊境衝突：size 每邊幾人、more 人數先掉到 half 以下的一方增援幾人、stare 對峙多久、gather 最久等多久集合、clean 贏家留多久、
@@ -144,6 +151,13 @@ export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 }
 export const SIGHTING = { every: 8, off: 8, r: 18 };
 export const LOCKDOWN = { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] };
 export const GARRISON = { time: 600, size: 4, crate: [5, 9] };
+/** 駐守的盾兵：和渡口盾兵同一套打法（data/ferryKnight.js），生命等再乘 ELITE.suppress */
+export const GARRISON_SHIELD = { ...FERRY_GUARDS.shield, name: '盾兵' };
+/**
+ * 近戰兵躲在盾兵背後推進：behind 離盾兵背後多遠、side 兩人以上時左右錯開多少、
+ *   out 盾兵離對手這麼近就衝出去、self 對手離自己這麼近也直接打、back 對手拉開到離盾兵這麼遠就躲回去、far 離盾兵太遠就不躲了
+ */
+export const SHELTER = { behind: 1.5, side: 0.7, out: 7, self: 4, back: 12, far: 25 };
 export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 720, wait: 30, aid: 25, hear: 40, detour: 170 };
 export const CLASH = { size: 15, more: 5, half: 7, stare: 30, gather: 100, clean: 180, limit: 600 };
 

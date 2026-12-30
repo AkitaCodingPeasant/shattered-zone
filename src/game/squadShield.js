@@ -1,0 +1,45 @@
+import { ELITE, GARRISON_SHIELD } from '../data/raidEvents.js';
+import { ShieldGuard } from './ferryGuard.js';
+
+/** 盾兵從隊友那裡得到的情報：有人看得到對手，他就知道對手在哪裡。介面同 ferryKnight.js 的 FerryBand */
+class SquadBand {
+  constructor() { this.guards = []; this.group = null; }
+  get hasOpening() { return true; }
+  get spotted() { return this.group?.alive.find((e) => e.state === 'combat' && e.foe?.visible && e.foe.actor.alive)?.foe ?? null; }
+  get knows() { return !!this.spotted; }
+  sync(unit) {
+    if (!unit.alive || (unit.sees && unit.target?.alive)) return;
+    const foe = this.spotted;
+    if (!foe) return;
+    unit.target = foe.actor;
+    unit.lastKnown.copy(foe.actor.pos);
+    if (unit.state !== 'combat') unit.enterCombat();
+  }
+}
+
+/**
+ * 事件隊伍的盾兵：打法和渡口盾兵相同（ferryGuard.js），走在隊伍最前面，近戰兵躲在他背後推進（shelter.js）。
+ * 一律用走的逼近，不跑。建立後要 lead(group) 才會跟著隊伍。
+ */
+export class SquadShield extends ShieldGuard {
+  constructor(raid, pos, faction, { elite = null, attacks = null, wary = null } = {}) {
+    const k = ELITE[elite], base = GARRISON_SHIELD;
+    super(raid, pos, faction, new SquadBand(), { id: 'regular_shield', profile: {
+      ...base, attacks: attacks ?? undefined, wary, name: (k?.name ?? '') + base.name, hp: Math.round(base.hp * (k?.hp ?? 1)), reaction: base.reaction * (k?.reaction ?? 1),
+    } });
+    this.name = `${this.f.name}・${this.t.name}`;
+    this.forced = true;
+    this.band.guards.push(this);
+  }
+
+  /** 沒有固定駐守時不休眠 */
+  get alwaysActive() { return !!this.marching && !this.marching.parked; }
+  paceAt() { return this.t.speed; }
+
+  lead(group) {
+    this.marching = this.band.group = group;
+    this.home = group.rally;
+    group.vanguard = this;
+    group.followers = [this];
+  }
+}

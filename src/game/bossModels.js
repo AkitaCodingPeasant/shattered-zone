@@ -22,7 +22,7 @@ import { ferryKnightStance } from './ferryKnightMotion.js';
 import { GATE_GUNNER } from '../data/gatekeeper.js';
 import { outfitGatekeeper } from './gatekeeperModel.js';
 import { GATEKEEPER_CLIPS, gatekeeperStance } from './gatekeeperMotion.js';
-import { outfitFerryGuard } from './ferryGuardModel.js';
+import { outfitFerryGuard, outfitRegularShield } from './ferryGuardModel.js';
 import { ferryGuardStance } from './ferryGuardMotion.js';
 import {
   brightSilver, cylinder, darkSilver, fuse, ironArmor, joshArmor, joshRepeater, material, mesh, navySteel, plate, rune, runeBlue, silver, slab, y,
@@ -58,6 +58,8 @@ const CLIP_BOSSES = {
   founder: { chibi: { tunic: 0x5c6a66, skin: 0, hair: 4, hairStyle: 'cropped' }, outfit: outfitFounder, stance: founderStance, pose: poseFounder },
   ferryKnight: { chibi: { tunic: 0x1f6468, skin: 0, hair: 0 }, outfit: outfitFerryKnight, stance: ferryKnightStance },
   gatekeeper: { chibi: { tunic: 0x31383f, skin: 0, hair: 0 }, outfit: outfitGatekeeper, stance: gatekeeperStance, clips: GATEKEEPER_CLIPS },
+  // 正規軍的盾兵（squadShield.js）：同一套盾與盔，換成鐵灰與紅，頭上插鎮壓部隊的羽飾
+  regular_shield: { chibi: { tunic: 0x7f7d7a, skin: 1, hair: 0 }, outfit: outfitRegularShield, stance: ferryGuardStance('shield') },
   ferry_shield: ferryGuard('shield', 1), ferry_spear: ferryGuard('spear', 0), ferry_bow: ferryGuard('bow', 2),
 };
 

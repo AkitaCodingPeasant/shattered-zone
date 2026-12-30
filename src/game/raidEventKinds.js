@@ -74,7 +74,7 @@ class Convoy extends Kind {
     const { map } = this.d;
     return randInt(...(this.faction === 'merchant' ? CONVOY.nightGuards : map.big ? CONVOY.guards : CONVOY.ferryGuards));
   }
-  elite() { return this.d.map.big ? 'guard' : null; }
+  elite() { return this.d.map.big ? 'elite' : null; } // 柳渡村是新手圖，不強化
   /** 撬開貨車拿到的東西 */
   cargo() { return rollTable(CARGO[this.faction]); }
 
@@ -559,7 +559,7 @@ class Lockdown extends Kind {
       const at = edge[0]?.pos ?? d.entry(raid.player.pos, { avoid: used });
       if (!at) continue;
       used.push(at);
-      d.squad({ faction: 'regular', size: LOCKDOWN.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 }, carry: 'paybag' }, (g) => this.groups.push(g));
+      d.squad({ faction: 'regular', size: LOCKDOWN.size, at, elite: 'suppress', attacks: attackAll('regular'), march: { pace: 3 }, carry: 'paybag' }, (g) => this.groups.push(g));
     }
   }
   spread(pos, used) { return used.length ? Math.min(...used.map((p) => flat(p, pos))) : Math.random(); }
@@ -604,7 +604,7 @@ class Lockdown extends Kind {
   marks(live) { return live && !this.d.jobs.length ? this.troops(this.groups.map((g) => g.alive)) : []; }
 }
 
-/** 重兵駐守：撤離點照開，每一個（不管這一局有沒有開放）都有一隊精銳和一箱軍需品，要鑰匙的和轉移撤離點沒有 */
+/** 重兵駐守：撤離點照開，每一個（不管這一局有沒有開放）都有一隊鎮壓部隊（含一名盾兵）和一箱軍需品，要鑰匙的和轉移撤離點沒有 */
 class Garrison extends Kind {
   constructor(d, v) {
     super(d, v);
@@ -622,7 +622,7 @@ class Garrison extends Kind {
   post(site) {
     const { d } = this, near = !d.clear(site), at = near ? d.entry(site, { min: 20 }) : site;
     if (!at) return false;
-    d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
+    d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'suppress', attacks: attackAll('regular'), march: { pace: 3 }, shield: true }, (g) => {
       this.groups.push(g);
       if (near) { g.goTo(site, { limit: 80000 }); g.onSite = () => this.settle(g, site); } else this.settle(g, site);
     });
