@@ -1,5 +1,5 @@
 import { ITEMS } from '../data/items.js';
-import { TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
+import { HINTS, HINT_SEEN, TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
 import { playTone } from '../core/audio.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
@@ -22,7 +22,7 @@ const STEPS = {
   equip: { ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
   reload: { ready: (t) => t.guns.some((w) => t.raid.player.ammoFor(w) > 0), done: (t) => t.guns.some((w) => w.mag > 0) },
   switch: { ready: (t) => t.raid.player.weapons.filter(Boolean).length > 1, done: (t) => t.switched },
-  run: { done: (t, s) => t.ran >= s.dist },
+  run: { done: (t, s) => t.cur === s && t.ran >= s.dist }, // 從提示出現後才開始算，之前跑過也要教
 };
 
 /** 情境提示：when 該出現了、done 做到了（不填 = 沒有按鍵可做，顯示一次就好） */
@@ -35,15 +35,18 @@ const TIPS = {
     when: (t, s) => t.raid.enemies.some((e) => !e.dead && e.mesh.visible && e.pos.distanceTo(t.raid.player.pos) < s.range),
     done: (t) => t.attacked,
   },
+  // 同時有好幾件事可以做：滾輪選過一次就會
+  wheel: { when: ({ raid }) => raid.interactions.list.length > 1 && !raid.player.ammoPick, done: ({ raid }) => !!raid.interactions.picked },
 };
 
 /** 新手引導（data/tutorial.js）。只看玩家做了什麼，不影響遊戲；raid.ui 讀 view 畫出來 */
 export class Tutorial {
   /** learned：之前學過的 id；ordered：要不要從頭帶步驟（指定位置試玩時不要） */
-  constructor(raid, { steps, tips }, { learned = [], ordered = true } = {}) {
+  constructor(raid, { steps, tips }, { learned = [], ordered = true, onHint = null } = {}) {
     this.raid = raid;
     this.steps = ordered ? steps : [];
-    this.tips = tips;
+    this.tips = [...tips, ...HINTS];
+    this.onHint = onHint;
     this.learned = new Set(learned);
     this.given = raid.player.states.find(holds)?.item.id ?? null; // 一開始就帶著的手弩：教撿槍與裝填時不算
     this.start = raid.player.pos.clone();
@@ -75,9 +78,14 @@ export class Tutorial {
       if (this.learned.has(s.id)) continue;
       const { when, done } = TIPS[s.id], rest = this.resting.get(s.id);
       if (done?.(this, s)) this.finish(s);
+      else if (HINTS.includes(s)) {
+        if (s !== cur || (this.t < s.time && when(this, s))) continue;
+        if (this.t >= HINT_SEEN) this.learn(s);
+        this.cur = null;
+      }
       else if (s === cur && this.t >= s.time) {
         if (done) this.resting.set(s.id, TIP_REST); // 還沒做過：先收起，下次遇到再出現
-        else this.learned.add(s.id);
+        else this.learn(s);
         this.cur = null;
       } else if (rest != null) {
         if (rest > 0) this.resting.set(s.id, rest - dt);
@@ -87,8 +95,13 @@ export class Tutorial {
     if (this.doneT <= 0) this.choose();
   }
 
-  finish(s) {
+  learn(s) {
     this.learned.add(s.id);
+    if (HINTS.includes(s)) this.onHint?.(s.id);
+  }
+
+  finish(s) {
+    this.learn(s);
     if (s !== this.cur) return;
     this.doneT = DONE_TIME;
     playTone(740, 0.08, 0.05, 'sine');
@@ -99,7 +112,10 @@ export class Tutorial {
     const showing = this.tips.indexOf(this.cur);
     const next = this.tips.find((s, i) => open(s) && (i === showing || TIPS[s.id].when(this, s)))
       ?? this.steps.find((s) => open(s) && (!s.near || this.raid.player.pos.distanceTo(this.start) < s.near) && (STEPS[s.id].ready?.(this) ?? true)) ?? null;
-    if (next !== this.cur) { this.cur = next; this.t = 0; }
+    if (next !== this.cur) {
+      this.cur = next;
+      this.t = this.ran = 0;
+    }
   }
 
   /** 記下這一幀玩家做了什麼 */

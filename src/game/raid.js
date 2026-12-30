@@ -180,7 +180,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, seenScenes = [], tips = [], hideout = null, arena = null, look = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -429,7 +429,8 @@ export class Raid {
     this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: simOp ? (id) => this.player.bag.count(id) : questOwned, only: simOp?.id ?? null });
 
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
-    this.tutorial = TUTORIAL[info.id] ? new Tutorial(this, TUTORIAL[info.id], { learned: tips, ordered: !spawnAt }) : null;
+    // HINTS 是每張地圖都有的首次提示：hints 是看過的，新看過一則就呼叫 onHint(id)
+    this.tutorial = arena ? null : new Tutorial(this, { steps: [], tips: [], ...TUTORIAL[info.id] }, { learned: [...tips ?? [], ...hints], ordered: !spawnAt, onHint });
 
     this.arena = arena && new ArenaMatch(this, arena); // Boss 競技場（game/arena.js）
 
@@ -948,6 +949,7 @@ export class Raid {
       e.clip.set(p.alive && !shared);
       e.clip.hide(p.alive && !seen && !shared);
       e.clip.mark(marked);
+      e.clip.seen(p.alive && (seen || shared));
       e.indicator.userData.show(!p.alive || shared || (seen && this.bodySeen(e, footY, sight)));
       // 玩家死亡後整隻顯示，樓板擋住的除外
       e.mesh.visible = p.alive ? marked || seen || shared : !w.floorBlocks(p.pos, e.pos) && (!deck || !this.deckHidesEnemy(p.pos, e, footY, boundsFor));

@@ -397,7 +397,7 @@ export class RaidUI {
     const n = list.length, from = Math.max(0, Math.min(list.indexOf(sel) - (ACTION_ROWS >> 1), n - ACTION_ROWS));
     setMarkup(el, list.slice(from, from + ACTION_ROWS).map((a) => `<div class="act ${a === sel ? 'on' : ''} ${a.ok ? '' : 'no'}">`
       + `<kbd>${a === sel ? (a.hold && a.ok ? '按住 E' : 'E') : ''}</kbd><span>${a.text}</span>${a.note ? `<small>${a.note}</small>` : ''}</div>`).join('')
-      + (n > 1 ? `<div class="tip">滑鼠滾輪選擇${n > ACTION_ROWS ? `（共 ${n} 項）` : ''}</div>` : ''));
+      + (n > ACTION_ROWS ? `<div class="tip">共 ${n} 項</div>` : ''));
     el.classList.toggle('raised', raised);
     el.classList.toggle('holding', !!holding);
     el.style.setProperty('--k', progress.toFixed(3));

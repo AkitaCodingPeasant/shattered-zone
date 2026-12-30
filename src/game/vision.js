@@ -140,20 +140,21 @@ vec3 raisedSightPoint(vec3 point, float surfaceY) {
 const CLIP_HEAD = /* glsl */ `
 uniform sampler2D tVisClip;
 uniform vec2 visOrigin;
-uniform float clipOn, clipFootY, clipOnDeck, clipHide, clipMark, outlinePass;
+uniform float clipOn, clipFootY, clipOnDeck, clipHide, clipMark, clipSeen, outlinePass;
 varying vec3 vClipW;
 ${TERRAIN_HORIZON}
 ${PLATFORM_SIGHT}
 `;
 // 腳下的平台決定採樣高度，各部位沿同一張 XZ 視野邊界垂直裁切。
-// 描邊那一輪（outlinePass）裡，被標記的敵人不裁切，輪廓才會沿整個剪影描出。
+// 描邊那一輪（outlinePass）裡，被標記或看得到的敵人不裁切，輪廓才會沿整個剪影描出。
+// 只露出一部分的敵人被樹擋住時，照視野裁切會只剩一小截紅框，甚至完全沒有。
 const CLIP_TEST = /* glsl */ `
-  if (outlinePass < 0.5 || clipMark < 0.5) {
+  if (outlinePass < 0.5 || max(clipMark, clipSeen) < 0.5) {
   if (clipHide > 0.5) discard;
   vec3 footprint = raisedSightPoint(vClipW, clipFootY);
   vec2 clipUv = (vClipW.xz - visOrigin) / ${VIS_SPAN.toFixed(1)};
-  float clipSeen = clipUv == clamp(clipUv, 0.0, 1.0) ? texture2D(tVisClip, clipUv).r : 0.0;
-  if (clipOn > 0.5 && (clipSeen < 0.5 || blockedByTerrain(footprint))) discard;
+  float clipVis = clipUv == clamp(clipUv, 0.0, 1.0) ? texture2D(tVisClip, clipUv).r : 0.0;
+  if (clipOn > 0.5 && (clipVis < 0.5 || blockedByTerrain(footprint))) discard;
   if ((clipOn > 0.5 || clipOnDeck > 0.5) && blockedBySlab(footprint)) discard;
   }
 `;
@@ -189,8 +190,8 @@ function injectClip(mat, clipShared, uniforms, source = null) {
  */
 export function makeVisClip(root, vision) {
   const shared = vision.clipUniforms;
-  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 }, clipHide: { value: 0 }, clipMark: { value: 0 } };
-  const { clipOn, clipFootY, clipOnDeck, clipHide, clipMark } = uniforms;
+  const uniforms = { clipOn: { value: 1 }, clipFootY: { value: 0 }, clipOnDeck: { value: 0 }, clipHide: { value: 0 }, clipMark: { value: 0 }, clipSeen: { value: 0 } };
+  const { clipOn, clipFootY, clipOnDeck, clipHide, clipMark, clipSeen } = uniforms;
   const mats = new Map();
   const depth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms);
   const skinDepth = injectClip(new THREE.MeshDepthMaterial(), shared, uniforms); // 骨架網格分開用，同一個材質輪流畫兩種網格會一直重新檢查
@@ -265,6 +266,8 @@ export function makeVisClip(root, vision) {
     hide(on) { clipHide.value = on ? 1 : 0; },
     /** 被標記（探知、探測箭、殘影）：不管看不看得到，整個剪影都描紅光 */
     mark(on) { clipMark.value = on ? 1 : 0; },
+    /** 看得到（只露出一部分也算）：被東西擋住的部分描出完整輪廓 */
+    seen(on) { clipSeen.value = on ? 1 : 0; },
     get marked() { return clipMark.value === 1; },
     dispose() { for (const m of mats.values()) m.dispose(); depth.dispose(); skinDepth.dispose(); },
   };

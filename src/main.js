@@ -271,6 +271,8 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
       testContent: !!TEST || !!event,
       seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || arena || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
+      hints: save.hints,
+      onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
       hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote },

@@ -102,6 +102,7 @@ body.cinema #fps { visibility: hidden; }
 #tip .mouse { filter: drop-shadow(0 2px 4px #000); }
 #tip .mouse .line { fill: none; stroke: #f2e9d2; stroke-width: 2.4; }
 #tip .mouse .hit { fill: #f2e9d2; transition: fill .12s; }
+#tip .mouse .wheel { stroke: #1c1a14; stroke-width: 1.5; }
 #tip .mouse.on .hit { fill: #ffb52e; }
 #tip.done { color: #8fe6a8; animation: tip-done .9s ease-in forwards; }
 #tip.done::after { content: '✓'; }

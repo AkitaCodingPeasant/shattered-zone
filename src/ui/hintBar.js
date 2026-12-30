@@ -11,13 +11,13 @@ const _v = new THREE.Vector3();
 const CODES = { Shift: ['ShiftLeft', 'ShiftRight'], Space: ['Space'], Tab: ['Tab'] };
 const codesOf = (key) => CODES[key] ?? [/^\d$/.test(key) ? `Digit${key}` : `Key${key}`];
 const MOUSE = { 左鍵: 'down', 右鍵: 'aim' };
-const held = (input, key) => (MOUSE[key] ? input.mouse[MOUSE[key]] : codesOf(key).some((c) => input.isDown(c)));
+const held = (input, key) => (key === '滾輪' ? input.wheel !== 0 : MOUSE[key] ? input.mouse[MOUSE[key]] : codesOf(key).some((c) => input.isDown(c)));
 
-/** 滑鼠圖示：要按的那一鍵塗滿 */
+/** 滑鼠圖示：要按的那一鍵（或滾輪）塗滿 */
 const mouseIcon = (key) => `<svg class="key mouse" data-key="${key}" viewBox="0 0 26 38" aria-label="滑鼠${key}">
-  <path class="hit" d="${key === '左鍵' ? 'M13 1.5A11.5 11.5 0 0 0 1.5 13v3H13z' : 'M13 1.5A11.5 11.5 0 0 1 24.5 13v3H13z'}"/>
-  <path class="line" d="M13 1.5A11.5 11.5 0 0 1 24.5 13v12a11.5 11.5 0 0 1-23 0V13A11.5 11.5 0 0 1 13 1.5zM1.5 16h23M13 1.5V16"/></svg>`;
-const keyHTML = (key) => (MOUSE[key] ? mouseIcon(key) : `<kbd class="key" data-key="${key}">${key}</kbd>`);
+  ${key === '滾輪' ? '' : `<path class="hit" d="${key === '左鍵' ? 'M13 1.5A11.5 11.5 0 0 0 1.5 13v3H13z' : 'M13 1.5A11.5 11.5 0 0 1 24.5 13v3H13z'}"/>`}
+  <path class="line" d="M13 1.5A11.5 11.5 0 0 1 24.5 13v12a11.5 11.5 0 0 1-23 0V13A11.5 11.5 0 0 1 13 1.5zM1.5 16h23M13 1.5V16"/>${key === '滾輪' ? '<rect class="hit wheel" x="9.5" y="5" width="7" height="12" rx="3.5"/>' : ''}</svg>`;
+const keyHTML = (key) => (MOUSE[key] || key === '滾輪' ? mouseIcon(key) : `<kbd class="key" data-key="${key}">${key}</kbd>`);
 
 /** 角色下方的提示欄：新手引導的按鍵提示與任務進度，一次只顯示一個，任務進度優先 */
 export class HintBar {

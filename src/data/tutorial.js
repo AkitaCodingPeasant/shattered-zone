@@ -10,9 +10,16 @@
  *     text   文字；melee、stab 拿近戰武器、拿有背刺加成的武器時改用的文字
  *     time   一次最多顯示幾秒；還沒做過的先收起，下次再遇到同樣情況時重新出現
  *     range  敵人在幾公尺內看得到才算（attack）
+ * HINTS：每張地圖都有的首次提示，格式同 tips，記在存檔的 save.hints。只在第一次遇到時顯示，情況過去就收起
  */
 export const TIP_REST = 12;  // 沒照做而收起的提示，至少隔幾秒才會再出現
 export const TIP_NUDGE = 6;  // 每隔幾秒還沒做到，鍵帽跳一下提醒
+
+export const HINT_SEEN = 2;  // HINTS 顯示滿幾秒才算看過，太快離開的下次再顯示
+
+export const HINTS = [
+  { id: 'wheel', text: '[滾輪] 選擇', time: 8 },
+];
 
 export const TUTORIAL = {
   opening: {
