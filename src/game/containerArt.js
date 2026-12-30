@@ -29,6 +29,12 @@ const keg = (r, h, x, z) => ({
 });
 const join = (...parts) => ({ body: parts.flatMap((p) => p.body), lid: parts.flatMap((p) => p.lid) });
 
+/** 一只束口的麻布袋，k 是大小 */
+const bag = (x, y, z, k) => ({
+  body: [ball(0.44 * k, 0.72, LINEN, x, y + 0.27 * k, z), cyl(0.15 * k, 0.09 * k, 0.16 * k, LINEN_DARK, x, y + 0.62 * k, z), cyl(0.1 * k, 0.1 * k, 0.05, ROPE, x, y + 0.6 * k, z)],
+  lid: [cyl(0.09 * k, 0.17 * k, 0.1 * k, LINEN_DARK, x, y + 0.72 * k, z)],
+});
+
 const BUILD = {
   crate: (s) => chest(s, WOOD, WOOD_LIGHT, IRON),
   medical: (s) => {
@@ -45,13 +51,7 @@ const BUILD = {
   }),
   barrel: ([, h]) => join(keg(0.42, h, -0.43, 0), keg(0.38, h * 0.84, 0.42, 0.04)),
   // 麻布袋堆：兩袋並排、一袋疊在上面，束口用麻繩綁起來
-  sack: () => {
-    const bag = (x, y, z, k) => ({
-      body: [ball(0.44 * k, 0.72, LINEN, x, y + 0.27 * k, z), cyl(0.15 * k, 0.09 * k, 0.16 * k, LINEN_DARK, x, y + 0.62 * k, z), cyl(0.1 * k, 0.1 * k, 0.05, ROPE, x, y + 0.6 * k, z)],
-      lid: [cyl(0.09 * k, 0.17 * k, 0.1 * k, LINEN_DARK, x, y + 0.72 * k, z)],
-    });
-    return join(bag(-0.4, 0, 0.02, 1), bag(0.4, 0, 0.05, 0.94), bag(0.02, 0.36, -0.1, 0.8));
-  },
+  sack: () => join(bag(-0.4, 0, 0.02, 1), bag(0.4, 0, 0.05, 0.94), bag(0.02, 0.36, -0.1, 0.8)),
   // 櫥櫃：上層開放，擺著碗罐；下層兩扇門
   cupboard: ([w, h, d]) => ({
     body: [box(w, h * 0.5, d, WOOD, 0, h * 0.25), box(w, h * 0.5, 0.08, WOOD_DARK, 0, h * 0.75, -d / 2 + 0.04),
@@ -123,9 +123,14 @@ const materials = () => (mats ||= Object.fromEntries([['normal', { color: 0xffff
   return [key, m];
 })));
 
-export function makeContainerMesh(kind) {
+/** 屍體太多時代替屍體的遺物袋（raid.tidyBodies） */
+export const makeRemainsMesh = () => makeShape('remains', () => bag(0, 0, 0, 0.8));
+
+export const makeContainerMesh = (kind) => makeShape(kind, () => BUILD[kind](CONTAINERS[kind].size));
+
+function makeShape(kind, build) {
   if (!shapes.has(kind)) {
-    const { body, lid } = BUILD[kind](CONTAINERS[kind].size);
+    const { body, lid } = build();
     shapes.set(kind, { body: merge(body), lid: merge(lid) });
   }
   const { body, lid } = shapes.get(kind);

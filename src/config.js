@@ -1,7 +1,6 @@
 // 全域常數設定
 export const CELL = 1;            // 一格地圖 = 1 公尺
 export const WALL_H = 2.4;        // 牆高
-export const MERC_TIME = 900;     // 地圖沒填 raidTime 時，傭兵小隊最晚在開局後幾秒前撤離（玩家沒有時間限制）
 export const SIM_TIME = 300;      // Boss 戰模擬的時間上限（秒）
 export const EXTRACT_TIME = 5;    // 撤離倒數（秒）
 export const EXTRACT_RADIUS = 2.6;

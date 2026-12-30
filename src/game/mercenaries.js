@@ -6,12 +6,13 @@ import {
   MERCENARY_EVASION_CHANCE, MERCENARY_EVASION_REACTION_WINDOW,
   MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
-import { pick, randInt, shuffle } from '../core/util.js';
+import { SQUAD_FLOW } from '../data/reinforcements.js';
+import { pick, rand, randInt, shuffle } from '../core/util.js';
 import { Enemy, ENEMY_TYPES, STANDARD_ENEMY_MOVEMENT } from './enemy.js';
 import { factionOf, sameCombatSide } from './factions.js';
 import { SKILLS, Skill } from './skills.js';
 
-const TEAM_LIMIT = 4;
+export const TEAM_LIMIT = 4;
 const TEAM_SPACING = 4;
 const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
@@ -204,8 +205,10 @@ class Mercenary extends Enemy {
 }
 
 class MercenarySquad {
-  constructor(raid, id, spawn, waypoints, exits, mission) {
+  /** stay：再待幾秒就撤離（模擬器的小隊沒有撤離點，不會離開） */
+  constructor(raid, id, spawn, waypoints, exits, mission, stay = Infinity) {
     this.raid = raid;
+    this.leaveAt = raid.elapsed + stay;
     this.id = id;
     this.spawn = spawn;
     this.members = [];
@@ -222,6 +225,16 @@ class MercenarySquad {
     this.goal = null;
     this.nextThink = 0;
     this.nextExitPlan = 0;
+  }
+
+  /** 還剩幾秒要離開 */
+  get timeLeft() { return this.leaveAt - this.raid.elapsed; }
+
+  /** 加入一名隊員，第一個站在進場位置，其餘在旁邊 */
+  recruit() {
+    const { raid, spawn, members } = this;
+    const pos = members.length ? raid.world.randomFloorNear(spawn, TEAM_SPACING) ?? spawn : spawn;
+    members.push(new Mercenary(raid, raid.pickEnemyType(), pos, this));
   }
 
   get withdrawing() { return !!(this.retreat || this.exit); }
@@ -395,7 +408,7 @@ class MercenarySquad {
     this.nextExitPlan = raid.elapsed + EXTRACT_TIME;
     const beeline = Math.min(...this.exits.map((e) => e.pos.distanceTo(from)));
     const map = raid.world;
-    if (!this.exits.length || raid.mercTime > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
+    if (!this.exits.length || this.timeLeft > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
     let best = null, distance = Infinity, complete = false;
     for (const exit of this.exits) {
       const path = raid.world.findPath(from, exit.pos) || [];
@@ -410,7 +423,7 @@ class MercenarySquad {
         complete = reachesExit;
       }
     }
-    if (!best || raid.mercTime > distance / speed + EXTRACT_TIME * 2) return false;
+    if (!best || this.timeLeft > distance / speed + EXTRACT_TIME * 2) return false;
     this.exit = best;
     for (const member of alive) member.rally();
     return true;
@@ -454,36 +467,41 @@ function assignMission(raid, waypoints) {
   return { ...pick(missions), state: 'active' };
 }
 
-export function spawnMercenarySquads(raid, map, playerSpawn, bossSites, pickType) {
-  const { world } = raid;
-  const waypoints = map.districts.map(({ x, y }) => walkablePoint(world, x, y)).filter(Boolean);
-  if (!waypoints.length) waypoints.push(...map.enemySpawns.map(([x, z]) => walkablePoint(world, x, z)).filter(Boolean));
-  const [px, pz] = playerSpawn;
-  const candidates = [...shuffle([...map.playerSpawns]), ...shuffle([...map.enemySpawns])]
-    .filter(([x, z]) => Math.hypot(x - px, z - pz) * CELL > 40 &&
-      bossSites.every(([, site]) => Math.hypot(x - site.boss[0], z - site.boss[1]) * CELL > 9));
-  const count = raid.mapInfo.mercenaries ?? [0, 0];
-  const squads = [];
-  const used = new Set();
-  let left = randInt(...count);
-  for (const [x, z] of candidates) {
+/** 小隊可以進場的位置，隨機排序，出生點優先：[{ x, z, pos }] */
+export function squadSpots(raid) {
+  const { world } = raid, { playerSpawns, enemySpawns } = world.map;
+  return [...shuffle([...playerSpawns]), ...shuffle([...enemySpawns])]
+    .filter(([x, z]) => raid.bossSites.every(([, site]) => Math.hypot(x - site.boss[0], z - site.boss[1]) * CELL > 9))
+    .map(([x, z]) => ({ x, z, pos: walkablePoint(world, x, z) })).filter(({ pos }) => pos);
+}
+
+/** 建立一隊還沒有隊員的傭兵，用 squad.recruit() 逐一加入。stay：再待幾秒就撤離 */
+export function createSquad(raid, number, { x, z, pos }, stay) {
+  const { world } = raid, { map } = world;
+  const waypoints = map.districts.map((d) => walkablePoint(world, d.x, d.y)).filter(Boolean);
+  if (!waypoints.length) waypoints.push(...map.enemySpawns.map(([ex, ez]) => walkablePoint(world, ex, ez)).filter(Boolean));
+  const open = map.extracts.filter((e) => !e.keys && !e.to); // 傭兵沒有鑰匙，也不搭轉移撤離點
+  const far = open.filter((e) => Math.hypot(e.x - x, e.y - z) * CELL > EXTRACT_MIN_TRAVEL);
+  const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
+    .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))
+    .map((e) => ({ ...e, pos: world.cellCenter(e.x, e.y) }));
+  return new MercenarySquad(raid, `mercenary-${number}`, pos, waypoints, exits, assignMission(raid, waypoints), stay);
+}
+
+/** 開局就在場的小隊。每隊進度不同，有的一開始就要撤離 */
+export function spawnMercenarySquads(raid, playerSpawn) {
+  const { world } = raid, [px, pz] = playerSpawn;
+  const squads = [], used = new Set();
+  let left = randInt(...raid.mapInfo.mercenaries ?? [0, 0]);
+  for (const spot of squadSpots(raid)) {
     if (!left) break;
-    const at = walkablePoint(world, x, z);
-    if (!at) continue;
-    const cell = world.cellIndex(at.x, at.z);
+    if (Math.hypot(spot.x - px, spot.z - pz) * CELL <= 40) continue;
+    const cell = world.cellIndex(spot.pos.x, spot.pos.z);
     if (used.has(cell)) continue;
     used.add(cell);
-    const open = map.extracts.filter((e) => !e.keys && !e.to); // 傭兵沒有鑰匙，也不搭轉移撤離點
-    const far = open.filter((e) => Math.hypot(e.x - x, e.y - z) * CELL > EXTRACT_MIN_TRAVEL);
-    const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
-      .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))
-      .map((e) => ({ ...e, pos: world.cellCenter(e.x, e.y) }));
-    const squad = new MercenarySquad(raid, `mercenary-${squads.length + 1}`, at, waypoints, exits, assignMission(raid, waypoints));
+    const squad = createSquad(raid, squads.length + 1, spot, Math.random() < SQUAD_FLOW.leaving ? 0 : rand(...SQUAD_FLOW.left));
     const size = randInt(1, Math.min(left, TEAM_LIMIT));
-    for (let i = 0; i < size; i++) {
-      const pos = i ? world.randomFloorNear(at, TEAM_SPACING) ?? at : at;
-      squad.members.push(new Mercenary(raid, pickType(), pos, squad));
-    }
+    for (let i = 0; i < size; i++) squad.recruit();
     squad.leader = squad.members[0];
     squads.push(squad);
     left -= size;
@@ -491,11 +509,11 @@ export function spawnMercenarySquads(raid, map, playerSpawn, bossSites, pickType
   return squads;
 }
 
-export function spawnSimulationMercenaries(raid, test, pickType) {
+export function spawnSimulationMercenaries(raid, test) {
   if (!test.hostile || !test.site.mercenaries?.length) return [];
   const positions = test.site.mercenaries.map((cell) => raid.world.cellCenter(...cell));
   const squad = new MercenarySquad(raid, 'mercenary-simulation', positions[0], [], [], { kind: 'loot', state: 'active' });
-  squad.members = positions.map((pos) => new Mercenary(raid, pickType(), pos, squad));
+  squad.members = positions.map((pos) => new Mercenary(raid, raid.pickEnemyType(), pos, squad));
   squad.leader = squad.members[0];
   return [squad];
 }

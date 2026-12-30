@@ -7,6 +7,7 @@ import { freshProgress } from './progress.js';
 import { mailGrid, sendMail } from './mail.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME } from '../data/playerName.js';
+import { START_CLOCK } from '../data/dayCycle.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -300,6 +301,7 @@ export function defaultSave() {
     mail: [],    // 信箱（core/mail.js）
     crafts: {},  // 藏身處進行中的製作（core/crafting.js）
     stashLevel: 1, // 倉庫等級（core/stashSize.js）
+    clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
@@ -415,6 +417,7 @@ export function loadSave() {
       s.mail ||= [];
       s.crafts ||= {};
       s.armory ||= freshArmory();
+      s.clock ??= START_CLOCK;
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];

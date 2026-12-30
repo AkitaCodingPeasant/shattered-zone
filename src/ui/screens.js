@@ -15,6 +15,7 @@ import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
+import { clockText } from '../data/dayCycle.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot } from '../core/save.js';
 import { shipGrid } from '../core/shipment.js';
 import { canPay, payCost } from '../core/costs.js';
@@ -817,6 +818,7 @@ export class StashScreen {
     showScreen('deploy');
     this.deployMap = null;
     const save = this.getSave();
+    $('deploy-clock').textContent = `現在是${clockText(save.clock)}`;
     this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : DEPLOY_MAPS.findLast((m) => mapOpen(save, m.id)).id);
   }
 

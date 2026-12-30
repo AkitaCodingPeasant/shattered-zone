@@ -4,8 +4,7 @@
  *   height.txt  高度圖
  *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、Boss 點、道具
  * outside：地圖長方形外面畫什麼（'none' 什麼都不畫、'sea' 一整片海）
- * raidTime：傭兵小隊最晚在開局後幾秒前撤離；玩家沒有時間限制
- * mercenaries：一般敵人之外額外加入的傭兵人數範圍
+ * mercenaries：一般敵人之外額外加入的傭兵人數範圍，上限也是中途補人的上限（data/reinforcements.js）
  * difficulty：敵人強度等級（data/difficulty.js），省略時用預設強度
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
  *   沒列的陣營不會在野外出現，只會出現在指定它的據點
@@ -23,11 +22,11 @@
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
  * story：劇情地圖，由流程直接進入，不列入出戰清單；不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
  * arena：Boss 競技場的場地（data/arena.js），desc 是場地選單的說明
- * night：夜晚的光線；indoor：室內的燈火光線
+ * night：固定是夜晚；indoor：室內的燈火光線。這兩種不跟著日夜變化（data/dayCycle.js）
  */
 // 正式地圖照開放順序排（開放條件由任務的 rewards.maps 決定，見 core/progress.js）
 export const MAPS = [
-  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', raidTime: 1080, enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
+  { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的村子，適合初次出戰：往東要先過溪，有水閘、吊橋、石橋、水磨坊與淺灘可選；東邊的渡口關卡一路通到裝船碼頭', enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
     garrisons: [
       { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [9, 10], pass: 'pass_ship' },
       { name: '下村石橋的收稅隊', faction: 'witch', area: [176, 144, 20, 18], groups: [1, 1] }, // 會和劫掠民打起來
@@ -38,9 +37,9 @@ export const MAPS = [
       { name: '南河岸', factions: { wanderer: 80, raider: 20 }, area: [225, 195, 110, 55], groups: [1, 2] },
     ],
     crateFinds: [{ id: 'key_fisher', chance: 0.03, areas: [[28, 224, 54, 40], [112, 218, 24, 14], [120, 110, 66, 70]] }] }, // 濕地、漁屋、柳渡下村
-  { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', raidTime: 720, enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
-  { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', raidTime: 900, enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
-  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：山城據點、隔水對射的雙岸港、乾船塢與商船、海關、囚營、火藥庫、鑄砲廠和海崖莊園', raidTime: 1800, enemyCount: 150, difficulty: 2, mercenaries: [12, 18], outside: 'sea',
+  { id: 'ferry-old', name: '柳渡村（舊版）', desc: '改成溪谷村以前的柳渡村，保留供參考；任務與特殊行動不在這張圖', enemyCount: 20, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 }, garrisons: [{ faction: 'witch', area: [214, 72, 56, 56] }], testOnly: true },
+  { id: 'oldtown', name: '灰區舊城', desc: '四面圍牆的舊城區：市集、城堡山丘、採石場、河岸貨場', enemyCount: 45, mercenaries: [5, 5], outside: 'none', testOnly: true },
+  { id: 'harbor', name: '海崖港城', desc: '北靠高山、東南臨海的大城：山城據點、隔水對射的雙岸港、乾船塢與商船、海關、囚營、火藥庫、鑄砲廠和海崖莊園', enemyCount: 150, difficulty: 2, mercenaries: [12, 18], outside: 'sea',
     factions: { raider: 35, merchant: 25, wanderer: 25, witch: 15 },
     garrisons: [
       { name: '城堡', faction: 'witch', area: [320, 20, 85, 121], groups: [5, 6] },
@@ -68,7 +67,7 @@ export const MAPS = [
       { id: 'key_resident', chance: 0.03, areas: [[143, 140, 80, 118], [318, 172, 80, 66]] },                    // 西區、東區住宅
     ],
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
-  { id: 'windpass', name: '斷風山驛', desc: '西邊是山中要塞與驛鎮，東岸隔著界河有舊關、獵團冬營與古道場，南嶺後面是礦石轉運場', raidTime: 1500, enemyCount: 80, difficulty: 3, outside: 'none',
+  { id: 'windpass', name: '斷風山驛', desc: '西邊是山中要塞與驛鎮，東岸隔著界河有舊關、獵團冬營與古道場，南嶺後面是礦石轉運場', enemyCount: 80, difficulty: 3, outside: 'none',
     factions: { raider: 35, merchant: 20, wanderer: 20, tribe: 15, witch: 10 },
     garrisons: [
       { name: '焚風要塞', faction: 'witch', area: [112, 90, 58, 80], groups: [3, 4] },
@@ -91,19 +90,19 @@ export const MAPS = [
       { id: 'key_smuggler', chance: 0.02, areas: [[50, 240, 70, 30]] },                        // 走私者營地、林中藏貨點
     ],
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
-  { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', raidTime: 900, enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
-  { id: 'elosas', name: '埃落撒斯上層', desc: '魔力災害撕開的巨大裂谷：北岸高地由獵巫者封鎖，崖下是谷中商店街，靠吊橋與碎裂岩台越過深淵', raidTime: 1200, enemyCount: 60, mercenaries: [5, 8], outside: 'none', factions: { raider: 40, merchant: 35, wanderer: 25 }, garrisons: [{ faction: 'witch', area: [0, 0, 400, 84] }, { faction: 'witch', area: [134, 84, 144, 26] }, { faction: 'merchant', area: [212, 186, 86, 34] }] },
-  { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', raidTime: 900, enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
-  { id: 'opening', name: '城外夜路', desc: '新手小圖：城牆崩毀當晚，從遭到滅口的河灣一路走到河邊渡口', raidTime: 1200, enemyCount: 0, difficulty: 'opening', outside: 'none', story: true, night: true },
+  { id: 'siege', name: '裂牆戰場', desc: '攻城戰留下的荒地：西邊攻城營地、中間壕溝與彈坑、東邊城牆破口後的廢墟街區', enemyCount: 38, mercenaries: [4, 6], outside: 'none', factions: { raider: 35, witch: 25, wanderer: 25, merchant: 15 }, garrisons: [{ faction: 'raider', area: [18, 40, 68, 120] }, { faction: 'witch', area: [200, 30, 84, 140] }] },
+  { id: 'elosas', name: '埃落撒斯上層', desc: '魔力災害撕開的巨大裂谷：北岸高地由獵巫者封鎖，崖下是谷中商店街，靠吊橋與碎裂岩台越過深淵', enemyCount: 60, mercenaries: [5, 8], outside: 'none', factions: { raider: 40, merchant: 35, wanderer: 25 }, garrisons: [{ faction: 'witch', area: [0, 0, 400, 84] }, { faction: 'witch', area: [134, 84, 144, 26] }, { faction: 'merchant', area: [212, 186, 86, 34] }] },
+  { id: 'prison', name: '黑礁監獄島', desc: '依著礁岩層層往上的監獄島：低處是水牢與門樓，高處是典獄長塔與重刑犯區，由一條鎮壓大道相連，靠岸邊小船撤離', enemyCount: 34, mercenaries: [3, 5], outside: 'sea', factions: { raider: 35, witch: 35, merchant: 15, wanderer: 15 }, garrisons: [{ faction: 'witch', area: [121, 25, 116, 49] }, { faction: 'witch', area: [169, 96, 27, 46] }, { faction: 'raider', area: [61, 28, 60, 100] }] },
+  { id: 'opening', name: '城外夜路', desc: '新手小圖：城牆崩毀當晚，從遭到滅口的河灣一路走到河邊渡口', enemyCount: 0, difficulty: 'opening', outside: 'none', story: true, night: true },
   { id: 'hideout', name: '藏身處', desc: '冒險者公會的舊地下室', enemyCount: 0, outside: 'none', story: true, indoor: true },
   { id: 'arena-flat', name: '決鬥沙場', desc: '一片空曠的沙地，沒有任何遮蔽', enemyCount: 0, outside: 'none', story: true, arena: true },
   { id: 'arena-cover', name: '亂石陣', desc: '平地上散布矮牆、石柱與木桶，適合對射與繞柱', enemyCount: 0, outside: 'none', story: true, arena: true },
   { id: 'arena-town', name: '巷戰街區', desc: '十二棟有門窗的房屋、窄巷與中央噴水池廣場', enemyCount: 0, outside: 'none', story: true, arena: true },
   { id: 'arena-terrace', name: '王座高台', desc: '中央高台四面斜坡，四角各有小平台', enemyCount: 0, outside: 'none', story: true, arena: true },
-  { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', raidTime: 600, enemyCount: 0, testOnly: true },
-  { id: 'abyss-test', name: '深淵地形樣本', desc: '兩岸高地夾著深淵，用來檢查岩壁、霧氣與橋', raidTime: 600, enemyCount: 3, outside: 'none', testOnly: true },
-  { id: 'lock-test', name: '鑰匙與門試驗場', desc: '北側有寶庫和鬥場大門，東側木門是通往撤離點的捷徑，門後有哨兵', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
-  { id: 'ground-test', name: '擺放物品試驗場', desc: '小屋桌上有鑰匙，寶物房每次隨機四件，牆角露出半把長柄斧，南邊一排是各類物品', raidTime: 900, enemyCount: 0, outside: 'none', testOnly: true },
+  { id: 'bridge-test', name: '斷風山驛・雙層棧橋試驗場', desc: '沿東西樓梯上橋，沿南北通道從橋下穿過', enemyCount: 0, testOnly: true },
+  { id: 'abyss-test', name: '深淵地形樣本', desc: '兩岸高地夾著深淵，用來檢查岩壁、霧氣與橋', enemyCount: 3, outside: 'none', testOnly: true },
+  { id: 'lock-test', name: '鑰匙與門試驗場', desc: '北側有寶庫和鬥場大門，東側木門是通往撤離點的捷徑，門後有哨兵', enemyCount: 0, outside: 'none', testOnly: true },
+  { id: 'ground-test', name: '擺放物品試驗場', desc: '小屋桌上有鑰匙，寶物房每次隨機四件，牆角露出半把長柄斧，南邊一排是各類物品', enemyCount: 0, outside: 'none', testOnly: true },
 ];
 /** 可以從出戰畫面選的地圖 */
 export const DEPLOY_MAPS = MAPS.filter((m) => !m.testOnly && !m.story);

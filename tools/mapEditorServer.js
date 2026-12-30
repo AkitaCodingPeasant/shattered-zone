@@ -4,7 +4,7 @@
  *   GET  /__map/load?map=<id>        配置、高度、物件和樓板檔的文字
  *   POST /__map/save                 { map, layout?, height?, objects?, surfaces? } 寫回修改的資料
  *   POST /__map/create               { id, name, desc, W, H, fill, level, copyFrom? } 新增地圖（或複製現有地圖）
- *   POST /__map/settings             { id, name, desc, raidTime, enemyCount, outside } 改地圖設定
+ *   POST /__map/settings             { id, name, desc, enemyCount, outside } 改地圖設定
  *   GET  /__map/stamps、POST /__map/stamps   建築印章（src/editor/stamps.json）
  * 編輯器用 fetch 讀這些資料（不 import），存檔後編輯器頁面不會被熱更新重新整理。
  */
@@ -25,7 +25,7 @@ export function mapEditorServer(projectRoot) {
   const readMaps = async () => (await import(`${pathToFileURL(indexFile).href}?t=${Date.now()}`)).MAPS;
   const writeMaps = (maps) => {
     const text = readFileSync(indexFile, 'utf8');
-    // 寫成跟手寫一樣的格式：{ id: 'oldtown', name: '…', raidTime: 900 }
+    // 寫成跟手寫一樣的格式：{ id: 'oldtown', name: '…', enemyCount: 45 }
     const lit = (v) => (typeof v === 'string' ? `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : JSON.stringify(v));
     const block = `export const MAPS = [\n${maps.map((m) => `  { ${Object.entries(m).map(([k, v]) => `${k}: ${lit(v)}`).join(', ')} },`).join('\n')}\n];`;
     const next = text.replace(/export const MAPS = \[[\s\S]*?\n\];/, block);
@@ -85,12 +85,12 @@ export function mapEditorServer(projectRoot) {
       for (const [file, contents] of files) writeFileSync(resolve(dir, file), contents);
       return { surfacesText };
     },
-    'POST /__map/create': async ({ id, name, desc = '', W, H, fill = '.', level = '0', copyFrom, raidTime = 900, enemyCount = 45, outside = 'none' }) => {
+    'POST /__map/create': async ({ id, name, desc = '', W, H, fill = '.', level = '0', copyFrom, enemyCount = 45, outside = 'none' }) => {
       if (!ID_RE.test(id || '')) throw new Error('地圖代號只能用小寫英文、數字、- 和 _');
       const maps = await readMaps();
       if (maps.some((m) => m.id === id) || existsSync(resolve(root, id))) throw new Error(`已經有地圖 ${id}`);
       const dir = resolve(root, id);
-      let info = { id, name: name || id, desc, raidTime: +raidTime, enemyCount: +enemyCount, outside };
+      let info = { id, name: name || id, desc, enemyCount: +enemyCount, outside };
       if (copyFrom) {
         const src = mapDir(copyFrom);
         mkdirSync(dir);
@@ -121,11 +121,11 @@ export function mapEditorServer(projectRoot) {
       writeMaps([...maps, info]);
       return { id };
     },
-    'POST /__map/settings': async ({ id, name, desc, raidTime, enemyCount, outside }) => {
+    'POST /__map/settings': async ({ id, name, desc, enemyCount, outside }) => {
       const maps = await readMaps();
       const m = maps.find((x) => x.id === id);
       if (!m) throw new Error(`沒有這張地圖：${id}`);
-      Object.assign(m, { name: String(name || m.name), desc: String(desc ?? m.desc), raidTime: Math.max(60, Math.round(+raidTime) || m.raidTime), enemyCount: Math.max(0, Math.round(+enemyCount) || 0), outside: outside === 'sea' ? 'sea' : 'none' });
+      Object.assign(m, { name: String(name || m.name), desc: String(desc ?? m.desc), enemyCount: Math.max(0, Math.round(+enemyCount) || 0), outside: outside === 'sea' ? 'sea' : 'none' });
       writeMaps(maps);
       return { maps };
     },

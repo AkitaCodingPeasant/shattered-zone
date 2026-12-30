@@ -430,13 +430,12 @@ async function mapSettings() {
   const v = await ask(`地圖設定：${m.id}`, [
     { key: 'name', label: '名稱', value: m.name },
     { key: 'desc', label: '說明', value: m.desc || '' },
-    { key: 'raidMin', label: '傭兵撤離時間（分）', value: Math.round((m.raidTime || 900) / 60), type: 'number' },
     { key: 'enemyCount', label: '敵人數量', value: m.enemyCount ?? 45, type: 'number' },
     { key: 'outside', label: '地圖外面', value: m.outside || 'none', options: OUTSIDE },
   ]);
   if (!v) return;
   try {
-    const j = await api('/__map/settings', { id: m.id, name: v.name, desc: v.desc, raidTime: +v.raidMin * 60, enemyCount: v.enemyCount, outside: v.outside });
+    const j = await api('/__map/settings', { id: m.id, name: v.name, desc: v.desc, enemyCount: v.enemyCount, outside: v.outside });
     S.maps = j.maps; S.info = S.maps.find((x) => x.id === S.id);
     fillMapSelect();
     flash('地圖設定已存檔');

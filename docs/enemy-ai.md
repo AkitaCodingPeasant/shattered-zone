@@ -171,6 +171,7 @@
 - 傭兵也能察覺身後、距離內且沒有遮擋的敵人。辨識延遲是一般敵人的 60%，每次交戰的首發瞄準時間減半。
 - 每名傭兵出生時會抽到一種閃避手段：向前翻滾、側向衝刺或側向墊步。前方有近身攻擊時，會用翻滾、衝刺或墊步往攻擊者反方向躲。偵測到威脅時先抽 70% 機率，抽中後再從 0～0.3 秒均勻抽取延遲，加在理想起手時間上。瞄準中或技能冷卻時不會觸發，能否躲過由實際命中判定。
 - 發現杭特或被他的紅線瞄準時，傭兵小隊會優先撤到能擋槍的掩體。杭特的 Boss 模擬可加選附近的敵對傭兵，觀察這套行動。
+- 各隊進度不同步：開局約兩成的小隊已經準備撤離，其餘各自再待 1～20 分鐘。一隊撤離或全滅後 3～6 分鐘，會有新的一隊從玩家看不到的地方進場，總人數不超過該圖的上限。
 - 各隊依自己的出生點分配撤離點，因此可能和玩家共用。時間不多時會依路程提前出發，隊員各自留在撤離範圍 5 秒才離開，身上的物品也會帶走。
 - **徵收官・歐德（柳渡村的鐘坡廣場）**生命 300，天生抗射 2、抗刃 2，不會被打壞，沒有背刺加成，任何攻擊都打不斷他的動作。模擬器預設勾選兩名手下（低強度的劍士與弩手），他們跟著他走，他開打就一起上。正式戰局裡由特殊行動[「紅圈裡的名字」](special-operations.md#紅圈裡的名字柳渡村)叫出。
   - **大盾**：擋住正面 150 度的箭、子彈與近戰，打不壞。符文與刻印的魔法傷害不受影響。舉盾時每秒轉 120 度，裝填時 60 度，被打也不會立刻轉身，貼近繞圈就能打到側背。
@@ -212,6 +213,7 @@
 | 兵種血量、武器池、視野、反應與普通移動 | `src/game/enemy.js` 的 `ENEMY_TYPES`、`STANDARD_ENEMY_MOVEMENT`。各陣營的武器池與特定武器的打法在 `src/data/factionWeapons.js`。各地圖各陣營的盔甲等級與武器上限是 `src/data/difficulty.js` 的 `gear`，沒列的陣營依兵種用 `src/data/armor.js` 的 `ENEMY_ARMOR`（寫的是中立裝備、只決定等級），`src/data/factionArmor.js` 的 `factionPiece()`、`factionWear()` 換成陣營自己的那件。掉落時的耐久折損是 `wearDropped()` |
 | 各地圖的敵人強度：兵種比例、各陣營裝備等級、穿甲彈、反應、傭兵裝備權重 | `src/data/difficulty.js`，地圖在 `maps/index.js` 用 `difficulty` 指定等級 |
 | 敵人生在哪裡、哪個陣營 | `src/game/spawnPlan.js` 的 `planGroups()`，各地圖的據點與陣營比例是 `maps/index.js` 的 `garrisons`、`factions`（見 [地圖與編輯工具](maps.md#敵人據點)） |
+| 戰局中補人：傭兵進出、敵人整群補回、屍體上限 | 數值在 `src/data/reinforcements.js`，行為在 `src/game/reinforcements.js`；屍體換成遺物袋是 `Raid.tidyBodies()` |
 | 陣營、主動敵對、戒備與記仇 | `src/game/factions.js` 的 `FACTIONS`、`sameCombatSide()`，`Enemy.hostileTo()`、`onAttacked()`，以及 `Raid.provoke()`、`Raid.rouseFaction()` |
 | 來彈警戒、同伴遭擊殺及找掩體 | `src/data/enemyField.js` 的 `NEAR_SHOT_RANGE`，`Raid.warnNearbyOfShot()` 與 `onEnemyKilled()`，`Enemy.reactToShot()`、`Enemy.update()` 和 `World.findCoverPath()` |
 | 搜刮、療傷與撿裝 | `src/game/enemyField.js` 管理戰局中的活動，聽覺與視野倍率在 `src/data/enemyField.js` |

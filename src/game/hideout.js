@@ -1,4 +1,5 @@
 import { STATIONS, DUMMIES, EXIT_DOOR } from '../data/hideout.js';
+import { SLEEP, clockText } from '../data/dayCycle.js';
 import { CELL } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { Carry } from '../core/grid.js';
@@ -26,12 +27,14 @@ class TrainingBag extends Carry {
  * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
  * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
  * onUse('stash' | 'stash-up' | 'deploy' | 'craft' | 'mirror' | 'armory')：開倉庫、擴建倉庫、選地圖、製作、換外觀、軍械廳，由 main.js 處理；craftNote(設施 id) 是製作進度的說明。
+ * onSleep(時刻)：在休息處睡覺，調整存檔的時間。
  */
 export class Hideout {
-  constructor(raid, { ammo, armory, onUse, craftNote }) {
+  constructor(raid, { ammo, armory, onUse, craftNote, onSleep }) {
     this.raid = raid;
     this.onUse = onUse;
     this.craftNote = craftNote;
+    this.onSleep = onSleep;
     this.dummies = DUMMIES.map(({ x, y, yaw }) => new TrainingDummy(raid, raid.world.cellCenter(x, y), yaw));
     for (const dummy of this.dummies) raid.scene.add(dummy.mesh);
     this.exit = ['doorframe', 'door'].map((kind) => {
@@ -86,6 +89,7 @@ export class Hideout {
     return STATIONS.flatMap((s) => {
       const d = Math.hypot(s.x - pos.x, s.y - pos.z);
       if (d > s.reach) return [];
+      if (s.use === 'sleep') return SLEEP.map((o) => ({ ref: o, text: o.text, note: `現在是${clockText(this.raid.clock)}`, d, ok: true, hold: 0, run: () => this.onSleep(o.hour) }));
       return [s.use ? { ref: s, text: s.text, note: this.noteOf(s), d, ok: true, hold: 0, run: () => this.onUse(s.use) }
         : { ref: s, text: s.name, note: '尚未擴建', d, ok: false, hold: 0 }];
     });

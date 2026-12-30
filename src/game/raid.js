@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MERC_TIME, SIM_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS, TRANSIT_COLOR } from '../config.js';
+import { SIM_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS, TRANSIT_COLOR } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -78,12 +78,15 @@ import { GroundItems, GroundView } from './groundItems.js';
 import { MATERIAL_SAMPLES } from './itemModel.js';
 import { spendKey, keyNames } from './keyUse.js';
 import { makeTruce } from './truce.js';
+import { Reinforcements, inGarrison } from './reinforcements.js';
+import { BODY_LIMIT } from '../data/reinforcements.js';
+import { LIGHTS, lightAt, passTime } from '../data/dayCycle.js';
 import { makeWeaponMesh } from './models.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { CONTAINERS } from '../data/containers.js';
-import { makeContainerMesh, containerYaw, markSearched } from './containerArt.js';
+import { makeContainerMesh, makeRemainsMesh, containerYaw, markSearched } from './containerArt.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
 
 // 箱子以外的容器（欄位同 data/containers.js）；bossGrid Boss 屍體的格子
@@ -110,10 +113,8 @@ const SUN_AXIS_X = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize
 const SUN_AXIS_Y = SUN_OFFSET.clone().normalize().cross(SUN_AXIS_X);
 /** 判斷敵人是否部分可見的取樣點：中心與身體左右兩側（公尺，身體半徑約 0.41） */
 const SEEN_OFFSETS = [0, -0.38, 0.38];
-// 光線：天空光、地面反光、太陽（顏色與強度）、背景與霧
-const DAY = { sky: 0xb8d2ff, ground: 0x5f5450, skyPower: 1.9, sun: 0xffe0bd, sunPower: 1.8, fog: 0x202937 };
-const NIGHT = { sky: 0xa3b6e8, ground: 0x565060, skyPower: 1.75, sun: 0xb4c4f6, sunPower: 1.4, fog: 0x111725 };
-const INDOOR = { sky: 0xffe6c8, ground: 0x5a4a3e, skyPower: 2.1, sun: 0xffd6a6, sunPower: 1.1, fog: 0x14110e };
+// 光線的顏色（data/dayCycle.js）先換成 Color，日夜漸變時每幀都要混色
+const SKY = Object.fromEntries(Object.entries(LIGHTS).map(([id, l]) => [id, { ...l, ...Object.fromEntries(['sky', 'ground', 'sun', 'fog'].map((k) => [k, new THREE.Color(l[k])])) }]));
 const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
@@ -180,7 +181,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -215,8 +216,10 @@ export class Raid {
 
     // ---- 場景 ----
     const scene = (this.scene = new THREE.Scene());
-    const sky = info.night ? NIGHT : info.indoor ? INDOOR : DAY;
-    scene.background = new THREE.Color(sky.fog);
+    this.clock = clock;       // 現在幾點（data/dayCycle.js）；null＝沒有時間（模擬器、競技場、新手關），固定用地圖自己的光線
+    const sky = info.night ? SKY.gloom : info.indoor ? SKY.indoor : SKY.day;
+    this.daylight = clock != null && !info.night && !info.indoor;
+    scene.background = sky.fog.clone();
     scene.fog = new THREE.Fog(sky.fog, 43, 83);
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
     this.view = new CameraRig(); // 鏡頭方向（J／K 旋轉、L 俯視）
@@ -224,6 +227,7 @@ export class Raid {
     scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(sky.sun, sky.sunPower));
     this.lightBase = { sky: this.hemi.color.clone(), sun: sun.color.clone(), skyPower: sky.skyPower, sunPower: sky.sunPower };
+    this.updateDaylight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.autoUpdate = false;
@@ -317,19 +321,14 @@ export class Raid {
     // 敵人離出生點 40 公尺以上
     const pts = bossTest || noEnemies ? [] : shuffle(map.enemySpawns.filter((s) => Math.hypot(s[0] - spawn[0], s[1] - spawn[1]) * CELL > 40 &&
       bossSites.every(([, site]) => Math.hypot(s[0] - site.boss[0], s[1] - site.boss[1]) * CELL > 9)));
-    for (const { x, y, faction, size, captain } of planGroups(pts, info, bossSites.map(([, site]) => site.garrison).filter(Boolean))) {
-      const center = this.world.cellCenter(x, y);
-      const members = [];
-      for (let i = 0; i < size; i++) {
-        const type = i === 0 && captain ? 'captain' : pickWeighted(this.difficulty.types);
-        const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
-        const e = new Grunt(this, type, pos, faction, enemyProfile(type, faction, this.difficulty));
-        members.push(e);
-        this.enemies.push(e);
-        scene.add(e.mesh);
-      }
-      new EnemyGroup(this, center, members, groupStyle(members));
-    }
+    const bossGarrisons = bossSites.map(([, site]) => site.garrison).filter(Boolean);
+    const groups = planGroups(pts, info, bossGarrisons).map((plan) => {
+      const members = Array.from({ length: plan.size }, (_, i) => this.makeGrunt(plan, i));
+      this.enemies.push(...members);
+      for (const e of members) scene.add(e.mesh);
+      this.groupUp(plan, members);
+      return { plan, members, renew: !inGarrison(plan, bossGarrisons) };
+    });
     for (const { cell, level, name, yaw } of map.testSentries) {
       const pos = this.world.cellCenter(...cell, level * LEVEL_H);
       const profile = { ...ENEMY_TYPES.musketeer, name, speed: 0, run: 0, mods: [0, 0], weapon: 'musket' };
@@ -373,12 +372,11 @@ export class Raid {
         if (guards.length) escortGroup(this, boss, guards);
       }
     }
-    const pickEnemyType = () => pickWeighted(this.difficulty.types);
+    this.bossSites = bossSites;
     this.mercenarySquads = bossTest
-      ? spawnSimulationMercenaries(this, bossTest, pickEnemyType)
-      : noEnemies ? [] : spawnMercenarySquads(this, map, spawn, bossSites, pickEnemyType);
+      ? spawnSimulationMercenaries(this, bossTest)
+      : noEnemies ? [] : spawnMercenarySquads(this, spawn);
     this.mercenaries = this.mercenarySquads.flatMap((squad) => squad.members);
-    this.extractedMercenaries = [];
     for (const member of this.mercenaries) {
       this.enemies.push(member);
       scene.add(member.mesh);
@@ -393,6 +391,9 @@ export class Raid {
     // 會互相看見、攻擊的所有角色
     this.actors = [this.player, ...this.enemies];
     this.truce = bossTest || event || arena ? null : makeTruce(this, info.garrisons);
+    this.roused = new Set(); // 已經整個陣營與玩家為敵的（格森斯獵團），之後才進場的人也一樣
+    this.reinforcements = bossTest || noEnemies || this.scripted ? null : new Reinforcements(this, { groups, squadCap: info.mercenaries?.[1] ?? 0 });
+    this.remains = []; // 換成遺物袋的屍體 [{ mesh, pos, found 玩家看過 }]
     this.summons = new BossSummons(this, BOSS_TYPES);
 
     this.effects = new Effects(scene, this.camera);
@@ -541,6 +542,86 @@ export class Raid {
     hemi.intensity = f.from.skyPower + (f.to.skyPower - f.from.skyPower) * k;
     sun.intensity = f.from.sunPower + (f.to.sunPower - f.from.sunPower) * k;
     if (k === 1) this.lightFade = null;
+  }
+
+  /** 依現在的時刻調整光線。演出把光線染色時不蓋掉，演完由 setLight(null) 恢復 */
+  updateDaylight() {
+    if (!this.daylight) return;
+    const [from, to, k] = lightAt(this.clock), a = SKY[from], b = SKY[to], { hemi, sun, scene, lightBase: base } = this;
+    const mix = (key) => a[key] + (b[key] - a[key]) * k;
+    base.sky.lerpColors(a.sky, b.sky, k);
+    base.sun.lerpColors(a.sun, b.sun, k);
+    base.skyPower = mix('skyPower');
+    base.sunPower = mix('sunPower');
+    hemi.groundColor.lerpColors(a.ground, b.ground, k);
+    scene.fog.color.lerpColors(a.fog, b.fog, k);
+    scene.background.copy(scene.fog.color);
+    if (this.lightFade) return;
+    hemi.color.copy(base.sky);
+    sun.color.copy(base.sun);
+    hemi.intensity = base.skyPower;
+    sun.intensity = base.sunPower;
+  }
+
+  // ---------- 一般敵人：開局與中途補人（game/reinforcements.js）共用 ----------
+  pickEnemyType() { return pickWeighted(this.difficulty.types); }
+
+  /** 依分配結果（spawnPlan.js）建立一群裡的第 i 個，還沒放進場 */
+  makeGrunt({ x, y, faction, captain }, i) {
+    const center = this.world.cellCenter(x, y);
+    const type = i === 0 && captain ? 'captain' : this.pickEnemyType();
+    const pos = i === 0 ? center : this.world.randomFloorNear(center, GROUP_SPREAD) || center;
+    return new Grunt(this, type, pos, faction, enemyProfile(type, faction, this.difficulty));
+  }
+
+  groupUp({ x, y }, members) { return new EnemyGroup(this, this.world.cellCenter(x, y), members, groupStyle(members)); }
+
+  /** 中途進場的角色 */
+  join(units) {
+    for (const e of units) {
+      this.enemies.push(e);
+      this.actors.push(e);
+      this.scene.add(e.mesh);
+      e.syncMesh(0, 0, 0);
+      this.packEnemyLoot(e);
+      if (this.truce?.guards(e)) e.truce = this.truce;
+      if (this.roused.has(e.faction)) e.provokedBy(this.player);
+    }
+  }
+
+  /** 屍體太多時，把最舊的一具換成遺物袋：沒在畫面上的優先。一幀只換一具 */
+  tidyBodies() {
+    const bodies = this.enemies.filter((e) => e.corpse && !e.isBoss);
+    if (bodies.length <= BODY_LIMIT) return;
+    const ready = bodies.filter((e) => !e.mesh.userData.fall?.active && e.corpse !== this.lootTarget);
+    const e = ready.find((o) => !o.mesh.visible) ?? ready[0];
+    if (!e) return;
+    const c = e.corpse, empty = this.bodyEmpty(c);
+    this.enemies = this.enemies.filter((o) => o !== e);
+    this.actors = this.actors.filter((o) => o !== e);
+    this.mercenaries = this.mercenaries.filter((o) => o !== e);
+    this.discard(e);
+    if (empty) { this.containers = this.containers.filter((o) => o !== c); return; }
+    c.bagged = true;
+    c.label = `${e.name}的遺物袋`;
+    c.mesh = makeRemainsMesh();
+    c.mesh.position.copy(c.pos);
+    c.mesh.rotation.y = rand(0, Math.PI * 2);
+    freezeMatrices(c.mesh);
+    this.scene.add(c.mesh);
+    this.remains.push({ mesh: c.mesh, pos: c.pos, found: !!e.corpseFound });
+  }
+
+  bodyEmpty({ grid, overflow, body }) {
+    return grid.isEmpty() && (!overflow || overflow.isEmpty()) && !body.backpack && ![...body.weapons, ...body.armor].some(Boolean);
+  }
+
+  /** 角色離場：釋放模型 */
+  discard(e) {
+    this.scene.remove(e.mesh);
+    unmergeChibi(e.mesh);
+    e.clip.dispose();
+    this.disposeModel(e.mesh);
   }
 
   /** 把敵人的掉落物裝進他的口袋與背包 */
@@ -713,6 +794,10 @@ export class Raid {
     if (this.cutscenes.active) { this.falls.update(dt); this.cutscenes.update(dt); return; } // 演出期間整個戰局暫停，只把倒下的動作播完
     const input = this.input;
     this.elapsed += dt;
+    if (this.clock != null && !this.hideout) {
+      this.clock = passTime(this.clock, dt);
+      this.updateDaylight();
+    }
     this.summons.update();
     if (this.bossDisplay) {
       for (const model of this.bossDisplay.models) poseChibi(model, { time: this.elapsed });
@@ -740,6 +825,8 @@ export class Raid {
     this.updateAimKick(dt);
     this.computeAim();
     this.player.update(dt, input);
+    this.reinforcements?.update();
+    this.tidyBodies();
     for (const squad of this.mercenarySquads) squad.update(dt);
     for (const e of this.enemies) e.update(dt);
     this.paths.update(dt);
@@ -923,6 +1010,11 @@ export class Raid {
     this.ground.update(sight);
     this.quests?.updateVisibility(sight);
     this.operations?.updateVisibility(sight);
+    for (const r of this.remains) {
+      const deck = w.deckAt(r.pos.x, r.pos.z, r.pos.y);
+      r.found ||= !p.alive || this.bodySeen(r, deck?.height ?? r.pos.y, sight);
+      r.mesh.visible = r.found && (deck ? !w.isDeckFaded(deck) : !w.floorBlocks(p.pos, r.pos));
+    }
     for (const e of this.enemies) {
       const deck = w.deckAt(e.pos.x, e.pos.z, e.pos.y);
       const footY = deck?.height ?? e.pos.y;
@@ -2078,6 +2170,7 @@ export class Raid {
     const p = this.player, { unites, name } = FACTIONS[src.faction];
     if (!unites || src.arenaSide != null || src.playerAlly || !attacker || (attacker !== p && attacker.summoner !== p)) return;
     if (!src.hostileTo(p)) this.ui.message(`${name}與你為敵！`, '#ff8a6a');
+    this.roused.add(src.faction);
     for (const e of this.enemies) if (e.faction === src.faction) e.provokedBy(p);
   }
 
@@ -2173,7 +2266,7 @@ export class Raid {
     // 用的彈藥（精英的穿甲彈也是）
     const ammo = e.weapon?.ammoId;
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
-    const corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh, { bossBody: e.isBoss });
+    const corpse = e.corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh, { bossBody: e.isBoss });
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     if (byPlayer) {
       this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
@@ -2197,6 +2290,7 @@ export class Raid {
   setBodyWeapon(c, slot, item) {
     const old = c.body.weapons[slot];
     c.body.weapons[slot] = item;
+    if (c.bagged) return;
     if (slot !== c.body.heldSlot) {
       const spare = c.mesh.userData.back?.children.find((o) => o.visible && o.name === old?.id); // 渡鴉背上的武器
       if (spare) spare.visible = false;
@@ -2208,7 +2302,7 @@ export class Raid {
 
   setBodyArmor(c, slot, item) {
     c.body.armor[slot] = item;
-    this.refreshBodyArmor(c.mesh, c.body.armor);
+    if (!c.bagged) this.refreshBodyArmor(c.mesh, c.body.armor);
   }
 
   addBodyOverflow(c, it) {
@@ -2403,17 +2497,12 @@ export class Raid {
     return Math.hypot(exit.pos.x - pos.x, exit.pos.z - pos.z) < EXTRACT_RADIUS && Math.abs(exit.pos.y - pos.y) < 1.2;
   }
 
-  /** 傭兵小隊還剩幾秒要離開（地圖的 raidTime） */
-  get mercTime() { return (this.mapInfo.raidTime || MERC_TIME) - this.elapsed; }
-
   withdrawMercenary(member) {
     member.extracted = true;
-    member.mesh.visible = false;
-    member.clip.outline(false);
-    this.extractedMercenaries.push(member);
     this.enemies = this.enemies.filter((e) => e !== member);
     this.actors = this.actors.filter((e) => e !== member);
     this.mercenaries = this.mercenaries.filter((e) => e !== member);
+    this.discard(member);
   }
 
   toggleInv() {
@@ -2876,6 +2965,7 @@ export class Raid {
       outcome,
       kills: this.kills,
       elapsed: this.elapsed,
+      clock: this.clock,
       weapons: deepClone(p.weapons),
       pockets: deepClone(p.pockets.items),
       backpack: deepClone(p.backpack),
@@ -2981,7 +3071,7 @@ export class Raid {
     this.vision.dispose();
     this.scout.dispose();
     this.hideout?.dispose();
-    for (const e of [...this.enemies, ...this.extractedMercenaries, this.mergeSample]) {
+    for (const e of [...this.enemies, this.mergeSample]) {
       if (!e) continue; // 載入失敗時還沒有樣本
       unmergeChibi(e.mesh);
       e.clip.dispose();

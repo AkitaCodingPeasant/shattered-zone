@@ -17,6 +17,7 @@ import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
 import { armoryItems } from './core/armory.js';
+import { START_CLOCK, clockText } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
 import { questToast } from './ui/questToast.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
@@ -53,11 +54,11 @@ const input = new Input(renderer.domElement);
 const raidUI = new RaidUI();
 
 let save = loadSave();
-// 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>，直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
+// 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>（再加 &clock=<時刻> 指定幾點），直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
 const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
   ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y')
-    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene') }
+    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene'), clock: +(testQ.get('clock') ?? START_CLOCK) }
   : null;
 
 const OPENING_MAP = 'opening';
@@ -175,6 +176,25 @@ function useHideout(use) {
   if (use === 'armory') stash.openArmory();
 }
 
+/** 在休息處睡到 hour 點：畫面淡黑再亮起 */
+let sleeping = false;
+function sleepUntil(hour) {
+  if (sleeping) return;
+  sleeping = true;
+  const target = save, bed = raid;
+  target.clock = hour;
+  writeSave(target);
+  raidUI.cinema.release();
+  raidUI.cinema.fade(1, '#000');
+  setTimeout(() => {
+    sleeping = false;
+    raidUI.cinema.release();
+    if (raid !== bed) return;
+    bed.clock = hour;
+    raidUI.message(`你睡醒了，現在是${clockText(hour)}`, '#9fc8ff');
+  }, 900);
+}
+
 /** 設施的製作進度（藏身處的互動提示） */
 function craftNote(station) {
   const c = craftAt(save, station);
@@ -276,7 +296,8 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote },
+      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote, onSleep: sleepUntil },
+      clock: sim || opening || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock,
     });
     if (arena) arenaHud.bind(nextRaid);
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
@@ -380,6 +401,7 @@ function onRaidEnd(res) {
     applyQuestResult(save, res.quests);
     for (const q of ready()) if (!known.has(q.id)) questToast(readyToast(q)); // 撤離才算達成的任務
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
+    save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     restock(save);
     res.crafted = tickCrafts(save);
     if (res.outcome === 'extracted') {
