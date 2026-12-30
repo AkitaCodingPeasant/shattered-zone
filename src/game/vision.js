@@ -600,9 +600,11 @@ ${PLATFORM_SIGHT}
   resize() {
     const pr = this.renderer.getPixelRatio();
     const w = Math.max(1, Math.floor(innerWidth * pr)), h = Math.max(1, Math.floor(innerHeight * pr));
-    this.sceneRT.setSize(w, h);
-    this.outlineRT.setSize(w, h);
-    this.ghostRT.setSize(w, h);
+    for (const target of [this.sceneRT, this.outlineRT, this.ghostRT]) {
+      target.setSize(w, h);
+      // 立刻重建。輪廓與半透明那兩張不是每幀都畫，合成時先讀到還沒重建的深度圖，之後就再也畫不進去（牆與樹整個消失）
+      this.renderer.initRenderTarget(target);
+    }
   }
 
   /**
