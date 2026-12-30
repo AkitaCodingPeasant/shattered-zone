@@ -7,8 +7,9 @@
  *   giveUp 多久沒看到對手就改成搜索，leash 離護送對象（沒有就是出生點）最遠多遠，超過就放棄追擊。
  * STAG_SHOT：單射。ready 敵人在多近時就先拉弓（不必看到人），draw 拉滿要多久，lock 拉滿後要看到對手多久才放箭，
  *   slow 拉著弓時的橫移倍率，gap 放箭後多久才能再放，shot 射擊數值。
- * STAG_VOLLEY：散射，邊移動邊連放兩輪。count 第二輪支數，平均鋪滿 arc 這個角度；第一輪少一支，落在第二輪的空隙。
- *   windup 第一輪的預告，lock 第一支紅線出現後多久鎖定方向，second 第二輪在第一輪後多久，end 收勢多久，slow 散射與收勢時的橫移倍率，
+ * STAG_VOLLEY：散射，邊移動邊連放幾輪。counts 每輪支數，每輪差一支，才會落在前一輪的空隙；step 相鄰兩支的夾角。
+ *   每輪從正上方看順時針依序射出，sweep 秒內射完。windup 第一輪的預告，lock 第一支紅線出現後多久鎖定方向，
+ *   next 射完一輪後隔多久射下一輪，end 收勢多久，slow 散射與收勢時的橫移倍率，
  *   first 交戰後多久第一次使出，cooldown 收勢後多久可以再用，range 多近才使出，maxHits 每輪最多幾支打中同一個人，shot 射擊數值。
  * STAG_SLIDE：滑步。near 對手多近時往後滑，dist、time 滑多遠、花多久，count 最多連續幾次，gap 兩次之間的停頓，rest 用完後多久才能再滑。
  *   dodge 有人瞄準他開火時往旁邊滑開的機率（和往後滑共用次數），step 開火的瞬間先滑開多久。
@@ -27,7 +28,7 @@ export const STAG_SHOT = {
 };
 
 export const STAG_VOLLEY = {
-  count: 7, arc: Math.PI * 90 / 180, windup: 0.5, lock: 0.2, second: 0.4, end: 0.7, slow: 0.5,
+  counts: [5, 6, 7], step: Math.PI * 10 / 180, sweep: 0.2, windup: 0.5, lock: 0.2, next: 0.25, end: 0.7, slow: 0.5,
   first: 2, cooldown: [3, 4], range: 24, maxHits: 2,
   shot: { damage: 25, pen: 5, speed: 52, range: 30, spread: 0 },
 };

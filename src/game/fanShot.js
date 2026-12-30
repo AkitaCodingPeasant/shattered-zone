@@ -6,14 +6,14 @@ import { muzzleOf } from './models.js';
 /** count 支箭平均鋪滿 arc，每支和正面的夾角 */
 export const fanOffsets = (count, arc) => Array.from({ length: count }, (_, i) => arc * (i / (count - 1) - 0.5));
 
-/** 貼身時箭還沒散開：每個人只會中最接近的 maxHits 支，其餘穿過去。arrows 是 [[角度, 飛行物], …] */
+/** 貼身時箭還沒散開：每個人只會中最接近的 maxHits 支，其餘穿過去。arrows 是 [[角度, 飛行物], …]，這次沒射的飛行物填 null */
 export function limitFanHits(raid, shooter, arrows, maxHits) {
   for (const t of raid.targetsFor(shooter, null)) {
     const dx = t.pos.x - shooter.pos.x, dz = t.pos.z - shooter.pos.z;
     if (Math.hypot(dx, dz) > 6) continue;
     const at = Math.atan2(dx, dz);
     const near = [...arrows].sort(([a], [b]) => Math.abs(angleDiff(at, a)) - Math.abs(angleDiff(at, b)));
-    for (const [, p] of near.slice(maxHits)) p.evadedBy ??= t;
+    for (const [, p] of near.slice(maxHits)) if (p) p.evadedBy ??= t;
   }
 }
 

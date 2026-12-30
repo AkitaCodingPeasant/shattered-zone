@@ -7,12 +7,11 @@ import { fanOffsets, limitFanHits } from './fanShot.js';
 import { makeAimLine, muzzleOf } from './models.js';
 
 const SLIDE_TURNS = [0, 0.6, -0.6, 1.2, -1.2]; // 滑退方向和正後方的夾角，前面的走不通才試後面的
-const SILENT = ['projectile', () => {}];       // 同一輪只有第一支箭出聲
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
- * 風行者・凱隆：獵團的遠程 Boss。附近有敵人就先拉滿弓，一看到人就放箭；每隔幾秒連放兩輪大角度散射，
- * 第二輪補第一輪的空隙。射箭時也一直在移動。被逼近會往後滑，有人朝他開火時有機會往旁邊滑開，連滑兩次後要休息。
+ * 風行者・凱隆：獵團的遠程 Boss。附近有敵人就先拉滿弓，一看到人就放箭；每隔幾秒連放三輪扇形散射，
+ * 每輪順時針掃過去，補前一輪的空隙。射箭時也一直在移動。被逼近會往後滑，有人朝他開火時有機會往旁邊滑開，連滑兩次後要休息。
  * act 是目前的動作 { kind: 'volley' | 'recover' | 'slide', t, … }，沒有動作時橫移，弓拉滿就單射。
  */
 export class StagArcher extends Enemy {
@@ -34,7 +33,7 @@ export class StagArcher extends Enemy {
     this.slides = 0;        // 已經連滑幾次
     this.slideT = 0;        // 多久後可以再滑
     this.returning = false;
-    this.warnings = Object.fromEntries(Array.from({ length: STAG_VOLLEY.count }, (_, i) => [i, makeAimLine()]));
+    this.warnings = Object.fromEntries(Array.from({ length: Math.max(...STAG_VOLLEY.counts) }, (_, i) => [i, makeAimLine()]));
     raid.scene.add(...Object.values(this.warnings));
   }
 
@@ -48,7 +47,8 @@ export class StagArcher extends Enemy {
   get drawK() {
     const a = this.act;
     if (a?.kind !== 'volley') return this.drawn;
-    return clamp(a.wave ? (a.t - STAG_VOLLEY.windup) / STAG_VOLLEY.second : a.t / STAG_VOLLEY.windup, 0, 1);
+    const time = a.wave ? STAG_VOLLEY.next : STAG_VOLLEY.windup;
+    return clamp(1 - (a.start - a.t) / time, 0, 1);
   }
   attackWarn() { return 0; }
 
@@ -115,7 +115,7 @@ export class StagArcher extends Enemy {
     this.glide(dt, yaw, d, STAG_AI.glide * (this.drawn > 0 ? STAG_SHOT.slow : 1));
     if (Math.abs(angleDiff(this.yaw, yaw)) > 0.1) return;
     if (this.volleyT <= 0 && d <= STAG_VOLLEY.range) {
-      this.act = { kind: 'volley', t: 0, wave: 0, yaw };
+      this.act = { kind: 'volley', t: 0, wave: 0, shot: 0, start: STAG_VOLLEY.windup, yaw };
       this.drawn = 0;
     } else if (this.drawn >= 1 && this.gapT <= 0 && this.seenT >= STAG_SHOT.lock) {
       this.loose(yaw, STAG_SHOT.shot);
@@ -191,10 +191,10 @@ export class StagArcher extends Enemy {
   }
 
   // ---------- 射箭 ----------
-  /** 這一輪每支箭和正面的夾角：第一輪少一支，落在第二輪的空隙 */
+  /** 這一輪每支箭和正面的夾角，從正上方看是順時針 */
   offsets(wave) {
-    const { count, arc } = STAG_VOLLEY, step = arc / (count - 1);
-    return wave ? fanOffsets(count, arc) : fanOffsets(count - 1, arc - step);
+    const n = STAG_VOLLEY.counts[wave];
+    return fanOffsets(n, -STAG_VOLLEY.step * (n - 1));
   }
   /** 散射與收勢時也繞著對手走 */
   drift(dt) { this.glide(dt, this.yawTo(this.lastKnown), flat(this.pos, this.lastKnown), STAG_AI.glide * STAG_VOLLEY.slow); }
@@ -203,11 +203,11 @@ export class StagArcher extends Enemy {
     if (!a.wave && a.t < V.lock && this.sees && this.target) a.yaw = this.yawTo(this.target.pos);
     this.face(a.yaw, dt, STAG_AI.turn * 2);
     this.drift(dt);
-    if (a.t < V.windup + a.wave * V.second) return;
-    this.yaw = a.yaw;
-    this.looseFan(a.yaw, this.offsets(a.wave));
-    if (a.wave) this.act = { kind: 'recover', t: 0 };
-    else a.wave = 1;
+    const offsets = this.offsets(a.wave);
+    while (a.shot < offsets.length && a.t >= a.start + V.sweep * a.shot / (offsets.length - 1)) this.looseFan(a.yaw, offsets, a.shot++);
+    if (a.shot < offsets.length) return;
+    if (a.wave === V.counts.length - 1) this.act = { kind: 'recover', t: 0 };
+    else Object.assign(a, { wave: a.wave + 1, shot: 0, start: a.start + V.sweep + V.next });
   }
   recover(dt, a) {
     this.drift(dt);
@@ -217,17 +217,19 @@ export class StagArcher extends Enemy {
     this.gapT = rand(...STAG_SHOT.gap);
   }
 
-  loose(yaw, shot, sound) {
+  loose(yaw, shot) {
     const muzzle = muzzleOf(this.pos, this.yaw);
-    this.raid.fireProjectile(this, false, muzzle, yaw, shot.spread, { ...shot, type: 'arrow', aim: this.aimSpot(), sound });
+    this.raid.fireProjectile(this, false, muzzle, yaw, shot.spread, { ...shot, type: 'arrow', aim: this.aimSpot() });
     this.recoilAnim = 1;
     const arrow = this.raid.projectiles.at(-1);
     this.raid.effects.arrowTrail(arrow, STAG_TRAIL);
     return arrow;
   }
-  looseFan(yaw, offsets) {
-    const arrows = offsets.map((o, i) => [yaw + o, this.loose(yaw + o, STAG_VOLLEY.shot, i ? SILENT : undefined)]);
-    limitFanHits(this.raid, this, arrows, STAG_VOLLEY.maxHits);
+  /** 射出這一輪的第 n 支 */
+  looseFan(yaw, offsets, n) {
+    this.yaw = yaw;
+    const arrow = this.loose(yaw + offsets[n], STAG_VOLLEY.shot);
+    limitFanHits(this.raid, this, offsets.map((o, i) => [yaw + o, i === n ? arrow : null]), STAG_VOLLEY.maxHits);
   }
   /** 瞄準高度：對手的胸口 */
   aimSpot() {
@@ -251,7 +253,7 @@ export class StagArcher extends Enemy {
     const from = muzzleOf(this.pos, this.yaw), k = this.drawK, spot = this.aimSpot();
     const { range } = (volley ? STAG_VOLLEY : STAG_SHOT).shot, base = volley ? a.yaw : this.yaw;
     const slope = this.raid.slopeTo(from, spot.x, spot.y, spot.z);
-    (volley ? this.offsets(a.wave) : [0]).forEach((offset, i) => {
+    (volley ? this.offsets(a.wave).slice(a.shot) : [0]).forEach((offset, i) => {
       const yaw = base + offset, dx = Math.sin(yaw), dz = Math.cos(yaw), line = lines[i], thick = k > 0.8 ? 1.8 : 1;
       const len = Math.max(0.01, this.raid.world.shotDist(from.x, from.y, from.z, dx, slope, dz, range));
       line.visible = true;
