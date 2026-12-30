@@ -1,6 +1,6 @@
 ﻿import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel, isVoidFloor } from '../data/terrain.js';
+import { GAP_LEVELS, TERRAIN, LEVEL_H, WALL_STYLE, WALL_TYPE, surfaceLevel, isVoidFloor } from '../data/terrain.js';
 import { mountainSurface, MOUNTAIN_PAD, terrainNoise as noise, wallBaseHeight, wallBodyHeight, WALL_CAP_HEIGHT, WALL_CAP_OFFSET } from '../data/wallGeometry.js';
 import { abyssSurface } from '../data/abyssGeometry.js';
 import { addAbyss, addSuspensionBridges } from './abyssArt.js';
@@ -758,7 +758,14 @@ function addScenery(scene, map) {
   for (const [kind, items] of textured) addTexturedProps(scene, kind, items);
 
   const suspended = addSuspensionBridges(map, (color, x, y, z, w, h, d, yaw, pitch) => add(BOX, color, x, y, z, w, h, d, yaw, pitch));
-  // 橋：臨水的邊加欄杆，每格一根柱子
+  // 橋：臨水、臨深淵，或外側地面低到走不下去的邊加欄杆，每格一根柱子，尾端補一根
+  const needsRail = (x, y, dx, dy) => {
+    const nx = x + dx, ny = y + dy, i = y * map.W + x, j = ny * map.W + nx;
+    if (x < 0 || y < 0 || x >= map.W || y >= map.H || !map.bridge[i] || suspended.has(i)) return false;
+    if (nx < 0 || ny < 0 || nx >= map.W || ny >= map.H) return false;
+    if (isVoidFloor(map.floor[j])) return true;
+    return !map.wallType[j] && !map.ramp[i] && !map.slope[i] && !map.ramp[j] && !map.slope[j] && map.level[i] - map.level[j] >= GAP_LEVELS;
+  };
   for (let y = 0; y < map.H; y++) {
     for (let x = 0; x < map.W; x++) {
       const i = y * map.W + x;
@@ -767,12 +774,13 @@ function addScenery(scene, map) {
       const color = timber ? PALETTE.dark : PALETTE.stoneLight;
       const g = cellHeight(map, x, y);
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        const j = (y + dy) * map.W + x + dx;
-        if (!isVoidFloor(map.floor[j])) continue;
+        if (!needsRail(x, y, dx, dy)) continue;
         const ex = (x + 0.5 + dx * 0.45) * CELL, ez = (y + 0.5 + dy * 0.45) * CELL;
         const along = dy ? [CELL, 0.18] : [0.18, CELL];
         add(BOX, color, ex, g + (timber ? 0.82 : 0.55), ez, along[0], 0.18, along[1]);
-        add(BOX, color, ex - (dy ? CELL / 2 - 0.13 : 0), g + 0.43, ez - (dx ? CELL / 2 - 0.13 : 0), 0.26, 0.86, 0.26);
+        const post = (s) => add(BOX, color, ex + (dy ? s * (CELL / 2 - 0.13) : 0), g + 0.43, ez + (dx ? s * (CELL / 2 - 0.13) : 0), 0.26, 0.86, 0.26);
+        post(-1);
+        if (!needsRail(x + Math.abs(dy), y + Math.abs(dx), dx, dy)) post(1);
       }
     }
   }

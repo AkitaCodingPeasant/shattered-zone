@@ -294,7 +294,7 @@ function show(m) {
   scene.add(root);
   map = m;
   riverTime = buildMapArt(root, map, { whole: EMBED });
-  buildPlatformMeshes(root, platformDecks(map.platforms, map.floorLinks));
+  buildPlatformMeshes(root, platformDecks(map.platforms, map.floorLinks), map);
 
   let crates = new THREE.Group();
   map.crates.forEach((c, k) => {

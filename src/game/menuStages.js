@@ -58,7 +58,7 @@ function addMap(scene, id, skip = () => false) {
   const map = buildMap(id);
   map.props = map.props.filter((p) => !skip(p));
   const river = buildMapArt(scene, map);
-  buildPlatformMeshes(scene, platformDecks(map.platforms, map.floorLinks));
+  buildPlatformMeshes(scene, platformDecks(map.platforms, map.floorLinks), map);
   return { map, river };
 }
 

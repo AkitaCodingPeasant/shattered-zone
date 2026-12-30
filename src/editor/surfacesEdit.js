@@ -1,4 +1,4 @@
-import { heightLevel, MAX_HEIGHT_LEVEL } from '../data/terrain.js';
+import { GAP_LEVELS, heightLevel, MAX_HEIGHT_LEVEL, VOID_CHARS } from '../data/terrain.js';
 import { SURFACE_EDGES, validateSurfaces } from '../data/surfaces.js';
 import { S, inb, cloneObjs, touchSurfaces, commitEdit } from './state.js';
 
@@ -148,6 +148,20 @@ export function surfacePointerMove(x, z) {
   return drag;
 }
 
+/** 吊橋是不是東西向：預設沿長邊；長邊兩頭懸空（水、深淵或低地）、短邊兩頭才有岸時改沿短邊 */
+function bridgeAlongX([x, z, w, d]) {
+  const middleX = x + Math.floor(w / 2), middleZ = z + Math.floor(d / 2);
+  // 較低那一頭的高度：水和深淵算 -Infinity，階梯、斜坡與圖外不確定，算 NaN
+  const bank = (ends) => Math.min(...ends.map(([a, b]) => {
+    if (!inb(a, b)) return NaN;
+    if (VOID_CHARS.includes(S.L[b][a])) return -Infinity;
+    const level = heightLevel(S.Hm[b][a]);
+    return level < 0 ? NaN : level;
+  }));
+  const alongX = bank([[x - 1, middleZ], [x + w, middleZ]]), alongZ = bank([[middleX, z - 1], [middleX, z + d]]);
+  return w >= d ? !(alongZ - alongX >= GAP_LEVELS) : alongX - alongZ >= GAP_LEVELS;
+}
+
 export function surfacePointerUp() {
   if (!drag) return;
   const moved = drag;
@@ -161,20 +175,20 @@ export function surfacePointerUp() {
     return;
   }
   const [x, z, w, d] = moved.rects[0];
-  const isBridge = moved.style === 'suspension';
+  const isBridge = moved.style === 'suspension', alongX = bridgeAlongX(moved.rects[0]);
   const prefix = isBridge ? 'bridge' : 'platform';
   let n = 1;
   while (next.platforms.some((p) => p.id === `${prefix}-${n}`)) n++;
   const id = `${prefix}-${n}`;
   const middleX = x + Math.floor(w / 2), middleZ = z + Math.floor(d / 2);
-  const ends = w >= d ? [[x - 1, middleZ], [x + w, middleZ]] : [[middleX, z - 1], [middleX, z + d]];
+  const ends = alongX ? [[x - 1, middleZ], [x + w, middleZ]] : [[middleX, z - 1], [middleX, z + d]];
   const heights = (isBridge ? ends : [[middleX, middleZ]]).map(([a, b]) => heightLevel(S.Hm[b]?.[a]));
   const level = Math.max(0, ...heights);
   const p = { id, rects: moved.rects, level, thickness: 0.35 };
   applyStyle(p, moved.style);
   next.platforms.push(p);
   if (isBridge) {
-    const edges = w >= d ? ['west', 'east'] : ['north', 'south'];
+    const edges = alongX ? ['west', 'east'] : ['north', 'south'];
     next.floorLinks.push(...edges.map((edge) => ({ platform: id, edge })));
   }
   addStyle = null;

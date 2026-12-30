@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { LEVEL_H } from '../data/terrain.js';
-import { PLATFORM_JOIN_LEVELS } from '../data/surfaces.js';
+import { EDGE_VEC, LEVEL_H, isVoidFloor, surfaceLevel } from '../data/terrain.js';
+import { PLATFORM_JOIN_LEVELS, SURFACE_EDGES } from '../data/surfaces.js';
 
 const JOIN_TOLERANCE = LEVEL_H * PLATFORM_JOIN_LEVELS;
 const RAY = new THREE.Ray();
@@ -123,7 +123,36 @@ export function deckRayDistance(decks, x, y, z, dx, dy, dz, limit) {
   return limit;
 }
 
-export function buildPlatformMeshes(scene, decks) {
+/**
+ * 矩形某一側要畫欄杆的區段 [起點格, 格數]，從那一側的西端或北端算起。
+ * 接地邊只有真的接到同高地形的格子留空，其餘照畫（那裡本來就走不出去）；同一塊樓板相連的內側不畫。
+ */
+function railRuns(map, decks, deck, [x, z, w, d], edge) {
+  const [dx, dz] = EDGE_VEC[SURFACE_EDGES.indexOf(edge)], linked = deck.links.some((link) => link.edge === edge);
+  const covers = (other, cx, cz) => other.cellRects.some(([a, b, rw, rd]) => within(cx, a, a + rw) && within(cz, b, b + rd));
+  const open = (cx, cz) => {
+    if (covers(deck, cx, cz)) return true;
+    if (!linked) return false;
+    if (cx < 0 || cz < 0 || cx >= map.W || cz >= map.H) return false;
+    if (decks.some((other) => other.level === deck.level && covers(other, cx, cz))) return true;
+    const i = cz * map.W + cx;
+    if (isVoidFloor(map.floor[i])) return false;
+    if (map.wallType[i]) return map.level[i] >= deck.level; // 靠著牆就不用欄杆
+    // 量共用邊中點的高度，階梯和斜坡才會接得準；比樓板高的地形本身就是一道牆
+    return surfaceLevel(map, i, dx ? (1 - dx) / 2 : 0.5, dz ? (1 - dz) / 2 : 0.5) >= deck.level - PLATFORM_JOIN_LEVELS;
+  };
+  const runs = [];
+  for (let k = 0, joined = true; k < (dz ? w : d); k++) {
+    const skip = dz ? open(x + k, dz < 0 ? z - 1 : z + d) : open(dx < 0 ? x - 1 : x + w, z + k);
+    if (!skip && joined) runs.push([k, 0]);
+    if (!skip) runs.at(-1)[1]++;
+    joined = skip;
+  }
+  return runs;
+}
+
+/** 樓板與欄杆的模型。map 用來判斷哪些邊真的接到地形 */
+export function buildPlatformMeshes(scene, decks, map) {
   return decks.map((deck) => {
     const group = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: deck.material === 'timber' ? 0x6c4831 : 0x827970, roughness: 0.88 });
@@ -151,7 +180,7 @@ export function buildPlatformMeshes(scene, decks) {
         add(0.045, top - deck.height, 0.045, ...point(distance, (top + deck.height) / 2), rail);
       }
     };
-    for (const { x0, x1, z0, z1 } of deck.rects) {
+    for (const [n, { x0, x1, z0, z1 }] of deck.rects.entries()) {
       const w = x1 - x0, d = z1 - z0;
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       add(w, deck.thickness, d, cx, deck.height - deck.thickness / 2, cz, wood);
@@ -167,19 +196,21 @@ export function buildPlatformMeshes(scene, decks) {
         seam.receiveShadow = true;
         group.add(seam);
       }
-      for (const [edge, x, z, length, across] of [
-        ['west', x0 + 0.08, cz, d, false], ['east', x1 - 0.08, cz, d, false],
-        ['north', cx, z0 + 0.08, w, true], ['south', cx, z1 - 0.08, w, true],
+      for (const [edge, x, z, across] of [
+        ['west', x0 + 0.08, cz, false], ['east', x1 - 0.08, cz, false],
+        ['north', cx, z0 + 0.08, true], ['south', cx, z1 - 0.08, true],
       ]) {
-        if (deck.links.some((link) => link.edge === edge)) continue;
-        if (deck.style === 'suspension' && across === suspensionX) {
+        if (deck.style === 'suspension' && across === suspensionX && !deck.links.some((link) => link.edge === edge)) {
           if (suspensionX) addSuspension(x0 + 0.15, x1 - 0.15, z, true);
           else addSuspension(z0 + 0.15, z1 - 0.15, x, false);
           continue;
         }
-        add(across ? length : 0.14, 0.12, across ? 0.14 : length, x, deck.height + 0.62, z, rail);
-        for (let t = 0.16; t < length; t += 2) {
-          add(0.14, 0.68, 0.14, across ? x0 + t : x, deck.height + 0.34, across ? z : z0 + t, rail);
+        for (const [from, count] of railRuns(map, decks, deck, deck.cellRects[n], edge)) {
+          const start = (across ? x0 : z0) + from * CELL, length = count * CELL;
+          const put = (w, h, t, y) => add(across ? w : 0.14, h, across ? 0.14 : w, across ? start + t : x, deck.height + y, across ? z : start + t, rail);
+          put(length, 0.12, length / 2, 0.62);
+          for (let t = 0.16; t < length - 0.6; t += 2) put(0.14, 0.68, t, 0.34);
+          put(0.14, 0.68, length - 0.16, 0.34); // 尾端也要有柱子
         }
       }
     }

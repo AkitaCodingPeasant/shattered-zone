@@ -912,7 +912,7 @@ export class World {
   buildMeshes(scene) {
     const before = scene.children.length;
     const riverTime = buildMapArt(scene, this.map);
-    this.deckMeshes = buildPlatformMeshes(scene, this.decks);
+    this.deckMeshes = buildPlatformMeshes(scene, this.decks, this.map);
     for (const mesh of scene.children.slice(before)) freezeMatrices(mesh);
     return riverTime;
   }
