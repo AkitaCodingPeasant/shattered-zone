@@ -2294,7 +2294,6 @@ export class Raid {
     }
     this.actors.push(...guards);
     for (const unit of guards) this.packEnemyLoot(unit);
-    this.ui.message(`${units[0].name}出現了！`, '#ff8a6a');
     this.cutscenes.emit('boss', { boss: id }, { boss: units[0] });
     return units;
   }
@@ -2318,10 +2317,7 @@ export class Raid {
       this.packEnemyLoot(unit);
     }
     this.actors.push(...units);
-    const begin = () => {
-      this.ui.message(`${boss.name}出現了！`, '#ff8a6a');
-      boss.begin(this.player);
-    };
+    const begin = () => boss.begin(this.player);
     const live = { boss, ...Object.fromEntries(members.map((m, i) => [`m${i}`, m])) };
     if (!this.cutscenes.emit('entrance', { boss: id }, live, begin)) begin();
   }

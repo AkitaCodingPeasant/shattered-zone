@@ -222,7 +222,6 @@ export class Founder extends ClipBoss {
     if (this.dead || !armed || opts.dot || !(amount > 0)) return;
     this.play('stun', { exposed: true });
     this.explode(new THREE.Vector3(this.pos.x, this.pos.y + 1.6, this.pos.z), 1.2);
-    this.raid.ui.message('炸彈在巴爾薩手上爆炸了！', '#ffb45a');
   }
 
   // ---------- 畫面 ----------

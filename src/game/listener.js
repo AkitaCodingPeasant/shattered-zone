@@ -302,7 +302,6 @@ export class Listener extends ClipBoss {
       this.pulses = 0;
       if (this.state !== 'combat') this.heard(at, who);
       this.play('stun', { exposed: true });
-      raid.ui.message('鈴聲讓索爾坎耳鳴！', '#ffd58a');
       return;
     }
     this.maskUntil = 0;
@@ -336,7 +335,6 @@ export class Listener extends ClipBoss {
       if (!world.hasLOS(pos.x, pos.z, o.pos.x, o.pos.z, pos.y) || world.coverBetween(pos.x, pos.z, o.pos.x, o.pos.z)) continue;
       a.found = true;
       this.heard(o.pos, o);
-      if (o === raid.player) raid.ui.message('索爾坎聽見你了！', '#ff8a6a');
     }
     if (a.t < S.end) return;
     this.sonarAt = raid.elapsed;

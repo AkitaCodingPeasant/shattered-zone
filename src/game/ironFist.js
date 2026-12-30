@@ -183,7 +183,7 @@ export class IronFist extends Enemy {
       this.staggerT = IRON_FIST_STUN_DURATION;
       this.wallStunUntil = this.raid.elapsed + IRON_FIST_STUN_DURATION;
       this.raid.effects.dust(this.pos);
-      if (this.raid.enemySound(this, 'impact') > 0) this.raid.ui.message('鐵拳撞牆暈眩', '#ffca78');
+      this.raid.enemySound(this, 'impact');
     } else if (target?.alive && Math.hypot(this.pos.x - target.pos.x, this.pos.z - target.pos.z) < 1.48 &&
       !world.bigGap(this.pos.y, target.pos.y) && world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y)) {
       this.attack = { kind: 'slam', index: 2, t: 0 };

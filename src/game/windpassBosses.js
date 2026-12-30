@@ -352,7 +352,6 @@ export class Leon extends Enemy {
     this.intel.invalidateSightings();
     const survivors = this.members.filter((member) => member.alive);
     for (const member of survivors) member.weapon.windupBonus = FLAME_WEAKENED_WINDUP;
-    if (survivors.length) this.raid.ui.message('里昂已倒下，焚風小隊的出手變慢了', '#ffd27a');
   }
 }
 

@@ -99,7 +99,7 @@ class GateWatch {
     if (inside || units.some((u) => u.target === foe && u.sees)) {
       this.seenAt = raid.elapsed;
       this.known.copy(foe.pos);
-    } else if (lost > GATEKEEPER_HUNT.giveUp) { this.standDown(true); return; }
+    } else if (lost > GATEKEEPER_HUNT.giveUp) { this.standDown(); return; }
     if ((this.lineT -= dt) <= 0) {
       this.lineT = LINE_CHECK;
       this.openGuns = this.alive.filter((g) => g.hasLine(foe)).length;
@@ -126,12 +126,10 @@ class GateWatch {
     if (!on) return;
     const { boss, raid } = this;
     if (boss.alive) raid.enemySound(boss, 'horn', boss.pos, hornCall);
-    if (this.foe === raid.player) raid.ui.message('城堡守軍展開追擊！', '#ff6a5a');
   }
 
   /** 沒有對手了：全部走回原位待命。血量不恢復，倒下的火槍手也不補 */
-  standDown(escaped = false) {
-    if (escaped && this.foe === this.raid.player) this.raid.ui.message('甩掉了城堡守軍', '#9fe0a8');
+  standDown() {
     if (this.hunting) this.hunt(false);
     this.engaged = false;
     this.foe = null;
@@ -380,11 +378,6 @@ export class Gatekeeper extends watchman(ClipBoss) {
     }
     this.rage += ((this.hunting && this.alive ? 1 : 0) - this.rage) * (1 - Math.exp(-6 * dt));
     setGatekeeperRage(this.mesh, this.rage);
-  }
-
-  die() {
-    super.die();
-    if (this.gate.alive.length) this.raid.ui.message('奧德溫倒下了，剩下的火槍手各自開火！', '#ffd58a');
   }
 }
 
