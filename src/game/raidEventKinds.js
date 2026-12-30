@@ -604,33 +604,38 @@ class Lockdown extends Kind {
   marks(live) { return live && !this.d.jobs.length ? this.troops(this.groups.map((g) => g.alive)) : []; }
 }
 
-/** 重兵駐守：撤離點照開，每個不用鑰匙的都有一隊精銳和一箱軍需品 */
+/** 重兵駐守：撤離點照開，每一個（不管這一局有沒有開放、要不要鑰匙）都有一隊精銳和一箱軍需品，只有轉移撤離點沒有 */
 class Garrison extends Kind {
   constructor(d, v) {
     super(d, v);
     this.sub = '撤離點照開，但都有守軍';
     this.groups = [];
     this.crates = [];
+    const { world } = d.raid;
+    this.sites = world.map.extracts.filter((e) => !e.to).map((e) => world.cellCenter(e.x, e.y));
+    this.waiting = []; // 玩家就在旁邊、暫時沒辦法派兵的撤離點
   }
 
-  start() {
-    const { d, raid } = this, w = raid.world;
-    for (const e of w.map.extracts.filter((x) => !x.keys)) {
-      const site = w.cellCenter(e.x, e.y);
-      if (!w.connected(raid.spawnPos, site)) continue;
-      const near = !d.clear(site), at = near ? d.entry(site, { min: 20 }) : site;
-      if (!at) continue;
-      d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
-        this.groups.push(g);
-        if (near) { g.goTo(site); g.onSite = () => this.settle(g, site); } else this.settle(g, site);
-      });
-    }
+  start() { this.waiting = this.sites.filter((site) => !this.post(site)); }
+
+  /** 派一隊到撤離點。看不到的地方直接站好，否則從別處走過來；都不行回傳 false，之後再試 */
+  post(site) {
+    const { d, raid } = this, reachable = raid.world.connected(raid.spawnPos, site);
+    const near = !d.clear(site, reachable ? undefined : 20); // 鎖在門後的，只要沒被看到就直接站好
+    const at = !near ? site : reachable ? d.entry(site, { min: 20 }) : null;
+    if (!at) return false;
+    d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
+      this.groups.push(g);
+      if (near) { g.goTo(site, { limit: 80000 }); g.onSite = () => this.settle(g, site); } else this.settle(g, site);
+    });
+    return true;
   }
+
   /** 到了撤離點：放下軍需箱、原地駐守 */
   settle(group, site) {
     group.onSite = null;
     group.parked = true;
-    this.crates.push(supplyCrate(this.raid, site, () => alive(group)));
+    this.crates.push(supplyCrate(this.raid, site, () => alive(group), GARRISON.crate));
   }
 
   update(dt) {
@@ -638,6 +643,10 @@ class Garrison extends Kind {
     for (const g of this.groups) {
       g.advance(dt);
       if (g.arrived && g.onSite) g.onSite();
+    }
+    if (this.waiting.length && this.t > (this.retryAt ?? 0)) {
+      this.retryAt = this.t + 3;
+      this.waiting = this.waiting.filter((site) => !this.post(site));
     }
     return !this.d.jobs.length && this.t > GARRISON.time;
   }
@@ -650,16 +659,36 @@ class Garrison extends Kind {
   }
   left() { return GARRISON.time - this.t; }
   text() { return '撤離點照開，各有守軍'; }
-  marks() {
-    return this.raid.world.map.extracts.filter((e) => !e.keys).map((e) => ({ type: 'circle', pos: this.raid.world.cellCenter(e.x, e.y), r: 12 }));
-  }
+  marks() { return this.sites.map((pos) => ({ type: 'circle', pos, r: 12 })); }
 }
 
-/** 地上的軍需箱；held() 還有守軍時打不開 */
-function supplyCrate(raid, site, held) {
-  const pos = raid.world.randomFloorNear(site, 3) ?? site;
+/**
+ * 放軍需箱的位置 { pos, solid 要不要擋路 }：離 site min～max 公尺、走得到、在所有撤離圈外、沒有壓到人。
+ * 擋路的箱子四周八格都要是空地，才不會堵住通道或把人夾住。附近太窄就改放不擋路的，可以遠到 max 的兩倍，盡量不碰到撤離圈
+ */
+function crateSpot(raid, site, [min, max]) {
+  const { world } = raid, [sx, sy] = world.toCell(site.x, site.z), exits = world.map.extracts.map((e) => world.cellCenter(e.x, e.y));
+  const open = [], tight = [], reach = max * 2;
+  for (let y = sy - reach; y <= sy + reach; y++) for (let x = sx - reach; x <= sx + reach; x++) {
+    if (world.isSolid(x, y)) continue;
+    const pos = world.cellCenter(x, y), far = Math.min(...exits.map((e) => flat(e, pos)));
+    if (!world.connected(site, pos)) continue;
+    tight.push({ pos, far, near: flat(pos, site) });
+    if (far < min || flat(pos, site) > max || Math.abs(pos.y - site.y) > 1.2 || raid.actors.some((a) => a.alive && flat(a.pos, pos) < 2)) continue;
+    let free = true;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) free &&= world.canRaiseCover(x + dx, y + dy) && Math.abs(world.cellHeight(x + dx, y + dy) - pos.y) < 0.1;
+    if (free) open.push(pos);
+  }
+  if (open.length) return { pos: pick(open), solid: true };
+  const outside = tight.filter((o) => o.far >= min).sort((a, b) => a.near - b.near)[0];
+  return { pos: (outside ?? tight.sort((a, b) => b.far - a.far)[0])?.pos ?? site, solid: false };
+}
+
+/** 地上的軍需箱；held() 還有守軍時打不開。ring 離 site 多遠 [最近, 最遠]，省略＝就在旁邊 */
+function supplyCrate(raid, site, held, ring = null) {
+  const { pos, solid } = ring ? crateSpot(raid, site, ring) : { pos: raid.world.randomFloorNear(site, 3) ?? site, solid: true };
   const c = raid.addContainer('weapon', pos, rollTable(CARGO.supply), '軍需箱', undefined, { yaw: rand(-0.4, 0.4) });
-  const unblock = solidify(raid, pos, [[0, 0]]);
+  const unblock = solid ? solidify(raid, pos, [[0, 0]]) : () => {};
   c.guard = () => (held() ? '守軍還在' : '');
   c.takeAway = () => {
     unblock();
