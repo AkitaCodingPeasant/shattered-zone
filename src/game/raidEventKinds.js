@@ -1,4 +1,4 @@
-import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EVENTS, EXIT_SHUT, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
+import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EVENTS, EXIT_SHUT, GARRISON, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
 import { isDay, passTime } from '../data/dayCycle.js';
 import { BOSS_NAMES, rollTable } from '../data/items.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
@@ -521,47 +521,89 @@ class TempExit extends Kind {
   marks() { return this.exit ? [{ type: 'circle', pos: this.exit.pos, r: 8 }] : []; }
 }
 
-// ---------- 全面封鎖 ----------
+// ---------- 全面封鎖、重兵駐守 ----------
+/** 全面封鎖：所有撤離點關閉（要鑰匙的密道照開），四隊人從不同方向進來搜索 */
 class Lockdown extends Kind {
   constructor(d, v) {
     super(d, v);
-    this.search = (v.form ?? pick(['search', 'garrison'])) === 'search';
-    this.def = LOCKDOWN[this.search ? 'search' : 'garrison'];
+    this.sub = '所有撤離點關閉，士兵全區搜索';
     this.groups = [];
-    this.crates = [];
-    this.sub = this.search ? '所有撤離點關閉，士兵全區搜索' : '重兵駐守各撤離點';
   }
 
-  start() { if (this.search) this.startSearch(); else this.startGarrison(); }
-
-  /** 所有撤離點關閉（要鑰匙的密道照開），四隊人從不同方向進來搜索 */
-  startSearch() {
+  start() {
     const { d, raid } = this, used = [];
     this.shut = raid.extracts.filter((ex) => !ex.keys && !ex.closed);
     for (const ex of this.shut) raid.setExtractClosed(ex, true);
     d.sealed = () => true;
     this.stops = d.doors.map((x) => x.pos);
     this.visited = new Set();
-    for (let i = 0; i < this.def.squads; i++) {
+    for (let i = 0; i < LOCKDOWN.squads; i++) {
       // 輪流靠近四個方向：依角度把地圖邊緣的入口分開
       const edge = d.doors.filter((x) => x.edge && d.clear(x.pos) && used.every((p) => flat(p, x.pos) > 25)).sort((a, b) => this.spread(b.pos, used) - this.spread(a.pos, used));
       const at = edge[0]?.pos ?? d.entry(raid.player.pos, { avoid: used });
       if (!at) continue;
       used.push(at);
-      d.squad({ faction: 'regular', size: this.def.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 }, carry: 'paybag' }, (g) => this.groups.push(g));
+      d.squad({ faction: 'regular', size: LOCKDOWN.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 }, carry: 'paybag' }, (g) => this.groups.push(g));
     }
   }
   spread(pos, used) { return used.length ? Math.min(...used.map((p) => flat(p, pos))) : Math.random(); }
 
-  /** 每個不用鑰匙的撤離點一隊精銳和一箱軍需品 */
-  startGarrison() {
+  update(dt) {
+    const { raid, d } = this;
+    this.t += dt;
+    for (const g of this.groups) {
+      g.advance(dt);
+      if (alive(g) && g.calm && !g.path && !raid.paths.pending(g)) g.goTo(this.nextStop(g));
+    }
+    if (d.jobs.length) return false;
+    return this.t > LOCKDOWN.time || (this.t > 60 && !this.groups.some(alive));
+  }
+
+  /** 下一個搜索地點：沒有別隊去過、離現在幾十公尺的 */
+  nextStop(g) {
+    const [min, max] = LOCKDOWN.leg, near = this.stops.filter((p) => flat(p, g.rally) > min && flat(p, g.rally) < max);
+    const stop = pick(near.filter((p) => !this.visited.has(p))) ?? pick(near.length ? near : this.stops);
+    this.visited.add(stop);
+    return stop;
+  }
+
+  /** 最近的一隊過去查看槍聲 */
+  onNoise(pos) {
+    if (this.t < (this.noiseAt ?? 0)) return;
+    const g = this.groups.filter((x) => alive(x) && x.calm && flat(x.rally, pos) < LOCKDOWN.hear).sort((a, b) => flat(a.rally, pos) - flat(b.rally, pos))[0];
+    if (!g) return;
+    this.noiseAt = this.t + 6;
+    g.goTo(this.raid.world.randomFloorNear(pos, 6) ?? pos);
+  }
+
+  end() {
+    const { d, raid } = this;
+    d.sealed = null;
+    for (const ex of this.shut ?? []) raid.setExtractClosed(ex, false);
+    for (const g of this.groups) if (alive(g)) d.leave(g);
+    d.msg('封鎖解除，撤離點重新開放', 'end');
+  }
+  left() { return LOCKDOWN.time - this.t; }
+  text() { return '撤離點全部關閉'; }
+}
+
+/** 重兵駐守：撤離點照開，每個不用鑰匙的都有一隊精銳和一箱軍需品 */
+class Garrison extends Kind {
+  constructor(d, v) {
+    super(d, v);
+    this.sub = '撤離點照開，但都有守軍';
+    this.groups = [];
+    this.crates = [];
+  }
+
+  start() {
     const { d, raid } = this, w = raid.world;
     for (const e of w.map.extracts.filter((x) => !x.keys)) {
       const site = w.cellCenter(e.x, e.y);
       if (!w.connected(raid.spawnPos, site)) continue;
       const near = !d.clear(site), at = near ? d.entry(site, { min: 20 }) : site;
       if (!at) continue;
-      d.squad({ faction: 'regular', size: this.def.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
+      d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
         this.groups.push(g);
         if (near) { g.goTo(site); g.onSite = () => this.settle(g, site); } else this.settle(g, site);
       });
@@ -575,47 +617,24 @@ class Lockdown extends Kind {
   }
 
   update(dt) {
-    const { raid, d } = this;
     this.t += dt;
     for (const g of this.groups) {
       g.advance(dt);
       if (g.arrived && g.onSite) g.onSite();
-      if (this.search && alive(g) && g.calm && !g.path && !raid.paths.pending(g)) g.goTo(this.nextStop(g));
     }
-    if (d.jobs.length) return false;
-    const beaten = !this.groups.some(alive);
-    return this.t > this.def.time || (this.search && beaten && this.t > 60);
-  }
-
-  /** 下一個搜索地點：沒有別隊去過、離現在幾十公尺的 */
-  nextStop(g) {
-    const [min, max] = this.def.leg, near = this.stops.filter((p) => flat(p, g.rally) > min && flat(p, g.rally) < max);
-    const stop = pick(near.filter((p) => !this.visited.has(p))) ?? pick(near.length ? near : this.stops);
-    this.visited.add(stop);
-    return stop;
-  }
-
-  /** 最近的一隊過去查看槍聲 */
-  onNoise(pos) {
-    if (!this.search || this.t < (this.noiseAt ?? 0)) return;
-    const g = this.groups.filter((x) => alive(x) && x.calm && flat(x.rally, pos) < this.def.hear).sort((a, b) => flat(a.rally, pos) - flat(b.rally, pos))[0];
-    if (!g) return;
-    this.noiseAt = this.t + 6;
-    g.goTo(this.raid.world.randomFloorNear(pos, 6) ?? pos);
+    return !this.d.jobs.length && this.t > GARRISON.time;
   }
 
   end() {
-    const { d, raid } = this;
-    d.sealed = null;
-    for (const ex of this.shut ?? []) raid.setExtractClosed(ex, false);
+    const { d } = this;
     for (const g of this.groups) if (alive(g)) d.leave(g);
     for (const c of this.crates) if (c.guard()) d.jobs.push({ left: 0, done: () => c.takeAway() }); // 一幀收一箱
-    d.msg(this.search ? '封鎖解除，撤離點重新開放' : '駐軍撤離', 'end');
+    d.msg('駐軍撤離', 'end');
   }
-  left() { return this.def.time - this.t; }
-  text() { return this.search ? '撤離點全部關閉' : '撤離點有重兵駐守'; }
+  left() { return GARRISON.time - this.t; }
+  text() { return '撤離點照開，各有守軍'; }
   marks() {
-    return this.search ? [] : this.raid.world.map.extracts.filter((e) => !e.keys).map((e) => ({ type: 'circle', pos: this.raid.world.cellCenter(e.x, e.y), r: 12 }));
+    return this.raid.world.map.extracts.filter((e) => !e.keys).map((e) => ({ type: 'circle', pos: this.raid.world.cellCenter(e.x, e.y), r: 12 }));
   }
 }
 
@@ -902,4 +921,4 @@ class Clash extends Kind {
   text() { return { gather: '兩軍集結中', stare: '兩軍對峙', fight: '交戰中', clean: '戰鬥結束，清理戰場' }[this.phase]; }
 }
 
-export const KINDS = { convoy: Convoy, heavyConvoy: HeavyConvoy, bossPass: BossPass, raven: RavenHunt, whiteRaven: WhiteHunt, exitShut: ExitShut, tempExit: TempExit, lockdown: Lockdown, army: Army, clash: Clash };
+export const KINDS = { convoy: Convoy, heavyConvoy: HeavyConvoy, bossPass: BossPass, raven: RavenHunt, whiteRaven: WhiteHunt, exitShut: ExitShut, tempExit: TempExit, lockdown: Lockdown, garrison: Garrison, army: Army, clash: Clash };

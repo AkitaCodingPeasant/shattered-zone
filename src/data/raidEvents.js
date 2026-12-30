@@ -13,7 +13,8 @@ import { BOSS_NAMES } from './items.js';
  * EVENTS 每種事件：
  *   name         名稱；big 是不是大事件；sound 'bell' 鐘聲／'horn' 號角；strokes 敲幾下
  *   notice       提前多久預告；after 預告文字接在名稱後面的「N 分鐘後」由程式產生
- *   weight       小事件的權重；night 夜晚的權重倍率（0 = 夜晚不會），day 白天的權重倍率
+ *   slot         同一格的大事件每輪只發生其中一種
+ *   weight       權重（大事件省略＝1）；night 夜晚的權重倍率（0 = 夜晚不會），day 白天的權重倍率
  *   sky          正式開始後天空變成哪種光線（data/dayCycle.js 的 LIGHTS）；期間時間停住，結束後天亮
  *   tone         地圖標記的顏色：'danger' 紅、'chance' 金
  * MAP_EVENTS 每張地圖會發生什麼（沒列的地圖沒有事件，也不累積時間）：
@@ -38,7 +39,8 @@ export const EVENTS = {
   heavyConvoy: { name: '重兵車隊', sound: 'bell', strokes: 4, weight: 10, tone: 'chance' },
   tempExit: { name: '臨時接應', sound: 'bell', strokes: 1, weight: 10, night: 1.6, tone: 'chance' },
   whiteRaven: { name: '白渡鴉將至', sound: 'fading', strokes: 5, notice: 180, weight: 5, day: 0, sky: 'blood', tone: 'danger' },
-  lockdown: { name: '全面封鎖', big: true, sound: 'horn', strokes: 3, notice: 120, tone: 'danger' },
+  lockdown: { name: '全面封鎖', big: true, slot: 'exits', weight: 0.5, sound: 'horn', strokes: 3, notice: 120, tone: 'danger' },
+  garrison: { name: '重兵駐守', big: true, slot: 'exits', weight: 0.5, sound: 'horn', strokes: 5, notice: 120, tone: 'danger' },
   army: { name: '大軍壓境', big: true, sound: 'horn', strokes: 4, notice: 120, tone: 'danger' },
   clash: { name: '邊境衝突', big: true, sound: 'horn', strokes: 2, notice: 120, tone: 'danger' },
 };
@@ -129,14 +131,15 @@ export const RAVENS = { count: [1, 3], stay: [300, 600], leg: [50, 140], pace: 4
 export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 };
 
 /**
- * LOCKDOWN 全面封鎖。search 封鎖搜索：關多久、幾隊、每隊幾人、聽到玩家開槍會來查看的距離、每隊換地點的距離；
- *   garrison 重兵駐守：多久、每處幾人
+ * LOCKDOWN 全面封鎖：time 關多久、squads 幾隊、size 每隊幾人、hear 聽到玩家開槍會來查看的距離、leg 每隊換地點的距離
+ * GARRISON 重兵駐守：time 多久、size 每處幾人
  * ARMY 大軍壓境：lanes 幾隊、size 每隊幾人、gap 隊距、step 每次往前推多遠、pace 速度、limit 最久多久、
  *   wait 落後太久就不等了、aid 旁邊的隊伍來支援多久、hear 多遠的聲音才會理會、detour 路太繞就放棄這一段
  * CLASH 邊境衝突：size 每邊幾人、more 人數先掉到 half 以下的一方增援幾人、stare 對峙多久、gather 最久等多久集合、clean 贏家留多久、
  *   limit 開打後最久多久
  */
-export const LOCKDOWN = { search: { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] }, garrison: { time: 600, size: 4 } };
+export const LOCKDOWN = { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] };
+export const GARRISON = { time: 600, size: 4 };
 export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 720, wait: 30, aid: 25, hear: 40, detour: 170 };
 export const CLASH = { size: 15, more: 5, half: 7, stare: 30, gather: 100, clean: 180, limit: 600 };
 
@@ -192,14 +195,13 @@ export const HEAVY_CARGO = {
  * 特殊事件模擬器的清單：每張地圖的每種事件，variants 是可選的形式（交給事件的 variant），clock 是開始的時刻，spawn 玩家起點
  */
 const SIM_VARIANTS = {
-  lockdown: [['封鎖搜索', { form: 'search' }], ['重兵駐守', { form: 'garrison' }]],
   army: [['曼斯頓正規軍', { faction: 'regular' }], ['格森斯獵團', { faction: 'tribe' }]],
   exitShut: [['暫時封閉', { mode: 'temp' }], ['永久換點', { mode: 'move' }]],
   raven: [['一名', { count: 1 }], ['三名', { count: 3 }]],
 };
 const SIM_NOTE = {
   convoy: '貨車走固定路線，護衛不會主動找你。', heavyConvoy: '中段會遇到伏擊，兩邊打完後贏家把貨車拉走。', whiteRaven: '三名各從一個角落進場，走向最近的人，不會離開。他們還在時是血色長夜。',
-  lockdown: '撤離點關閉或有重兵駐守。', army: '十隊人從地圖一側平行推進到另一側。', clash: '兩軍對峙後開打，不靠近就不會被當成目標。',
+  lockdown: '撤離點全部關閉，四隊士兵到處搜索，槍聲會引他們過來。', garrison: '撤離點照常開放，但每處都有精銳守著一箱軍需品。', army: '十隊人從地圖一側平行推進到另一側。', clash: '兩軍對峙後開打，不靠近就不會被當成目標。',
 };
 const variantsOf = (id, map) => {
   if (id === 'convoy') return [...map.convoy.map((f) => [{ witch: '獵巫者', tribe: '格森斯獵團' }[f], { faction: f }, 12]), ['黑商夜運', { faction: 'merchant' }, 23]];

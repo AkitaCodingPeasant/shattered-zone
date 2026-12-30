@@ -85,7 +85,8 @@ export class RaidEvents {
       const left = BIG_EVENTS.filter((id) => !clock.done.includes(id));
       const id = this.choose(left.length ? left : BIG_EVENTS);
       if (!id) return;
-      clock.done = [...(left.length ? clock.done : []), id];
+      const { slot } = EVENTS[id];
+      clock.done = [...(left.length ? clock.done : []), ...BIG_EVENTS.filter((o) => o === id || (slot && EVENTS[o].slot === slot))];
       clock.big = 0;
       clock.bigAt = roll(TIMING.big);
       this.begin(id);
