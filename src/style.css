@@ -835,10 +835,9 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #mirror .swatch.on { border-color: #111412; box-shadow: 0 0 0 2px #ffd27a; }
 
 /* ===== 主選單 ===== */
-/* 主選單的配色：鐵灰底、羊皮紙白字、黃銅線，腥紅只給重點 */
+/* 主選單的配色：羊皮紙白字、黃銅金額，腥紅只給選中的項目 */
 :root {
-  --iron-0: #0b0c0e; --iron-1: #131518; --iron-2: #1b1e22; --iron-3: #262a2f; --edge: #393c40; --edge-warm: #57492f;
-  --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --brass-hi: #ecd093; --crimson: #b3282f; --crimson-lo: #56191d;
+  --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --crimson: #b3282f;
   --serif: "Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "PMingLiU", serif;
 }
 #title-bg { position: fixed; inset: 0; background: #0a0a0c; }
@@ -849,7 +848,6 @@ body:not(:has(> :is(#menu, #saves):not(.hidden))) #title-bg { display: none; }
   linear-gradient(90deg, rgba(6,7,9,.86) 0%, rgba(6,7,9,.6) 24%, transparent 52%),
   linear-gradient(0deg, rgba(6,7,9,.6) 0%, transparent 24%), radial-gradient(ellipse at 60% 50%, transparent 55%, rgba(4,5,7,.6) 100%); }
 #saves { background: rgba(6,7,9,.6); }
-#saves .card { background: rgba(19,21,24,.94); border-color: var(--edge-warm); border-radius: 0; }
 /* 標題被一刀筆直的斜線切成兩半，下半微微錯開。襯線字只用在這裡 */
 #menu h1 { position: relative; margin: 0; font: 900 clamp(60px, 6.6vw, 118px)/1.12 var(--serif); letter-spacing: .07em; white-space: nowrap; filter: drop-shadow(0 3px 12px rgba(0,0,0,.55)); } /* 陰影加在外層，才不會被斜線切到 */
 #menu h1 span { display: block;
