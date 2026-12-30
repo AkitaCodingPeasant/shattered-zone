@@ -27,6 +27,7 @@ import { itemCell, iconHTML, rarityColor } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { questToast } from './questToast.js';
+import { killerHTML } from './raidUI.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
 import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
@@ -1199,8 +1200,9 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   $('result-title').className = extracted ? 'ok' : 'fail';
   const m = Math.floor(res.elapsed / 60), s = String(Math.floor(res.elapsed % 60)).padStart(2, '0');
   const stats = `<p class="r-stats"><span>${real ? '存活' : '測試時間'}<b>${m}:${s}</b></span><span>擊殺<b>${res.kills}</b></span></p>`;
+  const killer = !extracted && res.killedBy ? `<div class="r-killer">${killerHTML(res.killedBy)}</div>` : '';
   if (!real) {
-    $('result-body').innerHTML = opening ? '<p class="r-place">那一夜，沒有人活著走出城外。</p>' : stats;
+    $('result-body').innerHTML = opening ? '<p class="r-place">那一夜，沒有人活著走出城外。</p>' : killer + stats;
     return extracted;
   }
 
@@ -1215,6 +1217,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   ].filter(Boolean);
   $('result-body').innerHTML = `
     <p class="r-place">${res.place}</p>
+    ${killer}
     <p class="r-money ${money < 0 ? 'neg' : 'pos'}">${money < 0 ? '-' : '+'}$${fmt(Math.abs(money))}</p>
     ${kept.length ? `<div class="r-kept" aria-label="保住的東西">${kept.map((it, i) => itemCell(it, 'result', i)).join('')}</div>` : ''}
     ${stats}

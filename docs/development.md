@@ -69,6 +69,16 @@
 - **全面壓制**：同欄位、同為遠程或近戰的武器，價值不更高而且各項都不輸時，詳情會提醒。
 - 計算在 `src/preview/weaponMetrics.js`，假設操作完美，不含配件、後座力與背刺。改了 `game/weapon.js` 的出手時序或 `raid.js` 的命中算法時要一起改。共用的倍率放在 `src/data/combatRules.js`。
 
+## 環境音
+
+風、溪河、海浪、火堆與蟲鳴都是合成的循環素材。頻譜、起伏與各種音量在 `src/data/ambience.js`，波形由 `src/core/ambientBeds.js` 計算（不碰 WebAudio，可以在 Node 匯出來和真實錄音比對），播放在 `audio.js` 的 `warmAmbience()`、`setAmbience()`。`src/game/ambience.js` 每 0.3 秒依玩家周圍的水面、火源、草地、高度、室內與時刻決定音量。競技場沒有環境音。
+
+音量、環境音與滑鼠靈敏度存在 `src/core/settings.js`，三個存檔共用。
+
+## 陣亡鏡頭
+
+`src/game/killCam.js`：停在自己身上、平移到擊殺者、跟拍，時間都在檔案開頭。平移到一半時 `player.pos` 會換成擊殺者的位置，視野與聲音才會跟過去。武器名稱由 `armsName()` 決定；新 Boss 的武器做在模型裡、又沒有對應遺物時，加進同檔的 `BUILT_IN` 或 `BOSS_ARMS`。
+
 ## 短配樂
 
 撤離成功與任務完成的配樂是音檔 `src/assets/music/extract.mp3`、`quest.mp3`，由 `python tools/music/stingers.py [extract|quest]` 合成（樂器沿用 `tools/video/music/synth.py`），用 `src/core/audio.js` 的 `playMusic()` 播放，音量在同檔的 `MUSIC`。其他音效都在瀏覽器裡即時合成。

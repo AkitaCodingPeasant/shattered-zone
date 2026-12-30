@@ -63,15 +63,15 @@ export class StatusEffects {
   tick(dt) {
     const o = this.owner;
     // 同一來源的持續傷害合併成一次（敵人察覺、擊殺歸屬都算來源）
-    const dmg = new Map();
+    const dmg = new Map(), kind = new Map();
     for (const s of this.list) {
       const dps = s.def.dps || 0;
-      if (dps > 0) dmg.set(s.source, (dmg.get(s.source) || 0) + dps * dt);
+      if (dps > 0) { dmg.set(s.source, (dmg.get(s.source) || 0) + dps * dt); kind.set(s.source, s.id); }
       else if (dps < 0 && o.hp > 0) o.hp = Math.min(o.maxHp, o.hp - dps * dt);
     }
     for (const [source, amount] of dmg) {
       if (!o.alive) break;
-      o.damage(amount, source, { dot: true });
+      o.damage(amount, source, { dot: true, status: kind.get(source) });
     }
   }
 

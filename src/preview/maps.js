@@ -326,7 +326,7 @@ function show(m) {
   for (const [x, y, guard] of spawns.enemy) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, guard ? 0xffa040 : 0xff5a4a, guard ? 3.4 : 2.6));
   if (!EMBED) for (const { x, y } of map.bossSites) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0xc77dff, 4));
   if (ui.mode === 'full') {
-    const { quests } = loadSave();
+    const { quests } = loadSave() ?? { quests: {} };
     const addGoal = ({ x: cx, y: cy }, text, color) => {
       const x = (cx + 0.5) * CELL, z = (cy + 0.5) * CELL;
       const label = spriteLabel(`◆ ${text}`, x, heightAt(x, z) + 4.6, z, 0.035, color);

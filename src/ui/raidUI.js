@@ -56,11 +56,14 @@ function setMarkup(el, html) {
   renderedMarkup.set(el, html);
 }
 
+/** 「被 誰 擊倒」與武器，陣亡鏡頭和結算畫面共用 */
+export const killerHTML = ({ name, weapon }) => `<p>被 <b>${name}</b> 擊倒</p><small>${weapon}</small>`;
+
 /** 戰局中的 HUD 與背包介面 */
 export class RaidUI {
   constructor() {
     this.el = {
-      hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
+      killer: $('killer'), hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
       actions: $('actions'), ammoPick: $('ammo-pick'), speech: $('speech'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'),
@@ -127,6 +130,7 @@ export class RaidUI {
     this.raid = raid;
     this.gunFlashT = 0;
     this.warmFrames = WARM_FRAMES;
+    this.el.killer.classList.add('hidden');
     this.el.hud.classList.add('warm');
     this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
@@ -326,9 +330,14 @@ export class RaidUI {
     // 新手引導與任務進度
     this.hints.update(dt, r, { quiet: !!speech || document.body.classList.contains('cinema'), actions: p.ammoPick ? el.ammoPick : el.actions });
 
+    // 陣亡：被誰、用什麼擊倒
+    const by = !r.arena && !p.alive && (!r.killCam || r.killCam.revealed) ? r.killedBy : null;
+    if (by) setMarkup(el.killer, killerHTML(by));
+    el.killer.classList.toggle('hidden', !by);
+
     // 受傷暗角
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);
-    const low = p.hp < 30 ? 0.35 + Math.sin(r.elapsed * 5) * 0.1 : 0;
+    const low = r.killCam?.arrived ? 0 : p.hp < 30 ? 0.35 + Math.sin(r.elapsed * 5) * 0.1 : 0;
     el.vignette.style.opacity = Math.min(1, this.dmgFlash + low);
     el.gunFlash.style.opacity = (this.gunFlashT / GUN_FLASH_TIME) ** 2;
     this.gunFlashT = Math.max(0, this.gunFlashT - dt);

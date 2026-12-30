@@ -53,6 +53,7 @@
     <div id="fullmap"><canvas></canvas><p>M 關閉地圖</p></div>
     <div id="gun-flash" aria-hidden="true"></div>
     <div id="vignette"></div>
+    <div id="killer" class="hidden"></div>
     <div id="sniper-warning" class="hidden" aria-hidden="true"></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="scope"></b><b class="ring"></b><b class="dot"></b><b class="rl"></b></div>
   </div>
@@ -372,12 +373,18 @@
       </dl>
       <button id="btn-resume" class="primary">繼續</button>
       <button id="btn-display">顯示</button>
+      <button id="btn-options">聲音與滑鼠</button>
       <button id="btn-abandon" class="danger">放棄戰局（視為陣亡）</button>
     </div>
     <div id="pause-display" class="card" hidden>
       <h1>顯示</h1>
       <div class="display-row"><span>畫質</span><div id="display-quality" role="group" aria-label="畫質"></div></div>
       <button id="btn-display-back">返回</button>
+    </div>
+    <div id="pause-options" class="card" hidden>
+      <h1>聲音與滑鼠</h1>
+      <div id="options-list"></div>
+      <button id="btn-options-back">返回</button>
     </div>
   </div>
 

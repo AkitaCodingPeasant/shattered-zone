@@ -10,6 +10,8 @@
  *   title 說明、滾輪捲動、拖曳垂直捲軸
  * 不支援：下拉選單、文字輸入框、水平捲軸拖曳。戰局中的介面不要用。
  */
+import { settings } from './settings.js';
+
 const SWALLOW = ['pointermove', 'pointerdown', 'pointerup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
 const DBL_MS = 500, DBL_DIST = 5; // 連點兩下的時間與距離上限
 const TIP_MS = 500;               // 停多久顯示 title 說明
@@ -123,7 +125,7 @@ export class UiCursor {
 
   onMove(e) {
     this.source = e;
-    this.moveTo(this.x + e.movementX, this.y + e.movementY);
+    this.moveTo(this.x + e.movementX * settings.sensitivity, this.y + e.movementY * settings.sensitivity);
     const s = this.scroll;
     if (s) { s.el.scrollTop = s.top + (this.y - s.y) * s.el.scrollHeight / s.el.clientHeight; return; }
     this.update();

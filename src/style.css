@@ -291,6 +291,11 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #hud.warm #sniper-warning { display: block !important; width: 60px; }
 #hud.warm #crosshair :is(.scope, .rl) { display: block !important; opacity: .01; --p: .5; }
 /* 準星：中間空心的四條短線，--g 是線到中心的距離（隨散佈變大） */
+#killer { position: absolute; left: 50%; bottom: 20vh; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+:is(#killer, .r-killer) p { margin: 0; font-size: 26px; color: #d9ddd2; }
+:is(#killer, .r-killer) b { color: #ff8a7a; }
+:is(#killer, .r-killer) small { font-size: 18px; color: #b9c0b2; }
+#result-body .r-killer { margin-top: 18px; animation-delay: .2s; }
 #sniper-warning {
   position: fixed; left: 0; top: 0; height: 3px; pointer-events: none;
   transform-origin: 0 50%; background: #ff4a40; box-shadow: 0 0 4px #ff382f, 0 0 0 1px #4d1110;
@@ -490,6 +495,9 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 }
 #pause { background: rgba(8,10,8,.8); }
 #pause .card[hidden] { display: none; }
+#options-list label { display: grid; grid-template-columns: 90px 260px 52px; align-items: center; gap: 16px; margin: 10px 0; }
+#options-list input { accent-color: #d8b35c; }
+#options-list output { text-align: right; font-variant-numeric: tabular-nums; }
 #pause:has(#pause-display:not([hidden])) { background: rgba(8,10,8,.3); } /* 看得到畫質的差別 */
 .display-row { display: flex; align-items: center; justify-content: space-between; gap: 28px; margin: 4px 0 10px; }
 #display-quality { display: flex; gap: 6px; }

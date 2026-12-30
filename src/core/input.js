@@ -1,4 +1,5 @@
 import { UiCursor } from './uiCursor.js';
+import { settings } from './settings.js';
 
 // 自動測試用的無頭 Chrome 在 Windows 上鎖定滑鼠時，會把使用者真正的游標一起抓走，所以一律不鎖
 const CAN_LOCK = !/HeadlessChrome/.test(navigator.userAgent);
@@ -29,7 +30,7 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.aim = false; });
     addEventListener('mousemove', (e) => {
       if (this.locked) {
-        this.moveAim(e.movementX, e.movementY);
+        this.moveAim(e.movementX * settings.sensitivity, e.movementY * settings.sensitivity);
         return;
       }
       // 游標尚未鎖定時也以移動量瞄準，保留已經產生的後座偏移。

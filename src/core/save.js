@@ -21,31 +21,55 @@ export const SLOTS = [1, 2, 3];
 const KEY = 'grayzone_save_v2'; // v2：西方奇幻武器系統
 const SLOT_KEY = 'grayzone_slot';
 const keyOf = (n) => (n === 1 ? KEY : `${KEY}_${n}`);
+/** 每個存檔自動留一份：backup 上次打開時讀得出來的內容；unreadable 還原備份前那份讀不出來的內容，留著日後查 */
+const backupOf = (n) => `${keyOf(n)}_backup`;
+const unreadableOf = (n) => `${keyOf(n)}_unreadable`;
+const unreadable = new Set(); // 讀不出來的存檔編號，不准寫入，免得蓋掉
 let slot = [sessionStorage, localStorage].map((s) => +s.getItem(SLOT_KEY)).find((n) => SLOTS.includes(n)) ?? 1;
 
 export const currentSlot = () => slot;
 
-/** 切換到存檔 n 並讀出來；空的就建立新存檔 */
+/** 切換到存檔 n 並讀出來；空的就建立新存檔。讀不出來時回傳 null，原本的內容不動 */
 export function openSlot(n) {
   slot = n;
   sessionStorage.setItem(SLOT_KEY, n);
   localStorage.setItem(SLOT_KEY, n);
-  const save = loadSave();
+  const raw = localStorage.getItem(keyOf(n)), save = loadSave();
+  if (!save) return null;
+  if (raw) try { localStorage.setItem(backupOf(n), raw); } catch { /* 空間不夠就不留備份，照常開始 */ }
   writeSave(save);
   return save;
+}
+
+/** 讀不出來的存檔有沒有可用的備份：{ savedAt }，沒有就是 null */
+export function slotBackup(n) {
+  const s = parseSave(localStorage.getItem(backupOf(n)));
+  return s && { savedAt: s.savedAt };
+}
+
+/** 讀不出來的存檔換回備份。只給壞掉的存檔用，好的存檔不能退回 */
+export function restoreSlot(n) {
+  if (!slotInfo(n)?.broken || !slotBackup(n)) return;
+  try { localStorage.setItem(unreadableOf(n), localStorage.getItem(keyOf(n))); } catch { /* 空間不夠就不留 */ }
+  localStorage.setItem(keyOf(n), localStorage.getItem(backupOf(n)));
+  unreadable.delete(n);
 }
 
 /** 選存檔畫面的摘要：沒有存檔回傳 null，讀不出來回傳 { broken: true } */
 export function slotInfo(n) {
   const raw = localStorage.getItem(keyOf(n));
   if (!raw) return null;
+  if (unreadable.has(n)) return { broken: true };
   try {
     const { name, intro, money, stats, savedAt, progress, opening } = JSON.parse(raw);
     return { name: name ?? (opening || intro?.next === 'arrival' ? null : DEFAULT_NAME), money, stats: { ...stats }, savedAt, opening: !!opening, maps: progress?.maps ?? [] };
   } catch { return { broken: true }; }
 }
 
-export function deleteSlot(n) { localStorage.removeItem(keyOf(n)); }
+export function deleteSlot(n) {
+  for (const key of [keyOf(n), backupOf(n), unreadableOf(n)]) localStorage.removeItem(key);
+  unreadable.delete(n);
+}
 
 /** 物品最低佔到第幾列 */
 const bottomOf = (items) => items.reduce((m, it) => Math.max(m, it.y + itemSize(it)[1]), 0);
@@ -309,9 +333,20 @@ export function defaultSave() {
   };
 }
 
+/** 讀出目前的存檔，還沒有就給新的。讀不出來時回傳 null，並擋住之後的寫入 */
 export function loadSave() {
+  const raw = localStorage.getItem(keyOf(slot));
+  if (!raw) return defaultSave();
+  const s = parseSave(raw);
+  if (s) unreadable.delete(slot);
+  else unreadable.add(slot);
+  return s;
+}
+
+/** 存檔文字 → 補齊新欄位的存檔；內容損壞或轉換出錯時是 null */
+function parseSave(raw) {
   try {
-    const s = JSON.parse(localStorage.getItem(keyOf(slot)));
+    const s = JSON.parse(raw);
     if (s && s.stash && s.loadout) {
       // 商人重做：舊商人的任務紀錄清空，信任與解鎖從頭開始
       if (!s.progress) {
@@ -425,12 +460,13 @@ export function loadSave() {
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;
     }
-  } catch { /* 存檔損壞時重來 */ }
-  return defaultSave();
+  } catch (error) { console.error('存檔讀取失敗', error); }
+  return null;
 }
 
 /** 寫回目前的存檔 */
 export function writeSave(s) {
+  if (unreadable.has(slot)) return;
   s.savedAt = Date.now();
   localStorage.setItem(keyOf(slot), JSON.stringify(s));
 }

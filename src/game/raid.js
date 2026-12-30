@@ -16,7 +16,7 @@ import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQU
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
-import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
+import { setListenerIndoor, warmAmbience, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { quality } from '../core/quality.js';
 import { World } from './world.js';
@@ -25,6 +25,8 @@ import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swin
 import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
+import { KillCam, armsName, killedBy } from './killCam.js';
+import { Ambience } from './ambience.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
 import { ENEMY_TYPES, enemyProfile } from './enemy.js';
@@ -216,6 +218,8 @@ export class Raid {
     this.extractT = 0;
     this.extractZone = null;
     this.deathT = null;
+    this.killCam = null;  // 陣亡後跟拍擊殺者（game/killCam.js）
+    this.killedBy = null; // 被誰、用什麼擊倒
     this.bossDownT = null; // Boss 模擬：等 Boss 倒下的動作播完才結算
 
     // ---- 場景 ----
@@ -447,6 +451,7 @@ export class Raid {
     this.tutorial = arena ? null : new Tutorial(this, { steps: [], tips: [], ...TUTORIAL[info.id] }, { learned: [...tips ?? [], ...hints], ordered: !spawnAt, onHint });
 
     this.arena = arena && new ArenaMatch(this, arena); // Boss 競技場（game/arena.js）
+    this.ambience = arena ? null : new Ambience(this);
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
@@ -833,6 +838,13 @@ export class Raid {
 
     if (this.deathT != null) {
       this.deathT -= dt;
+      if (this.killCam) {
+        // 跟拍時其他人照常行動
+        for (const squad of this.mercenarySquads) squad.update(dt);
+        for (const e of this.enemies) e.update(dt);
+        this.paths.update(dt);
+        this.killCam.update(dt);
+      }
       this.updateCommon(dt);
       if (this.deathT <= 0) this.finish(this.deathOutcome);
       return;
@@ -896,6 +908,7 @@ export class Raid {
     this.hideout?.update(dt);
     this.vision.update(this.player.pos, dt, sight);
     this.vision.cutaway.update(this.player.pos, dt, this.camera, this.view.yaw);
+    this.ambience?.update(dt);
     for (const door of this.doors) door.update(dt);
     for (const ex of this.extracts) ex.ring.material.opacity = 0.6 + Math.sin(this.elapsed * 4) * 0.3;
     this.ui.update(dt);
@@ -996,7 +1009,8 @@ export class Raid {
     if (off.length() > maxOff) off.setLength(maxOff);
     if (this.invOpen) off.set(0, 0, 0);
     off.add(p);
-    this.camFocus.lerp(off, 1 - Math.exp(-dt * 6));
+    if (this.killCam) this.camFocus.copy(this.killCam.focus);
+    else this.camFocus.lerp(off, 1 - Math.exp(-dt * 6));
     this.shake = Math.max(0, this.shake - dt * 3);
     const sx = (Math.random() - 0.5) * this.shake, sz = (Math.random() - 0.5) * this.shake;
     const fy = this.camFocus.y;
@@ -1438,7 +1452,7 @@ export class Raid {
     this.scene.add(mesh);
     this.projectiles.push({
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
-      speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, crit: opt.crit || null,
+      speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, arms: isPlayer ? null : armsName(shooter), crit: opt.crit || null,
       from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
       evasionChecks: new Set(),
     });
@@ -1521,7 +1535,7 @@ export class Raid {
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, p.damage * (crit ? (p.isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from });
+        this.applyDamage(hit, p.damage * (crit ? (p.isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from, arms: p.arms });
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
@@ -2095,7 +2109,7 @@ export class Raid {
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
-    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom, cause: FALL_CAUSE[o.kind || 'ranged'] });
+    t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom, cause: FALL_CAUSE[o.kind || 'ranged'], weapon: o.arms });
     if (r.broke) this.onArmorBroke(t, r.piece);
     return r;
   }
@@ -2341,7 +2355,7 @@ export class Raid {
     c.overflow.addGrow(it);
   }
 
-  /** hit：{ cause, from } 致命一擊的方式與來處，決定倒下的動作 */
+  /** hit：{ cause, from } 致命一擊的方式與來處，決定倒下的動作；{ killer, status, weapon } 是誰、用什麼 */
   killPlayer(outcome, hit = {}) {
     if (this.deathT != null || this.bossDownT != null) return; // Boss 模擬已經獲勝
     this.cutscenes.abort();
@@ -2353,6 +2367,12 @@ export class Raid {
     this.falls.start(p, { ...hit, dark: 1 });
     this.closeInv();
     this.deathT = 2;
+    this.killedBy = killedBy(hit.killer, hit);
+    if (!this.arena && hit.killer?.alive && hit.killer !== p) {
+      p.aimK = 0; // 視野不要還朝著瞄準方向延伸
+      this.killCam = new KillCam(this, hit.killer);
+      this.deathT = this.killCam.length;
+    }
     this.deathOutcome = outcome;
     this.operations?.settle(outcome);
     if (outcome === 'kia') this.ui.message(this.arena ? '你倒下了，改為觀戰' : '你陣亡了', '#ff5a5a');
@@ -2996,6 +3016,7 @@ export class Raid {
     this.onEnd({
       outcome,
       kills: this.kills,
+      killedBy: this.killedBy,
       elapsed: this.elapsed,
       clock: this.clock,
       weapons: deepClone(p.weapons),
@@ -3024,6 +3045,7 @@ export class Raid {
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
    */
   async prewarm() {
+    if (this.ambience) warmAmbience();
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
@@ -3106,6 +3128,7 @@ export class Raid {
   dispose() {
     this.cutscenes.abort();
     this.ui.unbind();
+    this.ambience?.dispose();
     this.player.runes.dispose();
     this.ground.dispose();
     for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本

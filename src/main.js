@@ -3,7 +3,7 @@ import { warmIcons } from './ui/itemIcons.js';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio, playMusic, stopMusic } from './core/audio.js';
-import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
+import { loadSave, defaultSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { RECIPE } from './data/recipes.js';
@@ -31,7 +31,7 @@ import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 import { TitleMenu } from './ui/titleMenu.js';
-import { bindDisplayPanel, displayPanelOpen, showDisplayPanel } from './ui/displayPanel.js';
+import { bindDisplayPanel, pauseSubpageOpen, showPausePanel } from './ui/displayPanel.js';
 import { quality } from './core/quality.js';
 
 // ---- 渲染器 ----
@@ -56,7 +56,7 @@ document.getElementById('app').appendChild(renderer.domElement);
 const input = new Input(renderer.domElement);
 const raidUI = new RaidUI();
 
-let save = loadSave();
+let save = loadSave() ?? defaultSave(); // 讀不出來時先用全新的撐著，不會寫回去（core/save.js）
 // 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>（再加 &clock=<時刻> 指定幾點），直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
 const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
@@ -447,10 +447,23 @@ function syncInputMode() {
   input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));
 }
 
+/** 放棄戰局要按兩次。第一次之後停一下才收第二次，連點兩下不會直接陣亡 */
+let abandonArmed = false;
+const ABANDON_WAIT = 600; // 毫秒
+function confirmAbandon(button) {
+  if (abandonArmed) return true;
+  abandonArmed = true;
+  button.textContent = '確定放棄？身上的東西會遺失';
+  button.disabled = true;
+  setTimeout(() => { button.disabled = false; }, ABANDON_WAIT);
+  return false;
+}
+
 function setPaused(v) {
   paused = v;
-  showDisplayPanel(false);
+  showPausePanel('main');
   syncInputMode();
+  abandonArmed = false;
   if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   showScreen(v ? 'pause' : null);
 }
@@ -459,7 +472,9 @@ function setPaused(v) {
 document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goSaves(); });
 /** 打開存檔 n 開始玩。button 是顯示載入文字的元素 */
 function playSlot(n, skip, button) {
-  save = openSlot(n);
+  const opened = openSlot(n);
+  if (!opened) { goSaves(); return; } // 讀不出來：留在選存檔畫面，那裡會說明並提供備份
+  save = opened;
   stash.reset();
   if (save.opening && skip) { finishOpening(save); writeSave(save); }
   if (save.opening) deploy(null, { opening: true, button });
@@ -468,7 +483,7 @@ function playSlot(n, skip, button) {
 const title = new TitleMenu(() => save, { onContinue: (n, label) => playSlot(n, false, label) });
 bindSaveSlots({
   onOpen: playSlot,
-  onDelete: (n) => { if (n === currentSlot()) save = loadSave(); }, // 刪掉目前的存檔：手上那份換成全新的
+  onChange: (n) => { if (n === currentSlot()) save = loadSave() ?? defaultSave(); }, // 刪掉或還原目前的存檔：手上那份跟著換
   onBack: goMenu,
 });
 document.getElementById('btn-menu').addEventListener('click', () => {
@@ -491,8 +506,10 @@ document.getElementById('btn-result-ok').addEventListener('click', (e) => {
 document.getElementById('btn-result-go').addEventListener('click', () => { if (resultTo) goShipping(resultTo); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
-document.getElementById('btn-abandon').addEventListener('click', () => {
+document.getElementById('btn-abandon').addEventListener('click', (e) => {
   if (!raid) return;
+  // 會失去東西的只有正式戰局；模擬器、競技場、藏身處與新手關照舊按一次
+  if (!raid.hideout && !raid.opening && !raid.arena && !raid.event && !raid.bossTest && !confirmAbandon(e.currentTarget)) return;
   setPaused(false);
   if (raid.hideout) { leaveHideout(); goMenu(); return; }
   if (raid.opening) {
@@ -573,7 +590,7 @@ function frame(now) {
   if (state === 'raid' && raid) {
     if (input.wasPressed('Escape')) {
       if (raid.invOpen) raid.closeInv();
-      else if (paused && displayPanelOpen()) showDisplayPanel(false);
+      else if (paused && pauseSubpageOpen()) showPausePanel('main');
       else if (!paused && raidUI.map.close()) { /* 先關大地圖 */ }
       else if (!paused && raid.player.runes.cancelAim()) { /* 先取消符文瞄準 */ }
       else setPaused(!paused);

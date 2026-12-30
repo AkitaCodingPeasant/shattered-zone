@@ -1,4 +1,4 @@
-import { SLOTS, slotInfo, deleteSlot, currentSlot, openingSeen } from '../core/save.js';
+import { SLOTS, slotInfo, slotBackup, restoreSlot, deleteSlot, currentSlot, openingSeen } from '../core/save.js';
 import { mapInfo } from '../data/map.js';
 import { fmt } from '../core/util.js';
 
@@ -11,7 +11,11 @@ function slotHTML(n) {
   const skip = openingSeen() ? `<button data-open="${n}" data-skip>跳過開場</button>` : '';
   if (!info) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>空的</span></div><button data-open="${n}">新遊戲</button>${skip}</div>`;
   const remove = `<button data-delete="${n}" class="danger">刪除</button>`;
-  if (info.broken) return `<div class="save-slot"><div><b>存檔 ${n}</b><span>資料損壞，無法讀取</span></div>${remove}</div>`;
+  if (info.broken) {
+    const backup = slotBackup(n);
+    const note = backup ? `可以還原到${backup.savedAt ? ` ${when(backup.savedAt)} ` : '上次'}的備份` : '原本的資料還在，沒有被改動';
+    return `<div class="save-slot"><div><b>存檔 ${n}</b><span>無法讀取，${note}</span></div>${backup ? `<button data-restore="${n}" class="primary">還原備份</button>` : ''}${remove}</div>`;
+  }
   if (info.opening) return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}"><div><b>存檔 ${n}</b><span>還沒離開城外</span></div>
     <button data-open="${n}" class="primary">從頭開始</button>${skip}${remove}</div>`;
   const { raids = 0, extracted = 0, deaths = 0 } = info.stats;
@@ -24,15 +28,19 @@ function slotHTML(n) {
 
 export function renderSaveSlots() { $('save-list').innerHTML = SLOTS.map(slotHTML).join(''); }
 
-/** 選存檔畫面。onOpen(n, skip 跳過新手關, 按鈕) 進入存檔、onDelete(n) 刪除之後、onBack 回主選單 */
-export function bindSaveSlots({ onOpen, onDelete, onBack }) {
+/** 選存檔畫面。onOpen(n, skip 跳過新手關, 按鈕) 進入存檔、onChange(n) 刪除或還原之後、onBack 回主選單 */
+export function bindSaveSlots({ onOpen, onChange, onBack }) {
   $('save-list').addEventListener('click', (e) => {
     const button = e.target.closest('button');
-    const { open, delete: remove, skip } = button?.dataset ?? {};
+    const { open, delete: remove, skip, restore } = button?.dataset ?? {};
     if (open) onOpen(+open, skip != null, button);
-    else if (remove && confirm(`確定要刪除存檔 ${remove}${slotInfo(+remove)?.name ? `「${slotInfo(+remove).name}」` : ''}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
+    else if (restore) {
+      restoreSlot(+restore);
+      onChange(+restore);
+      renderSaveSlots();
+    } else if (remove && confirm(`確定要刪除存檔 ${remove}${slotInfo(+remove)?.name ? `「${slotInfo(+remove).name}」` : ''}？裡面的裝備、金錢與進度都會消失，無法復原。`)) {
       deleteSlot(+remove);
-      onDelete(+remove);
+      onChange(+remove);
       renderSaveSlots();
     }
   });

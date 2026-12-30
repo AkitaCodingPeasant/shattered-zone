@@ -1,5 +1,5 @@
 import { ITEMS } from '../data/items.js';
-import { HINTS, HINT_SEEN, TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
+import { CALM_WAIT, HINTS, HINT_SEEN, TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
 import { playTone } from '../core/audio.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
@@ -25,6 +25,9 @@ const STEPS = {
   run: { done: (t, s) => t.cur === s && t.ran >= s.dist }, // 從提示出現後才開始算，之前跑過也要教
 };
 
+/** 教一個按鍵：按過任何一個就算會了 */
+const teach = (...codes) => ({ when: (t, s) => t.calm && (t.cur === s || t.quiet >= CALM_WAIT), done: ({ raid }) => codes.some((c) => raid.input.wasPressed(c)) });
+
 /** 情境提示：when 該出現了、done 做到了（不填 = 沒有按鍵可做，顯示一次就好） */
 const TIPS = {
   extract: { when: (t) => !!t.raid.extractZone },
@@ -37,6 +40,10 @@ const TIPS = {
   },
   // 同時有好幾件事可以做：滾輪選過一次就會
   wheel: { when: ({ raid }) => raid.interactions.list.length > 1 && !raid.player.ammoPick, done: ({ raid }) => !!raid.interactions.picked },
+  key_o: teach('KeyO'),
+  key_m: teach('KeyM'),
+  key_turn: teach('KeyJ', 'KeyK'),
+  key_top: teach('KeyL'),
 };
 
 /** 新手引導（data/tutorial.js）。只看玩家做了什麼，不影響遊戲；raid.ui 讀 view 畫出來 */
@@ -45,7 +52,10 @@ export class Tutorial {
   constructor(raid, { steps, tips }, { learned = [], ordered = true, onHint = null } = {}) {
     this.raid = raid;
     this.steps = ordered ? steps : [];
-    this.tips = [...tips, ...HINTS];
+    // 劇情地圖、藏身處與模擬器不教按鍵：那裡沒有地圖和撤離點可看
+    const plain = !raid.mapInfo.story && !raid.bossTest && !raid.event;
+    this.tips = [...tips, ...HINTS.filter((s) => plain || !s.calm)];
+    this.quiet = 0;   // 平靜了幾秒，期間沒有其他提示
     this.onHint = onHint;
     this.learned = new Set(learned);
     this.given = raid.player.states.find(holds)?.item.id ?? null; // 一開始就帶著的手弩：教撿槍與裝填時不算
@@ -66,6 +76,7 @@ export class Tutorial {
 
   update(dt) {
     this.watch();
+    this.quiet = this.calm && !this.cur ? this.quiet + dt : 0;
     if (this.doneT > 0) {
       this.doneT -= dt;
       if (this.doneT <= 0) this.cur = null;
@@ -80,7 +91,8 @@ export class Tutorial {
       if (done?.(this, s)) this.finish(s);
       else if (HINTS.includes(s)) {
         if (s !== cur || (this.t < s.time && when(this, s))) continue;
-        if (this.t >= HINT_SEEN) this.learn(s);
+        if (s.calm) { if (this.t >= s.time) this.resting.set(s.id, Infinity); }
+        else if (this.t >= HINT_SEEN) this.learn(s);
         this.cur = null;
       }
       else if (s === cur && this.t >= s.time) {
@@ -94,6 +106,9 @@ export class Tutorial {
     }
     if (this.doneT <= 0) this.choose();
   }
+
+  /** 沒在戰鬥、也沒開著背包 */
+  get calm() { return !this.raid.invOpen && !hunting(this.raid).length; }
 
   learn(s) {
     this.learned.add(s.id);
