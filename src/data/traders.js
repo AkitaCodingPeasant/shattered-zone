@@ -14,6 +14,7 @@
  *
  * 開放條件（沒開放的貨不會出現在貨架上）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外，以物易物的商品看 BARTER 的 level。
+ *   SHELF_LEVEL 再依商人把貨往後挪，讓 1 級的貨架只有少數基本款；同一把武器在本行的商人那裡通常比較早開放。
  *   彈藥依穿甲等級，見 AMMO_LEVEL。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
  * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
@@ -49,6 +50,38 @@ const GOODS_LEVEL = {
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
 };
+/**
+ * 各商人延後開放的貨：商人 id → { 信任等級: [商品 id] }，蓋過上面的規則。
+ * 瑪戈與賽伊的任務目前只夠升到 2 級，所以放 3 級的只能是別的商人也有賣的。
+ */
+const SHELF_LEVEL = {
+  otto: {
+    2: ['pipegun', 'matchlock', 'blunderbuss', 'sawnoff', 'twinhandxbow', 'skinner', 'hatchet', 'arrow',
+      'bag_twin', 'bag_small', 'bag_plunder', 'scav_scrap', 'raider_furvest', 'scav_patch', 'raider_furcap', 'raider_studcap'],
+    3: ['fowler', 'twinpistol', 'carbine', 'musket', 'doublebarrel', 'boatgun', 'crossbow', 'longsword', 'spear', 'boarspear', 'poleaxe',
+      'armor_studded', 'armor_chain', 'raider_skull'],
+  },
+  margot: {
+    2: ['handxbow', 'twinhandxbow', 'dagger', 'saber', 'stiletto', 'carbine', 'musket',
+      'bag_courier', 'bag_case', 'armor_studded', 'witch_cuirass', 'army_infantry', 'helm_iron', 'witch_helm'],
+    3: ['flintpistol', 'doublebarrel'],
+  },
+  merrick: {
+    2: ['musket', 'carbine', 'sawnoff', 'twinpistol', 'fowler'],
+  },
+  sai: {
+    2: ['twinpistol', 'sawnoff', 'twinhandxbow', 'rune_reveal', 'bag_courier', 'merchant_scale',
+      'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
+      'mod_lightlimb', 'mod_bigmag', 'mod_brassscope', 'mod_twinburst', 'mod_honed', 'mod_broadhead', 'mod_needlehead'],
+    3: ['musket', 'carbine', 'doublebarrel', 'flintpistol', 'crossbow', 'handxbow', 'longsword', 'dagger'],
+  },
+  urga: {
+    2: ['longbow', 'birchbow', 'spear', 'longsword', 'dagger', 'skinner', 'pitchfork',
+      'bag_satchel', 'bag_vest', 'bag_twin', 'bag_courier', 'bag_hunter', 'tribe_bone', 'tribe_horn'],
+    3: ['musket', 'crossbow', 'saber', 'stiletto'],
+  },
+};
+const shelfLevel = (traderId, id) => { const at = Object.entries(SHELF_LEVEL[traderId] ?? {}).find(([, ids]) => ids.includes(id)); return at && Number(at[0]); };
 /** 目前上架的容器與鐵匣 */
 const SHOP_BOXES = ['box_junk', 'vault_tin', 'vault_brass'];
 
@@ -82,8 +115,8 @@ export const barterOf = (traderId, id) => BARTER[traderId]?.[id]?.items ?? null;
 /** 這樣物品能不能拿去和某位商人交換 */
 export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object.values(goods).some((g) => g.items.some(([need]) => need === id)));
 
-/** 彈藥依穿甲 0～6 需要的信任等級 */
-const AMMO_LEVEL = [1, 1, 1, 2, 3, 3, 4];
+/** 彈藥依穿甲 0～6 需要的信任等級；1 級只賣普通彈 */
+const AMMO_LEVEL = [2, 2, 1, 2, 3, 3, 4];
 /** 完成任務才開放的貨 */
 export const QUEST_GOODS = ['vault_silver', 'bolt_ap', ...gunAmmo('_ap'), 'rune_blink', 'arrow_bodkin'];
 /** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
@@ -190,7 +223,7 @@ export function goodsLevel(id, traderId) {
   if (BARTER[traderId]?.[id]) return BARTER[traderId][id].level;
   if (QUEST_GOODS.includes(id)) return null;
   const d = ITEMS[id];
-  return DEREK_GOODS[id] ?? GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
+  return shelfLevel(traderId, id) ?? DEREK_GOODS[id] ?? GOODS_LEVEL[id] ?? (d.ammo ? AMMO_LEVEL[d.ammo.pen] : RARITY_LEVEL[rarityOf(d)]) ?? 1;
 }
 
 /** 每局最多買幾份（無限回傳 Infinity） */
