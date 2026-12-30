@@ -147,6 +147,13 @@ export const ENGRAVES = {
     arrows: 1, count: 9, arc: Math.PI / 2, maxHits: 2,
     damage: 28, speed: 45, range: 30,
   },
+  // 聖劍．豔陽內建（game/sunfire.js）。gap 每道火柱間隔、fall 從天而降的秒數、damage 無視盔甲，大到任何人都一擊斃命
+  sunfire: {
+    name: '聖陽閃焰', weapons: ['sun_sword'], fixed: true,
+    desc: '從天空降下火柱，由近到遠逐一轟擊視野內的所有敵人，一擊斃命，無視盔甲、掩體與高低差。視野內沒有敵人時不會施放。',
+    mana: 100,
+    gap: 0.12, fall: 0.14, damage: 99999, noise: 40,
+  },
   // 以下兩個是武器自己的招式（strike：施放武器 cast 欄位那一段，傷害等數值在 meleeStats.js）
   thrust: {
     name: '突進貫刺', weapons: ['heron_spear'], fixed: true, strike: true,

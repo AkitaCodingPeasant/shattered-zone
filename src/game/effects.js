@@ -86,6 +86,62 @@ function magicTexture() {
   return map;
 }
 let magicMap;
+
+// 聖陽閃焰的火柱：height 是柱高，burn 落地後燒幾秒，spin 火焰紋路往下捲的速度
+const PILLAR = { height: 22, burn: 0.55, spin: 3.2, layers: [[1.05, 0.55, [1, 0.3, 0.04]], [0.62, 0.8, [1, 0.62, 0.14]], [0.26, 1, [1, 0.96, 0.75]]] };
+let fireMap, pillarGeo; // 所有火柱共用
+/** 火焰紋路：直向拉長的亮暗條紋，上下左右都接得起來 */
+function fireTexture() {
+  const w = 64, h = 64, data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = x / w * Math.PI * 2, v = y / h * Math.PI * 2;
+      const n = 0.5 + 0.22 * Math.sin(u * 3 + 1.4 * Math.sin(v)) + 0.18 * Math.sin(u * 7 - v * 2 + 1) + 0.1 * Math.sin(u * 5 + v * 3);
+      data.set([255, 255, 255, 255 * Math.min(1, 0.25 + n * 0.85)], (y * w + x) * 4);
+    }
+  }
+  const map = new THREE.DataTexture(data, w, h);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+/** 三層同心圓柱（外焰、內焰、白芯）合成一個網格，底部在 y = 0，越往天上越淡 */
+function pillarGeometry() {
+  const position = [], uv = [], color = [], index = [], SEGS = 14, ROWS = [[0, 1.25, 1], [0.06, 1, 1], [0.55, 0.9, 0.8], [1, 0.8, 0]];
+  for (const [radius, alpha, tint] of PILLAR.layers) {
+    const base = position.length / 3;
+    for (const [t, wide, fade] of ROWS) {
+      for (let i = 0; i <= SEGS; i++) {
+        const a = i / SEGS * Math.PI * 2;
+        position.push(Math.sin(a) * radius * wide, t * PILLAR.height, Math.cos(a) * radius * wide);
+        uv.push(i / SEGS * 2, t * 2.5);
+        color.push(...tint, alpha * fade);
+      }
+    }
+    for (let r = 0; r < ROWS.length - 1; r++) {
+      for (let i = 0; i < SEGS; i++) {
+        const a = base + r * (SEGS + 1) + i, b = a + SEGS + 1;
+        index.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+  return geo.setIndex(index);
+}
+/** 從天空往下伸到地面，落地後變粗再收細熄滅 */
+const burnPillar = (e, k, dt) => {
+  e.t += dt;
+  e.mat.map.offset.y = (performance.now() / 1000 * PILLAR.spin) % 1;
+  const down = Math.min(1, e.t / e.fall), left = Math.min(1, Math.max(0, e.life) / PILLAR.burn);
+  const wide = down < 1 ? 0.45 : 1.25 * Math.sqrt(left);
+  e.obj.position.set(e.at.x, e.at.y + PILLAR.height * (1 - down * down), e.at.z);
+  e.obj.scale.set(wide, 1, wide);
+  e.mat.opacity = down < 1 ? 1 : Math.min(1, left * 1.6);
+};
 /** 跟著飛行物走：飛行中一直接在後面，停下或消失後原地散掉；被彈開改變方向時從新位置重新拉長 */
 const followArrow = (e, k, dt) => {
   const { arrow } = e;
@@ -422,6 +478,20 @@ export class Effects {
     }
   }
 
+  /** 聖陽閃焰：火柱花 fall 秒從天空落到 at（落地前可以繼續改 at 跟著目標），落地後燒一下就熄滅 */
+  firePillar(at, fall) {
+    const e = this.spawn('pillar', () => {
+      pillarGeo ??= pillarGeometry();
+      pillarGeo.userData.shared = true;
+      const mat = new THREE.MeshBasicMaterial({ map: fireMap ??= fireTexture(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+      return { obj: new THREE.Mesh(pillarGeo, mat), mat, at: new THREE.Vector3() };
+    }, fall + PILLAR.burn, 1, burnPillar);
+    e.at.copy(at);
+    Object.assign(e, { t: 0, fall });
+    burnPillar(e, 1, 0);
+    return e;
+  }
+
   /** 每種特效各產生一個留在場景裡，讓戰局開始前的著色器預先編譯涵蓋到；編譯完呼叫 releaseAll() */
   prewarm(steps) {
     const p = new THREE.Vector3(0, -50, 0);
@@ -431,6 +501,7 @@ export class Effects {
     this.impact(p, 0xffffff);
     this.dust(p);
     this.shockwave(p, 1);
+    this.firePillar(p, 0.1);
     for (const step of steps) this.slash(p, 0, step);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {

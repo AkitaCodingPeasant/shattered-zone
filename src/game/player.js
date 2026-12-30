@@ -296,6 +296,7 @@ export class Player {
       if (this.skill.ready) { this.skillBuffer = 0; this.useSkill(); }
     }
     this.skill.cdTime = this.skill.def.cd * armorSkillCd(this.armor); // 賈許的披風：冷卻變短
+    if (this.sun.freeSkill) this.skill.cd = this.skill.cdTime = 0; // 聖劍．豔陽：沒有冷卻
     const wasMoving = this.skill.moving;
     this.skill.update(dt, this.pos, raid.world, this.radius);
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
@@ -614,6 +615,13 @@ export class Player {
       w.draw = 0;
       w.cool = BOW_COOL;
       this.recoilAnim = 0.5;
+    } else if (def === ENGRAVES.sunfire) {
+      if (raid.sunfire.cast(def)) this.castT = 0;
+      else {
+        this.runes.mana += def.mana;
+        raid.ui.message('視野內沒有敵人', '#ff8a6a');
+        playTone(300, 0.05, 0.05);
+      }
     } else if (def === ENGRAVES.flow) {
       this.flow = { def, t: def.dur };
       playTone(660, 0.12, 0.08, 'sine');
@@ -716,7 +724,7 @@ export class Player {
     this.holdFire = true;
     this.raid.fireHitscan(this, true, muzzle, this.aimYaw(muzzle), s.spread, s, 1, this.raid.aimTarget);
     this.raid.kickAim(s);
-    this.recoilAnim = 1;
+    this.recoilAnim = s.recoilV > 0 ? 1 : 0;
   }
 
   shootBow(w) {

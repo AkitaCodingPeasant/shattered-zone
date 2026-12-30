@@ -91,6 +91,12 @@ export const GROUND = {
   blade: late(0.045, [clang(1300, 24, 0.42, [[0, 0], [39, -7]], 2600), crack(2000, 0.1, 0.35), grit(2600, 1500, 0.35, 0.7, 0.01)]),
   stomp: [crack(1300, 0.2, 1.2), ...thump(50, 0.75, 1.05), grit(2000, 700, 0.8, 2.2, 0.02)],
 };
+/** 聖陽閃焰的火柱落地：低沉的轟聲、往下掃的火焰聲、碎裂的火星 */
+export const SUNFIRE_STRIKE = [
+  { at: 0, dur: 0.5, vol: 0.9, tone: 95, to: 34, wave: 'triangle' },
+  { at: 0, dur: 0.55, vol: 0.8, type: 'lowpass', q: 0.7, from: 3200, to: 160 },
+  grit(2600, 900, 0.4, 0.8, 0.02),
+];
 /** 這一招會不會打到地面：重擊的下劈、砸落都會。回傳要播的聲音，不會就是 null */
 export function groundLayers(weapon, step) {
   if (weapon?.kind !== 'melee' || !step.heavy || step.width) return null;

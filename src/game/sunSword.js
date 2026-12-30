@@ -34,6 +34,7 @@ export class SunSword {
 
   get endless() { return !!this.blessing?.stamina; }
   get move() { return this.blessing?.move ?? 1; }
+  get freeSkill() { return !!this.blessing?.freeSkill; }
 
   /**
    * 戰局開始、預先編譯著色器之前呼叫。場景裡燈的數量一變，所有材質都要重新編譯，
@@ -69,6 +70,7 @@ export class SunSword {
       const n = Math.floor(this.healT / b.every + 1e-6);
       this.healT -= n * b.every;
       p.hp = Math.min(p.maxHp, p.hp + n * b.heal);
+      p.runes.mana = Math.min(p.runes.maxMana, p.runes.mana + n * b.mana);
     }
     this.updateFire(dt);
   }

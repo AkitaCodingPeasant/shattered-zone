@@ -62,6 +62,7 @@ import { freezeMatrices } from './matrices.js';
 import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
+import { Sunfire } from './sunfire.js';
 import { PhantomGunners } from './phantomGunners.js';
 import { QuestTracker } from './quests.js';
 import { OPERATION } from '../data/operations.js';
@@ -418,6 +419,7 @@ export class Raid {
     this.revealT = 0;    // 探知剩餘秒數
     this.revealR = 0;
     this.scout = new ScoutField(this); // 探測箭的探測區（焚風的弩）
+    this.sunfire = new Sunfire(this);  // 聖陽閃焰的火柱（聖劍．豔陽）
     this.phantoms = new PhantomGunners(this); // 守將號角的幻影火槍手
     this.squadDropMisses = {};         // 小兵專屬掉落的保底計數（SQUAD_DROPS）
     this.makeSpellMeshes();
@@ -2058,6 +2060,7 @@ export class Raid {
   updateSpells(dt) {
     this.revealT = Math.max(0, this.revealT - dt);
     this.scout.update(dt);
+    this.sunfire.update(dt);
     this.phantoms.update(dt);
     for (const e of this.enemies) {
       if (!(e.brandT > 0)) continue;
