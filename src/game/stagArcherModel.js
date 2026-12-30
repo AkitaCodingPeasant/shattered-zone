@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { fabric } from './elementTrio.js';
-import { brightSilver, cord, cylinder, fuse, material, mesh, onBody, plate, silver, slab, tapered, wrap, y } from './bossGear.js';
+import { brightSilver, cord, cylinder, fuse, material, mesh, onBody, plate, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
- * 靜林・艾利昂：格森斯獵團的學者弓手。設計語言是修長、直線、留白：
- * 鹿角從額頭長出來，長髮被鹿角撥開（髮型在 chibiHair.js 的 antlered），深綠長外套、白高領、葉形銀扣。
+ * 靜林・艾利昂：格森斯獵團的學者弓手。設計語言是修長、直線，配細緻的銀飾：
+ * 鹿角從額頭兩側長出來、先往外再轉折向上，白色長髮被鹿角撥開（髮型在 chibiHair.js 的 antlered），
+ * 深綠長外套繡鹿角枝紋，加短披肩、銀葉與綠寶石。
  */
 const TAU = Math.PI * 2;
 const sides = [-1, 1];
@@ -12,22 +13,32 @@ const cloth = (color) => material(color, 0.93);
 const coat = cloth(0x456b57), coatDark = cloth(0x2d483b), lining = cloth(0xc9c3ae), linen = cloth(0xf0ece0), trousers = cloth(0x3a3530);
 const hide = material(0x7a5638, 0.88), leather = material(0x3b2a20, 0.85);
 const antler = material(0xcdb591, 0.72), burr = material(0x8a6c4c, 0.85);
-const lid = material(0x3a2c26, 0.85);
+const lid = material(0x3a2c26, 0.85), browHair = material(0xaaa59b, 0.9), gem = material(0x5fd3a2, 0.18), gemDark = material(0x2f8f6b, 0.25);
 
-/** 鹿角：根部在額頭兩側，先往外上、再往後彎；每邊主幹加兩支分叉 */
-export const ANTLER_ROOT = [0.112, 0.225, 0.172];
+/** 鹿角：根部在額頭兩側偏低處，先往外平伸，轉折後再向上；每邊主幹加三支分叉，掛細銀環與寶石墜 */
+export const ANTLER_ROOT = [0.15, 0.178, 0.205];
 function antlers() {
   const g = new THREE.Group(), [rx, ry, rz] = ANTLER_ROOT;
   for (const s of sides) {
     const p = (x, h, z) => [s * x, h, z];
-    const beam = [p(rx - 0.008, ry - 0.02, rz - 0.018), p(0.15, 0.32, 0.2), p(0.235, 0.45, 0.17), p(0.3, 0.6, 0.07), p(0.29, 0.77, -0.02)];
-    g.add(tapered(beam, 0.034, antler, 26, 9),
-      tapered([p(0.165, 0.345, 0.196), p(0.175, 0.42, 0.265), p(0.165, 0.515, 0.3)], 0.021, antler, 12, 8),
-      tapered([p(0.27, 0.525, 0.125), p(0.36, 0.585, 0.11), p(0.405, 0.69, 0.075)], 0.02, antler, 12, 8));
-    // 角根的一圈角質
-    const ring = mesh(new THREE.TorusGeometry(0.034, 0.012, 7, 16), burr, s * (rx + 0.002), ry + 0.012, rz + 0.004);
-    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(s * 0.38, 0.86, 0.26).normalize());
-    g.add(ring);
+    g.add(tapered([p(rx - 0.02, ry - 0.012, rz - 0.03), p(0.205, 0.19, 0.248), p(0.292, 0.205, 0.25), p(0.36, 0.268, 0.215), p(0.382, 0.4, 0.15), p(0.352, 0.56, 0.07), p(0.3, 0.72, 0.02)], 0.035, antler, 34, 9),
+      // 轉折處往前上的眉叉、中段往外、上段往內
+      tapered([p(0.298, 0.21, 0.246), p(0.305, 0.275, 0.305), p(0.285, 0.375, 0.33)], 0.02, antler, 12, 8),
+      tapered([p(0.381, 0.375, 0.163), p(0.45, 0.435, 0.145), p(0.48, 0.545, 0.105)], 0.02, antler, 12, 8),
+      tapered([p(0.362, 0.52, 0.09), p(0.41, 0.6, 0.035), p(0.41, 0.7, -0.01)], 0.014, antler, 12, 8));
+    const ring = (radius, tube, mat, at, dir) => {
+      const o = mesh(new THREE.TorusGeometry(radius, tube, 7, 18), mat, ...at);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...dir).normalize());
+      g.add(o);
+    };
+    ring(0.035, 0.012, burr, p(rx + 0.006, ry + 0.002, rz + 0.004), p(0.7, 0.14, 0.6));
+    ring(0.031, 0.006, brightSilver, p(0.25, 0.197, 0.253), p(1, 0.12, 0.05));
+    ring(0.031, 0.006, brightSilver, p(0.268, 0.2, 0.253), p(1, 0.16, 0));
+    // 墜子掛在轉折處下方，落在臉的外側
+    g.add(cord([p(0.33, 0.215, 0.233), p(0.331, 0.16, 0.234), p(0.33, 0.115, 0.233)], 0.0045, brightSilver, 6));
+    const drop = mesh(new THREE.OctahedronGeometry(0.02), gem, ...p(0.33, 0.088, 0.233));
+    drop.scale.set(0.75, 1.5, 0.75);
+    g.add(drop);
   }
   return fuse(g);
 }
@@ -36,7 +47,7 @@ function antlers() {
 function gaze() {
   const g = new THREE.Group();
   for (const s of sides) {
-    const eyelid = slab(0.066, 0.01, 0.014, 0.004, lid, s * 0.1, 0.044, 0.293), brow = slab(0.07, 0.009, 0.012, 0.003, lid, s * 0.104, 0.112, 0.272);
+    const eyelid = slab(0.066, 0.01, 0.014, 0.004, lid, s * 0.1, 0.044, 0.293), brow = slab(0.066, 0.01, 0.012, 0.003, browHair, s * 0.104, 0.098, 0.279);
     eyelid.rotation.set(-0.12, s * 0.35, -s * 0.1);
     brow.rotation.set(-0.35, s * 0.36, -s * 0.06);
     g.add(eyelid, brow);
@@ -57,6 +68,57 @@ function coatPoint(t, a, out = 0) {
   return new THREE.Vector3(Math.sin(a) * r * 1.06 * fold, y(h), Math.cos(a) * r * 0.95 * fold);
 }
 const ROWS = Array.from({ length: 15 }, (_, i) => i / 14);
+
+/** 沿外套表面往上長的鹿角枝紋：一根主枝、左右錯開的小枝，枝頭收成小銀珠 */
+function embroidery(g, a0, size, lean) {
+  const at = (t, a) => coatPoint(t, a, 0.004), base = 0.955;
+  const main = (k) => [base - size * k, a0 + lean * k * k];
+  g.add(cord([0, 0.25, 0.5, 0.75, 1].map((k) => at(...main(k))), 0.0055, brightSilver, 16));
+  for (const [k, side, len] of [[0.2, 1, 0.17], [0.38, -1, 0.16], [0.56, 1, 0.13], [0.74, -1, 0.1]]) {
+    const [t, a] = main(k), tip = at(t - size * 0.3, a + side * len);
+    g.add(cord([at(t, a), at(t - size * 0.07, a + side * len * 0.72), tip], 0.0045, brightSilver, 9), stud(0.0085, brightSilver, ...tip.toArray()));
+  }
+  g.add(stud(0.01, gem, ...at(...main(1)).toArray()));
+}
+
+// 短披肩：由領口披到上臂，前面敞開
+const CAPE = [[0.915, 0.226], [0.865, 0.292], [0.79, 0.338], [0.7, 0.357], [0.625, 0.363]], CAPE_GAP = 1.15;
+function capePoint(t, a, out = 0) {
+  const f = t * (CAPE.length - 1), i = Math.min(CAPE.length - 2, Math.floor(f)), k = f - i;
+  // 下緣中央比前端長，像一片葉子
+  const h = THREE.MathUtils.lerp(CAPE[i][0], CAPE[i + 1][0], k) - 0.05 * t * t * (0.5 - 0.5 * Math.cos(a * 2)), r = THREE.MathUtils.lerp(CAPE[i][1], CAPE[i + 1][1], k) + out;
+  return new THREE.Vector3(Math.sin(a) * r * 1.05, y(h), Math.cos(a) * r * 0.93);
+}
+
+function finery(g) {
+  const span = (u) => CAPE_GAP / 2 + (TAU - CAPE_GAP) * u, rows = Array.from({ length: 11 }, (_, i) => i / 10);
+  const edge = (t, out) => Array.from({ length: 49 }, (_, i) => capePoint(t, span(i / 48), out));
+  g.add(fabric(rows, 48, (t, u) => capePoint(t, span(u)).toArray(), coatDark), fabric(rows, 48, (t, u) => capePoint(t, span(u), -0.007).toArray(), lining),
+    cord(edge(1, 0.001), 0.009, silver, 80), cord(edge(0.86, 0.004), 0.004, brightSilver, 80));
+  for (const s of sides) {
+    g.add(cord(rows.map((t) => capePoint(t, s * CAPE_GAP / 2, 0.002)), 0.008, silver, 20));
+    // 肩上三片往外疊的銀葉
+    for (const [a, t, len] of [[1.05, 0.34, 0.12], [1.57, 0.3, 0.15], [2.09, 0.34, 0.12]]) {
+      const top = capePoint(t, s * a, 0.012), low = capePoint(t + 0.4, s * a, 0.014), leaf = plate(leafShape(len, len * 0.46), 0.009, 0.004, brightSilver, 0, 0, 0);
+      const down = low.clone().sub(top).normalize(), out = new THREE.Vector3(Math.sin(s * a), 0.25, Math.cos(s * a));
+      out.addScaledVector(down, -out.dot(down)).normalize();
+      leaf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(down, out), down, out));
+      leaf.position.copy(top);
+      g.add(leaf, stud(0.013, gem, ...top.toArray()));
+    }
+    // 胸前兩道細鏈，從披肩前緣垂到領口的葉扣
+    for (const [t, sag] of [[0.42, 0.025], [0.62, 0.05]]) {
+      const from = capePoint(t, s * CAPE_GAP / 2, 0.008), to = new THREE.Vector3(s * 0.018, y(0.775), 0.304), mid = from.clone().lerp(to, 0.5);
+      mid.y -= sag; mid.z += 0.02;
+      g.add(cord([from, mid, to], 0.0045, brightSilver, 12));
+    }
+    // 外套前襟的一排銀扣
+    for (const t of [0.4, 0.5, 0.66, 0.76]) g.add(stud(0.012, brightSilver, ...coatPoint(t, s * (GAP / 2 + 0.1), 0.004).toArray()));
+    for (const [a, size, lean] of [[0.62, 0.3, 0.12], [1.3, 0.24, 0.1], [2.0, 0.24, 0.1], [2.72, 0.3, 0.1]]) embroidery(g, s * a, size, s * lean);
+  }
+  // 下襬的第二道銀線
+  g.add(cord(Array.from({ length: 49 }, (_, i) => coatPoint(0.965, GAP / 2 + (TAU - GAP) * i / 48, 0.003)), 0.0055, brightSilver, 80));
+}
 
 function outfit() {
   const g = new THREE.Group();
@@ -84,9 +146,11 @@ function outfit() {
   }
   // 唯一的裝飾：扣住領口的葉形銀扣
   const leaf = plate(leafShape(0.13, 0.066), 0.01, 0.005, brightSilver, 0, 0, 0);
-  leaf.position.set(0.05, y(0.79), 0.283);
-  leaf.rotation.set(-0.3, 0.1, 0.85);
+  leaf.position.set(0, y(0.845), 0.27);
+  leaf.rotation.set(-0.22, 0, Math.PI);
   g.add(leaf);
+  g.add(stud(0.016, gemDark, 0.0, y(0.79) - 0.012, 0.302), stud(0.011, gem, 0, y(0.503), 0.292));
+  finery(g);
   // 腰後的細長箭筒，斜放在右側，不擋長髮
   const quiver = new THREE.Group();
   quiver.position.set(0.3, y(0.43), -0.16);
@@ -104,7 +168,7 @@ export function outfitStagArcher(char) {
   parts ??= {
     outfit: outfit(), antlers: antlers(), gaze: gaze(),
     cuff: fuse(new THREE.Group().add(mesh(new THREE.CylinderGeometry(0.076, 0.094, 0.11, 14).rotateX(Math.PI / 2), coat, 0, 0, -0.105),
-      mesh(new THREE.TorusGeometry(0.08, 0.011, 6, 18), linen, 0, 0, -0.052), mesh(new THREE.TorusGeometry(0.094, 0.008, 6, 18), silver, 0, 0, -0.156))),
+      mesh(new THREE.TorusGeometry(0.08, 0.011, 6, 18), linen, 0, 0, -0.052), mesh(new THREE.TorusGeometry(0.094, 0.01, 6, 18), brightSilver, 0, 0, -0.156), mesh(new THREE.TorusGeometry(0.088, 0.005, 6, 18), brightSilver, 0, 0, -0.125), stud(0.014, gem, 0, 0.09, -0.1))),
     boot: fuse(new THREE.Group().add(cylinder(0.086, 0.2, leather, 0, 0.115, -0.02, 12), cylinder(0.092, 0.014, silver, 0, 0.21, -0.02, 12))),
   };
   const u = char.userData;
@@ -112,8 +176,8 @@ export function outfitStagArcher(char) {
   char.scale.set(0.98, 1.2, 0.98);
   u.head.scale.set(1 / 0.98, 1 / 1.2, 1 / 0.98);
   u.armorGroup.visible = false;
-  // 深灰褐髮色是他專用的，不加進玩家可選的髮色
-  hairMat ??= Object.assign(u.hairMesh.material.clone(), { color: new THREE.Color(0x5a4d44) });
+  // 白髮是他專用的，不加進玩家可選的髮色
+  hairMat ??= Object.assign(u.hairMesh.material.clone(), { color: new THREE.Color(0xe6e3dc) });
   u.hairMesh.material = hairMat;
   u.inner.add(parts.outfit.clone());
   u.head.add(parts.antlers.clone(), parts.gaze.clone());
