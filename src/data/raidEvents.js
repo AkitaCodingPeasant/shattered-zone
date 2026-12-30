@@ -134,12 +134,14 @@ export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 }
 
 /**
  * LOCKDOWN 全面封鎖：time 關多久、squads 幾隊、size 每隊幾人、hear 聽到玩家開槍會來查看的距離、leg 每隊換地點的距離
+ * SIGHTING 搜索隊在地圖上的大概位置：every 幾秒更新一次、off 最多偏差多遠、r 圓圈半徑
  * GARRISON 重兵駐守：time 多久、size 每處幾人
  * ARMY 大軍壓境：lanes 幾隊、size 每隊幾人、gap 隊距、step 每次往前推多遠、pace 速度、limit 最久多久、
  *   wait 落後太久就不等了、aid 旁邊的隊伍來支援多久、hear 多遠的聲音才會理會、detour 路太繞就放棄這一段
  * CLASH 邊境衝突：size 每邊幾人、more 人數先掉到 half 以下的一方增援幾人、stare 對峙多久、gather 最久等多久集合、clean 贏家留多久、
  *   limit 開打後最久多久
  */
+export const SIGHTING = { every: 8, off: 8, r: 18 };
 export const LOCKDOWN = { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] };
 export const GARRISON = { time: 600, size: 4 };
 export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 720, wait: 30, aid: 25, hear: 40, detour: 170 };

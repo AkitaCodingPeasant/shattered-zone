@@ -100,6 +100,17 @@ export class RaidMap {
       c.fillStyle = fill;
       c.lineWidth = 3;
       if (m.type === 'circle') { c.beginPath(); c.arc(m.pos.x * k, m.pos.z * k, Math.max(9, m.r * k), 0, Math.PI * 2); c.fill(); c.stroke(); }
+      if (m.type === 'troops') { // 軍隊的大概位置：虛線圈
+        c.save();
+        c.globalAlpha = 0.45;
+        c.fillStyle = line;
+        c.beginPath(); c.arc(m.pos.x * k, m.pos.z * k, Math.max(9, m.r * k), 0, Math.PI * 2); c.fill();
+        c.globalAlpha = 1;
+        c.lineWidth = 2;
+        c.setLineDash([5, 4]);
+        c.stroke();
+        c.restore();
+      }
       if (m.type === 'route') {
         c.setLineDash([8, 6]);
         c.beginPath();

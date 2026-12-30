@@ -276,7 +276,7 @@ export class RaidEvents {
   }
 
   // ---------- 給畫面用 ----------
-  /** 地圖標記：{ type 'circle'|'route'|'band'|'wagon', tone, … }，見 ui/raidMap.js */
+  /** 地圖標記：{ type 'circle'|'troops'|'route'|'band'|'wagon', tone, … }，見 ui/raidMap.js */
   marks() { return this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, ...m })) ?? []; }
 
   /** 右上角的說明 { name, text, left 剩餘秒數 } */

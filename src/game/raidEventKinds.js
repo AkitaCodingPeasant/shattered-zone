@@ -1,4 +1,4 @@
-import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EVENTS, EXIT_SHUT, GARRISON, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
+import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EVENTS, EXIT_SHUT, GARRISON, HEAVY_CARGO, LOCKDOWN, RAVENS, SIGHTING, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
 import { isDay, passTime } from '../data/dayCycle.js';
 import { BOSS_NAMES, rollTable } from '../data/items.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
@@ -26,6 +26,22 @@ const alive = (group) => !!group && group.units.length > 0; // 含一起走的 B
 class Kind {
   constructor(d, v) { this.d = d; this.v = v; this.raid = d.raid; this.t = 0; }
   start() {}
+
+  /** 軍隊在地圖上的大概位置，每一項 units 畫一個圈。故意有誤差，也不是即時的 */
+  troops(list) {
+    const { elapsed } = this.raid;
+    if (!this.seen || elapsed >= this.seenAt) {
+      this.seenAt = elapsed + SIGHTING.every;
+      this.seen = list.filter((units) => units.length).map((units) => {
+        const pos = units.reduce((sum, e) => sum.add(e.pos), units[0].pos.clone().set(0, 0, 0)).divideScalar(units.length);
+        const a = rand(0, Math.PI * 2), off = rand(0, SIGHTING.off);
+        pos.x += Math.sin(a) * off;
+        pos.z += Math.cos(a) * off;
+        return { type: 'troops', pos, r: SIGHTING.r };
+      });
+    }
+    return this.seen;
+  }
 }
 
 // ---------- 車隊 ----------
@@ -585,6 +601,7 @@ class Lockdown extends Kind {
   }
   left() { return LOCKDOWN.time - this.t; }
   text() { return '撤離點全部關閉'; }
+  marks(live) { return live && !this.d.jobs.length ? this.troops(this.groups.map((g) => g.alive)) : []; }
 }
 
 /** 重兵駐守：撤離點照開，每個不用鑰匙的都有一隊精銳和一箱軍需品 */
