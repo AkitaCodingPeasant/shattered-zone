@@ -44,7 +44,7 @@ export const BOSSES = {
   founder: { name: BOSS_NAMES.founder, color: '#f0b45a' },
   ferryKnight: { name: BOSS_NAMES.ferryKnight, color: '#8fd0cd' },
   gatekeeper: { name: BOSS_NAMES.gatekeeper, color: '#e0b060' },
-  // 只有模型，戰鬥還沒做
+  // 行為在 stagArcher.js；只在 Boss 模擬與競技場出現
   stagArcher: { name: BOSS_NAMES.stagArcher, weaponId: 'longbow', weaponLook: 'still_bow', color: '#a9cdb0' },
 };
 
