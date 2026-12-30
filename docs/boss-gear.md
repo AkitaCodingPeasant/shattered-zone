@@ -105,7 +105,7 @@
 
 ## 還沒有遺物的 Boss
 
-- **靜林・艾利昂**：獵團弓手，行為在 `src/game/stagArcher.js`，數值與欄位說明在 `src/data/stagArcher.js`。目前只在 Boss 模擬與競技場出現，倒下時照常掉長弓與獵手皮甲。平時對玩家中立，Boss 模擬會直接開打。要讓他護送東西時，把 `ward` 設成有 `pos` 的對象，離太遠就放棄追擊。
+- **靜林・艾利昂**：獵團弓手，行為在 `src/game/stagArcher.js`，數值與欄位說明在 `src/data/stagArcher.js`。會在斷風山驛押送獵團的重兵車隊（見[隨機事件](random-events.md)），也在 Boss 模擬與競技場出現，倒下時照常掉長弓與獵手皮甲。平時對玩家中立，Boss 模擬會直接開打。要讓他護送東西時，把 `ward` 設成有 `pos` 的對象，離太遠就放棄追擊。
 
 ## 衣甲造型工具
 

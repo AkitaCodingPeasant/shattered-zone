@@ -35,7 +35,7 @@ export class FlameSquadIntel {
     const observers = [this.leader, ...this.leader.members].filter((member) => member.alive);
     this.contacts.clear();
     for (const actor of actors) {
-      if (observers.some((member) => member.hostileTo(actor) && member.canSee(actor))) {
+      if (observers.some((member) => member.hostileTo(actor) && (member.canSee(actor) || this.raid.scout.exposes(this.leader, actor.pos)))) {
         this.contacts.set(actor, actor.pos.clone());
       }
     }

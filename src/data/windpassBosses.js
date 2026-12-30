@@ -56,6 +56,12 @@ export const BOSS_SQUADS = {
 };
 // 里昂本人的射擊與走位，蓋在 enemy.js 的弩手設定上；dmgMul 乘在焚風的弩的傷害上
 export const LEON_SKILL = { speed: 3.4, run: 5.4, reaction: 0.3, aimTime: 0.4, aimErr: 0.012, dmgMul: 0.85 };
+/**
+ * 里昂的探測箭：全隊看不到對手時，朝最後看到的位置射一箭，落點附近的人會被全隊看見
+ *  lost 看丟多久後才射，memory 看丟超過這麼久就不射了；windup 舉弩預告多久（地上先出現紅圈）
+ *  gap 兩箭至少隔多久，retry 被打斷後多久可以再試；range、speed、radius、dur 同 runes.js 的 ENGRAVES.scout
+ */
+export const LEON_SCOUT = { lost: 1.2, memory: 9, windup: 0.8, gap: 13, retry: 4, range: 40, speed: 45, radius: 10, dur: 5 };
 export const LEON_RANGE = 50;
 export const LEON_FOV = Math.PI * 4 / 3;
 export const FLAME_RETURN_BUFFER = 2; // 超出歸隊目標多遠才會開始跟隨里昂（公尺）

@@ -71,7 +71,7 @@ export const MAP_EVENTS = {
       { faction: 'witch', boss: 'leon', guards: 6, foe: 'tribe', foes: 14 },
       { faction: 'witch', boss: 'gatekeeper', guards: 6, foe: 'tribe', foes: 11 },
       { faction: 'witch', boss: 'ferryKnight', guards: 7, foe: 'tribe', foes: 10 },
-      { faction: 'tribe', guards: 11, foe: 'witch', foes: 12 }, // 獵團的 Boss 之後再補，先由精銳隊長帶隊
+      { faction: 'tribe', boss: 'stagArcher', guards: 11, foe: 'witch', foes: 8 },
     ],
     dens: { tribe: [508, 50], witch: [140, 190] },
     passing: ['josh', 'ironFist'],

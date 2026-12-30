@@ -1,11 +1,13 @@
 import { CELL, PLAYER } from '../config.js';
+import { playTone } from '../core/audio.js';
 import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_SKILL, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLAME_MELEE, FLAME_GUARD_HOLD, FLANK_SHOOTER,
+  FLAME_SQUAD, LEON_SCOUT, LEON_SKILL, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLAME_MELEE, FLAME_GUARD_HOLD, FLANK_SHOOTER,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
+import { makeCircleWarning } from './clipBoss.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { factionOf, sameCombatSide } from './factions.js';
 import { FlameSquadIntel } from './flameSquadIntel.js';
@@ -24,6 +26,8 @@ const LEON = {
   hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, fov: LEON_FOV, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
   armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true }, ...LEON_SKILL,
 };
+const whistle = (vol) => { playTone(1250, 0.16, vol * 0.5, 'sine'); setTimeout(() => playTone(1650, 0.28, vol * 0.4, 'sine'), 110); };
+
 export class Hunter extends Enemy {
   constructor(raid, pos, site) {
     super(raid, 'hunter', pos, 'witch', HUNTER);
@@ -279,6 +283,11 @@ export class Leon extends Enemy {
     this.weapon.def = { ...this.weapon.def, range: LEON_RANGE };
     this.members = [];
     this.intel = new FlameSquadIntel(this);
+    this.trace = null;   // 全隊最後一次看到的對手 { actor, pos, at }
+    this.scouting = null; // 正在舉弩要射探測箭 { t, pos }
+    this.scoutAt = 0;    // 下一次可以射探測箭的時間
+    this.warnings = { scout: makeCircleWarning(0xff3a28, 0.08) };
+    raid.scene.add(this.warnings.scout);
   }
 
   makeModel() { return makeBossModel('leon'); }
@@ -311,11 +320,61 @@ export class Leon extends Enemy {
     this.sees = !!target && this.canSee(target);
     if (target) {
       this.lastKnown.copy(sightings.get(target));
+      this.trace = { actor: target, pos: this.lastKnown.clone(), at: this.raid.elapsed };
       if (this.state !== 'combat') this.enterCombat();
     }
   }
 
+  // ---------- 探測箭 ----------
+  /** 全隊都看丟對手一下子了，而且射得到最後看到他的地方 */
+  get wantsScout() {
+    const { trace, raid: { elapsed } } = this, lost = trace ? elapsed - trace.at : 0;
+    return !!trace?.actor.alive && lost >= LEON_SCOUT.lost && lost <= LEON_SCOUT.memory && elapsed >= this.scoutAt &&
+      this.aimT == null && !this.weapon.reloading && !this.intel.sightings().size && horizontalDistance(this.pos, trace.pos) <= LEON_SCOUT.range;
+  }
+
+  /** 站定舉弩，時間到就射出。回傳 true 表示這一格在忙這件事 */
+  scoutTurn(dt) {
+    if (!this.scouting) {
+      if (!this.wantsScout) return false;
+      this.scouting = { t: 0, pos: this.trace.pos };
+      this.path = [];
+    }
+    const shot = this.scouting;
+    shot.t += dt;
+    this.watching = true; // 舉弩的姿勢
+    this.face(this.yawTo(shot.pos), dt, 9);
+    if (shot.t < LEON_SCOUT.windup) return true;
+    this.raid.scout.fire(this, shot.pos, LEON_SCOUT);
+    this.raid.enemySound(this, 'projectile', this.pos, whistle);
+    this.recoilAnim = 1;
+    this.stopScout(LEON_SCOUT.gap);
+    return true;
+  }
+  stopScout(wait) {
+    this.scouting = null;
+    this.scoutAt = this.raid.elapsed + wait;
+  }
+
+  stagger(time) {
+    super.stagger(time);
+    if (this.scouting) this.stopScout(LEON_SCOUT.retry);
+  }
+
+  update(dt) {
+    super.update(dt);
+    const ring = this.warnings.scout, shot = this.scouting;
+    ring.visible = !!shot && this.alive;
+    if (!ring.visible) return;
+    const { dx, dz, dist } = this.raid.scout.aim(this, shot.pos, LEON_SCOUT), x = this.pos.x + dx * dist, z = this.pos.z + dz * dist;
+    ring.position.set(x, this.raid.world.walkHeightAt(x, z, this.pos.y) + 0.07, z);
+    ring.scale.setScalar(LEON_SCOUT.radius);
+  }
+
+  doSearch(dt) { if (!this.scoutTurn(dt)) super.doSearch(dt); }
+
   doCombat(dt) {
+    if (this.scoutTurn(dt)) return;
     const reported = this.intel.sightings().get(this.target);
     if (reported && this.target.alive && !this.sees) {
       // 共享視野讓里昂知道要往哪裡看。要舉弩仍得有自己的視線。
@@ -349,6 +408,8 @@ export class Leon extends Enemy {
 
   die() {
     super.die();
+    this.scouting = null;
+    this.warnings.scout.visible = false;
     this.intel.invalidateSightings();
     const survivors = this.members.filter((member) => member.alive);
     for (const member of survivors) member.weapon.windupBonus = FLAME_WEAKENED_WINDUP;

@@ -3,11 +3,13 @@ import * as THREE from 'three';
 const ARROW_COLOR = 0xff5a4a;
 const ZONE_COLOR = 0xff4a3a;
 const ARROW_H = 1.1; // 箭飛行高度（離地公尺）
+const within = (z, pos) => (pos.x - z.pos.x) ** 2 + (pos.z - z.pos.z) ** 2 <= z.r * z.r;
 
 /**
  * 探測箭（焚風的弩內建，見 runes.js 的 ENGRAVES.scout）：
  * 射出的箭落地後，在落點產生半徑 radius 的探測區，持續 dur 秒。
  * 探測區作用在區域上：期間走進區內的敵人會顯形，走出去就不顯示（判定見 covers）。
+ * 里昂也會射（windpassBosses.js）：他的探測區讓全隊看見區內的人（判定見 exposes），不會幫玩家標記敵人。
  */
 export class ScoutField {
   constructor(raid) {
@@ -18,19 +20,23 @@ export class ScoutField {
     this.arrowMat = new THREE.MeshBasicMaterial({ color: ARROW_COLOR });
   }
 
-  /** owner 朝 target 射出；最遠 def.range，撞牆提早落地 */
-  fire(owner, target, def) {
+  /** owner 朝 target 射出會落在哪裡：最遠 def.range，撞牆提早落地。回傳方向與距離 */
+  aim(owner, target, def) {
     const from = owner.pos;
     let dx = target.x - from.x, dz = target.z - from.z;
     const len = Math.hypot(dx, dz);
     if (len < 1e-3) { dx = Math.sin(owner.yaw); dz = Math.cos(owner.yaw); } else { dx /= len; dz /= len; }
     const want = Math.min(def.range, Math.max(1, len));
-    const wall = this.raid.world.rayDist(from.x, from.z, dx, dz, want, from.y);
+    return { dx, dz, dist: Math.max(0.3, this.raid.world.rayDist(from.x, from.z, dx, dz, want, from.y) - 0.2) };
+  }
+
+  fire(owner, target, def) {
+    const from = owner.pos, { dx, dz, dist } = this.aim(owner, target, def);
     const mesh = new THREE.Mesh(this.arrowGeo, this.arrowMat);
     mesh.position.set(from.x, from.y + ARROW_H, from.z);
     mesh.rotation.y = Math.atan2(dx, dz);
     this.raid.scene.add(mesh);
-    this.arrows.push({ def, x: from.x, z: from.z, y: from.y, dx, dz, left: Math.max(0.3, wall - 0.2), mesh });
+    this.arrows.push({ owner, def, x: from.x, z: from.z, y: from.y, dx, dz, left: dist, mesh });
   }
 
   land(a) {
@@ -43,7 +49,7 @@ export class ScoutField {
     );
     ring.position.set(pos.x, pos.y + 0.05, pos.z);
     this.raid.scene.add(ring);
-    this.zones.push({ pos, r, t: a.def.dur, dur: a.def.dur, ring });
+    this.zones.push({ owner: a.owner, pos, r, t: a.def.dur, dur: a.def.dur, ring });
     this.raid.effects.shockwave(pos, 2);
   }
 
@@ -72,10 +78,13 @@ export class ScoutField {
     }
   }
 
-  /** pos 現在在不在任何一個探測區裡（只看水平距離） */
+  /** pos 現在在不在玩家（或他召喚的里昂）的探測區裡（只看水平距離） */
   covers(pos) {
-    return this.zones.some((z) => (pos.x - z.pos.x) ** 2 + (pos.z - z.pos.z) ** 2 <= z.r * z.r);
+    const { player } = this.raid;
+    return this.zones.some((z) => (z.owner === player || z.owner.summoner === player) && within(z, pos));
   }
+  /** pos 在不在 owner 射出的探測區裡 */
+  exposes(owner, pos) { return this.zones.some((z) => z.owner === owner && within(z, pos)); }
 
   dispose() {
     for (const a of this.arrows) this.raid.scene.remove(a.mesh);
