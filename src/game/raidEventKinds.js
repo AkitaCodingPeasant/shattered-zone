@@ -604,7 +604,7 @@ class Lockdown extends Kind {
   marks(live) { return live && !this.d.jobs.length ? this.troops(this.groups.map((g) => g.alive)) : []; }
 }
 
-/** 重兵駐守：撤離點照開，每一個（不管這一局有沒有開放、要不要鑰匙）都有一隊精銳和一箱軍需品，只有轉移撤離點沒有 */
+/** 重兵駐守：撤離點照開，每一個（不管這一局有沒有開放）都有一隊精銳和一箱軍需品，要鑰匙的和轉移撤離點沒有 */
 class Garrison extends Kind {
   constructor(d, v) {
     super(d, v);
@@ -612,7 +612,7 @@ class Garrison extends Kind {
     this.groups = [];
     this.crates = [];
     const { world } = d.raid;
-    this.sites = world.map.extracts.filter((e) => !e.to).map((e) => world.cellCenter(e.x, e.y));
+    this.sites = world.map.extracts.filter((e) => !e.keys && !e.to).map((e) => world.cellCenter(e.x, e.y));
     this.waiting = []; // 玩家就在旁邊、暫時沒辦法派兵的撤離點
   }
 
@@ -620,9 +620,7 @@ class Garrison extends Kind {
 
   /** 派一隊到撤離點。看不到的地方直接站好，否則從別處走過來；都不行回傳 false，之後再試 */
   post(site) {
-    const { d, raid } = this, reachable = raid.world.connected(raid.spawnPos, site);
-    const near = !d.clear(site, reachable ? undefined : 20); // 鎖在門後的，只要沒被看到就直接站好
-    const at = !near ? site : reachable ? d.entry(site, { min: 20 }) : null;
+    const { d } = this, near = !d.clear(site), at = near ? d.entry(site, { min: 20 }) : site;
     if (!at) return false;
     d.squad({ faction: 'regular', size: GARRISON.size, at, elite: 'elite', attacks: attackAll('regular'), march: { pace: 3 } }, (g) => {
       this.groups.push(g);
