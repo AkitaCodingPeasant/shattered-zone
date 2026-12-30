@@ -79,7 +79,7 @@
 
 ## 短配樂
 
-撤離成功與任務完成的配樂是音檔 `src/assets/music/extract.mp3`、`quest.mp3`，由 `python tools/music/stingers.py [extract|quest]` 合成（樂器沿用 `tools/video/music/synth.py`），用 `src/core/audio.js` 的 `playMusic()` 播放，音量在同檔的 `MUSIC`。其他音效都在瀏覽器裡即時合成。
+撤離成功與任務完成的配樂是音檔 `src/assets/music/extract.mp3`、`quest.mp3`，由 `python tools/music/stingers.py [extract|quest]` 合成（樂器沿用 `tools/video/music/synth.py`；撤離配樂結尾的上膛聲由 `tools/music/gun.mjs` 從遊戲音效輸出），用 `src/core/audio.js` 的 `playMusic()` 播放，音量在同檔的 `MUSIC`。其他音效都在瀏覽器裡即時合成。
 
 ## 驗證
 

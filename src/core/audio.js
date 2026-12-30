@@ -333,7 +333,7 @@ export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
 
 // ---------- 短配樂：唯一用音檔的聲音，由 tools/music/stingers.py 合成 ----------
 const MUSIC = {
-  extract: { url: extractUrl, vol: 0.8 }, // 撤離成功
+  extract: { url: extractUrl, vol: 0.95 }, // 撤離成功
   quest: { url: questUrl, vol: 0.45 },    // 任務完成
 };
 let playing = null; // 正在播的那段 { src, gain, end }

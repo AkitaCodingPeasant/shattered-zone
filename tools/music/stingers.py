@@ -1,5 +1,6 @@
-"""短配樂：撤離成功（extract）與任務完成（quest），魯特琴撥弦加手鼓，全部合成、不用取樣。
-用法：python tools/music/stingers.py，輸出到 src/assets/music/（需要 numpy、scipy、ffmpeg）。
+"""短配樂：撤離成功（extract）與任務完成（quest），以魯特琴撥弦為主，全部合成、不用取樣。
+撤離成功加馬蹄節拍與遊戲裡的上膛聲，任務完成加手鼓。
+用法：python tools/music/stingers.py [extract|quest]，輸出到 src/assets/music/（需要 numpy、scipy、ffmpeg；extract 另需 node 與 Chrome）。
 撥弦用亂數起音，改了樂譜重新輸出後要再聽一次。"""
 import subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -57,16 +58,36 @@ class Mix:
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), '-b:a', '160k', str(out / f'{name}.mp3')], check=True)
 
 
+def hoof(r, f, d=.15):
+    """馬蹄踩泥土地：踩地的悶響為主，加一點蹄殼的空心共鳴與碰擊聲。f 是共鳴的音高，r 是亂數"""
+    t = tt(d); f = f * r.uniform(.97, 1.03); ph = 2 * np.pi * (f * t + f * .25 * (1 - np.exp(-t * 90)) / 90)
+    x = .3 * (np.sin(ph) * np.exp(-t * 48) + .45 * np.sin(ph * 1.62) * np.exp(-t * 75) + filt(noise(t), f * .7, f * 1.6) * np.exp(-t * 60) * .9)
+    x += .12 * filt(noise(t), 2200, 6500) * np.exp(-t * 220)
+    x += 1.1 * (np.sin(2 * np.pi * (75 * t + 60 * (1 - np.exp(-t * 45)) / 45)) * np.exp(-t * 30) + filt(noise(t), 80, 700) * np.exp(-t * 45) * .7)
+    return x * np.minimum(1, t / .001) * np.minimum(1, (d - t) / .03)
+
+
+def gun_sounds(*names):
+    """遊戲裡的上膛聲（gun.mjs 輸出），一起調到最大聲的那個是 1"""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(['node', str(ROOT / 'tools/music/gun.mjs'), tmp, *names], check=True)
+        x = [np.fromfile(Path(tmp) / f'{n}.f32', '<f4').astype(float) for n in names]
+    top = max(np.abs(y).max() for y in x); return [y / top for y in x]
+
+
 def extract():
-    """小調的 D–F–G 一路往上，1.2 秒落在明亮的 D 大調"""
-    s = Mix()
-    s.add(frame(70, .8), 0, .6, wet=.3)
+    """小調的 D–F–G 一路往上，1.2 秒落在明亮的 D 大調。底下是「咚－噠噠」的馬蹄（一拍 0.4 秒），2 秒起接步槍拉栓、轉輪轉一圈後扣上"""
+    s = Mix(); beat = .4
     for i, (bass, mid, top) in enumerate(((38, 57, 62), (46, 58, 65), (43, 58, 67))):
-        t = .01 + i * .4
+        t = .01 + i * beat
         s.add(lute(bass, 2.5, .65), t, .65, -.15, .2); s.add(lute(top, 2.5, .3), t + .012, .85, .1, .3); s.add(lute(mid, 2, .55), t + .2, .45, .2, .3)
-    s.strum((38, 45, 50, 57, 62, 66, 69), 1.21)
-    s.add(frame(65, .8), 1.2, .45, wet=.4); s.add(lute(74, 2.1, .4), 1.8, .45, .15, .5)
-    s.save('extract')
+    s.strum((38, 45, 50, 57, 62, 66, 69), 1.21); s.add(lute(74, 2.1, .4), 1.8, .45, .15, .5)
+    peak = np.abs(s.dry).max(); r = np.random.default_rng(5)  # 馬蹄另用一組亂數，不影響撥弦的音色
+    for b in range(5):
+        for off, f, g, pan in ((0, 300, 1, -.12), (.5, 430, .6, .15), (.75, 370, .75, .05)): s.add(hoof(r, f) * g * r.uniform(.92, 1.05), (b + off) * beat, 1.1, pan, .05)
+    s.add(hoof(r, 255, .25), 2, 1.4, 0, .15)
+    for t, x in zip((2, 2.2, 2.4, 2.8), gun_sounds('boltBack', 'boltForward', 'drumSpin', 'drumShut')): s.add(x, t, .7 * peak, .05, .06)
+    s.save('extract', fade=.6)
 
 
 def quest():
