@@ -3,7 +3,7 @@ import { SETTINGS, settings, setSetting } from '../core/settings.js';
 
 const $ = (id) => document.getElementById(id);
 
-/** 暫停選單的「顯示」與「聲音與滑鼠」頁。onChange：換了畫質，要立刻套用 */
+/** 暫停選單的「設置」頁：畫質、音量、滑鼠靈敏度。onChange：換了畫質，要立刻套用 */
 export function bindDisplayPanel(onChange) {
   const list = $('display-quality');
   const mark = () => { for (const b of list.children) b.setAttribute('aria-pressed', b.dataset.id === qualityId()); };
@@ -20,12 +20,11 @@ export function bindDisplayPanel(onChange) {
   }));
   mark();
   bindOptions();
-  $('btn-display').addEventListener('click', () => showPausePanel('display'));
   $('btn-options').addEventListener('click', () => showPausePanel('options'));
-  for (const id of ['display', 'options']) $(`btn-${id}-back`).addEventListener('click', () => showPausePanel('main'));
+  $('btn-options-back').addEventListener('click', () => showPausePanel('main'));
 }
 
-/** 「聲音與滑鼠」頁：拖動時立刻生效 */
+/** 音量與滑鼠靈敏度：拖動時立刻生效 */
 function bindOptions() {
   $('options-list').replaceChildren(...Object.entries(SETTINGS).map(([id, { name, min, max, step }]) => {
     const label = document.createElement('label'), input = document.createElement('input'), out = document.createElement('output');
@@ -41,7 +40,7 @@ function bindOptions() {
 
 export const pauseSubpageOpen = () => $('pause-main').hidden;
 
-/** 切換暫停選單的頁面：'main'、'display' 顯示、'options' 聲音與滑鼠 */
+/** 切換暫停選單的頁面：'main'、'options' 設置 */
 export function showPausePanel(page) {
-  for (const id of ['main', 'display', 'options']) $(`pause-${id}`).hidden = id !== page;
+  for (const id of ['main', 'options']) $(`pause-${id}`).hidden = id !== page;
 }

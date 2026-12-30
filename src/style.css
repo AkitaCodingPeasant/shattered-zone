@@ -498,7 +498,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #options-list label { display: grid; grid-template-columns: 90px 260px 52px; align-items: center; gap: 16px; margin: 10px 0; }
 #options-list input { accent-color: #d8b35c; }
 #options-list output { text-align: right; font-variant-numeric: tabular-nums; }
-#pause:has(#pause-display:not([hidden])) { background: rgba(8,10,8,.3); } /* 看得到畫質的差別 */
+#pause:has(#pause-options:not([hidden])) { background: rgba(8,10,8,.3); } /* 看得到畫質的差別 */
 .display-row { display: flex; align-items: center; justify-content: space-between; gap: 28px; margin: 4px 0 10px; }
 #display-quality { display: flex; gap: 6px; }
 #display-quality button { min-width: 62px; padding: 7px 12px; }
