@@ -10,7 +10,7 @@ import * as THREE from 'three';
  *  loots：安全時搜刮寶箱與屍體
  *  unites：玩家先動手，這局整張地圖的同陣營都會與玩家為敵（見 Raid.rouseFaction）
  *  weight：地圖沒有自訂陣營比例時的出現比例，0＝只在地圖指定時出現（maps/index.js）
- *  color：衣服顏色；accent：腰帶、前襬與袖口的顏色，不填就由衣服顏色調出來
+ *  color：衣服顏色；accent：袖口與盔纓的顏色，不填就由衣服顏色調出來
  * 死敵（互相 attacks）：黑商 ↔ 獵巫者、獵巫者 ↔ 劫掠民、正規軍 ↔ 劫掠民、獵團 ↔ 獵巫者、獵團 ↔ 正規軍。傭兵小隊的獵殺任務目標另外算敵對（見 mercenaries.js）。
  */
 export const FACTIONS = {

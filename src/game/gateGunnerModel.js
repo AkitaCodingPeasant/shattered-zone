@@ -80,7 +80,7 @@ let parts;
 const gear = () => (parts ??= { helmet: helmet(), outfit: outfit(), cuff: cuff(), greave: greave() });
 /** 胸甲外觀（格式同 chibi.js 的 BODY_LOOKS）。cuff、greave 掛在手和靴子上 */
 export const GATE_BODY_LOOKS = {
-  gateCoat: { glove: 'leather', waist: null, build: () => [gear().outfit.clone()], cuff: () => gear().cuff.clone(), greave: () => gear().greave.clone() },
+  gateCoat: { glove: 'leather', build: () => [gear().outfit.clone()], cuff: () => gear().cuff.clone(), greave: () => gear().greave.clone() },
 };
 /** 頭盔外觀：headY 是頭的中心高度 */
 export const GATE_HEAD_LOOKS = {

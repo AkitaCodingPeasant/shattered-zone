@@ -286,10 +286,10 @@ let wearParts;
 const wearable = () => (wearParts ??= {
   hunterCoat: hunter().body, leonCloak: leon().body, leonMask: leonMask(), flameMask: squadMember().head,
 });
-/** 胸甲外觀（格式同 chibi.js 的 BODY_LOOKS）：大衣、披風本身有扣帶與胸甲，不加陣營腰帶 */
+/** 胸甲外觀（格式同 chibi.js 的 BODY_LOOKS） */
 export const WINDPASS_BODY_LOOKS = {
-  hunterCoat: { glove: 'leather', waist: null, build: () => [wearable().hunterCoat.clone()] },
-  leonCloak: { glove: 'leather', waist: null, build: () => [wearable().leonCloak.clone()] },
+  hunterCoat: { glove: 'leather', build: () => [wearable().hunterCoat.clone()] },
+  leonCloak: { glove: 'leather', build: () => [wearable().leonCloak.clone()] },
 };
 /**
  * 頭部外觀：headY 是頭的中心高度（面具的座標相對頭中心）。面具遮住整張臉（見 chibi.js 的 FACE_COVER）。

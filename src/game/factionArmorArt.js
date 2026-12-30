@@ -114,7 +114,7 @@ export const FACTION_BODY_LOOKS = {
   // ---------- 曼斯頓正規軍（4、5 級是板甲與胸甲騎兵甲） ----------
   // 3 級：紅鐵雙色的絎縫棉甲外罩灰鋼胸甲，胸前交叉的鞣皮帶與方扣，單層肩甲
   armyInfantry: {
-    glove: 'leather', waist: 0.335, tabZ: 0.31,
+    glove: 'leather',
     build: () => [
       ...[1, -1].flatMap((s) => [
         worn(merged(`armySkirt${s}`, () => [sector(ARMY_SKIRT, s * Math.PI / 2, Math.PI, 14)]), s > 0 ? A.red() : A.iron()),
@@ -137,7 +137,7 @@ export const FACTION_BODY_LOOKS = {
   // ---------- 格森斯獵團 ----------
   // 2 級：咖啡皮甲，胸前白皮繩交叉，綠布下襬
   tribeHide: {
-    glove: 'leather', waist: 0.325, tabZ: 0.325,
+    glove: 'leather',
     build: () => [
       shell('tribeHide', STUDDED, T.hide()),
       worn(merged('tribeHideSkirt', () => tribeSkirt(0.17)), T.green()),
@@ -154,7 +154,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 3 級：皮甲外掛滿橫排的白骨管，皮肩甲滾骨邊
   tribeBone: {
-    glove: 'leather', waist: 0.34, tabZ: 0.345,
+    glove: 'leather',
     build: () => [
       shell('tribeHide', STUDDED, T.hide()),
       worn(merged('tribeBoneSkirt', () => tribeSkirt(0.17)), T.green()),
@@ -171,7 +171,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 4 級：墨綠鋼胸甲，裙甲與肩甲都打成葉片，骨白滾邊
   tribeWarden: {
-    glove: 'leather', waist: 0.345, tabZ: 0.38,
+    glove: 'leather',
     build: () => [
       worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), T.steel()),
       worn(merged('tribeWardenSkirt', () => tribeSkirt(0.15)), T.hide()),
@@ -187,7 +187,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 5 級：厚重的墨綠鋼甲，背後披整張白鹿皮，胸口鑲鹿角
   tribeStag: {
-    glove: 'blackSteel', waist: 0.365, tabZ: 0.4,
+    glove: 'blackSteel',
     build: () => [
       worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), T.steelDark()),
       worn(merged('tribeStagSkirt', () => tribeSkirt(0.14)), T.hide()),
@@ -216,7 +216,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 拾荒者 2 級：各色舊布拼成的鋪棉外衣，每塊大小不一，縫線外露，腰間綁麻繩
   scavQuilt: {
-    glove: 'leather', waist: 0.33, tabZ: 0.325,
+    glove: 'leather',
     build: () => {
       const COLORS = ['moss', 'tan', 'moss', 'faded', 'moss', 'brick', 'tan'];
       const pads = [], stitches = [];
@@ -245,7 +245,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 拾荒者 3 級：棉衣外用麻繩掛滿撿來的鐵片，胸口是一片鍋蓋，左右肩甲不成對
   scavScrap: {
-    glove: 'leather', waist: 0.345, tabZ: 0.37,
+    glove: 'leather',
     build: () => [
       shell('scavScrapBase', STUDDED, S.moss()),
       shell('scavScrapSkirt', [[0.372, 0.17], [0.34, 0.3], [0.308, 0.44]], S.mossDark()),
@@ -275,7 +275,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 劫掠民 1 級：翻毛皮背心，前襟與下襬露出毛，胸前兩條皮帶扣著鐵環
   raiderFurVest: {
-    glove: 'leather', waist: 0.322, tabZ: 0.3,
+    glove: 'leather',
     build: () => {
       const spots = [
         // 前襟兩側、下襬一圈、胸下一圈
@@ -298,7 +298,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 黑商 2 級：絎縫的油布夾甲，一格格鼓起的襯墊，右襟一排琥珀扣
   merchantPadded: {
-    glove: 'leather', waist: 0.33, tabZ: 0.325,
+    glove: 'leather',
     build: () => {
       // 一塊襯墊：四邊收進底布，中間鼓起
       const pad = (a, y0, y1, r, w) => sheet(4, 4, (i, j) => {
@@ -319,7 +319,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 黑商 5 級：油布大衣底下藏著整副暗鋼甲，銅邊、疊片肩甲，胸口一盞琥珀燈扣
   merchantKing: {
-    glove: 'blackSteel', waist: 0.35, tabZ: 0.385,
+    glove: 'blackSteel',
     build: () => {
       const lames = [[0.392, 0.17, 0.352, 0.28], [0.374, 0.255, 0.336, 0.36], [0.356, 0.335, 0.32, 0.44]];
       return [
@@ -347,7 +347,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 2 級：雙排銀扣的黑皮長甲，下襬滾紅邊
   witchCoat: {
-    glove: 'black', waist: 0.325, tabZ: 0.33,
+    glove: 'black',
     build: () => [
       shell('witchCoat', STUDDED, W.leather()),
       shell('witchCoatSkirt', LONG_SKIRT, W.leather(), 0.5),
@@ -366,7 +366,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 3 級：黑鋼胸甲套在皮長甲外，銀邊
   witchCuirass: {
-    glove: 'black', waist: 0.335, tabZ: 0.345,
+    glove: 'black',
     build: () => [
       shell('witchCoatSkirt', LONG_SKIRT, W.leather(), 0.5),
       worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), W.steel()),
@@ -380,7 +380,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 4 級：黑鋼胸甲加裙甲、護喉與露在披風外的肩甲，中央一道深紅前襟
   witchJudge: {
-    glove: 'blackSteel', waist: 0.345, tabZ: 0.36,
+    glove: 'blackSteel',
     build: () => [
       worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), W.steel()),
       worn(merged('witchFaulds', () => [
@@ -408,7 +408,7 @@ export const FACTION_BODY_LOOKS = {
   },
   // 5 級：全身黑鋼甲片、高護喉、三層帶脊的大肩甲，深紅滾邊
   witchHeavy: {
-    glove: 'blackSteel', waist: 0.37, tabZ: 0.4,
+    glove: 'blackSteel',
     build: () => {
       const lames = [[0.408, 0.13, 0.366, 0.25], [0.39, 0.225, 0.346, 0.34], [0.37, 0.315, 0.325, 0.43]];
       const lame = ([r0, y0, r1, y1]) => sector([[r0 - 0.028, y0 + 0.004], [r0, y0], [r0 - 0.004, y0 + 0.018], [r1, y1]], 0, TAU, 28);

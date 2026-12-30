@@ -145,7 +145,7 @@ function outfit() {
 /** 遺物「巴爾薩的圍裙」（格式同 chibi.js 的 BODY_LOOKS） */
 let apronWear;
 export const FOUNDER_BODY_LOOKS = {
-  founderApron: { glove: 'leather', waist: null, build: () => [(apronWear ??= fuse(apronParts())).clone()] },
+  founderApron: { glove: 'leather', build: () => [(apronWear ??= fuse(apronParts())).clone()] },
 };
 
 /** 頭部零件：耳朵、大鼻子、護目鏡、鬍子。座標以頭的中心為原點。 */

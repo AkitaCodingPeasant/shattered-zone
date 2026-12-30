@@ -1,7 +1,7 @@
 /**
  * 任務 NPC 的外觀。位置與台詞寫在任務的 talk 目標（quests.js），畫面在 game/questNpc.js。
  *   name   對話框與互動清單上的名字
- *   look   角色模型的選項（game/chibi.js 的 makeChibi）：faction 服裝、tunic 衣服顏色、accent 腰帶顏色、skin、hairStyle、hair
+ *   look   角色模型的選項（game/chibi.js 的 makeChibi）：faction 服裝、tunic 衣服顏色、accent 袖口顏色、skin、hairStyle、hair
  *   armor  [胸甲 id, 頭盔 id]，只影響外觀
  *   trader 用這位商人自己的模型與待機動作（game/traderModels.js），填了就不用 look 與 armor
  */

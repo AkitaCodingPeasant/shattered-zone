@@ -334,12 +334,11 @@ let gear;
 const gearParts = () => (gear ??= { joshCloak: joshArmor(), ironPlate: ironArmor(), joshRepeater: joshRepeater() });
 
 /**
- * Boss 胸甲外觀：look → { glove 手套、waist 腰帶半徑（null = 不加陣營腰帶）、build }。
- * 賈許的披風本身就有皮帶與扣環，克西桑特的板甲有自己的腰甲，所以都不加陣營腰帶。
+ * Boss 胸甲外觀：look → { glove 手套、build }。
  */
 export const BOSS_BODY_LOOKS = {
-  joshCloak: { glove: 'leather', waist: null, build: () => [gearParts().joshCloak.clone()] },
-  ironPlate: { glove: 'gauntlet', waist: null, build: () => [gearParts().ironPlate.clone()] },
+  joshCloak: { glove: 'leather', build: () => [gearParts().joshCloak.clone()] },
+  ironPlate: { glove: 'gauntlet', build: () => [gearParts().ironPlate.clone()] },
 };
 
 function hunterSight() {

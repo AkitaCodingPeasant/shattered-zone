@@ -8,7 +8,7 @@ import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { FERRY_HEAD_LOOKS } from './ferryKnightModel.js';
 import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
-import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, ring, sphere, torus } from './chibiParts.js';
+import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, sphere, torus } from './chibiParts.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
@@ -29,7 +29,7 @@ import { carryHand, carryWeapon, gaitStyles, moveFoot, runBody, updateRun, walkB
  *   root（腳底，位置與朝向）
  *   ├─ inner（腰部高度 CENTER_Y，上半身，翻滾時整個轉）
  *   │   ├─ 身體：膠囊軀幹、大頭（膚色、眼睛、頭髮）、陣營裝飾（帽子、披風）
- *   │   ├─ armorGroup：盔甲外殼、陣營色腰帶與前襬
+ *   │   ├─ armorGroup：盔甲外殼或沒穿胸甲時的衣服
  *   │   ├─ pivot：武器（原點在主手握把，+z 朝武器前方）
  *   │   └─ 雙手：連指手套，和身體分開；握在武器的握點上，動作時離開握點
  *   └─ feet：兩隻靴子
@@ -48,7 +48,7 @@ const darken = (hex, k) => new THREE.Color(hex).multiplyScalar(1 - k).getHex();
 //  角色本體
 // =========================================================
 /**
- * opts：tunic 衣服顏色、accent 陣營色（腰帶、前襬、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
+ * opts：tunic 衣服顏色、accent 陣營色（袖口、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
  *       skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
  */
 export function makeChibi(opts = {}) {
@@ -352,7 +352,7 @@ function addGear(char, faction) {
       add(hat(makeStrawHat(mat('straw', 0xc9a961, { r: 0.95, side: D }), moss)), cape(moss, 0.62), (char.userData.bedroll = makeBedroll()));
       break;
     }
-    case 'regular': // 紅鐵雙色的披肩、前襬與背後布條，寬帽舌軍帽
+    case 'regular': // 紅鐵雙色的披肩與背後布條，寬帽舌軍帽
       add(hat(makeArmyCap()), ...makeRegularCloth());
       break;
     case 'tribe': // 葉片披肩與白毛領，平常不戴帽子
@@ -370,9 +370,9 @@ function addGear(char, faction) {
 // =========================================================
 //  盔甲
 // =========================================================
-// 每種外觀：build(accent) 回傳網格、glove 手套、waist 腰帶半徑、tabZ 前襬位置
+// 每種外觀：build(accent) 回傳網格、glove 手套
 const BODY_LOOKS = {
-  none: { glove: 'bare', waist: 0.29, tabZ: 0.245, build: () => [] },
+  none: { glove: 'bare', build: () => [] },
   ...ARMOR_BODY_LOOKS, // 一般胸甲
   ...FACTION_BODY_LOOKS, // 陣營專屬胸甲
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
@@ -444,12 +444,6 @@ export function setChibiArmor(char, armor) {
   u.head.add(u.headGear);
   if (headDef && HEAD_LOOKS[headDef.look]) u.headGear.add(...HEAD_LOOKS[headDef.look](u));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
-  // 陣營色腰帶＋前襬，開襟法袍則露出內衣。
-  if (body.waist && !dressed) {
-    const accent = mat(`accent${u.accent}`, u.accent, { r: 0.85 });
-    g.add(ring(body.waist, 0.034, accent, 0.43),
-      part(boxG(0.16, 0.22, 0.025), accent, 0, Y(0.3), body.tabZ, -0.12));
-  }
   // 獵巫者的披風：等級看胸甲的抗射。素面身體（焚風等 Boss）有自己的披風
   if (u.faction === 'witch' && !u.plain) g.add(makeWitchCape(Math.max(bodyDef?.ranged ?? 0, u.captain ? 3 : 0)));
   u.inner.add(g);

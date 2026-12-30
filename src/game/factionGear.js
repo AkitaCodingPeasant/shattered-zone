@@ -290,7 +290,7 @@ export function makeArmyCap() {
   o.rotation.x = -0.08;
   return o;
 }
-/** 紅鐵雙色的罩袍配件：披肩、腰下前襬、背後燕尾軍旗布條。兩色左右各半，穿盔甲也留著 */
+/** 紅鐵雙色的罩袍配件：披肩、背後燕尾軍旗布條。兩色左右各半，穿盔甲也留著 */
 export function makeRegularCloth() {
   const half = (s, pts, key) => part(geo(`regular:${key}:${s}`, () => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 14, s > 0 ? 0 : Math.PI, Math.PI)), regularCloth(s), 0, Y(0));
   const panel = (s, key, x1, top, low, z) => part(geo(`regular:${key}:${s}`, () => sheet(8, 4, (i, j) => {
@@ -300,7 +300,6 @@ export function makeRegularCloth() {
   })), regularCloth(s), 0, Y(0));
   return [1, -1].flatMap((s) => [
     half(s, [[0.375, 0.775], [0.345, 0.835], [0.275, 0.895], [0.205, 0.95]], 'mantle'),
-    panel(s, 'front', 0.15, 0.44, 0.12, (t, u) => 0.345 + 0.035 * t - 0.05 * u * u),
     panel(s, 'banner', 0.17, 0.9, 0.2, (t, u) => -0.29 - 0.13 * Math.min(1, t * 3) - 0.03 * t + 0.05 * u * u),
   ]);
 }

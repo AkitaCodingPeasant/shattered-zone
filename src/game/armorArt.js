@@ -7,7 +7,7 @@ import { BODY_SCALE, HEAD_Y, Y, geo, lathe, mat, part, shell, sphere, torus } fr
  * 風格跟武器一樣看稀有度：粗製＝補丁與麻繩，制式＝黃銅鉚釘，精工＝深色底配亮銀，名匠＝磨亮的鋼與銀飾，
  * 神工＝烤藍鋼、金飾與寶石。
  *
- * 胸甲格式：build() 回傳網格、glove 手套、waist 腰帶半徑（省略＝不加陣營腰帶）、tabZ 前襬位置。
+ * 胸甲格式：build() 回傳網格、glove 手套。
  * 頭盔格式：(u) => 網格陣列，u.accent 是陣營色。
  * 胸甲的幾何用世界高度，繞 y 軸的角度 0 是正面、正值往 +x；同材質的小零件合成一個幾何，減少繪製次數。
  */
@@ -167,7 +167,7 @@ const MANTLE = [[0.375, 0.64], [0.36, 0.73], [0.305, 0.84], [0.2, 0.93]];
 export const ARMOR_BODY_LOOKS = {
   // 粗製：舊皮拼成的背心，胸口用麻繩綁起來
   leather: {
-    glove: 'leather', waist: 0.318, tabZ: 0.285,
+    glove: 'leather',
     build: () => {
       const lace = 0.3; // 胸口繩孔到中線的角度
       const at = (a, y, r) => [Math.sin(a) * r, y, Math.cos(a) * r];
@@ -200,7 +200,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 制式：深色硬皮、黃銅鉚釘排得整齊，胸前三條扣帶
   studded: {
-    glove: 'leather', waist: 0.325, tabZ: 0.3,
+    glove: 'leather',
     build: () => {
       const spots = [[0.5, 0.316], [0.62, 0.317], [0.74, 0.306]].flatMap(([y, r]) =>
         row(10, 0.5, TAU - 0.5).map((a) => [a, r, y]));
@@ -228,7 +228,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 制式：一圈圈鎖環、鋸齒下襬，肩頭加圓盾片
   chain: {
-    glove: 'mail', waist: 0.322, tabZ: 0.33,
+    glove: 'mail',
     build: () => [
       worn(merged('mail', () => mailRows(MAIL, 0.045, false)), M.mail()),
       worn(merged('mailOdd', () => mailRows(MAIL, 0.045, true)), M.mailMid()),
@@ -246,7 +246,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 名匠：有中稜的胸甲、三層裙甲與疊片肩甲，邊緣鑲銀
   plate: {
-    glove: 'gauntlet', waist: 0.335, tabZ: 0.345,
+    glove: 'gauntlet',
     build: () => [
       worn(geo('armor:cuirass', () => ridgedChest(CUIRASS, 0.62, 0.05)), M.steel()),
       worn(merged('plateFaulds', () => [
@@ -310,7 +310,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 精工：深色皮背心外面一排排亮鋼片，沒有肩甲
   vest: {
-    glove: 'leather', waist: 0.33, tabZ: 0.3,
+    glove: 'leather',
     build: () => {
       const plates = (y0, y1, r0, r1, n) => row(n, TAU / n / 2, TAU - TAU / n / 2).map((a) =>
         sector([[r0 - 0.012, y0], [r0 + 0.012, y0 + 0.006], [r1 + 0.012, y1 - 0.006], [r1 - 0.012, y1]], a, TAU / n * 0.84, 2));
@@ -331,7 +331,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 精工：從領口蓋到大腿的鋼鱗，肩頭也是鱗片
   scale: {
-    glove: 'mail', waist: 0.335, tabZ: 0.345,
+    glove: 'mail',
     build: () => {
       const rows = [[0.215, 0.92, 0.285, 0.85], [0.265, 0.86, 0.314, 0.78], [0.295, 0.79, 0.33, 0.7], [0.308, 0.71, 0.335, 0.62],
         [0.31, 0.63, 0.335, 0.54], [0.31, 0.55, 0.338, 0.46], [0.312, 0.47, 0.347, 0.38], [0.322, 0.39, 0.36, 0.3], [0.338, 0.31, 0.375, 0.225]];
@@ -356,7 +356,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 名匠：厚實的黑鋼胸甲穿在鞣皮長衣外，銀邊、白色斜肩帶
   cuirass: {
-    glove: 'leather', waist: 0.345, tabZ: 0.36,
+    glove: 'leather',
     build: () => [
       shell('buffCoat', [[0.4, 0.13], [0.372, 0.26], [0.33, 0.4], [0.3, 0.5]], M.buff(), 0.34),
       worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), M.steelDark()),
@@ -394,7 +394,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 名匠：細密的亮銀鎖甲，藍色前襟與符文寶石
   silvermail: {
-    glove: 'cloth', waist: 0.325, tabZ: 0.36,
+    glove: 'cloth',
     build: () => [
       worn(merged('fineMail', () => mailRows(MAIL, 0.034, false)), M.silver()),
       worn(merged('fineMailOdd', () => mailRows(MAIL, 0.034, true)), M.steel()),
@@ -421,7 +421,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 神工：像一座塔樓，領口與肩甲立著金色城垛，胸前是城門形的厚板
   rampart: {
-    glove: 'blued', waist: 0.36, tabZ: 0.385,
+    glove: 'blued',
     build: () => [
       worn(merged('rampartShell', () => [
         sector([[0.325, 0.42], [0.345, 0.5], [0.36, 0.64], [0.345, 0.76], [0.29, 0.86], [0.215, 0.92]], 0, TAU, 28),
@@ -465,7 +465,7 @@ export const ARMOR_BODY_LOOKS = {
   },
   // 神工：層層橫稜的甲片讓刀刃滑開，肩上立著擋刀的高翼
   bladebreak: {
-    glove: 'blued', waist: 0.35, tabZ: 0.375,
+    glove: 'blued',
     build: () => {
       const lames = [[0.395, 0.17, 0.35, 0.28], [0.376, 0.25, 0.336, 0.36], [0.36, 0.33, 0.32, 0.44], [0.362, 0.5, 0.322, 0.6],
         [0.366, 0.58, 0.32, 0.69], [0.354, 0.67, 0.29, 0.79], [0.324, 0.77, 0.225, 0.9]];
