@@ -395,7 +395,7 @@ class MercenarySquad {
     this.nextExitPlan = raid.elapsed + EXTRACT_TIME;
     const beeline = Math.min(...this.exits.map((e) => e.pos.distanceTo(from)));
     const map = raid.world;
-    if (!this.exits.length || raid.time > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
+    if (!this.exits.length || raid.mercTime > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
     let best = null, distance = Infinity, complete = false;
     for (const exit of this.exits) {
       const path = raid.world.findPath(from, exit.pos) || [];
@@ -410,7 +410,7 @@ class MercenarySquad {
         complete = reachesExit;
       }
     }
-    if (!best || raid.time > distance / speed + EXTRACT_TIME * 2) return false;
+    if (!best || raid.mercTime > distance / speed + EXTRACT_TIME * 2) return false;
     this.exit = best;
     for (const member of alive) member.rally();
     return true;

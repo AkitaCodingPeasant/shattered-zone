@@ -31,8 +31,8 @@ const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
 const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
-const INFO_TIME = 6;    // 按一下 O，剩餘時間、撤離點與任務顯示幾秒
-const LAST_CALL = 60;   // 剩餘時間在這個秒數內一律顯示倒數
+const INFO_TIME = 6;    // 按一下 O，撤離點與任務顯示幾秒
+const LAST_CALL = 60;   // Boss 戰模擬：剩餘時間在這個秒數內一律顯示倒數
 const ACTION_ROWS = 5; // 互動清單一次最多顯示幾項
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
@@ -276,12 +276,12 @@ export class RaidUI {
     el.skillBar.style.width = `${(1 - sk.cdK) * 100}%`;
     el.skill.classList.toggle('ready', sk.ready);
 
-    // 時間
-    const t = Math.max(0, Math.ceil(r.time));
-    el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    // 剩餘時間（只有 Boss 戰模擬有）
+    const t = Math.max(0, Math.ceil(r.time)), timed = t < Infinity;
+    if (timed) el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     el.timer.classList.toggle('danger', t <= LAST_CALL);
     this.infoT = r.input.wasPressed('KeyO') && !r.invOpen ? INFO_TIME : Math.max(0, this.infoT - dt);
-    el.timer.classList.toggle('on', this.infoT > 0 || t <= LAST_CALL);
+    el.timer.classList.toggle('on', timed && (this.infoT > 0 || t <= LAST_CALL));
     el.extracts.classList.toggle('on', this.infoT > 0);
     if (r.bossTest && r.boss) {
       const b = r.boss;

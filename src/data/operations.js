@@ -15,7 +15,7 @@ import { QUEST, objOpen } from './quests.js';
  *   trigger   觸發點 { x, y, label, mark, … }：
  *               npc（questNpcs.js 的代號）, face 面向, lines 台詞；不填 npc 就是地上的金色圈，text 是互動清單的文字
  *               mark：show 開放後就標在小地圖上；near 走到 QUEST_NEAR 內才標；不填 = 不標
- *   brief     開始前顯示的說明；fail 失敗條件（陣亡、時間耗盡、提早撤離是共通的，不必寫）
+ *   brief     開始前顯示的說明；fail 失敗條件（陣亡、提早撤離是共通的，不必寫）
  *   stages    依序進行的階段。共用欄位：text 目標文字（不填會自動產生）、say 階段開始的訊息、limit 幾秒內沒完成就失敗
  *               reach     走到 { x, y, r（格）, label }
  *               interact  按住 E { x, y, r（格）, label, verb 動作文字, time 秒 }

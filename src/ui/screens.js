@@ -1196,7 +1196,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     return;
   }
   const ok = res.outcome === 'extracted';
-  const title = ok ? '撤離成功' : res.outcome === 'mia' ? '行動失敗：時間耗盡' : '行動失敗：陣亡';
+  const title = ok ? '撤離成功' : '行動失敗：陣亡';
   $('result-title').textContent = title;
   $('result-title').className = ok ? 'ok' : 'fail';
   const m = Math.floor(res.elapsed / 60), s = Math.floor(res.elapsed % 60);

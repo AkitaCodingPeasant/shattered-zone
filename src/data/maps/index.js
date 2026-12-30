@@ -4,6 +4,7 @@
  *   height.txt  高度圖
  *   objects.js  地區名稱、出生點、撤離點、箱子、敵人點位、Boss 點、道具
  * outside：地圖長方形外面畫什麼（'none' 什麼都不畫、'sea' 一整片海）
+ * raidTime：傭兵小隊最晚在開局後幾秒前撤離；玩家沒有時間限制
  * mercenaries：一般敵人之外額外加入的傭兵人數範圍
  * difficulty：敵人強度等級（data/difficulty.js），省略時用預設強度
  * factions：這張地圖的敵人陣營比例 { 陣營 id: 權重 }，省略時用 game/factions.js 的共用比例
@@ -20,7 +21,7 @@
  *   再填 quest: 任務 id，就要接了那個任務才出現，之後永久開放。
  *   從這裡撤離會永久開放目的地地圖，結算時可以先託運一部分東西回倉庫（core/shipment.js），再帶著其他的直接前往
  * testOnly：僅供開發模式試玩，從正式出戰清單隱藏
- * story：劇情地圖，由流程直接進入，不列入出戰清單；沒有時間限制，不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
+ * story：劇情地圖，由流程直接進入，不列入出戰清單；不顯示小地圖與撤離點方向。敵人與屍體寫在 data/scriptedMaps.js
  * arena：Boss 競技場的場地（data/arena.js），desc 是場地選單的說明
  * night：夜晚的光線；indoor：室內的燈火光線
  */

@@ -430,7 +430,7 @@ async function mapSettings() {
   const v = await ask(`地圖設定：${m.id}`, [
     { key: 'name', label: '名稱', value: m.name },
     { key: 'desc', label: '說明', value: m.desc || '' },
-    { key: 'raidMin', label: '戰局時間（分）', value: Math.round((m.raidTime || 900) / 60), type: 'number' },
+    { key: 'raidMin', label: '傭兵撤離時間（分）', value: Math.round((m.raidTime || 900) / 60), type: 'number' },
     { key: 'enemyCount', label: '敵人數量', value: m.enemyCount ?? 45, type: 'number' },
     { key: 'outside', label: '地圖外面', value: m.outside || 'none', options: OUTSIDE },
   ]);

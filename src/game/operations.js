@@ -205,7 +205,7 @@ export class OperationTracker {
   settle(outcome, exit) {
     if (!this.run) return;
     const ok = outcome === 'extracted' && exit === this.run.c.exit;
-    this.end(ok, ok ? '' : outcome === 'extracted' ? '提早撤離' : outcome === 'mia' ? '時間耗盡' : '陣亡');
+    this.end(ok, ok ? '' : outcome === 'extracted' ? '提早撤離' : '陣亡');
   }
 
   // ---------- 畫面 ----------

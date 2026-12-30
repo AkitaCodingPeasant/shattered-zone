@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAID_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS, TRANSIT_COLOR } from '../config.js';
+import { MERC_TIME, SIM_TIME, EXTRACT_TIME, EXTRACT_RADIUS, EXTRACT_MIN_TRAVEL, EXTRACT_SHARE, BOSS_MIN_SPAWN, CAMERA, CELL, PLAYER, POCKETS, TRANSIT_COLOR } from '../config.js';
 import { buildMap, mapInfo } from '../data/map.js';
 import { LEVEL_H, surfaceSightLift } from '../data/terrain.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
@@ -199,7 +199,7 @@ export class Raid {
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
     this.ended = false;
     this.elapsed = 0;
-    this.time = bossTest ? 300 : info.raidTime || RAID_TIME;
+    this.time = bossTest ? SIM_TIME : Infinity; // 剩餘時間：只有 Boss 戰模擬有上限
     this.kills = 0;
     this.shake = 0;
     this.invOpen = false;
@@ -725,10 +725,9 @@ export class Raid {
       return;
     }
 
-    if (!this.mapInfo.story) this.time -= dt; // 劇情地圖沒有時間限制
+    this.time -= dt;
     if (this.time <= 0) {
       this.time = 0;
-      this.ui.message('時間耗盡，你被困在破碎邊境中…', '#ff6a6a');
       this.killPlayer('mia');
     }
 
@@ -2403,6 +2402,9 @@ export class Raid {
   inExtractZone(pos, exit) {
     return Math.hypot(exit.pos.x - pos.x, exit.pos.z - pos.z) < EXTRACT_RADIUS && Math.abs(exit.pos.y - pos.y) < 1.2;
   }
+
+  /** 傭兵小隊還剩幾秒要離開（地圖的 raidTime） */
+  get mercTime() { return (this.mapInfo.raidTime || MERC_TIME) - this.elapsed; }
 
   withdrawMercenary(member) {
     member.extracted = true;

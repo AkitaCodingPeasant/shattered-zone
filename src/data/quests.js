@@ -39,7 +39,7 @@ import { gunAmmo } from './ammo.js';
  *   進度模式 mode（kill 用，預設 normal）：
  *     normal  一般：死了也算
  *     raid    單局並撤離：同一局達成並成功撤離才算，否則下一局從 0 開始
- *     streak  不陣亡連續：跨局累計，沒有撤離（陣亡、時間耗盡）就歸 0；達成的那一刻就算完成
+ *     streak  不陣亡連續：跨局累計，沒有撤離就歸 0；達成的那一刻就算完成
  *   地點標示 mark：show 一開始就畫在小地圖上；near 走到 QUEST_NEAR 公尺內才提示並標出
  */
 export const QUEST_NEAR = 25;          // 接近提示的距離（公尺）

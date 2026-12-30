@@ -78,7 +78,7 @@ export const readyToast = (q) => ({ head: '目標達成', title: q.title, sub: `
 /** 進度模式的補充說明（委託頁面用） */
 export const MODE_HINT = {
   raid: '要在同一局內達成並成功撤離；沒做到的話，下一局從 0 開始',
-  streak: '跨局累計；沒有撤離（陣亡或時間耗盡）就歸 0',
+  streak: '跨局累計；陣亡就歸 0',
 };
 
 // ---------- 存檔操作 ----------
