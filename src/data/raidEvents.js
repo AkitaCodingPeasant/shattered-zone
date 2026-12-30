@@ -21,6 +21,7 @@ import { BOSS_NAMES } from './items.js';
  *   big          false＝不累積大事件，也不會發生
  *   small        只從這幾種小事件抽；省略＝全部
  *   routes       車隊路線的兩端 [[x, y], [x, y]]，兩個方向都會走
+ *   bypass       車隊不走的範圍 [[x, y, 寬, 深]]，路線兩端不能在裡面
  *   convoy       白天的一般車隊可能是哪些陣營；夜晚固定是黑商
  *   heavy        重兵車隊 [{ faction, boss, guards 護送人數（不含 Boss 自己的手下）, foe 伏擊方, foes 人數, foeBoss, foeBossChance }]
  *   dens         陣營的地盤：伏擊方搶到貨車後拉回這裡
@@ -50,7 +51,8 @@ export const SMALL_EVENTS = Object.keys(EVENTS).filter((id) => !EVENTS[id].big);
 export const MAP_EVENTS = {
   ferry: {
     big: false, small: ['convoy', 'exitShut', 'tempExit'], convoy: ['witch'],
-    routes: [[[486, 130], [215, 272]], [[427, 274], [458, 88]]],
+    routes: [[[215, 272], [458, 88]], [[427, 274], [458, 88]]],
+    bypass: [[298, 98, 168, 109]], // 渡口關卡，四周多留 20 公尺；東岸大道只能從關卡裡面到，不當端點
     spots: [{ name: '接應・溪口', x: 149, y: 215 }, { name: '接應・南河岸', x: 300, y: 246 }, { name: '接應・上游水閘', x: 214, y: 44 }, { name: '接應・濕地', x: 69, y: 259 }],
   },
   harbor: {

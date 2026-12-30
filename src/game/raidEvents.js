@@ -16,6 +16,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const VANISH = 45;      // 離場的人離玩家多遠、又看不到時就消失（公尺）
 const LEAVE_LIMIT = 120; // 走太久還沒離場的，只要看不到就消失（秒）
 const CROWD_TIME = 0.5;
+const BYPASS_COST = 60; // 車隊繞開的範圍，每格多算多少路
 const COLOR = { danger: '#ff8a6a', chance: '#ffd27a', end: '#9fc8ff' };
 
 const roll = ([a, b]) => rand(a, b);
@@ -155,7 +156,7 @@ export class RaidEvents {
   /** 車隊路線的兩端 [[起點, 終點], …] */
   get routes() { return (this.map.routes ?? []).map((ends) => ends.map((c) => this.at(c))); }
   /** 貨車尋路的權重（會記住算過的格子） */
-  get road() { return (this.roadCost ??= roadWeights(this.raid.world)); }
+  get road() { return (this.roadCost ??= roadWeights(this.raid.world, this.map.bypass)); }
   /** 從 a 到 b 的貨車路線，含起點。整張地圖長的路要算 10～65 毫秒，事件開始時算一次 */
   roadPath(a, b) { return [a, ...this.raid.world.findPath(a, b, 0.6, { weights: this.road, limit: 400000 }) ?? [b]]; }
 
@@ -311,7 +312,7 @@ export class RaidEvents {
 export const attackAll = (faction) => Object.fromEntries(['player', ...FACTION_IDS].filter((id) => id !== faction).map((id) => [id, true]));
 
 /** 尋路的權重：離牆近的格子比較貴，貨車才會走路中間 */
-export function roadWeights(world) {
+export function roadWeights(world, bypass = []) {
   const { W } = world, cost = new Map(), cells = world.map.W * world.map.H;
   return { size: 1, get(node) {
     if (node >= cells) return 1.5;
@@ -320,7 +321,9 @@ export function roadWeights(world) {
       c = 1;
       const x = node % W, z = (node / W) | 0;
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (world.isSolid(x + dx, z + dz)) c += 1;
-      cost.set(node, c = Math.min(7, c));
+      c = Math.min(7, c);
+      if (bypass.some(([bx, by, w, h]) => x >= bx && x < bx + w && z >= by && z < by + h)) c += BYPASS_COST;
+      cost.set(node, c);
     }
     return c;
   } };
