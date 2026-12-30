@@ -28,7 +28,7 @@ function setup() {
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = 3;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // 不能用 PCFSoftShadowMap：Three.js 第一次畫陰影時會改成這個，先編譯好的著色器全部作廢
   rim = new THREE.DirectionalLight();
   ambient = new THREE.AmbientLight();
   scene.add(sun, ambient, rim);
@@ -111,22 +111,111 @@ export function warmIcons() {
   scene.remove(...models);
 }
 
-/** 物品圖示的網址（data URL）；沒有圖示回傳 null。ref 同 modelOf；w、h 是物品不旋轉時的格數 */
-export function iconURL(ref) {
-  const key = modelOf(ref)?.key;
-  if (!key) return null;
-  if (cache.has(key)) return cache.get(key);
+/** 擺好物品與鏡頭，用 draw(寬, 高) 畫出來 */
+function shoot(ref, draw) {
   if (!renderer) setup();
   const [w, h] = ref.fixedEngrave ? [1, 1] : ITEMS[ref.id ?? ref].size;
   const { obj, dir, dispose } = openModel(ref);
   scene.add(obj);
-  obj.updateMatrixWorld(true);
-  renderer.setSize(w * PX, h * PX, false);
-  frame(obj, dir, w / h);
-  renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL('image/png');
-  scene.remove(obj);
-  dispose();
-  cache.set(key, url);
-  return url;
+  try {
+    obj.updateMatrixWorld(true);
+    frame(obj, dir, w / h);
+    return draw(w * PX, h * PX);
+  } finally {
+    scene.remove(obj);
+    dispose();
+  }
+}
+
+/** 立刻畫好圖示、回傳網址（data URL）；沒有圖示回傳 null。會停下來等顯示卡，遊戲中不要用（用 iconAttrs）。ref 同 modelOf */
+export function iconURL(ref) {
+  const key = modelOf(ref)?.key;
+  if (!key) return null;
+  if (!cache.has(key)) cache.set(key, shoot(ref, (w, h) => {
+    renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png');
+  }));
+  return cache.get(key);
+}
+
+/**
+ * 遊戲中的圖示。改畫布大小、直接讀回畫布都要等顯示卡忙完，戰局中一等可能上百毫秒到一秒，
+ * 所以畫在固定大小的緩衝區、非同步讀回，再用 2D 畫布（不經過顯示卡）存成圖片。
+ */
+let target = null;
+const flat = document.createElement('canvas');
+async function draw(ref) {
+  const [width, height] = shoot(ref, (w, h) => {
+    if (!target) {
+      const most = (k) => Math.max(...Object.values(ITEMS).map((d) => d.size?.[k] ?? 1)) * PX;
+      target = new THREE.WebGLRenderTarget(most(0), most(1), { samples: 4, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
+      target.isXRRenderTarget = true; // Three.js 只有這種目標會照畫到畫布的方式輸出顏色，著色器也才和預先編譯的相同
+      target.scissorTest = true;
+    }
+    target.viewport.set(0, 0, w, h);
+    target.scissor.set(0, 0, w, h);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    return [w, h];
+  });
+  const data = new Uint8Array(width * height * 4);
+  await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, data);
+  // 讀回來的上下顛倒，顏色也已經乘過透明度
+  const image = new ImageData(width, height), out = image.data;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = ((height - 1 - y) * width + x) * 4, to = (y * width + x) * 4, a = data[from + 3];
+      if (!a) continue;
+      for (let c = 0; c < 3; c++) out[to + c] = Math.min(255, Math.round(data[from + c] * 255 / a));
+      out[to + 3] = a;
+    }
+  }
+  flat.width = width;
+  flat.height = height;
+  flat.getContext('2d', { willReadFrequently: true }).putImageData(image, 0, 0);
+  return flat.toDataURL('image/png');
+}
+
+const FRAME_MS = 4;          // 每幀最多花多久畫圖示（至少畫一張）
+const queue = new Map();     // 等著畫的：key → ref
+const drawing = new Map();   // 畫了、還在讀回的：key → Promise
+let ticking = false;
+/** 介面用的圖示，回傳 <img> 的屬性字串；沒有圖示回傳 null。還沒畫過的排隊，每幀畫一點，好了再補到畫面上 data-icon 相同的 <img> */
+export function iconAttrs(ref) {
+  const key = modelOf(ref)?.key;
+  if (!key) return null;
+  if (cache.has(key)) return `src="${cache.get(key)}"`;
+  if (!drawing.has(key)) queue.set(key, ref);
+  if (queue.size && !ticking) { ticking = true; requestAnimationFrame(tick); }
+  return `data-icon="${encodeURIComponent(key)}"`;
+}
+
+function drawNext() {
+  const [key, ref] = queue.entries().next().value;
+  queue.delete(key);
+  if (modelOf(ref)?.key !== key) return; // 排隊時換了配件，介面已經重畫、另外排了新的
+  drawing.set(key, draw(ref).then((url) => {
+    cache.set(key, url);
+    for (const img of document.querySelectorAll(`img[data-icon="${encodeURIComponent(key)}"]`)) {
+      img.src = url;
+      img.removeAttribute('data-icon');
+    }
+  }).catch((error) => console.error('物品圖示畫不出來', key, error)).finally(() => drawing.delete(key)));
+}
+
+function tick() {
+  const end = performance.now() + FRAME_MS;
+  try { while (queue.size) { drawNext(); if (performance.now() > end) break; } }
+  finally {
+    ticking = queue.size > 0;
+    if (ticking) requestAnimationFrame(tick);
+  }
+}
+
+/** 載入畫面時用：把排隊的一次畫完 */
+export async function flushIcons() {
+  while (queue.size) drawNext();
+  await Promise.all(drawing.values());
 }

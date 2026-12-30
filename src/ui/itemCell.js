@@ -4,7 +4,7 @@ import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { STATUS } from '../data/status.js';
 import { fmt } from '../core/util.js';
-import { iconURL } from './itemIcons.js';
+import { iconAttrs } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
 import { CRAFT_STATIONS, recipesUsing } from '../data/recipes.js';
 import { upgradesUsing } from '../data/hideout.js';
@@ -149,12 +149,12 @@ export const rarityPrefix = (d) => (rarityOf(d) && !d.ammo ? `${RARITY[rarityOf(
  * rot：物品轉了 90°，cells 是不轉時的 [寬, 高] 格數（圖片照原方向的大小畫，再用 CSS 轉過來）
  */
 export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
-  const url = iconURL(item);
-  if (!url) return '';
-  if (!rot) return `<img class="${cls}" src="${url}" alt="" draggable="false">`;
+  const src = iconAttrs(item);
+  if (!src) return '';
+  if (!rot) return `<img class="${cls}" ${src} alt="" draggable="false">`;
   const [w, h] = ITEMS[item.id].size;
   const len = (n) => `calc(var(--cs) * ${n} + ${(n - 1) * 2}px)`;
-  return `<img class="${cls} rot" src="${url}" alt="" draggable="false" style="width:${len(w)};height:${len(h)}">`;
+  return `<img class="${cls} rot" ${src} alt="" draggable="false" style="width:${len(w)};height:${len(h)}">`;
 }
 
 /** 以物易物的圖示：一來一往兩個箭頭 */

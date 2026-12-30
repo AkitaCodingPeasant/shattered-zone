@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { warmIcons } from './ui/itemIcons.js';
+import { flushIcons, warmIcons } from './ui/itemIcons.js';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio, playMusic, stopMusic } from './core/audio.js';
@@ -306,8 +306,10 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (arena) arenaHud.bind(nextRaid);
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
+    title.close(); // 要在預先編譯之前：它會釋放和戰局共用的材質，編好的著色器會跟著作廢，戰鬥中第一次用到就卡頓
     await nextRaid.prewarm();
     warmIcons();
+    if (!watching) { raidUI.renderInv(); await flushIcons(); } // 身上物品的圖示先畫好，第一次打開背包才不會停住
     raidUI.speaker.warm();
     nextRaid.render();
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
@@ -317,7 +319,6 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     state = 'raid';
     if (!watching) input.setMode(true);
     showScreen(null);
-    title.close();
     return true;
   } catch (error) {
     renderer.setRenderTarget(null);
