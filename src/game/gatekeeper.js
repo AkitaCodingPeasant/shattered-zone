@@ -343,7 +343,6 @@ export class Gatekeeper extends watchman(ClipBoss) {
     this.play('crash', { exposed: true, time, clip: this.clips[this.hunting ? 'crashHunt' : 'crash'] });
     raid.enemySound(this, 'slam', this.pos, crashSound);
     for (let k = 0; k < 4; k++) effects.dust(this.pos);
-    this.hintOnce(raid.player, '奧德溫撞暈了！趁現在');
   }
 
   advanceHammer(dt, a, H) {

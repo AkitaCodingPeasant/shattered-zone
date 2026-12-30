@@ -98,7 +98,7 @@ export class Listener extends ClipBoss {
     const before = this.raid.elapsed - this.heardAt <= 0.02 ? this.known : this.mark;
     if (!before || flatDist(before, shooter.pos) > LISTENER_DODGE.known) return null;
     if (this.hostileTo(shooter)) this.heard(shooter.pos, shooter);
-    return this.dodgeShot(shooter, LISTENER_DODGE, '索爾坎聽見你在哪了！悄悄換個位置再開槍');
+    return this.dodgeShot(shooter, LISTENER_DODGE);
   }
 
   hear(pos) { this.heard(pos); }

@@ -784,7 +784,7 @@ export class StashScreen {
     $('map-select').innerHTML = DEPLOY_MAPS.map((m) => !mapOpen(save, m.id) ? `
       <div class="skill-card locked"><b>${m.name}</b><span>尚未開放：${mapUnlockText(m.id)}</span></div>` : `
       <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
-        <b>${m.name}</b><span>${m.desc}（戰局 ${Math.round(m.raidTime / 60)} 分鐘、約 ${m.enemyCount} 名敵人${m.mercenaries ? `、另有 ${[...new Set(m.mercenaries)].join('～')} 名傭兵` : ''}）</span>
+        <b>${m.name}</b><span>${m.desc}</span>
       </div>`).join('');
     $('btn-deploy').textContent = `進入「${mapInfo(id).name}」`;
   }

@@ -108,22 +108,15 @@ export class ClipBoss extends Enemy {
 
   // ---------- 閃避來彈 ----------
   /** 閃過 shooter 的一發：空著手就順勢朝 yaw 墊步（def：dist、time），出招中只側身讓過。給 interceptRanged 回傳用。 */
-  dodgeShot(shooter, def, hint) {
+  dodgeShot(shooter, def) {
     const now = this.raid.elapsed, kind = this.act?.kind;
     if (now - (this.dodgedAt ?? -1) > 0.05) {
       this.dodgedAt = now;
       this.raid.effects.dust(this.pos);
       this.raid.enemySound(this, 'swing');
-      this.hintOnce(shooter, hint);
       if (!kind) this.startDash(def);
     }
     return 'evade';
-  }
-  /** 同一場戰鬥只提醒玩家一次。 */
-  hintOnce(shooter, text) {
-    if (this.hinted || shooter !== this.raid.player) return;
-    this.hinted = true;
-    this.raid.ui.message(text, '#ffd58a');
   }
   startDash({ dist, time, veer, stop }) {
     const side = Math.random() < 0.5 ? 1 : -1, toward = this.yawTo(this.lastKnown), left = flatDist(this.pos, this.lastKnown) - stop;

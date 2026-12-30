@@ -61,7 +61,7 @@ export class Duelist extends ClipBoss {
   interceptRanged(shooter) {
     if (this.state !== 'combat' || this.open) return null;
     this.onAttacked(shooter, true);
-    return this.dodgeShot(shooter, DUELIST_DODGE, '萊卡看穿了槍口！等她收招或刺空再開槍');
+    return this.dodgeShot(shooter, DUELIST_DODGE);
   }
 
   think(dt) {

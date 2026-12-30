@@ -858,9 +858,9 @@ body:not(:has(> :is(#menu, #saves):not(.hidden))) #title-bg { display: none; }
 #title-nav button { position: relative; display: flex; align-items: baseline; gap: 22px; padding: 9px 40px 9px 0; background: none; border: 0; outline: none;
   font-size: 23px; font-weight: 600; line-height: 1.3; letter-spacing: .1em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
 #title-nav button[hidden] { display: none; }
-#title-nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 3px; background: var(--crimson); transform: rotate(-58deg); transition: width .18s; }
-#title-nav button.on { color: #fff6e0; padding-left: 38px; }
-#title-nav button.on::before { width: 28px; }
+#title-nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 0; background: var(--crimson); transform: translateY(-50%); transition: height .18s; }
+#title-nav button.on { color: #fff6e0; padding-left: 20px; }
+#title-nav button.on::before { height: 26px; }
 #title-nav small { font-size: 14px; font-weight: 400; letter-spacing: .03em; color: var(--paper-dim); }
 #title-nav small i { display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: #6b6455; }
 #title-nav small b { color: var(--brass); font-weight: 600; }
