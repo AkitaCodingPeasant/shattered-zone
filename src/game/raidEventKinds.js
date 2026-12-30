@@ -1,4 +1,5 @@
-import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EXIT_SHUT, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
+import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EVENTS, EXIT_SHUT, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
+import { isDay, passTime } from '../data/dayCycle.js';
 import { BOSS_NAMES, rollTable } from '../data/items.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
 import { CargoWagon, solidify } from './cargoWagon.js';
@@ -360,6 +361,8 @@ class RavenHunt extends Kind {
 
 /** 三名白渡鴉：各從地圖的一個角落進場（離玩家最近的角落不用），各自去找最近的人，直到倒下 */
 class WhiteHunt extends Kind {
+  /** 預告完抵達時也要還是夜晚 */
+  static can({ raid }) { return raid.clock == null || !isDay(passTime(raid.clock, EVENTS.whiteRaven.notice)); }
   constructor(d, v) {
     super(d, v);
     this.liveTitle = '白渡鴉來了';

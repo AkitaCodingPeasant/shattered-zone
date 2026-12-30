@@ -84,7 +84,7 @@ import { spendKey, keyNames } from './keyUse.js';
 import { makeTruce } from './truce.js';
 import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
-import { LIGHTS, lightAt, passTime } from '../data/dayCycle.js';
+import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
 import { makeWeaponMesh } from './models.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
@@ -225,6 +225,7 @@ export class Raid {
     const scene = (this.scene = new THREE.Scene());
     this.clock = clock;       // 現在幾點（data/dayCycle.js）；null＝沒有時間（模擬器、競技場、新手關），固定用地圖自己的光線
     const sky = info.night ? SKY.gloom : info.indoor ? SKY.indoor : SKY.day;
+    this.omen = null;         // 事件蓋過的天空 { sky, k 0～1 }
     this.daylight = clock != null && !info.night && !info.indoor;
     scene.background = sky.fog.clone();
     scene.fog = new THREE.Fog(sky.fog, 43, 83);
@@ -560,17 +561,34 @@ export class Raid {
     if (k === 1) this.lightFade = null;
   }
 
+  /** 事件把天空染色（白渡鴉的血色長夜）：慢慢變色、時間停住，結束後慢慢轉成早上 */
+  shiftSky(dt) {
+    const sky = this.events?.sky;
+    if (sky && this.omen?.sky !== sky) this.omen = { sky, k: 0 };
+    if (!this.omen) return;
+    if (!sky && !this.omen.over) { this.omen.over = true; this.clock = DAWN; }
+    this.omen.k = Math.min(1, this.omen.k + (sky ? dt : -dt) / SKY_SHIFT);
+    if (this.omen.k <= 0) this.omen = null;
+  }
+
   /** 依現在的時刻調整光線。演出把光線染色時不蓋掉，演完由 setLight(null) 恢復 */
   updateDaylight() {
     if (!this.daylight) return;
     const [from, to, k] = lightAt(this.clock), a = SKY[from], b = SKY[to], { hemi, sun, scene, lightBase: base } = this;
-    const mix = (key) => a[key] + (b[key] - a[key]) * k;
+    const omen = this.omen && SKY[this.omen.sky], o = this.omen?.k ?? 0;
+    const mix = (key) => { const v = a[key] + (b[key] - a[key]) * k; return omen ? v + (omen[key] - v) * o : v; };
     base.sky.lerpColors(a.sky, b.sky, k);
     base.sun.lerpColors(a.sun, b.sun, k);
     base.skyPower = mix('skyPower');
     base.sunPower = mix('sunPower');
     hemi.groundColor.lerpColors(a.ground, b.ground, k);
     scene.fog.color.lerpColors(a.fog, b.fog, k);
+    if (omen) {
+      base.sky.lerp(omen.sky, o);
+      base.sun.lerp(omen.sun, o);
+      hemi.groundColor.lerp(omen.ground, o);
+      scene.fog.color.lerp(omen.fog, o);
+    }
     scene.background.copy(scene.fog.color);
     this.vision.setLamps(mix('lamps'));
     if (this.lightFade) return;
@@ -826,7 +844,8 @@ export class Raid {
     const input = this.input;
     this.elapsed += dt;
     if (this.clock != null && !this.hideout) {
-      this.clock = passTime(this.clock, dt);
+      if (!this.events?.sky) this.clock = passTime(this.clock, dt);
+      this.shiftSky(dt);
       this.updateDaylight();
     }
     this.summons.update();
@@ -3015,7 +3034,7 @@ export class Raid {
       kills: this.kills,
       killedBy: this.killedBy,
       elapsed: this.elapsed,
-      clock: this.clock,
+      clock: this.events?.sky ? DAWN : this.clock, // 血色長夜中離開，外面已經天亮
       weapons: deepClone(p.weapons),
       pockets: deepClone(p.pockets.items),
       backpack: deepClone(p.backpack),

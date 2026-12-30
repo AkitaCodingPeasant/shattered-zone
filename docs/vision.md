@@ -130,5 +130,6 @@ indicator    = shared || (seen && bodySeen(e))   // 頭上的 ! / ?
 ## 日夜與路燈
 
 - 光線的顏色、時刻表與發光道具的範圍在 `src/data/dayCycle.js`，`Raid.updateDaylight()` 依 `raid.clock` 漸變。
+- 隨機事件可以蓋過當時的光線：`EVENTS` 的 `sky` 填 `LIGHTS` 的代號（白渡鴉是 `blood`），`Raid.shiftSky()` 負責漸變，期間時間停住，結束後跳到 `DAWN`。
 - 路燈不用 Three.js 的光源。`src/game/lampLight.js` 在開局把所有燈的光算成一張俯視貼圖（被牆擋住、記錄燈的高度），`vision.js` 合成畫面時每個像素查一次，把顏色乘亮。花費和燈的數量無關，內建顯示卡每幀約 0.5 毫秒，白天不查。
 - 新增會發光的地圖道具：在 `LAMPS` 加上種類、半徑與亮度。道具要畫在佔地正中央，光才對得上；路燈在牆邊、崖邊、水邊會往站得住的格子靠，模型與光共用 `lampLight.js` 的 `lampSpot()`。演出移動的道具不在貼圖裡，不會照亮周圍。

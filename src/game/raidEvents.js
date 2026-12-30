@@ -47,6 +47,8 @@ export class RaidEvents {
 
   /** 戰局結束時寫回存檔的計時 */
   get state() { return this.clock ?? this.saved; }
+  /** 進行中的事件把天空變成哪種光線 */
+  get sky() { return this.run?.live ? this.run.def.sky ?? null : null; }
   get night() { return this.raid.clock != null && !isDay(this.raid.clock); }
 
   /** pos 附近 range 公尺內有沒有事件的人 */

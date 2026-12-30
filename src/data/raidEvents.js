@@ -14,6 +14,7 @@ import { BOSS_NAMES } from './items.js';
  *   name         名稱；big 是不是大事件；sound 'bell' 鐘聲／'horn' 號角；strokes 敲幾下
  *   notice       提前多久預告；after 預告文字接在名稱後面的「N 分鐘後」由程式產生
  *   weight       小事件的權重；night 夜晚的權重倍率（0 = 夜晚不會），day 白天的權重倍率
+ *   sky          正式開始後天空變成哪種光線（data/dayCycle.js 的 LIGHTS）；期間時間停住，結束後天亮
  *   tone         地圖標記的顏色：'danger' 紅、'chance' 金
  * MAP_EVENTS 每張地圖會發生什麼（沒列的地圖沒有事件，也不累積時間）：
  *   big          false＝不累積大事件，也不會發生
@@ -36,7 +37,7 @@ export const EVENTS = {
   raven: { name: '渡鴉出沒', sound: 'bell', strokes: 3, weight: 15, day: 0, tone: 'danger' },
   heavyConvoy: { name: '重兵車隊', sound: 'bell', strokes: 4, weight: 10, tone: 'chance' },
   tempExit: { name: '臨時接應', sound: 'bell', strokes: 1, weight: 10, night: 1.6, tone: 'chance' },
-  whiteRaven: { name: '白渡鴉將至', sound: 'fading', strokes: 5, notice: 180, weight: 5, tone: 'danger' },
+  whiteRaven: { name: '白渡鴉將至', sound: 'fading', strokes: 5, notice: 180, weight: 5, day: 0, sky: 'blood', tone: 'danger' },
   lockdown: { name: '全面封鎖', big: true, sound: 'horn', strokes: 3, notice: 120, tone: 'danger' },
   army: { name: '大軍壓境', big: true, sound: 'horn', strokes: 4, notice: 120, tone: 'danger' },
   clash: { name: '邊境衝突', big: true, sound: 'horn', strokes: 2, notice: 120, tone: 'danger' },
@@ -197,7 +198,7 @@ const SIM_VARIANTS = {
   raven: [['一名', { count: 1 }], ['三名', { count: 3 }]],
 };
 const SIM_NOTE = {
-  convoy: '貨車走固定路線，護衛不會主動找你。', heavyConvoy: '中段會遇到伏擊，兩邊打完後贏家把貨車拉走。', whiteRaven: '三名各從一個角落進場，走向最近的人，不會離開。',
+  convoy: '貨車走固定路線，護衛不會主動找你。', heavyConvoy: '中段會遇到伏擊，兩邊打完後贏家把貨車拉走。', whiteRaven: '三名各從一個角落進場，走向最近的人，不會離開。他們還在時是血色長夜。',
   lockdown: '撤離點關閉或有重兵駐守。', army: '十隊人從地圖一側平行推進到另一側。', clash: '兩軍對峙後開打，不靠近就不會被當成目標。',
 };
 const variantsOf = (id, map) => {
@@ -211,6 +212,6 @@ const variantsOf = (id, map) => {
 export function eventSimList(names) {
   return Object.entries(MAP_EVENTS).flatMap(([map, def]) => [...def.small ?? SMALL_EVENTS, ...def.big ? BIG_EVENTS : []].map((id) => ({
     kind: 'random', id, map, name: `${names(map)}・${EVENTS[id].name}`, note: SIM_NOTE[id] ?? '',
-    starts: variantsOf(id, def).map(([name, variant, clock]) => ({ name, setup: { spawn: null, variant, clock: clock ?? (id === 'raven' ? 23 : 12) } })),
+    starts: variantsOf(id, def).map(([name, variant, clock]) => ({ name, setup: { spawn: null, variant, clock: clock ?? (EVENTS[id].day === 0 ? 23 : 12) } })),
   })));
 }

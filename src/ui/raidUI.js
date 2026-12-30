@@ -288,7 +288,7 @@ export class RaidUI {
 
     // 上方中間：戰局是現在幾點，Boss 戰模擬是剩餘時間
     const t = Math.max(0, Math.ceil(r.time)), timed = t < Infinity;
-    if (r.clock != null) el.timer.textContent = clockText(r.clock);
+    if (r.clock != null) el.timer.textContent = r.events?.sky ? '血色長夜' : clockText(r.clock);
     else if (timed) el.timer.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     el.timer.classList.toggle('danger', t <= LAST_CALL);
     this.infoT = r.input.wasPressed('KeyO') && !r.invOpen ? INFO_TIME : Math.max(0, this.infoT - dt);
