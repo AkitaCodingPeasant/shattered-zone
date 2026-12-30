@@ -78,8 +78,8 @@ export function boxHTML(item, grid, src, opts) {
 }
 
 /** 背包、容器詳情裡的內容格子 */
-export function packInnerHTML(item, grid, src) {
-  return `<h4>內容物</h4>${gridHTML(grid, src)}`;
+export function packInnerHTML(item, grid, src, opts) {
+  return `<h4>內容物</h4>${gridHTML(grid, src, opts)}`;
 }
 
 /** 還沒買下的背包：只給看大小與隔間，格子不接受點擊和拖放 */

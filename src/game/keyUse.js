@@ -10,6 +10,7 @@ export function findKey(player, ids) {
   const better = (it) => !best || (left(best.item) !== Infinity && (left(it) === Infinity || left(it) < left(best.item)));
   const scan = (list) => {
     for (const item of list ?? []) {
+      if (item.hidden) continue; // 背包裡還沒搜到的
       if (ids.includes(item.id) && better(item)) best = { item, list };
       if (item.contents) scan(item.contents);
     }

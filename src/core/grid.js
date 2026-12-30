@@ -16,7 +16,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   count    算件數：每件物品不論大小只佔一格（行囊箱、帽子架、衣櫃）
  *   sections 隔間 [[x, y, 寬, 高]]（有分隔的背包）：物品要整件在同一個隔間裡，隔間以外的格子不能用
  *   noRotate 自動排列時不旋轉物品（商人貨架）
- *   hidden(it)  看不到的物品（容器裡還沒搜到的）：不參與堆疊，get 不到
+ *   hidden(it)  看不到的物品（還沒搜到的）：不參與堆疊、數量與消耗，get 不到
  */
 export class Grid {
   constructor(w, h, items = [], opts = {}) {
@@ -204,12 +204,15 @@ export class Grid {
   }
 }
 
+/** 還沒搜到的物品（只在戰局中）。標記跟著物品走，沒搜完的背包換到別處也一樣；離開戰局前由 raid.finish() 清掉 */
+export const hiddenItem = (it) => !!it.hidden;
+
 /** 背包物品的內部格子（直接操作 item.contents） */
 export function packGrid(item) {
   const p = packOf(item);
   if (!p) return null;
   item.contents ||= [];
-  return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true, sections: packSections(item) });
+  return new Grid(p[0], p[1], item.contents, { emptyPacksOnly: true, sections: packSections(item), hidden: hiddenItem });
 }
 
 /** 容器物品的內部格子（直接操作 item.contents）；不是容器回傳 null */

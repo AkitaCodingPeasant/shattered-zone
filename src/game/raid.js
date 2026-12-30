@@ -15,7 +15,7 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
-import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
+import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
 import { quality } from '../core/quality.js';
@@ -101,7 +101,6 @@ const CONTAINER_INFO = {
   pile: { label: '地面物品', reveal: 0, grid: [8, 6] },
   cargo: { label: '貨車', reveal: 0.5, grid: [10, 6] },
 };
-const hiddenItem = (it) => !!it.hidden;
 const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
 const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || src === 'bodyOverflow' || BODY_SLOTS.includes(src) || src.startsWith('open.');
 /** 下一件要揭示的物品：由上而下、由左而右 */
@@ -214,6 +213,7 @@ export class Raid {
     this.interactions = new Interactions(this);
     this.dialogue = new Dialogue(this);
     this.aimTarget = null;  // 準星下方的敵人（爆擊目標）
+    this.packSearches = new WeakMap(); // 背包 → 搜索進度
     this.revealedItem = null; // 剛揭示的物品（UI 播放出現動畫用）
     this.extractT = 0;
     this.extractZone = null;
@@ -810,7 +810,7 @@ export class Raid {
         overflow.addGrow(it);
       }
     }
-    // 地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
+    // 背包的內容由 onEnemyKilled 標記。地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
     if (kind !== 'pile') for (const it of grid.items) it.hidden = true;
     if (overflow) for (const it of overflow.items) it.hidden = true;
     if (!mesh) {
@@ -2332,6 +2332,7 @@ export class Raid {
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
     const corpse = e.corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh, { bossBody: e.isBoss });
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
+    for (const it of e.pack?.contents ?? []) it.hidden = true;
     if (byPlayer) {
       this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
       playTone(600, 0.1, 0.08, 'triangle');
@@ -2497,24 +2498,57 @@ export class Raid {
   }
 
   /**
-   * 搜索：容器打開時依格子順序逐一揭示內容物，每件花 reveal 秒。
-   * 玩家與敵人共用每個容器的搜尋進度。
+   * 搜索：容器打開時依格子順序逐一揭示內容物，每件花 reveal 秒，裡面的背包也要搜。
+   * 玩家與敵人共用每個容器的搜尋進度。眼前的搜完（或沒有開容器）才輪到身上沒搜完的背包，關上背包介面就暫停。
    */
   updateSearch(dt) {
+    if (!this.invOpen) return;
     const c = this.lootTarget;
     if (c) this.advanceContainerSearch(c, dt);
+    if (this.wornSearch()) this.searchWorn(dt);
+  }
+
+  /** 正在搜身上的背包：回傳要揭示的物品 */
+  wornSearch() {
+    if (this.lootTarget && this.nextSearchItem(this.lootTarget)) return null;
+    return nextHidden(this.player.bag.pack);
+  }
+
+  /** 背包 pack 的搜索進度：跟著背包走，換到別處也接著算 */
+  packSearch(pack) {
+    let state = this.packSearches.get(pack);
+    if (!state) this.packSearches.set(pack, state = { kind: 'body', reveal: CONTAINER_INFO.body.reveal, searchT: 0 });
+    return state;
+  }
+
+  /** 容器 c 裡還有沒搜完的背包（屍體背著的，或放在裡面、已經看得到的） */
+  unsearchedPack(c) {
+    return [c.body?.backpack, ...c.grid.items, ...(c.overflow?.items ?? [])]
+      .find((it) => it && !it.hidden && packOf(it) && it.contents?.some(hiddenItem)) ?? null;
+  }
+
+  /** 目前這件搜到幾成（0～1），介面的進度條用 */
+  get searchProgress() {
+    const c = this.lootTarget;
+    let s = c;
+    if (!c || !this.nextSearchItem(c)) s = this.player.backpack && this.packSearch(this.player.backpack);
+    else if (!this.nextLooseItem(c)) s = this.packSearch(this.unsearchedPack(c));
+    return s ? Math.min(1, s.searchT / s.reveal) : 0;
   }
 
   advanceContainerSearch(c, dt, searcher = this.player) {
-    if (c.searched || c.searchFrame === this.elapsed) return;
+    if (c.searchFrame === this.elapsed) return;
+    const it = this.nextSearchItem(c);
+    if (c.searched && !it) return;
+    c.searched = false; // 搜過的容器也可能又放進沒搜完的背包
     c.searchFrame = this.elapsed;
     const open = this.lootTarget === c;
-    const it = this.nextSearchItem(c);
     if (it) {
+      const s = this.nextLooseItem(c) ? c : this.packSearch(this.unsearchedPack(c));
       this.rummage(c, dt, searcher);
-      c.searchT += dt;
-      if (c.searchT < c.reveal) return;
-      c.searchT = 0;
+      s.searchT += dt;
+      if (s.searchT < s.reveal) return;
+      s.searchT = 0;
       delete it.hidden;
       if (open) {
         this.revealedItem = it;
@@ -2529,6 +2563,20 @@ export class Raid {
     if (open) this.ui.renderInv();
   }
 
+  /** 搜身上的背包 */
+  searchWorn(dt) {
+    const s = this.packSearch(this.player.backpack), it = this.wornSearch();
+    this.rummage(s, dt, this.player);
+    s.searchT += dt;
+    if (s.searchT < s.reveal) return;
+    s.searchT = 0;
+    delete it.hidden;
+    this.revealedItem = it;
+    playTone(520, 0.04, 0.05, 'triangle');
+    if (!nextHidden(this.player.bag.pack)) playTone(660, 0.08, 0.08, 'triangle');
+    this.ui.renderInv();
+  }
+
   /** 翻找的聲音：還有東西沒搜出來時，每隔不固定的時間響一下 */
   rummage(c, dt, searcher) {
     c.rummageT = (c.rummageT ?? 0) - dt;
@@ -2539,8 +2587,12 @@ export class Raid {
     else this.enemySound(searcher, 'search', c.pos, (vol, pan) => playLayers(layers, vol, pan));
   }
 
+  /** 直接放在容器裡、還沒搜到的物品 */
+  nextLooseItem(c) { return nextHidden(c.grid) ?? nextHidden(c.overflow); }
+
+  /** 下一件要揭示的：先搜容器本身，再搜裡面的背包 */
   nextSearchItem(c) {
-    return nextHidden(c.grid) ?? nextHidden(c.overflow);
+    return this.nextLooseItem(c) ?? nextHidden(packGrid(this.unsearchedPack(c)));
   }
 
   updateExtraction(dt) {
@@ -3030,6 +3082,8 @@ export class Raid {
   finish(outcome, exit = null) {
     if (this.ended) return;
     this.ended = true;
+    // 沒搜完的背包帶出去就全部看得到。要在結算任務與存檔之前，倉庫裡沒有搜索，留著標記就永遠看不到了
+    for (const it of this.player.backpack?.contents ?? []) delete it.hidden;
     this.operations?.settle(outcome, exit); // 要在算任務進度之前
     const p = this.player;
     this.onEnd({

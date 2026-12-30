@@ -25,7 +25,7 @@ export function ammoChoices(weapon, sources) {
   if (!cur) return [];
   return AMMO_GROUPS[ITEMS[weapon.id].weapon.ammo].flatMap((id) => {
     if (id === cur.id && cur.qty >= cur.cap) return [];
-    const stacks = sources.flatMap(([src, g]) => (g?.items ?? []).filter((it) => it.id === id).map((it) => ({ src, idx: g.indexOf(it), qty: it.qty })));
+    const stacks = sources.flatMap(([src, g]) => (g?.items ?? []).filter((it) => it.id === id && !g.isHidden(it)).map((it) => ({ src, idx: g.indexOf(it), qty: it.qty })));
     if (!stacks.length) return [];
     return [{ src: stacks[0].src, idx: stacks[0].idx, item: { id, qty: stacks.reduce((s, x) => s + x.qty, 0) } }];
   });

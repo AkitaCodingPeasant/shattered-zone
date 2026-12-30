@@ -25,7 +25,7 @@ export function gridList(grid, opts = {}) {
  * 容器內部的欄位名稱是 `in.外層欄位/格子序號/…`，不必打開視窗也能取用，用 nestedList() 換回欄位。
  */
 export function nestedSources(sources) {
-  return sources.flatMap(([src, g, holder]) => (g ? [[src, g, holder], ...nestedSources(g.items.filter((it) => innerGrid(it))
+  return sources.flatMap(([src, g, holder]) => (g ? [[src, g, holder], ...nestedSources(g.items.filter((it) => !g.isHidden(it) && innerGrid(it))
     .map((it) => [`${src.startsWith('in.') ? src : `in.${src}`}/${g.indexOf(it)}`, innerGrid(it), it]))] : []));
 }
 
@@ -40,7 +40,7 @@ export function nestedList(src, getList) {
 
 /** 能裝進武器配件槽 key 的配件：[{ src, idx, item, note }]，包含背包與容器裡面的 */
 export const modCandidates = (weaponId, key, sources) => nestedSources(sources).flatMap(([src, g, holder]) => g.items
-  .filter((m) => modFits(m.id, weaponId, key))
+  .filter((m) => !g.isHidden(m) && modFits(m.id, weaponId, key))
   .map((item) => ({ src, idx: g.indexOf(item), item, note: holder ? `在${ITEMS[holder.id].name}裡` : '' })));
 
 /** 從欄位拿掉物品 */
