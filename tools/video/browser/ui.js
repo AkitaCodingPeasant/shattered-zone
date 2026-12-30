@@ -701,7 +701,7 @@ export default (shot) => {
     sec: 3,
     async setup() {
       const it = (l) => l.map((i) => makeItem(i));
-      renderResult({ outcome: 'extracted', elapsed: 1127, kills: 14, startValue: 21600, endValue: 86450, operations: [], crafted: [], vault: null, place: '海崖港城・往山驛的礦車道', haul: it(['musket', 'armor_plate', 'helm_iron', 'crossbow', 'bandage']) });
+      renderResult({ outcome: 'extracted', elapsed: 1127, kills: 14, startValue: 21600, endValue: 86450, operations: [], crafted: [], vault: null, place: '海崖港城・往山驛的礦車道' });
       showScreen('result');
       stage([[0, 360, 640, 470]]);
       cur.el.style.display = 'none';

@@ -1183,7 +1183,7 @@ export class StashScreen {
 
 /**
  * 結算畫面。event：特殊事件模擬器的設定（Raid 的 event）。
- * 模擬與新手關只有標題和幾個數字；正式戰局多了收益（陣亡是損失）、戰利品和有事才出現的小字。
+ * 模擬與新手關只有標題和幾個數字；正式戰局多了收益（陣亡是損失和保住的東西）和有事才出現的小字。
  */
 export function renderResult(res, bossTest = false, opening = false, event = null) {
   const real = !bossTest && !opening && !event;
@@ -1195,7 +1195,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
 
   const show = (ok, title, body) => {
     $('result-title').textContent = title;
-    $('result-title').className = ok ? 'ok' : 'fail';
+    $('result-title').className = `${ok ? 'ok' : 'fail'}${title.length > 6 ? ' long' : ''}`; // 模擬器的標題帶名字，字縮小
     $('result-body').innerHTML = body;
   };
   const extracted = res.outcome === 'extracted';
@@ -1218,7 +1218,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
 
   const money = extracted ? res.endValue - res.startValue : itemValue(res.vault) - res.endValue;
   // 陣亡：列出鐵匣、裡面的東西，和送回倉庫的道具
-  const items = extracted ? res.haul : [res.vault && { ...res.vault, contents: [] }, ...(res.vault?.contents ?? []), ...(res.kept ?? [])].filter(Boolean);
+  const kept = extracted ? [] : [res.vault && { ...res.vault, contents: [] }, ...(res.vault?.contents ?? []), ...(res.kept ?? [])].filter(Boolean);
   const news = [
     res.opened && `${travel}已經永久開放`,
     ...(res.offers ?? []).map((q) => `${TRADER[q.trader].person}有新的委託：「${q.title}」`),
@@ -1228,7 +1228,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   show(extracted, extracted ? '撤離成功' : '陣亡', `
     <p class="r-place">${res.place}</p>
     <p class="r-money ${money < 0 ? 'neg' : 'pos'}">${money < 0 ? '-' : '+'}$${fmt(Math.abs(money))}</p>
-    ${items.length ? `<div class="r-haul" aria-label="${extracted ? '這局帶回最值錢的東西' : '保住的東西'}">${items.map((it, i) => itemCell(it, 'result', i)).join('')}</div>` : ''}
+    ${kept.length ? `<div class="r-kept" aria-label="保住的東西">${kept.map((it, i) => itemCell(it, 'result', i)).join('')}</div>` : ''}
     ${stats}
     ${news.length ? `<p class="r-news">${news.join('<br>')}</p>` : ''}`);
 }

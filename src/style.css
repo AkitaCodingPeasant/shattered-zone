@@ -121,7 +121,6 @@ body.cinema #fps { visibility: hidden; }
   display: flex; flex-direction: column; gap: 3px; background: rgba(14,16,13,.94); border-left: 4px solid #e8c470; text-shadow: 0 1px 3px #000; visibility: hidden;
 }
 body.in-raid #quest-toast { bottom: 184px; }
-body:has(#result:not(.hidden)) #quest-toast { bottom: 120px; } /* 不要蓋住結算的按鈕 */
 #quest-toast small { font-size: 13px; color: #e8c470; }
 #quest-toast b { font-size: 20px; color: #fff; }
 #quest-toast span { font-size: 14px; color: #b9c0b2; }
@@ -494,22 +493,22 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .sub { margin: 0; color: #8a9a86; letter-spacing: 2px; }
 .g { color: #6dff96; }
 /* 結算：蓋在離場那一刻的畫面上慢慢變暗，內容依撤離配樂的拍子（每 0.4 秒）依序出現 */
-#result { flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 9vw 8vh; box-sizing: border-box;
-  background: linear-gradient(90deg, rgba(6,8,6,.94) 0%, rgba(6,8,6,.82) 50%, rgba(6,8,6,.62) 100%); animation: result-shade 1.6s ease-out; }
+#result { flex-direction: column; text-align: center; background: radial-gradient(ellipse at center, rgba(6,8,6,.86) 0%, rgba(6,8,6,.72) 100%); animation: result-shade 1.6s ease-out; }
 @keyframes result-shade { from { opacity: .35; } }
-#result-title { margin: 0; font-size: 56px; line-height: 1.2; letter-spacing: .08em; }
+#result-title { margin: 0; font-size: clamp(56px, 7.5vw, 120px); line-height: 1.2; letter-spacing: .12em; text-indent: .12em; }
+#result-title.long { font-size: clamp(32px, 3.5vw, 56px); }
 #result-title.ok { color: #6dff96; }
 #result-title.fail { color: #ff6a6a; }
 #result-body > * { margin: 0; animation: result-in .35s ease-out both; }
 @keyframes result-in { from { opacity: 0; transform: translateY(10px); } }
 #result-body .r-place { font-size: 18px; color: #b9c0b2; }
-#result-body .r-money { margin-top: 28px; font-size: 80px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; animation-delay: .4s; }
-#result-body .r-haul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; animation-delay: .8s; }
-#result-body .r-haul .cell { width: 112px; height: 88px; cursor: default; }
-#result-body .r-stats { display: flex; gap: 32px; margin-top: 28px; font-size: 18px; color: #b9c0b2; animation-delay: 1.2s; }
+#result-body .r-money { margin-top: 32px; font-size: 44px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; animation-delay: .4s; }
+#result-body .r-kept { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; animation-delay: .8s; }
+#result-body .r-kept .cell { width: 112px; height: 88px; cursor: default; }
+#result-body .r-stats { display: flex; justify-content: center; gap: 32px; margin-top: 20px; font-size: 18px; color: #b9c0b2; animation-delay: 1.2s; }
 #result-body .r-stats b { margin-left: 8px; color: #fff; }
 #result-body .r-news { margin-top: 18px; font-size: 14px; line-height: 1.7; color: #aaa; animation-delay: 1.2s; }
-#result-btns { position: absolute; right: 48px; bottom: 44px; display: flex; gap: 12px; }
+#result-btns { display: flex; justify-content: center; gap: 12px; margin-top: 48px; }
 #result-btns button { min-width: 170px; padding: 13px 30px; font-size: 18px; }
 .pos { color: #6dff96; } .neg { color: #ff6a6a; }
 .note { color: #aaa; }

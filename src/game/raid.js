@@ -18,7 +18,6 @@ import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
-import { bestHaul, carriedItems } from '../core/haul.js';
 import { World } from './world.js';
 import { PLAYER_SEARCH_VOLUME, RUMMAGE_GAP, openSound, rummageSound } from '../data/bodySounds.js';
 import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swingSound } from '../data/meleeSounds.js';
@@ -283,7 +282,6 @@ export class Raid {
     this.player.syncMesh();
     scene.add(this.player.mesh);
     this.startValue = this.player.carriedValue();
-    this.startItems = deepClone(carriedItems(this.player));
     this.spawnPos = this.player.pos.clone();
 
     this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
@@ -2979,7 +2977,6 @@ export class Raid {
       armor: deepClone(p.armor),
       startValue: this.startValue,
       endValue: p.carriedValue(),
-      haul: outcome === 'extracted' ? deepClone(bestHaul(this.startItems, carriedItems(p), 5)) : [], // 結算展示：帶回最值錢的幾件
       place: [this.mapInfo.name, exit?.name].filter(Boolean).join('・'),
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
