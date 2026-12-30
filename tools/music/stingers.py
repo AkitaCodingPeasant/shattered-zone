@@ -40,11 +40,13 @@ class Mix:
     def strum(self, notes, t, gap=.028):
         for k, m in enumerate(notes): self.add(lute(m, 2.7, .5), t + k * gap, .55 + .05 * k, -.3 + .1 * k, .35)
 
-    def save(self, name, fade=1.2):
+    def save(self, name, fade=1.2, hi=None):
+        """hi：整段只留這個頻率（Hz）以下，讓音色變悶"""
         t = tt(4.5); n = 2 ** int(np.ceil(np.log2(len(self.dry) + len(t)))); x = self.dry.copy()
         for c in (0, 1):
             ir = filt(noise(t), 160, 3800) * np.exp(-t * 2.6) * np.minimum(1, t / .015); ir /= np.sqrt((ir ** 2).sum())
             x[:, c] += irfft(rfft(self.wet[:, c], n) * rfft(ir, n), n)[:len(x)]
+        if hi: x = np.stack([filt(x[:, c], 0, hi) for c in (0, 1)], 1)
         x = x[:int(SR * T)]; k = int(fade * SR); x[-k:] *= (np.cos(np.linspace(0, np.pi, k))[:, None] + 1) / 2
         w = filt(x.mean(1), 60, 8000); x = np.tanh(x * .13 / np.sqrt((w[:int(.6 * T * SR)] ** 2).mean()))
         out = ROOT / 'src/assets/music'; out.mkdir(parents=True, exist_ok=True)
@@ -68,15 +70,14 @@ def extract():
 
 
 def quest():
-    """從頭到尾都是大調，比撤離輕快：兩個短音往上帶進來，走 D–G–A，再停回 D"""
+    """冷冷地回報一聲「完成了」：低音、小調，兩下同音之後往下落，停在沒有三度的空五度上，音色壓得很悶，不慶祝"""
     s = Mix()
-    for t, m, g in ((.01, 62, .7), (.17, 69, .75), (.33, 74, .95), (.65, 76, .7), (.81, 74, .7), (.97, 71, .8), (1.13, 73, .75), (1.29, 76, .8), (1.61, 78, 1), (2.25, 74, .6)):
-        s.add(lute(m, 1.7, .3), t, g, .12, .3)
-    for t, ms in ((.33, (38, 50, 57)), (.81, (43, 55, 59)), (1.13, (45, 57, 61))):
-        for k, m in enumerate(ms): s.add(lute(m, 1.8, .65), t + k * .015, .5, -.2 + .1 * k, .25)
-    s.strum((38, 45, 50, 57, 62, 66, 69), 1.61, .022)
-    for t, g in ((.33, .45), (.81, .25), (1.13, .3), (1.61, .5)): s.add(frame(80, .5), t, g, wet=.3)
-    s.save('quest')
+    s.add(frame(58, .9), 0, .4, wet=.3)
+    for t, m, g in ((.01, 50, .85), (.36, 50, .6), (.71, 53, .8), (1.06, 48, .7)): s.add(lute(m, 2, .75), t, g, .05, .25)
+    s.add(lute(38, 2.2, .8), .01, .6, -.15, .2)
+    for k, m in enumerate((38, 45, 50)): s.add(lute(m, 2.5, .75), 1.5 + k * .035, .8, -.15 + .1 * k, .35)
+    s.add(frame(52, .9), 1.5, .5, wet=.4)
+    s.save('quest', hi=650)
 
 
 if __name__ == '__main__':
