@@ -111,10 +111,11 @@ export const SQUADS = {
  *   limit 最久走多久，haul 貨車被搶走後至少再給多久拉回去；linger 護衛全滅後地圖再標多久；
  *   ambush 遇伏擊的機率、at 伏擊點在路線的幾成、trigger 貨車多近時動手、off 離路多遠；tidy 贏家整理多久再拉車走；
  *   leash 奧德溫、艾德蒙和手下押送時，只理會離車隊這麼近的敵人（玩家不受限）；
- *   relief 打贏的一方叫人補齊倒下的：從離貨車 far 公尺以上的地方跑來（pace），最多等 limit 秒
+ *   relief 打贏的一方叫人補齊倒下的：從離貨車 far 公尺以上的地方跑來（pace），最多等 limit 秒；
+ *   claim 護衛在伏擊前就全滅時，伏擊方趕去搶貨車的速度
  * WAGON 貨車：pry 撬開要按住多久；guard 護衛在這個距離內不能撬；noise 撬車的聲音多遠聽得到、every 每隔多久一聲；park 停多久後變成掩體
  */
-export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.3, limit: 1080, haul: 600, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60, leash: 30, relief: { far: 70, pace: 4, limit: 120 } };
+export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.3, limit: 1080, haul: 600, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60, leash: 30, relief: { far: 70, pace: 4, limit: 120 }, claim: 3 };
 export const WAGON = { pry: 8, guard: 25, noise: 40, every: 1.6, park: 2.5 };
 
 /** exitShut 暫時封閉多久、永久關閉與另開新點的機率；far 不選離玩家這麼近的；keep 至少留幾處不用鑰匙的 */
@@ -139,6 +140,7 @@ export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 7
 export const CLASH = { size: 15, more: 5, half: 7, stare: 30, gather: 100, clean: 180, limit: 600 };
 
 const guns = (suffix, w, min, max) => gunAmmo(suffix).map((id) => [id, w, min, max]);
+const GEMS = [['ruby', 3, 1, 1], ['mithril_bar', 3, 1, 1], ['gold', 3, 1, 1]]; // 高價小物
 /** 後續獎勵的掉落表（格式同 containers.js 的 rolls、loot）。貨車的貨一個人搬不完 */
 export const CARGO = {
   // 獵巫者：武器、盔甲、符文
@@ -148,18 +150,21 @@ export const CARGO = {
     ['witch_coat', 5, 1, 1], ['witch_cuirass', 5, 1, 1], ['witch_helm', 5, 1, 1], ['witch_judge', 2, 1, 1], ['helm_visor', 2.5, 1, 1],
     ['blank_silver', 10, 1, 3], ['rune_ink', 7, 1, 2], ['rune_echo', 1.2, 1, 1], ['rune_wall', 1.2, 1, 1], ['rune_reveal', 1.2, 1, 1], ['rune_brand', 1.2, 1, 1], ['rune_mend', 1.2, 1, 1], ['rune_blink', 1.2, 1, 1],
     ['medal', 6, 1, 2], ['letter', 4, 1, 1], ['mod:3', 4, 1, 1], ['medkit', 6, 1, 2],
+    ['nails', 4, 3, 6], ['candles', 4, 1, 3], ['rope', 3, 1, 2], ['hinges', 3, 1, 3], ['chain', 3, 1, 1], ['iron_bar', 3, 1, 1], ['lamp_oil', 3, 1, 1], ['old_book', 3, 1, 1], ['scalpel', 2, 1, 1], ['sulfur', 2, 1, 3],
   ] },
   // 獵團：弓、皮甲、稀有雜物
   tribe: { rolls: [13, 17], entries: [
     ['birchbow', 6, 1, 1], ['longbow', 5, 1, 1], ['recurve', 5, 1, 1], ['warbow', 4, 1, 1], ['windlassxbow', 4, 1, 1], ['antlerbow', 1.5, 1, 1], ['leafspear', 4, 1, 1], ['birchgun', 4, 1, 1],
     ['tribe_hide', 5, 1, 1], ['tribe_bone', 5, 1, 1], ['tribe_horn', 5, 1, 1], ['tribe_warden', 2, 1, 1], ['tribe_antler', 2, 1, 1],
     ['arrow_bodkin', 6, 10, 20], ['arrow_steel', 4, 8, 14], ['amber', 9, 1, 2], ['leather', 8, 3, 5], ['herbs', 6, 3, 5], ['candlestick', 4, 1, 1], ['ruby', 2, 1, 1], ['mithril_bar', 1.5, 1, 1], ['medkit', 6, 1, 2],
+    ['salt', 5, 2, 4], ['rope', 5, 1, 2], ['candles', 4, 1, 3], ['cloth_bolt', 4, 1, 1], ['planks', 3, 1, 1], ['tool_file', 3, 1, 1],
   ] },
   // 黑商夜運：走私品
   merchant: { rolls: [10, 14], entries: [
     ['smuggler_coin', 14, 2, 5], ['spirits', 8, 1, 1], ['tobacco', 8, 3, 5], ['sea_chart', 5, 1, 1], ['letter', 5, 1, 1], ['pocketwatch', 6, 1, 1], ['candlestick', 5, 1, 1], ['ruby', 2.5, 1, 1], ['gold', 1.5, 1, 1],
     ['tuberifle', 4, 1, 1], ['revolverrifle', 4, 1, 1], ['pepperbox', 4, 1, 1], ['assassinxbow', 4, 1, 1], ['silentgun', 2, 1, 1], ['repeater', 4, 1, 1],
     ['merchant_padded', 4, 1, 1], ['armor_vest', 2, 1, 1], ['merchant_visor', 2, 1, 1], ['mod:3', 7, 1, 1], ['mod:4', 1, 1, 1],
+    ['salt', 5, 2, 4], ['cloth_bolt', 4, 1, 1], ['lamp_oil', 4, 1, 1], ['distiller', 3, 1, 1], ['lamp', 3, 1, 1],
   ] },
   // 大軍的輜重車：彈藥、藥品、軍用裝備
   army: { rolls: [16, 20], entries: [
@@ -174,6 +179,12 @@ export const CARGO = {
     ['medkit', 14, 1, 2], ['bandage', 8, 2, 4], ['rifle', 3, 1, 1], ['officerpistol', 3, 1, 1], ['army_infantry', 4, 1, 1], ['helm_iron', 4, 1, 1], ['army_helm', 1.5, 1, 1], ['armor_plate', 1, 1, 1],
     ['paybag', 5, 1, 1], ['medal', 5, 1, 2], ['mod:3', 4, 1, 1],
   ] },
+};
+/** 重兵車隊在 CARGO 之外多給的：紫色配件一個、高價小物一個，再從紫色武器、紫色盔甲、高價小物抽一件（三類機率相同，權重各合計 9） */
+const heavyCargo = (gear) => [{ rolls: [1, 1], entries: [['mod:4', 1, 1, 1]] }, { rolls: [1, 1], entries: GEMS }, { rolls: [1, 1], entries: [...gear, ...GEMS] }];
+export const HEAVY_CARGO = {
+  witch: heavyCargo([['heavyxbow', 3, 1, 1], ['lightrifle', 3, 1, 1], ['duelpistol', 3, 1, 1], ['witch_heavy', 4.5, 1, 1], ['witch_mask', 4.5, 1, 1]]),
+  tribe: heavyCargo([['antlerbow', 9, 1, 1], ['tribe_stag', 4.5, 1, 1], ['tribe_crown', 4.5, 1, 1]]),
 };
 
 /**

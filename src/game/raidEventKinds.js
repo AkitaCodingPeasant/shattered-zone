@@ -1,4 +1,4 @@
-import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EXIT_SHUT, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
+import { ARMY, BOSS_PASS, CARGO, CLASH, CONVOY, EXIT_SHUT, HEAVY_CARGO, LOCKDOWN, RAVENS, TEMP_EXIT, WHITE_HUNT } from '../data/raidEvents.js';
 import { BOSS_NAMES, rollTable } from '../data/items.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
 import { CargoWagon, solidify } from './cargoWagon.js';
@@ -58,6 +58,8 @@ class Convoy extends Kind {
     return randInt(...(this.faction === 'merchant' ? CONVOY.nightGuards : map.big ? CONVOY.guards : CONVOY.ferryGuards));
   }
   elite() { return this.d.map.big ? 'guard' : null; }
+  /** 撬開貨車拿到的東西 */
+  cargo() { return rollTable(CARGO[this.faction]); }
 
   start() {
     this.d.squad({ faction: this.faction, size: this.size(), at: this.route[0], elite: this.elite(), march: { pace: CONVOY.pace, formation: 'convoy' } }, (group) => this.depart(group));
@@ -65,7 +67,7 @@ class Convoy extends Kind {
 
   depart(group) {
     this.guards = this.owner = group;
-    this.wagon = new CargoWagon(this.raid, this.route[0], { items: () => rollTable(CARGO[this.faction]) });
+    this.wagon = new CargoWagon(this.raid, this.route[0], { items: () => this.cargo() });
     this.wagon.giveTo(group);
     this.d.wagons.push(this.wagon);
     group.follow(this.route.slice(1));
@@ -106,6 +108,7 @@ class HeavyConvoy extends Convoy {
   get title() { return `${FACTIONS[this.faction].name}重兵車隊`; }
   size() { return this.plan.guards; }
   elite() { return 'elite'; }
+  cargo() { return [...HEAVY_CARGO[this.faction].flatMap((t) => rollTable(t)), ...super.cargo()]; }
 
   start() {
     super.start();
@@ -168,7 +171,7 @@ class HeavyConvoy extends Convoy {
   update(dt) {
     const { foes, wagon, d } = this;
     // 貨車走近：埋伏的人一起衝出來
-    if (this.ambushAt && wagon && alive(foes) && (flat(wagon.pos, this.ambushAt) < CONVOY.trigger || (!foes.calm && flat(wagon.pos, foes.rally) < CONVOY.trigger * 3))) {
+    if (this.ambushAt && wagon && alive(this.guards) && alive(foes) && (flat(wagon.pos, this.ambushAt) < CONVOY.trigger || (!foes.calm && flat(wagon.pos, foes.rally) < CONVOY.trigger * 3))) {
       this.ambushAt = null;
       this.fighting = true;
       for (const e of foes.alive) e.notice('ally', wagon.pos);
@@ -190,6 +193,7 @@ class HeavyConvoy extends Convoy {
       if (alive(this.owner) && !wagon.opened) this.callRelief();
     }
     if (this.relief && !this.updateRelief(dt)) return false;
+    if (wagon && !wagon.opened && this.owner === this.guards && !alive(this.guards) && alive(foes) && this.claim(dt)) return false;
     // 贏家先整理一下再上路
     if (this.tidyT > 0) {
       this.tidyT -= dt;
@@ -197,6 +201,22 @@ class HeavyConvoy extends Convoy {
       return alive(this.owner) ? false : super.update(dt);
     }
     return super.update(dt);
+  }
+
+  /** 護衛在伏擊前就全滅：伏擊方自己走去搶貨車。回傳 true = 還在路上，走不到就放棄 */
+  claim(dt) {
+    const { foes, wagon, d } = this;
+    if (!this.idleT) {
+      this.ambushAt = null;
+      foes.pace = CONVOY.claim;
+      foes.goTo(wagon.pos, { weights: d.road, limit: 200000 });
+      d.msg(`貨車沒有人看守了，${FACTIONS[this.plan.foe].name}正趕去搶貨`);
+    }
+    this.idleT += dt;
+    if (foes.failed || this.idleT > CONVOY.linger * 2) return false; // 路上會被別人打斷，多給一倍時間
+    foes.advance(dt);
+    if (foes.arrived && foes.calm) this.seize();
+    return true;
   }
 
   /** 打贏的一方叫人來補齊倒下的（Boss 不補） */
