@@ -139,7 +139,7 @@ class HeavyConvoy extends Convoy {
       if (!e.gate) e.alwaysActive = true; // 奧德溫一隊的 alwaysActive 是唯讀，行軍時本來就不休眠
     }
     boss.home = group.rally;
-    if ('ward' in boss) boss.ward = { pos: group.rally }; // 艾利昂的護送對象
+    if ('ward' in boss) boss.ward = { pos: group.rally }; // 凱隆的護送對象
     group.boss = boss;
     group.followers = units.slice(1);
     return boss;

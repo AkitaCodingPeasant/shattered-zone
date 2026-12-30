@@ -3,7 +3,7 @@ import { fabric } from './elementTrio.js';
 import { brightSilver, cord, cylinder, fuse, material, mesh, onBody, plate, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
- * 靜林・艾利昂：格森斯獵團的學者弓手。設計語言是修長、直線，配細緻的銀飾：
+ * 風行者・凱隆：格森斯獵團的學者弓手。設計語言是修長、直線，配細緻的銀飾：
  * 鹿角從額頭兩側長出來、先往外再轉折向上，白色長髮被鹿角撥開（髮型在 chibiHair.js 的 antlered），
  * 深綠長外套繡鹿角枝紋，加短披肩、銀葉與綠寶石。
  */

@@ -289,7 +289,7 @@ const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
-  still_bow: { name: '靜林長弓', base: 'longbow' },
+  still_bow: { name: '風行長弓', base: 'longbow' },
 };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 只有模型的武器借用底版的數值 */
@@ -467,7 +467,7 @@ function buildLayout() {
         layoutGroup.add(label(c ? name : bossInfo('stagArcher').name, c * DX, 1.35, 0.25, '#a9cdb0'));
       });
       place(makeActor({ faction: 'player', armor: [null, null], weaponId: 'still_bow' }), views.length * DX, 0);
-      layoutGroup.add(label('玩家拿靜林長弓', views.length * DX, 1.35, 0.25, '#a9cdb0'));
+      layoutGroup.add(label('玩家拿風行長弓', views.length * DX, 1.35, 0.25, '#a9cdb0'));
     } else if (ui.bossLineup === 'baron') {
       cols = 1;
       addBoss('baron', 0, 0, 2.05);

@@ -26,7 +26,7 @@
 
 ## 角色預覽與資源
 
-- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫、靜林・艾利昂與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵、靜林・艾利昂和商人有自己的分類，其他 Boss 都在合覽看。
+- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫、風行者・凱隆與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵、風行者・凱隆和商人有自己的分類，其他 Boss 都在合覽看。
 - 「Boss 陣容」選「商人」可看奧托、瑪戈、博爾明、賽伊、奧菲娜和德里克，只有待機、走路、巡邏、跑步，另有「遞出證件」（奧托是委託單、德里克是通行證）。德里克的代號是 `derek`；他的低束髮 `lowTied` 是角色專用，不會出現在玩家的鏡子裡。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 外觀在 `src/data/questNpcs.js`：填 `trader` 就用商人模型（目前只有賽伊），其他人仍用 `look`。
 - 黑商的陣營標誌是霧灰油布短披、垂在胸前的灰圍巾與腰間點亮的油燈，穿盔甲、戴頭盔都留著；沒戴頭盔時露出頭髮與臉。黑商的頭盔後頸都垂著油布、配琥珀色，劫掠民的頭盔都綁橘頭巾。油布配色 `OILCLOTH` 與油燈 `makeOilLamp()` 在 `src/game/clothes.js`，賽伊共用同一套，但他的油燈是熄的。陣營的衣服色 `color` 與腰帶色 `accent` 在 `src/game/factions.js`。
 - 其他陣營的標誌：獵巫者是深紅披風與四芒星銀扣，披風跟著胸甲等級變華麗（`makeWitchCape()`：1 級以下短披風、2 級長披風、3 級銀滾邊與背後橫銀帶、4 級加肩披與背後銀星、5 級更長並加黑寬邊、立領與銀鍊；等級看抗射，隊長至少 3 級），平常不戴帽子，2 級頭盔是紅邊三角帽（瑪戈戴同一款）；劫掠民是整圈毛皮，鐵鏽橘頭巾；拾荒者是背上的鋪蓋捲，破邊草帽；曼斯頓正規軍是暗磚紅與鐵灰雙色的披肩與背後布條，寬帽舌的軍帽。正規軍在海崖港城的指定據點出現；3 級步兵甲是紅鐵雙色棉裙與交叉皮帶，4 級紅纓軍盔的帽舌輪廓和軍帽相同。
@@ -42,7 +42,7 @@
 - 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。賀朗特不在本作當 Boss，模型與動作留給劇情過場。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
 - 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。在 Boss 合覽查看。
 - 城堡守將鐵閘・奧德溫（程式代號 `gatekeeper`）的模型在 `src/game/gatekeeperModel.js`，`setGatekeeperRage()` 控制追擊時眼縫的紅光。招式影格在 `gatekeeperMotion.js`，時間讀 `src/data/gatekeeper.js`；`stand` 是只給入場演出用的站姿。火槍手的模型在 `gateGunnerModel.js`，和他共用材質與鐵閘紋章，動作沿用一般小人；半身甲與寬簷盔就是真的盔甲物品（`gate_coat`、`gate_helm`），護腕與護脛用胸甲外觀的 `cuff`、`greave` 掛在手腳上。Boss 陣容選「鐵閘・奧德溫與火槍手」查看外觀。
-- 靜林・艾利昂（獵團弓手）在 `src/game/stagArcherModel.js`。鹿角從額頭長出，根部位置是 `ANTLER_ROOT`；專屬長髮是 `chibiHair.js` 的 `antlered`，在角根分成內外兩道繞過去，移動鹿角時兩邊要一起改。他的弓是 `weaponArt.js` 的 `still_bow`，還不是遊戲內物品，只在預覽裡用長弓的動作展示。
+- 風行者・凱隆（獵團弓手）在 `src/game/stagArcherModel.js`。鹿角從額頭長出，根部位置是 `ANTLER_ROOT`；專屬長髮是 `chibiHair.js` 的 `antlered`，在角根分成內外兩道繞過去，移動鹿角時兩邊要一起改。他的弓是 `weaponArt.js` 的 `still_bow`，還不是遊戲內物品，只在預覽裡用長弓的動作展示。
 - 渡鴉（精銳部隊）的模型在 `src/game/ravenModel.js`，由 `bossModels.js` 的 `makeRaven(武器, 背上的武器, 髮型, 是否為白渡鴉)` 組成，外觀和實際穿的盔甲、背包無關。髮型有三種（`RAVEN_HAIR`），從兜帽開口露出，同一隊不重複。`holdRaven()` 依手上的武器顯示背上那把，`poseRavenCape()` 接在 `poseChibi()` 之後讓披風飄動。角色預覽的 Boss 陣容選「渡鴉與白渡鴉」可並排看四種配備與三種髮型；白渡鴉是同一套模型換色（`whiten()`）。
 - 渡口騎士蒼鷺・艾德蒙（程式代號 `ferryKnight`）的模型在 `src/game/ferryKnightModel.js`，招式影格在 `ferryKnightMotion.js`，戰鬥行為在 `ferryKnight.js`。手下（盾兵、槍兵、弩兵各兩名）的模型、影格、行為在 `ferryGuardModel.js`、`ferryGuardMotion.js`、`ferryGuard.js`。全部數值在 `src/data/ferryKnight.js`，影格的出手與收招時間也讀這裡。大盾的弧度就是擋得住的角度（`FERRY_SHIELD.arc`，120 度）。弩兵探頭時真的會往旁邊移動位置，影格只擺身體的傾斜，所以預覽裡看不到橫移。全隊共用的情報與近身名額在 `ferryKnight.js` 的 `FerryBand`。他在柳渡村的裝船碼頭出現，遺物長矛與頭盔沿用這份模型（`BOSS_WEAPON_LOOKS.heron_spear`、`FERRY_HEAD_LOOKS`）。Boss 陣容選「蒼鷺・艾德蒙與小隊」查看外觀。
 

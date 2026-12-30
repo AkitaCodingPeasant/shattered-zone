@@ -14,7 +14,7 @@ export const HAIR_STYLES = {
   slickback: '後梳油頭',
 };
 
-/** 角色專用、不開放給玩家選的髮型：低束髮（德里克）、被鹿角撥開的長髮（艾利昂） */
+/** 角色專用、不開放給玩家選的髮型：低束髮（德里克）、被鹿角撥開的長髮（凱隆） */
 const NPC_STYLES = ['lowTied', 'antlered'];
 export const hasHairStyle = (style) => Object.hasOwn(HAIR_STYLES, style) || NPC_STYLES.includes(style);
 
