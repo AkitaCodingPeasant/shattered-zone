@@ -25,6 +25,7 @@ import { DEFAULT_NAME } from '../data/playerName.js';
 import { askName, closeNameDialog } from '../ui/nameDialog.js';
 import { REPLY_SPEAKER } from '../data/nameReplies.js';
 
+const SHOWN_FRAMES = 2;    // 更新到第幾幀時，前一幀已經在畫面上
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
 const RETURN_TIME = 0.7;   // 演完鏡頭回到玩家身上的時間
 const CUT_TIME = 0.25;     // 跳過時先淡到黑的時間
@@ -383,6 +384,8 @@ export class Cutscenes {
     this.list = raid.bossTest ? [] : only ? [CUTSCENE[only]] : CUTSCENES.filter((s) => s.on && (!s.testOnly || test) && !(s.once && seen.includes(s.id)) && !(s.again && !seen.includes(s.again)));
     this.watched = [];   // 這局看過的 once 演出 id
     this.queue = [];
+    this.shown = 0;  // 演出畫過幾幀（到 SHOWN_FRAMES 為止）
+    this.held = [];  // 等畫面出來才執行的聲音與字幕（見 whenShown）
     this.cur = null;
     this.actors = new Map();
     this.beams = new Map();
@@ -625,13 +628,14 @@ export class Cutscenes {
 
   /** 戰局結束（放棄、釋放場景）：全部取消 */
   abort() {
-    this.queue.length = 0;
+    this.queue.length = this.held.length = 0;
     if (this.cur) this.clear();
   }
 
   // ---------- 播放 ----------
   update(dt) {
     const { cur } = this, { input } = this.raid;
+    if (this.shown < SHOWN_FRAMES && ++this.shown === SHOWN_FRAMES) for (const fn of this.held.splice(0)) fn();
     if (cur.asking) { // 等玩家輸入：步驟與字幕停住，畫面照樣動
       this.clock += dt;
       this.frame(dt);
@@ -712,7 +716,7 @@ export class Cutscenes {
     if (step.shake) cur.shake = Math.max(cur.shake, step.shake);
     const sounds = [step.sound ?? []].flat();
     if (step === cur.scene.steps[cur.i]) cur.stomp = sounds.includes('march') || sounds.includes('boots'); // 這兩種已經是整段的腳步聲
-    for (const id of sounds) SOUNDS[id]();
+    for (const id of sounds) this.whenShown(SOUNDS[id]);
     for (const { from, to, ...opt } of step.shot ?? []) stageShot(raid, this.rig, this.actor(from), aimPoint(this.point(to), typeof to !== 'string' && to[2] != null && typeof to[0] !== 'string'), opt);
     for (const at of step.clash ?? []) stageClash(raid, this.rig, this.point(at));
     if (step.blood) stageBlood(raid, this.actor(step.blood.from).stage.bladeTip(), rad(step.blood.yaw));
@@ -764,11 +768,20 @@ export class Cutscenes {
     this.ask();
   }
 
+  /**
+   * 聲音與字幕要等畫面出來才開始。跟著戰局開始的演出，第一步在載入時就先擺好（演員才會一起預先編譯著色器），
+   * 那時還看不到畫面，先留著，畫出第一幀之後再放。
+   */
+  whenShown(fn) {
+    if (this.shown < SHOWN_FRAMES) this.held.push(fn);
+    else fn();
+  }
+
   say(line) {
     const voice = line && voiceOf(line.name);
     this.cur.voice = voice ? { list: blips(line.text, line.left, voice), t: 0, i: 0 } : null;
     this.cur.line = line;
-    this.raid.ui.cinema.line(line);
+    this.whenShown(() => this.raid.ui.cinema.line(line));
   }
 
   aimCamera({ at, zoom, yaw, pitch, roll, fov, lift, time = 0, ease = 'smooth', follow = false, sway = 0 }) {
