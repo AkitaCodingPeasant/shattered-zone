@@ -65,7 +65,8 @@
  *   wear      { armor, helm, pack, weapon: true 穿上／false 藏起來 }：玩家身上的裝備逐件出現，只換外觀，演完全部恢復。
  *               播放時給了 live.worn（部位清單），盔甲與背包就只有清單裡的會藏起來（武器一律照寫的）
  *   line      { name, text, time }：字幕；不填 time 就依字數決定停留多久。over: true = 不等它說完就進下一步，台詞跨過後面的鏡頭
- *   ask       true：停下來跳出輸入欄讓玩家寫名字。跳過演出時也會問。台詞裡的 {名字} 會換成回答，結果交給 live.named
+ *   ask       true：停下來跳出輸入欄讓玩家寫名字。跳過演出時也會問。台詞裡的 {名字} 會換成回答，結果交給 live.named。
+ *               取了現有角色的名字時，奧托會說幾句話再問一次（nameReplies.js）
  *   fade      { to 0～1, color 預設黑, time }
  *   light     { color, power 亮度倍率, time }：把整個場景的光線染色；{ time } 恢復原狀。演完自動恢復
  *   beam      { 代號: { to 不透明度 0～1, time } }

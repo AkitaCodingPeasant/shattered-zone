@@ -23,6 +23,7 @@ import { makeVisClip } from './vision.js';
 import { CityWall, Factory, Gust } from './wallBlast.js';
 import { DEFAULT_NAME } from '../data/playerName.js';
 import { askName, closeNameDialog } from '../ui/nameDialog.js';
+import { REPLY_SPEAKER } from '../data/nameReplies.js';
 
 const SKIP_HOLD = 1;       // 按住空白鍵幾秒跳過
 const RETURN_TIME = 0.7;   // 演完鏡頭回到玩家身上的時間
@@ -636,6 +637,7 @@ export class Cutscenes {
       this.frame(dt);
       return;
     }
+    if (cur.reply) { this.updateReply(dt); return; }
     cur.t += dt;
     cur.time += dt * cur.speed;
     this.clock += dt;
@@ -733,7 +735,33 @@ export class Cutscenes {
       this.say(null); // 問句不要蓋住接著的簿子特寫
       cur.name = name;
       cur.live.named?.(name);
+    }, (lines) => {
+      cur.asking = false;
+      cur.skip = 0;
+      cur.reply = [...lines];
+      this.nextReply();
     });
+  }
+
+  /** 取了別人的名字：奧托一句一句說完再問一次。步驟停住；按住空白鍵只跳過這段話，跳過演出後的黑畫面也照樣說 */
+  updateReply(dt) {
+    const { cur } = this;
+    this.clock += dt;
+    cur.time += dt * cur.speed;
+    cur.skip = this.raid.input.isDown('Space') ? cur.skip + dt : 0;
+    this.raid.ui.cinema.skip(clamp01(cur.skip / SKIP_HOLD));
+    if (cur.skip >= SKIP_HOLD) { cur.reply.length = 0; this.say(null); }
+    this.frame(dt);
+    if (!cur.line) this.nextReply();
+  }
+
+  nextReply() {
+    const { cur } = this, text = cur.reply.shift();
+    if (text) { this.say({ name: REPLY_SPEAKER, text, left: lineTime({ text }) }); return; }
+    cur.reply = null;
+    cur.skip = 0;
+    this.raid.ui.cinema.skip(0);
+    this.ask();
   }
 
   say(line) {

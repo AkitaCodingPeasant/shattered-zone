@@ -123,6 +123,11 @@ body.cinema #prompt { display: none; } /* 進度條自己有設 visibility，會
 body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #name-box.hidden { display: none; }
 #name-box form { display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: #e9d9b0; border: 2px solid #5e2028; border-radius: 4px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+#name-box form { flex-wrap: wrap; max-width: 430px; }
+#name-box .name-reply { flex: 0 0 100%; color: #2a1d12; font-size: 16px; line-height: 1.6; }
+#name-box .name-reply.hidden { display: none; }
+#name-box .name-reply b { color: #5e2028; font-size: 14px; }
+#name-box .name-reply p { margin: 0; }
 #name-box label { color: #5b4630; font-size: 15px; }
 #name-box input { width: 220px; padding: 6px 4px; background: transparent; border: 0; border-bottom: 2px solid #8a6a3a; outline: none; color: #16100c; font: 24px 'DFKai-SB', 'BiauKai', 'KaiTi', serif; }
 #name-box input::placeholder { color: #a39577; opacity: 1; }
