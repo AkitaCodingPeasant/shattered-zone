@@ -529,8 +529,8 @@ export const itemValue = (it) => {
   if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
   v = Math.round(v * usesLeft(it));
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
-  // 背包、容器：連裡面的東西一起算
-  if (it.contents) for (const c of it.contents) v += itemValue(c);
+  // 背包、容器：連裡面的東西一起算，還沒搜到的不算（否則看價值就知道裡面有好東西）
+  if (it.contents) for (const c of it.contents) if (!c.hidden) v += itemValue(c);
   return v;
 };
 

@@ -463,20 +463,21 @@ export class RaidUI {
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
     const pack = p.bag.pack;
-    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
-    el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}` : '';
+    const worn = r.wornSearch(); // 身上沒搜完的背包：眼前的容器搜完才輪到
+    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}${worn ? '（搜索中…）' : ''}` : '';
     const vault = boxGrid(p.vault);
     el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     el.invVaultInfo.textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
     el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
     const loot = r.lootTarget;
     el.invLootCol.classList.toggle('hidden', !loot);
-    this.searchBar = null;
+    let searchOpts = { active: open };
     if (loot) {
-      el.invLootTitle.textContent = loot.searched ? loot.label : `${loot.label}（搜索中…）`;
+      const searching = r.nextSearchItem(loot);
+      el.invLootTitle.textContent = !searching && loot.searched ? loot.label : `${loot.label}（搜索中…）`;
       // 還沒搜到的物品顯示成「?」，正在搜的那件顯示進度
-      const searching = loot.searched ? null : r.nextSearchItem(loot);
-      const searchOpts = { active: open, revealed: r.revealedItem, searching };
+      searchOpts = { active: open, revealed: r.revealedItem, searching };
       const contents = gridHTML(loot.grid, 'loot', searchOpts);
       const body = loot.body;
       const bodyPack = r.invList('bodyPack')?.grid;
@@ -488,20 +489,19 @@ export class RaidUI {
         </div><div class="gear-r"><h3>口袋</h3>
         ${contents}
         ${bodyPack ? `<h3>背包 <span class="dim">${ITEMS[body.backpack.id].name} ${bodyPack.usedCells()}/${bodyPack.cells}</span></h3>
-        ${gridHTML(bodyPack, 'bodyPack', { active: open })}` : ''}
+        ${gridHTML(bodyPack, 'bodyPack', searchOpts)}` : ''}
         ${loot.overflow && !loot.overflow.isEmpty() ? `<h3>散落物品</h3>${gridHTML(loot.overflow, 'bodyOverflow', searchOpts)}` : ''}
       </div></div>` : contents;
-      this.searchBar = el.invLoot.querySelector('.search-bar i');
-      this.updateSearchBar();
     }
     r.revealedItem = null; // 出現動畫只播一次
     this.quests.render(r.quests);
-    this.renderWins();
+    this.renderWins(searchOpts);
+    this.updateSearchBar();
     this.dd.refresh();
   }
 
   /** 詳情視窗：跟隨物品目前所在的位置（不見了就關掉）；武器顯示改裝面板 */
-  renderWins() {
+  renderWins(searchOpts) {
     const r = this.raid, p = r.player, loot = r.lootTarget;
     for (const win of [...this.fw.wins]) {
       const it = win.item;
@@ -532,7 +532,7 @@ export class RaidUI {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
           : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
-          : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`) : '';
+          : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: box }));
       }
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
@@ -541,7 +541,7 @@ export class RaidUI {
   }
 
   updateSearchBar() {
-    const loot = this.raid && this.raid.lootTarget;
-    if (this.searchBar && loot) this.searchBar.style.width = `${Math.min(1, loot.searchT / loot.reveal) * 100}%`;
+    const width = `${this.raid.searchProgress * 100}%`;
+    for (const bar of this.el.inv.querySelectorAll('.search-bar i')) bar.style.width = width;
   }
 }
