@@ -305,17 +305,13 @@
 
   <!-- ===== 選擇地圖（按「準備」進來） ===== -->
   <div id="deploy" class="screen hidden">
-    <header>
-      <h2>選擇地圖</h2>
-      <b id="deploy-clock"></b>
-      <span class="dim">預覽：拖曳旋轉、滾輪縮放、右鍵平移、點一下畫面後可用 WASD 移動</span>
-      <button id="btn-deploy-back">返回倉庫</button>
-    </header>
-    <div class="deploy-body">
-      <div id="map-select"></div>
-      <div class="map-view"><iframe id="map-frame" title="地圖預覽"></iframe></div>
-    </div>
-    <button id="btn-deploy" class="primary">進入戰局</button>
+    <iframe id="map-frame" title="地圖預覽"></iframe>
+    <div class="deploy-shade"></div>
+    <button id="btn-deploy-back">返回倉庫</button>
+    <b id="deploy-clock"></b>
+    <nav id="map-select" aria-label="選擇地圖"></nav>
+    <div id="deploy-info"><h2></h2><p></p></div>
+    <button id="btn-deploy" class="primary">出發</button>
   </div>
 
   <!-- ===== 結算 ===== -->

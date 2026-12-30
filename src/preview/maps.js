@@ -21,7 +21,10 @@ import { makeContainerMesh, containerYaw } from '../game/containerArt.js';
  *   零件：每種牆、掩體、地面、階梯、高低差、河與橋、道具、箱子排在一起
  *   片段：自己打的（或從全圖截取的）ASCII 片段，改完按套用馬上看
  * 嵌入模式（?embed=1，遊戲出發前的選地圖畫面用 iframe 開）：只有全圖、沒有側欄與比例人偶，
- *   不標出生點（玩家、敵人），地圖文字用打包進遊戲的版本，鏡頭從整張斜看開始。
+ *   不標出生點（玩家、敵人），地圖文字用打包進遊戲的版本，鏡頭從遠處推近到整張斜看，再緩緩自轉到玩家動手為止。
+ *   遠看只標主要地區（maps/index.js 的 landmarks），拉近才出現其他地區與撤離點，重疊的字只留重要的。
+ *   &locked=1：還沒開放的地圖，蓋上霧、不標文字也不能操作。
+ *   傳給遊戲的訊息：map-ready 第一幀畫好了、map-escape 按了 Esc。
  */
 const $ = (id) => document.getElementById(id);
 
@@ -46,6 +49,7 @@ const MODES = { full: '全圖', parts: '零件', snippet: '片段' };
 
 const QUERY = new URLSearchParams(location.search);
 const EMBED = QUERY.has('embed');
+const LOCKED = EMBED && QUERY.has('locked');
 if (EMBED) document.body.classList.add('embed');
 let mapData = initialMapData;
 const ui = {
@@ -77,6 +81,8 @@ const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.3, 1200);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
+if (EMBED) scene.background.set(LOCKED ? 0x46525c : 0x0d1116); // 霧和背景同色
+if (LOCKED) controls.enabled = false;
 
 // ---------- 地圖資料 ----------
 let map = null;            // 目前顯示的地圖（parseTerrain 結果＋物件）
@@ -85,6 +91,7 @@ scene.add(root);
 const layers = { markers: null, names: null, crates: null, grid: null };
 let riverTime = null;
 let figures = [];          // 固定站位的人偶（零件模式）
+let embedLabels = [];      // 嵌入模式的文字，重要的排前面
 let fullText = null;       // 全圖原始文字 { layout, height }
 
 const rows = (t) => t.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
@@ -261,7 +268,10 @@ function show(m) {
   for (const e of map.extracts) {
     const x = (e.x + 0.5) * CELL, z = (e.y + 0.5) * CELL;
     markers.add(extractMesh(x, z, e.to));
-    if (e.name) markers.add(spriteLabel(e.name + (e.keys ? '（要鑰匙）' : ''), x, heightAt(x, z) + 3.4, z, 0.03, e.to ? TRANSIT_COLOR : '#9fe0a8'));
+    if (!e.name) continue;
+    const label = spriteLabel(e.name + (e.keys ? '（要鑰匙）' : ''), x, heightAt(x, z) + 3.4, z, EMBED ? 0.022 : 0.03, e.to ? TRANSIT_COLOR : '#9fe0a8');
+    label.userData.rank = 2;
+    markers.add(label);
   }
   const spawns = EMBED ? { player: [], enemy: [] } : { player: map.playerSpawns, enemy: map.enemySpawns };
   for (const [x, y] of spawns.player) markers.add(pin((x + 0.5) * CELL, (y + 0.5) * CELL, 0x5ab4ff));
@@ -273,6 +283,7 @@ function show(m) {
       const x = (cx + 0.5) * CELL, z = (cy + 0.5) * CELL;
       const label = spriteLabel(`◆ ${text}`, x, heightAt(x, z) + 4.6, z, 0.035, color);
       label.renderOrder = 11;
+      label.userData.rank = 0;
       markers.add(pin(x, z, new THREE.Color(color), 4), label);
     };
     for (const q of QUESTS) {
@@ -293,10 +304,14 @@ function show(m) {
   }
 
   const names = new THREE.Group();
+  const { landmarks } = mapData.mapInfo(ui.map);
   for (const d of map.districts) {
     if (d.hidden) continue;
     const x = (d.x + 0.5) * CELL, z = (d.y + 0.5) * CELL;
-    names.add(spriteLabel(d.name, x, heightAt(x, z) + 6, z, 0.045));
+    const major = !landmarks || landmarks.includes(d.name);
+    const label = spriteLabel(d.name, x, heightAt(x, z) + 6, z, !EMBED ? 0.045 : major ? 0.032 : 0.024, EMBED ? '#f3ead4' : undefined);
+    label.userData.rank = major ? 1 : 3;
+    names.add(label);
   }
   for (const [text, x, z, size] of map.labels) root.add(groundLabel(text, x, z, size));
 
@@ -305,6 +320,7 @@ function show(m) {
 
   Object.assign(layers, { crates, markers, names, grid: null });
   root.add(crates, markers, names);
+  embedLabels = EMBED ? [...markers.children, ...names.children].filter((o) => o.isSprite).sort((a, b) => a.userData.rank - b.userData.rank) : [];
   root.traverse((o) => { if (o.isMesh && !o.material.transparent && o.name !== 'ground' && o.name !== 'river') o.receiveShadow = true; });
   sun.shadow.needsUpdate = true;
   applyToggles();
@@ -520,6 +536,55 @@ function camOverview() {
   const d = Math.max(map.W / Math.max(1, camera.aspect / 1.4), map.H * 1.2) * CELL;
   setView(new THREE.Vector3(map.W * CELL / 2, 0, map.H * CELL / 2 + d * 0.05), new THREE.Vector3(0, d * 0.82, d * 0.55));
 }
+
+// ---------- 嵌入模式的鏡頭與文字 ----------
+const INTRO_TIME = 1.8, INTRO_FAR = 1.35; // 開場推近的秒數、從幾倍遠開始
+const EMBED_FAR = 1.14;                   // 比一般的整張斜看再退一點，旁邊的介面才不會壓到地圖
+const LIST_W = 250;                       // 左邊地圖清單的寬度（像素），文字不放在這裡
+const NEAR_VIEW = 0.62;                   // 鏡頭距離小於整張斜看的幾倍，就標出次要的文字
+let intro = null, overviewDist = 0;
+function startIntro() {
+  camOverview();
+  camera.position.sub(controls.target).multiplyScalar(EMBED_FAR).add(controls.target);
+  overviewDist = camera.position.distanceTo(controls.target);
+  intro = { t: 0, scale: INTRO_FAR };
+  camera.position.sub(controls.target).multiplyScalar(INTRO_FAR).add(controls.target);
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.25; // 四分鐘一圈
+  if (LOCKED) scene.fog = new THREE.Fog(scene.background, overviewDist * 0.5, overviewDist * 1.3);
+}
+/** 玩家自己動鏡頭了：停下開場與自轉 */
+function stopIntro() { intro = null; controls.autoRotate = false; }
+if (EMBED) controls.addEventListener('start', stopIntro);
+function stepIntro(dt) {
+  if (!intro) return;
+  intro.t = Math.min(1, intro.t + dt / INTRO_TIME);
+  const scale = 1 + (INTRO_FAR - 1) * (1 - intro.t) ** 3;
+  camera.position.sub(controls.target).multiplyScalar(scale / intro.scale).add(controls.target);
+  intro.scale = scale;
+  if (intro.t === 1) intro = null;
+}
+const labelAt = new THREE.Vector3();
+/** 決定哪些字要出現：依重要性排進畫面，太遠的次要文字和被擋到的淡出 */
+function stepLabels(dt) {
+  const near = camera.position.distanceTo(controls.target) < overviewDist * NEAR_VIEW;
+  const unit = 0.5 / Math.tan((camera.fov * Math.PI) / 360); // 字的大小 → 佔畫面高度的比例
+  const placed = [];
+  const left = LIST_W / view.clientHeight - camera.aspect / 2;
+  camera.updateMatrixWorld();
+  for (const s of embedLabels) {
+    labelAt.copy(s.position).project(camera);
+    const x = labelAt.x * camera.aspect / 2, y = labelAt.y / 2; // 以畫面高度為 1
+    const w = s.scale.x * unit / 2, h = s.scale.y * unit / 2;
+    const show = !LOCKED && labelAt.z < 1 && (near || s.userData.rank < 2) && x - w > left
+      && !placed.some((p) => Math.abs(p.x - x) < p.w + w && Math.abs(p.y - y) < (p.h + h) * 0.7);
+    if (show) placed.push({ x, y, w, h });
+    const m = s.material;
+    m.opacity = Math.max(0, Math.min(1, (s.userData.seen ? m.opacity : 0) + (show ? dt : -dt) * 4));
+    s.userData.seen = true;
+    s.visible = m.opacity > 0;
+  }
+}
 function camTop() {
   if (!map) return;
   const half = Math.tan((CAMERA.fov * Math.PI) / 360);
@@ -543,6 +608,7 @@ function groundHit(cx, cy) {
   return hit ? hit.point : null;
 }
 renderer.domElement.addEventListener('dblclick', (e) => {
+  if (LOCKED) return;
   const p = groundHit(e.clientX, e.clientY);
   if (!p) return;
   const off = camera.position.clone().sub(controls.target);
@@ -557,6 +623,8 @@ addEventListener('keydown', (e) => {
   const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName);
   if (e.ctrlKey && e.key === 'Enter' && ui.mode === 'snippet') { e.preventDefault(); rebuild(); return; }
   if (typing) return;
+  if (EMBED && e.code === 'Escape') { parent.postMessage({ type: 'map-escape' }, location.origin); return; }
+  if (LOCKED) return;
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -656,8 +724,9 @@ $('apply').onclick = () => rebuild();
 $('coverkind').onchange = () => rebuild();
 
 /** 依模式重建地圖。recenter：把鏡頭擺到合適的位置 */
+let announce = false; // 下一幀畫完要通知遊戲
 function rebuild(recenter = false) {
-  $('loading').style.display = 'flex';
+  if (!EMBED) $('loading').style.display = 'flex'; // 嵌入模式由遊戲淡入，不顯示載入字樣
   setTimeout(() => {
     try {
       let m;
@@ -677,7 +746,7 @@ function rebuild(recenter = false) {
           if (at && ui.mode === 'full') {
             const p = new THREE.Vector3((+at[1] + 0.5) * CELL, 0, (+at[2] + 0.5) * CELL);
             if (QUERY.get('view') === 'tilt') camTilt(p); else camGame(p);
-          } else if (ui.mode === 'full') { if (EMBED) camOverview(); else camTop(); }
+          } else if (ui.mode === 'full') { if (EMBED) startIntro(); else camTop(); }
           else camOverview();
         }
       }
@@ -686,6 +755,7 @@ function rebuild(recenter = false) {
       console.error(err);
     }
     $('loading').style.display = 'none';
+    announce = EMBED;
   }, 20);
 }
 
@@ -694,6 +764,7 @@ function resize() {
   const w = view.clientWidth, h = view.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  if (EMBED) camera.setViewOffset(w, h, -w * 0.05, h * 0.03, w, h); // 左邊和下面有介面，地圖往右上讓開
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -717,6 +788,7 @@ function frame(now) {
   if (keys.has('KeyD') || keys.has('ArrowRight')) pan.add(right);
   if (keys.has('KeyA') || keys.has('ArrowLeft')) pan.sub(right);
   if (pan.lengthSq()) {
+    if (EMBED) stopIntro();
     const dist = camera.position.distanceTo(controls.target);
     const speed = dist * 0.9 * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1);
     pan.normalize().multiplyScalar(speed * dt);
@@ -731,7 +803,9 @@ function frame(now) {
     controls.target.y += k;
     camera.position.y += k;
   }
+  if (EMBED) stepIntro(dt);
   controls.update();
+  if (EMBED) stepLabels(dt);
 
   const t = controls.target;
   sun.position.copy(t).add(SUN_OFFSET);
@@ -751,6 +825,7 @@ function frame(now) {
   if (!EMBED) $('hint').textContent = `${MODES[ui.mode]}${map ? ` ${map.W}×${map.H}` : ''} · 中心 ${center || '—'}${cellInfo ? `　｜　游標 ${cellInfo}` : ''}`;
 
   renderer.render(scene, camera);
+  if (announce) { announce = false; parent.postMessage({ type: 'map-ready', map: ui.map }, location.origin); }
   requestAnimationFrame(frame);
 }
 

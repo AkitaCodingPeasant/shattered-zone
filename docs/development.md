@@ -52,7 +52,7 @@
 | `npm run build` | 建置到 Git 忽略的 `dist/` |
 | `/` | 遊戲本體，可從選單進入 Boss 模擬與[特殊事件模擬器](special-operations.md#特殊事件模擬器)，以及 [Boss 競技場](gameplay.md#boss-競技場娛樂模式) |
 | `/characters.html` | 開發模式的角色預覽，可檢查武器、盔甲、陣營、Boss、髮型和動作 |
-| `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點。此頁也會打包進正式建置 |
+| `/maps.html` | 全圖、零件和 ASCII 片段。`?embed=1` 是選地圖畫面的嵌入模式，只有 3D 全圖並隱藏出生點，遠看標出的地區是 `src/data/maps/index.js` 的 `landmarks`；加 `&locked=1` 是未開放地圖的霧中樣子。此頁也會打包進正式建置 |
 | `/editor.html` | 開發模式的地圖編輯器 |
 | `/weapons.html` | 開發模式的武器調整工具，見[武器調整工具](#武器調整工具) |
 | `/quests.html` | 開發模式的任務線檢視（唯讀）：任務順序、目標、報酬與累計，可依地點篩選，並列出還沒接上任務的商人、地圖與貨品 |

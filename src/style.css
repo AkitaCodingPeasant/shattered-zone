@@ -245,8 +245,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #skill .bar { flex: 1; height: 6px; background: #2a2a2a; }
 #skill-bar { height: 100%; background: #6fb3ff; }
 #skill.ready #skill-bar { background: #9fd4ff; }
-#skill-select, #map-select { display: flex; flex-direction: column; gap: 6px; width: 370px; }
-#map-select { margin-bottom: 8px; }
+#skill-select { display: flex; flex-direction: column; gap: 6px; width: 370px; }
 .skill-card {
   background: #1f241f; border: 1px solid #3a403a; border-radius: 4px; padding: 6px 10px; cursor: pointer;
   display: flex; flex-direction: column; gap: 2px;
@@ -372,15 +371,35 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 /* 準備鈕（右下角常駐）與選地圖視窗 */
 #btn-ready { position: fixed; right: 28px; bottom: 20px; z-index: 40; font-size: 20px; padding: 12px 44px; letter-spacing: 4px; }
 /* 選擇地圖畫面 */
-#deploy { flex-direction: column; justify-content: flex-start; padding: 20px 28px; overflow: hidden; }
-#deploy header { display: flex; align-items: baseline; gap: 20px; width: 100%; }
-#deploy header h2 { margin: 0; }
-#btn-deploy-back { margin-left: auto; }
-.deploy-body { display: flex; gap: 20px; width: 100%; flex: 1; min-height: 0; margin: 14px 0 70px; }
-#map-select { flex: 0 0 340px; overflow-y: auto; }
-.map-view { flex: 1; min-width: 0; border: 1px solid #3a403a; border-radius: 6px; overflow: hidden; background: #0c0e0c; }
-#map-frame { width: 100%; height: 100%; border: 0; display: block; }
-#btn-deploy { position: fixed; right: 28px; bottom: 20px; font-size: 20px; padding: 12px 36px; }
+/* 3D 預覽鋪滿畫面，其他東西浮在上面。換地圖時預覽先淡出，新地圖畫好再淡入 */
+#deploy { padding: 0; overflow: hidden; background: #0a0c0f; color: var(--paper); }
+#deploy > * { position: absolute; }
+#map-frame { inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .25s; }
+#deploy.shown #map-frame { opacity: 1; transition-duration: .8s; }
+#deploy.shown.locked #map-frame { opacity: .6; }
+.deploy-shade { inset: 0; pointer-events: none; background:
+  linear-gradient(90deg, rgba(6,7,9,.85) 0%, rgba(6,7,9,.5) 18%, transparent 36%),
+  linear-gradient(0deg, rgba(6,7,9,.85) 0%, rgba(6,7,9,.4) 18%, transparent 34%),
+  linear-gradient(180deg, rgba(6,7,9,.55) 0%, transparent 14%); }
+#btn-deploy-back { left: 48px; top: 32px; padding: 6px 0; background: none; border: 0; font-size: 15px; color: #b9b09c; text-shadow: 0 1px 6px #000; }
+#btn-deploy-back:hover { color: #fff6e0; }
+#deploy-clock { right: 48px; top: 36px; font-size: 16px; font-weight: 600; letter-spacing: .05em; text-shadow: 0 1px 6px #000; pointer-events: none; }
+#map-select { left: 48px; top: 17vh; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+#map-select button { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 24px 8px 0; background: none; border: 0;
+  font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: .08em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
+#map-select button::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 0; background: var(--crimson); transform: translateY(-50%); transition: height .18s; }
+#map-select button:hover { color: #fff6e0; }
+#map-select button.locked { color: #77736a; }
+#map-select button.locked:hover { color: #a59c8a; }
+#map-select button.on { padding-left: 18px; color: #fff6e0; }
+#map-select button.locked.on { color: #b9b09c; }
+#map-select button.on::before { height: 24px; }
+#map-select svg { width: 13px; height: 15px; fill: currentColor; }
+#deploy-info { left: 48px; right: 320px; bottom: 44px; max-width: 760px; text-shadow: 0 2px 8px #000; pointer-events: none; }
+#deploy-info h2 { margin: 0 0 8px; font-size: 42px; line-height: 1.2; letter-spacing: .06em; color: #fff6e0; }
+#deploy-info p { margin: 0; font-size: 16px; line-height: 1.6; color: #cfc6b2; }
+#btn-deploy { right: 48px; bottom: 44px; min-width: 190px; font-size: 22px; padding: 14px 40px; letter-spacing: .15em; }
+#deploy.locked #btn-deploy { display: none; }
 /* 盔甲・背包：3 格的總寬與口袋 4 格對齊 */
 .grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
 .eslots .cell { width: auto; }

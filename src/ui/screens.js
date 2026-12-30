@@ -32,6 +32,7 @@ import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/l
 import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
+const LOCK_ICON = '<svg viewBox="0 0 13 15" role="img" aria-label="尚未開放"><path d="M2 6V4.5a4.5 4.5 0 0 1 9 0V6h1v9H1V6zm2 0h5V4.5a2.5 2.5 0 0 0-5 0z"/></svg>';
 const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
@@ -179,6 +180,12 @@ export class StashScreen {
     $('map-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-map]');
       if (card) this.pickMap(card.dataset.map);
+    });
+    // 3D 預覽（iframe）傳來的訊息：第一幀畫好了、在預覽裡按了 Esc
+    window.addEventListener('message', (e) => {
+      if (e.source !== $('map-frame').contentWindow || !this.choosingMap) return;
+      if (e.data?.type === 'map-ready' && e.data.map === this.viewMap) $('deploy').classList.add('shown');
+      if (e.data?.type === 'map-escape' && !$('btn-deploy').disabled) { window.focus(); this.closeDeploy(); }
     });
     // Dev：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、材料（每種補到製作、擴建或以物易物單次最多要用的數量）與彈藥，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
@@ -816,32 +823,42 @@ export class StashScreen {
     $('skill-pop').classList.add('hidden');
     this.fw.closeAll();
     showScreen('deploy');
-    this.deployMap = null;
+    this.viewMap = this.deployMap = null;
     const save = this.getSave();
-    $('deploy-clock').textContent = `現在是${clockText(save.clock)}`;
+    $('deploy-clock').textContent = clockText(save.clock);
     this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : DEPLOY_MAPS.findLast((m) => mapOpen(save, m.id)).id);
   }
 
   /** 回倉庫（放掉預覽的 3D 場景） */
   closeDeploy() {
+    clearTimeout(this.mapTimer);
+    $('deploy').classList.remove('shown');
     $('map-frame').src = 'about:blank';
     if (this.deployBack) { this.deployBack(); return; }
     showScreen('stash');
     this.render();
   }
 
-  /** 選地圖：右邊用地圖預覽器（maps.html 的嵌入模式）顯示 3D 全圖，不標出生點 */
+  /** 選地圖：背景用地圖預覽器（maps.html 的嵌入模式）顯示 3D 全圖，不標出生點。還沒開放的只能隔著霧看，不能出發 */
   pickMap(id) {
-    const save = this.getSave();
-    if (this.deployMap === id || !mapOpen(save, id)) return;
-    this.deployMap = id;
-    $('map-frame').src = `/maps.html?embed=1&map=${id}`;
-    $('map-select').innerHTML = DEPLOY_MAPS.map((m) => !mapOpen(save, m.id) ? `
-      <div class="skill-card locked"><b>${m.name}</b><span>尚未開放：${mapUnlockText(m.id)}</span></div>` : `
-      <div class="skill-card ${id === m.id ? 'on' : ''}" data-map="${m.id}">
-        <b>${m.name}</b><span>${m.desc}</span>
-      </div>`).join('');
-    $('btn-deploy').textContent = `進入「${mapInfo(id).name}」`;
+    if (this.viewMap === id || $('btn-deploy').disabled) return; // disabled＝正在進戰局
+    const save = this.getSave(), open = mapOpen(save, id), info = mapInfo(id);
+    this.viewMap = id;
+    this.deployMap = open ? id : null;
+    const root = $('deploy'), wasShown = root.classList.contains('shown');
+    root.classList.remove('shown');
+    clearTimeout(this.mapTimer);
+    // 等舊地圖淡出再換，載入時的空白才不會閃出來
+    this.mapTimer = setTimeout(() => {
+      if (this.choosingMap) $('map-frame').src = `/maps.html?embed=1&map=${id}${open ? '' : '&locked=1'}`;
+    }, wasShown ? 250 : 0);
+    root.classList.toggle('locked', !open);
+    $('map-select').innerHTML = DEPLOY_MAPS.map((m) => {
+      const locked = !mapOpen(save, m.id);
+      return `<button type="button" class="${id === m.id ? 'on' : ''}${locked ? ' locked' : ''}" data-map="${m.id}"${id === m.id ? ' aria-current="true"' : ''}>${m.name}${locked ? LOCK_ICON : ''}</button>`;
+    }).join('');
+    $('deploy-info').querySelector('h2').textContent = info.name;
+    $('deploy-info').querySelector('p').textContent = open ? info.desc : `尚未開放：${mapUnlockText(id)}`;
   }
 
   /** 商人說話（接受、交付任務時取代寒暄） */
