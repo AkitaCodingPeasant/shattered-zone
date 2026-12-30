@@ -119,19 +119,16 @@ class HeavyConvoy extends Convoy {
     this.d.lure(this.route[Math.floor(this.route.length / 2)]);
   }
 
-  /** 這局已經有同一位 Boss 時，死了、正在交戰或玩家看得到他就不能來；還在等玩家入場的，玩家不能在附近 */
+  /** 這局已經有同一位 Boss 時，死了、正在交戰或玩家看得到他就不能來 */
   canEscort(id) {
-    const { raid, d } = this, old = raid.bosses.find((b) => b.typeId === id);
-    if (old) return old.alive && !old.sees && d.clear(old.pos, 45);
-    const post = raid.entrances.find(([boss]) => boss === id)?.[1];
-    return !post || d.clear(raid.world.cellCenter(...post.boss), 45);
+    const old = this.raid.bosses.find((b) => b.typeId === id);
+    return !old || (old.alive && !old.sees && this.d.clear(old.pos, 45));
   }
 
   /** Boss 和他的手下跟著 group 走。這局已經有同一位時就由他來，不會出現兩個 */
   escortBoss(id, group) {
     if (!this.canEscort(id)) return null;
     const { raid, d } = this, old = raid.bosses.find((b) => b.typeId === id);
-    raid.entrances = raid.entrances.filter(([boss]) => boss !== id);
     let boss = old;
     const units = old ? [old, ...(old.members ?? []).filter((m) => m.alive)] : d.spawnBoss(id, group.rally);
     boss = units[0];
@@ -189,7 +186,9 @@ class HeavyConvoy extends Convoy {
       this.fighting = false;
       this.tidyT = CONVOY.tidy;
       if (alive(foes) && !wagon.opened) this.seize();
+      if (alive(this.owner) && !wagon.opened) this.callRelief();
     }
+    if (this.relief && !this.updateRelief(dt)) return false;
     // 贏家先整理一下再上路
     if (this.tidyT > 0) {
       this.tidyT -= dt;
@@ -197,6 +196,33 @@ class HeavyConvoy extends Convoy {
       return alive(this.owner) ? false : super.update(dt);
     }
     return super.update(dt);
+  }
+
+  /** 打贏的一方叫人來補齊倒下的（Boss 不補） */
+  callRelief() {
+    const { d, owner, wagon } = this, { far, pace, limit } = CONVOY.relief;
+    const lost = [...owner.members, ...owner.followers].filter((e) => !e.alive).length, at = lost && d.entry(wagon.pos, { min: far });
+    if (!at) return;
+    const captain = !owner.alive.some((e) => e.typeId === 'captain');
+    d.squad({ faction: owner === this.foes ? this.plan.foe : this.faction, size: lost, at, elite: 'elite', captain, march: { pace } }, (group) => {
+      group.goTo(wagon.pos);
+      this.relief = group;
+      this.reliefT = limit;
+      d.msg('援軍正在趕往貨車');
+    });
+  }
+
+  /** 援軍跑到貨車旁就併進隊伍；回傳 true 表示可以上路了 */
+  updateRelief(dt) {
+    const { relief, owner, wagon } = this;
+    if (!alive(relief)) { this.relief = null; return true; }
+    relief.advance(dt);
+    this.reliefT -= dt;
+    if (this.reliefT > 0 && !(relief.calm && flat(relief.rally, wagon.pos) < 12)) return false;
+    relief.stop();
+    this.relief = null;
+    owner.take(relief.alive);
+    return true;
   }
 
   /** 伏擊方搶到貨車，拉回自己的地盤 */
@@ -212,9 +238,13 @@ class HeavyConvoy extends Convoy {
     this.t = Math.min(this.t, CONVOY.limit - 420); // 拉回去還要走一段
   }
 
-  end() { if (this.foes && this.foes !== this.owner && alive(this.foes)) this.d.leave(this.foes); }
+  end() {
+    if (this.foes !== this.owner && alive(this.foes)) this.d.leave(this.foes);
+    if (alive(this.relief)) this.d.leave(this.relief);
+  }
   text() {
     if (this.fighting) return '遭到伏擊';
+    if (this.relief) return '等待援軍';
     return this.owner && this.owner === this.foes && !this.idleT ? `被${FACTIONS[this.plan.foe].name}搶走` : super.text();
   }
 }

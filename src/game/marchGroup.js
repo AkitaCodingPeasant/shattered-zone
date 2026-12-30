@@ -46,6 +46,12 @@ export class MarchGroup extends EnemyGroup {
   get calm() { return this.alive.every((e) => e.resting) && this.followers.every((e) => !e.alive || e.resting) && !(this.boss?.alive && this.boss.sees); }
   get units() { return [...this.alive, ...[this.boss, ...this.followers].filter((e) => e?.alive)]; }
 
+  /** 收編別隊的人 */
+  take(units) {
+    this.members = [...this.alive, ...units];
+    for (const e of units) { e.group = this; e.home = this.rally; }
+  }
+
   /** 出發去 pos。done(走得到, 路線長度)；weights 讓路線避開某些格子（World.findPath） */
   goTo(pos, { weights = null, limit = PATH_LIMIT, done = null } = {}) {
     this.arrived = this.failed = false;

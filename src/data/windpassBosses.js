@@ -1,7 +1,7 @@
 import { PLAYER } from '../config.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 
-export const WINDPASS_BOSS_HP = { hunter: 125, leon: 220 };
+export const WINDPASS_BOSS_HP = { hunter: 125, leon: 320 };
 
 // timing 以秒為單位。shot 是這名 Boss 的最終射擊數值，普通燧發長槍照物品數值。
 export const HUNTER_SHOT = { range: 100, damage: 75, pen: 4 };
@@ -19,20 +19,21 @@ export const HUNTER_BUTTSTROKE = {
 };
 
 // 接敵、追擊與返回使用以里昂為起點的可走距離。刀手奔跑速度已包含裝備減速。
+// reaction 反應時間、windupMul 近戰前搖倍率、attackGap 出手間隔、dodge 翻滾閃避的機率，欄位同 enemy.js 的兵種。
 export const FLAME_SQUAD = {
   blade: {
-    base: 'bandit', name: '焚風刀手', hp: 100, weapon: 'saber', armor: ['armor_leather', 'helm_iron'], skill: 'roll',
+    base: 'bandit', name: '焚風刀手', hp: 130, reaction: 0.35, windupMul: 1.7, attackGap: [0.35, 0.7], dodge: 0.5, weapon: 'saber', armor: ['armor_leather', 'helm_iron'], skill: 'roll',
     sprint: PLAYER.sprint * 1.05, engageDistance: 50, pursuitDistance: 75, returnDistance: 5,
   },
   axe: {
-    base: 'captain', name: '焚風斧手', hp: 250, weapon: 'poleaxe', armor: ['armor_plate', 'helm_iron'],
+    base: 'captain', name: '焚風斧手', hp: 300, reaction: 0.3, windupMul: 1.45, attackGap: [0.4, 0.8], weapon: 'poleaxe', armor: ['armor_plate', 'helm_iron'],
     engageDistance: 15, pursuitDistance: 20, returnDistance: 10,
   },
   // damage 是每發弩箭的最終傷害（還沒扣護甲），取代武器本身的傷害；掉落的手弩維持原數值
   crossbow: {
-    base: 'crossbowman', name: '焚風弩手', hp: 80, weapon: 'handxbow', armor: ['armor_leather', 'helm_iron'],
+    base: 'crossbowman', name: '焚風弩手', hp: 110, reaction: 0.35, weapon: 'handxbow', armor: ['armor_leather', 'helm_iron'],
     sprint: PLAYER.sprint * 1.1, engageDistance: 50, pursuitDistance: 75, returnDistance: 5,
-    damage: 30, dmgMul: 1, crit: 0, ap: 0, view: 40, aimTime: 0.55, aimErr: 0.01,
+    damage: 36, dmgMul: 1, crit: 0, ap: 0, view: 40, aimTime: 0.45, aimErr: 0.01,
   },
 };
 /**
@@ -53,6 +54,8 @@ export const BOSS_SQUADS = {
   ferryKnight: ['shield', 'shield', 'bow', 'bow', 'spear', 'spear'], // 數值見 ferryKnight.js
   gatekeeper: Array(6).fill('gunner'), // 數值見 gatekeeper.js
 };
+// 里昂本人的射擊與走位，蓋在 enemy.js 的弩手設定上；dmgMul 乘在焚風的弩的傷害上
+export const LEON_SKILL = { speed: 3.4, run: 5.4, reaction: 0.3, aimTime: 0.4, aimErr: 0.012, dmgMul: 0.85 };
 export const LEON_RANGE = 50;
 export const LEON_FOV = Math.PI * 4 / 3;
 export const FLAME_RETURN_BUFFER = 2; // 超出歸隊目標多遠才會開始跟隨里昂（公尺）

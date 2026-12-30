@@ -3,7 +3,7 @@ import { angleDiff } from '../core/util.js';
 import { armorMove } from '../data/armor.js';
 import {
   WINDPASS_BOSS_HP, HUNTER_SHOT, HUNTER_TIMING, HUNTER_BUTTSTROKE, HUNTER_AVOID_DISTANCE,
-  FLAME_SQUAD, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLAME_MELEE, FLAME_GUARD_HOLD, FLANK_SHOOTER,
+  FLAME_SQUAD, LEON_SKILL, LEON_RANGE, LEON_FOV, FLAME_RETURN_BUFFER, FLAME_WEAKENED_WINDUP, FLAME_MELEE, FLAME_GUARD_HOLD, FLANK_SHOOTER,
 } from '../data/windpassBosses.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
@@ -22,7 +22,7 @@ const HUNTER = {
 const LEON = {
   ...ENEMY_TYPES.crossbowman, name: BOSSES.leon.name, weapon: BOSSES.leon.weaponId,
   hp: WINDPASS_BOSS_HP.leon, view: LEON_RANGE, fov: LEON_FOV, band: [ENEMY_TYPES.crossbowman.band[0], LEON_RANGE],
-  armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true },
+  armor: ['armor_studded', 'helm_iron'], mods: null, ap: 0, crit: 0, attacks: { mercenary: true }, ...LEON_SKILL,
 };
 export class Hunter extends Enemy {
   constructor(raid, pos, site) {
@@ -361,7 +361,7 @@ export class FlameSquadMember extends Enemy {
     const base = ENEMY_TYPES[gear.base];
     const run = gear.sprint ? gear.sprint / armorMove(gear.armor.map((id) => ({ id }))) : base.run;
     super(raid, 'flameteam', pos, 'witch', {
-      ...base, ...gear, run, skill: gear.skill ?? null, dodge: gear.skill ? ENEMY_TYPES.swordsman.dodge : 0,
+      ...base, ...gear, run, skill: gear.skill ?? null, dodge: gear.dodge ?? 0,
       mods: null, attacks: LEON.attacks,
     });
     this.name = gear.name;
