@@ -642,8 +642,9 @@ export function fitsSlot(id, slot) {
 export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]);
 
 /** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
-export function rollLoot(tableId, swap = {}) {
-  const t = LOOT[tableId];
+export const rollLoot = (tableId, swap) => rollTable(LOOT[tableId], swap);
+/** 骰一張掉落表 { rolls, entries }（格式同 LOOT） */
+export function rollTable(t, swap = {}) {
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
   const out = [];

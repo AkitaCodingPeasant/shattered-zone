@@ -11,6 +11,7 @@ import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
+import { eventBanner, clearEventBanner } from './eventBanner.js';
 import { clockText } from '../data/dayCycle.js';
 import { Cinema } from './cinema.js';
 import { Speaker } from './speaker.js';
@@ -144,6 +145,7 @@ export class RaidUI {
   }
 
   unbind() {
+    clearEventBanner();
     this.hints.reset();
     this.raid = null;
     this.el.hud.classList.add('hidden');
@@ -164,6 +166,9 @@ export class RaidUI {
 
   /** 任務推進：提示欄顯示幾秒（內容見 hintBar.js） */
   notice(n) { this.hints.notice(n); }
+
+  /** 隨機事件的鐘聲或號角：畫面上方的橫幅 */
+  banner(b) { eventBanner(b); }
 
   /** 任務完成：右下角通知 */
   toast(t) { questToast(t); }
@@ -360,8 +365,9 @@ export class RaidUI {
   /** 右上角：特殊行動、撤離點方向（畫面上方 = -Z）、任務目標 */
   updateInfo() {
     const r = this.raid, p = r.player;
-    const op = r.operations?.hud();
-    setMarkup(this.el.extracts, (op ? `<div class="op"><b>特殊行動・${op.name}</b> <small>${op.step}</small>
+    const op = r.operations?.hud(), ev = r.events?.hud();
+    setMarkup(this.el.extracts, (ev ? `<div class="op ${ev.tone}"><b>${ev.name}</b>
+      <div>${ev.text}${ev.left != null ? ` <b>${Math.floor(ev.left / 60)}:${String(ev.left % 60).padStart(2, '0')}</b>` : ''}</div></div>` : '') + (op ? `<div class="op"><b>特殊行動・${op.name}</b> <small>${op.step}</small>
       <div>${op.text} ${op.count}${op.left != null ? ` <b>${Math.floor(op.left / 60)}:${String(op.left % 60).padStart(2, '0')}</b>` : ''}</div></div>` : '')
       + r.extracts.map((ex) => {
       if (ex.closed) return `<div class="ex closed">${ex.name} 關閉中</div>`;

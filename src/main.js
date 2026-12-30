@@ -11,6 +11,7 @@ import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
+import { freshEventClock } from './game/raidEvents.js';
 import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { QUEST, QUESTS } from './data/quests.js';
@@ -299,7 +300,8 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
       hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote, onSleep: sleepUntil },
-      clock: sim || opening || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock,
+      eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
+      clock: event?.clock ?? (sim || opening || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),
     });
     if (arena) arenaHud.bind(nextRaid);
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
@@ -405,6 +407,7 @@ function onRaidEnd(res) {
     for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q));
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
+    save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
     res.crafted = tickCrafts(save);
     if (res.outcome === 'extracted') {

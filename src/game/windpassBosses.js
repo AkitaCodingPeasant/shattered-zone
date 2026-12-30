@@ -55,7 +55,7 @@ export class Hunter extends Enemy {
   onAttacked(attacker, blocked) {
     if (this.hostileTo(attacker)) super.onAttacked(attacker, blocked);
   }
-  doPatrol(dt) { this.moveOnPatrolRoute(dt); }
+  doPatrol(dt) { if (this.marching) this.followMarch(dt); else this.moveOnPatrolRoute(dt); }
   hear() {}
   attackWarn() { return 0; }
   get playerAimWarning() {

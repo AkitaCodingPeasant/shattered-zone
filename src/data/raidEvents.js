@@ -1,0 +1,196 @@
+import { gunAmmo } from './ammo.js';
+
+/**
+ * 戰局隨機事件的數值與地點。行為在 game/raidEvents.js（計時與共用零件）和 game/raidEventKinds.js（每種事件）。
+ * 時間單位是秒，距離是公尺；地圖座標是格（1 格＝1 公尺）。
+ *
+ * TIMING
+ *   big、small   大、小事件累積多久發生一次 [最短, 最長]。只算戰局內的時間，跨局累積（存檔的 raidEvents）
+ *   quiet        進場多久內不發生大事件
+ *   clear        事件的人離玩家至少多遠才能出現，而且要在視線外
+ *   simNotice    事件模擬器把預告縮短成幾秒
+ * EVENTS 每種事件：
+ *   name         名稱；big 是不是大事件；sound 'bell' 鐘聲／'horn' 號角；strokes 敲幾下
+ *   notice       提前多久預告；after 預告文字接在名稱後面的「N 分鐘後」由程式產生
+ *   weight       小事件的權重；night 夜晚的權重倍率（0 = 夜晚不會），day 白天的權重倍率
+ *   tone         地圖標記的顏色：'danger' 紅、'chance' 金
+ * MAP_EVENTS 每張地圖會發生什麼（沒列的地圖沒有事件，也不累積時間）：
+ *   big          false＝不累積大事件，也不會發生
+ *   small        只從這幾種小事件抽；省略＝全部
+ *   routes       車隊路線的兩端 [[x, y], [x, y]]，兩個方向都會走
+ *   convoy       白天的一般車隊可能是哪些陣營；夜晚固定是黑商
+ *   heavy        重兵車隊 [{ faction, boss, guards 護送人數, foe 伏擊方, foes 人數, foeBoss, foeBossChance }]
+ *   dens         陣營的地盤：伏擊方搶到貨車後拉回這裡
+ *   passing      Boss 過境會來哪幾位（平常不在這張地圖的）
+ *   spots        臨時撤離點 [{ name, x, y }]
+ *   fronts       邊境衝突的戰場 [{ name, sides: [[x, y], [x, y]] }]，兩邊相隔約 40 公尺
+ *   keepout      大軍不進去的範圍 [[x, y, 寬, 深]]
+ */
+export const TIMING = { big: [50 * 60, 70 * 60], small: [8 * 60, 15 * 60], quiet: 180, clear: 80, simNotice: 8 };
+
+export const EVENTS = {
+  convoy: { name: '車隊經過', sound: 'bell', strokes: 2, weight: 25, tone: 'chance' },
+  exitShut: { name: '撤離點封閉', sound: 'bell', strokes: 1, notice: 60, weight: 20, tone: 'danger' },
+  bossPass: { name: 'Boss 過境', sound: 'bell', strokes: 3, weight: 15, tone: 'danger' },
+  raven: { name: '渡鴉出沒', sound: 'bell', strokes: 3, weight: 15, day: 0, tone: 'danger' },
+  heavyConvoy: { name: '重兵車隊', sound: 'bell', strokes: 4, weight: 10, tone: 'chance' },
+  tempExit: { name: '臨時接應', sound: 'bell', strokes: 1, weight: 10, night: 1.6, tone: 'chance' },
+  whiteRaven: { name: '白渡鴉將至', sound: 'fading', strokes: 5, notice: 180, weight: 5, tone: 'danger' },
+  lockdown: { name: '全面封鎖', big: true, sound: 'horn', strokes: 3, notice: 120, tone: 'danger' },
+  army: { name: '大軍壓境', big: true, sound: 'horn', strokes: 4, notice: 120, tone: 'danger' },
+  clash: { name: '邊境衝突', big: true, sound: 'horn', strokes: 2, notice: 120, tone: 'danger' },
+};
+export const BIG_EVENTS = Object.keys(EVENTS).filter((id) => EVENTS[id].big);
+export const SMALL_EVENTS = Object.keys(EVENTS).filter((id) => !EVENTS[id].big);
+
+export const MAP_EVENTS = {
+  ferry: {
+    big: false, small: ['convoy', 'exitShut', 'tempExit'], convoy: ['witch'],
+    routes: [[[486, 130], [215, 272]], [[427, 274], [458, 88]]],
+    spots: [{ name: '接應・溪口', x: 149, y: 215 }, { name: '接應・南河岸', x: 300, y: 246 }, { name: '接應・上游水閘', x: 214, y: 44 }, { name: '接應・濕地', x: 69, y: 259 }],
+  },
+  harbor: {
+    big: true, convoy: ['witch'],
+    routes: [[[54, 192], [600, 68]], [[660, 398], [54, 192]], [[396, 420], [102, 54]], [[70, 302], [664, 334]]],
+    heavy: [{ faction: 'witch', boss: 'ironFist', guards: 8, foe: 'raider', foes: 12, foeBoss: 'josh', foeBossChance: 0.5 }],
+    dens: { raider: [104, 68] },
+    passing: ['hunter'],
+    spots: [{ name: '接應・港口碼頭', x: 215, y: 285 }, { name: '接應・外港街', x: 500, y: 240 }, { name: '接應・修道院後山', x: 470, y: 70 }, { name: '接應・南岸倉庫街', x: 270, y: 345 }],
+    fronts: [{ name: '城外田園', sides: [[60, 176], [88, 204]] }, { name: '鹽沼', sides: [[156, 338], [184, 366]] }],
+    keepout: [[297, 20, 108, 121]],
+  },
+  windpass: {
+    big: true, convoy: ['witch', 'tribe'],
+    routes: [[[576, 191], [239, 388]], [[582, 58], [57, 49]], [[576, 191], [25, 278]], [[239, 388], [582, 58]]],
+    heavy: [
+      { faction: 'witch', boss: 'leon', guards: 6, foe: 'tribe', foes: 12 },
+      { faction: 'tribe', guards: 11, foe: 'witch', foes: 12 }, // 獵團的 Boss 之後再補，先由精銳隊長帶隊
+    ],
+    dens: { tribe: [508, 50], witch: [140, 190] },
+    passing: ['josh', 'ironFist'],
+    spots: [{ name: '接應・倒木空地', x: 401, y: 60 }, { name: '接應・南嶺', x: 302, y: 318 }, { name: '接應・界河渡口', x: 445, y: 200 }, { name: '接應・荒廢林屋', x: 110, y: 350 }],
+    fronts: [{ name: '邊境舊關前', sides: [[522, 164], [522, 204]] }, { name: '界河旁', sides: [[413, 182], [453, 182]] }],
+    keepout: [[112, 90, 58, 80], [466, 142, 50, 62]],
+  },
+};
+
+/**
+ * 事件士兵的技巧加成（乘在 enemy.js 的兵種數值上）：裝備普通、反應與準頭比較好。
+ *   reaction 反應時間、aimTime 瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 攻擊間隔（都是倍率，越小越強）
+ *   dodge    至少有這個機率翻滾閃開玩家的攻擊
+ */
+export const ELITE = {
+  guard: { reaction: 0.85, aimTime: 0.9, aimErr: 0.8, windup: 0.95, gap: 0.9, dodge: 0.25 },
+  elite: { reaction: 0.6, aimTime: 0.75, aimErr: 0.55, windup: 0.85, gap: 0.75, dodge: 0.45 },
+};
+/** 地圖強度表（difficulty.js）沒列的陣營在事件裡用的裝備等級，格式同 gear */
+export const EVENT_GEAR = {
+  regular: { tiers: [[3, 75], [4, 25]], captain: 4, weapon: 3, master: 0 },
+  tribe: { tiers: [[2, 30], [3, 50], [4, 20]], captain: 4, weapon: 3, master: 0 },
+  merchant: { tiers: [[2, 55], [3, 40], [4, 5]], captain: 4, weapon: 3, master: 0 },
+};
+
+/** 隊伍組成（兵種 id，第一個是隊長）；人數比清單多時從第二個開始循環 */
+export const SQUADS = {
+  witch: ['captain', 'musketeer', 'swordsman', 'crossbowman', 'swordsman', 'musketeer'],
+  regular: ['captain', 'musketeer', 'swordsman', 'musketeer', 'swordsman'],
+  tribe: ['captain', 'crossbowman', 'swordsman', 'crossbowman', 'musketeer'],
+  raider: ['captain', 'musketeer', 'bandit', 'swordsman', 'musketeer', 'crossbowman'],
+  merchant: ['captain', 'musketeer', 'swordsman', 'crossbowman'],
+};
+
+/**
+ * CONVOY 車隊：guards 一般車隊的人數、nightGuards 黑商夜運的人數、ferryGuards 柳渡村的人數；pace 前進速度（公尺／秒）；
+ *   limit 最久走多久；linger 護衛全滅後地圖再標多久；
+ *   ambush 遇伏擊的機率、at 伏擊點在路線的幾成、trigger 貨車多近時動手、off 離路多遠；tidy 贏家整理多久再拉車走
+ * WAGON 貨車：pry 撬開要按住多久；guard 護衛在這個距離內不能撬；noise 撬車的聲音多遠聽得到、every 每隔多久一聲；park 停多久後變成掩體
+ */
+export const CONVOY = { guards: [6, 8], nightGuards: [4, 5], ferryGuards: [6, 6], pace: 1.9, limit: 720, linger: 180, ambush: 0.8, at: [0.4, 0.6], trigger: 26, off: [10, 20], tidy: 60 };
+export const WAGON = { pry: 8, guard: 25, noise: 40, every: 1.6, park: 2.5 };
+
+/** exitShut 暫時封閉多久、永久關閉與另開新點的機率；far 不選離玩家這麼近的；keep 至少留幾處不用鑰匙的 */
+export const EXIT_SHUT = { time: [180, 300], forever: 0.5, reopen: 0.5, far: 60, keep: 2 };
+export const TEMP_EXIT = { time: 300 };
+export const BOSS_PASS = { stay: 600, circle: 45, passers: 90 };
+/** 渡鴉：人數、待多久、每一站離多遠 */
+export const RAVENS = { count: [1, 3], stay: [300, 600], leg: [50, 140], pace: 4.2 };
+/** 白渡鴉：來幾名（各從一個角落）、多久重新找最近的人、走不到的人多久後再試 */
+export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 };
+
+/**
+ * LOCKDOWN 全面封鎖。search 封鎖搜索：關多久、幾隊、每隊幾人、聽到玩家開槍會來查看的距離、每隊換地點的距離；
+ *   garrison 重兵駐守：多久、每處幾人
+ * ARMY 大軍壓境：lanes 幾隊、size 每隊幾人、gap 隊距、step 每次往前推多遠、pace 速度、limit 最久多久、
+ *   wait 落後太久就不等了、aid 旁邊的隊伍來支援多久、hear 多遠的聲音才會理會、detour 路太繞就放棄這一段
+ * CLASH 邊境衝突：size 每邊幾人、more 人數先掉到 half 以下的一方增援幾人、stare 對峙多久、gather 最久等多久集合、clean 贏家留多久、
+ *   limit 開打後最久多久
+ */
+export const LOCKDOWN = { search: { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] }, garrison: { time: 600, size: 4 } };
+export const ARMY = { lanes: 10, size: 5, gap: 40, step: 40, pace: 3.2, limit: 720, wait: 30, aid: 25, hear: 40, detour: 170 };
+export const CLASH = { size: 15, more: 5, half: 7, stare: 30, gather: 100, clean: 180, limit: 600 };
+
+const guns = (suffix, w, min, max) => gunAmmo(suffix).map((id) => [id, w, min, max]);
+/** 後續獎勵的掉落表（格式同 containers.js 的 rolls、loot）。貨車的貨一個人搬不完 */
+export const CARGO = {
+  // 獵巫者：武器、盔甲、符文
+  witch: { rolls: [13, 17], entries: [
+    ['longsword', 5, 1, 1], ['rapier', 4, 1, 1], ['warhammer', 4, 1, 1], ['greatsword', 3, 1, 1], ['musket', 5, 1, 1], ['carbine', 5, 1, 1], ['rifle', 4, 1, 1], ['crossbow', 5, 1, 1],
+    ['duelpistol', 1.2, 1, 1], ['lightrifle', 1.2, 1, 1], ['heavyxbow', 1.2, 1, 1],
+    ['witch_coat', 5, 1, 1], ['witch_cuirass', 5, 1, 1], ['witch_helm', 5, 1, 1], ['witch_judge', 2, 1, 1], ['helm_visor', 2.5, 1, 1],
+    ['blank_silver', 10, 1, 3], ['rune_ink', 7, 1, 2], ['rune_echo', 1.2, 1, 1], ['rune_wall', 1.2, 1, 1], ['rune_reveal', 1.2, 1, 1], ['rune_brand', 1.2, 1, 1], ['rune_mend', 1.2, 1, 1], ['rune_blink', 1.2, 1, 1],
+    ['medal', 6, 1, 2], ['letter', 4, 1, 1], ['mod:3', 4, 1, 1], ['medkit', 6, 1, 2],
+  ] },
+  // 獵團：弓、皮甲、稀有雜物
+  tribe: { rolls: [13, 17], entries: [
+    ['birchbow', 6, 1, 1], ['longbow', 5, 1, 1], ['recurve', 5, 1, 1], ['warbow', 4, 1, 1], ['windlassxbow', 4, 1, 1], ['antlerbow', 1.5, 1, 1], ['leafspear', 4, 1, 1], ['birchgun', 4, 1, 1],
+    ['tribe_hide', 5, 1, 1], ['tribe_bone', 5, 1, 1], ['tribe_horn', 5, 1, 1], ['tribe_warden', 2, 1, 1], ['tribe_antler', 2, 1, 1],
+    ['arrow_bodkin', 6, 10, 20], ['arrow_steel', 4, 8, 14], ['amber', 9, 1, 2], ['leather', 8, 3, 5], ['herbs', 6, 3, 5], ['candlestick', 4, 1, 1], ['ruby', 2, 1, 1], ['mithril_bar', 1.5, 1, 1], ['medkit', 6, 1, 2],
+  ] },
+  // 黑商夜運：走私品
+  merchant: { rolls: [10, 14], entries: [
+    ['smuggler_coin', 14, 2, 5], ['spirits', 8, 1, 1], ['tobacco', 8, 3, 5], ['sea_chart', 5, 1, 1], ['letter', 5, 1, 1], ['pocketwatch', 6, 1, 1], ['candlestick', 5, 1, 1], ['ruby', 2.5, 1, 1], ['gold', 1.5, 1, 1],
+    ['tuberifle', 4, 1, 1], ['revolverrifle', 4, 1, 1], ['pepperbox', 4, 1, 1], ['assassinxbow', 4, 1, 1], ['silentgun', 2, 1, 1], ['repeater', 4, 1, 1],
+    ['merchant_padded', 4, 1, 1], ['armor_vest', 2, 1, 1], ['merchant_visor', 2, 1, 1], ['mod:3', 7, 1, 1], ['mod:4', 1, 1, 1],
+  ] },
+  // 大軍的輜重車：彈藥、藥品、軍用裝備
+  army: { rolls: [16, 20], entries: [
+    ...guns('_ap', 3, 12, 24), ...guns('_steel', 2, 8, 16), ...guns('_breach', 0.8, 5, 10), ['bolt_ap', 5, 10, 18], ['bolt_breach', 2, 5, 10],
+    ['bandage', 8, 3, 5], ['medkit', 12, 1, 2], ['suture', 4, 1, 2], ['powder_keg', 4, 1, 1],
+    ['rifle', 5, 1, 1], ['musket', 5, 1, 1], ['officerpistol', 4, 1, 1], ['greatsword', 4, 1, 1], ['heavyxbow', 1.5, 1, 1], ['wallgun', 1, 1, 1],
+    ['army_infantry', 6, 1, 1], ['helm_iron', 6, 1, 1], ['armor_plate', 2, 1, 1], ['army_helm', 2.5, 1, 1], ['bag_march', 3, 1, 1], ['paybag', 5, 1, 1],
+  ] },
+  // 駐守與邊境衝突的軍需箱
+  supply: { rolls: [5, 7], entries: [
+    ...guns('_ap', 2.5, 10, 20), ...guns('_steel', 1.5, 6, 12), ['bolt_ap', 4, 8, 16], ['arrow_steel', 4, 6, 12],
+    ['medkit', 14, 1, 2], ['bandage', 8, 2, 4], ['rifle', 3, 1, 1], ['officerpistol', 3, 1, 1], ['army_infantry', 4, 1, 1], ['helm_iron', 4, 1, 1], ['army_helm', 1.5, 1, 1], ['armor_plate', 1, 1, 1],
+    ['paybag', 5, 1, 1], ['medal', 5, 1, 2], ['mod:3', 4, 1, 1],
+  ] },
+};
+
+/**
+ * 特殊事件模擬器的清單：每張地圖的每種事件，variants 是可選的形式（交給事件的 variant），clock 是開始的時刻，spawn 玩家起點
+ */
+const SIM_VARIANTS = {
+  lockdown: [['封鎖搜索', { form: 'search' }], ['重兵駐守', { form: 'garrison' }]],
+  army: [['曼斯頓正規軍', { faction: 'regular' }], ['格森斯獵團', { faction: 'tribe' }]],
+  exitShut: [['暫時封閉', { mode: 'temp' }], ['永久換點', { mode: 'move' }]],
+  raven: [['一名', { count: 1 }], ['三名', { count: 3 }]],
+};
+const SIM_NOTE = {
+  convoy: '貨車走固定路線，護衛不會主動找你。', heavyConvoy: '中段會遇到伏擊，兩邊打完後贏家把貨車拉走。', whiteRaven: '三名各從一個角落進場，走向最近的人，不會離開。',
+  lockdown: '撤離點關閉或有重兵駐守。', army: '十隊人從地圖一側平行推進到另一側。', clash: '兩軍對峙後開打，不靠近就不會被當成目標。',
+};
+const variantsOf = (id, map) => {
+  if (id === 'convoy') return [...map.convoy.map((f) => [{ witch: '獵巫者', tribe: '格森斯獵團' }[f], { faction: f }, 12]), ['黑商夜運', { faction: 'merchant' }, 23]];
+  if (id === 'heavyConvoy') return map.heavy.map((h, i) => [{ witch: '獵巫者押送', tribe: '獵團押送' }[h.faction], { heavy: i }]);
+  if (id === 'bossPass') return map.passing.map((boss) => [{ hunter: '杭特', josh: '賈許', ironFist: '鐵拳' }[boss], { boss }]);
+  if (id === 'clash') return map.fronts.map((f, i) => [f.name, { front: i }]);
+  return SIM_VARIANTS[id] ?? [['開始', {}]];
+};
+/** names：地圖 id → 名稱 */
+export function eventSimList(names) {
+  return Object.entries(MAP_EVENTS).flatMap(([map, def]) => [...def.small ?? SMALL_EVENTS, ...def.big ? BIG_EVENTS : []].map((id) => ({
+    kind: 'random', id, map, name: `${names(map)}・${EVENTS[id].name}`, note: SIM_NOTE[id] ?? '',
+    starts: variantsOf(id, def).map(([name, variant, clock]) => ({ name, setup: { spawn: null, variant, clock: clock ?? (id === 'raven' ? 23 : 12) } })),
+  })));
+}

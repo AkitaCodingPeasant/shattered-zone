@@ -13,7 +13,7 @@ import { findKey, keyNames } from './keyUse.js';
  *   d       距離，預設選最近的可用項目
  *   ok      現在能不能做（缺鑰匙是 false，仍會列出來）
  *   hold    要按住幾秒；0＝按一下
- *   fragile 按住途中受傷會中斷
+ *   fragile 按住途中受傷會中斷；broken 中斷時的訊息
  *   run()   執行
  */
 export class Interactions {
@@ -82,7 +82,10 @@ export class Interactions {
         const [it] = c.grid.items;
         out.push({ ref: c, text: `撿起 ${ITEMS[it.id].name}${it.qty > 1 ? ` ×${it.qty}` : ''}`, note: usesText(it), d, ok: true, hold: 0, run: () => raid.pickUp(c) });
       } else if (c.lock) out.push(this.unlockAction(c, c.label, c.lock.keys, d, (key) => raid.unlockContainer(c, key)));
-      else out.push({ ref: c, text: `${c.searched ? '打開' : '搜索'} ${c.label}`, d, ok: true, hold: 0, run: () => raid.openLoot(c) });
+      else {
+        const note = c.guard?.() ?? ''; // 有守軍看著的軍需箱
+        out.push({ ref: c, text: `${c.searched ? '打開' : '搜索'} ${c.label}`, note, d, ok: !note, hold: 0, run: () => raid.openLoot(c) });
+      }
     }
     for (const door of raid.doors) {
       if (door.open || Math.abs(door.y - p.pos.y) >= 1.2) continue;
@@ -97,6 +100,7 @@ export class Interactions {
     if (plant) out.push(plant);
     if (raid.hideout) out.push(...raid.hideout.actions());
     if (raid.operations) out.push(...raid.operations.actions());
+    if (raid.events) out.push(...raid.events.actions());
     return out;
   }
 
@@ -113,6 +117,6 @@ export class Interactions {
     if (dialogue.active) { dialogue.end(); this.holding = null; return; }
     if (!this.holding || !this.sel?.fragile) return;
     this.holding = null;
-    this.raid.ui.message('開門被打斷！', '#ff8a6a');
+    this.raid.ui.message(this.sel.broken ?? '開門被打斷！', '#ff8a6a');
   }
 }

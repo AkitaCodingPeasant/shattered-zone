@@ -64,6 +64,7 @@ import { PhantomGunners } from './phantomGunners.js';
 import { QuestTracker } from './quests.js';
 import { OPERATION } from '../data/operations.js';
 import { OperationTracker } from './operations.js';
+import { RaidEvents } from './raidEvents.js';
 import { CUTSCENE } from '../data/cutscenes.js';
 import { SCRIPTED_MAPS } from '../data/scriptedMaps.js';
 import { TUTORIAL } from '../data/tutorial.js';
@@ -95,6 +96,7 @@ const CONTAINER_INFO = {
   ...CONTAINERS,
   body: { label: '屍體', reveal: 0.7, grid: [POCKETS, 1], bossGrid: [4, 3] },
   pile: { label: '地面物品', reveal: 0, grid: [8, 6] },
+  cargo: { label: '貨車', reveal: 0.5, grid: [10, 6] },
 };
 const hiddenItem = (it) => !!it.hidden;
 const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
@@ -181,7 +183,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -190,7 +192,7 @@ export class Raid {
     this.onEnd = onEnd;
     this.bossTest = bossTest;
     /**
-     * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出, id, map, spawn,
+     * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出／'random' 隨機事件（variant 指定形式）, id, map, spawn,
      *   stage 行動從第幾階段開始（null = 自己觸發）, seen 不播的演出, enemies 要不要一般敵人, invincible 玩家無敵 }
      */
     this.event = event;
@@ -385,7 +387,10 @@ export class Raid {
       member.syncMesh(0, 0, 0);
     }
     // 身上的掉落物先裝進口袋與背包，戰局中可用掉或補充
-    for (const e of this.enemies) this.packEnemyLoot(e);
+    for (const e of this.enemies) {
+      this.packEnemyLoot(e);
+      e.syncMesh(0, 0, 0); // 一開始就休眠的也要擺到定位，別人才看得見他
+    }
     if (hideout) {
       this.hideout = new Hideout(this, hideout);
       this.enemies.push(...this.hideout.dummies);
@@ -430,6 +435,10 @@ export class Raid {
     // 特殊事件模擬器從觸發點開始時，直接給前置道具；放不下的照常擺在地圖上
     if (simOp && event.stage == null) for (const { item, count = 1 } of simOp.needs ?? []) if (item) this.player.bag.add(makeItem(item, count));
     this.operations = bossTest ? null : new OperationTracker(this, { test: testContent, owned: simOp ? (id) => this.player.bag.count(id) : questOwned, only: simOp?.id ?? null });
+
+    // 隨機事件（game/raidEvents.js）：eventClock 是存檔裡累積的時間，模擬器則直接開始選好的那一件
+    const simEvent = event?.kind === 'random' ? { id: event.id, variant: event.variant } : null;
+    this.events = eventClock || simEvent ? new RaidEvents(this, { clock: eventClock, sim: simEvent }) : null;
 
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
     // HINTS 是每張地圖都有的首次提示：hints 是看過的，新看過一則就呼叫 onHint(id)
@@ -617,6 +626,20 @@ export class Raid {
 
   bodyEmpty({ grid, overflow, body }) {
     return grid.isEmpty() && (!overflow || overflow.isEmpty()) && !body.backpack && ![...body.weapons, ...body.armor].some(Boolean);
+  }
+
+  /** 事件的人離場：不留屍體 */
+  withdraw(e) {
+    e.gone = true;
+    this.paths.cancel(e);
+    e.task?.lost?.(e);
+    if (e.group) e.group.members = e.group.members.filter((o) => o !== e);
+    this.enemies = this.enemies.filter((o) => o !== e);
+    this.actors = this.actors.filter((o) => o !== e);
+    this.bosses = this.bosses.filter((o) => o !== e);
+    // 預警範圍與瞄準線直接放在場景裡
+    for (const o of [...Object.values(e.warnings ?? {}), e.aimLine, e.buttstrokeWarning]) if (o?.isObject3D) o.removeFromParent();
+    this.discard(e);
   }
 
   /** 角色離場：釋放模型 */
@@ -838,6 +861,7 @@ export class Raid {
     this.updateInteraction(dt, input);
     this.quests?.update(dt, input);
     this.operations?.update(dt);
+    this.events?.update(dt);
     this.cutscenes.checkAreas();
     this.checkEntrances();
     this.updateExtraction(dt);
@@ -2156,6 +2180,7 @@ export class Raid {
   }
 
   makeNoise(pos, radius) {
+    this.events?.onNoise(pos);
     for (const e of this.enemies) {
       if (!e.dead && !e.truce?.active && e.pos.distanceTo(pos) < radius * e.awarenessScale) e.hear(pos);
     }
@@ -2172,7 +2197,7 @@ export class Raid {
   /** 團結的陣營（factions.js 的 unites）被玩家攻擊：這局整張地圖的同陣營都把玩家當敵人 */
   rouseFaction(src, attacker) {
     const p = this.player, { unites, name } = FACTIONS[src.faction];
-    if (!unites || src.arenaSide != null || src.playerAlly || !attacker || (attacker !== p && attacker.summoner !== p)) return;
+    if (!unites || src.forced || src.arenaSide != null || src.playerAlly || !attacker || (attacker !== p && attacker.summoner !== p)) return;
     if (!src.hostileTo(p)) this.ui.message(`${name}與你為敵！`, '#ff8a6a');
     this.roused.add(src.faction);
     for (const e of this.enemies) if (e.faction === src.faction) e.provokedBy(p);
@@ -2985,6 +3010,7 @@ export class Raid {
       quests: this.quests?.result(outcome, exit) ?? null,
       to: outcome === 'extracted' ? exit?.to ?? null : null, // 從轉移撤離點離開：目的地地圖
       operations: this.operations?.results ?? [],
+      events: this.events?.state ?? null, // 隨機事件累積的時間
       scenes: this.cutscenes.watched,
       tips: [...(this.tutorial?.learned ?? [])],
     });
@@ -3083,6 +3109,7 @@ export class Raid {
     for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本
     this.quests?.dispose();
     this.operations?.dispose();
+    this.events?.dispose();
     this.vision.dispose();
     this.scout.dispose();
     this.hideout?.dispose();

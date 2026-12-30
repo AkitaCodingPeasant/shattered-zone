@@ -25,6 +25,7 @@
 | Boss 競技場（娛樂模式） | [Boss 競技場](docs/enemy-ai.md#boss-競技場) |
 | 新 Boss、召喚、遺物與特殊裝備 | [Boss 與裝備開發](docs/boss-gear.md) |
 | 新物品、掉落、商店、倉庫、任務與存檔 | [物品與存檔開發](docs/items-dev.md) |
+| 戰局隨機事件（車隊、渡鴉、封鎖、大軍壓境、邊境衝突） | [隨機事件](docs/random-events.md) |
 | 特殊行動（護送、追殺、隊友討伐、局內前提 Boss）、任務 NPC 與任務道具的規則 | [特殊行動設計](docs/special-operations.md)（第一個正式行動在柳渡村） |
 | 局內演出：鏡頭、演員、台詞、觸發時機 | [局內演出](docs/cutscenes.md) |
 | 劇情背景、商人與 Boss 的身分、任務內容 | [劇情背景](docs/story.md) |

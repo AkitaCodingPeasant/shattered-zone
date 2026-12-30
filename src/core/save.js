@@ -303,6 +303,7 @@ export function defaultSave() {
     stashLevel: 1, // 倉庫等級（core/stashSize.js）
     clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
+    // raidEvents 隨機事件累積的時間，第一次進戰局時建立（game/raidEvents.js 的 freshEventClock）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
   };

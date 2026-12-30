@@ -311,6 +311,15 @@ export const JUNK_BUILDERS = {
     add(g, cyl(0.17, 0.06, 0.17, 28), M.brass, [0, -0.24, 0.12], [HALF]);
     add(g, ring(0.17, 0.02), M.gold, [0, -0.24, 0.15]);
   },
+  // 軍餉袋：束口的帆布袋、繩子與火漆，袋口露出幾枚硬幣
+  paybag: (g, M) => {
+    const cloth = tinted(0x9a8a62);
+    add(g, lathe([[0, -0.78], [0.44, -0.78], [0.54, -0.5], [0.5, -0.05], [0.3, 0.34], [0.16, 0.46], [0.25, 0.68], [0.2, 0.7], [0.1, 0.5], [0, 0.5]], 14), cloth);
+    add(g, ring(0.18, 0.045), M.oak, [0, 0.45], [HALF]);
+    add(g, rope([[0.1, 0.44, 0.15], [0.22, 0.24, 0.32], [0.16, 0.06, 0.45]], 0.025), M.oak);
+    add(g, cyl(0.15, 0.05, 0.13, 16), M.red, [0.14, -0.06, 0.5], [HALF - 0.15]);
+    for (const [x, y, z, r] of [[-0.5, -0.72, 0.32, 0], [-0.36, -0.66, 0.46, 0.4], [0.42, -0.74, 0.42, 0]]) add(g, cyl(0.16, 0.05, 0.16, 24), M.gold, [x, y, z], [r]);
+  },
   amber: (g, M) => {
     const stone = add(g, new THREE.IcosahedronGeometry(0.44, 1), tinted(0xd98a1e, { roughness: 0.15, metalness: 0.1, flatShading: true }));
     stone.scale.set(0.9, 1.1, 0.65);

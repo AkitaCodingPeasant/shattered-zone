@@ -17,6 +17,7 @@ export const groupStyle = (members) => (members.some((e) => e.typeId === 'captai
  *  loose   各自散開，各翻各的
  *  sentry  站在原地看著同一個方向（劇情地圖指定）
  *  escort  跟著 leader（Boss）走，他開打就一起上（用 escortGroup 建立）
+ *  march   隨機事件的行軍隊伍，活動寫在 marchGroup.js 的 activities
  */
 export class EnemyGroup {
   constructor(raid, center, members, style) {
@@ -130,7 +131,7 @@ export function escortGroup(raid, leader, members) {
 }
 
 // ---------- 待機活動：回傳 true = 正在做這件事 ----------
-function heal(e, dt) { return !!e.field?.updateHeal(dt); }
+export function heal(e, dt) { return !!e.field?.updateHeal(dt); }
 
 /** 翻東西；翻完一定先歸隊，才輪到下一次 */
 function loot(e, dt) {
@@ -206,5 +207,5 @@ const ACTIVITIES = {
 
 export function doIdle(e, dt) {
   e.group.plan();
-  e.activity = ACTIVITIES[e.group.style].find(([, act]) => act(e, dt))[0];
+  e.activity = (e.group.activities ?? ACTIVITIES[e.group.style]).find(([, act]) => act(e, dt))[0];
 }

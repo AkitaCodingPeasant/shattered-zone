@@ -15,12 +15,12 @@ export class PathQueue {
   /**
    * 排入一條路線。done(path, reached, limited)：path 走不動時為 null，reached 表示能走到目標，
    * limited 表示目標太遠、這次只算出前半段。
-   * 回傳 false = 這個目標剛確認走不到，先不排。weights 見 World.findPath。
+   * 回傳 false = 這個目標剛確認走不到，先不排。weights 見 World.findPath；limit 最多展開幾格，長路線要給大一點。
    */
-  request(owner, from, to, r, done, weights = null) {
+  request(owner, from, to, r, done, weights = null, limit = PATHING.nodeLimit) {
     if (this.unreachable(owner, to)) return false;
     this.jobs.delete(owner);
-    this.jobs.set(owner, { from: from.clone(), to: to.clone(), r, done, weights });
+    this.jobs.set(owner, { from: from.clone(), to: to.clone(), r, done, weights, limit });
     return true;
   }
 
@@ -40,7 +40,7 @@ export class PathQueue {
     for (const [owner, job] of this.jobs) {
       this.jobs.delete(owner);
       const result = { reached: false };
-      const path = this.world.findPath(job.from, job.to, job.r, { limit: PATHING.nodeLimit, weights: job.weights, result });
+      const path = this.world.findPath(job.from, job.to, job.r, { limit: job.limit, weights: job.weights, result });
       const limited = result.limited && !!path?.length;
       if (result.reached || limited) this.failed.delete(owner);
       else this.failed.set(owner, { goal: job.to, until: this.now + PATHING.retryDelay });

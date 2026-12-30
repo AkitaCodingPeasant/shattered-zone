@@ -68,7 +68,8 @@ export class Grunt extends Enemy {
   }
 
   // ---------- 1. 記憶：事件只寫入記憶 ----------
-  hear(pos) { if (!this.dead && !this.f.flees) this.notice('noise', pos); }
+  /** hearRange：只理會這個距離內的聲音（行軍中的大軍） */
+  hear(pos) { if (!this.dead && !this.f.flees && !(this.pos.distanceTo(pos) > this.hearRange)) this.notice('noise', pos); }
   reactToShot(from, shooter = null) {
     if (shooter) this.memory.attackedBy(shooter);
     this.notice('shot', from);
@@ -357,11 +358,11 @@ export class Grunt extends Enemy {
     return { near: SHOTGUN.near, far, reach: far, speed: this.t.run };
   }
 
-  /** 離玩家很遠而且沒事，可以暫停更新；歸位途中也算 */
+  /** 離玩家很遠而且沒事，可以暫停更新；歸位途中也算。傭兵或隨機事件的人走近就醒來 */
   get quiet() {
     if (!this.resting || this.foe || this.memory.suspicion || this.perceiveT <= 0) return false;
     const p = this.raid.player.pos, near = this.view * 1.15;
-    return Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > Math.max(DORMANT_RANGE, near) && !this.raid.nearbyMercenary(this.pos, near);
+    return Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > Math.max(DORMANT_RANGE, near) && !this.raid.nearbyMercenary(this.pos, near) && !this.raid.events?.near(this.pos, near);
   }
 
   stopMoving() {

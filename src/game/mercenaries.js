@@ -303,6 +303,11 @@ class MercenarySquad {
   think(alive) {
     const raid = this.raid;
     const lead = this.leader;
+    // 撤離點被封閉：先回去做原本的事，過一陣子再規劃
+    if (this.exit && raid.events?.shutFor(this.exit)) {
+      this.exit = null;
+      this.nextExitPlan = raid.elapsed + 20;
+    }
     if (this.exit) return;
     if (raid.elapsed >= this.nextExitPlan && this.planExtraction(alive)) return;
 
@@ -406,11 +411,12 @@ class MercenarySquad {
     const from = this.leader.pos;
     const speed = Math.min(...alive.map((m) => m.t.speed * m.moveMul));
     this.nextExitPlan = raid.elapsed + EXTRACT_TIME;
-    const beeline = Math.min(...this.exits.map((e) => e.pos.distanceTo(from)));
+    const exits = this.exits.filter((e) => !raid.events?.shutFor(e));
+    const beeline = Math.min(...exits.map((e) => e.pos.distanceTo(from)));
     const map = raid.world;
-    if (!this.exits.length || this.timeLeft > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
+    if (!exits.length || this.timeLeft > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
     let best = null, distance = Infinity, complete = false;
-    for (const exit of this.exits) {
+    for (const exit of exits) {
       const path = raid.world.findPath(from, exit.pos) || [];
       const end = path.at(-1) ?? from;
       const reachesExit = raid.inExtractZone(end, exit);

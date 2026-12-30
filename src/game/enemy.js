@@ -38,6 +38,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
  *  ap：用穿甲彈的機率（死亡時掉落）
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
+ *  wary：在陣營表之外，額外戒備的陣營
  *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
  *  tunic：衣服顏色，省略時用陣營色（Boss 競技場的隊伍色）
  *  defensiveSkill：位移留給防禦，不用於接近近戰目標
@@ -314,7 +315,7 @@ export class Enemy {
   }
 
   get invuln() { return !!(this.skill && this.skill.invuln); }
-  get alive() { return !this.dead; }
+  get alive() { return !this.dead && !this.gone; } // gone：已經離場（Raid.withdraw）
   /** 拉弓進度 0～1（不是弓就是 0） */
   get drawK() { return this.weapon?.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0; }
   get aimDuration() { return this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime; }
@@ -324,6 +325,8 @@ export class Enemy {
     if (!o || o === this || !o.alive) return false;
     if (this.arenaSide != null) return !sameCombatSide(this, o); // Boss 競技場：其他隊伍一律是敵人
     if (this.truce?.lets(o)) return false; // 帶著據點的通行證（truce.js）
+    if (this.spares?.(o) || (this.isBoss && o.spares?.(this))) return false; // 白渡鴉不找 Boss，Boss 也不理他
+    if (this.ownSide != null) return !sameCombatSide(this, o);
     if (this.summoner) return this.canHit(o);
     if (this.grudge.has(o)) return true;
     const of = this.relationKey(o);
@@ -333,7 +336,8 @@ export class Enemy {
   /** 戒備 o：陣營表上戒備、還沒有敵對（記仇或任務目標會變成敵對） */
   waryOf(o) {
     if (!o || o === this || !o.alive || this.hostileTo(o) || sameCombatSide(this, o)) return false;
-    return !!this.f.wary?.[this.relationKey(o)];
+    if (this.group?.busy && this.pos.distanceTo(o.pos) > WARY_RANGE + 1) return false; // 趕路的隊伍只理會擋在眼前的人
+    return !!(this.f.wary?.[this.relationKey(o)] || this.t.wary?.[this.relationKey(o)]);
   }
 
   /** 查陣營表用的鍵：玩家本身算傭兵陣營，但在 attacks／wary 裡另外用 'player' 查 */
@@ -698,6 +702,7 @@ export class Enemy {
   }
 
   doPatrol(dt) {
+    if (this.marching) { this.followMarch(dt); return; }
     if (this.path.length) { this.followPath(dt, this.t.speed * 0.55); return; }
     this.idleT -= dt;
     if (this.idleT <= 0) {
@@ -707,6 +712,13 @@ export class Enemy {
     } else {
       this.yaw += Math.sin(this.raid.elapsed * 0.8 + this.home.x) * dt * 0.6;
     }
+  }
+
+  /** 跟著行軍隊伍走的 Boss（marchGroup.js） */
+  followMarch(dt) {
+    const { rally } = this.marching, d = this.pos.distanceTo(rally);
+    if (d > (this.path.length ? 2.2 : 3.6)) this.chase(dt, rally, d > 12 ? this.t.run : this.t.speed);
+    else this.path = [];
   }
 
   followSummoner(dt) {

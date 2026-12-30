@@ -36,12 +36,7 @@ export class Reinforcements {
     if (!this.building) this.checkEnemies();
   }
 
-  /** 玩家看不到、離得夠遠，附近也沒有活人的位置 */
-  hidden(pos, distance) {
-    const { raid } = this, p = raid.player, { sight } = p;
-    const d = Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z);
-    return d >= distance && (d > Math.max(sight.base, sight.far) + 5 || !raid.world.hasSightLOS(p.pos.x, p.pos.z, pos.x, pos.z, p.pos.y));
-  }
+  hidden(pos, distance) { return hiddenFrom(this.raid, pos, distance); }
 
   checkSquads() {
     const { raid } = this, { elapsed } = raid;
@@ -90,6 +85,12 @@ export class Reinforcements {
       },
     };
   }
+}
+
+/** pos 離玩家 distance 公尺以上，而且玩家看不到 */
+export function hiddenFrom(raid, pos, distance) {
+  const p = raid.player, { sight } = p, d = Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z);
+  return d >= distance && (d > Math.max(sight.base, sight.far) + 5 || !raid.world.hasSightLOS(p.pos.x, p.pos.z, pos.x, pos.z, p.pos.y));
 }
 
 /** 駐地裡是 Boss 的手下，倒下就不再補 */

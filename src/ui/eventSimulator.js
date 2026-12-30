@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(`event-sim-${id}`);
 /** 特殊事件模擬器的設定畫面。onStart 收到的內容就是 Raid 的 event */
 export function bindEventSimulator(onStart, onBack) {
   const event = $('event'), from = $('from'), loadout = $('loadout'), enemies = $('enemies'), invincible = $('invincible');
-  const groups = eventGroups(stageText), list = groups.flatMap((g) => g.events);
+  const groups = eventGroups(stageText, (id) => mapInfo(id).name), list = groups.flatMap((g) => g.events);
   event.replaceChildren(...groups.map((g) => {
     const el = document.createElement('optgroup');
     el.label = g.name;
@@ -22,7 +22,7 @@ export function bindEventSimulator(onStart, onBack) {
     from.replaceChildren(...e.starts.map((s, n) => new Option(s.name, n)));
     $('note').textContent = `${mapInfo(e.map).name}。${e.note}`;
     $('start').textContent = e.kind === 'scene' ? '播放' : '開始模擬';
-    for (const [el, on] of [[from, e.starts.length > 1], [loadout, e.kind === 'operation'], [enemies, e.kind !== 'scene'], [invincible, e.kind !== 'scene']]) {
+    for (const [el, on] of [[from, e.starts.length > 1], [loadout, e.kind === 'operation' || e.kind === 'random'], [enemies, e.kind !== 'scene'], [invincible, e.kind !== 'scene']]) {
       el.closest('label').classList.toggle('hidden', !on);
     }
   };

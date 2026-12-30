@@ -66,6 +66,8 @@ const alliedWithPlayer = (a, b) => !!a.playerAlly && b.squadId === 'player';
 /** 傭兵只把同一支小隊當成自己人，其餘陣營仍按陣營判斷。Boss 競技場只看隊伍（arenaSide）。 */
 export function sameCombatSide(a, b) {
   if (a.arenaSide != null && b.arenaSide != null) return a.arenaSide === b.arenaSide;
+  // 不屬於任何陣營的人（隨機事件的渡鴉）：只有同一個 ownSide 是自己人
+  if (a.ownSide != null || b.ownSide != null) return a.ownSide === b.ownSide;
   if (alliedWithPlayer(a, b) || alliedWithPlayer(b, a)) return true;
   const faction = factionOf(a);
   if (faction !== factionOf(b)) return false;

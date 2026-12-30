@@ -7,6 +7,8 @@ const DOUBLE_TAP = 0.3;   // 兩次按下相隔幾秒內算連按
 const MINI_SCALE = 2;     // 小地圖每格幾像素
 const FULL_FIT = [0.94, 0.88]; // 大地圖最多占畫面寬、高的比例（和 style.css 的 #fullmap 一致）
 
+/** 事件標記的線與底色 */
+const EVENT_TONE = { danger: ['#ff6a5a', 'rgba(255,80,60,.16)'], chance: ['#ffd27a', 'rgba(255,205,110,.16)'] };
 const _white = new THREE.Color(0xffffff);
 const $ = (id) => document.getElementById(id);
 
@@ -82,6 +84,43 @@ export class RaidMap {
     return this.fullBase;
   }
 
+  cross(c, x, y) {
+    c.strokeStyle = '#ff5a4a';
+    c.lineWidth = 3;
+    c.beginPath();
+    for (const s of [1, -1]) { c.moveTo(x - 6, y - 6 * s); c.lineTo(x + 6, y + 6 * s); }
+    c.stroke();
+  }
+
+  /** 隨機事件：紅色＝危險，金色＝機會 */
+  drawEvent(c, k) {
+    for (const m of this.raid.events?.marks() ?? []) {
+      const [line, fill] = EVENT_TONE[m.tone];
+      c.strokeStyle = line;
+      c.fillStyle = fill;
+      c.lineWidth = 3;
+      if (m.type === 'circle') { c.beginPath(); c.arc(m.pos.x * k, m.pos.z * k, Math.max(9, m.r * k), 0, Math.PI * 2); c.fill(); c.stroke(); }
+      if (m.type === 'route') {
+        c.setLineDash([8, 6]);
+        c.beginPath();
+        m.points.forEach((p, i) => (i ? c.lineTo(p.x * k, p.z * k) : c.moveTo(p.x * k, p.z * k)));
+        c.stroke();
+        c.setLineDash([]);
+      }
+      if (m.type === 'band') { // 大軍：還沒掃過的範圍上色，前線畫一條線與箭頭
+        const x = m.x * k, from = Math.max(0, m.from * k), to = Math.min(c.canvas.height, m.to * k), size = 7 * Math.max(1, k / 2);
+        c.fillRect(Math.min(x, m.end * k), from, Math.abs(m.end * k - x), to - from);
+        const front = Math.max(2, Math.min(c.canvas.width - 2, x));
+        c.beginPath(); c.moveTo(front, from); c.lineTo(front, to); c.stroke();
+        c.fillStyle = line;
+        for (let i = 1; i <= 5; i++) {
+          const y = from + (to - from) * i / 6, tip = front + m.dir * size * 1.8;
+          c.beginPath(); c.moveTo(front + m.dir * 2, y - size); c.lineTo(tip, y); c.lineTo(front + m.dir * 2, y + size); c.fill();
+        }
+      }
+    }
+  }
+
   draw(canvas, base, scale, labels = false) {
     const r = this.raid;
     if (canvas.width !== base.width || canvas.height !== base.height) { canvas.width = base.width; canvas.height = base.height; }
@@ -91,8 +130,10 @@ export class RaidMap {
     c.drawImage(base, 0, 0);
     c.font = 'bold 16px system-ui, sans-serif';
     c.textAlign = 'center';
+    this.drawEvent(c, k);
+    c.lineWidth = 4;
     for (const ex of r.extracts) {
-      if (ex.closed) continue;
+      if (ex.closed) { this.cross(c, ex.pos.x * k, ex.pos.z * k); continue; }
       c.fillStyle = ex.to ? TRANSIT_COLOR : '#5dff8a';
       dot(ex.pos, 8);
       if (!labels) continue;

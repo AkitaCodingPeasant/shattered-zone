@@ -1,5 +1,6 @@
 import { CUTSCENES } from './cutscenes.js';
 import { OPERATIONS, OPERATION } from './operations.js';
+import { eventSimList } from './raidEvents.js';
 
 /**
  * 特殊事件模擬器的清單。特殊行動與演出直接讀 operations.js、cutscenes.js，新增後會自動出現；
@@ -28,9 +29,10 @@ function stageSpawn(op, stage) {
   return at ?? [op.trigger.x, op.trigger.y];
 }
 
-/** 分組的事件清單；stageText(階段) 回傳階段的目標文字。每個起點的 setup 交給 Raid 的 event */
-export function eventGroups(stageText) {
+/** 分組的事件清單；stageText(階段) 回傳階段的目標文字，mapName(地圖 id) 回傳地圖名稱。每個起點的 setup 交給 Raid 的 event */
+export function eventGroups(stageText, mapName) {
   return [
+    { name: '隨機事件', events: eventSimList(mapName) },
     { name: '劇情關卡', events: LEVELS.map(({ id, name, map, note, starts }) => ({
       kind: 'level', id, name, map, note,
       starts: starts.map((s) => ({ name: s.name, setup: { spawn: s.spawn ?? null, seen: s.seen ?? [] } })),
