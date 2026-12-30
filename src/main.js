@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { warmIcons } from './ui/itemIcons.js';
 import './style.css';
 import { Input } from './core/input.js';
-import { initAudio } from './core/audio.js';
+import { initAudio, playMusic, stopMusic } from './core/audio.js';
 import { loadSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
@@ -391,6 +391,7 @@ function onRaidEnd(res) {
   resultFromEvent = !!event;
   resultTo = !TEST && !resultFromBossTest && !event ? res.to : null;
   let arrival = null;
+  const toasts = []; // 撤離才算達成的任務
   if (!TEST && !resultFromBossTest && !event) {
     const st = save.stats;
     st.raids++;
@@ -399,7 +400,7 @@ function onRaidEnd(res) {
     const ready = () => QUESTS.filter((q) => canComplete(save, q, stashGrid(save)));
     const known = new Set([...ready().map((q) => q.id), ...(raid.quests?.announced ?? [])]);
     applyQuestResult(save, res.quests);
-    for (const q of ready()) if (!known.has(q.id)) questToast(readyToast(q)); // 撤離才算達成的任務
+    for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q));
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     restock(save);
@@ -424,11 +425,13 @@ function onRaidEnd(res) {
     }
     writeSave(save);
   }
-  if (arrival) { playScene(arrival.scene, goStash); return; }
+  if (arrival) { toasts.forEach(questToast); playScene(arrival.scene, goStash); return; }
   closeRaid();
   state = 'result';
   renderResult(res, resultFromBossTest, false, event);
   showScreen('result');
+  if (res.outcome === 'extracted') playMusic('extract');
+  toasts.forEach(questToast); // 配樂播完才會跳出來
 }
 
 /** 依戰局狀態決定滑鼠用來瞄準、操作背包（或藏身處的倉庫），還是交還給系統 */
@@ -472,6 +475,7 @@ bindBossSimulator(deploy, goMenu);
 document.getElementById('btn-arena').addEventListener('click', goArena);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
 bindEventSimulator((event) => deploy(null, { event }), goMenu);
+document.getElementById('result-btns').addEventListener('click', stopMusic);
 document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   if (resultFromOpening) deploy(null, { opening: true, button: e.currentTarget });
   else if (resultFromBossTest) goBossSimulator();

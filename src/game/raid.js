@@ -18,6 +18,7 @@ import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
+import { bestHaul, carriedItems } from '../core/haul.js';
 import { World } from './world.js';
 import { PLAYER_SEARCH_VOLUME, RUMMAGE_GAP, openSound, rummageSound } from '../data/bodySounds.js';
 import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swingSound } from '../data/meleeSounds.js';
@@ -282,6 +283,7 @@ export class Raid {
     this.player.syncMesh();
     scene.add(this.player.mesh);
     this.startValue = this.player.carriedValue();
+    this.startItems = deepClone(carriedItems(this.player));
     this.spawnPos = this.player.pos.clone();
 
     this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
@@ -2485,9 +2487,10 @@ export class Raid {
       if (!this.extractZone) playTone(440, 0.1, 0.08, 'sine');
       this.extractT += dt;
       if (this.extractT >= EXTRACT_TIME) {
-        playTone(990, 0.3, 0.1, 'sine');
         const leave = () => this.finish('extracted', zone);
-        if (!this.cutscenes.emit('extract', { exit: zone.name, quest: this.quests?.leavingBy(zone) }, {}, leave)) leave();
+        // 沒有離開演出就直接結算，由撤離配樂接手，不另外出聲
+        if (this.cutscenes.emit('extract', { exit: zone.name, quest: this.quests?.leavingBy(zone) }, {}, leave)) playTone(990, 0.3, 0.1, 'sine');
+        else leave();
       }
     } else {
       this.extractT = 0;
@@ -2976,6 +2979,8 @@ export class Raid {
       armor: deepClone(p.armor),
       startValue: this.startValue,
       endValue: p.carriedValue(),
+      haul: outcome === 'extracted' ? deepClone(bestHaul(this.startItems, carriedItems(p), 5)) : [], // 結算展示：帶回最值錢的幾件
+      place: [this.mapInfo.name, exit?.name].filter(Boolean).join('・'),
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
       quests: this.quests?.result(outcome, exit) ?? null,

@@ -1,4 +1,4 @@
-import { playFanfare } from '../core/audio.js';
+import { playMusic, musicLeft } from '../core/audio.js';
 
 const SHOW = 5200;  // 停留幾毫秒（含滑入滑出，和 style.css 的 quest-toast 一致）
 const GAP = 250;    // 兩則之間隔幾毫秒
@@ -6,7 +6,7 @@ const GAP = 250;    // 兩則之間隔幾毫秒
 const queue = [];
 let el = null, busy = false;
 
-/** 任務完成的通知：從右下角滑入並吹號角，一次一則。演出播放中先排著，等播完再出現 */
+/** 任務完成的通知：從右下角滑入並播短配樂，一次一則。演出或撤離的配樂播放中先排著，等播完再出現 */
 export function questToast({ head, title, sub = '' }) {
   queue.push({ head, title, sub });
   if (!busy) next();
@@ -15,7 +15,7 @@ export function questToast({ head, title, sub = '' }) {
 function next() {
   busy = queue.length > 0;
   if (!busy) return;
-  if (document.body.classList.contains('cinema')) { setTimeout(next, 300); return; }
+  if (document.body.classList.contains('cinema') || musicLeft() > 0) { setTimeout(next, 300); return; }
   const { head, title, sub } = queue.shift();
   if (!el) {
     el = document.createElement('div');
@@ -27,6 +27,6 @@ function next() {
   el.classList.remove('show');
   void el.offsetWidth; // 重新播放動畫
   el.classList.add('show');
-  playFanfare();
+  playMusic('quest');
   setTimeout(() => { el.classList.remove('show'); setTimeout(next, GAP); }, SHOW);
 }

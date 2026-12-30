@@ -1,4 +1,7 @@
-// 以 WebAudio 合成簡單音效，不需要音檔
+// 以 WebAudio 合成音效；只有撤離與任務完成的短配樂用音檔
+import extractUrl from '../assets/music/extract.mp3';
+import questUrl from '../assets/music/quest.mp3';
+
 let ctx = null;
 let noise = null;
 let master = null;
@@ -23,6 +26,7 @@ export function initAudio() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     initGunBus();
+    loadMusic();
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -321,32 +325,41 @@ export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
   o.stop(end + 0.01);
 }
 
-// 任務完成的號角：[幾秒後, 音高 Hz, 長度]，兩聲短音往上，最後停在和弦上
-const FANFARE = [[0, 293.7, 0.16], [0.15, 440, 0.16], [0.3, 587.3, 1.25], [0.3, 440, 1.2], [0.3, 370, 1.2], [0.3, 146.8, 1.3]];
+// ---------- 短配樂：唯一用音檔的聲音，由 tools/music/stingers.py 合成 ----------
+const MUSIC = {
+  extract: { url: extractUrl, vol: 0.8 }, // 撤離成功
+  quest: { url: questUrl, vol: 0.45 },    // 任務完成
+};
+let playing = null; // 正在播的那段 { src, gain, end }
 
-/** 銅管般的短號角：兩個略微走音的鋸齒波，起音時高頻打開再收回來。ac、out 是輸出的地方 */
-export function fanfare(ac, out, vol = 0.07) {
-  for (const [at, pitch, dur] of FANFARE) {
-    const t = ac.currentTime + at, end = t + dur, f = ac.createBiquadFilter(), g = ac.createGain();
-    f.type = 'lowpass';
-    f.frequency.setValueAtTime(pitch * 1.5, t);
-    f.frequency.linearRampToValueAtTime(pitch * 4.5, t + 0.05);
-    f.frequency.exponentialRampToValueAtTime(pitch * 1.6, end);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.03);
-    g.gain.setValueAtTime(vol, t + dur * 0.3);
-    g.gain.exponentialRampToValueAtTime(0.0005, end);
-    f.connect(g).connect(out);
-    for (const detune of [-5, 5]) {
-      const o = ac.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = pitch;
-      o.detune.value = detune;
-      o.connect(f);
-      o.start(t);
-      o.stop(end + 0.02);
-    }
+function loadMusic() {
+  for (const m of Object.values(MUSIC)) {
+    fetch(m.url).then((r) => r.arrayBuffer()).then((data) => ctx.decodeAudioData(data)).then((buffer) => { m.buffer = buffer; })
+      .catch((error) => console.warn('配樂載入失敗', error));
   }
 }
 
-export function playFanfare() { if (ctx) fanfare(ctx, master); }
+/** 播一段短配樂；前一段還沒播完就先淡出 */
+export function playMusic(id) {
+  const { buffer, vol } = MUSIC[id];
+  if (ctx?.state !== 'running' || !buffer) return;
+  stopMusic();
+  const src = ctx.createBufferSource(), gain = ctx.createGain();
+  src.buffer = buffer;
+  gain.gain.value = vol;
+  src.connect(gain).connect(master);
+  src.start();
+  playing = { src, gain, end: ctx.currentTime + buffer.duration };
+}
+
+/** 很快地淡出正在播的配樂 */
+export function stopMusic() {
+  if (musicLeft() > 0) {
+    playing.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    playing.src.stop(ctx.currentTime + 0.6);
+  }
+  playing = null;
+}
+
+/** 配樂還有幾秒播完 */
+export const musicLeft = () => (playing ? Math.max(0, playing.end - ctx.currentTime) : 0);
