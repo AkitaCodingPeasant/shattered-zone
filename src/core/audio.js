@@ -320,3 +320,33 @@ export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
   o.start(t);
   o.stop(end + 0.01);
 }
+
+// 任務完成的號角：[幾秒後, 音高 Hz, 長度]，兩聲短音往上，最後停在和弦上
+const FANFARE = [[0, 293.7, 0.16], [0.15, 440, 0.16], [0.3, 587.3, 1.25], [0.3, 440, 1.2], [0.3, 370, 1.2], [0.3, 146.8, 1.3]];
+
+/** 銅管般的短號角：兩個略微走音的鋸齒波，起音時高頻打開再收回來。ac、out 是輸出的地方 */
+export function fanfare(ac, out, vol = 0.07) {
+  for (const [at, pitch, dur] of FANFARE) {
+    const t = ac.currentTime + at, end = t + dur, f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(pitch * 1.5, t);
+    f.frequency.linearRampToValueAtTime(pitch * 4.5, t + 0.05);
+    f.frequency.exponentialRampToValueAtTime(pitch * 1.6, end);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.setValueAtTime(vol, t + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0005, end);
+    f.connect(g).connect(out);
+    for (const detune of [-5, 5]) {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = pitch;
+      o.detune.value = detune;
+      o.connect(f);
+      o.start(t);
+      o.stop(end + 0.02);
+    }
+  }
+}
+
+export function playFanfare() { if (ctx) fanfare(ctx, master); }

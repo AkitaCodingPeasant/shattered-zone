@@ -1,4 +1,5 @@
 import { ITEMS } from '../data/items.js';
+import { TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
 import { playTone } from '../core/audio.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
@@ -7,24 +8,27 @@ const holds = (w) => !!w && isRanged(w.item);
 const isHeal = (it) => ITEMS[it.id].cat === 'med';
 const hunting = (raid) => raid.enemies.filter((e) => !e.dead && e.foe?.actor === raid.player && !e.foe.wary && (e.state === 'combat' || e.state === 'track'));
 
-/** 步驟：ready 現在做得到（不填 = 一直可以）、done 做到了 */
+/** 遺體 c 身上的東西：口袋、拿著的武器、背包 */
+const onBody = ({ grid, overflow, body }) => [...grid.items, ...(overflow?.items ?? []), ...body.weapons, ...(body.backpack?.contents ?? [])].filter(Boolean);
+
+/** 步驟：ready 現在做得到（不填 = 一直可以）、done 做到了、find 要從遺體上找的東西（提示會標在最近那具有這樣東西的遺體上） */
 const STEPS = {
   move: { done: (t, s) => t.walked >= s.dist },
-  search: { done: (t) => t.raid.lootTarget?.kind === 'body' },
-  bandage: { done: (t) => t.healed || t.carried(isHeal) },
+  search: { find: () => true, done: (t) => t.raid.lootTarget?.kind === 'body' },
+  bandage: { find: isHeal, done: (t) => t.healed || t.carried(isHeal) },
   heal: { ready: (t) => t.raid.player.hp < t.raid.player.maxHp && t.carried(isHeal), done: (t) => t.healed },
-  gun: { done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
-  ammo: { done: (t) => t.guns.some((w) => w.mag > 0) || ['long', 'small'].some((id) => t.raid.player.bag.count(id) > 0) },
+  gun: { find: (it) => it.id === 'rifle', done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
+  ammo: { find: (it) => it.id === 'long', done: (t) => t.guns.some((w) => w.mag > 0) || ['long', 'small'].some((id) => t.raid.player.bag.count(id) > 0) },
   equip: { ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
   reload: { ready: (t) => t.guns.some((w) => t.raid.player.ammoFor(w) > 0), done: (t) => t.guns.some((w) => w.mag > 0) },
   switch: { ready: (t) => t.raid.player.weapons.filter(Boolean).length > 1, done: (t) => t.switched },
   run: { done: (t, s) => t.ran >= s.dist },
 };
 
-/** 情境提示：when 該出現了、done 做到了（不填 = 時間到就收起） */
+/** 情境提示：when 該出現了、done 做到了（不填 = 沒有按鍵可做，顯示一次就好） */
 const TIPS = {
   extract: { when: (t) => !!t.raid.extractZone },
-  bleed: { when: (t) => t.raid.player.status.has('bleed') && t.carried(isHeal), done: (t) => t.healed },
+  bleed: { when: (t) => t.raid.player.status.has('bleed') && t.carried(isHeal), done: (t) => t.treated },
   dodge: { when: (t) => hunting(t.raid).length > 0, done: (t) => t.raid.player.skill.moving },
   cover: { when: (t) => hunting(t.raid).some((e) => e.posts) },
   attack: {
@@ -45,11 +49,12 @@ export class Tutorial {
     this.start = raid.player.pos.clone();
     this.last = raid.player.pos.clone();
     this.walked = this.ran = 0;
-    this.healed = this.switched = this.attacked = false;
+    this.healed = this.treated = this.switched = this.attacked = false; // treated：流血時用了繃帶
     this.cur = null;  // 顯示中的步驟或提示
     this.t = 0;       // 顯示了幾秒
+    this.resting = new Map(); // 沒照做而收起的提示 → 還要隔幾秒
     this.doneT = 0;   // 打勾剩餘秒數
-    this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0 };
+    this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0, bleed: false };
   }
 
   /** 裝在身上的遠程武器，不含一開始就帶著的 */
@@ -68,8 +73,16 @@ export class Tutorial {
     for (const s of this.steps) if (!this.learned.has(s.id) && STEPS[s.id].done(this, s)) this.finish(s);
     for (const s of this.tips) {
       if (this.learned.has(s.id)) continue;
-      if (TIPS[s.id].done?.(this, s) && (s === cur || s.id === 'dodge')) this.finish(s);
-      else if (s === cur && this.t >= s.time) { this.learned.add(s.id); this.cur = null; }
+      const { when, done } = TIPS[s.id], rest = this.resting.get(s.id);
+      if (done?.(this, s)) this.finish(s);
+      else if (s === cur && this.t >= s.time) {
+        if (done) this.resting.set(s.id, TIP_REST); // 還沒做過：先收起，下次遇到再出現
+        else this.learned.add(s.id);
+        this.cur = null;
+      } else if (rest != null) {
+        if (rest > 0) this.resting.set(s.id, rest - dt);
+        else if (!when(this, s)) this.resting.delete(s.id); // 這次的情況過去了
+      }
     }
     if (this.doneT <= 0) this.choose();
   }
@@ -82,7 +95,7 @@ export class Tutorial {
   }
 
   choose() {
-    const open = (s) => !this.learned.has(s.id);
+    const open = (s) => !this.learned.has(s.id) && !this.resting.has(s.id);
     const showing = this.tips.indexOf(this.cur);
     const next = this.tips.find((s, i) => open(s) && (i === showing || TIPS[s.id].when(this, s)))
       ?? this.steps.find((s) => open(s) && (!s.near || this.raid.player.pos.distanceTo(this.start) < s.near) && (STEPS[s.id].ready?.(this) ?? true)) ?? null;
@@ -96,21 +109,37 @@ export class Tutorial {
     this.last.copy(p.pos);
     if (p.moving) this.walked += step;
     if (p.moving && p.sprinting) this.ran += step;
-    if (b.heal && !p.heal && b.heal.t >= b.heal.dur) this.healed = true;
+    const healed = !!b.heal && !p.heal && b.heal.t >= b.heal.dur;
+    if (healed) this.healed = true;
+    this.treated = healed && b.bleed;
     if (p.cur !== b.slot && ['Digit1', 'Digit2', 'Digit3'].some((k) => raid.input.wasPressed(k))) this.switched = true;
     this.attacked = !!w && (w.kind === 'melee' ? !!w.melee : w === b.weapon && w.mag < b.mag);
-    Object.assign(b, { heal: p.heal, slot: p.cur, weapon: w, mag: w?.mag ?? 0 });
+    Object.assign(b, { heal: p.heal, slot: p.cur, weapon: w, mag: w?.mag ?? 0, bleed: p.status.has('bleed') });
   }
 
-  /** 要顯示的文字；沒有就是 null */
+  /** 目前步驟要找的東西在哪具遺體上：最近的一具，沒有就是 null */
+  get target() {
+    const find = STEPS[this.cur?.id]?.find, { pos } = this.raid.player;
+    if (!find) return null;
+    let best = null;
+    for (const c of this.raid.containers) if (c.body && onBody(c).some(find) && (!best || c.pos.distanceTo(pos) < best.pos.distanceTo(pos))) best = c;
+    return best;
+  }
+
+  /** 要顯示的提示 { id, text, done 剛做到, nudge 提醒過幾次, at 標在哪個位置上（null = 角色下方）}；沒有就是 null */
   get view() {
     const { cur, raid } = this, w = raid.player.weapon;
     if (!cur || !raid.player.alive) return null;
-    let { text } = cur;
+    let { text } = cur, at = null;
+    const done = this.doneT > 0;
     if (this.tips.includes(cur)) {
       if (cur.melee && w?.kind === 'melee') text = w.def.backstab > 1 ? cur.stab : cur.melee;
-    } else if (raid.invOpen) text = (raid.lootTarget && cur.loot) || cur.inv || text;
-    else if (cur.draw && !this.guns.includes(w)) text = cur.draw;
-    return { text, done: this.doneT > 0 };
+    } else if (raid.invOpen) {
+      const { lootTarget: open } = raid, find = STEPS[cur.id].find;
+      if (open && find && !done && !(open.body && onBody(open).some(find))) text = '[Tab] 換一具遺體';
+      else text = (open && cur.loot) || cur.inv || text;
+    } else if (cur.draw && !this.guns.includes(w)) text = cur.draw;
+    else if (!done) at = this.target?.pos ?? null;
+    return { id: cur.id, text, done, nudge: Math.floor(this.t / TIP_NUDGE), at };
   }
 }

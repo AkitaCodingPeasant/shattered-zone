@@ -9,6 +9,8 @@ import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
 import { modCandidates } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
+import { HintBar } from './hintBar.js';
+import { questToast } from './questToast.js';
 import { Cinema } from './cinema.js';
 import { Speaker } from './speaker.js';
 import { RaidQuestPanel } from './raidQuests.js';
@@ -57,7 +59,7 @@ export class RaidUI {
   constructor() {
     this.el = {
       hud: $('hud'), inv: $('inv'), timer: $('timer'), extracts: $('extracts'), msgs: $('msgs'), bossStatus: $('boss-test-status'),
-      actions: $('actions'), ammoPick: $('ammo-pick'), speech: $('speech'), tip: $('tip'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
+      actions: $('actions'), ammoPick: $('ammo-pick'), speech: $('speech'), prompt: $('prompt'), promptText: $('prompt-text'), promptBar: $('prompt-bar'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), wName: $('w-name'), wAmmo: $('w-ammo'), wSlots: $('w-slots'),
       vignette: $('vignette'), gunFlash: $('gun-flash'), sniperWarning: $('sniper-warning'), crosshair: $('crosshair'), crosshairRl: document.querySelector('#crosshair .rl'),
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
@@ -72,6 +74,7 @@ export class RaidUI {
     this.invDirty = false;
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
+    this.hints = new HintBar($('tip'));
     this.cinema = new Cinema();
     this.speaker = new Speaker($('speaker'));
     this.map = new RaidMap();
@@ -128,6 +131,7 @@ export class RaidUI {
     this.el.bossStatus.classList.toggle('hidden', !raid.bossTest);
     if (raid.bossDisplay) this.el.bossStatus.textContent = `${raid.bossDisplay.name} · 外觀展示`;
     else if (raid.bossTest) this.el.bossStatus.textContent = `${raid.boss.name} ${raid.boss.hp} / ${raid.boss.maxHp}`;
+    this.hints.reset();
     this.msgList = [];
     this.el.msgs.innerHTML = '';
     this.el.hud.classList.remove('hidden');
@@ -139,7 +143,7 @@ export class RaidUI {
   }
 
   unbind() {
-    this.el.tip.classList.add('hidden');
+    this.hints.reset();
     this.raid = null;
     this.el.hud.classList.add('hidden');
     this.el.sniperWarning.classList.add('hidden');
@@ -156,6 +160,12 @@ export class RaidUI {
     this.msgList.push({ div, t: 5 });
     while (this.msgList.length > 6) this.msgList.shift().div.remove();
   }
+
+  /** 任務推進：提示欄顯示幾秒（內容見 hintBar.js） */
+  notice(n) { this.hints.notice(n); }
+
+  /** 任務完成：右下角通知 */
+  toast(t) { questToast(t); }
 
   flashDamage(amount) {
     this.dmgFlash = Math.min(1, this.dmgFlash + amount / 30);
@@ -306,14 +316,8 @@ export class RaidUI {
     this.speaker.update(dt, speech?.npc);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
 
-    // 新手引導
-    const tip = r.tutorial?.view;
-    el.tip.classList.toggle('hidden', !tip);
-    if (tip) {
-      el.tip.classList.toggle('done', tip.done);
-      el.tip.classList.toggle('over', r.invOpen);
-      setMarkup(el.tip, tip.text.replace(/\[(.+?)\]/g, '<kbd>$1</kbd>'));
-    }
+    // 新手引導與任務進度
+    this.hints.update(dt, r, { quiet: !!speech || document.body.classList.contains('cinema'), actions: p.ammoPick ? el.ammoPick : el.actions });
 
     // 受傷暗角
     this.dmgFlash = Math.max(0, this.dmgFlash - dt * 1.5);

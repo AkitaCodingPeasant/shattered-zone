@@ -50,7 +50,6 @@
       <span id="skill-name"></span>
       <div class="bar"><div id="skill-bar"></div></div>
     </div>
-    <div id="keys">WASD 移動 · Shift 奔跑 · Space 位移技能 · Z/X/C 符文 · Q 刻印 · 左鍵 攻擊（弓：按住拉弓）· 右鍵 瞄準／刀返 · R 裝填 · B 選擇彈藥 · 1/2/3 切換武器 · ~ 上一把 · E 互動（滾輪選擇）· H 治療 · J/K 旋轉鏡頭 · L 俯視 · M 地圖（連按兩下放大）· O 時間與撤離點 · Tab 背包 · Esc 暫停</div>
     <div id="fullmap"><canvas></canvas><p>M 關閉地圖</p></div>
     <div id="gun-flash" aria-hidden="true"></div>
     <div id="vignette"></div>
@@ -353,6 +352,26 @@
   <div id="pause" class="screen hidden">
     <div class="card">
       <h1>暫停</h1>
+      <dl id="pause-keys">
+        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移動</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>奔跑</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>位移技能</dd></div>
+        <div><dt><kbd>左鍵</kbd></dt><dd>攻擊</dd></div>
+        <div><dt><kbd>右鍵</kbd></dt><dd>瞄準／刀返</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>裝填</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>選擇彈藥</dd></div>
+        <div><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>切換武器</dd></div>
+        <div><dt><kbd>~</kbd></dt><dd>上一把</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>刻印</dd></div>
+        <div><dt><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></dt><dd>符文</dd></div>
+        <div><dt><kbd>H</kbd></dt><dd>治療</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>互動</dd></div>
+        <div><dt><kbd>Tab</kbd></dt><dd>背包</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>地圖</dd></div>
+        <div><dt><kbd>O</kbd></dt><dd>時間與撤離點</dd></div>
+        <div><dt><kbd>J</kbd><kbd>K</kbd></dt><dd>旋轉鏡頭</dd></div>
+        <div><dt><kbd>L</kbd></dt><dd>俯視</dd></div>
+      </dl>
       <button id="btn-resume" class="primary">繼續</button>
       <button id="btn-abandon" class="danger">放棄戰局（視為陣亡）</button>
     </div>

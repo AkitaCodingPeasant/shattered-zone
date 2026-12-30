@@ -11,13 +11,14 @@ import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
-import { acceptQuest, applyQuestResult, arrivalScene, ownedCount, openQuests, questStatus } from './game/quests.js';
+import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
-import { QUEST } from './data/quests.js';
+import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
 import { armoryItems } from './core/armory.js';
 import { RaidUI } from './ui/raidUI.js';
+import { questToast } from './ui/questToast.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
@@ -371,7 +372,10 @@ function onRaidEnd(res) {
     st.raids++;
     st.kills += res.kills;
     arrival = arrivalScene(save, res.quests);
+    const ready = () => QUESTS.filter((q) => canComplete(save, q, stashGrid(save)));
+    const known = new Set([...ready().map((q) => q.id), ...(raid.quests?.announced ?? [])]);
     applyQuestResult(save, res.quests);
+    for (const q of ready()) if (!known.has(q.id)) questToast(readyToast(q)); // 撤離才算達成的任務
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     restock(save);
     res.crafted = tickCrafts(save);

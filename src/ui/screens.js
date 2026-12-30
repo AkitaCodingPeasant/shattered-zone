@@ -23,6 +23,7 @@ import { fmt } from '../core/util.js';
 import { itemCell, iconHTML, rarityColor } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
+import { questToast } from './questToast.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
 import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
@@ -808,7 +809,7 @@ export class StashScreen {
       if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
       this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
       const rw = q.rewards || {};
-      this.flash(`完成任務「${q.title}」${rw.money ? `，獲得 $${fmt(rw.money)}` : ''}${rw.items?.length ? '，獎勵物品已寄到信箱' : ''}`);
+      questToast({ head: '任務完成', title: q.title, sub: [rw.money && `$${fmt(rw.money)}`, rw.items?.length && '獎勵已寄到信箱'].filter(Boolean).join('　') });
     } else if (act === 'resend' && resendQuestItems(c.save, q)) this.flash('任務物品已重新寄到信箱');
   }
 

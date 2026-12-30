@@ -59,6 +59,22 @@ export function objText(o) {
   return '';
 }
 
+/** 目標的短說明（戰局中的進度提示用） */
+export function objBrief(o) {
+  switch (o.type) {
+    case 'handover': case 'retrieve': return itemName(o.item);
+    case 'talk': return `和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
+    case 'visit': return o.label;
+    case 'plant': return `${o.verb ?? '安裝'}${itemName(o.item)}`;
+    case 'operation': return OPERATION[o.op].name;
+    case 'kill': return `${o.target?.boss ? '擊敗' : '擊殺'}${targetText(o.target)}`;
+  }
+  return objText(o);
+}
+
+/** 目標全部達成、可以回報的任務，右下角通知的內容（ui/questToast.js） */
+export const readyToast = (q) => ({ head: '目標達成', title: q.title, sub: `回報${TRADER[q.trader].person}` });
+
 /** 進度模式的補充說明（委託頁面用） */
 export const MODE_HINT = {
   raid: '要在同一局內達成並成功撤離；沒做到的話，下一局從 0 開始',
@@ -193,6 +209,8 @@ export class QuestTracker {
     this.objs = [];
     this.plantAt = null; // 目前站在哪個安裝地點：{ t, hasItem }
     this.npcs = new Map(); // 對話目標 → QuestNpc
+    this.announced = new Set(); // 這局已經通知過「目標達成」的任務 id
+    this.carryT = 0;
     for (const [qid, st] of Object.entries(quests || {})) {
       const q = QUEST[qid];
       if (!q || st.state !== 'active') continue;
@@ -202,7 +220,7 @@ export class QuestTracker {
         if (fromStash(o)) {
           const here = !o.map || o.map === mapId;
           if (o.type === 'retrieve' && here && owned(o.item) < need) raid.placeQuestItem(o.item, o.spots);
-          return { o, need, here };
+          return { o, need, here, most: null }; // most：這局身上最多帶過幾件，null = 還沒數過
         }
         const start = o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
         const t = { q, i, o, need, start, cur: start, done: start >= need, here: !o.map || o.map === mapId };
@@ -251,9 +269,34 @@ export class QuestTracker {
     this.raid.ui.invDirty = true;
     if (t.cur >= t.need) {
       t.done = true;
-      this.msg(`任務「${t.q.title}」目標達成${t.o.mode === 'raid' ? '（記得撤離）' : ''}`, '#ffd27a');
       this.placeNpcs(true);
-    } else this.msg(`任務「${t.q.title}」${t.cur}/${t.need}`);
+    }
+    if (t.done && this.ready(t.q)) {
+      this.announced.add(t.q.id);
+      this.raid.ui.toast(readyToast(t.q));
+    } else this.notice(t.q, t.o, t.cur, t.need, t.done && t.o.mode === 'raid' ? '撤離才算完成' : '');
+  }
+
+  /** 推進了一步：顯示在提示欄 */
+  notice(q, o, cur, need, note = '') { this.raid.ui.notice({ title: q.title, text: objBrief(o), cur, need, note }); }
+
+  /** 任務 q 的目標是不是都達成、可以直接回去回報了（要活著撤離才算的還不算） */
+  ready(q) {
+    return this.active.find((x) => x.q === q).objectives.every(({ o, need, done }) => (o.type === 'pay' ? false
+      : fromStash(o) ? (this.stash?.count(o.item) ?? 0) >= need : done && o.mode !== 'raid'));
+  }
+
+  /** 撿到要上交或帶出來的物品也算推進。丟掉再撿不重複提示 */
+  checkCarried() {
+    for (const { q, objectives } of this.active) for (const x of objectives) {
+      if (!fromStash(x.o) || !x.here) continue;
+      const n = this.raid.player.bag.count(x.o.item), stored = this.stash?.count(x.o.item) ?? 0;
+      const first = x.most == null;
+      if (!first && n <= x.most) continue;
+      const before = stored + (x.most ?? 0);
+      x.most = n;
+      if (!first && before < x.need) this.notice(q, x.o, Math.min(x.need, stored + n), x.need, stored + n >= x.need ? '帶著撤離' : '');
+    }
   }
 
   /** 玩家擊殺敵人 e；weaponId 是造成最後一次非魔法傷害的武器（魔法傷害 null） */
@@ -276,6 +319,10 @@ export class QuestTracker {
     this.plantAt = null;
     for (const npc of this.npcs.values()) npc.update(dt, p.pos);
     if (!p.alive) return;
+    if ((this.carryT -= dt) <= 0) {
+      this.carryT = 0.25;
+      this.checkCarried();
+    }
     for (const t of this.objs) {
       if (t.done || !t.pos || !this.isOpen(t)) continue;
       const d = Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z);
