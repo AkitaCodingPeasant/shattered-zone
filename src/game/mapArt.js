@@ -866,7 +866,8 @@ function chunkInstanced(mesh) {
   return group;
 }
 
-export function buildMapArt(scene, map) {
+/** whole：整張地圖會同時入鏡（選地圖的全景），不分塊，少很多繪製次數 */
+export function buildMapArt(scene, map, { whole = false } = {}) {
   const all = new THREE.Group();
   buildGround(all, map);
   buildCliffs(all, map);
@@ -880,7 +881,8 @@ export function buildMapArt(scene, map) {
   addCover(all, map, (x, y) => cellHeight(map, x, y));
   addScenery(all, map);
   for (const obj of [...all.children]) {
-    if (obj.isInstancedMesh && obj.count > 64) scene.add(chunkInstanced(obj));
+    if (whole) scene.add(obj);
+    else if (obj.isInstancedMesh && obj.count > 64) scene.add(chunkInstanced(obj));
     else if (obj.isMesh && ['ground', 'cliffs', 'rockCliffs', 'mountains', 'mountainTops', 'abyss'].includes(obj.name)) scene.add(chunkMesh(obj));
     else scene.add(obj);
   }

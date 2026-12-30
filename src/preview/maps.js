@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMERA, CELL, EXTRACT_RADIUS, TRANSIT_COLOR } from '../config.js';
 import { parseTerrain, heightText, updatePassability, surfaceLevel, LEVEL_H, isVoidFloor, WALL_TYPE } from '../data/terrain.js';
 import { placeObjects, placeDoors, footprintCells } from '../data/footprints.js';
@@ -75,6 +76,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 120 });
 sun.shadow.bias = -0.0006;
+if (EMBED) { sun.shadow.mapSize.set(4096, 4096); sun.shadow.autoUpdate = false; } // 整張地圖算一次，見 bakeShadow()
 scene.add(sun, sun.target);
 
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.3, 1200);
@@ -241,16 +243,60 @@ function disposeTree(obj) {
   });
 }
 
+/** 嵌入模式：把一群不會動的小零件（箱子、門）烘成一個網格，顏色寫進頂點 */
+function bakeStatic(group) {
+  group.updateMatrixWorld(true);
+  const list = [], color = new THREE.Color();
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+    const { position, normal, color: tint } = src.attributes, rgb = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      color.copy(o.material.color);
+      if (o.material.vertexColors && tint) { color.r *= tint.getX(i); color.g *= tint.getY(i); color.b *= tint.getZ(i); }
+      color.toArray(rgb, i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', position.clone());
+    geo.setAttribute('normal', normal.clone());
+    geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    list.push(geo.applyMatrix4(o.matrixWorld));
+  });
+  const out = new THREE.Group();
+  if (!list.length) return out;
+  const mesh = new THREE.Mesh(mergeGeometries(list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }));
+  mesh.castShadow = true;
+  out.add(mesh);
+  return out;
+}
+
+/** 嵌入模式：陰影涵蓋整張地圖，只在建好時算一次，之後鏡頭怎麼動都不用重算 */
+function bakeShadow() {
+  const box = new THREE.Box3().setFromObject(root), center = box.getCenter(new THREE.Vector3());
+  const cam = sun.shadow.camera, half = box.getSize(new THREE.Vector3()).length() / 2;
+  sun.target.position.copy(center);
+  sun.position.copy(center).add(SUN_OFFSET.clone().setLength(half));
+  // 地圖在太陽視角裡的範圍，貼緊才不浪費解析度
+  const toSun = new THREE.Matrix4().lookAt(sun.position, center, cam.up).setPosition(sun.position).invert();
+  const seen = box.applyMatrix4(toSun);
+  Object.assign(cam, { left: seen.min.x, right: seen.max.x, bottom: seen.min.y, top: seen.max.y, near: 0.1, far: -seen.min.z + 1 });
+  cam.updateProjectionMatrix();
+  sun.shadow.bias = -0.1 / (cam.far - cam.near); // 固定 0.1 公尺；深度範圍很大，用比例值陰影會和物體脫開
+  sun.shadow.normalBias = 0.12;
+  sun.target.updateMatrixWorld();
+  sun.shadow.needsUpdate = true;
+}
+
 function show(m) {
   scene.remove(root);
   disposeTree(root);
   root = new THREE.Group();
   scene.add(root);
   map = m;
-  riverTime = buildMapArt(root, map);
+  riverTime = buildMapArt(root, map, { whole: EMBED });
   buildPlatformMeshes(root, platformDecks(map.platforms, map.floorLinks));
 
-  const crates = new THREE.Group();
+  let crates = new THREE.Group();
   map.crates.forEach((c, k) => {
     const mesh = makeContainerMesh(c.kind);
     const seed = c.x * 31 + c.y * 7 + k;
@@ -263,6 +309,8 @@ function show(m) {
     mesh.position.y = heightAt(d.cx * CELL, d.cz * CELL);
     crates.add(mesh);
   }
+
+  if (EMBED) crates = bakeStatic(crates);
 
   const markers = new THREE.Group();
   for (const e of map.extracts) {
@@ -322,7 +370,7 @@ function show(m) {
   root.add(crates, markers, names);
   embedLabels = EMBED ? [...markers.children, ...names.children].filter((o) => o.isSprite).sort((a, b) => a.userData.rank - b.userData.rank) : [];
   root.traverse((o) => { if (o.isMesh && !o.material.transparent && o.name !== 'ground' && o.name !== 'river') o.receiveShadow = true; });
-  sun.shadow.needsUpdate = true;
+  if (EMBED) bakeShadow();
   applyToggles();
   showErrors();
 }
@@ -804,24 +852,26 @@ function frame(now) {
     camera.position.y += k;
   }
   if (EMBED) stepIntro(dt);
-  controls.update();
+  controls.update(dt); // 給 dt，自轉速度才不會跟著幀率變
   if (EMBED) stepLabels(dt);
 
   const t = controls.target;
-  sun.position.copy(t).add(SUN_OFFSET);
-  sun.target.position.copy(t);
-  sun.target.updateMatrixWorld();
+  if (!EMBED) {
+    sun.position.copy(t).add(SUN_OFFSET);
+    sun.target.position.copy(t);
+    sun.target.updateMatrixWorld();
+  }
 
   if (riverTime) riverTime.value = time;
   const st = { time, moving: 0, aimK: 0 };
   dummy.position.set(t.x, heightAt(t.x, t.z), t.z);
   for (const f of [dummy, ...figures]) { poseChibi(f, st); poseChibiFeet(f, dt, 0, 0, 0); }
 
-  if (mouse.moved) {
+  if (mouse.moved && !EMBED) {
     mouse.moved = false;
     cellInfo = mouse.inside ? describeCell(groundHit(mouse.x, mouse.y)) : '';
   }
-  const center = describeCell(t);
+  const center = EMBED ? '' : describeCell(t);
   if (!EMBED) $('hint').textContent = `${MODES[ui.mode]}${map ? ` ${map.W}×${map.H}` : ''} · 中心 ${center || '—'}${cellInfo ? `　｜　游標 ${cellInfo}` : ''}`;
 
   renderer.render(scene, camera);
