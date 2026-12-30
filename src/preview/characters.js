@@ -71,6 +71,7 @@ const BOSS_GEAR_SETS = [
   { name: '巴爾薩的圍裙＋巴爾薩的手砲', ids: ['founder_apron', null], weaponId: 'founder_cannon' },
   { name: '破門戰鎚', ids: ['armor_plate', null], weaponId: 'gate_hammer' },
   { name: '鎖子甲＋蒼鷺盔＋蒼鷺長矛', ids: ['armor_chain', 'heron_helm'], weaponId: 'heron_spear' },
+  { name: '風行者的披肩＋風行長弓', ids: ['stag_mantle', null], weaponId: 'still_bow' },
   { name: '守軍半身甲＋守軍寬簷盔＋守軍火槍', ids: ['gate_coat', 'gate_helm'], weaponId: 'gate_musket' },
 ];
 const FACTION_LIST = [
@@ -289,7 +290,6 @@ const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
-  still_bow: { name: '風行長弓', base: 'longbow' },
 };
 const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 只有模型的武器借用底版的數值 */
@@ -457,7 +457,7 @@ function buildLayout() {
         layoutGroup.add(label(name, index * TRADER_SPACING, 1.2, 0.25, color));
       });
     } else if (ui.bossLineup === 'stagArcher') {
-      // 正面、側面、背面，再加一名普通小人拿同一把弓比較身高
+      // 正面、側面、背面，再加一名穿戴遺物的玩家比較
       const views = [['正面', 0], ['側面', Math.PI * 0.45], ['背面', Math.PI]];
       cols = views.length + 1;
       views.forEach(([name, yaw], c) => {
@@ -466,8 +466,8 @@ function buildLayout() {
         place(a, c * DX, 0);
         layoutGroup.add(label(c ? name : bossInfo('stagArcher').name, c * DX, 1.35, 0.25, '#a9cdb0'));
       });
-      place(makeActor({ faction: 'player', armor: [null, null], weaponId: 'still_bow' }), views.length * DX, 0);
-      layoutGroup.add(label('玩家拿風行長弓', views.length * DX, 1.35, 0.25, '#a9cdb0'));
+      place(makeActor({ faction: 'player', armor: ['stag_mantle', null], weaponId: 'still_bow' }), views.length * DX, 0);
+      layoutGroup.add(label('玩家穿戴遺物', views.length * DX, 1.35, 0.25, '#a9cdb0'));
     } else if (ui.bossLineup === 'baron') {
       cols = 1;
       addBoss('baron', 0, 0, 2.05);

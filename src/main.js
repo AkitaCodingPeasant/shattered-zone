@@ -465,7 +465,16 @@ function setPaused(v) {
   syncInputMode();
   abandonArmed = false;
   if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
+  document.getElementById('btn-retry').classList.toggle('hidden', !raid?.bossTest);
   showScreen(v ? 'pause' : null);
+}
+
+/** Boss 模擬：同一個 Boss、地點與裝備從頭開始 */
+async function retryBoss(button) {
+  const { bossTest } = raid;
+  state = 'boss-sim';
+  closeRaid();
+  if (!await deploy(bossTest, { button })) goBossSimulator();
 }
 
 // ---- 按鈕 ----
@@ -506,6 +515,7 @@ document.getElementById('btn-result-ok').addEventListener('click', (e) => {
 document.getElementById('btn-result-go').addEventListener('click', () => { if (resultTo) goShipping(resultTo); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
+document.getElementById('btn-retry').addEventListener('click', (e) => { if (raid?.bossTest) retryBoss(e.currentTarget); });
 document.getElementById('btn-abandon').addEventListener('click', (e) => {
   if (!raid) return;
   // 會失去東西的只有正式戰局；模擬器、競技場、藏身處與新手關照舊按一次

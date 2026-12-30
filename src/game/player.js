@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina } from '../data/armor.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
@@ -12,6 +12,7 @@ import { muzzleOf } from './models.js';
 import { makeChibi, setChibiLook, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
+import { shootFan } from './fanShot.js';
 import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
@@ -310,9 +311,10 @@ export class Player {
     this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
-      if (w?.canAim) speed *= 1 - (1 - w.def.aimMove) * this.aimK;
+      const steady = armorSteady(this.armor); // 風行者的披肩：瞄準、拉弓不減速
+      if (w?.canAim && !steady) speed *= 1 - (1 - w.def.aimMove) * this.aimK;
       if (this.heal || this.spell) speed *= 0.5;
-      else if (w && w.kind === 'bow' && w.draw > 0) speed *= 0.55;
+      else if (w && w.kind === 'bow' && w.draw > 0) speed *= steady ? 1 : 0.55;
       else if (w && w.melee) speed *= w.meleeMoveMul;
       if (this.slowT > 0) speed *= 0.4; // 被近戰打中短暫踉蹌
       if (w) speed *= w.def.move ?? 1; // 配件：持握時移速
@@ -567,6 +569,7 @@ export class Player {
       else if (!def) why = '這把武器沒有刻印';
       else if (this.heal) why = '治療中不能施放刻印';
       else if (this.runes.mana < def.mana) why = '魔力不足';
+      else if (def.arrows && this.ammoFor(w) < def.arrows) why = `沒有${ITEMS[w.ammoId].name}！`;
       if (why) { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); }
       else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
     }
@@ -605,6 +608,12 @@ export class Player {
     } else if (def === ENGRAVES.scout) {
       raid.scout.fire(this, raid.aimPoint, def);
       playTone(880, 0.08, 0.06, 'triangle');
+    } else if (def === ENGRAVES.fan) {
+      if (this.bag.consume(w.ammoId, def.arrows) !== def.arrows) return;
+      shootFan(this, def, w);
+      w.draw = 0;
+      w.cool = BOW_COOL;
+      this.recoilAnim = 0.5;
     } else if (def === ENGRAVES.flow) {
       this.flow = { def, t: def.dur };
       playTone(660, 0.12, 0.08, 'sine');

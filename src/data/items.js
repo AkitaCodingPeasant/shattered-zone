@@ -130,6 +130,11 @@ export const ITEMS = {
     name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight', fixedEngrave: 'thrust',
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, cast: MELEE_ATTACKS.heron_dash[0] },
   },
+  // Boss 遺物：風行者・凱隆的弓。長弓數值，內建扇射（Q，見 runes.js 的 ENGRAVES.fan）
+  still_bow: {
+    name: '風行長弓', base: 'longbow', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'stagArcher', fixedEngrave: 'fan',
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, noise: 8, aimView: 42, aimPush: 9 },
+  },
   // ---------- 開發者武器 ----------
   // 只能從 Dev 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）
   sun_sword: {
@@ -278,7 +283,7 @@ const SIZES = {
   musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
   blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
   crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1],
+  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1], still_bow: [4, 1],
   // 變體武器
   sun_sword: [4, 1], greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
   carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1], officerpistol: [2, 1],
@@ -446,6 +451,7 @@ export const BOSS_DROPS = {
   gatekeeper: ['gate_hammer', 'rune_volley'],
   founder: ['founder_cannon', 'founder_apron'],
   ferryKnight: ['heron_spear', 'heron_helm'],
+  stagArcher: ['still_bow', 'stag_mantle'],
   collector: ['collector_xbow'], // 只有一件，必掉
 };
 export const BOSS_DROP_COUNTS = {

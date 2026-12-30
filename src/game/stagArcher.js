@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { angleDiff, clamp, rand } from '../core/util.js';
-import { STAG_AI, STAG_PROFILE, STAG_SHOT, STAG_SLIDE, STAG_VOLLEY } from '../data/stagArcher.js';
+import { STAG_AI, STAG_PROFILE, STAG_SHOT, STAG_SLIDE, STAG_TRAIL, STAG_VOLLEY } from '../data/stagArcher.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { Enemy } from './enemy.js';
+import { fanOffsets, limitFanHits } from './fanShot.js';
 import { makeAimLine, muzzleOf } from './models.js';
 
 const SLIDE_TURNS = [0, 0.6, -0.6, 1.2, -1.2]; // 滑退方向和正後方的夾角，前面的走不通才試後面的
@@ -10,9 +11,9 @@ const SILENT = ['projectile', () => {}];       // 同一輪只有第一支箭出
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
- * 風行者・凱隆：獵團的遠程 Boss。在中距離滑步橫移、偶爾單射，每隔幾秒站定連放兩輪大角度散射，
- * 第二輪補第一輪的空隙，收勢時是破綻。被逼近會滑退，連滑兩次後要休息。
- * act 是目前的動作 { kind: 'shot' | 'volley' | 'recover' | 'slide', t, … }，沒有動作時只橫移。
+ * 風行者・凱隆：獵團的遠程 Boss。附近有敵人就先拉滿弓，一看到人就放箭；每隔幾秒連放兩輪大角度散射，
+ * 第二輪補第一輪的空隙。射箭時也一直在移動。被逼近會往後滑，有人朝他開火時有機會往旁邊滑開，連滑兩次後要休息。
+ * act 是目前的動作 { kind: 'volley' | 'recover' | 'slide', t, … }，沒有動作時橫移，弓拉滿就單射。
  */
 export class StagArcher extends Enemy {
   constructor(raid, pos, site) {
@@ -25,6 +26,10 @@ export class StagArcher extends Enemy {
     this.side = Math.random() < 0.5 ? 1 : -1;
     this.flipT = 0;
     this.gapT = 0;          // 下一次出手前還要多久
+    this.drawn = 0;         // 拉弓進度 0～1
+    this.nearFoe = false;   // 附近有沒有敵人（不必看得到）
+    this.nearT = 0;
+    this.seenT = 0;         // 連續看到對手多久
     this.volleyT = 0;
     this.slides = 0;        // 已經連滑幾次
     this.slideT = 0;        // 多久後可以再滑
@@ -38,12 +43,11 @@ export class StagArcher extends Enemy {
   buildAttackWarnings() {}
 
   get anchor() { return this.ward?.pos ?? this.home; }
-  get aimingWhileMoving() { return this.state === 'combat' && this.sees; }
+  get aimingWhileMoving() { return this.drawn > 0 || (this.state === 'combat' && this.sees); }
   /** 拉弓進度，給姿勢與弓弦動畫用 */
   get drawK() {
     const a = this.act;
-    if (a?.kind === 'shot') return clamp(a.t / STAG_SHOT.draw, 0, 1);
-    if (a?.kind !== 'volley') return 0;
+    if (a?.kind !== 'volley') return this.drawn;
     return clamp(a.wave ? (a.t - STAG_VOLLEY.windup) / STAG_VOLLEY.second : a.t / STAG_VOLLEY.windup, 0, 1);
   }
   attackWarn() { return 0; }
@@ -51,7 +55,6 @@ export class StagArcher extends Enemy {
   // ---------- 狀態 ----------
   enterCombat() {
     if (this.state !== 'combat') {
-      this.gapT = rand(0.3, 0.7);
       this.volleyT = STAG_VOLLEY.first;
       this.path = [];
       this.repathT = 0;
@@ -84,6 +87,7 @@ export class StagArcher extends Enemy {
   stagger(time) {
     if (this.act?.kind === 'volley') return;
     this.act = null;
+    this.drawn = 0;
     super.stagger(time);
   }
 
@@ -108,10 +112,27 @@ export class StagArcher extends Enemy {
     const covered = world.coverBetween(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
     if (covered || d > STAG_AI.far + 4) { this.chase(dt, t.pos, this.t.run); return; }
     this.path = [];
-    this.glide(dt, yaw, d);
-    if (Math.abs(angleDiff(this.yaw, yaw)) > 0.3) return;
-    if (this.volleyT <= 0 && d <= STAG_VOLLEY.range) this.act = { kind: 'volley', t: 0, wave: 0, yaw };
-    else if (this.gapT <= 0) this.act = { kind: 'shot', t: 0, yaw };
+    this.glide(dt, yaw, d, STAG_AI.glide * (this.drawn > 0 ? STAG_SHOT.slow : 1));
+    if (Math.abs(angleDiff(this.yaw, yaw)) > 0.1) return;
+    if (this.volleyT <= 0 && d <= STAG_VOLLEY.range) {
+      this.act = { kind: 'volley', t: 0, wave: 0, yaw };
+      this.drawn = 0;
+    } else if (this.drawn >= 1 && this.gapT <= 0 && this.seenT >= STAG_SHOT.lock) {
+      this.loose(yaw, STAG_SHOT.shot);
+      this.drawn = 0;
+      this.gapT = rand(...STAG_SHOT.gap);
+    }
+  }
+
+  /** 附近有敵人就拉弓、拉滿後一直拉著；沒有敵人就放下 */
+  tickDraw(dt) {
+    if ((this.nearT -= dt) <= 0) {
+      this.nearT = 0.2;
+      this.nearFoe = !this.returning && this.raid.actors.some((o) => o !== this && o.alive && flat(this.pos, o.pos) < STAG_SHOT.ready && this.hostileTo(o));
+    }
+    this.seenT = this.sees && this.state === 'combat' ? this.seenT + dt : 0;
+    if (this.staggerT > 0 || this.act?.kind === 'volley' || this.act?.kind === 'recover') return;
+    this.drawn = clamp(this.drawn + (this.nearFoe ? dt : -dt * 2) / STAG_SHOT.draw, 0, 1);
   }
 
   /** 繞著對手橫移，太近就斜退、太遠就斜進；走不通先換邊，兩邊都不通就直接前後走 */
@@ -136,10 +157,27 @@ export class StagArcher extends Enemy {
     if (this.slideT > 0) return false;
     const turn = SLIDE_TURNS.find((o) => this.free(yaw + Math.PI + o, STAG_SLIDE.dist));
     if (turn == null) return false;
-    this.act = { kind: 'slide', t: 0, yaw: yaw + Math.PI + turn };
+    this.startSlide(yaw + Math.PI + turn);
+    return true;
+  }
+  startSlide(yaw) {
+    this.act = { kind: 'slide', t: 0, yaw };
     this.raid.effects.dust(this.pos);
     this.raid.enemySound(this, 'rush');
-    return true;
+  }
+  /** 有人朝自己開火：有機會往離彈道近的那一側滑開。先移開一小段，火槍才來得及躲；沒有無敵時間 */
+  onAttack(attacker, origin, yaw, shot) {
+    if (!shot || this.dead || this.act || this.state !== 'combat' || this.slideT > 0 || this.staggerT > 0) return;
+    if (!this.hostileTo(attacker)) return;
+    const dx = this.pos.x - origin.x, dz = this.pos.z - origin.z, d = Math.hypot(dx, dz);
+    if (d > STAG_SHOT.ready || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) * d > 1.5 || Math.random() > STAG_SLIDE.dodge) return;
+    if (!this.canSee(attacker)) return;
+    const near = dx * Math.cos(yaw) - dz * Math.sin(yaw) >= 0 ? 1 : -1;
+    const side = [near, -near].find((s) => this.free(yaw + s * Math.PI / 2, STAG_SLIDE.dist));
+    if (!side) return;
+    this.startSlide(yaw + side * Math.PI / 2);
+    this.act.t = STAG_SLIDE.step;
+    this.stepAlong(Math.sin(this.act.yaw), Math.cos(this.act.yaw), STAG_SLIDE.dist / STAG_SLIDE.time * STAG_SLIDE.step);
   }
   slide(dt, a) {
     this.stepAlong(Math.sin(a.yaw), Math.cos(a.yaw), STAG_SLIDE.dist / STAG_SLIDE.time * dt);
@@ -153,26 +191,18 @@ export class StagArcher extends Enemy {
   }
 
   // ---------- 射箭 ----------
-  shot(dt, a) {
-    if (!this.sees || !this.target) { this.act = null; return; }
-    const want = this.yawTo(this.target.pos), S = STAG_SHOT;
-    if (a.t < S.draw - S.lock) this.face(want, dt, STAG_AI.turn);
-    this.glide(dt, want, flat(this.pos, this.target.pos), STAG_AI.glide * S.slow);
-    if (a.t < S.draw) return;
-    this.loose(this.yaw, S.shot);
-    this.act = null;
-    this.gapT = rand(...S.gap);
-  }
-
-  /** 這一輪每支箭和正面的夾角：第二輪落在第一輪的空隙 */
+  /** 這一輪每支箭和正面的夾角：第一輪少一支，落在第二輪的空隙 */
   offsets(wave) {
     const { count, arc } = STAG_VOLLEY, step = arc / (count - 1);
-    return Array.from({ length: count - wave }, (_, i) => (i + wave / 2) * step - arc / 2);
+    return wave ? fanOffsets(count, arc) : fanOffsets(count - 1, arc - step);
   }
+  /** 散射與收勢時也繞著對手走 */
+  drift(dt) { this.glide(dt, this.yawTo(this.lastKnown), flat(this.pos, this.lastKnown), STAG_AI.glide * STAG_VOLLEY.slow); }
   volley(dt, a) {
     const V = STAG_VOLLEY;
     if (!a.wave && a.t < V.lock && this.sees && this.target) a.yaw = this.yawTo(this.target.pos);
     this.face(a.yaw, dt, STAG_AI.turn * 2);
+    this.drift(dt);
     if (a.t < V.windup + a.wave * V.second) return;
     this.yaw = a.yaw;
     this.looseFan(a.yaw, this.offsets(a.wave));
@@ -180,6 +210,7 @@ export class StagArcher extends Enemy {
     else a.wave = 1;
   }
   recover(dt, a) {
+    this.drift(dt);
     if (a.t < STAG_VOLLEY.end) return;
     this.act = null;
     this.volleyT = rand(...STAG_VOLLEY.cooldown);
@@ -190,17 +221,13 @@ export class StagArcher extends Enemy {
     const muzzle = muzzleOf(this.pos, this.yaw);
     this.raid.fireProjectile(this, false, muzzle, yaw, shot.spread, { ...shot, type: 'arrow', aim: this.aimSpot(), sound });
     this.recoilAnim = 1;
-    return this.raid.projectiles.at(-1);
+    const arrow = this.raid.projectiles.at(-1);
+    this.raid.effects.arrowTrail(arrow, STAG_TRAIL);
+    return arrow;
   }
   looseFan(yaw, offsets) {
     const arrows = offsets.map((o, i) => [yaw + o, this.loose(yaw + o, STAG_VOLLEY.shot, i ? SILENT : undefined)]);
-    // 貼身時箭還沒散開：每個人只留最接近的幾支，其餘放過他
-    for (const t of this.raid.targetsFor(this, null)) {
-      if (flat(this.pos, t.pos) > 6) continue;
-      const at = this.yawTo(t.pos);
-      arrows.sort(([a], [b]) => Math.abs(angleDiff(at, a)) - Math.abs(angleDiff(at, b)));
-      for (const [, p] of arrows.slice(STAG_VOLLEY.maxHits)) p.evadedBy ??= t;
-    }
+    limitFanHits(this.raid, this, arrows, STAG_VOLLEY.maxHits);
   }
   /** 瞄準高度：對手的胸口 */
   aimSpot() {
@@ -210,18 +237,21 @@ export class StagArcher extends Enemy {
 
   // ---------- 畫面 ----------
   update(dt) {
+    if (!this.dead) this.tickDraw(dt);
     super.update(dt);
     if (this.state !== 'combat') this.act = null;
-    this.showWarnings(this.dead ? null : this.act);
+    this.showWarnings();
   }
-  showWarnings(a) {
+  /** 紅線：散射時每支箭一條；看到對手、拉著弓時一條 */
+  showWarnings() {
+    const a = this.act, volley = a?.kind === 'volley';
     const lines = Object.values(this.warnings);
     for (const line of lines) line.visible = false;
-    if (a?.kind !== 'shot' && a?.kind !== 'volley') return;
+    if (this.dead || !(volley || (!a && this.drawn > 0 && this.state === 'combat' && this.sees))) return;
     const from = muzzleOf(this.pos, this.yaw), k = this.drawK, spot = this.aimSpot();
-    const single = a.kind === 'shot', { range } = (single ? STAG_SHOT : STAG_VOLLEY).shot, base = single ? this.yaw : a.yaw;
+    const { range } = (volley ? STAG_VOLLEY : STAG_SHOT).shot, base = volley ? a.yaw : this.yaw;
     const slope = this.raid.slopeTo(from, spot.x, spot.y, spot.z);
-    (single ? [0] : this.offsets(a.wave)).forEach((offset, i) => {
+    (volley ? this.offsets(a.wave) : [0]).forEach((offset, i) => {
       const yaw = base + offset, dx = Math.sin(yaw), dz = Math.cos(yaw), line = lines[i], thick = k > 0.8 ? 1.8 : 1;
       const len = Math.max(0.01, this.raid.world.shotDist(from.x, from.y, from.z, dx, slope, dz, range));
       line.visible = true;
@@ -240,7 +270,7 @@ export class StagArcher extends Enemy {
   }
   die() {
     this.act = null;
-    this.showWarnings(null);
     super.die();
+    this.showWarnings();
   }
 }

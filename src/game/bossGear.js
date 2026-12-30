@@ -57,6 +57,23 @@ export function sheet(mat) {
   if (!sheets.has(mat)) { const m = mat.clone(); m.side = THREE.DoubleSide; sheets.set(mat, m); }
   return sheets.get(mat);
 }
+/** 把一圈圈截面縫合成布料，邊線可以沿著同一組點走。point(列, 0～1) 回傳座標 */
+export function fabric(rows, segments, point, mat) {
+  const positions = [], faces = [];
+  for (let row = 0; row < rows.length; row++) {
+    for (let col = 0; col <= segments; col++) {
+      positions.push(...point(rows[row], col / segments));
+      if (!row || !col) continue;
+      const i = row * (segments + 1) + col, prev = i - segments - 1;
+      faces.push(prev - 1, prev, i, prev - 1, i, i - 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return mesh(geo, sheet(mat), 0, 0, 0);
+}
 /** 繞著軀幹的一片：pts = [[半徑, 高度], …] 由下往上，中心角 a、寬 w（弧度） */
 export function wrap(pts, a, w, mat, seg = Math.max(4, Math.ceil(w * 4))) {
   return mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, y(h))), seg, a - w / 2, w).scale(BODY_X, 1, BODY_Z),

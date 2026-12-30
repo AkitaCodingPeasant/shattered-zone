@@ -139,6 +139,14 @@ export const ENGRAVES = {
     range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地
     speed: 45,     // 公尺／秒
   },
+  // 風行長弓內建（game/fanShot.js）。count 支箭鋪滿 arc（弧度），只耗 arrows 支；maxHits 同一個人最多中幾支
+  fan: {
+    name: '扇射', weapons: ['still_bow'], fixed: true,
+    desc: '不必拉弓，朝準星方向一次射出 9 支箭，張開約 90 度，每支傷害 28，只耗 1 支箭。同一個敵人最多中 2 支。',
+    mana: 35,
+    arrows: 1, count: 9, arc: Math.PI / 2, maxHits: 2,
+    damage: 28, speed: 45, range: 30,
+  },
   // 以下兩個是武器自己的招式（strike：施放武器 cast 欄位那一段，傷害等數值在 meleeStats.js）
   thrust: {
     name: '突進貫刺', weapons: ['heron_spear'], fixed: true, strike: true,

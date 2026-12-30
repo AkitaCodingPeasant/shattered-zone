@@ -5,8 +5,7 @@ import { OILCLOTH, makeOilLamp } from './clothes.js';
 import { fitHairUnderHat, strand } from './chibiHair.js';
 import { HEAD_Y } from './chibiParts.js';
 import { TRICORN_FIT, makeScarf, makeWitchHat } from './factionGear.js';
-import { fabric } from './elementTrio.js';
-import { brass, brightSilver, cord, cylinder, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
+import { brass, brightSilver, cord, cylinder, fabric, fuse, leather, leatherEdge, material, mesh, onBody, plate, sheet, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 商人的模型與站姿（角色預覽與局內演出使用）。商人不拿武器，手上是各自的隨身物。

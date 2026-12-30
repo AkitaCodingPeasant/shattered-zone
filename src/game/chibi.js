@@ -11,6 +11,7 @@ import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, sphere, torus } from './chibiParts.js';
 import { WINDPASS_BODY_LOOKS, WINDPASS_HEAD_LOOKS } from './windpassBossModels.js';
 import { FOUNDER_BODY_LOOKS } from './founderModel.js';
+import { STAG_BODY_LOOKS } from './stagArcherModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
 import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLeafMantle, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
 import { ARMOR } from '../data/armor.js';
@@ -378,6 +379,7 @@ const BODY_LOOKS = {
   ...BOSS_BODY_LOOKS, // Boss 遺物：賈許的披風、克西桑特的板甲
   ...WINDPASS_BODY_LOOKS, // 杭特的大衣、焚風的披風
   ...FOUNDER_BODY_LOOKS, // 巴爾薩的圍裙
+  ...STAG_BODY_LOOKS, // 風行者的披肩
   ...GATE_BODY_LOOKS, // 城堡火槍手的半身甲
 };
 // 頭盔：座標相對頭的中心

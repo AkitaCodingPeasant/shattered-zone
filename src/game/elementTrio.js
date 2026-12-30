@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeChibi } from './chibi.js';
-import { brightSilver, cord, cylinder, darkSilver, dome, fuse, leather, leatherEdge, material, mesh, plate, sheet, silver, slab, stud, y } from './bossGear.js';
+import { brightSilver, cord, cylinder, darkSilver, dome, fabric, fuse, leather, leatherEdge, material, mesh, plate, silver, slab, stud, y } from './bossGear.js';
 
 const gold = material(0xffc54b, 0.35, 0.48);
 const paleGold = material(0xffe497, 0.33, 0.36);
@@ -25,24 +25,6 @@ const looks = {
   light: { hairStyle: 'hoodTousled', hair: 2, eyes: material(0xffbd17, 0.4), gem: gold, tunic: 0x352d63, accent: storm, glow: sparkGlow },
   roland: { hairStyle: 'sidePart', hair: 4, tint: material(0xf4faff, 0.84), eyes: material(0x2189da, 0.4), gem: ice, tunic: 0x1e456f, accent: frostBlue, glow: frostGlow },
 };
-
-// 把一圈圈截面縫合，讓金邊沿著布料的褶線走。
-export function fabric(rows, segments, point, mat) {
-  const positions = [], faces = [];
-  for (let row = 0; row < rows.length; row++) {
-    for (let col = 0; col <= segments; col++) {
-      positions.push(...point(rows[row], col / segments));
-      if (!row || !col) continue;
-      const i = row * (segments + 1) + col, prev = i - segments - 1;
-      faces.push(prev - 1, prev, i, prev - 1, i, i - 1);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(faces);
-  geo.computeVertexNormals();
-  return mesh(geo, sheet(mat), 0, 0, 0);
-}
 
 function longRobe() {
   const robe = new THREE.Group();

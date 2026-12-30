@@ -70,6 +70,38 @@ function streakTexture(wisps) {
   return map;
 }
 let streakMaps;
+/** 魔法軌跡的貼圖：尾端淡到透明，頭端最濃，中間一條亮芯，兩側微微起伏 */
+function magicTexture() {
+  const w = 128, h = 32, data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w, v = (y + 0.5) / h * 2 - 1;
+      const wide = (0.35 + 0.6 * u) * (1 + 0.12 * Math.sin(u * 34)), edge = Math.min(1, Math.abs(v) / wide), core = Math.max(0, 1 - Math.abs(v) / 0.22);
+      data.set([150 + 105 * core, 225 + 30 * core, 185 + 70 * core, 255 * u ** 1.3 * Math.min(1, 0.6 * (1 - edge * edge) + 0.4 * core)], (y * w + x) * 4);
+    }
+  }
+  const map = new THREE.DataTexture(data, w, h);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+let magicMap;
+/** 跟著飛行物走：飛行中一直接在後面，停下或消失後原地散掉；被彈開改變方向時從新位置重新拉長 */
+const followArrow = (e, k, dt) => {
+  const { arrow } = e;
+  if (arrow) {
+    const { x, y, z } = arrow;
+    if (arrow.dx !== e.dx || arrow.dz !== e.dz) { Object.assign(e, { dx: arrow.dx, dz: arrow.dz }); e.from.set(x, y, z); }
+    if (dt > 0 && e.to.x === x && e.to.z === z) e.arrow = null;
+    else {
+      e.life = e.max;
+      e.to.set(x, y, z);
+      const long = e.from.distanceTo(e.to);
+      if (long > e.length) e.from.lerp(e.to, 1 - e.length / long);
+    }
+  }
+  faceStreak(e, e.width * (0.5 + 0.5 * k));
+};
 
 /** 扇形依角度順序繪製，隨時間長出；長條（突刺）則往前伸長 */
 const revealSlash = (e, k) => {
@@ -162,6 +194,19 @@ export class Effects {
     uv.needsUpdate = true;
     tick(e, 1, 0);
     return e;
+  }
+
+  /** 飛行物 arrow（raid.projectiles 的一筆）後面拖一道半透明的魔法軌跡 */
+  arrowTrail(arrow, { color, length, width, opacity, fade }) {
+    const e = this.spawn('magicTrail', () => {
+      const mat = new THREE.MeshBasicMaterial({ map: magicMap ??= magicTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      return { obj: new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat), mat, from: new THREE.Vector3(), to: new THREE.Vector3(), camera: this.camera };
+    }, fade, opacity, followArrow);
+    Object.assign(e, { arrow, length, width, dx: arrow.dx, dz: arrow.dz });
+    e.mat.color.setHex(color);
+    e.from.set(arrow.x, arrow.y, arrow.z);
+    e.to.copy(e.from);
+    followArrow(e, 1, 0);
   }
 
   /**

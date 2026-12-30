@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { fabric } from './elementTrio.js';
-import { brightSilver, cord, cylinder, fuse, material, mesh, onBody, plate, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
+import { brightSilver, cord, cylinder, fabric, fuse, material, mesh, onBody, plate, silver, slab, stud, tapered, wrap, y } from './bossGear.js';
 
 /**
  * 風行者・凱隆：格森斯獵團的學者弓手。設計語言是修長、直線，配細緻的銀飾：
@@ -89,7 +88,8 @@ function capePoint(t, a, out = 0) {
   return new THREE.Vector3(Math.sin(a) * r * 1.05, y(h), Math.cos(a) * r * 0.93);
 }
 
-function finery(g) {
+/** 短披肩：銀邊、肩上的銀葉、胸前的細鏈與領口的葉扣。本體與遺物「風行者的披肩」共用 */
+function mantle(g) {
   const span = (u) => CAPE_GAP / 2 + (TAU - CAPE_GAP) * u, rows = Array.from({ length: 11 }, (_, i) => i / 10);
   const edge = (t, out) => Array.from({ length: 49 }, (_, i) => capePoint(t, span(i / 48), out));
   g.add(fabric(rows, 48, (t, u) => capePoint(t, span(u)).toArray(), coatDark), fabric(rows, 48, (t, u) => capePoint(t, span(u), -0.007).toArray(), lining),
@@ -111,6 +111,17 @@ function finery(g) {
       mid.y -= sag; mid.z += 0.02;
       g.add(cord([from, mid, to], 0.0045, brightSilver, 12));
     }
+  }
+  // 扣住領口的葉形銀扣
+  const leaf = plate(leafShape(0.13, 0.066), 0.01, 0.005, brightSilver, 0, 0, 0);
+  leaf.position.set(0, y(0.845), 0.27);
+  leaf.rotation.set(-0.22, 0, Math.PI);
+  g.add(leaf, stud(0.016, gemDark, 0, y(0.79) - 0.012, 0.302));
+}
+
+function finery(g) {
+  mantle(g);
+  for (const s of sides) {
     // 外套前襟的一排銀扣
     for (const t of [0.4, 0.5, 0.66, 0.76]) g.add(stud(0.012, brightSilver, ...coatPoint(t, s * (GAP / 2 + 0.1), 0.004).toArray()));
     for (const [a, size, lean] of [[0.62, 0.3, 0.12], [1.3, 0.24, 0.1], [2.0, 0.24, 0.1], [2.72, 0.3, 0.1]]) embroidery(g, s * a, size, s * lean);
@@ -143,12 +154,7 @@ function outfit() {
     cap.scale.set(0.88, 0.98, 1);
     g.add(cap);
   }
-  // 唯一的裝飾：扣住領口的葉形銀扣
-  const leaf = plate(leafShape(0.13, 0.066), 0.01, 0.005, brightSilver, 0, 0, 0);
-  leaf.position.set(0, y(0.845), 0.27);
-  leaf.rotation.set(-0.22, 0, Math.PI);
-  g.add(leaf);
-  g.add(stud(0.016, gemDark, 0.0, y(0.79) - 0.012, 0.302), stud(0.011, gem, 0, y(0.503), 0.292));
+  g.add(stud(0.011, gem, 0, y(0.503), 0.292));
   finery(g);
   // 腰後的細長箭筒，斜放在右側，不擋長髮
   const quiver = new THREE.Group();
@@ -161,6 +167,19 @@ function outfit() {
   g.add(quiver);
   return fuse(g);
 }
+
+/** 遺物「風行者的披肩」：披肩底下是墨綠短衣、白色高領和細皮帶（格式同 chibi.js 的 BODY_LOOKS） */
+function wornMantle() {
+  const g = new THREE.Group();
+  g.add(wrap([[0.345, 0.34], [0.322, 0.42], [0.312, 0.5], [0.314, 0.62], [0.308, 0.74], [0.28, 0.85], [0.225, 0.92]], 0, TAU, coat, 40),
+    wrap([[0.349, 0.336], [0.349, 0.356], [0.344, 0.36]], 0, TAU, silver, 40),
+    wrap([[0.316, 0.468], [0.323, 0.474], [0.323, 0.514], [0.316, 0.52]], 0, TAU, leather, 30), slab(0.05, 0.056, 0.012, 0.004, brightSilver, 0, y(0.494), 0.314), stud(0.013, gem, 0, y(0.494), 0.324),
+    wrap([[0.25, 0.845], [0.236, 0.9], [0.234, 0.968], [0.12, 0.98]], 0, TAU, linen, 26));
+  mantle(g);
+  return fuse(g);
+}
+let worn;
+export const STAG_BODY_LOOKS = { stagMantle: { glove: 'leather', build: () => [(worn ??= wornMantle()).clone()] } };
 
 let parts, hairMat;
 export function outfitStagArcher(char) {
