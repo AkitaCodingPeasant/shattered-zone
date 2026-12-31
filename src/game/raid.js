@@ -26,6 +26,7 @@ import { GROUND, PARRY_CLANG, PLAYER_MELEE_VOLUME, groundLayers, hitLayers, swin
 import { PLAYER_LAUNCH_VOLUME, SOUNDS, launchSound } from '../data/weaponSounds.js';
 import { indoorCells } from '../data/rooms.js';
 import { CameraRig, turnFlat } from './cameraRig.js';
+import { AchievementTracker } from './achievements.js';
 import { KillCam, armsName, killedBy } from './killCam.js';
 import { PathQueue } from './pathQueue.js';
 import { Player, SLOT_COUNT } from './player.js';
@@ -189,7 +190,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -296,6 +297,7 @@ export class Raid {
     this.player.syncMesh();
     scene.add(this.player.mesh);
     this.startValue = this.player.carriedValue();
+    this.achievements = achievements && new AchievementTracker(this, achievements); // 只有正式戰局才有
     this.spawnPos = this.player.pos.clone();
 
     this.difficulty = difficultyOf(bossTest ? null : info.difficulty); // Boss 模擬一律用預設強度
@@ -1254,6 +1256,7 @@ export class Raid {
     const p = this.player;
     if (p.parry.contact == null) {
       p.parry.contact = this.elapsed;
+      this.achievements?.add('parries');
       playLayers(PARRY_CLANG, PLAYER_MELEE_VOLUME);
     }
     p.parryReadyAt = this.elapsed;
@@ -1339,6 +1342,7 @@ export class Raid {
    * 玩家爆擊可以射穿矮掩體。實心牆、樓板與地形始終擋住彈道。
    */
   fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null, lockedSlope = null) {
+    if (isPlayer && this.achievements) this.achievements.fired = true;
     const checked = shooter.shotEvasionChecks ?? new Set();
     shooter.shotEvasionChecks = null;
     let slope = lockedSlope;
@@ -1464,6 +1468,7 @@ export class Raid {
    * fizzle 被刀返時直接消失、打到牆也不會插著，smash 轟穿矮掩體與窗戶（牆、樹照樣擋得住）。
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
+    if (isPlayer && this.achievements) this.achievements.fired = true;
     this.onAttack(shooter, origin, yaw, { spread, speed: opt.speed });
     const a = yaw + (Math.random() + Math.random() - 1) * spread;
     const aim = opt.aim ?? this.aimHeightFor(shooter);
@@ -2133,6 +2138,7 @@ export class Raid {
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
+    if (attacker === this.player) t.lastPlayerCrit = !!o.crit;
     t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom, cause: FALL_CAUSE[o.kind || 'ranged'], weapon: o.arms });
     if (r.broke) this.onArmorBroke(t, r.piece);
     return r;
@@ -2290,6 +2296,7 @@ export class Raid {
       this.kills++;
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
       this.operations?.onKill(e);
+      this.achievements?.onKill(e, cause);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
@@ -2401,6 +2408,7 @@ export class Raid {
     this.closeInv();
     this.deathT = 2;
     this.killedBy = killedBy(hit.killer, hit);
+    this.achievements?.onDeath(hit.killer);
     if (!this.arena && hit.killer?.alive && hit.killer !== p) {
       p.aimK = 0; // 視野不要還朝著瞄準方向延伸
       this.killCam = new KillCam(this, hit.killer);
@@ -2570,6 +2578,7 @@ export class Raid {
     }
     if (!this.nextSearchItem(c)) {
       c.searched = true;
+      if (searcher === this.player && c.kind !== 'pile' && !c.counted) { c.counted = true; this.achievements?.add('searches'); }
       markSearched(c.mesh);
       if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
@@ -3126,6 +3135,7 @@ export class Raid {
       bossDefeatedByPlayer: this.bossDefeatedByPlayer,
       bossName: this.boss?.name,
       quests: this.quests?.result(outcome, exit) ?? null,
+      achievements: this.achievements?.result(outcome, exit) ?? null,
       to: outcome === 'extracted' ? exit?.to ?? null : null, // 從轉移撤離點離開：目的地地圖
       operations: this.operations?.results ?? [],
       events: this.events?.state ?? null, // 隨機事件累積的時間

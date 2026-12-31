@@ -10,6 +10,7 @@ import { Skill } from './skills.js';
 import { TrainingDummy } from './trainingDummy.js';
 import { buildProp } from './propArt.js';
 import { ArmoryView } from './armoryView.js';
+import { TrophyWall } from './trophyWall.js';
 
 /** 藏身處的背包：彈藥無限（只限玩家擁有的種類），其他東西也不會真的用掉 */
 class TrainingBag extends Carry {
@@ -26,11 +27,11 @@ class TrainingBag extends Carry {
 /**
  * 藏身處裡和戰局不同的部分：可以按 E 的地點、訓練場的假人與傷害數字、把倉庫裡換好的裝備穿到身上。
  * 玩家身上的裝備是存檔的複製品，在這裡用掉或磨損都不影響存檔。
- * onUse('stash' | 'stash-up' | 'deploy' | 'craft' | 'mirror' | 'armory' | 'mode')：開倉庫、擴建倉庫、選地圖、製作、換外觀、軍械廳、換難度，由 main.js 處理；craftNote(設施 id) 是製作進度的說明，modeName() 是目前的難度。
+ * onUse('stash' | 'stash-up' | 'deploy' | 'craft' | 'mirror' | 'armory' | 'mode' | 'trophies')：開倉庫、擴建倉庫、選地圖、製作、換外觀、軍械廳、換難度、戰績牆，由 main.js 處理；craftNote(設施 id) 是製作進度的說明，modeName() 是目前的難度。
  * onSleep(時刻)：在休息處睡覺，調整存檔的時間。
  */
 export class Hideout {
-  constructor(raid, { ammo, armory, onUse, craftNote, modeName, onSleep }) {
+  constructor(raid, { ammo, armory, trophies, onUse, craftNote, modeName, onSleep }) {
     this.raid = raid;
     this.onUse = onUse;
     this.craftNote = craftNote;
@@ -46,6 +47,8 @@ export class Hideout {
     });
     this.armoryView = new ArmoryView(raid.scene, (x, z) => raid.world.heightAt(x * CELL, z * CELL));
     this.setArmory(armory);
+    this.trophyWall = new TrophyWall(raid.scene, (x, z) => raid.world.heightAt(x * CELL, z * CELL));
+    this.trophyWall.set(trophies);
     this.numbers = new DamageNumbers();
     this.setAmmo(ammo);
   }
@@ -65,8 +68,9 @@ export class Hideout {
   }
 
   /** 從倉庫回來：換上目前的出戰裝備，留在原地 */
-  equip({ loadout, ammo, look, armory }) {
+  equip({ loadout, ammo, look, armory, trophies }) {
     const p = this.raid.player;
+    this.trophyWall.set(trophies);
     this.setArmory(armory);
     p.runes.dispose();
     Object.assign(p, { heal: null, spell: null, flow: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
@@ -99,6 +103,7 @@ export class Hideout {
   noteOf(s) {
     if (s.use === 'craft') return this.craftNote(s.id);
     if (s.use === 'armory') return this.armory.level[s.id] ? `${this.armory.level[s.id]} 級` : '還沒擴建，可以升級';
+    if (s.use === 'trophies') return `已達成 ${this.trophyWall.done} 項`;
     if (s.use === 'mode') return `目前是${this.modeName()}`;
     return s.note;
   }
@@ -110,5 +115,5 @@ export class Hideout {
     this.numbers.update(dt, this.raid.camera, this.dummies);
   }
 
-  dispose() { this.numbers.dispose(); this.armoryView.dispose(); }
+  dispose() { this.numbers.dispose(); this.armoryView.dispose(); this.trophyWall.dispose(); }
 }

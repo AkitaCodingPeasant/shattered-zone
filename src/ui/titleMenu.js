@@ -1,6 +1,7 @@
 import { DEV_TOOLS } from '../config.js';
 import { SLOTS, currentSlot, openingSeen, slotInfo } from '../core/save.js';
 import { fmt } from '../core/util.js';
+import { totalText } from './achievements.js';
 import { MenuScene } from '../game/menuScene.js';
 
 /** 還沒有任何存檔時是燒著的工廠（新手關的開場），有了存檔換成柳渡村。開發模式可用 ?menu=代號 指定 */
@@ -41,6 +42,7 @@ export class TitleMenu {
   open() {
     const info = slotInfo(currentSlot()), resume = $('btn-continue');
     resume.hidden = !info || !!info.broken;
+    $('btn-achievements').querySelector('small').textContent = totalText();
     $('btn-start').textContent = SLOTS.some(slotInfo) ? '選擇存檔' : '開始遊戲';
     if (!resume.hidden) resume.querySelector('small').replaceChildren(...info.opening ? ['還沒離開城外'] : [info.name ?? `存檔 ${currentSlot()}`, el('i', ''), el('b', `$${fmt(info.money)}`)]);
     const open = bossOpen();

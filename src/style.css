@@ -979,6 +979,31 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .save-slot span { font-size: 12px; color: #9a9d92; }
 .save-slot button { margin: 0; width: auto; }
 
+/* ===== 成就 ===== */
+#achievements .card { width: min(1120px, 94vw); max-height: 92vh; box-sizing: border-box; padding: 24px 28px; }
+.ach-head { display: flex; align-items: baseline; gap: 16px; }
+.ach-head h2 { margin: 0; }
+#ach-count { font-size: 20px; color: #e8c470; font-variant-numeric: tabular-nums; }
+#ach-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 10px; }
+#ach-list h3 { margin: 16px 0 8px; }
+#ach-list h3:first-child { margin-top: 0; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.ach { --tier: #4a4f48; display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 8px 14px; background: #1f241f; border: 1px solid #333933; }
+.ach.t1 { --tier: #c07a45; } .ach.t2 { --tier: #cbd3d8; } .ach.t3 { --tier: #ecc052; }
+.ach > i { flex: none; width: 34px; height: 34px; background: var(--tier); }
+.ach.boss > i { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.ach.career > i { border-radius: 50%; }
+.ach.journey > i { clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); }
+.ach.challenge > i { clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.ach.secret > i { clip-path: polygon(50% 4%, 100% 94%, 0 94%); }
+.ach > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ach b { font-size: 16px; color: #a4a99d; }
+.ach:not(.t0) b { color: #f0e6c8; }
+.ach em { margin-left: 8px; font-style: normal; font-size: 13px; font-weight: 400; color: var(--tier); }
+.ach span { font-size: 13px; color: #b0b5a8; }
+.ach small { font-size: 12px; color: #a0a598; font-variant-numeric: tabular-nums; }
+.ach small u { text-decoration: none; color: #e8c470; }
+
 /* ===== 選擇難度 ===== */
 #mode .card { width: min(1080px, 94vw); box-sizing: border-box; }
 .mode-normal b { color: #e8c470; }

@@ -326,6 +326,7 @@ export class Player {
       raid.world.move(this.pos, mx * speed * dt, mz * speed * dt, this.radius);
     }
     const stepX = this.pos.x - walkX, stepZ = this.pos.z - walkZ;
+    if (stepX || stepZ) raid.achievements?.add('walk', Math.hypot(stepX, stepZ));
 
     // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣），只有長矛突進會鎖住方向 ----
     if (w?.dashing) this.yaw = w.melee.dash.dir;

@@ -140,6 +140,7 @@
       <button id="btn-start">選擇存檔</button>
       <button id="btn-boss-sim"><span>Boss 挑戰</span><small></small></button>
       <button id="btn-arena"><span>Boss 競技場</span><small></small></button>
+      <button id="btn-achievements"><span>成就</span><small></small></button>
     </nav>
     <div id="title-dev">
       <button id="btn-event-sim">特殊事件模擬器</button>
@@ -152,6 +153,15 @@
       <h2>選擇存檔</h2>
       <div id="save-list"></div>
       <button id="btn-saves-back">回到主選單</button>
+    </div>
+  </div>
+
+  <!-- ===== 成就：主選單的總成就與藏身處的戰績牆共用（內容由 ui/achievements.js 產生） ===== -->
+  <div id="achievements" class="screen hidden">
+    <div class="card">
+      <div class="ach-head"><h2 id="ach-title"></h2><b id="ach-count"></b><span id="ach-note" class="dim small"></span></div>
+      <div id="ach-list"></div>
+      <button id="btn-ach-back">返回</button>
     </div>
   </div>
 

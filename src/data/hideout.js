@@ -16,6 +16,7 @@
  *   dolls 更衣廳每升一級多一個假人；rack 武器架的 sizes 是 1、2、3 級的牆面格數 [寬, 高]
  * STASH_LEVELS 倉庫 1 級起每一級的 { rows 幾列, cost 升到這一級的費用 }，寬度固定是 config.js 的 STASH_W；目前等級存在 save.stashLevel，由 core/stashSize.js 處理
  * DOLL_SPOTS 假人站的格子；DOLL_Y 站在底座上的高度（公尺）；DOLL_YAW 轉向（弧度，0＝朝南），側一點才看得到背包
+ * TROPHY_WALL 戰績牆：x, y 板面中心（格線座標）；h 離地高度；tilt 往後仰的弧度；cols 一排幾塊牌子；step 牌子間距（公尺）
  * RACK_WALL 武器牆：x, y 中心（格線座標）；cell 一格多大（公尺）；tilt 板面和地面的夾角（弧度）；h 板面中心離地高度（公尺）
  */
 export const HIDEOUT_MAP = 'hideout';
@@ -29,6 +30,7 @@ export const STATIONS = [
   { id: 'map', name: '地圖桌', x: 17, y: 19, reach: 3, use: 'deploy', text: '查看地圖，準備出發' },
   { id: 'mode', name: '難度', x: 17, y: 19, reach: 3, use: 'mode', text: '更換難度' },
   { id: 'stairs', name: '出口', x: 5, y: 12, reach: 2.4, use: 'deploy', text: '出發' },
+  { id: 'trophies', name: '戰績牆', x: 23.5, y: 14.2, reach: 2.4, use: 'trophies', text: '查看戰績牆' },
   { id: 'mirror', name: '鏡子', x: 10.5, y: 29, reach: 2, use: 'mirror', text: '照鏡子', note: '換髮型與顏色' },
   { id: 'rack', name: '武器架', x: 19.5, y: 7.5, reach: 3, use: 'armory', text: '整理武器架' },
   { id: 'dolls', name: '更衣廳', x: 26.5, y: 7.5, reach: 3.6, use: 'armory', text: '整理假人的裝備' },
@@ -68,6 +70,7 @@ export const upgradesUsing = (id) => [['倉庫', STASH_LEVELS.map((l) => l.cost)
 export const DOLL_SPOTS = [[24, 6], [26, 6], [28, 6]];
 export const DOLL_Y = 0.16;
 export const DOLL_YAW = 0.75;
+export const TROPHY_WALL = { x: 23.5, y: 13.45, h: 1.35, tilt: 0.45, cols: 9, step: 0.46 };
 export const RACK_WALL = { x: 19.5, y: 6, cell: 0.45, tilt: 0.86, h: 1.18 };
 
 export const DUMMY_STATS = { reset: 3, hurt: 0.35 };

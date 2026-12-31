@@ -22,6 +22,8 @@ import { armoryItems } from './core/armory.js';
 import { START_CLOCK, clockText } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
 import { questToast } from './ui/questToast.js';
+import { addCounts, onAchieved } from './core/achievements.js';
+import { AchievementScreen, achievementToast, collectTotal } from './ui/achievements.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
 import { BossChallenge } from './ui/bossChallenge.js';
 import { simulatorLoadout } from './ui/loadoutPicker.js';
@@ -118,7 +120,7 @@ function hideoutKit() {
   const lo = save.loadout;
   const all = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...lo.weapons, ...armoryItems(save)].flatMap(deep);
   const ammo = new Set(all.flatMap((it) => [ITEMS[it.id].ammo && it.id, it.ammo ?? ITEMS[it.id].weapon?.ammo]).filter(Boolean));
-  return { loadout: { ...deepClone(lo), skill: save.skill }, ammo, look: save.look, armory: deepClone(save.armory) };
+  return { loadout: { ...deepClone(lo), skill: save.skill }, ammo, look: save.look, armory: deepClone(save.armory), trophies: save.achievements.levels };
 }
 
 // ---- 序章（save.intro，見 core/save.js）----
@@ -169,12 +171,18 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
   if (!await deploy(null, { hideout: true, button })) goStash();
 }
 
-/** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度。藏身處留著，回來時還在原地 */
+/** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度、看戰績牆。藏身處留著，回來時還在原地 */
 function useHideout(use) {
   if (use === 'mirror') {
     state = 'mirror';
     showScreen('mirror');
     mirror.open();
+    return;
+  }
+  if (use === 'trophies') {
+    state = 'achievements';
+    showScreen('achievements');
+    achievements.open({ save, onBack: () => goHideout() });
     return;
   }
   if (use === 'mode') {
@@ -235,8 +243,16 @@ function goShipping(to) {
 
 function goMenu() {
   state = 'menu';
+  collectTotal();
   showScreen('menu');
   title.open();
+}
+
+/** 主選單的總成就 */
+function goAchievements() {
+  state = 'achievements';
+  showScreen('achievements');
+  achievements.open({ onBack: goMenu });
 }
 
 function goSaves() {
@@ -393,6 +409,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
       mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
+      achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
       testContent: !!TEST || !!event,
@@ -401,7 +418,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
+      hideout: kit && { ammo: kit.ammo, armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
       eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
       mode: modeFor(sim, save),
       clock: event?.clock ?? (sim || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),
@@ -455,6 +472,7 @@ function onOpeningEnd(res) {
     save.stats.raids++;
     save.stats.extracted++;
     save.stats.kills += res.kills;
+    addCounts(save, { extract: 1, kills: res.kills });
     finishOpening(save);
     markOpeningSeen();
   }
@@ -496,6 +514,7 @@ function onRaidEnd(res) {
     const st = save.stats;
     st.raids++;
     st.kills += res.kills;
+    addCounts(save, res.achievements);
     arrival = arrivalScene(save, res.quests);
     const ready = () => QUESTS.filter((q) => canComplete(save, q, stashGrid(save)));
     const known = new Set([...ready().map((q) => q.id), ...(raid.quests?.announced ?? [])]);
@@ -509,7 +528,9 @@ function onRaidEnd(res) {
     res.found = tickClaims(save, res);
     if (res.outcome === 'extracted') {
       st.extracted++;
-      st.earned += Math.max(0, res.endValue - res.startValue);
+      const gain = Math.max(0, res.endValue - res.startValue);
+      st.earned += gain;
+      addCounts(save, { extract: 1, earned: gain });
       save.loadout = carriedOut(res);
       if (res.to) {
         const known = openQuests(save);
@@ -521,6 +542,7 @@ function onRaidEnd(res) {
       }
     } else {
       st.deaths++;
+      addCounts(save, { deaths: 1 });
       // 陣亡：只留下貼身鐵匣和裡面的東西，通行證一類的道具回到倉庫
       res.kept = recoverKept(save, res);
       res.claimed = fileClaim(save, res);
@@ -541,7 +563,7 @@ function onRaidEnd(res) {
 function syncInputMode() {
   if (nameDialogOpen()) { input.setMode(false); return; } // 正在輸入名字
   const live = state === 'raid' && !paused && !!raid?.player.alive && !raid.arena?.finished;
-  const stashOpen = state === 'mirror' || state === 'mode' && !!raid?.hideout || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
+  const stashOpen = state === 'mirror' || ['mode', 'achievements'].includes(state) && !!raid?.hideout || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
   input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));
 }
 
@@ -605,6 +627,8 @@ function playSlot(n, skip, button, mode = null) {
 }
 const title = new TitleMenu(() => save, { onContinue: (n, label) => playSlot(n, false, label) });
 const modes = new ModePicker();
+const achievements = new AchievementScreen();
+onAchieved((gained) => gained.forEach(achievementToast));
 bindSaveSlots({
   onOpen: pickSlot,
   onChange: (n) => { if (n === currentSlot()) save = loadSave() ?? defaultSave(); }, // 刪掉或還原目前的存檔：手上那份跟著換
@@ -617,6 +641,7 @@ document.getElementById('btn-menu').addEventListener('click', () => {
 });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
 document.getElementById('btn-arena').addEventListener('click', goArena);
+document.getElementById('btn-achievements').addEventListener('click', goAchievements);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
 bindEventSimulator((event) => deploy(null, { event }), goMenu);
 document.getElementById('result-btns').addEventListener('click', stopMusic);
@@ -746,6 +771,11 @@ function frame(now) {
     }
     if (state === 'mode') {
       if (input.wasPressed('Escape')) modes.back();
+      syncInputMode();
+      input.uiCursor.update();
+    }
+    if (state === 'achievements') {
+      if (['Escape', 'Tab', 'KeyE'].some((key) => input.wasPressed(key))) achievements.back();
       syncInputMode();
       input.uiCursor.update();
     }

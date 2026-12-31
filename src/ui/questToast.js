@@ -6,9 +6,9 @@ const GAP = 250;    // 兩則之間隔幾毫秒
 const queue = [];
 let el = null, busy = false;
 
-/** 任務完成的通知：從右下角滑入並播短配樂，一次一則。演出或撤離的配樂播放中先排著，等播完再出現 */
-export function questToast({ head, title, sub = '' }) {
-  queue.push({ head, title, sub });
+/** 任務完成的通知：從右下角滑入並播短配樂，一次一則；silent 不放配樂（成就）。演出或撤離的配樂播放中先排著，等播完再出現 */
+export function questToast({ head, title, sub = '', silent = false }) {
+  queue.push({ head, title, sub, silent });
   if (!busy) next();
 }
 
@@ -16,7 +16,7 @@ function next() {
   busy = queue.length > 0;
   if (!busy) return;
   if (document.body.classList.contains('cinema') || musicLeft() > 0) { setTimeout(next, 300); return; }
-  const { head, title, sub } = queue.shift();
+  const { head, title, sub, silent } = queue.shift();
   if (!el) {
     el = document.createElement('div');
     el.id = 'quest-toast';
@@ -27,6 +27,6 @@ function next() {
   el.classList.remove('show');
   void el.offsetWidth; // 重新播放動畫
   el.classList.add('show');
-  playMusic('quest');
+  if (!silent) playMusic('quest');
   setTimeout(() => { el.classList.remove('show'); setTimeout(next, GAP); }, SHOW);
 }

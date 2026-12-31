@@ -4,6 +4,7 @@ import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_ID
 import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
+import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
@@ -385,6 +386,7 @@ export function defaultSave() {
     clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
     // raidEvents 隨機事件累積的時間，第一次進戰局時建立（game/raidEvents.js 的 freshEventClock）
+    achievements: freshAchievements(), // 成就（core/achievements.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
     opening: true,  // 還沒離開新手關；完成後刪掉，舊存檔沒有這個欄位
   };
@@ -515,6 +517,7 @@ function parseSave(raw) {
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
+      loadAchievements(s);
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;
     }
@@ -525,6 +528,7 @@ function parseSave(raw) {
 /** 寫回目前的存檔 */
 export function writeSave(s) {
   if (unreadable.has(slot)) return;
+  settleAchievements(s);
   s.savedAt = Date.now();
   localStorage.setItem(keyOf(slot), JSON.stringify(s));
 }
