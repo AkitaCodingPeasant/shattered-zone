@@ -79,6 +79,7 @@ export function mats() {
     pale: m(0xd9b27c, 0.75, 0, wood),
     leather: m(0x9a6236, 0.8, 0, leather, { side: THREE.DoubleSide }),
     darkLeather: m(0x54341f, 0.85, 0, leather),
+    wineLeather: m(0x64121f, 0.65, 0, leather),
     linen: m(0xeee5cf, 0.95, 0, cloth),
     linenShade: m(0xb5a78a, 1),
     twine: m(0xc9a468, 0.95),

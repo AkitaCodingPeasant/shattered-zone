@@ -231,17 +231,26 @@ const BUILDERS = {
     add(g, ball(0.06), M.twine, [-0.3, 0.12, 0.24]);
     redCross(g, M, 0.3, [0.12, -0.16, 0.22]);
   },
-  // 精製藥包：黃銅包邊的深色小皮盒，插著藥瓶
+  // 精製藥包：酒紅色翻蓋小皮包，黃銅滾邊與圓扣，側邊露出繃帶捲和剪刀
   kit_fine: (g, M) => {
-    [-0.22, 0, 0.22].forEach((x, i) => {
-      add(g, cyl(0.09, 0.3), i === 1 ? M.lens : M.potion, [x, 0.36, 0]);
-      add(g, cyl(0.05, 0.1), M.oak, [x, 0.55, 0]);
-    });
-    add(g, rbox(0.86, 0.8, 0.4, 0.08), M.darkLeather, [0, -0.08, 0]);
-    add(g, rbox(0.9, 0.08, 0.44, 0.02), M.brass, [0, 0.28, 0]);
-    for (const x of [-0.37, 0.37]) add(g, rbox(0.16, 0.16, 0.44, 0.03), M.brass, [x, -0.42, 0]);
-    add(g, cyl(0.23, 0.04, 0.23, 32), M.linen, [0, -0.08, 0.2], [HALF]);
-    redCross(g, M, 0.28, [0, -0.08, 0.225]);
+    add(g, rbox(1.08, 0.76, 0.42, 0.17), M.leather, [0, -0.12, 0]);
+    // 翻蓋：上緣藏在包頂裡，下緣是圓弧；後面大一圈的黃銅片就是滾邊
+    const flap = (w, top, side, dip) => {
+      const pts = [[-w, top]];
+      for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; pts.push([-w * Math.cos(a), side - dip * Math.sin(a)]); }
+      return [...pts, [w, top]];
+    };
+    add(g, rbox(1.18, 0.3, 0.64, 0.14), M.wineLeather, [0, 0.21, 0]);
+    add(g, slab(flap(0.55, 0.2, 0.03, 0.31), 0.04), M.brass, [0, 0, 0.235]);
+    add(g, slab(flap(0.505, 0.2, 0.045, 0.275), 0.06), M.wineLeather, [0, 0, 0.255]);
+    add(g, cyl(0.225, 0.06, 0.225, 32), M.brass, [0, -0.06, 0.3], [HALF]);
+    add(g, cyl(0.18, 0.04, 0.18, 32), M.linen, [0, -0.06, 0.33], [HALF]);
+    redCross(g, M, 0.25, [0, -0.06, 0.355]);
+    // 從包口露出來的東西
+    add(g, cyl(0.13, 0.34, 0.13, 28), M.linen, [-0.27, 0.42, -0.04], [0, 0, HALF]);
+    add(g, cyl(0.05, 0.36, 0.05, 20), M.linenShade, [-0.27, 0.42, -0.04], [0, 0, HALF]);
+    for (const x of [0.17, 0.37]) add(g, ring(0.085, 0.028), M.steel, [x, 0.52, -0.02]);
+    for (const s of [-1, 1]) add(g, rbox(0.045, 0.2, 0.04, 0.01), M.steel, [0.27 + s * 0.05, 0.38, -0.02], [0, 0, s * 0.35]);
   },
   // 皮革藥包：橫長的翻蓋皮包，兩條扣帶
   kit_leather: (g, M) => {
