@@ -87,10 +87,15 @@ const BY_WEAPON = {
   wallgun: 'shoulder', volleygun: 'shoulder', greatsword: 'shoulder', sun_sword: 'shoulder', warhammer: 'shoulder', poleaxe: 'shoulder',
   saber: 'trail', rapier: 'lead', hatchet: 'pump',
 };
-/** 這把武器的走路與跑步方式 */
+const CROSSBOWS = ['crossbow', 'heavyxbow', 'windlassxbow', 'repeater'];
+/** 沒有防備時站著、走路都扛在肩上的武器：刀劍與長槍。其他武器站著用 chibi.js 的 restPose、走路用 CALM_STYLES */
+const shoulders = (weaponId, hold) => hold === 'sword' || (hold === 'long' && !CROSSBOWS.includes(weaponId));
+/** 站著不動時的步伐 */
+export const STILL = { swing: 0, hop: 0 };
+/** 這把武器的走路與跑步方式。restStyle：沒有防備時的扛法，不扛的是 null */
 export function gaitStyles(weaponId, hold) {
   const id = BY_WEAPON[weaponId] ?? BY_HOLD[hold] ?? 'none';
-  return { style: RUN_STYLES[id], walkStyle: WALK_STYLES[id], calmStyle: CALM_STYLES[id] };
+  return { style: RUN_STYLES[id], walkStyle: WALK_STYLES[id], calmStyle: CALM_STYLES[id], restStyle: shoulders(weaponId, hold) ? CARRY_SHOULDER : null };
 }
 
 const WALK_RATE = 11, CALM_RATE = 7;

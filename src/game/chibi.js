@@ -23,7 +23,7 @@ import { HAIR_COLORS, fitHairUnderHat, hasHairStyle, makeChibiHair } from './chi
 import { makePackModel } from './itemModels.js';
 import { unmergeChibi } from './chibiMerge.js';
 import { OILCLOTH, makeBootParts, makeCape as cape, makeClothes, makeOilLamp } from './clothes.js';
-import { carryHand, carryWeapon, gaitStyles, moveFoot, runBody, updateRun, walkBody, walkSway } from './runMotion.js';
+import { carryHand, carryWeapon, STILL, gaitStyles, moveFoot, runBody, updateRun, walkBody, walkSway } from './runMotion.js';
 
 /**
  * 大頭玩具兵風角色（玩家與敵人都用這個；舊的 models.js makeCharacter 只留給預覽頁的新舊對照）。
@@ -484,7 +484,7 @@ export function setChibiArmor(char, armor) {
 // =========================================================
 /**
  * 握持方式。ready / aim：[x, y, z, 俯仰 rx]（pivot 在 inner 座標的位置）；
- * guardPose 近戰武器的架刀姿勢、restPose 沒有防備時垂下的姿勢：[x, y, z, 俯仰, 左右, 翻轉]，目前只有傭兵用；
+ * guardPose 近戰武器的架刀姿勢、restPose 沒有防備時垂下的姿勢（刀劍與長槍改用 runMotion.js 的 restStyle 扛著）：[x, y, z, 俯仰, 左右, 翻轉]，目前只有傭兵用；
  * grip：武器座標的握點（r 主手、l 副手，null = 單手）；
  * 裝填方式見 reloadMotion.js：填 muzzle（槍口）是前裝槍，其他用 reload 指定；
  * breech：折開式的槍管尾端 [x, y, z, 上下雙管填 1]；nose：弩頭到握把的距離（弩頭抵地用）
@@ -494,7 +494,7 @@ const HOLDS = {
   long: { ready: [0.22, Y(0.78), 0.12, 0], aim: [0.21, Y(0.95), 0.02, 0], restPose: [0.27, Y(0.68), 0.2, 0.62, -0.75, 0], twoHand: true },
   pistol: { ready: [0.27, Y(0.74), 0.24, 0.15], aim: [0.12, Y(0.92), 0.45, 0], restPose: [0.38, Y(0.58), 0.08, 1.4, 0, 0] },
   bow: { ready: [0.2, Y(0.76), 0.34, 0.1], aim: [0.17, Y(0.92), 0.36, 0], restPose: [0.12, Y(0.62), 0.34, 0.6, -0.4, 0], bow: true }, // 弦要在身體前面，太近會穿過肚子
-  sword: { ready: [0.24, Y(0.72), 0.16, -0.45], aim: [0.24, Y(0.72), 0.16, -0.45], guardPose: [0.3, Y(0.92), 0.4, -0.42, -1.05, 0], restPose: [0.36, Y(0.62), 0.14, 0.55, 0.25, 0], melee: true },
+  sword: { ready: [0.24, Y(0.72), 0.16, -0.45], aim: [0.24, Y(0.72), 0.16, -0.45], guardPose: [0.3, Y(0.92), 0.4, -0.42, -1.05, 0], melee: true },
   spear: { ready: [0.22, Y(0.72), -0.05, -0.1], aim: [0.22, Y(0.72), -0.05, -0.1], guardPose: [0.24, Y(0.98), 0.02, 0.08, -0.12, 0], restPose: [0.36, Y(0.62), 0.24, -1.35, 0, 0], melee: true },
   dagger: { ready: [0.27, Y(0.7), 0.22, -0.25], aim: [0.27, Y(0.7), 0.22, -0.25], guardPose: [0.24, Y(0.94), 0.44, -0.35, -0.95, 0], restPose: [0.38, Y(0.58), 0.08, 0.9, 0.05, 0], melee: true, guard: true },
 };
@@ -642,7 +642,7 @@ export function bladeParryPose(time, contact = null) {
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
  *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、cast 施放 0～1
  *  crouch 單膝蹲下 0～1（雙腳另外用 crouchFeet）、signal 舉起左拳示意停下 0～1，只有演出會用
- *  guard 近戰武器舉在身前戒備的程度 0～1（guardPose）、rest 武器垂下的程度 0～1（restPose）
+ *  guard 近戰武器舉在身前戒備的程度 0～1（guardPose）、rest 沒有防備時垂下或扛著武器的程度 0～1（restPose、restStyle）
  *  parry 刀返的架刀程度 guard 或甩刀進度 sweep（0～1）
  */
 export function poseChibi(char, st = {}) {
@@ -667,7 +667,7 @@ export function poseChibi(char, st = {}) {
   const pos = _a.set(...H.ready).lerp(_b.set(...H.aim), aimK);
   let rx = H.ready[3] + (H.aim[3] - H.ready[3]) * aimK, ry = 0, rz = 0;
   let twist = 0;
-  for (const [stance, k] of [[H.restPose, st.rest], [H.guardPose, st.guard]]) {
+  for (const [stance, k] of [[u.run.restStyle ? null : H.restPose, st.rest], [H.guardPose, st.guard]]) {
     if (!k || !stance) continue;
     pos.lerp(_v.set(stance[0], stance[1], stance[2]), k);
     rx += (stance[3] - rx) * k;
@@ -746,8 +746,10 @@ export function poseChibi(char, st = {}) {
   }
   u.pivot.position.copy(pos);
   u.pivot.rotation.set(rx, ry, rz);
-  const relaxed = step ? calmK * walkK * free * (1 - aimK) : 0, carry = runK * free;
-  if (relaxed) carryWeapon(u, u.run.calmStyle, step, relaxed);
+  const shouldered = st.rest && u.run.restStyle ? st.rest : 0; // 站著也扛著
+  const calmStyle = shouldered ? u.run.restStyle : u.run.calmStyle, calmBody = step ?? STILL;
+  const relaxed = Math.max(step ? calmK * walkK : 0, shouldered) * free * (1 - aimK), carry = runK * free;
+  if (relaxed) carryWeapon(u, calmStyle, calmBody, relaxed);
   if (carry) carryWeapon(u, u.run.style, body, carry);
   if (archer) {
     // 身體側過去，弓仍然朝前
@@ -859,7 +861,7 @@ export function poseChibi(char, st = {}) {
       hand.position.copy(base);
       hand.quaternion.copy(baseQ);
     }
-    for (const [S, move, k] of [[u.run.calmStyle, step, relaxed], [u.run.style, body, carry]]) {
+    for (const [S, move, k] of [[calmStyle, calmBody, relaxed], [u.run.style, body, carry]]) {
       if (!k) continue;
       const held = carryHand(u, S, side, move, _v);
       hand.position.lerp(_v, k);
