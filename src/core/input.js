@@ -4,6 +4,10 @@ import { settings } from './settings.js';
 // 自動測試用的無頭 Chrome 在 Windows 上鎖定滑鼠時，會把使用者真正的游標一起抓走，所以一律不鎖
 const CAN_LOCK = !/HeadlessChrome/.test(navigator.userAgent);
 
+const ESC_HELD = 1500; // 毫秒：按著 Esc 最多等多久再鎖定，免得瀏覽器沒把放開的事件交給網頁
+const ESC_ECHO = 300;  // 毫秒：按一次 Esc，網頁可能同時收到按鍵和解除鎖定，這段時間內不同來源的只算一次
+const LOCK_GRACE = 400; // 毫秒：剛鎖定就被解除，是上一次按 Esc 的餘波（例如按 Esc 繼續遊戲），不算新的一次
+
 export class Input {
   constructor(canvas) {
     this.keys = new Set();
@@ -17,16 +21,21 @@ export class Input {
     this.capturing = false; // 戰局載入中：先鎖住游標，進場就能直接操控
     this.locked = false;
     this.lockRetry = 0;
+    this.lockedAt = 0;
+    this.esc = { at: -Infinity, from: null }; // 上一次 Esc 的時間與來源（'key' 按鍵、'unlock' 解除鎖定）
     let client = null;
     this.lastClient = null; // 系統游標最後的位置
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab') e.preventDefault();
-      if (!e.repeat) this.pressed.add(e.code);
+      if (!e.repeat) { if (e.code === 'Escape') this.escape('key'); else this.pressed.add(e.code); }
       this.keys.add(e.code);
       if (!e.repeat && e.code !== 'Escape') this.lock();
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'Escape') this.lock(); // 按著時沒去鎖的，放開後補上
+    });
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.aim = false; });
     addEventListener('mousemove', (e) => {
       if (this.locked) {
@@ -41,11 +50,13 @@ export class Input {
       const next = document.pointerLockElement === canvas;
       if (this.locked && !next && this.aimActive) {
         this.mouse.down = this.mouse.aim = false;
-        this.pressed.add('Escape');
+        if (document.hasFocus() && performance.now() - this.lockedAt < LOCK_GRACE) this.lockRetry = setTimeout(() => this.lock(), LOCK_GRACE);
+        else this.escape('unlock');
       } else if (this.locked && !next && this.uiActive) {
         // 鎖定時按 Esc，瀏覽器只會解鎖、不把按鍵交給網頁，這裡補上。切走視窗也會解鎖，那時背包維持開著
-        setTimeout(() => { if (this.uiActive && document.hasFocus()) this.pressed.add('Escape'); }, 80);
+        setTimeout(() => { if (this.uiActive && document.hasFocus()) this.escape('unlock'); }, 80);
       }
+      if (next && !this.locked) this.lockedAt = performance.now();
       this.locked = next;
       client = null;
       if (next && !this.wantsLock) document.exitPointerLock();
@@ -74,6 +85,13 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('resize', () => this.moveAim(0, 0));
   }
+  /** 收到一次 Esc。同一次按下從兩個來源各來一次時只算第一個，否則會關掉背包又接著暫停 */
+  escape(from) {
+    const now = performance.now(), { esc } = this;
+    if (from !== esc.from && now - esc.at < ESC_ECHO) return;
+    this.esc = { at: now, from };
+    this.pressed.add('Escape');
+  }
   get wantsLock() { return this.aimActive || this.uiActive || this.capturing; }
   /**
    * 接管滑鼠。瀏覽器只在玩家剛按過滑鼠或鍵盤時允許，按 Esc 放開後約一秒內也會拒絕，
@@ -82,6 +100,8 @@ export class Input {
   lock(tries = 5) {
     clearTimeout(this.lockRetry);
     if (!CAN_LOCK || this.locked || !this.wantsLock || !this.canvas.requestPointerLock) return;
+    // 還按著 Esc 就鎖定，瀏覽器會馬上又解除，變成再暫停一次
+    if (this.keys.has('Escape') && performance.now() - this.esc.at < ESC_HELD) { this.lockRetry = setTimeout(() => this.lock(tries), 100); return; }
     const retry = () => { if (tries > 1) this.lockRetry = setTimeout(() => this.lock(tries - 1), 350); };
     try { this.canvas.requestPointerLock()?.catch(retry); } catch { retry(); }
   }

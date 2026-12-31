@@ -295,6 +295,13 @@ export class StashScreen {
   /** 倉庫（託運時是託運格）放不下的提示 */
   get fullText() { return this.shipTo ? '託運格放不下；背包要清空才能託運，鐵匣不能託運' : '倉庫已滿'; }
 
+  /** 在藏身處按 Tab 或打開倉庫：固定從倉庫分頁開始，不停在上次看的分頁 */
+  openStash() {
+    this.tab = this.side = 'stash';
+    this.expanding = false;
+    this.render();
+  }
+
   /** 從藏身處的倉庫架選「擴建倉庫」：倉庫分頁，擴建面板開著 */
   openStashUp() {
     this.tab = 'stash';
