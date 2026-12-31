@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RACK_WALL } from '../data/hideout.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const SIZE = 256;
+const SIZE = 512;
 // 貼圖分區（像素：x, y, 寬, 高）
 const AREA = {
   planks: [0, 0, 64, 64],  // 車斗：三片橫向木板
@@ -20,7 +20,7 @@ const AREA = {
   rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
   iron: [128, 128, 64, 64], // 鐵件
   goods: [192, 128, 64, 64], // 貨架正面：兩層書冊與瓶罐
-  ember: [0, 192, 32, 32], // 爐火
+  ember: [0, 192, 32, 32], // 燻魚架底下的炭火
   linen: [32, 192, 32, 32], // 床單
   crimson: [64, 192, 32, 32], // 腥紅符文（自發光）
   steel: [96, 192, 32, 32], // 還沒刻印的空白刀身
@@ -30,6 +30,10 @@ const AREA = {
   gold: [224, 192, 32, 32], // 金色滾邊
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
   glass: [0, 224, 32, 32], // 鏡面：淺藍底加兩道斜的反光
+  masonry: [0, 256, 128, 160], // 爐灶的砌石：交錯的石塊與灰縫，每公尺 64 像素（見 masonry()）
+  soot: [128, 256, 32, 64], // 爐膛內壁：越往上燻得越黑
+  coals: [160, 256, 32, 32], // 炭火（自發光）
+  flame: [192, 256, 32, 64], // 火焰：根部亮黃、尖端橘紅（自發光）
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
@@ -41,7 +45,7 @@ function propMaterial() {
   }));
 }
 
-/** 自發光貼圖：只有腥紅符文與鐵水兩區會亮，其餘全黑 */
+/** 自發光貼圖：只有腥紅符文、鐵水與爐火會亮，其餘全黑 */
 function glowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -52,9 +56,44 @@ function glowTexture() {
     c.fillStyle = color;
     c.fillRect(...AREA[name]);
   }
+  paintFire(c);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/** 炭火與火焰，顏色貼圖和自發光貼圖畫同樣的圖 */
+function paintFire(c) {
+  const [x, y, w, h] = AREA.coals, [fx, fy, fw, fh] = AREA.flame;
+  c.fillStyle = '#7a2412';
+  c.fillRect(x, y, w, h);
+  for (let k = 0; k < 16; k++) {
+    c.fillStyle = ['#e8702a', '#b8401a', '#f29a3c', '#c94f1e'][(k * 3 + (k >> 2)) % 4];
+    c.fillRect(x + (k % 4) * 8 + 1, y + (k >> 2) * 8 + 1, 6, 6);
+  }
+  const heat = c.createLinearGradient(0, fy, 0, fy + fh);
+  for (const [at, color] of [[0, '#d9481c'], [0.45, '#f0802c'], [1, '#ffd070']]) heat.addColorStop(at, color);
+  c.fillStyle = heat;
+  c.fillRect(fx, fy, fw, fh);
+}
+
+/** 砌石：每層高 20 像素，石塊寬窄交錯，明暗差距小；上緣一道淺邊表示受光 */
+function paintMasonry(c) {
+  const [x0, y0, w, h] = AREA.masonry, tones = ['#7f786d', '#867e72', '#7a736a', '#837a6d', '#7c766d'];
+  const widths = [[46, 34, 48], [28, 52, 48], [52, 44, 32], [36, 40, 52]];
+  c.fillStyle = '#676057';
+  c.fillRect(x0, y0, w, h);
+  for (let row = 0; row < h / 20; row++) {
+    let x = 0;
+    widths[row % 4].forEach((width, k) => {
+      const left = x0 + x + 1, top = y0 + row * 20 + 1;
+      c.fillStyle = tones[(row * 2 + k * 3) % tones.length];
+      c.fillRect(left, top, width - 2, 18);
+      c.fillStyle = 'rgba(255,240,215,.13)';
+      c.fillRect(left, top, width - 2, 3);
+      x += width;
+    });
+  }
 }
 
 function propTexture() {
@@ -117,6 +156,13 @@ function propTexture() {
     c.moveTo(x + 9, 224); c.lineTo(x + 9 + w, 224); c.lineTo(x + w, 256); c.lineTo(x, 256);
     c.fill();
   }
+  paintMasonry(c);
+  paintFire(c);
+  const soot = c.createLinearGradient(0, 256, 0, 320);
+  soot.addColorStop(0, '#1d1916');
+  soot.addColorStop(1, '#4d3a2e');
+  c.fillStyle = soot;
+  c.fillRect(...AREA.soot);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -371,14 +417,45 @@ function barrelsGeometry() {
   ]));
 }
 
-/** 爐灶：石砌爐身、朝南的爐口與煙囪（鍛造和烹煮共用） */
+/** 砌石方塊：依實際位置貼圖（2 公尺寬、2.5 公尺高一張），相鄰的方塊石縫會接上。底面在 y */
+function masonry([w, h, d], [x, y, z]) {
+  const geometry = new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+  const { position, normal, uv } = geometry.attributes;
+  for (let k = 0; k < uv.count; k++) {
+    const px = position.getX(k), py = position.getY(k), pz = position.getZ(k);
+    const side = Math.abs(normal.getX(k)) > 0.5, flat = Math.abs(normal.getY(k)) > 0.5;
+    uv.setXY(k, ((side ? pz : px) + 1) / 2, (flat ? 1 - pz : py) / 2.5);
+  }
+  return mapTo(geometry, 'masonry');
+}
+
+/** 爐灶：石砌爐身、朝南的爐膛（柴火會發光）、鐵灶面與煙囪（鍛造和烹煮共用） */
 function stoveGeometry() {
+  const flame = (radius, height, x, z) => mapTo(new THREE.ConeGeometry(radius, height, 5).translate(x, 0.2 + height / 2, z), 'flame');
+  const log = (x, y, z, yaw) => [
+    mapTo(new THREE.CylinderGeometry(0.065, 0.065, 0.62, 6, 1, true).rotateZ(Math.PI / 2).rotateY(yaw).translate(x, y, z), 'bark'),
+    ...[-1, 1].map((s) => mapTo(new THREE.CircleGeometry(0.065, 6).rotateY(s * Math.PI / 2 + yaw).translate(x + s * 0.31 * Math.cos(yaw), y, z - s * 0.31 * Math.sin(yaw)), 'rings')),
+  ];
   return merge([
-    ashlar([1.8, 0.95, 1.5], [0, 0, -0.1]),
-    ashlar([1.0, 1.3, 0.8], [0, 0.95, -0.42]),
-    box('ember', [0.9, 0.5, 0.04], [0, 0.42, 0.66]),
-    box('iron', [1.1, 0.1, 0.14], [0, 0.74, 0.68]),
-    box('iron', [1.3, 0.06, 0.5], [0, 0.98, 0.32]),
+    // 爐身：左右兩墩、後牆與過梁圍出爐膛，前面鋪一塊爐床石
+    masonry([1.9, 0.1, 1.8], [0, 0, 0]),
+    ...[-0.69, 0.69].map((x) => masonry([0.42, 0.85, 1.5], [x, 0.1, -0.1])),
+    masonry([0.96, 0.85, 0.9], [0, 0.1, -0.4]),
+    masonry([0.96, 0.17, 0.5], [0, 0.78, 0.4]),
+    // 爐膛：燻黑的內壁、炭火、兩根柴與火焰
+    box('soot', [0.96, 0.68, 0.02], [0, 0.44, 0.06]),
+    ...[-0.475, 0.475].map((x) => box('soot', [0.02, 0.68, 0.56], [x, 0.44, 0.34])),
+    box('coals', [0.84, 0.06, 0.52], [0, 0.13, 0.4]),
+    ...log(-0.02, 0.22, 0.54, 0.12), ...log(0.03, 0.24, 0.32, -0.16),
+    flame(0.14, 0.5, 0.02, 0.43), flame(0.11, 0.34, -0.22, 0.45), flame(0.11, 0.3, 0.24, 0.42),
+    // 鐵件：爐口上緣與灶面
+    box('iron', [1.14, 0.08, 0.1], [0, 0.8, 0.68]),
+    box('iron', [1.3, 0.05, 0.46], [0, 0.975, 0.36]),
+    // 煙囪：肩部收窄，頂端一圈壓頂石和黑色煙道
+    masonry([1.2, 0.2, 0.96], [0, 0.95, -0.36]),
+    masonry([0.96, 0.96, 0.76], [0, 1.15, -0.42]),
+    masonry([1.1, 0.14, 0.9], [0, 2.11, -0.42]),
+    box('soot', [0.62, 0.02, 0.42], [0, 2.25, -0.42]),
   ]);
 }
 
