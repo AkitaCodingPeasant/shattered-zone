@@ -14,7 +14,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
-import { canMoveItem, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
@@ -2701,7 +2701,7 @@ export class Raid {
     playTone(660, 0.08, 0.08, 'triangle');
   }
 
-  // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
+  // ---------- 背包欄位（拖曳、搬移共用，見 core/slots.js）----------
   /**
    * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
    *      vault 貼身鐵匣的內容（鐵匣本身戰局中不能卸下，不顯示欄位）
@@ -2924,7 +2924,7 @@ export class Raid {
   /** 身上的東西收起來：鐵匣裡的拿到背包，其他放到容器或背包 */
   stowWorn(src, list, idx) {
     if (src === 'vault' || src.startsWith('in.')) this.fromVault(list, idx); // in.：改裝面板列出的、鐵匣容器裡的配件
-    else if (src === 'packslot' && !this.lootTarget) this.ui.message('要卸下背包：打開容器後右鍵，或拖到外面丟在地上', '#ff8a6a');
+    else if (src === 'packslot' && !this.lootTarget) this.ui.message('要卸下背包：打開容器後 Shift＋左鍵，或拖到外面丟在地上', '#ff8a6a');
     else this.stow(list, idx);
   }
 
@@ -2995,7 +2995,7 @@ export class Raid {
   }
 
   /**
-   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 自動判斷搬移、裝備或使用醫療包）/ move（Shift＋左鍵 = 只搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
+   * 背包 UI 操作。kind：detail（中鍵 = 詳情）/ primary（左鍵 = 詳情視窗裡選槽）/ secondary（右鍵 = 使用醫療包或換上裝備，不搬移）/ move（Shift＋左鍵 = 搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
    * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號或 AMMO_SLOT、panel 的按鈕
    */
   invAction(kind, src, idx, arg, win = null) {
@@ -3018,29 +3018,16 @@ export class Raid {
       else if (it && !list.readonly) transfer(list, idx, p.bag) || this.ui.message('背包已滿', '#ff8a6a'); // 右鍵：拆回背包
     } else if (!it) {
       return;
-    } else if (kind === 'primary') {
+    } else if (kind === 'detail') {
       this.openDetail(it);
     } else if (kind === 'move') {
       this.moveOnly(src, idx);
     } else if (kind === 'equip') {
       this.equipOnly(src, idx);
-    } else if (boxOf(it) && this.staysInVault(src)) {
-      this.fromVault(list, idx); // 說明容器拿不出來
-    } else if (isLootSource(src)) {
-      this.giveToPlayer(list, idx);
-    } else if (src === 'pocket' || src === 'pack') {
-      const cat = ITEMS[it.id].cat;
-      if (this.lootTarget) this.stow(list, idx);
-      else if (cat === 'weapon') this.equipWeapon(src, idx);
-      else if (cat === 'rune') this.equipRune(src, idx);
-      else if (cat === 'armor') this.equipGear(src, idx);
-      else if (modSlotOf(it.id) && p.modTarget(it.id) >= 0) this.quickInstall(src, idx);
-      else if (ITEMS[it.id].kit) p.startHeal(it);
-      else {
-        this.moveOnly(src, idx); // 口袋 ↔ 背包
-      }
-    } else {
-      this.stowWorn(src, list, idx);
+    } else if (kind === 'secondary') {
+      if (!ITEMS[it.id].kit) { if (canWear(it)) this.equipOnly(src, idx); }
+      else if (p.bag.has(it)) p.startHeal(it);
+      else this.ui.message('先拿到口袋或背包才能使用');
     }
     this.ui.renderInv();
   }

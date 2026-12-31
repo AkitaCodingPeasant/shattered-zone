@@ -34,13 +34,13 @@ export const TUTORIAL = {
     steps: [
       { id: 'move', text: '[W] [A] [S] [D] 移動', dist: 3 },
       { id: 'search', text: '[E] 搜索', near: 22 },
-      { id: 'kit', text: '[E] 找布包', loot: '[右鍵] 拿走布包', near: 22 },
+      { id: 'kit', text: '[E] 找布包', loot: '[Shift] [左鍵] 拿走布包', near: 22 },
       { id: 'hotkey', text: '[Tab] 打開背包', inv: '指著布包按 [4]' },
-      { id: 'gun', text: '[E] 找步槍', loot: '[右鍵] 拿走步槍', near: 22 },
+      { id: 'gun', text: '[E] 找步槍', loot: '[右鍵] 裝上步槍', near: 22 },
       { id: 'heal', text: '[H] 包紮', hot: '[#] 包紮', inv: '[Tab] 關上背包' },
       { id: 'ammo', text: '[E] 找長彈', loot: '[Shift] [左鍵] 拿走長彈', near: 22 },
       // 只拿了手槍時才會出現：手槍和手弩同一欄，拿走後在背包裡
-      { id: 'equip', text: '[Tab] 打開背包', inv: '[Alt] [左鍵] 裝上手槍', loot: '[Tab] 結束搜索' },
+      { id: 'equip', text: '[Tab] 打開背包', inv: '[右鍵] 換上手槍', loot: '[Tab] 結束搜索' },
       { id: 'switch', text: '[1] [2] [3] 換武器', inv: '[Tab] 關上背包' },
       { id: 'reload', text: '[R] 裝填', inv: '[Tab] 關上背包', draw: '[1] [2] [3] 換成步槍' },
       { id: 'run', text: '按住 [Shift] 奔跑', inv: '[Tab] 關上背包', dist: 5 },

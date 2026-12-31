@@ -3,7 +3,7 @@ import { innerGrid, boxGrid } from './grid.js';
 import { AMMO_SLOT, loadedAmmo } from './loadedAmmo.js';
 
 /**
- * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
+ * 物品欄位的共用介面，拖曳、搬移、裝備都用這套：
  *
  * 格子欄位（倉庫、口袋、背包內部、容器）：{ grid, readonly?, takeOnly?, swapFallback? }
  *   序號 i = 格子序號（y * 寬 + x）；get(i) 是蓋住那一格的物品
@@ -213,6 +213,9 @@ export function transfer(from, fi, store) {
   items.splice(at, 0, it); // 放不下：位置沒變，放回原處
   return false;
 }
+
+/** 能不能換到身上：武器、盔甲、背包、鐵匣、符文，以及裝得上武器的配件與刻印。右鍵只對這些（和醫療包）有作用 */
+export const canWear = (it) => ['weapon', 'armor', 'rune'].includes(ITEMS[it.id].cat) || !!packOf(it) || isVault(it) || !!modSlotOf(it.id);
 
 /** 物品在槽位欄位的第幾格（找不到 -1） */
 export function slotIndexOf(list, it, n) {

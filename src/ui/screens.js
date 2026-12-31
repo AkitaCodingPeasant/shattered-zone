@@ -18,7 +18,7 @@ import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
-import { canMoveItem, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
+import { canMoveItem, canWear, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
 import { clockText } from '../data/dayCycle.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot, tableGrid, returnTable } from '../core/save.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
@@ -73,8 +73,8 @@ export function showScreen(name) {
  *       詳情視窗裡的：open.<視窗 id> 倉庫裡背包或容器的內容、mod.<視窗 id> 武器的配件槽
  * 託運（從轉移撤離點直接前往下一張地圖）：openShipping() 之後同一個畫面改成「託運格＋身上」，
  *   ctx().stash 和欄位 stash 換成託運格（core/shipment.js），倉庫、商人、信箱都碰不到
- * 左鍵：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：自動判斷裝備或搬移（倉庫 ↔ 身上）；
- *   Shift＋左鍵只搬移、Alt＋左鍵只裝備。指著倉庫的物品按 P 固定、L 鎖定，指著醫療用品按 4～9 放進快捷欄
+ * 中鍵：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：換上裝備，不搬移；
+ *   Shift＋左鍵搬移、Alt＋左鍵只裝備。指著倉庫的物品按 P 固定、L 鎖定，指著醫療用品按 4～9 放進快捷欄
  */
 export class StashScreen {
   /** onDeploy() 進入戰局；onHideout() 回到藏身處 */
@@ -141,13 +141,13 @@ export class StashScreen {
       key: (code, src, idx) => this.itemKey(code, src, idx),
       click: (kind, src, idx, cell) => {
         const win = this.fw.winOf(cell);
-        if (kind === 'middle') { if (win && /^(mod|ammo)\./.test(src)) this.fw.openPart(win.item, src.startsWith('mod.') ? idx : AMMO_SLOT); else this.mutate((c) => this.action(c, 'primary', src, idx)); }
+        if (kind === 'middle') { if (win && /^(mod|ammo)\./.test(src)) this.fw.openPart(win.item, src.startsWith('mod.') ? idx : AMMO_SLOT); else this.mutate((c) => this.action(c, 'detail', src, idx)); }
         else if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.render(); }
         else if (src.startsWith(`${AMMO_SLOT}.`) && win) {
           if (kind === 'primary') { win.modSel = AMMO_SLOT; this.render(); } else this.mutate((c) => this.unload(c, win.item));
         }
-        else this.mutate((c) => this.action(c, kind, src, idx));
+        else if (kind !== 'primary') this.mutate((c) => this.action(c, kind, src, idx));
       },
     });
     // 詳情視窗的按鈕、改裝數值預覽
@@ -354,7 +354,7 @@ export class StashScreen {
     this.flash(upgradeArmory(c.save, id, c.stash) ? `${name}升到 ${c.save.armory.level[id]} 級` : '材料或資金不足');
   }
 
-  /** 軍械廳分頁打開時按右鍵：武器掛上武器架，盔甲、背包穿到有空位的假人身上。放不下回傳 false，不是這些東西回傳 null */
+  /** 軍械廳分頁打開時按 Shift＋左鍵：武器掛上武器架，盔甲、背包穿到有空位的假人身上。放不下回傳 false，不是這些東西回傳 null */
   toArmory(c, l, idx) {
     const it = l.get(idx), d = ITEMS[it.id];
     if (d.weapon) { const g = rackGrid(c.save); return !!g && transfer(l, idx, g); }
@@ -754,57 +754,31 @@ export class StashScreen {
     let ok;
     if (cat === 'weapon') { this.equipWeapon(c, src, idx); return; }
     if (cat === 'rune') {
-      const s = c.runes.findIndex((r) => !r);
-      ok = moveItem(this.list(c, src), idx, this.list(c, 'rune'), s >= 0 ? s : 0);
+      const s = c.runes.findIndex((r) => !r); // 只裝不換：不知道要換掉哪一個
+      if (s < 0) { this.flash('符文手環已滿'); return; }
+      ok = moveItem(this.list(c, src), idx, this.list(c, 'rune'), s);
     } else if (packOf(it)) ok = moveItem(this.list(c, src), idx, this.list(c, 'packslot'), 0);
     else if (isVault(it)) ok = moveItem(this.list(c, src), idx, this.list(c, 'vaultslot'), 0);
     else ok = moveItem(this.list(c, src), idx, this.list(c, 'armor'), armorIndex(it.id));
     if (!ok) this.flash('換下來的裝備放不下');
   }
 
-  /** 點擊。primary 左鍵、中鍵（詳情）/ secondary 右鍵（自動判斷裝備或搬移）/ move Shift＋左鍵（只搬移）/ equip Alt＋左鍵（只裝備） */
+  /** 點擊。detail 中鍵（詳情）/ secondary 右鍵（換上裝備，不搬移；貨架上是購買）/ move Shift＋左鍵（搬移）/ equip Alt＋左鍵（只裝備） */
   action(c, kind, src, idx) {
-    const { save, stash } = c;
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it) return;
-    if (kind === 'primary') { this.openDetail(c, it); return; }
+    if (kind === 'detail') { this.openDetail(c, it); return; }
     if (src === 'shop') { if (this.swapOf(it)) this.openDetail(c, it); else this.buy(c, it); return; } // 右鍵：直接買進倉庫；以物易物只打開詳情
     if (l.readonly) return;
     if (it.safe) { this.flash(LOCKED_TEXT); return; }
     if (kind === 'equip') { this.equipOnly(c, src, idx); return; }
     if (kind === 'move') { this.moveOnly(c, src, idx); return; }
-    // 容器打開著：裝得下的東西右鍵直接收進去，從容器裡右鍵則拿回倉庫
-    const box = src.startsWith('open.') || src.startsWith('in.') ? null : this.openBox(it);
-    if (box && transfer(l, idx, box)) return;
-    if (this.tab === 'armory' && ['stash', 'pocket', 'pack', 'open'].includes(src.split('.')[0])) {
-      const ok = this.toArmory(c, l, idx);
-      if (ok === false) this.flash('軍械廳沒有空位');
-      if (ok !== null) return;
-    }
-    if (src === 'mail') { this.flash(transfer(l, idx, stash) ? `領取 ${ITEMS[it.id].name}，放進倉庫` : this.fullText); return; }
-    if (boxOf(it)) {
-      // 鐵匣：倉庫 ↔ 鐵匣槽；其他容器：倉庫 ↔ 裝備中的鐵匣
-      if (src !== 'stash') { if (!transfer(l, idx, stash)) this.flash(this.fullText); }
-      else if (isVault(it)) this.equipGear(c, src, idx);
-      else if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，左鍵打開');
-      return;
-    }
-    if (src.startsWith('open.') && boxOf(this.fw.get(src.slice(5)).item)) { transfer(l, idx, stash); return; }
-    const cat = ITEMS[it.id].cat;
-    if (src === 'stash') {
-      if (cat === 'weapon' || cat === 'armor' || packOf(it) || (cat === 'rune' && c.runes.some((r) => !r))) { this.equipGear(c, src, idx); return; }
-      if (modSlotOf(it.id) && this.quickInstall(c, src, idx)) return;
-      if (!transfer(l, idx, c.carry)) this.flash('口袋和背包都放不下');
-    } else if (src.startsWith('open.')) {
-      if (!transfer(l, idx, c.carry) && !transfer(l, idx, stash)) this.flash('放不下');
-    } else if ((src === 'pocket' || src === 'pack') && (cat === 'weapon' || cat === 'armor')) {
-      this.equipGear(c, src, idx);
-    } else if (!transfer(l, idx, stash)) this.flash(this.fullText);
+    if (canWear(it)) this.equipOnly(c, src, idx);
   }
 
   /**
-   * Shift＋左鍵：只搬移，不裝備。
+   * Shift＋左鍵：只搬移，不裝備。軍械廳分頁打開時，武器、盔甲、背包先放上展示的空位。
    * 暫存欄位開著：其他地方 → 暫存、暫存 → 倉庫。沒開著：打開的容器、倉庫 ↔ 口袋與背包，其他都收進倉庫
    */
   moveOnly(c, src, idx) {
@@ -815,10 +789,16 @@ export class StashScreen {
     }
     const inBox = src.startsWith('open.') || src.startsWith('in.'), box = inBox ? null : this.openBox(it);
     if (box && transfer(l, idx, box)) return;
+    if (this.tab === 'armory' && ['stash', 'pocket', 'pack', 'open'].includes(src.split('.')[0])) {
+      const ok = this.toArmory(c, l, idx);
+      if (ok === false) this.flash('軍械廳沒有空位');
+      if (ok !== null) return;
+    }
+    if (src === 'mail') { this.flash(transfer(l, idx, c.stash) ? `領取 ${ITEMS[it.id].name}，放進倉庫` : this.fullText); return; }
     const packed = src.startsWith('open.') && packOf(this.fw.get(src.slice(5)).item); // 倉庫裡打開的背包
     if (src !== 'stash' && !packed) { if (!transfer(l, idx, c.stash)) this.flash(this.fullText); return; }
     if (isVault(it)) this.flash('貼身鐵匣只能裝備或放在倉庫');
-    else if (boxOf(it)) { if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，左鍵打開'); }
+    else if (boxOf(it)) { if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，中鍵打開'); }
     else if (!transfer(l, idx, c.carry) && !(packed && transfer(l, idx, c.stash))) this.flash('口袋和背包都放不下');
   }
 
@@ -1077,12 +1057,12 @@ export class StashScreen {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
     }
-    $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · 右鍵、Shift＋左鍵：搬移 · 左鍵：詳情'
-      : mailing ? '信件附件只能拿出：拖到倉庫或身上 · 右鍵：領取到倉庫 · 左鍵：詳情'
-      : crafting ? '材料從倉庫扣，也算容器裡的 · 左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋左鍵：只搬移'
-      : arming ? '右鍵：掛上武器架、穿到假人身上，或收回倉庫 · 左鍵：詳情 · 拖曳中按 R 旋轉'
-      : t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋拖曳：拆分'
-      : '左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋左鍵：只搬移 · Alt＋左鍵：只裝備 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 P：固定位置、L：鎖定、4～9：快捷欄';
+    $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · Shift＋左鍵：搬移 · 中鍵：詳情'
+      : mailing ? '信件附件只能拿出：拖到倉庫或身上 · Shift＋左鍵：領取到倉庫 · 中鍵：詳情'
+      : crafting ? '材料從倉庫扣，也算容器裡的 · 中鍵：詳情 · Shift＋左鍵：搬移 · 右鍵：裝備'
+      : arming ? 'Shift＋左鍵：掛上武器架、穿到假人身上，或收回倉庫 · 中鍵：詳情 · 拖曳中按 R 旋轉'
+      : t ? '把物品拖到左邊貨架上出售 · 中鍵：詳情 · Shift＋左鍵：搬移 · 右鍵：裝備 · Shift＋拖曳：拆分'
+      : '拖曳、Shift＋左鍵：搬移 · 右鍵：裝備或替換 · 中鍵：詳情 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 P：固定位置、L：鎖定、4～9：快捷欄';
     this.renderMail(c, m);
     if (logging) this.renderLog(c); else $('log-pane').innerHTML = '';
     $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
@@ -1101,7 +1081,7 @@ export class StashScreen {
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
-    $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`;
+    $('trader-hint').textContent = `中鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`;
   }
 
   /** 製作分頁：每個設施的配方、材料與進度 */
