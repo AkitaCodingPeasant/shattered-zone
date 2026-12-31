@@ -2928,9 +2928,19 @@ export class Raid {
     else this.stow(list, idx);
   }
 
-  /** Alt＋左鍵：只裝備 */
+  /** 右鍵穿在身上的裝備 src：開著屍體時和它同一欄的交換，那欄是空的就穿給它。武器同一格沒有的話，換它另一把同類的 */
+  swapWithBody(src, idx) {
+    const body = this.lootTarget?.body, to = { weapon: 'bodyWeapon', armor: 'bodyArmor', packslot: 'bodyPackSlot' }[src];
+    if (!body || !to) return;
+    const { weapons, states } = this.player;
+    const slot = src === 'weapon' ? [idx, ...slotsFor(weapons[idx].id)].find((i) => body.weapons[i]) ?? idx : idx;
+    if (src === 'weapon') states[idx]?.cancel();
+    moveItem(this.invList(src), idx, this.invList(to), slot);
+  }
+
+  /** 右鍵、Alt＋左鍵：換上裝備；已經穿著的改和屍體交換 */
   equipOnly(src, idx) {
-    if (['weapon', 'armor', 'rune', 'packslot'].includes(src)) return; // 已經穿著
+    if (['weapon', 'armor', 'rune', 'packslot'].includes(src)) { this.swapWithBody(src, idx); return; }
     const it = this.invList(src).get(idx), { cat } = ITEMS[it.id];
     if (cat === 'weapon') this.equipWeapon(src, idx);
     else if (cat === 'rune') this.equipRune(src, idx);
