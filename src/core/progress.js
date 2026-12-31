@@ -53,10 +53,10 @@ export function mapUnlockText(id) {
 /** 從轉移撤離點離開：永久開放目的地地圖 */
 export function openMap(save, id) { addTo(save.progress.maps, [id]); }
 
-/** 這件貨開放了沒：完成任務，或信任等級夠。還沒開放的不會出現在貨架上 */
+/** 這件貨開放了沒：完成開放它的任務，或信任等級夠。還沒開放的不會出現在貨架上 */
 export function goodsOpen(save, traderId, id) {
   const need = goodsLevel(id, traderId);
-  return need == null ? save.progress.goods.includes(id) : need <= trustOf(save, traderId).level;
+  return save.progress.goods.includes(id) || (need != null && need <= trustOf(save, traderId).level);
 }
 
 /** 貨架上這件貨現在能不能買：{ ok, left 還剩幾份, tag 格子上的短標, why 不能買的原因 } */

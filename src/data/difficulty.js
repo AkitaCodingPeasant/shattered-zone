@@ -46,17 +46,17 @@ const LEVELS = {
     gear: {
       wanderer: { tiers: [[0, 20], [1, 40], [2, 30], [3, 10]], captain: 3, weapon: 2 },
       raider: { tiers: [[0, 10], [1, 20], [2, 45], [3, 25]], captain: 3, weapon: 3 },
-      merchant: { tiers: [[2, 55], [3, 35], [4, 10]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
-      witch: { tiers: [[2, 45], [3, 40], [4, 15]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
-      regular: { tiers: [[3, 70], [4, 30]], captain: 5, weapon: 3, captainWeapon: 4, master: 0.05 },
+      merchant: { tiers: [[2, 45], [3, 40], [4, 15]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
+      witch: { tiers: [[2, 35], [3, 45], [4, 20]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
+      regular: { tiers: [[3, 65], [4, 35]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
     } },
-  // 斷風山驛
+  // 斷風山驛：後期，獵巫者、獵團、黑商 3 級與 4 級各半。5 級甲留給 Boss 與少數傭兵
   3: { gear: {
     wanderer: { tiers: [[1, 30], [2, 45], [3, 25]], captain: 3, weapon: 2 },
     raider: { tiers: [[1, 10], [2, 40], [3, 50]], captain: 3, weapon: 3, captainWeapon: 4 },
-    merchant: { tiers: [[2, 20], [3, 45], [4, 30], [5, 5]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
-    tribe: { tiers: [[2, 20], [3, 45], [4, 30], [5, 5]], captain: 5, weapon: 3, captainWeapon: 4, master: 0.05 },
-    witch: { tiers: [[2, 10], [3, 40], [4, 40], [5, 10]], captain: 5, weapon: 3, captainWeapon: 4, master: 0.05 },
+    merchant: { tiers: [[3, 50], [4, 50]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
+    tribe: { tiers: [[3, 50], [4, 50]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
+    witch: { tiers: [[3, 50], [4, 50]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
   } },
 };
 

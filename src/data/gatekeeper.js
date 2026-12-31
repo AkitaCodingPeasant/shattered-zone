@@ -21,7 +21,7 @@
  */
 export const GATEKEEPER_PROFILE = {
   hp: 350, speed: 3, run: 5.6, view: 40, fov: Math.PI * 0.9, reaction: 0.3, poise: 0,
-  guard: { ranged: 3, melee: 3, magic: 0 },
+  guard: { ranged: 4, melee: 4, magic: 0 },
   armor: [null, null], loot: 'captain', attacks: { mercenary: true },
 };
 

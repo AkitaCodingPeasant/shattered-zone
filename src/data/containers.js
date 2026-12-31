@@ -52,13 +52,13 @@ export const CONTAINERS = {
   ammo: { label: '彈藥箱', short: '彈', reveal: 0.6, grid: [5, 3], size: [1.5, 0.6, 0.75], foot: ['xx'], rolls: [2, 4], loot: [
     ...guns('', 4.5, 10, 24), ...guns('_soft', 1.2, 8, 16), ...guns('_heavy', 1.5, 8, 16), ...guns('_hard', 1.3, 8, 16),
     ['arrow', 14, 15, 30], ['bolt', 14, 10, 24], ['arrow_broad', 6, 8, 16], ['bolt_broad', 6, 8, 16],
-    ...guns('_ap', 1.6, 6, 14), ...guns('_steel', 1, 4, 10), ...guns('_breach', 0.4, 3, 6),
-    ['arrow_bodkin', 7, 8, 16], ['bolt_ap', 7, 6, 14], ['arrow_steel', 4, 4, 10], ['bolt_breach', 1.5, 3, 6],
+    ...guns('_ap', 2.4, 6, 14), ...guns('_steel', 0.5, 4, 10), ...guns('_breach', 0.2, 3, 6),
+    ['arrow_bodkin', 7, 8, 16], ['bolt_bodkin', 7, 6, 14], ['bolt_ap', 2, 4, 10], ['arrow_steel', 2, 4, 10], ['bolt_breach', 0.7, 3, 6],
     ['sulfur', 12, 1, 3], ['saltpeter', 12, 1, 3], ['powder_keg', 5, 1, 1], ['springs', 5, 1, 1],
   ] },
   weapon: { label: '武器箱', short: '武', reveal: 0.8, grid: [6, 4], size: [1.7, 0.6, 0.8], foot: ['xx'], rolls: [1, 3], loot: [
     ...guns('', 2.2, 10, 24), ['arrow', 7, 15, 30], ['bolt', 7, 10, 24],
-    ...guns('_ap', 0.8, 6, 14), ['arrow_bodkin', 3, 8, 16], ['bolt_ap', 3, 6, 14],
+    ...guns('_ap', 1.2, 6, 14), ['arrow_bodkin', 3, 8, 16], ['bolt_bodkin', 3, 6, 14],
     ['armor_leather', 4, 1, 1], ['armor_studded', 2, 1, 1], ['armor_chain', 2, 1, 1], ['helm_leather', 4, 1, 1], ['helm_iron', 2, 1, 1],
     ['armor_vest', 1, 1, 1], ['armor_scale', 1, 1, 1], ['helm_visor', 1, 1, 1],
     ['musket', 4, 1, 1], ['rifle', 3, 1, 1], ['blunderbuss', 5, 1, 1], ['doublebarrel', 4, 1, 1], ['longbow', 6, 1, 1],

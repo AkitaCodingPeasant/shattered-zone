@@ -15,9 +15,9 @@
  * 開放條件（沒開放的貨不會出現在貨架上）：
  *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外，以物易物的商品看 BARTER 的 level。
  *   SHELF_LEVEL 再依商人把貨往後挪，讓 1 級的貨架只有少數基本款；同一把武器在本行的商人那裡通常比較早開放。
- *   彈藥依穿甲等級，見 AMMO_LEVEL。
+ *   彈藥依穿甲等級，見 AMMO_LEVEL。任務獎勵的 goods 也能讓還不到等級的貨提早開放（鐵芯彈、錐頭弩矢）。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4、5 的彈藥 AP_PACKS 份、穿甲 6 的 BREACH_PACKS 份，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4 以上的彈藥見 AMMO_PACKS，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
@@ -31,9 +31,8 @@ export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
 export const SELL_FINE = 0.5; // 名匠以上（稀有度 4+）的武器收購倍率
 export const SELL_BOX = 0.2;  // 一般容器的收購倍率
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
-const AP_PEN = 4;
-const AP_PACKS = 3;                    // 高穿甲彈藥每局幾份
-const BREACH_PEN = 6, BREACH_PACKS = 1; // 穿甲 6 的彈藥
+const AP_PEN = 5;
+const AMMO_PACKS = { 4: 5, 5: 1, 6: 1 }; // 穿甲 → 每局幾份（沒列的無限）
 const RARITY_STOCK = { 3: 2, 4: 1, 5: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
 export const TRUST_STEPS = [0, 200, 500, 900]; // 信任等級 1～4 需要的信任
@@ -116,9 +115,9 @@ export const barterOf = (traderId, id) => BARTER[traderId]?.[id]?.items ?? null;
 export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object.values(goods).some((g) => g.items.some(([need]) => need === id)));
 
 /** 彈藥依穿甲 0～6 需要的信任等級；1 級只賣普通彈 */
-const AMMO_LEVEL = [2, 2, 1, 2, 3, 3, 4];
+const AMMO_LEVEL = [2, 2, 1, 2, 3, 4, 4];
 /** 完成任務才開放的貨 */
-export const QUEST_GOODS = ['vault_silver', 'bolt_ap', ...gunAmmo('_ap'), 'rune_blink', 'arrow_bodkin'];
+export const QUEST_GOODS = ['vault_silver', 'rune_blink'];
 /** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
 const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', ...gunAmmo(), 'bolt', 'arrow'];
 
@@ -230,7 +229,7 @@ export function goodsLevel(id, traderId) {
 export function stockLimit(id, traderId) {
   if (DEREK_GOODS[id] || barterOf(traderId, id)) return 1;
   const { ammo } = ITEMS[id];
-  if (ammo) return ammo.pen >= BREACH_PEN ? BREACH_PACKS : ammo.pen >= AP_PEN ? AP_PACKS : Infinity;
+  if (ammo) return AMMO_PACKS[ammo.pen] ?? Infinity;
   return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;
 }
 

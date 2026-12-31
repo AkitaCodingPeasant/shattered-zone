@@ -43,8 +43,8 @@ export const ARMOR = {
   armor_scale:      { name: '鱗甲',       slot: 'body', ranged: 3, melee: 4, magic: 0,    dur: 85,  move: 0.92, value: 3200,  rarity: 3, look: 'scale' },
   armor_cuirass:    { name: '胸甲騎兵甲', slot: 'body', ranged: 5, melee: 3, magic: 0,    dur: 100, move: 0.89, value: 5500,  rarity: 4, look: 'cuirass' },
   armor_silvermail: { name: '銀環鎖甲',   slot: 'body', ranged: 3, melee: 3, magic: 0.25, dur: 75,  move: 0.97, value: 5000,  rarity: 4, look: 'silvermail' },
-  armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, look: 'rampart' },
-  armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, look: 'bladebreak' },
+  armor_rampart:    { name: '城壁重甲',   slot: 'body', ranged: 6, melee: 4, magic: 0,    dur: 140, move: 0.82, value: 18000, rarity: 5, noShop: true, look: 'rampart' },
+  armor_bladebreak: { name: '斷刃重甲',   slot: 'body', ranged: 4, melee: 6, magic: 0,    dur: 140, move: 0.84, value: 18000, rarity: 5, noShop: true, look: 'bladebreak' },
   // 陣營專屬（套組與特色見 factionArmor.js）：由同陣營的商人販售
   scav_quilt:      { name: '拼布棉甲',   slot: 'body', ranged: 2, melee: 2, magic: 0,    dur: 38,  move: 0.98, value: 750,   rarity: 1, noShop: true, look: 'scavQuilt' },
   scav_scrap:      { name: '廢鐵掛甲',   slot: 'body', ranged: 3, melee: 2, magic: 0,    dur: 46,  move: 0.96, value: 1300,  rarity: 2, noShop: true, look: 'scavScrap' },
@@ -77,7 +77,7 @@ export const ARMOR = {
   helm_circlet:  { name: '符文頭環', slot: 'head', ranged: 0, melee: 0, magic: 0.25, dur: 30, move: 1.0,  value: 2200, rarity: 3, look: 'circlet' },
   helm_visor:    { name: '護面盔',   slot: 'head', ranged: 4, melee: 0, magic: 0,    dur: 60, move: 0.97, value: 2200, rarity: 3, look: 'visor', view: -3 },
   helm_silver:   { name: '銀紋盔',   slot: 'head', ranged: 3, melee: 0, magic: 0.20, dur: 55, move: 0.99, value: 4000, rarity: 4, look: 'silver' },
-  helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, look: 'rampart', view: -8 },
+  helm_rampart:  { name: '城壁重盔', slot: 'head', ranged: 6, melee: 0, magic: 0,    dur: 100, move: 0.94, value: 10000, rarity: 5, noShop: true, look: 'rampart', view: -8 },
   // 陣營專屬。布帽、毛皮帽這類帽子佔 2×1，頭盔佔 2×2（items.js 的 SIZES）
   scav_pot:       { name: '鐵鍋盔',     slot: 'head', ranged: 2, melee: 0, magic: 0, dur: 30, move: 0.99, value: 450,  rarity: 1, noShop: true, look: 'scavPot' },
   scav_patch:     { name: '拼接鐵盔',   slot: 'head', ranged: 3, melee: 0, magic: 0, dur: 38, move: 0.99, value: 950,  rarity: 2, noShop: true, look: 'scavPatch' },
@@ -227,5 +227,5 @@ export const ENEMY_ARMOR = {
   swordsman:   { body: [['armor_chain', 6], ['armor_studded', 3], ['armor_leather', 1]], head: [['helm_iron', 5], ['helm_leather', 3], [null, 2]] },
   musketeer:   { body: [['armor_leather', 5], ['armor_studded', 3], [null, 2]], head: [['helm_leather', 5], [null, 4], ['helm_iron', 1]] },
   crossbowman: { body: [['armor_leather', 6], ['armor_studded', 2], [null, 2]], head: [['helm_leather', 4], [null, 6]] },
-  captain:     { body: [['armor_plate', 1]], head: [['helm_great', 1]] },
+  captain:     { body: [['armor_plate', 1]], head: [['helm_visor', 1]] },
 };

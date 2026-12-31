@@ -226,6 +226,7 @@ const AMMO_LOOKS = {
   arrow_broad: { headR: 0.1, headLen: 0.2, broad: true, feather: 0x9a9ea5 },
   arrow_bodkin: { headR: 0.032, headLen: 0.24, head: 0x6e757f, feather: 0x8a72b8 },
   arrow_steel: { headR: 0.036, headLen: 0.28, head: 0xe6ecf4, collar: 0x8b95a3, feather: 0x9c3a30 },
+  bolt_bodkin: { headR: 0.036, headLen: 0.22, head: 0x6e757f, feather: 0x8a72b8 },
   bolt_ap: { headR: 0.042, headLen: 0.24, head: 0xc3cad4, feather: 0x9c3a30 },
   bolt_broad: { headR: 0.11, headLen: 0.18, broad: true, feather: 0x9a9ea5 },
   bolt_breach: { headR: 0.055, headLen: 0.26, head: 0x3a3f48, collar: 0xe6b550, feather: 0xc98236 },

@@ -37,7 +37,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  poise：被近戰擊退／硬直的倍率（越小越難打斷）
  *  mods：武器隨機帶幾個配件 [最少, 最多]，'all' = 每個槽都裝（只抽裝得上的）；死亡時整把武器連配件掉落
  *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
- *  ap：用穿甲彈的機率（死亡時掉落）
+ *  ap：用穿甲彈的機率（死亡時掉落）；ap5：穿甲彈裡是穿甲 5 的機率，其餘是穿甲 4
  *  attacks：在陣營表之外，額外看到就攻擊的陣營（例如賈許會打傭兵）
  *  wary：在陣營表之外，額外戒備的陣營
  *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
@@ -74,12 +74,12 @@ export const ENEMY_TYPES = {
   musketeer: {
     name: '火槍手', hp: 70, speed: 2.8, run: 4.0, weapons: [['musket', 6], ['carbine', 3], ['rifle', 1.5]],
     dmgMul: 0.45, view: 28, fov: Math.PI * 0.6, reaction: 0.6, aimErr: 0.02, aimTime: 1.0, band: [10, 24],
-    loot: 'merc', mods: [1, 2], crit: 0.2, ap: 0.25,
+    loot: 'merc', mods: [1, 2], crit: 0.2, ap: 0.25, ap5: 0.1,
   },
   crossbowman: {
     name: '弩手', hp: 70, speed: 3.0, run: 4.4, weapons: [['crossbow', 6], ['repeater', 1.5]],
     dmgMul: 0.65, view: 26, fov: Math.PI * 0.6, reaction: 0.55, aimErr: 0.03, aimTime: 0.6, band: [8, 20],
-    loot: 'merc', mods: [1, 2], crit: 0.15, ap: 0.25,
+    loot: 'merc', mods: [1, 2], crit: 0.15, ap: 0.25, ap5: 0.3,
   },
   captain: {
     name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2, skill: 'roll',
@@ -221,9 +221,10 @@ export class Enemy {
     const weaponId = this.t.weapon ?? (this.t.weapons ? pickW(this.t.weapons) : null);
     const poor = faction === 'wanderer'; // 拾荒者的武器沒有配件，也不帶穿甲彈
     this.weapon = weaponId ? new Weapon(rollWeapon(weaponId, poor ? null : this.t.mods, this.t.modGrades)) : null;
-    // 穿甲彈：這一類裡穿甲 4～5 的隨機一種（穿甲 6 只有傭兵會帶）
+    // 穿甲彈：多半是穿甲 4，少數是 5（穿甲 6 只有傭兵會帶）
     if (!poor && this.t.ap && this.weapon?.def.ammo && Math.random() < this.t.ap) {
-      this.weapon.ammoId = pick(AMMO_GROUPS[this.weapon.def.ammo].filter((id) => ITEMS[id].ammo.pen === 4 || ITEMS[id].ammo.pen === 5));
+      const pen = Math.random() < (this.t.ap5 ?? 0) ? 5 : 4;
+      this.weapon.ammoId = AMMO_GROUPS[this.weapon.def.ammo].find((id) => ITEMS[id].ammo.pen === pen);
     }
     this.armor = this.t.armor ? this.t.armor.map((id) => id ? wornArmor(id) : null) : rollArmor(typeId, faction, this.t);
     this.refreshEquipmentStats();

@@ -14,7 +14,7 @@ import { gunAmmo } from './ammo.js';
  *   accept / complete  接受、交付時商人說的話（兩三句）
  *   give      接受時寄到信箱的物品 [[物品 id, 數量]]。任務物品遺失了可以在委託頁面重寄；一般物品（測試用的武器、彈藥）就是送玩家的，不重寄。通行證（items.js 的 pass）配合 transit 目標
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
- *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS）,
+ *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS，或讓看信任等級的貨提早開放）,
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
  *               會開放地圖或商人的任務，目標只能在已經開放的地圖（或同一個任務的 transit 會開放的地圖），也不要求打 Boss
  *   objectives 目標清單，type：
@@ -258,7 +258,7 @@ export const QUESTS = [
     complete: ['「比我想的危險。我會寫進去。」', '「照規定要銷毀。……表格上只問有沒有離開證物櫃，它離開了。」'],
     give: [['twinhandxbow', 1], ['bolt', 40]],
     objectives: [{ type: 'kill', count: 5, target: { faction: 'raider' }, weapon: { id: 'twinhandxbow' }, map: 'harbor' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest, goods: ['bolt_bodkin'] },
   },
   {
     id: 'sai_quiet', trader: 'sai', side: true, requires: 'merrick_guest', title: '安靜的東西',

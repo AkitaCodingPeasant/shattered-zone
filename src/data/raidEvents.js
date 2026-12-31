@@ -178,7 +178,7 @@ export const CARGO = {
   tribe: { rolls: [13, 17], entries: [
     ['birchbow', 6, 1, 1], ['longbow', 5, 1, 1], ['recurve', 5, 1, 1], ['warbow', 4, 1, 1], ['windlassxbow', 4, 1, 1], ['antlerbow', 1.5, 1, 1], ['leafspear', 4, 1, 1], ['birchgun', 4, 1, 1],
     ['tribe_hide', 5, 1, 1], ['tribe_bone', 5, 1, 1], ['tribe_horn', 5, 1, 1], ['tribe_warden', 2, 1, 1], ['tribe_antler', 2, 1, 1],
-    ['arrow_bodkin', 6, 10, 20], ['arrow_steel', 4, 8, 14], ['amber', 9, 1, 2], ['leather', 8, 3, 5], ['herbs', 6, 3, 5], ['candlestick', 4, 1, 1], ['ruby', 2, 1, 1], ['mithril_bar', 1.5, 1, 1], ['medkit', 6, 1, 2],
+    ['arrow_bodkin', 6, 10, 20], ['arrow_steel', 2, 8, 14], ['amber', 9, 1, 2], ['leather', 8, 3, 5], ['herbs', 6, 3, 5], ['candlestick', 4, 1, 1], ['ruby', 2, 1, 1], ['mithril_bar', 1.5, 1, 1], ['medkit', 6, 1, 2],
     ['salt', 5, 2, 4], ['rope', 5, 1, 2], ['candles', 4, 1, 3], ['cloth_bolt', 4, 1, 1], ['planks', 3, 1, 1], ['tool_file', 3, 1, 1],
   ] },
   // 黑商夜運：走私品
@@ -190,14 +190,14 @@ export const CARGO = {
   ] },
   // 大軍的輜重車：彈藥、藥品、軍用裝備
   army: { rolls: [16, 20], entries: [
-    ...guns('_ap', 3, 12, 24), ...guns('_steel', 2, 8, 16), ...guns('_breach', 0.8, 5, 10), ['bolt_ap', 5, 10, 18], ['bolt_breach', 2, 5, 10],
+    ...guns('_ap', 4, 12, 24), ...guns('_steel', 1, 8, 16), ...guns('_breach', 0.4, 5, 10), ['bolt_bodkin', 5, 10, 18], ['bolt_ap', 1.5, 8, 14], ['bolt_breach', 1, 5, 10],
     ['bandage', 8, 3, 5], ['medkit', 12, 1, 2], ['suture', 4, 1, 2], ['powder_keg', 4, 1, 1],
     ['rifle', 5, 1, 1], ['musket', 5, 1, 1], ['officerpistol', 4, 1, 1], ['greatsword', 4, 1, 1], ['heavyxbow', 1.5, 1, 1], ['wallgun', 1, 1, 1],
     ['army_infantry', 6, 1, 1], ['helm_iron', 6, 1, 1], ['armor_plate', 2, 1, 1], ['army_helm', 2.5, 1, 1], ['bag_march', 3, 1, 1], ['paybag', 5, 1, 1],
   ] },
   // 駐守與邊境衝突的軍需箱
   supply: { rolls: [5, 7], entries: [
-    ...guns('_ap', 2.5, 10, 20), ...guns('_steel', 1.5, 6, 12), ['bolt_ap', 4, 8, 16], ['arrow_steel', 4, 6, 12],
+    ...guns('_ap', 3.3, 10, 20), ...guns('_steel', 0.75, 6, 12), ['bolt_bodkin', 4, 8, 16], ['bolt_ap', 1.5, 6, 12], ['arrow_bodkin', 2, 6, 12], ['arrow_steel', 2, 6, 12],
     ['medkit', 14, 1, 2], ['bandage', 8, 2, 4], ['rifle', 3, 1, 1], ['officerpistol', 3, 1, 1], ['army_infantry', 4, 1, 1], ['helm_iron', 4, 1, 1], ['army_helm', 1.5, 1, 1], ['armor_plate', 1, 1, 1],
     ['paybag', 5, 1, 1], ['medal', 5, 1, 2], ['mod:3', 4, 1, 1],
   ] },

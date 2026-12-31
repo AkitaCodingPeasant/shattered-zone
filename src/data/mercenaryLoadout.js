@@ -34,6 +34,13 @@ function pickAmmo(group) {
 // 身上帶的備彈總價上限：貴的彈藥帶得少
 const AMMO_WORTH = 640;
 const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && !MASTER_ARMOR.includes(id) && armorIndex(id) === i));
+// 胸甲、頭盔隨機一種，抗射 5 級的權重較低：少數傭兵才穿
+const HEAVY_WEIGHT = 0.25;
+function pickArmor(ids) {
+  const w = (id) => (id && ITEMS[id].armor.ranged >= 5 ? HEAVY_WEIGHT : 1);
+  let r = Math.random() * ids.reduce((s, id) => s + w(id), 0);
+  return ids.find((id) => (r -= w(id)) <= 0) ?? ids[0];
+}
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
 const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 
@@ -51,7 +58,7 @@ export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
   const supplies = ammo ? [makeItem(ammo, Math.min(ITEMS[ammo].stack, Math.round(AMMO_WORTH / ITEMS[ammo].value)))] : [];
   if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
-  const worn = light ? [null, null] : [pick(armor[0]), pick(full ? armor[1] : [null, ...armor[1]])];
+  const worn = light ? [null, null] : [pickArmor(armor[0]), pickArmor(full ? armor[1] : [null, ...armor[1]])];
   if (full && Math.random() < MASTER_ARMOR_CHANCE) {
     const id = pick(MASTER_ARMOR);
     worn[armorIndex(id)] = id;
