@@ -116,7 +116,7 @@ export class CargoWagon {
     const p = this.raid.player.pos, d = flat(p, this.pos);
     if (d > REACH || Math.abs(p.y - this.pos.y) > 1.2) return null;
     const { guarded } = this;
-    return { ref: this, text: `撬開${this.label}`, note: guarded ? '護衛還在附近' : '', d, ok: !guarded, hold: WAGON.pry, fragile: true, broken: '撬車被打斷！', run: () => this.open() };
+    return { ref: this, text: `撬開${this.label}`, note: guarded ? '護衛還在附近' : '', d, ok: !guarded, hold: WAGON.pry, fragile: true, run: () => this.open() };
   }
 
   open() {
