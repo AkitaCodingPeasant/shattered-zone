@@ -17,6 +17,7 @@ const alive = (group) => !!group && group.units.length > 0; // 含一起走的 B
  * 每種事件做什麼。d 是 RaidEvents（計時、生人、離場等共用零件），v 是指定的形式（模擬器用，平常是空的，自己抽）。
  *   static can(d)  現在能不能發生，省略＝都可以
  *   title、sub     畫面上的名稱與補充；liveTitle 正式開始時改用的名稱
+ *   who            發起的陣營 [id, …]，橫幅會掛他們的旗；沒有陣營的省略
  *   start()        預告結束、正式開始
  *   update(dt)     每格呼叫，回傳 true = 事件結束
  *   end()          結束時恢復規則
@@ -69,6 +70,7 @@ class Convoy extends Kind {
     this.route = d.roadPath(...pick(options.filter((r) => d.clear(r[0]))) ?? options[0]);
   }
 
+  get who() { return [this.faction]; }
   get title() { return `${this.faction === 'merchant' ? '黑商夜運' : `${FACTIONS[this.faction].name}車隊`}經過`; }
   size() {
     const { map } = this.d;
@@ -496,7 +498,7 @@ class ExitShut extends Kind {
     d.msg(this.time ? `${exit.name}暫時封閉` : `${exit.name}封閉了`);
     if (this.opens) {
       this.fresh = raid.openExtract(this.opens).exit;
-      d.banner(`${this.fresh.name}開放`, '可以從這裡撤離');
+      d.banner(`${this.fresh.name}開放`, '可以從這裡撤離', { sign: 'exitOpen', tone: 'chance' });
     }
   }
   update(dt) {
@@ -542,6 +544,7 @@ class TempExit extends Kind {
 class Lockdown extends Kind {
   constructor(d, v) {
     super(d, v);
+    this.who = ['regular'];
     this.sub = '所有撤離點關閉，士兵全區搜索';
     this.groups = [];
   }
@@ -608,6 +611,7 @@ class Lockdown extends Kind {
 class Garrison extends Kind {
   constructor(d, v) {
     super(d, v);
+    this.who = ['regular'];
     this.sub = '撤離點照開，但都有守軍';
     this.groups = [];
     this.crates = [];
@@ -704,6 +708,7 @@ class Army extends Kind {
     const { map } = d.raid.world;
     // 從離玩家遠的那一側進來
     this.dir = d.raid.player.pos.x > map.W / 2 ? 1 : -1;
+    this.who = [this.faction];
     this.title = `${FACTIONS[this.faction].name}大軍壓境`;
     this.sub = this.dir > 0 ? '由西往東推進' : '由東往西推進';
     this.half = (ARMY.lanes - 1) * ARMY.gap / 2;
@@ -843,6 +848,7 @@ class Clash extends Kind {
     const far = fronts.filter((f) => f.sides.every((c) => d.clear(d.at(c), 60)));
     this.front = fronts[v.front] ?? pick(far.length ? far : [[...fronts].sort((a, b) => flat(d.at(b.sides[0]), p) - flat(d.at(a.sides[0]), p))[0]]);
     this.title = `邊境衝突：${this.front.name}`;
+    this.who = ['regular', 'tribe'];
     this.sub = '正規軍與獵團';
     const stage = shuffle(this.front.sides.map((c) => d.at(c)));
     this.sides = ['regular', 'tribe'].map((faction, i) => ({ faction, stage: stage[i], groups: [], backup: false }));

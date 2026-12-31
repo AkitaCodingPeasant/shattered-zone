@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem, hasDur } from '../data/items.js';
 import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom, durOf } from '../data/armor.js';
-import { WORN, durK, hitWear, jamChance, jamName, shotWear, wornMelee, wornSpread } from '../data/durability.js';
+import { durK, hitWear, jamChance, shotWear, wornMelee, wornSpread } from '../data/durability.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
@@ -19,7 +19,6 @@ import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { SunSword } from './sunSword.js';
-import { STATUS } from '../data/status.js';
 import { ammoFits } from '../core/loadedAmmo.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
@@ -149,11 +148,8 @@ export class Player {
   loadAmmo(slot, id) {
     const w = this.states[slot], raid = this.raid;
     if (!w || !ammoFits(w.item, id)) return false;
-    const fail = (why) => { raid.ui.message(why, '#ff8a6a'); return false; };
-    if (this.bag.count(id) <= 0) return fail(`沒有${ITEMS[id].name}！`);
-    if (this.heal) return fail('治療中不能更換彈藥');
-    if (w.jammed) return fail(`要先排除${jamName(w.def)}`);
-    if (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile) return fail('位移中不能更換彈藥');
+    if (this.bag.count(id) <= 0) { raid.ui.message(`沒有${ITEMS[id].name}！`, '#ff8a6a'); return false; }
+    if (this.heal || w.jammed || (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile)) return false;
     if (slot !== this.cur) this.switchTo(slot);
     raid.ui.invDirty = true;
     if (!w.usesMag) {
@@ -354,8 +350,7 @@ export class Player {
         const def = ITEMS[this.heal.id];
         if (this.bag.consume(this.heal.id, 1) === 1) {
           this.hp = Math.min(this.maxHp, this.hp + def.heal);
-          const cured = (def.cures || []).filter((id) => this.status.remove(id));
-          raid.ui.message(`使用了 ${def.name}，回復 ${def.heal} HP${cured.map((id) => `，${STATUS[id].cured}`).join('')}`, '#7fd49a');
+          for (const id of def.cures || []) this.status.remove(id);
           playTone(880, 0.12, 0.08, 'sine');
         }
         this.heal = null;
@@ -633,7 +628,6 @@ export class Player {
       this.flow = { def, t: def.dur };
       playTone(660, 0.12, 0.08, 'sine');
       playTone(990, 0.18, 0.06, 'sine');
-      raid.ui.message(`${def.name}：${def.dur} 秒`, '#e0c0ff');
     } else if (def.strike) {
       // 武器自己的招式（長矛突進、戰鎚重砸）：往準星方向出手，之後和一般揮砍一樣推進
       w.startCast(this.yaw);
@@ -708,12 +702,9 @@ export class Player {
 
   /** 武器磨損 amount 點耐久；藏身處、模擬器與競技場不會磨損 */
   wearWeapon(w, amount) {
-    const { item } = w, before = durK(item);
-    if (!this.raid.wearsGear || !hasDur(item) || before <= 0) return;
+    const { item } = w;
+    if (!this.raid.wearsGear || !hasDur(item) || durK(item) <= 0) return;
     item.dur = Math.max(0, durOf(item) - amount);
-    const now = durK(item), name = ITEMS[item.id].name;
-    if (now <= 0) this.raid.ui.message(`${name}損壞了！`, '#ff8a6a');
-    else if (before >= WORN && now < WORN) this.raid.ui.message(`${name}開始老舊，該修理了`, '#ff8a6a');
   }
 
   /** 這一發有沒有啞火、卡弦。啞火時火藥池只冒一陣煙，敵人聽不到 */
@@ -878,7 +869,7 @@ export class Player {
     this.hp -= amount;
     this.hurtT = opts.dot ? 0.06 : 0.12;
     this.raid.onPlayerHit(amount, opts);
-    if (this.mend && !opts.dot) { this.mend = null; this.raid.ui.message('癒合被打斷！', '#ff8a6a'); }
+    if (!opts.dot) this.mend = null;
     if (this.hp <= 0) {
       this.hp = 0;
       this.raid.killPlayer('kia', { cause: opts.dot ? 'dot' : opts.cause, from: opts.attackFrom ?? attacker?.pos, killer: attacker, status: opts.status, weapon: opts.weapon });

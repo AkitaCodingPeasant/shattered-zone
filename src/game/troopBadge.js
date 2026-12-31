@@ -12,9 +12,9 @@ const D = THREE.DoubleSide;
 const SILVER = 0xb9c2cc;
 /**
  * flag 旗面與肩布的底色、stripe 肩布下緣的寬條紋、mark 徽記、plume 羽飾。
- * 肩布和陣營衣服同色系，靠條紋與徽記跳出來。白底金邊是鳳凰騎士的標記，不要用
+ * 事件橫幅的陣營旗（ui/eventMarks.js）用同一份。肩布和陣營衣服同色系，靠條紋與徽記跳出來。白底金邊是鳳凰騎士的標記，不要用
  */
-const COLORS = {
+export const TROOP_COLORS = {
   regular: { flag: 0x8a4238, stripe: 0xc9ccc8, mark: 0xe6e8e4, plume: 0x9c4334 },
   witch: { flag: 0x4a1119, stripe: 0xd3dae1, mark: 0xeef2f6, plume: 0xb3202e },
   tribe: { flag: 0x2f6238, stripe: 0x7a5230, mark: 0xfaf0d8, plume: 0x4f9a55 },
@@ -92,7 +92,7 @@ function backBanner(faction, c) {
 
 const FURRED = 1.09; // 劫掠民披著厚毛皮，披風放寬才蓋得住
 export function makeTroopCloth(faction, captain) {
-  const cloth = new THREE.Group(), c = COLORS[faction] ?? COLORS.regular;
+  const cloth = new THREE.Group(), c = TROOP_COLORS[faction] ?? TROOP_COLORS.regular;
   cloth.add(...shoulderCloth(faction, c));
   if (faction === 'raider') { cloth.scale.set(FURRED, 1, FURRED); cloth.position.y = 0.03; }
   return captain ? [cloth, backBanner(faction, c)] : [cloth];
@@ -110,7 +110,7 @@ function feather(roll, size, lean) {
 }
 /** 頭頂的一束羽飾（座標同頭盔，掛在 headGear 或素面角色的頭上） */
 export function makeTroopPlume(faction) {
-  const c = COLORS[faction] ?? COLORS.regular, g = new THREE.Group();
+  const c = TROOP_COLORS[faction] ?? TROOP_COLORS.regular, g = new THREE.Group();
   g.add(
     part(geo('troop:plume', () => join([feather(0, 1.1, 1), feather(0.42, 0.95, 0.9), feather(-0.42, 0.95, 0.9)])), mat(`troopPlume${c.plume}`, c.plume, { r: 0.85, side: D })),
     part(geo('troop:plumeCup', () => new THREE.CylinderGeometry(0.06, 0.045, 0.1, 10)), mat('troopSilver', SILVER, { r: 0.45, m: 0.35, side: D })),

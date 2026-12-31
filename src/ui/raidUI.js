@@ -12,7 +12,7 @@ import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { FloatWins } from './floatWin.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
-import { eventBanner, clearEventBanner } from './eventBanner.js';
+import { eventBanner, updateEventBanner, clearEventBanner } from './eventBanner.js';
 import { clockText } from '../data/dayCycle.js';
 import { Cinema } from './cinema.js';
 import { Speaker } from './speaker.js';
@@ -367,6 +367,7 @@ export class RaidUI {
       this.reticle = rt;
     }
 
+    updateEventBanner(dt);
     this.map.update(dt);
     if (r.invOpen) this.updateSearchBar();
     if (this.invDirty && r.invOpen) this.renderInv();

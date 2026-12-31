@@ -4,10 +4,10 @@ import { isDay } from '../data/dayCycle.js';
 import { BIG_EVENTS, ELITE, EVENT_GEAR, EVENTS, MAP_EVENTS, SMALL_EVENTS, SQUADS, TIMING } from '../data/raidEvents.js';
 import { makeItem } from '../data/items.js';
 import { rand, shuffle } from '../core/util.js';
-import { playEventSound } from '../core/eventSounds.js';
+import { eventBeats, playEventSound } from '../core/eventSounds.js';
 import { enemyProfile } from './enemy.js';
 import { Grunt } from './grunt.js';
-import { FACTION_IDS } from './factions.js';
+import { FACTION_IDS, FACTIONS } from './factions.js';
 import { MarchGroup } from './marchGroup.js';
 import { SquadShield } from './squadShield.js';
 import { hiddenFrom } from './reinforcements.js';
@@ -118,7 +118,9 @@ export class RaidEvents {
     run.kind = new KINDS[id](this, variant);
     run.title = run.kind.title ?? def.name;
     playEventSound(def.sound, def.strokes);
-    this.banner(run.title, notice ? `${notice >= 60 ? `${Math.round(notice / 60)} 分鐘` : `${notice} 秒`}後` : run.kind.sub ?? '');
+    // 預告時寫是哪個陣營（名稱裡已經有的不重複），開始後寫內容
+    const who = (run.kind.who ?? []).map((f) => FACTIONS[f].name).filter((name) => !run.title.includes(name)).join('與');
+    this.banner(run.title, notice ? who : run.kind.sub ?? '', { beats: eventBeats(def.sound, def.strokes) });
     if (run.live) run.kind.start();
   }
 
@@ -130,7 +132,7 @@ export class RaidEvents {
       run.live = true;
       run.title = run.kind.liveTitle ?? run.title;
       if (run.def.sound === 'horn') playEventSound('horn', 1);
-      if (run.def.big || run.id === 'whiteRaven') this.banner(run.title, run.kind.sub ?? '');
+      if (run.def.big || run.id === 'whiteRaven') this.banner(run.title, run.kind.sub ?? '', { beats: run.def.sound === 'horn' ? [0] : [] });
       run.kind.start();
       return;
     }
@@ -140,9 +142,13 @@ export class RaidEvents {
     this.run = null;
   }
 
-  banner(title, sub = '') {
-    const { def } = this.run;
-    this.raid.ui.banner({ head: def.sound === 'horn' ? '號角' : '鐘聲', title, sub, tone: def.tone });
+  /** 畫面上方的橫幅，寫法見 ui/eventBanner.js。beats 每一聲的時刻；sign、tone 蓋掉這種事件原本的徽記與顏色 */
+  banner(title, sub = '', { beats = [], sign = this.run.id, tone = this.run.def.tone } = {}) {
+    const { run } = this, { def } = run;
+    this.raid.ui.banner({
+      sign, tone, title, sub, beats, who: run.kind.who, fading: def.sound === 'fading', style: run.id === 'whiteRaven' ? 'white' : def.big ? 'big' : 'small',
+      left: () => (this.run === run && !run.live ? run.left : null),
+    });
   }
   msg(text, tone = this.run?.def.tone) { this.raid.ui.message(text, COLOR[tone] ?? COLOR.end); }
 

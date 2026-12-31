@@ -96,7 +96,7 @@ import { rollSpot } from '../data/groundLoot.js';
 import { CONTAINERS } from '../data/containers.js';
 import { makeContainerMesh, makeRemainsMesh, containerYaw, markSearched } from './containerArt.js';
 import { wearDroppedWeapon } from '../data/durability.js';
-import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
+import { armorHit, guardHit, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
 
 // 箱子以外的容器（欄位同 data/containers.js）；bossGrid Boss 屍體的格子
 const CONTAINER_INFO = {
@@ -1361,7 +1361,7 @@ export class Raid {
     }
     if (hitInfo.crit) this.onCrit();
     else if (hitInfo.hit) this.hitSound(hitInfo.armor);
-    else if (hitInfo.cover) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
+    else if (hitInfo.cover) this.onGapBlocked();
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw, def.smoke);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
@@ -1584,7 +1584,7 @@ export class Raid {
           }
           if (behind) {
             if (behind.onAttacked) behind.onAttacked(p.shooter, true);
-            if (p.isPlayer) { this.blockReason = 'coverHit'; this.onGapBlocked(); }
+            if (p.isPlayer) this.onGapBlocked();
           }
         }
       } else if (p.dist >= p.range - 1e-3) {
@@ -1689,7 +1689,6 @@ export class Raid {
         if (behind || t.resting) {
           dmg *= backstabMul;
           o.ignoreArmor = !!wdef?.backstabPierce;
-          this.ui.message(o.ignoreArmor ? '背刺！（無視盔甲）' : '背刺！', '#ffb347');
         }
       }
       if (!this.hitTarget(t, dmg, attacker, attacker.pos, o)) {
@@ -1782,7 +1781,6 @@ export class Raid {
       this.effects.impact(owner.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0x8bd7ff);
       playTone(520, 0.25, 0.08, 'sine');
       playTone(780, 0.35, 0.05, 'sine');
-      this.ui.message(`${def.name}成功`, '#9fd9ff');
     } else if (def === RUNES.reveal) {
       this.revealT = def.dur;
       this.revealR = def.radius;
@@ -1822,7 +1820,6 @@ export class Raid {
     e.brandMark.visible = true;
     playTone(1300, 0.08, 0.07, 'square');
     playTone(1950, 0.12, 0.05, 'triangle');
-    this.ui.message(`烙印 ${e.name}`, '#ffd27a');
   }
   anyBranded() { return this.enemies.some((e) => e.brandT > 0 && !e.dead); }
 
@@ -1950,7 +1947,6 @@ export class Raid {
     playTone(94, 0.18, 0.3, 'triangle');
     playNoise({ vol: 0.3, from: 420, to: 60, dur: 0.3, type: 'lowpass' });
     this.shake = Math.min(this.shake + 0.25, 0.8);
-    this.ui.message('撞牆暈眩！', '#ffca78');
   }
 
   /** 守將號角：吹號，附近的敵人會聽到 */
@@ -1999,7 +1995,6 @@ export class Raid {
     if (owner === this.player) {
       playTone(94, 0.18, 0.3, 'triangle');
       this.shake = Math.min(this.shake + 0.4, 0.8);
-      this.ui.message('撞牆暈眩！', '#ffca78');
     } else this.enemySound(owner, 'impact');
   }
 
@@ -2100,16 +2095,12 @@ export class Raid {
   /**
    * 近戰命中結算會另外檢查樓板、高低差和矮掩體。
    * from 是攻擊者出手的位置，o 見 applyDamage。
-   * 回傳 false = 打到但被屏障擋掉（原因記在 this.blockReason）；盔甲結果記在 this.lastHit
+   * 回傳 false = 打到但被屏障擋掉；盔甲結果記在 this.lastHit
    */
   hitTarget(t, dmg, attacker, from = t.pos, o = {}) {
-    if (this.world.floorBlocks(from, t.pos)) {
-      this.blockReason = 'floor';
-      return false;
-    }
+    if (this.world.floorBlocks(from, t.pos)) return false;
     const shield = o.pierce ? null : this.shieldOf(t, from);
     if (shield && (attacker === this.player || shield === 'cover' || !ENEMY_GAP_DAMAGE)) {
-      this.blockReason = shield;
       // 沒有傷害，但還是被攻擊了：記仇、反擊（例如黑商被玩家隔著掩體射）
       if (t.onAttacked) t.onAttacked(attacker, true);
       return false;
@@ -2140,7 +2131,7 @@ export class Raid {
     if (attacker === this.player && t !== this.player) t.lastPlayerWeapon = o.kind === 'magic' ? null : (o.weaponId ?? this.player.weapon?.id ?? null);
     if (attacker === this.player) t.lastPlayerCrit = !!o.crit;
     t.damage(r.dmg, attacker, { crit: !!o.crit && o.kind === 'ranged', armored: !r.pen, attackFrom: o.attackFrom, cause: FALL_CAUSE[o.kind || 'ranged'], weapon: o.arms });
-    if (r.broke) this.onArmorBroke(t, r.piece);
+    if (r.broke) this.onArmorBroke(t);
     return r;
   }
 
@@ -2157,29 +2148,15 @@ export class Raid {
   }
 
   /** 盔甲被打壞 */
-  onArmorBroke(t, piece) {
-    const name = ARMOR[piece.id].name;
-    if (t === this.player) {
-      playTone(260, 0.12, 0.1, 'sawtooth');
-      this.ui.message(`${name}損壞了！`, '#ff8a6a');
-    } else {
-      this.enemySound(t, 'armorBreak');
-      if (t.mesh && t.mesh.visible) this.ui.message(`擊壞了${t.name}的${name}`, '#9fc0dc');
-    }
+  onArmorBroke(t) {
+    if (t === this.player) playTone(260, 0.12, 0.1, 'sawtooth');
+    else this.enemySound(t, 'armorBreak');
     if (this.ui) this.ui.invDirty = true;
   }
 
-  /** 高低差、掩體擋掉傷害的回饋：灰色火花、悶響，偶爾提示 */
+  /** 高低差、掩體擋掉傷害的回饋：悶響 */
   onGapBlocked() {
     playTone(420, 0.05, 0.05, 'triangle');
-    if (this.elapsed - (this.gapHintT ?? -99) > 4) {
-      this.gapHintT = this.elapsed;
-      const msg = {
-        cover: '隔著掩體打不到：要貼近掩體',
-        coverHit: '被掩體擋下：貼近掩體一格內，或用爆擊才能射穿',
-      }[this.blockReason] || '高低差太大：近戰搆不到';
-      this.ui.message(msg, '#c8c8c8');
-    }
   }
 
   /** 爆擊回饋：準星閃金色、較尖的命中音 */
@@ -2242,9 +2219,8 @@ export class Raid {
 
   /** 團結的陣營（factions.js 的 unites）被玩家攻擊：這局整張地圖的同陣營都把玩家當敵人 */
   rouseFaction(src, attacker) {
-    const p = this.player, { unites, name } = FACTIONS[src.faction];
+    const p = this.player, { unites } = FACTIONS[src.faction];
     if (!unites || src.forced || src.arenaSide != null || src.playerAlly || !attacker || (attacker !== p && attacker.summoner !== p)) return;
-    if (!src.hostileTo(p)) this.ui.message(`${name}與你為敵！`, '#ff8a6a');
     this.roused.add(src.faction);
     for (const e of this.enemies) if (e.faction === src.faction) e.provokedBy(p);
   }
@@ -2266,10 +2242,9 @@ export class Raid {
     if (opts.dot) { this.ui.flashDamage(amount * 0.6); playTone(150, 0.05, 0.06, 'sawtooth'); return; }
     this.shake = Math.min(this.shake + (opts.armored ? 0.25 : 0.5), 1);
     this.ui.flashDamage(amount);
-    if (opts.crit) this.ui.message(opts.armored ? '頭部中彈，頭盔擋下了' : '頭部中彈！', '#ff6a5a');
     playTone(120, 0.12, 0.2, 'sawtooth');
     this.interactions.interrupt();
-    if (this.player.heal) { this.player.heal = null; this.ui.message('治療被打斷！', '#ff8a6a'); }
+    this.player.heal = null;
   }
 
   onEnemyKilled(e, killer = null, attackFrom = killer?.pos, cause = 'dot') {
@@ -2350,7 +2325,6 @@ export class Raid {
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     for (const it of e.pack?.contents ?? []) it.hidden = true;
     if (byPlayer) {
-      this.ui.message(`擊殺 ${e.name}`, '#ffd27a');
       playTone(600, 0.1, 0.08, 'triangle');
     }
   }
@@ -2416,7 +2390,6 @@ export class Raid {
     }
     this.deathOutcome = outcome;
     this.operations?.settle(outcome);
-    if (outcome === 'kia') this.ui.message(this.arena ? '你倒下了，改為觀戰' : '你陣亡了', '#ff5a5a');
   }
 
   // =========================================================
@@ -2686,7 +2659,6 @@ export class Raid {
     }
     this.containers = this.containers.filter((o) => o !== c);
     this.ground.remove(c);
-    this.ui.message(`撿起 ${ITEMS[it.id].name}`, '#e8c470');
     this.ui.invDirty = true;
     playTone(660, 0.08, 0.08, 'triangle');
   }

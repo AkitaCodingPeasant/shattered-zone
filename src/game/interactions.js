@@ -117,6 +117,5 @@ export class Interactions {
     if (dialogue.active) { dialogue.end(); this.holding = null; return; }
     if (!this.holding || !this.sel?.fragile) return;
     this.holding = null;
-    this.raid.ui.message(this.sel.broken ?? '開門被打斷！', '#ff8a6a');
   }
 }
