@@ -2852,6 +2852,11 @@ export class Raid {
     this.ui.renderInv();
   }
 
+  /** Delete：把自己的東西丟在地上。屍體、箱子與地上的東西不是自己的，不動 */
+  invDiscard(src, idx) {
+    if (!isLootSource(src) || this.staysInVault(src)) this.invDropOutside(src, idx);
+  }
+
   /** 打開詳情視窗（武器是改裝面板；容器裡的背包會列出內容） */
   openDetail(item) {
     this.ui.fw.toggle(item, { modSel: 0 });

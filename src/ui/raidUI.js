@@ -87,7 +87,7 @@ export class RaidUI {
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
-    // 物品格：左鍵點擊（詳情）、右鍵快速移動、左鍵拖曳（R 旋轉）
+    // 物品格：左鍵點擊（詳情）、右鍵或 Alt＋左鍵快速移動、左鍵拖曳（R 旋轉）、Delete 丟在地上
     const live = () => this.raid && this.raid.invOpen;
     this.dd = new DragDrop(this.el.inv, {
       canDrag: (src, idx) => live() && this.raid.canDrag(src, idx),
@@ -95,6 +95,7 @@ export class RaidUI {
       canDrop: (src, idx, dst, didx, o) => live() && this.raid.canDrop(src, idx, dst, didx, o),
       drop: (src, idx, dst, didx, o) => live() && this.raid.invDrop(src, idx, dst, didx, o),
       dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
+      discard: (src, idx) => live() && this.raid.invDiscard(src, idx),
       isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
       click: (kind, src, idx, cell) => {
         if (!live() || kind === 'middle') return; // 鎖定只用在倉庫
