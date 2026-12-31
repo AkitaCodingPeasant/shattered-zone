@@ -114,7 +114,6 @@ function stairEnd(map, i, d, j) {
 }
 
 const PX_PER_M = 4; // 地面明暗貼圖每公尺幾個像素（地面的紋路在 groundArt.js）
-const FOREST_SHADE = 'rgba(74,54,32,0.42)'; // 密林底下的地面壓成深色泥土，和走得到的草地分開
 const FOOT_SHADE = 3; // 牆腳陰影寬幾個像素
 const SUN_DIR = [0.83, -0.55]; // 太陽在水平面上的方向（跟遊戲的平行光一致：東北方）
 
@@ -165,10 +164,6 @@ function buildGround(scene, map) {
         }
         const shade = Math.max(-0.3, Math.min(0.3, -(gx * SUN_DIR[0] + gz * SUN_DIR[1]) * 0.9));
         ctx.fillStyle = shade > 0 ? `rgba(255,246,225,${shade})` : `rgba(20,24,30,${-shade})`;
-        ctx.fillRect(u, v, step, step);
-      }
-      if (map.wallType[i] && map.wallStyle[i] === WALL_STYLE.forest) {
-        ctx.fillStyle = FOREST_SHADE;
         ctx.fillRect(u, v, step, step);
       }
       // 崖邊：比鄰格低 → 牆腳陰影（高的那側不畫亮邊）
@@ -551,10 +546,10 @@ function addMountains(scene, map, cliff, stone) {
 
 /**
  * 密林：地圖外也延伸出去。整格都擋路，所以看得到的範圍要對得上：
- *   邊緣（周圍八格有任何一格不是密林）每格必種，樹幹較粗、靠近格子中央，樹冠較小
+ *   邊緣（周圍八格有任何一格不是密林）每格必種，樹幹靠近格子中央、樹冠較小
  *   往內第二圈樹冠也收一點，才不會越過邊緣蓋到走得到的地面
  *   內部走不到，隨機跳過一些格子，看起來比較自然
- * 樹幹底部半公尺不會變透明（cutaway.js 的 TRUNK），林地的地面也比較深（FOREST_SHADE）：樹冠淡成半透明時，仍看得出哪裡擋路
+ * 樹幹底部半公尺不會變透明（cutaway.js 的 TRUNK）：樹冠淡成半透明時，仍看得出哪裡擋路
  */
 function addForest(scene, map) {
   const { wallStyle, wallType, W, H } = map;
@@ -577,7 +572,7 @@ function addForest(scene, map) {
     const s = edge ? 1.15 + size * 0.45 : nearOpen(x, y, 2) ? 1.7 + size * 0.5 : 1.7 + size * 1.1;
     const ox = (noise(x + 5, y) - 0.5) * jitter, oz = (noise(x, y + 5) - 0.5) * jitter;
     crowns.push([x + 0.5 + ox, g + 1.6 + s * 0.6, y + 0.5 + oz, s, noise(x + 9, y + 9)]);
-    trunks.push([x + 0.5 + ox, g, y + 0.5 + oz, edge ? 1.5 : 1]);
+    trunks.push([x + 0.5 + ox, g, y + 0.5 + oz]);
   });
   const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.95, 0),
     new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), crowns.length);
@@ -591,7 +586,7 @@ function addForest(scene, map) {
     crown.setMatrixAt(n, m.compose(p.set(x * CELL, y, z * CELL), q, sc.set(s, s * 0.9, s)));
     crown.setColorAt(n, c.setHex(leaves[Math.min(leaves.length - 1, Math.floor(k * leaves.length))]));
   });
-  trunks.forEach(([x, g, z, w], n) => trunk.setMatrixAt(n, m.makeScale(w, 1, w).setPosition(x * CELL, g + 0.9, z * CELL)));
+  trunks.forEach(([x, g, z], n) => trunk.setMatrixAt(n, m.makeTranslation(x * CELL, g + 0.9, z * CELL)));
   crown.name = 'forest';
   trunk.name = 'forestTrunks';
   crown.castShadow = crown.receiveShadow = trunk.castShadow = true;
