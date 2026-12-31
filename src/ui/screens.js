@@ -1022,8 +1022,7 @@ export class StashScreen {
     } else if (act === 'complete' || act === 'force') {
       if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
       this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
-      const rw = q.rewards || {};
-      questToast({ head: '任務完成', title: q.title, sub: [rw.money && `$${fmt(rw.money)}`, rw.items?.length && '獎勵已寄到信箱'].filter(Boolean).join('　') });
+      questToast({ head: '任務完成', title: q.title });
     } else if (act === 'resend' && resendQuestItems(c.save, q)) this.flash('任務物品已重新寄到信箱');
   }
 
