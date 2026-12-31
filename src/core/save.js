@@ -238,7 +238,7 @@ function stashAll(save, items) {
  * 倉庫也放不下就先整理，再不行往下長（超出等級的留著，可以拿走）。信件附件留在信裡往下長。
  * 以後再改尺寸時，把 SIZE_VERSION 加 1 就會對舊存檔再做一次。
  */
-const SIZE_VERSION = 1;
+const SIZE_VERSION = 2;
 function refitAll(save) {
   const lo = save.loadout, rest = [];
   const inside = (items) => {

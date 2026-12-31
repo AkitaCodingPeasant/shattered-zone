@@ -289,8 +289,9 @@ const SIZES = {
   carbine: [4, 2], lightrifle: [4, 2], revolverrifle: [4, 2], blunderbuss: [4, 2], boatgun: [4, 2], pipegun: [4, 2], doublebarrel: [4, 2], gildeddouble: [4, 2], founder_cannon: [4, 2],
   crossbow: [4, 2], windlassxbow: [4, 2], heavyxbow: [4, 2], repeater: [4, 2], leon_crossbow: [4, 2], josh_repeater: [4, 2],
   // 長柄、大劍、長弓
-  spear: [5, 1], boarspear: [5, 1], leafspear: [5, 1], pitchfork: [5, 1], poleaxe: [5, 1], heron_spear: [5, 1], greatsword: [5, 1], rapier: [5, 1], sun_sword: [5, 1],
+  spear: [5, 1], boarspear: [5, 1], leafspear: [5, 1], pitchfork: [5, 1], poleaxe: [5, 1], heron_spear: [5, 1], greatsword: [5, 1], rapier: [5, 1],
   longbow: [5, 1], warbow: [5, 1], antlerbow: [5, 1], hornbow: [5, 1], still_bow: [5, 1],
+  sun_sword: [5, 2], // 聖劍劍身寬，比其他大劍多一列
   // 單手劍、戰鎚、短弓
   longsword: [4, 1], saber: [4, 1], warhammer: [4, 1], knightsword: [4, 1], gate_hammer: [4, 1], recurve: [4, 1], birchbow: [4, 1],
   // 短武器：手弩 2×2，沒列的 2×1
