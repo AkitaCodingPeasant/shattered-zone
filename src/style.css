@@ -710,8 +710,11 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .side-tabs { display: inline-flex; gap: 4px; margin-left: auto; } /* 靠右：兩頁的標題不一樣長，按鈕也在同一個位置 */
 .stash-cols > section > h3 { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 26px; } /* 標題列有沒有按鈕都一樣高，各分頁的第一列才會對齊 */
 .stash-cols > :is(#sec-quests, #sec-mail, #sec-craft, #sec-armory) > h3 { margin-bottom: 10px; } /* 和倉庫格子的上緣（捲動區內距 2px）對齊 */
-.side-tabs button { font-size: 12px; padding: 2px 10px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
-.side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
+/* 標題列的按鈕共用一套樣式。中文字在字框裡偏低，底部多留 2px；字高 11px，按鈕高用奇數，加外距湊滿標題列 26px，才會落在整數像素上剛好置中 */
+.stash-cols > section > h3 button { display: inline-flex; align-items: center; box-sizing: border-box; height: 25px; margin-bottom: 1px; padding: 0 12px 2px; font-size: 12px; line-height: 16px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
+.stash-cols > section > h3 button[hidden] { display: none; }
+.stash-cols > section > h3 button:is(:hover, .vhover) { background: #2a312a; color: #d8d2c0; }
+.stash-cols > section > h3 button.on { border-color: #d9a441; color: #f0e6c8; background: #2f3a2f; }
 #stash:not(.trading) .trade-only, #stash.trading .stash-only { display: none !important; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
 /* 託運：同一個畫面只留託運格與身上裝備 */
@@ -726,8 +729,6 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 交易時貨架和右邊的倉庫／身上一樣高：兩邊的捲動區都撐滿欄高 */
 #stash.trading:not(.questing) #shop-grid, #stash.trading:not(.questing) #stash-grid { flex: 1 1 0; }
 .sub-tabs { display: inline-flex; gap: 4px; }
-.sub-tabs button { font-size: 12px; padding: 2px 12px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
-.sub-tabs button.on { border-color: #d9a441; color: #f0e6c8; background: #2f3a2f; }
 .sub-tabs button { position: relative; }
 /* 數量紅點疊在按鈕右上角，不佔寬度，出現或消失時按鈕不位移 */
 .sub-tabs .badge-n, #stash-tabs .badge-n { display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; position: absolute; top: -8px; right: -7px; z-index: 1; pointer-events: none; border-radius: 9px; background: #c8503c; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
@@ -824,10 +825,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #shop-grid .badge { color: #e8d48a; }
 #shop-grid .badge.swap { color: #8fd0c8; line-height: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
 /* 倉庫的擴建面板，以及費用、以物易物的材料 */
-#btn-stash-up { margin-left: 12px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
-#stash.shipping #btn-stash-up { display: none; }
-#btn-table { margin-left: 8px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
-#btn-table.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
+#stash.shipping #btn-sort { display: none; }
 /* 暫存欄位：開在倉庫格子上方 */
 #stash-table { z-index: 9; } /* 詳情視窗（10 起）疊在它上面 */
 #stash-table .mp-head b { color: #e8c470; }

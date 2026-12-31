@@ -264,7 +264,7 @@ export class StashScreen {
     }));
     $('btn-trust').addEventListener('click', () => this.mutate((c) => { maxTrust(c.save); this.flash('所有商人的信任已滿'); }));
     $('btn-unlock').addEventListener('click', () => this.mutate((c) => { unlockAll(c.save); this.flash('所有地圖、商人與任務商品已開放'); }));
-    for (const el of root.querySelectorAll('button.dev')) el.hidden = !DEV_TOOLS;
+    $('stash-dev').classList.toggle('hidden', !DEV_TOOLS); // 倉庫下面這一排只有開發版有
     $('btn-deploy').addEventListener('click', async () => {
       const save = this.getSave();
       save.map = this.deployMap;
