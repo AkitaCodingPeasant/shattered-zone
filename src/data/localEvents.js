@@ -103,7 +103,7 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
 
 // ---------- 奧托的熟人 ----------
 /**
- * feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
+ * hp 每個熟人的生命（一般傭兵是抽體格）；feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
  * heavy 其中一人穿 5 級甲的機率 [單人, 兩人以上]；time 沒有同行時待多久 [最短, 最長]
  * notice、forget 玩家走進這麼近他們會停下來、離開這麼遠才繼續做自己的事
  * patience 平時 [幾下]、交戰中 [幾下] 誤傷就翻臉，forgive 這麼久沒再打到就不計較；打死人一定翻臉
@@ -115,7 +115,7 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
  * escort 同行：time 多久後告別、near 跟到多近停下 [停, 走]、lost 玩家離這麼遠、patience 這麼久就離去、loot 玩家離他多近他才去搜
  */
 export const FRIENDS = {
-  feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
+  hp: 110, feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
   patience: [2, 4], forgive: 20, shun: 5, share: 16,
   hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
   evade: { early: 0.05, margin: 0.6, redGap: 0.4, redRun: 0.3 },

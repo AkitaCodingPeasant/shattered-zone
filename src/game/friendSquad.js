@@ -285,7 +285,7 @@ export class FriendSquad extends MercenarySquad {
   recruit(opts) {
     const { raid, spawn, members } = this;
     const pos = members.length ? raid.world.randomFloorNear(spawn, 3) ?? spawn : spawn;
-    const member = new Friend(raid, pos, this, { ...opts, feather: FRIENDS.feather });
+    const member = new Friend(raid, pos, this, { ...opts, hp: FRIENDS.hp, feather: FRIENDS.feather });
     members.push(member);
     return member;
   }

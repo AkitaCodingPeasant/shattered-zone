@@ -50,13 +50,13 @@ function pickBuild() {
 }
 
 export class Mercenary extends Enemy {
-  /** gear 指定裝備（rollMercenaryLoadout 的格式）；feather 帽子上羽毛的顏色；drill 身手（data/localEvents.js 的 HUNT_DRILL） */
-  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), feather, drill = null } = {}) {
+  /** gear 指定裝備（rollMercenaryLoadout 的格式）；hp 指定生命（沒填就抽體格）；feather 帽子上羽毛的顏色；drill 身手（data/localEvents.js 的 HUNT_DRILL） */
+  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), hp, feather, drill = null } = {}) {
     const kind = ITEMS[gear.weapon].weapon.kind;
-    const [hp, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
+    const [build, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
-      ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null, feather,
+      ...base, ...STANDARD_ENEMY_MOVEMENT, hp: hp ?? build, name: null, feather,
       ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
