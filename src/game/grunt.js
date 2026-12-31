@@ -428,7 +428,6 @@ export class Grunt extends Enemy {
     const angle = (shot ? [side, -side] : [0, side, -side]).map((a) => away + a).find((a) => this.roomTo(a, skill.def.dist));
     if (angle == null || !this.startDodge(angle)) return;
     this.path = [];
-    if (shot?.hitscan && !skill.def.iframes) skill.update(E.lead, this.pos, this.raid.world, this.radius);
   }
 
   roomTo(angle, dist) {

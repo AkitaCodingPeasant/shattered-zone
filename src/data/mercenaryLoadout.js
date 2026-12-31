@@ -23,7 +23,7 @@ export const MERCENARY_GUARD = {
  * 依裝備分級的強度，帶的東西越好越難打：
  *   react 反應時間落在 MERCENARY_GUARD 範圍的哪一段（0 最快、1 最慢）
  *   aimTime 後續射擊的瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 近戰攻擊間隔（都是倍率，越小越強）；生命不分級
- *   evasion 察覺攻擊時閃避的機率、cooldown 閃避的冷卻（玩家同一招的幾倍）
+ *   evasion 察覺攻擊時閃避的機率（翻滾再乘 MERCENARY_ROLL_ODDS）、cooldown 閃避的冷卻（玩家同一招的幾倍）
  */
 export const MERCENARY_TIERS = {
   light: { react: [0.65, 1], aimTime: 1, aimErr: 1, windup: 1, gap: 1, evasion: 0.7, cooldown: 2 },
@@ -34,7 +34,8 @@ export const MERCENARY_TIERS = {
 export const MERCENARY_BUILDS = [[60, 30, 'bandit'], [110, 25, 'swordsman'], [70, 45, 'bandit']];
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
-const EVASION_SKILLS = ['roll', 'dash', 'step'];
+// 翻滾起手就無敵，比衝刺、墊步容易躲過，機率乘這個倍率
+export const MERCENARY_ROLL_ODDS = 0.55;
 // 武器依稀有度加權抽：4 級約 5%，沒列的（神工）不會拿
 const RARITY_WEIGHT = { 1: 5, 2: 4, 3: 3, 4: 1.5 };
 function pickWeapon(ids) {
@@ -72,8 +73,8 @@ const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 // 全身 5 級甲：抗射剛好 5 級、紫色以下的胸甲與頭盔
 const heavyArmor = armor.map((ids) => ids.filter((id) => ITEMS[id].armor.ranged === 5 && rarityOf(ITEMS[id]) <= 4));
 
-/** weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人） */
-export function rollMercenaryLoadout(weights, { heavy = false } = {}) {
+/** weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人）。evasions：閃避手段從這裡抽 */
+export function rollMercenaryLoadout(weights, { heavy = false, evasions = ['roll'] } = {}) {
   const { light: lightW, regular, full: fullW } = heavy ? { light: 0, regular: 0, full: 1 } : weights;
   const roll = Math.random() * (lightW + regular + fullW);
   const tier = roll < lightW ? 'light' : roll < lightW + regular ? 'regular' : 'full';
@@ -94,7 +95,7 @@ export function rollMercenaryLoadout(weights, { heavy = false } = {}) {
     worn[armorIndex(id)] = id;
   }
   return {
-    tier, weapon, ammo, supplies, evasion: pick(EVASION_SKILLS),
+    tier, weapon, ammo, supplies, evasion: pick(evasions),
     armor: worn,
     mods: light ? null : full ? 'all' : [0, 1], modGrades: 'elite',
     pack: packId ? makeItem(packId) : null,
