@@ -326,7 +326,8 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .hot .durbar i { display: block; height: 100%; background: #8fb0c8; }
 .hot.none { opacity: .45; }
 #hotbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; }
-.cell .hot-tag { position: absolute; z-index: 2; left: 3px; bottom: 8px; min-width: 13px; font-size: 10px; line-height: 13px; text-align: center; border-radius: 2px; background: #e8c470; color: #1c1a14; font-weight: 700; }
+.cell .hot-tag { position: absolute; z-index: 2; right: 0; top: 0; min-width: 12px; font-size: 10px; line-height: 13px; text-align: center; border-radius: 0 0 0 3px; background: #e8c470; color: #1c1a14; font-weight: 700; }
+.cell:has(> .hot-tag) .nm { padding-right: 7px; } /* 剛好讓四個字的名稱完整，不壓到右上角的數字 */
 /* 拆分堆疊的數量視窗（ui/splitBox.js） */
 #split-box { position: fixed; z-index: 1300; box-sizing: border-box; width: 220px; padding: 10px 12px; background: #171b17; border: 1px solid #d9a441; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); user-select: none; }
 #split-box .sp-name { text-align: center; font-size: 13px; color: #e8c470; }

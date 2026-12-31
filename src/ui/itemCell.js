@@ -187,7 +187,7 @@ const SWAP_ICON = '<svg viewBox="0 0 20 16" width="20" height="16"><path d="M2 5
 /**
  * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在中鍵的詳情面板）。
  * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、swap 改顯示交換圖示（以物易物）、attrs 額外屬性字串
- *       noBadge 不顯示右下角的數量、hot 快捷欄的數字鍵（標在左下角）
+ *       noBadge 不顯示右下角的數量、hot 快捷欄的數字鍵（標在右上角）
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
 export function itemCell(item, src, idx, opts = {}) {
