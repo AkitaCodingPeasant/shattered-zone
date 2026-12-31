@@ -16,7 +16,7 @@ const onBody = ({ grid, overflow, body }) => [...grid.items, ...(overflow?.items
 const STEPS = {
   move: { done: (t, s) => t.walked >= s.dist },
   search: { find: () => true, done: (t) => t.raid.lootTarget?.kind === 'body' },
-  bandage: { find: isHeal, done: (t) => t.healed || t.carried(isHeal) },
+  kit: { find: isHeal, done: (t) => t.healed || t.carried(isHeal) },
   hotkey: { ready: (t) => t.carried(isHeal), done: (t) => t.raid.hotbar.some(Boolean) },
   heal: { ready: (t) => t.raid.player.hp < t.raid.player.maxHp && t.carried(isHeal), done: (t) => t.healed },
   gun: { find: (it) => it.id === 'rifle', done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
@@ -65,12 +65,12 @@ export class Tutorial {
     this.start = raid.player.pos.clone();
     this.last = raid.player.pos.clone();
     this.walked = this.ran = 0;
-    this.healed = this.treated = this.switched = this.attacked = false; // treated：流血時用了繃帶
+    this.healed = this.treated = this.switched = this.attacked = false; // treated：用醫療包止了血
     this.cur = null;  // 顯示中的步驟或提示
     this.t = 0;       // 顯示了幾秒
     this.resting = new Map(); // 沒照做而收起的提示 → 還要隔幾秒
     this.doneT = 0;   // 打勾剩餘秒數
-    this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0, bleed: false };
+    this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0 };
   }
 
   /** 裝在身上的遠程武器，不含一開始就帶著的 */
@@ -79,7 +79,7 @@ export class Tutorial {
 
   /** 帶著的醫療用品在快捷欄的哪個數字鍵，沒有就是 0 */
   get healKey() {
-    const i = this.raid.hotbar.findIndex((id) => id && this.raid.player.bag.count(id) > 0);
+    const i = this.raid.hotbar.findIndex((id) => id && this.carried((it) => it.id === id));
     return i < 0 ? 0 : i + HOT_FIRST;
   }
 
@@ -149,12 +149,11 @@ export class Tutorial {
     this.last.copy(p.pos);
     if (p.moving) this.walked += step;
     if (p.moving && p.sprinting) this.ran += step;
-    const healed = !!b.heal && !p.heal && b.heal.t >= b.heal.dur;
-    if (healed) this.healed = true;
-    this.treated = healed && b.bleed;
+    if (b.heal?.opened && !p.heal) this.healed = true;
+    this.treated = !!b.heal?.staunched;
     if (p.cur !== b.slot && ['Digit1', 'Digit2', 'Digit3'].some((k) => raid.input.wasPressed(k))) this.switched = true;
     this.attacked = !!w && (w.kind === 'melee' ? !!w.melee : w === b.weapon && w.mag < b.mag);
-    Object.assign(b, { heal: p.heal, slot: p.cur, weapon: w, mag: w?.mag ?? 0, bleed: p.status.has('bleed') });
+    Object.assign(b, { heal: p.heal, slot: p.cur, weapon: w, mag: w?.mag ?? 0 });
   }
 
   /** 目前步驟要找的東西在哪具遺體上：最近的一具，沒有就是 null */

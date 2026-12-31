@@ -22,6 +22,8 @@ import { StatusEffects } from './status.js';
 import { SunSword } from './sunSword.js';
 import { ammoFits } from '../core/loadedAmmo.js';
 import { HOT_FIRST, hotIndex } from '../core/hotbar.js';
+import { pickKit } from '../data/medkits.js';
+import { KitUse, missingHp } from './kitUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -56,7 +58,7 @@ export class Player {
     this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
     this.moveZ = 0;
-    this.heal = null;        // { id, t, dur }
+    this.heal = null;        // 正在用的醫療包（KitUse）
     this.triggerReady = true;
     this.hurtT = 0;
     this.stunT = 0;          // 蠻牛衝撞撞牆的暈眩秒數
@@ -353,18 +355,10 @@ export class Player {
     // ---- 治療 ----
     if (input.wasPressed('KeyH')) this.quickHeal();
     if (!raid.invOpen) for (const code of input.pressed) if (hotIndex(code) >= 0) this.useHot(hotIndex(code)); // 開著背包時 4～9 是指定物品
-    if (this.heal) {
-      this.heal.t += dt;
-      if (this.heal.t >= this.heal.dur) {
-        const def = ITEMS[this.heal.id];
-        if (this.bag.consume(this.heal.id, 1) === 1) {
-          this.hp = Math.min(this.maxHp, this.hp + def.heal);
-          for (const id of def.cures || []) this.status.remove(id);
-          playTone(880, 0.12, 0.08, 'sine');
-        }
-        this.heal = null;
-        raid.ui.invDirty = true;
-      }
+    if (this.heal && !this.heal.update(dt)) {
+      if (this.heal.opened) playTone(880, 0.12, 0.08, 'sine');
+      this.heal = null;
+      raid.ui.invDirty = true;
     }
 
     // ---- 癒合：持續回血 ----
@@ -813,7 +807,7 @@ export class Player {
   /** 右鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的取消時不算 */
   cancelAction(w) {
     if (this.ammoPick || this.runes.aiming) return;
-    if (this.heal) this.heal = null;
+    if (this.heal) { this.heal = null; this.raid.ui.invDirty = true; }
     else if (w?.reloading) w.cancel();
     else return;
     this.holdFire = true; // 還按著左鍵的話先放開，免得空槍馬上又開始換彈
@@ -846,28 +840,26 @@ export class Player {
   }
 
   quickHeal() {
-    const missing = this.maxHp - this.hp;
-    const order = missing > 40 ? ['medkit', 'bandage'] : ['bandage', 'medkit'];
-    const id = order.find((i) => this.bag.count(i) > 0);
-    if (!id) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
-    this.startHeal(id);
+    const kit = pickKit(this.bag.items(), missingHp(this));
+    if (!kit) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
+    this.startHeal(kit);
   }
 
   /** 快捷欄第 i 格（core/hotbar.js） */
   useHot(i) {
-    const id = this.raid.hotbar[i];
+    const id = this.raid.hotbar[i], kit = pickKit(this.bag.items().filter((it) => it.id === id), missingHp(this));
     if (!id) this.raid.ui.message(`快捷鍵 ${i + HOT_FIRST} 還沒指定物品`);
-    else if (!this.bag.count(id)) this.raid.ui.message(`沒有${ITEMS[id].name}`, '#ff8a6a');
-    else this.startHeal(id);
+    else if (!kit) this.raid.ui.message(`沒有${ITEMS[id].name}`, '#ff8a6a');
+    else this.startHeal(kit);
   }
 
-  startHeal(id) {
+  /** 使用身上的醫療包 item */
+  startHeal(item) {
     if (this.heal || this.skill.active) return;
-    const cures = (ITEMS[id].cures || []).some((s) => this.status.has(s));
-    if (this.hp >= this.maxHp && !cures) { this.raid.ui.message('生命值已滿'); return; }
+    if (!missingHp(this) && !this.status.has('bleed')) { this.raid.ui.message('生命值已滿'); return; }
     if (this.weapon) this.weapon.cancel();
     this.spell = null;
-    this.heal = { id, t: 0, dur: ITEMS[id].useTime };
+    this.heal = new KitUse(item, this);
   }
 
   /** 拿到一把武器：有空的對應欄位就直接裝上 */
@@ -937,7 +929,7 @@ export class Player {
       attackMotion,
       parry: parry && bladeParryPose(this.raid.elapsed - parry.start,
         parry.contact == null ? null : parry.contact - parry.start),
-      heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
+      heal: this.heal?.pose ?? null,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,
     };
@@ -945,7 +937,7 @@ export class Player {
     if (this.skill.moving) poseChibiFeet(this.mesh);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     if (footfall(this.mesh)) playLayers(stepSound(this.sprinting, this.raid.world.softGround(this.pos)), PLAYER_STEP_VOLUME);
-    this.handling.heal(this.heal?.id, st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
+    this.handling.heal(st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);
     // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）

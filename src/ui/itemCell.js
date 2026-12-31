@@ -1,8 +1,8 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, packSections, packCells, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText, hasDur, repairPrice } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, packSections, packCells, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesLeft, usesText, hasDur, repairPrice } from '../data/items.js';
 import { mapInfo } from '../data/map.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
-import { STATUS } from '../data/status.js';
+import { BLEED_COST, kitLeft } from '../data/medkits.js';
 import { fmt } from '../core/util.js';
 import { iconAttrs } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
@@ -128,13 +128,16 @@ export function describeItem(item) {
     meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
     lines.push(...(box.count ? [`可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）`] : []), ...(box.vault
       ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
-      : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
+      : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}${box.only1x1 ? '（1×1 的）' : ''}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
     const uses = usesText(item);
     meta = uses || '不限次數';
     lines.push(uses ? `剩餘次數 ${uses}，用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
-  if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
+  if (d.kit) {
+    meta = usesText(item);
+    lines.push(`耐久 ${usesText(item)}，回復 1 HP 扣 1`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST}）｜隨時可以中斷，用完就會消失`);
+  }
   if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
   if (item.aid) lines.push('公會支援品：不能賣、不能投保');
   if (d.desc) lines.push(d.desc);
@@ -196,10 +199,10 @@ export function itemCell(item, src, idx, opts = {}) {
   const icon = iconHTML(item, { rot: !!(g && item.r) });
   const worn = hasDur(item) ? durState(item) : '', broken = worn === 'broken' ? worn : '';
   const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
-  // 右下角：商店價格、可堆疊物品的數量
-  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
-  // 底部一條耐久，全長是原始耐久；全新的武器不畫
-  const k = hasDur(item) ? durK(item) : 1, dur = d.armor || k < 1 ? k : null;
+  // 右下角：商店價格、可堆疊物品的數量、醫療包剩餘耐久
+  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? Math.ceil(kitLeft(item)) : usesText(item);
+  // 底部一條耐久，全長是原始耐久；全新的武器、醫療包不畫
+  const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 ? k : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}

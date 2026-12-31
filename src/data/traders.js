@@ -42,7 +42,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 const GOODS_LEVEL = {
   bolt: 1,
   vault_brass: 2, box_silver: 2, box_packs: 2,
-  helm_circlet: 2,
+  helm_circlet: 2, kit_fine: 2,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,

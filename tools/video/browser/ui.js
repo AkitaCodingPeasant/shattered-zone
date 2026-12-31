@@ -589,7 +589,7 @@ export default (shot) => {
       Object.assign(r.view, { zoom: 0.3, pitch: 0.6, targetPitch: 0.6 });
       const c = (D.c = r.containers.slice().sort((a, b) => a.pos.distanceTo(r.player.pos) - b.pos.distanceTo(r.player.pos))[0]);
       for (const it of [...c.grid.items]) c.grid.remove(it);
-      for (const id of (D.opt.items ?? 'armor_silvermail,gildeddouble,rune_echo,medkit').split(',')) c.grid.add(makeItem(id));
+      for (const id of (D.opt.items ?? 'armor_silvermail,gildeddouble,rune_echo,kit_fine').split(',')) c.grid.add(makeItem(id));
       for (const it of c.grid.items) it.hidden = true;
       D.notes.push(c.kind + ' ' + c.grid.w + 'x' + c.grid.h + ' ' + c.grid.items.length + ' ' + Object.keys(c).join());
       mkCursor();
@@ -791,8 +791,8 @@ export function stashSome(s, sort = true) {
   ])
     if (ITEMS[id]) put(id);
     else D.notes.push('no ' + id);
-  put(makeItem('medkit', 3));
-  put(makeItem('bandage', 5));
+  put(makeItem('kit_fine'));
+  put(makeItem('kit_basic'));
   put(makeItem('ball', 40));
   put(makeItem('bolt', 40));
   if (sort) g.sort();

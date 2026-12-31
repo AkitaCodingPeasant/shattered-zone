@@ -7,6 +7,7 @@ import { freshProgress } from './progress.js';
 import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
 import { freshHotbar, loadHotbar } from './hotbar.js';
+import { OLD_MEDS, OLD_MEDS_LETTER, oldMedsWorth } from '../data/medkits.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
 import { START_CLOCK } from '../data/dayCycle.js';
@@ -100,7 +101,7 @@ const cleanText = (key, v) => {
 };
 
 /** 物品（連同容器裡的）是不是這個版本都認得 */
-const knownItems = (list) => (list ?? []).flat().every((it) => !it || (Object.hasOwn(ITEMS, it.id) && knownItems(it.contents)));
+const knownItems = (list) => (list ?? []).flat().every((it) => !it || ((Object.hasOwn(ITEMS, it.id) || Object.hasOwn(OLD_MEDS, it.id)) && knownItems(it.contents)));
 
 /** 讀匯入的檔案，回傳 { save } 或 { error 給玩家看的原因 }。只檢查，不寫入 */
 export function readSaveFile(text) {
@@ -316,11 +317,30 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
+/** 繃帶與治療藥劑改成醫療包：全部收回，用一封系統信寄等值的醫療包。舊物品已經沒有定義，要在其他轉換之前做 */
+function swapOldMeds(save) {
+  const had = { bandage: 0, medkit: 0 };
+  const take = (list) => {
+    for (let i = (list?.length ?? 0) - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it && Object.hasOwn(had, it.id)) { had[it.id] += it.qty; list.splice(i, 1); }
+      else take(it?.contents);
+    }
+  };
+  const lo = save.loadout;
+  for (const list of [save.stash, save.table, save.shipment, lo.pockets, lo.bag, [lo.backpack, lo.vault], save.armory && armoryItems(save), ...(save.mail || []).map((m) => m.items)]) take(list);
+  if (Array.isArray(save.hotbar)) save.hotbar = save.hotbar.map((id) => OLD_MEDS[id] ?? id);
+  const items = oldMedsWorth(had);
+  if (!items.length) return;
+  const list = [had.bandage && `繃帶 ×${had.bandage}`, had.medkit && `治療藥劑 ×${had.medkit}`].filter(Boolean).join('、');
+  sendMail(save, { title: OLD_MEDS_LETTER.title, text: OLD_MEDS_LETTER.text.replace('{清單}', list), items: items.map(([id, n]) => makeItem(id, n)) });
+}
+
 /** 起始物資：[物品 id, 數量]。離開新手關後由奧托給玩家（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1],
   ['militiagun', 1], ['dagger', 1],
-  ['ball', 40], ['bolt', 40], ['bandage', 10],
+  ['ball', 40], ['bolt', 40], ['kit_basic', 5],
 ];
 
 const OPENING_KEY = 'grayzone_opening_done';
@@ -328,7 +348,7 @@ const OPENING_KEY = 'grayzone_opening_done';
 export const openingSeen = () => !!localStorage.getItem(OPENING_KEY);
 export const markOpeningSeen = () => localStorage.setItem(OPENING_KEY, '1');
 
-/** 起始裝備穿到空的欄位，弩矢和繃帶各帶一疊。回傳 [穿上的部位（演出步驟 wear 的名稱）, 放不下的] */
+/** 起始裝備穿到空的欄位，弩矢帶一疊、布包帶兩個。回傳 [穿上的部位（演出步驟 wear 的名稱）, 放不下的] */
 function wearStartGear(lo, items) {
   const worn = [], left = [];
   const slots = { crossbow: [lo.weapons, slotsFor('crossbow')], armor_leather: [lo.armor, [0], 'armor'], helm_leather: [lo.armor, [1], 'helm'] };
@@ -342,8 +362,8 @@ function wearStartGear(lo, items) {
       if (part) worn.push(part);
     } else left.push(it);
   }
-  for (const id of ['bolt', 'bandage']) {
-    const supply = left.find((it) => it.id === id), n = Math.min(supply.qty, ITEMS[id].stack);
+  for (const id of ['bolt', 'kit_basic', 'kit_basic']) {
+    const supply = left.find((it) => it.id === id && it.qty > 0), n = Math.min(supply.qty, ITEMS[id].stack);
     supply.qty -= n - [pocketGrid(lo.pockets), packGrid(lo.backpack)].filter(Boolean).reduce((rest, g) => (rest ? g.add(makeItem(id, rest)) : 0), n);
   }
   return [worn, left.filter((it) => it.qty !== 0)];
@@ -426,6 +446,7 @@ function parseSave(raw) {
   try {
     const s = JSON.parse(raw);
     if (s && s.stash && s.loadout) {
+      swapOldMeds(s);
       // 商人重做：舊商人的任務紀錄清空，信任與解鎖從頭開始
       if (!s.progress) {
         s.progress = freshProgress();

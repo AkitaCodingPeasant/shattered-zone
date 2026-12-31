@@ -94,7 +94,7 @@
     "i_play2": {"shot": "play@ferry=3=2=royalrifle", "w": 720, "h": 1280, "dsf": 1.5, "sec": 4.6, "lift": 175},
     "k_patrol": {"shot": "patrol@0", "sec": 4.6},
     "k_squad": {"shot": "squad@windpass=4=0", "sec": 5.8},
-    "k_loot": {"shot": "loot", "w": 1280, "h": 1400, "dsf": 1.5, "ui": 1, "sec": 2.8, "items": "armor_silvermail,gildeddouble,rune_echo,medkit,helm_silver,rapier,toolkit,lamp_oil", "cx": 0.665, "cy": 0.43, "cw": 0.66},
+    "k_loot": {"shot": "loot", "w": 1280, "h": 1400, "dsf": 1.5, "ui": 1, "sec": 2.8, "items": "armor_silvermail,gildeddouble,rune_echo,kit_fine,helm_silver,rapier,toolkit,lamp_oil", "cx": 0.665, "cy": 0.43, "cw": 0.66},
     "n_exit": {"shot": "exit", "w": 720, "h": 1280, "dsf": 1.5, "from": 0.3, "sec": 3.4},
     "n_result": {"shot": "result", "w": 720, "h": 1067, "ui": 1, "sec": 2.1},
     "i_talk": {"shot": "talk", "w": 720, "h": 1280, "dsf": 1.5, "sec": 1.8, "page": 1.3, "lift": 175},

@@ -1,4 +1,5 @@
 import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, packSections, boxOf, isVault } from '../data/items.js';
+import { kitOpened } from '../data/medkits.js';
 
 const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
 
@@ -10,7 +11,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：
- *   only1x1  只放得下 1×1 的物品，不能放容器（口袋）
+ *   only1x1  只放得下 1×1 的物品，不能放容器（口袋、藥水盒）
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
  *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣，以及標了 noVault 的（要帶出來的任務道具、開發版的帽子架與衣櫃），可以放一般容器
@@ -160,14 +161,15 @@ export class Grid {
     return left;
   }
 
-  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !it.safe && !this.isHidden(it) ? it.qty : 0), 0); }
+  /** 有幾個能拿去用、交付或交換；用過的醫療包不算 */
+  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !it.safe && !kitOpened(it) && !this.isHidden(it) ? it.qty : 0), 0); }
 
-  /** 消耗指定數量，回傳實際消耗量 */
+  /** 消耗指定數量（哪些能用同 count），回傳實際消耗量 */
   consume(id, n) {
     let left = n;
     for (const s of [...this.items].reverse()) {
       if (left <= 0) break;
-      if (s.id !== id || s.safe || this.isHidden(s)) continue;
+      if (s.id !== id || s.safe || kitOpened(s) || this.isHidden(s)) continue;
       const take = Math.min(left, s.qty);
       s.qty -= take;
       left -= take;
@@ -221,7 +223,7 @@ export function boxGrid(item) {
   const b = boxOf(item);
   if (!b) return null;
   item.contents ||= [];
-  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault, count: b.count, emptyPacksOnly: b.cats?.includes('pack') });
+  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, only1x1: b.only1x1, vault: b.vault, count: b.count, emptyPacksOnly: b.cats?.includes('pack') });
 }
 
 /** it 有沒有在 root 的內容物裡，包含一層層容器裡面的（例如鐵匣裡的手提箱裡的鑰匙串） */

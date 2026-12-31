@@ -89,7 +89,7 @@ function mapTestLoadout(map) {
     ...keys,
     weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
     armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
-    pockets: [['ball', 20], ['bolt', 20], ['bandage', 3]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
+    pockets: [['ball', 20], ['bolt', 20], ['kit_basic', 1]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
     skill: 'dash',
   };
 }

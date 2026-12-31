@@ -40,7 +40,7 @@ export const ITEM_SPOTS = [
   {"x":20,"y":22,"loot":"rune_quake","chance":100},
   {"x":23,"y":22,"loot":"mod_brassscope_4","chance":100},
   {"x":26,"y":22,"loot":"ball_ap","chance":100,"qty":16},
-  {"x":29,"y":22,"loot":"medkit","chance":100},
+  {"x":29,"y":22,"loot":"kit_fine","chance":100},
   {"x":32,"y":22,"loot":"gold","chance":100},
   {"x":35,"y":22,"loot":"key_castle","chance":100},
   {"x":38,"y":22,"loot":"token_witch","chance":100},

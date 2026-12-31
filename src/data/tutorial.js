@@ -2,7 +2,7 @@
  * 新手引導：角色下方一次顯示一個按鍵提示，做到了就換下一步。只教按鍵，不教路線與打法。
  * 完成條件寫在 game/tutorial.js（用 id 對應），這裡放文字與數值。
  * 文字裡 [ ] 內的字畫成鍵帽，[左鍵] [右鍵] 畫成滑鼠；鍵帽後面只接兩三個字。
- *   steps  照順序的步驟，提早做過的直接跳過，現在做不到的（沒有繃帶、離遺體太遠…）也先略過
+ *   steps  照順序的步驟，提早做過的直接跳過，現在做不到的（沒有醫療包、離遺體太遠…）也先略過
  *     text   平常的文字；inv 背包開著、loot 正在搜刮、draw 該拿的武器不在手上時改用的文字（不填 = text）
  *     hot    醫療用品已經放進快捷欄時改用的文字，# 換成那個數字鍵
  *     near   離出生點幾公尺內才顯示
@@ -34,8 +34,8 @@ export const TUTORIAL = {
     steps: [
       { id: 'move', text: '[W] [A] [S] [D] 移動', dist: 3 },
       { id: 'search', text: '[E] 搜索', near: 22 },
-      { id: 'bandage', text: '[E] 找繃帶', loot: '[右鍵] 拿走繃帶', near: 22 },
-      { id: 'hotkey', text: '[Tab] 打開背包', inv: '指著繃帶按 [4]' },
+      { id: 'kit', text: '[E] 找布包', loot: '[右鍵] 拿走布包', near: 22 },
+      { id: 'hotkey', text: '[Tab] 打開背包', inv: '指著布包按 [4]' },
       { id: 'gun', text: '[E] 找步槍', loot: '[右鍵] 拿走步槍', near: 22 },
       { id: 'heal', text: '[H] 包紮', hot: '[#] 包紮', inv: '[Tab] 關上背包' },
       { id: 'ammo', text: '[E] 找長彈', loot: '[Shift] [左鍵] 拿走長彈', near: 22 },

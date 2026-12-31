@@ -1,4 +1,4 @@
-import { HEAL_CUES } from '../data/bodySounds.js';
+import { HEAL_CUES, KIT_POSE } from '../data/bodySounds.js';
 import { CLEAR_CUES, CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
 import { reloadStyle } from './reloadMotion.js';
 
@@ -38,12 +38,12 @@ export class HandlingSounds {
     for (const [at, name] of cues) if (at > from && at <= k) play(SOUNDS[name]);
   }
 
-  /** 每幀呼叫。k 是治療進度 0～1，沒在治療就是 null；id 是正在用的物品 */
-  heal(id, k, play) {
+  /** 每幀呼叫。k 是治療動作的進度 0～1（KitUse.pose），沒在治療就是 null */
+  heal(k, play) {
     if (k == null) { this.healK = 0; return; }
-    const from = k >= this.healK ? this.healK : 0;
+    const from = k >= this.healK ? this.healK : KIT_POSE.open; // 往回是循環的下一圈
     this.healK = k;
-    for (const [at, layers] of HEAL_CUES[id] ?? HEAL_CUES.bandage) if (at > from && at <= k) play(layers);
+    for (const [at, layers] of HEAL_CUES) if (at > from && at <= k) play(layers);
   }
 
   /** 放箭、放棄拉弓或倒下時停掉嘎吱聲 */

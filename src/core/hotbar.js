@@ -2,7 +2,7 @@ import { ITEMS } from '../data/items.js';
 
 /**
  * 快捷欄：戰局中按 4～9 使用指定的物品。
- * 存在 save.hotbar = [物品 id 或 null]，依序是 4～9。記的是物品種類，不是某一疊，用完一疊會接著用下一疊。
+ * 存在 save.hotbar = [物品 id 或 null]，依序是 4～9。記的是物品種類，不是某一包，用完一包會接著用下一包，先用剩比較少的。
  * 指定方式：背包或倉庫裡滑鼠指著物品，按 4～9；同一格再按一次就清掉。
  */
 export const HOT_FIRST = 4, HOT_COUNT = 6;
@@ -10,7 +10,7 @@ export const HOT_FIRST = 4, HOT_COUNT = 6;
 export const freshHotbar = () => Array(HOT_COUNT).fill(null);
 
 /** 能不能放進快捷欄：有使用動作的物品 */
-export const canHotkey = (id) => !!ITEMS[id]?.heal;
+export const canHotkey = (id) => !!ITEMS[id]?.kit;
 
 /** 讀檔：格數固定，認不得的物品清掉 */
 export const loadHotbar = (bar) => freshHotbar().map((_, i) => (Array.isArray(bar) && canHotkey(bar[i]) ? bar[i] : null));

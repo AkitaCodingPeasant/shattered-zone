@@ -196,27 +196,70 @@ function arrowPiece(g, M, y, z) {
   add(g, cyl(0.065, 0.16, 0, 4), M.steel, [0.48, y, z], [0, 0, -HALF]);
 }
 
+/** 醫療用品的紅十字，s 是邊長 */
+function redCross(g, M, s, at) {
+  for (const [w, h] of [[s, s / 3], [s / 3, s]]) add(g, rbox(w, h, 0.03, 0.01), M.red, at);
+}
+
 const BUILDERS = {
   ...JUNK_BUILDERS,
   // ---------- 醫療 ----------
-  // 繃帶：一捲亞麻布，尾端拉出一段，邊緣有紅線
-  bandage: (g, M) => {
-    add(g, cyl(0.3, 0.36, 0.3, 32), M.linen, [], [HALF]);
-    for (const z of [-0.18, 0.18]) {
-      for (const r of [0.07, 0.14, 0.21, 0.27]) add(g, ring(r, 0.011), M.linenShade, [0, 0, z]);
-      add(g, cyl(0.04, 0.02), M.hole, [0, 0, z], [HALF]);
-    }
-    add(g, rbox(0.5, 0.04, 0.36, 0.015), M.linen, [0.26, -0.285, 0], [0, 0, -0.03]);
-    for (const z of [-0.13, 0.13]) add(g, new THREE.BoxGeometry(0.5, 0.01, 0.025), M.red, [0.26, -0.262, z], [0, 0, -0.03]);
+  // 簡易布包：打結的亞麻小包，露出一捲繃帶
+  kit_basic: (g, M) => {
+    add(g, cyl(0.17, 0.62, 0.17, 28), M.linenShade, [0, 0.3, -0.05], [0, 0, HALF]);
+    add(g, rbox(0.9, 0.66, 0.42, 0.16), M.linen, [0, -0.06, 0]);
+    add(g, rbox(0.94, 0.07, 0.46, 0.03), M.twine, [0, 0.12, 0]);
+    add(g, rbox(0.07, 0.7, 0.46, 0.03), M.twine, [-0.3, -0.06, 0]);
+    add(g, ball(0.06), M.twine, [-0.3, 0.12, 0.24]);
+    redCross(g, M, 0.3, [0.12, -0.16, 0.22]);
   },
-  // 治療藥劑：圓肚玻璃瓶、紅色藥水、軟木塞
-  medkit: (g, M) => {
-    add(g, lathe([[0, -0.33], [0.2, -0.33], [0.29, -0.24], [0.32, -0.1], [0.28, 0.04], [0, 0.04]]), M.potion);
-    add(g, lathe([[0, -0.36], [0.22, -0.36], [0.32, -0.25], [0.35, -0.1], [0.3, 0.07], [0.12, 0.2], [0.1, 0.38], [0.14, 0.4]]), M.glass);
-    add(g, ring(0.125, 0.025), M.glass, [0, 0.39], [HALF]);
-    add(g, cyl(0.09, 0.2, 0.11), M.oak, [0, 0.44]);
-    add(g, ring(0.115, 0.02), M.twine, [0, 0.25], [HALF]);
-    add(g, ball(0.03), M.edge, [-0.17, 0.0, 0.25]);
+  // 精製藥包：黃銅包邊的深色小皮盒，插著藥瓶
+  kit_fine: (g, M) => {
+    [-0.22, 0, 0.22].forEach((x, i) => {
+      add(g, cyl(0.09, 0.3), i === 1 ? M.lens : M.potion, [x, 0.36, 0]);
+      add(g, cyl(0.05, 0.1), M.oak, [x, 0.55, 0]);
+    });
+    add(g, rbox(0.86, 0.8, 0.4, 0.08), M.darkLeather, [0, -0.08, 0]);
+    add(g, rbox(0.9, 0.08, 0.44, 0.02), M.brass, [0, 0.28, 0]);
+    for (const x of [-0.37, 0.37]) add(g, rbox(0.16, 0.16, 0.44, 0.03), M.brass, [x, -0.42, 0]);
+    add(g, cyl(0.23, 0.04, 0.23, 32), M.linen, [0, -0.08, 0.2], [HALF]);
+    redCross(g, M, 0.28, [0, -0.08, 0.225]);
+  },
+  // 皮革藥包：橫長的翻蓋皮包，兩條扣帶
+  kit_leather: (g, M) => {
+    add(g, rbox(1.8, 0.78, 0.46, 0.12), M.leather, [0, -0.05, 0]);
+    add(g, rbox(1.84, 0.44, 0.52, 0.1), M.darkLeather, [0, 0.17, 0]);
+    for (const x of [-0.6, 0.6]) {
+      add(g, rbox(0.14, 0.62, 0.05, 0.02), M.leather, [x, 0.04, 0.27]);
+      add(g, rbox(0.2, 0.16, 0.05, 0.02), M.brass, [x, -0.1, 0.3]);
+    }
+    add(g, cyl(0.24, 0.04, 0.24, 32), M.linen, [0, 0.06, 0.27], [HALF]);
+    redCross(g, M, 0.3, [0, 0.06, 0.295]);
+  },
+  // 戰地捲包：捲起來的長布包，三條皮帶，兩端露出一圈圈布
+  kit_roll: (g, M) => {
+    add(g, cyl(0.36, 2.7, 0.36, 36), M.linen, [], [0, 0, HALF]);
+    for (const s of [-1, 1]) {
+      add(g, cyl(0.3, 0.06, 0.3, 32), M.linenShade, [s * 1.36, 0, 0], [0, 0, HALF]);
+      for (const r of [0.1, 0.2]) add(g, ring(r, 0.02), M.twine, [s * 1.4, 0, 0], [0, HALF]);
+    }
+    for (const x of [-0.95, 0.95]) {
+      add(g, cyl(0.385, 0.18, 0.385, 36), M.leather, [x, 0, 0], [0, 0, HALF]);
+      add(g, rbox(0.24, 0.2, 0.05, 0.02), M.brass, [x, 0, 0.39]);
+    }
+    add(g, rbox(0.62, 0.5, 0.06, 0.05), M.leather, [0, 0, 0.35]);
+    redCross(g, M, 0.34, [0, 0, 0.39]);
+  },
+  // 軍醫藥箱：鐵角木箱，提把與鎖扣
+  kit_chest: (g, M) => {
+    add(g, rbox(1.4, 0.8, 0.7, 0.04), M.oak, [0, -0.2, 0]);
+    add(g, rbox(1.44, 0.34, 0.74, 0.06), M.walnut, [0, 0.38, 0]);
+    add(g, rbox(1.42, 0.05, 0.72, 0.01), M.hole, [0, 0.2, 0]);
+    for (const x of [-0.65, 0.65]) for (const y of [-0.54, 0.48]) add(g, rbox(0.2, 0.2, 0.78, 0.03), M.iron, [x, y, 0]);
+    for (const x of [-0.42, 0.42]) add(g, rbox(0.12, 0.26, 0.05, 0.02), M.brass, [x, 0.2, 0.37]);
+    add(g, new THREE.TorusGeometry(0.24, 0.045, 10, 28, Math.PI), M.leather, [0, 0.54, 0]);
+    add(g, rbox(0.54, 0.54, 0.03, 0.02), M.linen, [0, -0.2, 0.355]);
+    redCross(g, M, 0.4, [0, -0.2, 0.375]);
   },
 
   // ---------- 容器 ----------

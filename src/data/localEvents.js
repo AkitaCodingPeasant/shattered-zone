@@ -99,7 +99,7 @@ export const EASY_HAUL = {
 /** 拋錨的貨車：和車隊同一批貨，件數約一半、沒有紫色 */
 export const strandedCargo = (faction, easy) => plain(CARGO[faction], easy ? [4, 6] : [6, 8]);
 /** 信差的背包除了鑰匙以外的東西 */
-export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entries: [['tobacco', 3, 1, 3], ['candles', 3, 1, 2], ['old_book', 3, 1, 1], ['bandage', 3, 1, 2], ['smuggler_coin', 2, 1, 1]] } };
+export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entries: [['tobacco', 3, 1, 3], ['candles', 3, 1, 2], ['old_book', 3, 1, 1], ['kit_basic', 3, 1, 1], ['smuggler_coin', 2, 1, 1]] } };
 
 // ---------- 奧托的熟人 ----------
 /**
@@ -133,11 +133,11 @@ export const HUNT_DRILL = { react: 0.5, aim: 0.6, strafe: 0.8, turn: [0.4, 0.9],
 export const HUNT_SKIP = ['hunter'];
 export const FRIEND_NAMES = ['柯林', '多恩', '布蕾妲', '赫夫', '伊芙', '馬提亞', '奈爾', '蘿莎', '尤根', '提爾達'];
 /** 向他們要物資時送的，另外加一份玩家手上武器的彈藥 ammo 發 */
-export const FRIEND_GIFT = { ammo: 12, table: { rolls: [2, 3], entries: [['bandage', 5, 1, 2], ['medkit', 2, 1, 1], ['suture', 3, 1, 1], ['tobacco', 2, 1, 2]] } };
+export const FRIEND_GIFT = { ammo: 12, table: { rolls: [2, 3], entries: [['kit_basic', 5, 1, 1], ['kit_fine', 1, 1, 1], ['suture', 3, 1, 1], ['tobacco', 2, 1, 2]] } };
 
 /** 台詞。{boss}、{news} 會換成名稱與方位；每組隨機挑一句（邀請是逐頁） */
 export const FRIEND_LINES = {
-  gift: ['奧托常提起你。這點東西拿去用，別跟我們客氣。', '藍衣服的，你就是奧托說的那個人吧？多帶點繃帶，總會用到。', '自己人。東西不多，拿著，路上小心。'],
+  gift: ['奧托常提起你。這點東西拿去用，別跟我們客氣。', '藍衣服的，你就是奧托說的那個人吧？多帶個藥包，總會用到。', '自己人。東西不多，拿著，路上小心。'],
   news: ['我們剛從那邊過來。{news}，我替你標在地圖上了。', '有件事你或許用得上：{news}。地圖拿來，我標給你看。'],
   hunt: ['我們正要去收拾{boss}。多一個人多一分把握，要不要一起來？', '規矩先說好：誰砍下最後一刀，東西就歸誰。是我們的，就讓我們先挑，剩下的給你。', '跟緊一點。等太久，我們就自己上了。'],
   huntAlone: ['我正要去收拾{boss}。多一個人多一分把握，要不要一起來？', '規矩先說好：誰砍下最後一刀，東西就歸誰。是我的，就讓我先挑，剩下的給你。', '跟緊一點。等太久，我就自己上了。'],

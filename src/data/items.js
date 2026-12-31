@@ -9,6 +9,7 @@ import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
+import { MEDKITS, kitLeft, wearFoundKit } from './medkits.js';
 import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
@@ -198,8 +199,8 @@ export const ITEMS = {
   eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
 
   // ---------- 醫療 ----------
-  bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, rarity: 1, heal: 25, useTime: 1.6, cures: ['bleed'] },
-  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed'] },
+  // （醫療包的耐久、速度與大小在 medkits.js）
+  ...Object.fromEntries(Object.entries(MEDKITS).map(([id, d]) => [id, { cat: 'med', stack: 1, ...d }])),
 
   // ---------- 雜物 ----------
   // （雜物的清單、大小與說明在 junk.js）
@@ -250,12 +251,12 @@ export const ITEMS = {
   bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [4, 4], sections: [[0, 0, 3, 4], [3, 0, 1, 4]] },
   bag_march: { name: '行軍背架', cat: 'pack', value: 3000, stack: 1, rarity: 3, noShop: true, pack: [6, 5], sections: [[0, 0, 1, 5], [1, 0, 4, 5], [5, 0, 1, 5]] },
 
-  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
+  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、only1x1 只放 1×1 的、vault 貼身鐵匣）----------
   // count：算件數的容器（行囊箱、帽子架、衣櫃），每件不論大小只佔一個位子，size 是位子的排法；背包要空的才放得進去
   // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱、行囊箱、銀片包、帽子架、衣櫃例外，補齊的東西裝在裡面）
   box_junk: { name: '雜物箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
   // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc；鑰匙串是容器，也算 keyring；盔甲依部位算 head、body）；key 鑰匙、token 銀片憑證見 keys.js
-  box_potion: { name: '藥水盒', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
+  box_potion: { name: '藥水盒', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'], only1x1: true }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
   box_silver: { name: '銀片包', cat: 'box', value: 30000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
   box_folder: { name: '檔案夾', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
   box_keys:   { name: '鑰匙串', cat: 'box', holdAs: 'keyring', value: 15000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
@@ -423,9 +424,9 @@ export const engraveFits = (engId, weaponId) => {
 /** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件，OWN_AMMO 是敵人自己武器的彈藥（ownAmmo）。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
-  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
-  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
-  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20]] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 9, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 15, 1, 1], ['kit_fine', 3, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20]] },
 };
 
 export function makeItem(id, qty = 1) {
@@ -521,13 +522,15 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
   return null;
 }
 
-/** 有使用次數的鑰匙剩下幾成（其他物品是 1） */
-export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
+/** 有使用次數的鑰匙、醫療包剩下幾成（其他物品是 1） */
+export const usesLeft = (it) => (ITEMS[it.id].kit ? kitLeft(it) / ITEMS[it.id].kit.dur : ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
 /** 正式的鑰匙與銀片憑證（不含試驗用的） */
 export const KEY_ITEM_IDS = Object.keys(KEYS);
-/** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
+/** 鑰匙的次數、醫療包的耐久「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
 export const usesText = (it) => {
+  const { kit } = ITEMS[it.id];
+  if (kit) return `${Math.ceil(kitLeft(it))}/${kit.dur}`;
   const max = ITEMS[it.id].key?.uses;
   return max ? `${it.uses ?? max} / ${max}` : '';
 };
@@ -536,7 +539,7 @@ export const usesText = (it) => {
 export const hasDur = (it) => { const d = ITEMS[it.id]; return !!d.armor || (!!d.weapon && !d.noWear); };
 /** 修滿要付的錢；不需要修、不能修、沒有耐久的是 0 */
 export const repairPrice = (it) => (hasDur(it) ? repairCost(it, ITEMS[it.id].value) : 0);
-/** 物品本身的價值：依耐久、鑰匙次數折價，不含配件與裡面的東西 */
+/** 物品本身的價值：依耐久、鑰匙次數與醫療包剩餘耐久折價，不含配件與裡面的東西 */
 export const ownValue = (it) => Math.round(ITEMS[it.id].value * it.qty * usesLeft(it) * (hasDur(it) ? wornValue(it) : 1));
 
 /** 物品價值；武器含裝在上面的配件與刻印 */
@@ -664,7 +667,7 @@ export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]
 
 /** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
 export const rollLoot = (tableId, swap) => rollTable(LOOT[tableId], swap);
-/** 骰一張掉落表 { rolls, entries }（格式同 LOOT） */
+/** 骰一張掉落表 { rolls, entries }（格式同 LOOT）。醫療包是用過的 */
 export function rollTable(t, swap = {}) {
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
@@ -673,7 +676,7 @@ export function rollTable(t, swap = {}) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max))); break; }
+      if (r <= 0) { out.push(wearFoundKit(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max)))); break; }
     }
   }
   return out;

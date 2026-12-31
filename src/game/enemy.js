@@ -1148,7 +1148,7 @@ export class Enemy {
       this.raid.enemySound(this, 'handling', this.pos, (vol, pan) => { stop = playLayers(layers, vol, pan); });
       return stop;
     }, this.drawK);
-    this.handling.heal(this.field?.heal?.id, this.field?.healProgress ?? null,
+    this.handling.heal(this.field?.healProgress ?? null,
       (layers) => this.raid.enemySound(this, 'heal', this.pos, (vol, pan) => playLayers(layers, vol, pan)));
     const pose = this.weapon?.meleePose(this.t.windupMul);
     const attackMotion = this.attackMotion(pose);

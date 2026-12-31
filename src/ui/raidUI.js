@@ -265,7 +265,7 @@ export class RaidUI {
 
     // 快捷欄：都還沒指定就不顯示
     el.hotbar.classList.toggle('hidden', !r.hotbar.some(Boolean));
-    setMarkup(el.hotbar, hotbarHTML(r.hotbar, (id) => p.bag.count(id)));
+    setMarkup(el.hotbar, hotbarHTML(r.hotbar, p.bag.items()));
 
     // 盔甲耐久
     setMarkup(el.armorHud, p.armor.map((it, i) => {
@@ -324,7 +324,11 @@ export class RaidUI {
     let prompt = null, prog = 0;
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
-    else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
+    else if (p.heal) {
+      const { id, t, opened, left, def } = p.heal, { name } = ITEMS[id];
+      prompt = opened ? `${name}　剩 ${Math.ceil(left)}` : `打開${name}…`;
+      prog = opened ? left / def.dur : t / def.open;
+    }
     else if (w?.clearing) { prompt = `排除${jamName(w.def)}…`; prog = w.clearProgress; }
     else if (w && w.reloading) { prompt = w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
@@ -480,7 +484,7 @@ export class RaidUI {
     el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open, hot });
-    el.invHotbar.innerHTML = hotbarHTML(r.hotbar, (id) => p.bag.count(id));
+    el.invHotbar.innerHTML = hotbarHTML(r.hotbar, p.bag.items());
     const pack = p.bag.pack;
     const worn = r.wornSearch(); // 身上沒搜完的背包：眼前的容器搜完才輪到
     el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';

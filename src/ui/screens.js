@@ -1193,7 +1193,7 @@ export class StashScreen {
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
       const cur = status === 'done' ? need : status === 'active' || fromStash(o) || o.type === 'pay' ? objProgress(save, q, i, stash) : 0;
-      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個）`) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
+      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個${ITEMS[o.item].kit ? '沒用過的' : ''}）`) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
         <b>${cur >= need ? '✔' : o.type === 'pay' ? `$${fmt(cur)}/$${fmt(need)}` : `${cur}/${need}`}</b></li>`;
     }).join('');
@@ -1319,7 +1319,7 @@ export class StashScreen {
     $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
       + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
     $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot });
-    $('load-hotbar').innerHTML = hotbarHTML(save.hotbar, (id) => c.carry.count(id));
+    $('load-hotbar').innerHTML = hotbarHTML(save.hotbar, c.carry.items());
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('btn-pack-to-stash').hidden = !pack;

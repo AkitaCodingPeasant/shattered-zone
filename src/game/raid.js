@@ -3073,7 +3073,7 @@ export class Raid {
     else if (act === 'vault') { if (!transfer(list, loc.idx, boxGrid(p.vault))) this.ui.message('貼身鐵匣放不下', '#ff8a6a'); }
     else if (act === 'unvault') this.fromVault(list, loc.idx);
     else if (act === 'take') this.giveToPlayer(list, loc.idx);
-    else if (act === 'use') p.startHeal(it.id);
+    else if (act === 'use') p.startHeal(it);
     else if (act === 'install') this.quickInstall(loc.src, loc.idx);
     else if (act === 'drop') this.invDropOutside(loc.src, loc.idx);
   }
@@ -3099,7 +3099,7 @@ export class Raid {
     } else if (carried) {
       if (d.weapon || d.rune) btns.push({ act: 'equip', label: '裝備' });
       if (d.armor) btns.push({ act: 'equip', label: '穿上' });
-      if (d.heal) btns.push({ act: 'use', label: '使用' });
+      if (d.kit) btns.push({ act: 'use', label: '使用' });
       if (modSlotOf(it.id) && this.player.modTarget(it.id) >= 0) btns.push({ act: 'install', label: '裝到出戰武器' });
       btns.push(...toVault, { act: 'drop', label: '丟在地上' });
     }

@@ -11,7 +11,7 @@ export const AID_MONEY = 2000;
 export const AID = {
   title: '公會支援',
   text: '「聽說你兩手空空地回來。公會有備品，先拿去用。\n東西不值錢，別想拿去換酒，每一件都登記過了。」\n\n完整支援還剩 {剩餘} 次。',
-  items: [['militiagun', 1], ['ball', 20], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1], ['bandage', 3]],
+  items: [['militiagun', 1], ['ball', 20], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1], ['kit_basic', 2]],
 };
 export const FLOOR = {
   title: '最後的備品',

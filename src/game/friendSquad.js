@@ -189,7 +189,7 @@ class Friend extends Mercenary {
   }
 
   /** 背包和口袋都塞滿了 */
-  get full() { return !roomFor(this.bag, { id: 'bandage', qty: 1 }); }
+  get full() { return !roomFor(this.bag, { id: 'kit_basic', qty: 1 }); }
 
   /** 直直走向 pos，越近越慢，才不會走走停停 */
   walkTo(dt, pos) {

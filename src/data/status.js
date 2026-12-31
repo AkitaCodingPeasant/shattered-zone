@@ -12,15 +12,13 @@
  *   mods      數值修正（每層相乘），例如 { move: 0.8 } 移速 ×0.8、{ taken: 1.2 } 受到傷害 ×1.2
  *   alerts    受到持續傷害時，敵人會察覺來源
  *
- *   cured     醫療用品能清除它時，物品說明寫的效果
- *
- * 醫療用品的 cures 欄位列出它能清除的狀態（見 items.js）。
+ * 醫療包能止血，扣的耐久見 medkits.js。
  */
 export const STATUS = {
   bleed: {
     name: '流血', type: 'debuff', icon: '血', color: '#e05050',
-    dur: 3, dps: 5, stack: 'stack', max: 3, alerts: true, cured: '止血',
-    desc: '每層每秒 5 傷害，持續 3 秒，最多 3 層。繃帶、治療藥劑可以止血。',
+    dur: 3, dps: 5, stack: 'stack', max: 3, alerts: true,
+    desc: '每層每秒 5 傷害，持續 3 秒，最多 3 層。醫療包可以止血。',
   },
 };
 

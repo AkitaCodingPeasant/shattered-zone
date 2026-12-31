@@ -59,7 +59,7 @@ export const QUESTS = [
     accept: ['「順路就好，不急。」', '「鐵釘和皮革，放進倉庫再跟我說。」'],
     complete: ['「數量對。門板今天就能修好。」', '「還走得回來，看來那間房沒租錯人。」'],
     objectives: [{ type: 'handover', item: 'nails', count: 3 }, { type: 'handover', item: 'leather', count: 2 }],
-    rewards: { money: 1000, items: [['bandage', 3]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, items: [['kit_basic', 2]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_road', trader: 'otto', requires: 'otto_register', title: '送貨的路',
@@ -67,7 +67,7 @@ export const QUESTS = [
     accept: ['「公會不選邊，但貨要送得到。」', '「劫掠民多半是逃兵，還有田被燒掉的人。我知道他們餓，村裡的人也餓。」'],
     complete: ['「車過去了，沒人攔。」', '「封鎖以前，那條路連小孩都敢走。」'],
     objectives: [{ type: 'kill', count: 5, target: { faction: 'raider' }, map: 'ferry' }],
-    rewards: { money: 1500, items: [['medkit', 2]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, items: [['kit_fine', 1]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_doors', trader: 'otto', requires: 'otto_road', title: '挨家挨戶',
@@ -182,9 +182,9 @@ export const QUESTS = [
   {
     id: 'otto_medicine', trader: 'otto', side: true, requires: 'otto_register', title: '常備藥',
     story: ['公會後面有間小房間，專門收容走得回來、卻站不住的人。藥櫃快空了。', '奧托從不提這間房間，只在登記簿最後一頁記著用掉幾卷繃帶。'],
-    accept: ['「繃帶和治療藥劑。不急，但也別太久。」'],
+    accept: ['「布包和精製藥包，要沒拆過的。不急，但也別太久。」'],
     complete: ['「夠用一陣子了。」', '「這筆不記在公會帳上。你也別說出去。」'],
-    objectives: [{ type: 'handover', item: 'bandage', count: 5 }, { type: 'handover', item: 'medkit', count: 2 }],
+    objectives: [{ type: 'handover', item: 'kit_basic', count: 3 }, { type: 'handover', item: 'kit_fine', count: 1 }],
     rewards: { money: 1200, trust: TRUST_REWARD.quest },
   },
   {

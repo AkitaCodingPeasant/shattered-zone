@@ -370,7 +370,7 @@ export class Mercenary extends Enemy {
     }
     if (!this.drill?.cover || w.melee) { super.doCombat(dt); return; }
     // 受傷又有藥：躲 rest 秒，隔一樣久才會再躲
-    if (!this.mending && this.hp < this.maxHp * this.drill.heal && now > (this.mendAt ?? 0) && this.bag.items().some((it) => ITEMS[it.id].heal)) {
+    if (!this.mending && this.hp < this.maxHp * this.drill.heal && now > (this.mendAt ?? 0) && this.bag.items().some((it) => ITEMS[it.id].kit)) {
       this.mending = true;
       this.mendAt = now + this.drill.rest;
     }
