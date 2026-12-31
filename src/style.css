@@ -349,7 +349,13 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 ::-webkit-scrollbar-corner { background: #141814; }
 ::-webkit-scrollbar-button { display: none; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #5c5236 #141814; } }
-:root { --item-size: 80px; --cs: 54px; } /* --cs：格子欄位一格的大小（間距 2px，與 dragdrop.js 的 GAP 一致） */
+/* --cs：格子欄位一格的大小（間距 2px，與 dragdrop.js 的 GAP 一致）。登記成長度，dragdrop.js 才讀得到算好的像素。
+   倉庫與戰局背包依視窗放大到 72px，字不跟著變；兩個除數是最寬、最高的版面各有幾格 */
+@property --cs { syntax: '<length>'; inherits: true; initial-value: 54px; }
+:root { --item-size: 80px; --cs: 54px; }
+#stash { --cs: clamp(54px, round(down, min((100vw - 180px) / 24, (100vh - 330px) / 7.6), 1px), 72px); --stash-w: max(1560px, calc(var(--cs) * 24 + 124px)); }
+#inv { --cs: clamp(54px, round(down, min((100vw - 520px) / 20, (100vh - 270px) / 8.3), 1px), 72px); }
+@media (max-width: 1500px) { #inv { --cs: clamp(54px, round(down, min((100vw - 140px) / 20, (100vh - 270px) / 8.3), 1px), 72px); } } /* 搜刮時任務欄收起來 */
 .grid { display: grid; gap: 4px; margin-bottom: 10px; }
 .g2 { grid-template-columns: repeat(2, var(--item-size)); }
 .g3 { grid-template-columns: repeat(3, var(--item-size)); }
@@ -458,7 +464,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 /* 盔甲・背包：3 格的總寬與口袋 4 格對齊 */
 .grid.eslots { grid-template-columns: repeat(3, 1fr); width: calc(var(--cs) * 4 + 6px); box-sizing: content-box; }
 .eslots .cell { width: auto; }
-.wslots .cell { width: auto; aspect-ratio: auto; height: 64px; }
+.wslots .cell { width: auto; aspect-ratio: auto; height: calc(var(--cs) * 1.19); }
 /* 裝備頁兩欄（倉庫、戰局背包、屍體共用）：左邊穿戴的裝備，右邊攜帶的物品 */
 .gear-cols { display: flex; gap: 24px; align-items: flex-start; }
 .gear-l { flex: 0 0 auto; width: calc(var(--cs) * 4 + 6px); }
@@ -677,11 +683,11 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 倉庫畫面整頁不捲動：只有倉庫（貨架）格子和出戰裝備欄各自捲動 */
 #stash { flex-direction: column; justify-content: flex-start; padding: 0 28px 16px; overflow: clip; }
 /* 商人分頁左右各 12 格寬：螢幕較窄時縮小格子 */
-@media (max-width: 1500px) { #stash { --cs: 45px; } }
+@media (max-width: 1500px) { #stash { --cs: clamp(45px, round(down, min((100vw - 180px) / 24, (100vh - 330px) / 7.6), 1px), 72px); } }
 /* 頂條：藏身處、設施分頁（左）、商人分頁（右）、金錢、≡。底色（::before）延伸到整個畫面寬 */
 /* 左欄 216 = 右邊金錢 160＋間距 16＋≡ 40：最左與最右的方牌離畫面中線一樣遠 */
 /* 方牌與金錢固定寬度：認識新商人、紅點出現、金額變動時，按鈕都不移動 */
-#stash header { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 216px 1fr 160px 40px; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: 1560px; height: 80px; align-self: center; margin-bottom: 10px; }
+#stash header { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 216px 1fr 160px 40px; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: var(--stash-w); height: 80px; align-self: center; margin-bottom: 10px; }
 #stash header::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: #0c0f0c; border-bottom: 1px solid #5c4f2c; }
 #stash header button { white-space: nowrap; }
 #btn-hideout { justify-self: start; }
@@ -841,7 +847,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .skill-card.locked { opacity: .55; cursor: not-allowed; }
 .skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
 #stash .money { text-align: right; font-size: 26px; color: #8fdf7a; font-weight: 700; }
-.stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: 1560px; align-self: center;
+.stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: var(--stash-w); align-self: center;
   flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }
 .stash-cols > section { display: flex; flex-direction: column; min-height: 0; }
 .stash-cols .stash-scroll { max-height: none; flex: 0 1 auto; min-height: 0; }
