@@ -43,7 +43,7 @@ function pickWeapon(ids) {
 }
 
 const GARRISON = [GATE_GUNNER.weapon, ...GATE_GUNNER.armor]; // 城堡守軍的制式裝備，傭兵不穿
-const ordinary = (id) => !ITEMS[id].boss && !GARRISON.includes(id);
+const ordinary = (id) => !ITEMS[id].boss && !ITEMS[id].devOnly && !GARRISON.includes(id);
 const weapons = WEAPON_IDS.filter((id) => ordinary(id) && RARITY_WEIGHT[rarityOf(ITEMS[id])]);
 const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
 // 全裝傭兵有機會把其中一件換成神工盔甲
