@@ -16,8 +16,8 @@ export const GUN_GRADES = [
   { suffix: '', prefix: '', value: 6 },
   { suffix: '_hard', prefix: '硬鉛', value: 10, dmg: 0.93 },
   { suffix: '_ap', prefix: '鐵芯', value: 16, dmg: 0.85 },
-  { suffix: '_steel', prefix: '鋼芯', value: 45, dmg: 0.8 },
-  { suffix: '_breach', prefix: '破甲', value: 120, dmg: 0.7 },
+  { suffix: '_steel', prefix: '鋼芯', value: 67, dmg: 0.8 },
+  { suffix: '_breach', prefix: '破甲', value: 178, dmg: 0.7 },
 ];
 
 /** 火器口徑：name 預設彈藥的名稱、noun 加上等級後的名稱、cost 單價倍率 */
@@ -45,12 +45,12 @@ export const AMMO = {
   arrow: item('獵箭', 4, { group: 'arrow', pen: 2 }),
   arrow_broad: item('寬頭箭', 7, { group: 'arrow', pen: 1, dmg: 1.25 }),
   arrow_bodkin: item('錐頭箭', 12, { group: 'arrow', pen: 4, dmg: 0.9 }),
-  arrow_steel: item('鋼錐箭', 39, { group: 'arrow', pen: 5, dmg: 0.85 }),
+  arrow_steel: item('鋼錐箭', 58, { group: 'arrow', pen: 5, dmg: 0.85 }),
   bolt: item('鐵頭弩矢', 5, { group: 'bolt', pen: 3 }),
   bolt_bodkin: item('錐頭弩矢', 14, { group: 'bolt', pen: 4, dmg: 0.95 }),
-  bolt_ap: item('鋼錐弩矢', 39, { group: 'bolt', pen: 5, dmg: 0.9 }),
+  bolt_ap: item('鋼錐弩矢', 58, { group: 'bolt', pen: 5, dmg: 0.9 }),
   bolt_broad: item('寬刃弩矢', 8, { group: 'bolt', pen: 1, dmg: 1.25 }),
-  bolt_breach: item('破甲弩矢', 96, { group: 'bolt', pen: 6, dmg: 0.8 }),
+  bolt_breach: item('破甲弩矢', 142, { group: 'bolt', pen: 6, dmg: 0.8 }),
 };
 
 /** 穿甲 0～6 → 顯示用的稀有度顏色（items.js 的 RARITY）：0 和 1 同色，5 紅、6 橘 */
