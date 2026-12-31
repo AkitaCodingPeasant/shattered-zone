@@ -2,6 +2,7 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/arm
 import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
+import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL, SELL_FINE, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
@@ -24,7 +25,7 @@ import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGr
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { shipGrid } from '../core/shipment.js';
 import { canPay, payCost } from '../core/costs.js';
-import { nextStash, upgradeStash } from '../core/stashSize.js';
+import { nextStash, stashRows, upgradeStash } from '../core/stashSize.js';
 import { ARMORY, STASH_LEVELS } from '../data/hideout.js';
 import { DOLL_PACK, armoryItems, dollList, rackGrid, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
 import { fmt } from '../core/util.js';
@@ -45,6 +46,7 @@ const LOCKED_TEXT = '已鎖定，指著它按 L 解鎖';
 const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror', 'mode', 'achievements'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
+const RESTOCK_POTIONS = 3; // 補齊時每種藥水補到的瓶數
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還沒開放就選清單中最後一張開放的）
@@ -212,16 +214,19 @@ export class StashScreen {
       if (e.data?.type === 'map-ready' && e.data.map === this.viewMap) $('deploy').classList.add('shown');
       if (e.data?.type === 'map-escape' && !$('btn-deploy').disabled) { window.focus(); this.closeDeploy(); }
     });
-    // Dev：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、材料（每種補到製作、擴建或以物易物單次最多要用的數量）與彈藥，再給 RESTOCK_MONEY 元
+    // Dev：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、材料（每種補到製作、擴建或以物易物單次最多要用的數量）、藥水與彈藥，倉庫升到滿級，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c, { vault } = c.save.loadout;
+      const grown = !!nextStash(c.save);
+      c.save.stashLevel = STASH_LEVELS.length;
+      stash.h = Math.max(stash.h, stashRows(c.save)); // 先擴建，補齊的東西才放得下
       const all = this.allItems(c);
       const owned = new Set([...all, ...all.flatMap((it) => Object.values(it.mods || {}))].filter(Boolean).map((it) => it.id));
       let added = 0;
       const put = (it) => stash.addGrow(it, 9999) === 0;
       // 武器、背包、頭盔、胸甲、鑰匙、符文與刻印、配件、彈藥、雜物裝在專用的箱子裡：先放進現有的箱子，都滿了就再發一個；散放在倉庫的也一起收
       const store = {};
-      for (const [boxId, boxes] of [['box_weapons', all], ['box_packs', all], ['box_hats', all], ['box_wardrobe', all], ['box_keycase', all], ['box_silver', all.filter((b) => !holds(vault, b))], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))], ['box_junk', all]]) {
+      for (const [boxId, boxes] of [['box_weapons', all], ['box_packs', all], ['box_hats', all], ['box_wardrobe', all], ['box_keycase', all], ['box_silver', all.filter((b) => !holds(vault, b))], ['box_mods', all.filter((b) => !holds(vault, b))], ['box_ammo', all.filter((b) => !holds(vault, b))], ['box_junk', all], ['box_potion', all.filter((b) => !holds(vault, b))]]) {
         const own = boxes.filter((b) => b.id === boxId);
         store[boxId] = (it) => {
           if (own.some((b) => boxGrid(b).add(it) === 0)) return true;
@@ -231,7 +236,7 @@ export class StashScreen {
           return boxGrid(b).add(it) === 0 || put(it);
         };
         const probe = boxGrid(makeItem(boxId)); // probe：裝了東西的背包收不進箱子，留在原位
-        for (const it of stash.items.filter((o) => !o.lock && !o.safe && ITEMS[o.id].cat !== 'box' && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
+        for (const it of stash.items.filter((o) => !o.lock && !o.safe && ITEMS[o.id].cat !== 'box' && !ITEMS[o.id].kit && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
       }
       for (const id of [...WEAPON_IDS, ...DEV_WEAPON_IDS]) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
       // 刻印以前裝在改裝配件箱：移到銀片包
@@ -257,10 +262,11 @@ export class StashScreen {
         const need = RESTOCK_AMMO - stash.count(id);
         if (need > 0) store.box_ammo(makeItem(id, need));
       }
+      for (const id of Object.keys(POTIONS)) for (let n = all.filter((it) => it.id === id).length; n < RESTOCK_POTIONS; n++) store.box_potion(makeItem(id));
       c.save.money += RESTOCK_MONEY;
       c.save.devForce = true; // 任務頁多出「強制交付」
       const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
-      this.flash(`${got ? `補齊了 ${got}與彈藥` : '武器與鑰匙已齊全，彈藥已補滿'}，獲得 $${fmt(RESTOCK_MONEY)}`);
+      this.flash(`${got ? `補齊了 ${got}、藥水與彈藥` : '武器與鑰匙已齊全，藥水與彈藥已補滿'}，${grown ? '倉庫升到滿級，' : ''}獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
     $('btn-trust').addEventListener('click', () => this.mutate((c) => { maxTrust(c.save); this.flash('所有商人的信任已滿'); }));
     $('btn-unlock').addEventListener('click', () => this.mutate((c) => { unlockAll(c.save); this.flash('所有地圖、商人與任務商品已開放'); }));
