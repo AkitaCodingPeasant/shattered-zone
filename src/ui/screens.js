@@ -34,6 +34,7 @@ import { questToast } from './questToast.js';
 import { killerHTML } from './raidUI.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
+import { compareOf } from './compare.js';
 import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -157,7 +158,7 @@ export class StashScreen {
       const key = it ? `${cell.dataset.src}${cell.dataset.idx}` : '';
       if (key === win.previewKey) return;
       win.previewKey = key;
-      stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+cell.dataset.install], id: it.id } : null);
+      stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+cell.dataset.install], id: it.id } : null, win.vsItem);
     });
 
     // 位移技能：點技能格跳出選單，選了就關
@@ -1167,13 +1168,14 @@ export class StashScreen {
       const swapHTML = swap ? `<div class="swap-needs"><h4>交換需要</h4>${this.costHTML(c, { items: swap })}</div>` : '';
       const openable = !!boxOf(it) && this.canOpen(c, it);
       win.el.classList.toggle('box-win', openable && !win.info);
+      const vs = compareOf(win, base, c.save.loadout);
       if (ITEMS[it.id].weapon) {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
         const editable = base !== 'shop' && base !== 'mail';
         const candidates = key && editable ? modCandidates(it.id, key, [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]) : [];
-        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, inner: swapHTML, modSrc: `mod.${win.id}`,
+        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, vs, inner: swapHTML, modSrc: `mod.${win.id}`,
           ammoChoices: ammoChoices(it, this.ammoSources(c)) }));
       } else if (openable && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
@@ -1183,7 +1185,7 @@ export class StashScreen {
           : packOf(it) && base === 'shop' ? packPreviewHTML(packGrid(it))
           : packOf(it) && (loc.src === 'stash' && !this.shipTo || base === 'doll') ? packInnerHTML(it, packGrid(it), `open.${win.id}`)
           : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用</p>` : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner: inner + swapHTML, flip: openable }));
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner: inner + swapHTML, vs, flip: openable }));
       }
       if (loc.src === 'stash' && !this.shipTo) {
         win.el.querySelector('.mp-x').insertAdjacentHTML('beforebegin', `<button class="mp-lock${it.lock ? ' on' : ''}" data-act="lock" title="鎖定後自動整理不會移動它，也可以在倉庫按中鍵切換">${it.lock ? '已鎖定' : '鎖定'}</button>`);

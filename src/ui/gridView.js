@@ -1,5 +1,6 @@
 import { ITEMS, itemValue, packOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
+import { gearCompareHTML } from './compare.js';
 import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 
 /**
@@ -48,9 +49,9 @@ export function gridHTML(grid, src, opts = {}) {
 /**
  * 非武器物品的詳情面板（武器用 modPanel）。
  * where：所在位置；buttons：[{ act, label, cls? }]；inner：額外的 HTML（例如背包內容）；
- * flip：標題列多一個切換回格子的按鈕（容器）
+ * vs：對比（compare.js 的 compareOf）；flip：標題列多一個切換回格子的按鈕（容器）
  */
-export function detailHTML(item, { where, buttons, inner = '', flip = false }) {
+export function detailHTML(item, { where, buttons, inner = '', flip = false, vs = null }) {
   const { d, lines, kind, relic } = describeItem(item);
   return `
     <div class="mp-head">
@@ -60,6 +61,7 @@ export function detailHTML(item, { where, buttons, inner = '', flip = false }) {
     ${iconHTML(item, { cls: 'dt-icon' })}
     ${relic ? `<div class="dt-relic">★ ${relic}</div>` : ''}
     <div class="dt-lines">${lines.map((l) => `<div>${l}</div>`).join('')}</div>
+    ${gearCompareHTML(item, vs)}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${item.qty > 1 ? `（×${item.qty}）` : ''}</div>
     ${inner}
     <div class="mp-btns">${buttons.map((b) => `<button data-act="${b.act}" class="${b.cls || ''}">${b.label}</button>`).join('')}</div>`;

@@ -47,6 +47,13 @@ export class FloatWins {
       win.modSel = FIXED_ENGRAVE;
       this.onChange?.(win);
     });
+    // 對比（compare.js）：換一件身上的來比
+    layer.addEventListener('click', (e) => {
+      const win = this.winOf(e.target), b = win && e.target.closest('[data-vs]');
+      if (!b) return;
+      win.vs = win.vsList[+b.dataset.vs].item;
+      this.onChange?.(win);
+    });
     layer.addEventListener('dblclick', closeFromHead);
     layer.addEventListener('contextmenu', closeFromHead);
   }

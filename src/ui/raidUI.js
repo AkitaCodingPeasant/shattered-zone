@@ -9,6 +9,7 @@ import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
 import { modCandidates } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
+import { compareOf } from './compare.js';
 import { FloatWins } from './floatWin.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
@@ -122,7 +123,7 @@ export class RaidUI {
       const key = it ? `${c.dataset.src}${c.dataset.idx}` : '';
       if (key === win.previewKey) return;
       win.previewKey = key;
-      stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+c.dataset.install], id: it.id } : null);
+      stats.innerHTML = statsHTML(w, it ? { slot: weaponSlots(w.id)[+c.dataset.install], id: it.id } : null, win.vsItem);
     });
     $('btn-take-all').addEventListener('click', () => this.raid && this.raid.takeAll());
     $('btn-close-inv').addEventListener('click', () => this.raid && this.raid.closeInv());
@@ -521,6 +522,8 @@ export class RaidUI {
       const buttons = r.detailButtons(it, loc);
       const box = !!boxOf(it) && holds(p.vault, it); // 鐵匣裡的容器：可以打開格子
       win.el.classList.toggle('box-win', box && !win.info);
+      const mine = base === 'open' && holds(p.vault, this.fw.get(loc.src.slice(5)).item) ? 'vault' : base;
+      const vs = compareOf(win, mine, p);
       if (ITEMS[it.id].weapon) {
         const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
         const detachable = !r.modList(it).readonly;
@@ -528,7 +531,7 @@ export class RaidUI {
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
         const candidates = editable && key ? modCandidates(it.id, key, [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]) : [];
-        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, modSrc: `mod.${win.id}`,
+        this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, vs, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }));
       } else if (box && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
@@ -537,7 +540,7 @@ export class RaidUI {
           : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, flip: box }));
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, flip: box }));
       }
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       win.previewKey = '';

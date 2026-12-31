@@ -896,6 +896,13 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }
 .mp-stats .st span { color: #9aa39a; flex: 1; }
 .mp-stats .st i { color: #777; font-style: normal; }
+/* 和身上的裝備對比（ui/compare.js） */
+.mp-vs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: 10px; }
+.mp-vs span { color: #9aa39a; }
+.mp-vs b { color: #e8c470; }
+.mp-vs button { padding: 2px 8px; font-size: 12px; }
+.mp-vs button.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
+.mp-stats .st b { white-space: nowrap; }
 .mp-stats .flag { grid-column: 1 / -1; color: #e8c470; }
 .mod-panel .up { color: #7fd49a; }
 .mod-panel .down { color: #ff8a6a; }

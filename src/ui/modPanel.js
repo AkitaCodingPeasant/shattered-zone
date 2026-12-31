@@ -2,6 +2,7 @@ import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weapo
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
+import { compareHead, compareRow } from './compare.js';
 import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from './itemCell.js';
 
 /**
@@ -78,11 +79,27 @@ function statDefs(kind) {
   ].filter(Boolean);
 }
 
-/** 數值表：預覽時顯示「目前 → 預覽」並依好壞上色 */
-export function statsHTML(item, preview = null) {
+/**
+ * 和另一把武器比：每一列「身上的 → 這把」；另一把沒有的項目只列這把的。
+ * 分不出好壞的標中性：一把不用拉栓（單發、連射），或一把逐發裝填、一把整匣裝填
+ */
+function compareRows(cur, base) {
+  const other = new Map(statDefs(base.kind).map((s) => [s[0], s]));
+  return statDefs(cur.kind).map(([name, get, text, good]) => {
+    const from = other.get(name);
+    const b = get(cur), a = from ? from[1](base) : b;
+    if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
+    const to = text(b, cur), was = from ? from[2](a, base) : to;
+    const unlike = (name === '拉栓／上弦' && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
+    return compareRow(name, a, b, was, to, unlike ? 0 : good);
+  }).join('');
+}
+
+/** 數值表：預覽配件時顯示「目前 → 預覽」並依好壞上色；沒在預覽而有 vs（身上的武器）時顯示「身上的 → 這把」 */
+export function statsHTML(item, preview = null, vs = null) {
   const cur = effectiveDef(item);
   const next = preview ? effectiveDef(item, preview) : cur;
-  const rows = statDefs(cur.kind).map(([name, get, fmt, good]) => {
+  const rows = vs && !preview ? compareRows(cur, effectiveDef(vs)) : statDefs(cur.kind).map(([name, get, fmt, good]) => {
     const a = get(cur), b = get(next);
     if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
     const diff = Math.abs(b - a) > 1e-6;
@@ -141,9 +158,10 @@ function ammoDetail(ammo, { editable, loadable, loadHint, choices }) {
  * loadable：能否在這裡裝填，不能時顯示 loadHint；ammoChoices：能裝填的彈藥（core/loadedAmmo.js）
  * sel：選中的槽位序號、FIXED_ENGRAVE 或 AMMO_SLOT；candidates：能裝進選中槽的配件（core/slots.js 的 modCandidates）；buttons：[{ act, label }]
  * inner：按鈕上面額外的 HTML（以物易物的材料）
+ * vs：對比（compare.js 的 compareOf）
  * modSrc：配件槽格子的 data-src（多個視窗時各自不同）
  */
-export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [], inner = '' }) {
+export function modPanelHTML({ item, where, editable, detachable = editable, sel, candidates, buttons, modSrc = 'mod', loadable = editable, loadHint = '', ammoChoices = [], inner = '', vs = null }) {
   const d = ITEMS[item.id];
   const w = d.weapon;
   const slots = weaponSlots(item.id);
@@ -173,7 +191,8 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
     ${[...(hasDur(item) ? durLines(item) : []), ...(item.ins ? ['已投保：陣亡弄丟會找回來'] : [])].map((t) => `<div class="dim small">${t}</div>`).join('')}
-    <div class="mp-stats">${statsHTML(item)}</div>
+    ${compareHead(vs)}
+    <div class="mp-stats">${statsHTML(item, null, vs?.sel)}</div>
     ${slotCells ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}
     ${ammo && sel === AMMO_SLOT ? ammoDetail(ammo, { editable, loadable, loadHint, choices: ammoChoices }) : ''}
