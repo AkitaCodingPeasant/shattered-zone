@@ -588,7 +588,7 @@ export class Raven extends Grunt {
       const yaw = this.leadYaw(d);
       this.face(yaw, dt, this.t.turn ?? RAVEN_FLANK.turn);
       if (this.attackGap <= 0 && this.swapT <= 0 && w.ready() && d <= w.def.range && Math.abs(angleDiff(this.yaw, yaw)) < 0.5 &&
-          !this.raid.world.coverBetween(this.pos.x, this.pos.z, at.x, at.z) && this.clearShot()) {
+          this.raid.canShoot(this.pos, this.target) && this.clearShot()) {
         this.leading = !w.def.burst && Math.random() < RAVEN_FLANK.leadChance;
         this.shotEvasionChecks = null;
         if (this.t.instant) { this.yaw = this.leadYaw(d); this.release(); return; }

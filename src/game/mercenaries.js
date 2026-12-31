@@ -88,6 +88,7 @@ export class Mercenary extends Enemy {
 
   get alive() { return !this.dead && !this.extracted; }
   get mergesModel() { return true; }
+  get ambushes() { return !(this.weapon.def.pellets > 1) && !this.drill?.rush; }
   get mode() { return this.raid.mode; }
   get aimDuration() {
     return this.opening ? Math.max(this.shotTime, TEMPER_RULES.warn) : this.shotTime;

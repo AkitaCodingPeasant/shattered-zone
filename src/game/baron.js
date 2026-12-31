@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { clamp, angleDiff, rand } from '../core/util.js';
 import {
-  BARON_AI, BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_DODGE, BARON_GUN, BARON_HOP_SWEEP, BARON_MELEE, BARON_PROFILE,
+  BARON_AI, BARON_BREAK, BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_DODGE, BARON_GUN, BARON_HOP_SWEEP, BARON_MELEE, BARON_PROFILE,
   BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_RUSH, BARON_SLIDE, BARON_STEP, BARON_SWEEP, BARON_VOLLEY,
 } from '../data/baron.js';
 import { BARON_CLIPS, baronMotionAt, baronSlide, baronVolley, clipDuration, poseBaron } from './baronMotion.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
 import { poseChibi } from './chibi.js';
+import { CoverBreaker } from './coverBreak.js';
 import { Enemy } from './enemy.js';
-import { makeAimLine, muzzleOf } from './models.js';
+import { makeAimLine, muzzleOf, tintAimLine } from './models.js';
 import { makeWarning } from './ronin.js';
 import { blendRoninPose, captureRoninPose } from './roninMotion.js';
 
@@ -24,8 +25,10 @@ const STRIKES = { sweep: BARON_SWEEP, hopSweep: BARON_HOP_SWEEP, cleave: BARON_C
 const GUN_ACTS = {
   burst: { ...BARON_BURST, groups: BARON_BURST.pairs.map((t, i) => ({ shots: [t, t + BARON_BURST.interval], lock: BARON_BURST.locks[i], lead: i > 0 })) },
   quick: { ...BARON_QUICK, groups: [{ shots: BARON_QUICK.shots, lock: BARON_QUICK.lock, lead: false }] },
+  break: { ...BARON_BREAK, groups: [{ shots: BARON_BREAK.shots, lock: BARON_BREAK.lock, lead: false }] },
 };
 
+const BREAK_SHOT = { ...BARON_GUN.shot, smash: true };
 const INTERRUPTIBLE = new Set(['rush', 'burst', 'quick', 'volley']); // 閃避反擊可以插進來的動作，打完會接回去
 const WALK_FIRE = new Set(['burst', 'quick', 'volley']); // 開槍時可以走動的招式
 
@@ -65,6 +68,7 @@ const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
  * 男爵・巴斯蒂安。act 是目前的動作，沒有動作時走位、找下一招。
  *  burst、quick、volley 開槍途中照樣走位
  *  burst（兩輪兩發點射）→ step（側向墊步換位）
+ *  break（破掩射擊）：對手躲在矮掩體後時擲機率使用，站定開兩槍射穿掩體，預警線是黃色
  *  sweep、cleave（近身斧刃）；hopSweep（後跳橫掃）→ quick（快速兩發）
  *  奔跑中重新看到人 → slide（滑鏟射擊）
  *  看得到三人以上 → volley（齊射鎮壓）→ reload（換彈，途中只會走路）
@@ -79,6 +83,7 @@ export class Baron extends Enemy {
     this.isBoss = true;
     this.act = null;
     this.mag = BARON_GUN.mag;
+    this.breaker = new CoverBreaker(this);
     this.foes = [];           // 看得到的敵人，由近到遠
     this.gapT = 0;            // 下一次開槍前還要走動多久
     this.meleeAt = 0;         // 以下都是可以再次使用的時間
@@ -113,10 +118,12 @@ export class Baron extends Enemy {
 
   // ---------- 目標 ----------
   hittable(t) {
-    return !!t?.alive && !this.raid.world.coverBetween(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
+    return !!t?.alive && this.raid.canShoot(this.pos, t);
   }
 
-  /** 看得到目標，中間也沒有擋得住子彈的掩體。 */
+  get breaksCover() { return this.act?.kind === 'break'; }
+
+  /** 看得到目標，子彈也有機會打中。 */
   get exposed() { return this.sees && this.hittable(this.target); }
 
   scan() {
@@ -182,6 +189,10 @@ export class Baron extends Enemy {
     this.gapT -= dt;
     const now = this.raid.elapsed, { target } = this;
     if (!this.exposed) {
+      if (this.breaker.tick(dt) && flatDist(target.pos, this.pos) <= BARON_GUN.shot.range) {
+        this.play('break', BARON_CLIPS.break, { fired: 0, group: -1 });
+        return;
+      }
       this.lostT += dt;
       this.pursuing ||= this.lostT >= BARON_AI.lost;
       const arrived = this.chase(dt, this.lastKnown, this.pursuing ? this.t.run : this.t.speed);
@@ -242,7 +253,7 @@ export class Baron extends Enemy {
     if (a.kind === 'rush') { this.advanceRush(dt, a); return; }
     if (a.clip) this.applyTravel(a);
     switch (a.kind) {
-      case 'burst': case 'quick': this.advanceGun(dt, a, GUN_ACTS[a.kind]); break;
+      case 'burst': case 'quick': case 'break': this.advanceGun(dt, a, GUN_ACTS[a.kind]); break;
       case 'slide': this.advanceSlide(dt, a); break;
       case 'volley': this.advanceVolley(dt, a); break;
       case 'sweep': case 'hopSweep': case 'cleave': case 'comboCleave': this.advanceStrike(dt, a, STRIKES[a.kind]); break;
@@ -278,7 +289,7 @@ export class Baron extends Enemy {
     return this.raid.slopeTo(m, target.pos.x, body.position.y + h, target.pos.z);
   }
 
-  shoot(yaw, slope) { this.raid.fireHitscan(this, false, this.muzzle(yaw), yaw, BARON_GUN.spread, BARON_GUN.shot, 1, null, slope); }
+  shoot(yaw, slope) { this.raid.fireHitscan(this, false, this.muzzle(yaw), yaw, BARON_GUN.spread, this.breaksCover ? BREAK_SHOT : BARON_GUN.shot, 1, null, slope); }
 
   /** 開槍途中照樣走位，看不到目標時站定。 */
   moveWhileFiring(dt, speed) {
@@ -287,7 +298,7 @@ export class Baron extends Enemy {
 
   /** 點射：每一輪開火前先鎖定落點，紅線變粗，之後不再追蹤；自己走動時槍口仍對著那個落點。 */
   advanceGun(dt, a, gun) {
-    this.moveWhileFiring(dt, gun.move);
+    if (gun.move) this.moveWhileFiring(dt, gun.move);
     const target = this.target;
     const index = Math.floor(a.fired / 2), group = gun.groups[index];
     if (group && this.mag > 0) {
@@ -707,6 +718,7 @@ export class Baron extends Enemy {
     if (a.slope == null || (a.t >= a.nextShot && !firing) || (!this.mag && a.kind !== 'counter')) return;
     const locked = a.locked || a.group >= 0 && a.fired === a.group * 2;
     const { m, length } = this.drawLine(line, this.yaw, a.slope, locked, locked ? 0.9 : 0.45);
+    tintAimLine(line, this.breaksCover);
     this.aimT = a.t; // 傭兵依剩餘時間決定何時閃避
     this.raid.warnMercenariesOfGun(this, m, this.yaw, a.slope, length);
   }

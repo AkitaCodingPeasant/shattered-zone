@@ -11,6 +11,7 @@
  * BURST 點射：raise 舉槍到第一發，pairs 每輪連射的起點，interval 同一輪兩發的間隔，end 最後一發到收槍。
  *   locks 每輪開火前多久鎖定落點，turn 瞄準轉速，move 開槍途中的走位速度（QUICK、VOLLEY 也有）。第一輪打目標現在的位置，第二輪打移動方向前方。
  * QUICK 後跳橫掃落地後的快速點射：shots 開火時間，lock、turn、end 的意思同上。
+ * BREAK 破掩射擊（黃線，射穿矮掩體與窗戶）：站定後連開兩槍，欄位意思同 QUICK；多常使用看 combatRules.js 的 COVER_BREAK。
  * SLIDE 滑鏟射擊：enter 壓低身體，time 滑行時間，dist 滑行距離，fire 第一發與最後一發的時間，end 整招結束（含起身破綻）。
  *   shots 一般發數，near～far 觸發距離，cooldown 冷卻，gap 滑到離目標多近，minDist 最少滑多遠。
  *   起滑後以 turn 的轉速修正方向，對準目標開槍時會走到的位置，最多偏 maxTurn；第一發前 lock 秒鎖定，之後只朝滑行的前方開槍。
@@ -47,6 +48,7 @@ export const BARON_AI = { gap: [0.1, 0.25], keep: [7, 18], lost: 1, giveUp: 8, t
 
 export const BARON_BURST = { raise: 0.45, pairs: [0.45, 0.92], interval: 0.12, end: 0.2, locks: [0.25, 0.15], turn: 9, move: 4.8 };
 export const BARON_QUICK = { shots: [0.28, 0.4], end: 0.2, lock: 0.12, turn: 12, move: 4.8 };
+export const BARON_BREAK = { shots: [0.65, 0.77], end: 0.25, lock: 0.15, turn: 9, move: 0 };
 export const BARON_SLIDE = {
   enter: 0.12, time: 0.55, dist: 6, fire: [0.35, 0.47], end: 1.07,
   shots: 3, near: 6, far: 14, cooldown: 6, gap: 2, minDist: 1.5, turn: 4, maxTurn: 0.4, lock: 0.15,

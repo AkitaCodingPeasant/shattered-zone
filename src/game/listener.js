@@ -158,8 +158,9 @@ export class Listener extends ClipBoss {
 
   /** 投矛飛得到 spot：中間沒有牆，也沒有擋得住的掩體。 */
   lineTo(spot) {
-    const { world } = this.raid, yaw = this.yawTo(spot), d = flatDist(this.pos, spot);
-    return !world.coverBetween(this.pos.x, this.pos.z, spot.x, spot.z) && world.shotDist(this.pos.x, this.pos.y + 1, this.pos.z, Math.sin(yaw), (spot.y - this.pos.y) / Math.max(d, 0.1), Math.cos(yaw), d) >= d - 0.6;
+    const { world } = this.raid, { target } = this, yaw = this.yawTo(spot), d = flatDist(this.pos, spot);
+    const open = !world.coverBetween(this.pos.x, this.pos.z, spot.x, spot.z) || (target?.alive && flatDist(target.pos, spot) < 1 && this.raid.canShoot(this.pos, target));
+    return open && world.shotDist(this.pos.x, this.pos.y + 1, this.pos.z, Math.sin(yaw), (spot.y - this.pos.y) / Math.max(d, 0.1), Math.cos(yaw), d) >= d - 0.6;
   }
 
   advance(dt, a) {

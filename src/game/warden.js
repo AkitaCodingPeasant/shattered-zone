@@ -200,7 +200,7 @@ export class Warden extends Enemy {
     const to = exposed ? this.raid.aimHeightFor(this).clone() : aim.clone().setY(aim.y + 1);
     this.raid.fireProjectile(this, false, muzzle, this.yaw, F.spread, {
       damage: WARDEN_SHOT.damage, kind: 'magic', speed: WARDEN_SHOT.speed, range: WARDEN_SHOT.range,
-      type: 'energy', aim: to, fizzle: true, sound: ['energy', playEnergyShot],
+      type: 'energy', aim: to, fizzle: true, strict: true, sound: ['energy', playEnergyShot],
     });
   }
 

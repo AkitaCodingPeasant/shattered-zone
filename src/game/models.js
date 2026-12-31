@@ -479,6 +479,12 @@ export function makeMeleeShape(step, color, opacity) {
   return mesh;
 }
 
+/** 預警線的顏色：一般攻擊紅色；會射穿矮掩體的黃色，而且粗一倍 */
+export function tintAimLine(line, breaks) {
+  line.material.color.setHex(breaks ? 0xffd21f : 0xff3030);
+  if (breaks) { line.scale.x *= 2; line.scale.y *= 2; }
+}
+
 /** 火槍手瞄準時的紅色預警線（長度 1，由外部縮放） */
 export function makeAimLine() {
   const m = new THREE.Mesh(

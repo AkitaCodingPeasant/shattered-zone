@@ -65,6 +65,7 @@ export class Grunt extends Enemy {
   get mode() { return this.raid.mode; }
   get aimDuration() { return this.quick ? this.t.quickShot[this.weapon.kind] * this.mode.pace : super.aimDuration * (this.posts ? GUNNER.aim : 1); }
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
+  get ambushes() { return !this.rushes; }
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }
   get wideView() { return this.state === 'combat' || this.state === 'track' || this.state === 'flee'; }

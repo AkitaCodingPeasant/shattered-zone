@@ -1,4 +1,5 @@
 import { AIM_MUL } from '../data/combatRules.js';
+import { AMBUSH } from '../data/enemyAI.js';
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
@@ -13,7 +14,7 @@ import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
 import { ENEMY_SKILLS } from '../data/enemyCombat.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
-import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
+import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf, tintAimLine } from './models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
@@ -353,6 +354,8 @@ export class Enemy {
   get aimDuration() { return (this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime) * this.mode.pace; }
   /** 套用在自己身上的遊戲難度（gameModes.js）。Boss 不受影響，一般敵人與傭兵改讀這一局的 */
   get mode() { return NORMAL_MODE; }
+  /** 正在出射穿掩體的攻擊（預警線是黃色） */
+  get breaksCover() { return false; }
   /** 開火前多久亮紅線（秒） */
   get aimLineLead() { return AIM_LINE_LEAD; }
   /** 反應時間（秒） */
@@ -864,16 +867,19 @@ export class Enemy {
     if (this.aimT != null) {
       // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
       this.face(desired, dt, this.quick ? QUICK_TURN : 2.2);
+      if (this.holdsFire(dt)) return;
       this.aimT += dt;
       if (this.aimT >= this.aimDuration) { this.fire(); this.aimT = null; this.attackGap = rand(0.3, 0.8); }
       return;
     }
     this.face(desired, dt, 6);
-    // 目標躲在掩體後（中間的掩體離自己超過一格）：射不穿，改成逼近或繞過去找射擊位置
+    // 目標躲在掩體後（中間的掩體離自己超過一格）：射不穿，留在原地等他露頭，或逼近、繞過去找射擊位置
     const tp = this.target.pos;
-    const covered = this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z);
+    // 正在繞側面的人不為了露頭停下來，由留在原地的人抓
+    const covered = this.flankT > 0 ? this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z) : !this.raid.canShoot(this.pos, this.target);
+    if (covered && d >= near && d <= reach && this.lurks(dt, desired)) return;
     const range = this.rangeMove(d, near, far);
-    if (range > 0 || covered) this.chase(dt, tp, speed);
+    if (range > 0 || covered) this.chase(dt, covered && this.ambushes ? this.flankSpot(near, far) : tp, speed);
     else if (range < 0) {
       // 太近就後退拉開距離
       const sp = this.t.speed * this.moveMul * 0.8 * dt;
@@ -894,6 +900,53 @@ export class Enemy {
       this.aimT = 0;
       this.shotEvasionChecks = null;
     }
+  }
+
+  // ---------- 對付躲在矮掩體後的人（AMBUSH）----------
+  /** 會不會等人露頭、繞側面；Boss 用自己的打法 */
+  get ambushes() { return false; }
+
+  /** 還沒瞄準時：決定留下來等還是繞過去。回傳 true = 留在原地 */
+  lurks(dt, desired) {
+    if (!this.ambushes || !this.raid.world.lowCoverBetween(this.pos, this.target.pos)) return false;
+    if (this.flankT > 0 && !this.holding) { this.flankT -= dt; return false; }
+    if (!(this.lurkT > 0)) {
+      if (!this.holding && Math.random() >= AMBUSH.share) { this.flankT = rand(...AMBUSH.flank); this.flank = null; return false; }
+      this.lurkT = rand(...AMBUSH.wait);
+    }
+    this.path = [];
+    this.attackGap -= dt;
+    if (this.attackGap <= 0 && this.weapon.ready() && Math.abs(angleDiff(this.yaw, desired)) < 0.3 && this.clearShot()) {
+      this.aimT = 0;
+      this.shotEvasionChecks = null;
+    }
+    return true;
+  }
+
+  /** 瞄準中：對方躲著就扣住這一發，露頭後 AMBUSH.react 秒開火。等太久就放棄，改繞側面 */
+  holdsFire(dt) {
+    if (!(this.lurkT > 0) || this.raid.isExposed(this.target) || !this.raid.world.lowCoverBetween(this.pos, this.target.pos)) return false;
+    this.lurkT -= dt;
+    this.aimT = Math.min(this.aimT + dt, Math.max(0, this.aimDuration - AMBUSH.react * this.mode.pace));
+    if (this.lurkT <= 0) { this.aimT = null; this.flankT = rand(...AMBUSH.flank); this.flank = null; }
+    return true;
+  }
+
+  /** 對方側面打得到他的最近位置；找不到就直接走過去 */
+  flankSpot(near, far) {
+    const { raid: { world, elapsed }, target: { pos: to }, pos } = this;
+    if (this.flank && elapsed < this.flank.until && this.flank.to.distanceTo(to) < 2 && this.flank.pos.distanceTo(pos) > 0.6) return this.flank.pos;
+    const from = Math.atan2(pos.x - to.x, pos.z - to.z), d = Math.max(near, Math.min(far, pos.distanceTo(to)));
+    let best = to, bestD = Infinity;
+    for (const r of [d, Math.max(near, d * 0.7)]) for (const a of AMBUSH.angles) for (const side of [-a, a]) {
+      const [x, z] = world.toCell(to.x + Math.sin(from + side) * r, to.z + Math.cos(from + side) * r);
+      if (world.isSolid(x, z)) continue;
+      const p = world.cellCenter(x, z), walk = p.distanceTo(pos);
+      if (walk >= bestD || world.bigGap(p.y, to.y) || !world.hasLOS(p.x, p.z, to.x, to.z, p.y, to.y) || world.coverBetween(p.x, p.z, to.x, to.z)) continue;
+      best = p; bestD = walk;
+    }
+    this.flank = { pos: best.clone(), to: to.clone(), until: elapsed + 2 };
+    return this.flank.pos;
   }
 
   /** 遠程的交戰距離：near～far 之間停下，reach 內才開火，speed 是逼近的速度 */
@@ -935,7 +988,7 @@ export class Enemy {
     if (w.kind === 'gun') this.raid.fireHitscan(this, false, muzzle, this.yaw, spread, shot, this.t.dmgMul, crit);
     else this.raid.fireProjectile(this, false, muzzle, this.yaw, spread, {
       damage: (shot.damage ?? shot.dmgMax) * this.t.dmgMul, pen: shot.pen, speed: shot.speed ?? shot.speedMax,
-      range: shot.range, type: w.kind === 'bow' ? 'arrow' : 'bolt', noise: shot.noise, crit,
+      range: shot.range, type: w.kind === 'bow' ? 'arrow' : 'bolt', noise: shot.noise, crit, smash: shot.smash,
     });
     w.draw = 0;
   }
@@ -1165,6 +1218,7 @@ export class Enemy {
     const len = Math.max(0.01, this.raid.world.shotDist(m.x, m.y, m.z, Math.sin(this.yaw), slope, Math.cos(this.yaw), this.weapon.def.range));
     line.visible = true;
     line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, Math.hypot(len, slope * len));
+    tintAimLine(line, this.breaksCover);
     line.rotation.x = -Math.atan(slope);
     if (this.t.warnAll) {
       line.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ');

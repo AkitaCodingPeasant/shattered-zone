@@ -147,6 +147,12 @@ export const SPACING = { spot: 1.5, walk: 1.5, stand: 1.1, steer: 1.2, followRat
 
 export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
 
+/**
+ * 槍手對付躲在矮掩體後的人：share 留在原地瞄準、等他露頭的機率，其餘繞到側面；wait 最多等多久，flank 繞多久後重新決定；
+ * react 對方露頭後多久開火（乘難度的 pace）；angles 從對方看，繞到偏多少角度的位置
+ */
+export const AMBUSH = { share: 0.5, wait: [3, 5], flank: [4, 6], react: 0.35, angles: [0.7, 1.1, 1.5, 1.9] };
+
 export const SHOTGUN = { near: 2, far: 0.6 };
 
 /**
