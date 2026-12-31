@@ -44,7 +44,7 @@ export function updatePursuit(e, dt) {
 }
 
 /** 對手看得到、沒還手，離自己 d 公尺：決定要不要衝、追不上時放棄 */
-function tickChase(e, dt, d) {
+function tickChase(e, dt, d, patience = PURSUIT.patience) {
   const now = e.raid.elapsed;
   if (now < e.quitUntil) {
     if (d > e.quitNear) return;
@@ -52,7 +52,7 @@ function tickChase(e, dt, d) {
     e.charging = true;
   } else if (!e.charging) e.charging = d <= PURSUIT.charge;
   if (!e.charging || d <= strikeRange(e)) { e.chaseT = 0; return; }
-  if ((e.chaseT += dt) >= PURSUIT.patience) quit(e, d);
+  if ((e.chaseT += dt) >= patience) quit(e, d);
 }
 
 function quit(e, d) {
@@ -70,9 +70,9 @@ function quit(e, d) {
  * 有沒有還手看整隊：打過任何一個隊員都算。沒有體力的設定，只在這種追擊裡會力竭。
  */
 export function updateMercenaryPursuit(e, dt) {
-  const { raid } = e, now = raid.elapsed, { run, rest, restart } = ENEMY_STAMINA;
+  const { raid } = e, now = raid.elapsed, { run, rest, restart } = ENEMY_STAMINA, keen = e.drill?.chase ?? 1; // 獵手追得比較久
   if (e.easy && e.running) {
-    e.stamina = Math.max(0, e.stamina - dt / run);
+    e.stamina = Math.max(0, e.stamina - dt / (run * keen));
     if (!e.stamina) e.winded = true;
   } else {
     e.stamina = Math.min(1, e.stamina + dt / rest);
@@ -84,8 +84,8 @@ export function updateMercenaryPursuit(e, dt) {
   if (!e.easy) { e.charging = true; e.chaseT = e.quitUntil = 0; return; }
   if (!e.sees || e.state !== 'combat') return;
   const d = flat(e.pos, raid.player.pos);
-  tickChase(e, dt, d);
-  if (e.charging && d > CHASE.closeRange && flat(e.pos, e.origin) > CHASE.leash[2]) quit(e, d);
+  tickChase(e, dt, d, PURSUIT.patience * keen);
+  if (e.charging && d > CHASE.closeRange && flat(e.pos, e.origin) > CHASE.leash[2] * keen) quit(e, d);
 }
 
 /** 玩家沒還手時的移動速度：衝刺與力竭；看丟了就用走的過去查 */
