@@ -2902,7 +2902,7 @@ export class Raid {
   invKey(code, src, idx) {
     const key = hotKey(code), it = key ? this.invList(src)?.get(idx) : null;
     if (!it) return;
-    this.ui.message(assignHot(this.player.bag.items(), key, it));
+    assignHot(this.player.bag.items(), key, it);
     this.ui.renderInv();
   }
 
@@ -2947,7 +2947,6 @@ export class Raid {
     else if (cat === 'rune') this.equipRune(src, idx);
     else if (cat === 'armor' || packOf(it)) this.equipGear(src, idx);
     else if (modSlotOf(it.id)) this.quickInstall(src, idx);
-    else this.ui.message(`${ITEMS[it.id].name}不能裝備`);
   }
 
   /** 打開詳情視窗（武器是改裝面板；容器裡的背包會列出內容） */
@@ -2981,11 +2980,10 @@ export class Raid {
     p.refreshModel();
   }
 
-  /** 裝上符文（手環滿了就提示） */
+  /** 裝上符文（手環滿了就不動） */
   equipRune(src, idx) {
     const s = this.player.runes.slots.findIndex((x) => !x);
-    if (s < 0) { this.ui.message('符文手環已滿', '#ff8a6a'); return; }
-    moveItem(this.invList(src), idx, this.invList('rune'), s);
+    if (s >= 0) moveItem(this.invList(src), idx, this.invList('rune'), s);
   }
 
   /** 穿上盔甲、背上背包（換下來的放回原處） */
@@ -3006,7 +3004,7 @@ export class Raid {
   }
 
   /**
-   * 背包 UI 操作。kind：detail（中鍵 = 詳情）/ primary（左鍵 = 詳情視窗裡選槽）/ secondary（右鍵 = 使用醫療包或換上裝備，不搬移）/ move（Shift＋左鍵 = 搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
+   * 背包 UI 操作。kind：detail（雙擊、中鍵 = 詳情）/ primary（左鍵 = 詳情視窗裡選槽）/ secondary（右鍵 = 使用醫療包或換上裝備，不搬移）/ move（Shift＋左鍵 = 搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
    * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號或 AMMO_SLOT、panel 的按鈕
    */
   invAction(kind, src, idx, arg, win = null) {
@@ -3037,8 +3035,7 @@ export class Raid {
       this.equipOnly(src, idx);
     } else if (kind === 'secondary') {
       if (!ITEMS[it.id].kit) { if (canWear(it)) this.equipOnly(src, idx); }
-      else if (p.bag.has(it)) p.startHeal(it);
-      else this.ui.message('先拿到口袋或背包才能使用');
+      else if (p.bag.has(it)) p.startHeal(it); // 還在箱子、屍體上的不能用
     }
     this.ui.renderInv();
   }

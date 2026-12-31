@@ -16,15 +16,12 @@ export function hotKey(code) {
   return n >= HOT_FIRST && n < HOT_FIRST + HOT_COUNT ? n : 0;
 }
 
-/** 把身上的物品 it 指定到數字鍵 key，原本在這個鍵上的讓出來；已經在這個鍵就清掉。carried 是口袋與背包裡的東西。回傳給玩家看的文字 */
+/** 把身上的物品 it 指定到數字鍵 key，原本在這個鍵上的讓出來；已經在這個鍵就清掉。carried 是口袋與背包裡的東西，不在裡面的不能登記 */
 export function assignHot(carried, key, it) {
-  const { name } = ITEMS[it.id];
-  if (!canHotkey(it.id)) return `${name}不能放進快捷欄`;
-  if (!carried.includes(it)) return '先放進口袋或背包，才能設定快捷鍵';
-  if (it.hot === key) { delete it.hot; return `快捷鍵 ${key} 已清空`; }
+  if (!canHotkey(it.id) || !carried.includes(it)) return;
+  if (it.hot === key) { delete it.hot; return; }
   for (const o of carried) if (o.hot === key) delete o.hot;
   it.hot = key;
-  return `按 ${key} 使用這個${name}`;
 }
 
 /** 解除不在身上的：all 是可能登記過的物品，carried 是口袋與背包裡的東西。回傳還登記著的 */

@@ -90,7 +90,7 @@ export class RaidUI {
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
-    // 物品格：中鍵（詳情）、右鍵（使用或換上）、Shift＋左鍵（搬移，拖曳是拆分）、Alt＋左鍵（只裝備）、
+    // 物品格：雙擊、中鍵（詳情）、右鍵（使用或換上）、Shift＋左鍵（搬移，拖曳是拆分）、Alt＋左鍵（只裝備）、
     // 左鍵拖曳（R 旋轉）、Delete 丟在地上、4～9 放進快捷欄
     const live = () => this.raid && this.raid.invOpen;
     this.dd = new DragDrop(this.el.inv, {

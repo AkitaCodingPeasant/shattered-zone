@@ -7,7 +7,7 @@ import { closeSplit, openSplit, splitOpen } from './splitBox.js';
  *   右鍵點擊 → click('secondary', src, idx, cell)  （使用或換上，不搬移）
  *   Shift＋左鍵 → click('move', src, idx, cell)     （只搬移，不裝備）
  *   Alt＋左鍵   → click('equip', src, idx, cell)    （只裝備），按下就算，不用等放開
- *   中鍵點擊 → click('middle', src, idx, cell)     （查看詳情）
+ *   中鍵點擊、左鍵雙擊 → click('middle', src, idx, cell)（查看詳情）
  *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
  *   Shift＋左鍵拖曳一疊物品 → 拆分：放開後選數量（splitBox.js），再呼叫 drop（opts.split = 數量）或 dropOutside(src, idx, 數量)
  *   拖曳中按 R 旋轉物品
@@ -60,6 +60,11 @@ export class DragDrop {
       if (!cell) return;
       e.preventDefault(); // 不要變成瀏覽器的自動捲動
       if (!this.drag) hooks.click('middle', cell.dataset.src, +cell.dataset.idx, cell);
+    });
+    root.addEventListener('dblclick', (e) => {
+      const cell = e.target.closest('.cell[data-src]');
+      // 可選的配件點一下就裝上了；按著 Shift、Alt 連點是在搬東西、換裝備
+      if (cell && cell.dataset.install == null && !e.shiftKey && !e.altKey && !splitOpen()) hooks.click('middle', cell.dataset.src, +cell.dataset.idx, cell);
     });
     root.addEventListener('contextmenu', (e) => {
       const cell = e.target.closest('.cell[data-src]');

@@ -849,7 +849,6 @@ export class Player {
   useHot(key) {
     const kit = this.bag.items().find((it) => it.hot === key);
     if (kit) this.startHeal(kit);
-    else this.raid.ui.message(`快捷鍵 ${key} 還沒指定物品`);
   }
 
   /** 使用身上的醫療包 item */
