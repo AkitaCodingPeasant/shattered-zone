@@ -1,6 +1,6 @@
 # 破碎邊境 Shattered Zone
 
-<img src="docs/media/title.webp" width="800" alt="破碎邊境：傭兵在柳渡村溪口的黃昏等船">
+<img src="docs/media/title.gif" width="800" alt="破碎邊境：傭兵在柳渡村溪口的黃昏等船">
 
 西方奇幻題材的俯視角單人搜打撤遊戲，用 Three.js 製作，在瀏覽器裡就能玩。
 
@@ -10,55 +10,55 @@
 
 ## 戰鬥
 
-<img src="docs/media/gunfight.webp" width="800" alt="在港城市集用雙管槍近距離開火">
+<img src="docs/media/gunfight.gif" width="800" alt="在港城市集用雙管槍近距離開火">
 
 火槍威力大，但裝填慢，槍聲還會引來敵人；弓弩和近戰適合潛行。連續開火會讓準星張開，停火後才慢慢收回。武器可以改裝，彈藥有穿甲等級，盔甲也各有擅長擋的攻擊。
 
-<img src="docs/media/runes.webp" width="800" alt="施放震地擊，落地時震開周圍的敵人">
+<img src="docs/media/runes.gif" width="800" alt="施放震地擊，落地時震開周圍的敵人">
 
 手環上能裝三張符文：跳進敵群震地、瞬移、升起石壁，或看穿牆後的敵人。長劍、大劍與軍刀還能用「刀返」反擊。
 
-<img src="docs/media/boss.webp" width="800" alt="在柳渡村的碼頭對上蒼鷺艾德蒙和他的盾兵">
+<img src="docs/media/boss.gif" width="800" alt="在柳渡村的碼頭對上蒼鷺艾德蒙和他的盾兵">
 
 Boss 各有招式。有人帶著盾兵推進，有人逼你離開掩體。打倒他們，可以拿到專屬的武器、盔甲與符文。
 
 ## 邊境上的人
 
-<img src="docs/media/factions.webp" width="800" alt="六個陣營的士兵：劫掠民、黑商、正規軍、獵巫者、格森斯獵團、拾荒者">
+<img src="docs/media/factions.gif" width="800" alt="六個陣營的士兵：劫掠民、黑商、正規軍、獵巫者、格森斯獵團、拾荒者">
 
 劫掠民、黑商、正規軍、獵巫者、格森斯獵團和拾荒者各有地盤、武器與盔甲，看穿著就認得出來。有些陣營一見面就開打，你可以等他們打完再進場。
 
-<img src="docs/media/map.webp" width="800" alt="俯瞰海崖港城的碼頭、市集與城堡">
+<img src="docs/media/map.gif" width="800" alt="俯瞰海崖港城的碼頭、市集與城堡">
 
 從溪谷裡的柳渡村、海崖港城到斷風山驛，三張大地圖靠貨船與礦車道相連，可以從一張直接前往下一張。高低差、掩體和視線都會影響戰鬥，有些門要先找到鑰匙。
 
 ## 每一局都不一樣
 
-<img src="docs/media/convoy.webp" width="800" alt="獵巫者的車隊護送貨車經過港城的田園">
+<img src="docs/media/convoy.gif" width="800" alt="獵巫者的車隊護送貨車經過港城的田園">
 
 鐘聲或號角響起，就表示邊境上出了事：車隊經過、撤離點封閉、別處的 Boss 路過、大軍壓境，或兩軍在你面前開戰。可以搶貨車，也可以躲遠一點。
 
-<img src="docs/media/night.webp" width="800" alt="夜裡的斷風山驛，提燈照亮石牆間的走道">
+<img src="docs/media/night.gif" width="800" alt="傭兵在夜裡走過斷風山驛，路燈照亮地面">
 
 戰局裡 30 分鐘是一天。入夜後，路燈、火把和爐灶會照亮周圍；有些事件只在夜裡發生。戰局沒有時間限制，傭兵和敵人會陸續進場。
 
-<img src="docs/media/blood.webp" width="800" alt="血色長夜裡，三名白渡鴉圍住傭兵">
+<img src="docs/media/blood.gif" width="800" alt="血色長夜裡，三名白渡鴉圍住傭兵">
 
 三名白渡鴉現身時，天空會變成血紅色，時間也跟著停住。全數擊倒他們，或活著撤離，天才會亮。
 
 ## 回到藏身處
 
-<img src="docs/media/hideout.webp" width="800" alt="藏身處的大廳、地圖桌、倉庫與軍械廳">
+<img src="docs/media/hideout.gif" width="800" alt="傭兵從藏身處的地圖桌旁走向倉庫">
 
 藏身處是公會底下的舊地下室，可以自由走動。在這裡擴建倉庫、製作工具、在訓練場試武器，把收藏掛上軍械廳的牆，或睡一覺，換個時間出發。
 
-<img src="docs/media/stash.webp" width="800" alt="格子倉庫、出戰裝備與背包">
+<img src="docs/media/stash.gif" width="800" alt="整理倉庫，把弓和盔甲拖到身上">
 
 抵達撤離點就能保留所有戰利品；倒下的話，只剩貼身鐵匣裡的東西。敵人的背包要花時間搜，來不及就整個背走。六位商人各賣各的貨，完成任務、取得信任後，會拿出更好的東西，有些只接受以物易物。
 
 ## Boss 競技場
 
-<img src="docs/media/arena.webp" width="800" alt="三名 Boss 在競技場混戰">
+<img src="docs/media/arena.gif" width="800" alt="多名 Boss 在競技場混戰">
 
 讓 Boss、敵人小隊和你自己組隊對戰，最多四隊混戰。也可以只在一旁觀戰。
 
