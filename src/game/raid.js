@@ -2994,7 +2994,7 @@ export class Raid {
   }
 
   /**
-   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 自動判斷搬移或裝備）/ move（Shift＋左鍵 = 只搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
+   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 自動判斷搬移、裝備或使用醫療包）/ move（Shift＋左鍵 = 只搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
    * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號或 AMMO_SLOT、panel 的按鈕
    */
   invAction(kind, src, idx, arg, win = null) {
@@ -3034,6 +3034,7 @@ export class Raid {
       else if (cat === 'rune') this.equipRune(src, idx);
       else if (cat === 'armor') this.equipGear(src, idx);
       else if (modSlotOf(it.id) && p.modTarget(it.id) >= 0) this.quickInstall(src, idx);
+      else if (ITEMS[it.id].kit) p.startHeal(it);
       else {
         this.moveOnly(src, idx); // 口袋 ↔ 背包
       }
