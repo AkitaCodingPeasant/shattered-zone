@@ -34,6 +34,7 @@ export class MarchGroup extends EnemyGroup {
     this.boss = null;      // 一起走的 Boss（用自己的行為，跟著集合點走）
     this.followers = [];   // Boss 的手下，站在隊伍後面的位置
     this.vanguard = null;  // 走在最前面的盾兵（squadShield.js），也算在 followers 裡
+    this.station = null;   // 守住的位置 { pos, group }（station.js），離場時清掉
     this.parked = false;   // 固定駐守：離玩家遠就跟一般敵人一樣休眠
   }
 

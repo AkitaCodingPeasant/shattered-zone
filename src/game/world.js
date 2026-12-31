@@ -553,6 +553,13 @@ export class World {
     return this.coverDist(ax, az, dx / d, dz / d, d) < d;
   }
 
+  /** 從 a 打 b 時，擋住的只有子彈有機會穿過的矮掩體或窗戶（沒有樹） */
+  lowCoverBetween(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+    if (d < 1e-4 || this._dda(this.map.shotBlock, a.x, a.z, dx / d, dz / d, d) < d) return false;
+    return this.coverDist(a.x, a.z, dx / d, dz / d, d) < d;
+  }
+
   shelteredFrom(threat, pos) {
     return !this.hasLOS(threat.x, threat.z, pos.x, pos.z, threat.y, pos.y) ||
       this.coverBetween(threat.x, threat.z, pos.x, pos.z);

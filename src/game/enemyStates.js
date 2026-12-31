@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { CHASE, GUNNER, HOLD, OUTNUMBERED, SEARCH, SPACING } from '../data/enemyAI.js';
+import { CHASE, GUNNER, HOLD, OUTNUMBERED, PURSUIT, SEARCH, SPACING } from '../data/enemyAI.js';
+import { GARRISON_POST } from '../data/raidEvents.js';
 import { flat, pointTaken, searcherNear, searches, someoneElseChecks } from './enemySquad.js';
 import { doIdle } from './enemyGroup.js';
 import { holdPost } from './coverGunner.js';
+import { stalk, strikeRange } from './pursuit.js';
+import { keepStation, mayAdvance, stationStruck } from './station.js';
 import { advanceBehindShield } from './shelter.js';
 import { WARY_RANGE, WARY_WARN } from './factions.js';
 import { angleDiff, rand, randInt } from '../core/util.js';
@@ -66,10 +69,25 @@ function takeCover(e, dt, from) {
     const find = (range, center) => e.raid.world.findCoverPath(e.pos, from, e.radius, range,
       { limit: COVER_LIMIT, taken: (p) => spotTaken(e, p), center });
     const gun = gunToJoin(e, from);
-    e.path = (gun && find(OUTNUMBERED.rally, gun.pos)) ?? find(e.view) ?? [];
+    e.path = (gun && find(OUTNUMBERED.rally, gun.pos)) ?? find(e.station ? GARRISON_POST.cover : e.view) ?? [];
   }
   if (e.path.length) e.followPath(dt, e.t.run, e.path.length === 1 ? 0.05 : undefined);
   else watchPoint(e, dt, from);
+}
+
+/**
+ * 守點的人看不到對手：不出去找。被打過就躲進掩體盯著那邊，沒被打就退回範圍內看著，太久沒動靜才回崗位。
+ * 對手動過手、隊友還看得到他時例外，照常過去支援。回傳 true = 這格處理完了
+ */
+export function holdStation(e, dt) {
+  const f = e.foe;
+  if (!e.station || !f || f.visible || !['track', 'search', 'guard'].includes(e.state)) return false;
+  const age = e.raid.elapsed - f.infoAt;
+  if (age < 0.6 && !f.blind && stationStruck(e, f.actor)) return false;
+  if (age > GARRISON_POST.wait) { f.cleared = true; e.thinkSoon(); }
+  else if (e.memory.tier(f) === 3) takeCover(e, dt, f.pos);
+  else if (!keepStation(e, dt, f.pos)) watchPoint(e, dt, f.pos);
+  return true;
 }
 
 /** 在 center 附近隨意查看 */
@@ -130,8 +148,14 @@ const suspect = {
       s.phase = 'go';
       s.wait = rand(...LOOK_TIME);
       // 槍和拾荒者躲著看，刀過去查；已經離開戰位置太遠的刀也躲著看
-      s.hide = !e.rushes || e.f.flees || e.leashed || e.pos.distanceTo(e.origin) > CHASE.leash[1];
+      s.hide = !!e.station || !e.rushes || e.f.flees || e.leashed || e.pos.distanceTo(e.origin) > CHASE.leash[1];
       e.coverAt = 0;
+    }
+    // 守點的人聽到聲音只轉向查看
+    if (e.station && s.kind !== 'shot') {
+      watchPoint(e, dt, s.pos);
+      if (s.t >= s.wait) done();
+      return;
     }
     if (s.hide) {
       takeCover(e, dt, s.pos);
@@ -176,9 +200,19 @@ const combat = {
     const p = e.target;
     if (e.alertT > 0) { e.alertT -= dt; watchPoint(e, dt, p.pos); return; }
     const d = e.pos.distanceTo(p.pos), close = d <= CHASE.closeRange;
-    if (e.isMelee && advanceBehindShield(e, dt, p.pos)) return;
+    // 守點：對手在範圍外又沒動手，只在原地應戰，不追出去
+    const stay = !!e.station && !mayAdvance(e, p);
+    e.holding = false;
+    if (stay) {
+      const strike = e.rushes && d <= strikeRange(e);
+      if (!strike && e.aimT == null && keepStation(e, dt, p.pos)) return;
+      if (!strike && e.rushes) { watchPoint(e, dt, p.pos); return; }
+      e.holding = true;
+    }
+    if (!stay && e.isMelee && advanceBehindShield(e, dt, p.pos)) return;
     if (e.rushes) {
-      if (!close && e.aimT == null && (e.givesUpChase(d) || e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
+      if (stalk(e, dt, p.pos)) return;
+      if (!close && e.aimT == null && ((!e.easy && e.givesUpChase(d)) || e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
       if (e.isMelee) e.meleeCombat(dt, d, e.yawTo(p.pos));
       else e.rangedCombat(dt, d, e.yawTo(p.pos));
       // 走不到：先躲起來，過一陣子再試
@@ -186,7 +220,7 @@ const combat = {
       return;
     }
     if (e.posts && !close && holdPost(e, dt, p.pos)) return;
-    e.holding = (e.outnumbered || e.leashed) && !close;
+    e.holding = stay || ((e.outnumbered || e.leashed) && !close);
     // 退守：先進掩體，之後看得到才開火
     if (e.outnumbered && !close && e.aimT == null && (e.path.length || e.raid.elapsed >= e.coverAt)) {
       takeCover(e, dt, p.pos);
@@ -194,8 +228,11 @@ const combat = {
     }
     e.rangedCombat(dt, d, e.yawTo(p.pos));
   },
-  exit(e) { e.aimT = null; e.holding = false; e.quick = false; },
+  exit(e) { e.aimT = null; e.holding = e.backing = false; e.quick = false; },
 };
+
+/** 去查消失點的速度：玩家沒還手就用走的 */
+const lookSpeed = (e) => (e.easy ? PURSUIT.walk : e.rushes ? e.t.run : e.t.speed);
 
 /** 前往消失點；包抄的人先走完指定的路線 */
 function approach(e, dt, f, speed) {
@@ -263,6 +300,8 @@ const track = {
   update(e, dt) {
     const f = e.foe;
     const lose = () => { f.lost = true; e.thinkSoon(); };
+    // 已經放棄追擊，對方又離開視線：不去找
+    if (e.easy && e.raid.elapsed < e.quitUntil) { f.cleared = true; e.thinkSoon(); return; }
     // 據點槍手：視線斷了先守在掩體，不急著追
     if (e.posts && !f.blind && e.raid.elapsed - f.infoAt < GUNNER.memory && holdPost(e, dt, f.pos)) return;
     // 盾兵還在推進：繼續跟在他後面
@@ -271,7 +310,7 @@ const track = {
     if (e.isMelee && e.group.shieldDown) { if (approach(e, dt, f, e.t.run)) lose(); return; }
     if (e.outnumbered || e.recovering || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
-      if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();
+      if (approach(e, dt, f, lookSpeed(e))) lose();
       return;
     }
     // 不知道是誰打的：先躲好
@@ -292,9 +331,9 @@ const search = {
     if (!e.isMelee) e.watching = true;
     if ((e.searchT -= dt) <= 0) { done(); return; }
     if (e.searchPhase === 'go') {
-      if (!approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) return;
+      if (!approach(e, dt, f, lookSpeed(e))) return;
       e.searchPhase = 'look';
-      e.searchT = CHASE.searchTime;
+      e.searchT = e.easy ? PURSUIT.searchTime : CHASE.searchTime;
       // 一起搜的人分著查
       e.spots = task ? (task.spots ??= hidingSpots(e, f.pos)) : hidingSpots(e, f.pos);
       e.idleT = SPOT_LOOK;

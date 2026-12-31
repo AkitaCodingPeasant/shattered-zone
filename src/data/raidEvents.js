@@ -151,6 +151,11 @@ export const WHITE_HUNT = { count: 3, every: 1, skip: 60, pace: 4.6, stall: 20 }
 export const SIGHTING = { every: 8, off: 8, r: 18 };
 export const LOCKDOWN = { time: 300, squads: 4, size: 5, hear: 150, leg: [40, 170] };
 export const GARRISON = { time: 600, size: 4, crate: [5, 9] };
+/**
+ * GARRISON_POST 守軍的守點範圍（公尺，從撤離點量）：range 對手沒動手時，走進這麼近才上前，自己離開這麼遠就退回；slack 對手要再退出多遠才停止追；
+ *   back 退到這麼近才算歸位；cover 被看不到的人打時，找掩體的範圍；wait 看不到人多久後回崗位（秒）
+ */
+export const GARRISON_POST = { range: 12, slack: 2, back: 6, cover: 10, wait: 10 };
 /** 駐守的盾兵：和渡口盾兵同一套打法（data/ferryKnight.js），生命等再乘 ELITE.suppress。keep 走到離對手多近才停：會一路貼上去用盾推人 */
 export const GARRISON_SHIELD = { ...FERRY_GUARDS.shield, name: '盾兵', keep: 1.3 };
 /**

@@ -12,6 +12,7 @@ import { pick, rand, randInt, shuffle } from '../core/util.js';
 import { Enemy, ENEMY_TYPES, STANDARD_ENEMY_MOVEMENT } from './enemy.js';
 import { factionOf, sameCombatSide, WARY_RANGE } from './factions.js';
 import { SKILLS, Skill } from './skills.js';
+import { easySpeed, stalk, updateMercenaryPursuit } from './pursuit.js';
 import { SquadMood } from './squadMood.js';
 
 export const TEAM_LIMIT = 4;
@@ -84,10 +85,16 @@ export class Mercenary extends Enemy {
     this.extracted = false;
     this.travelGoal = null;
     this.pendingEvasion = null;
+    // 近戰追沒還手的玩家（pursuit.js）
+    this.origin = this.pos.clone(); // 開戰時的位置
+    this.easy = this.charging = this.winded = this.backing = false;
+    this.stamina = 1;
+    this.chaseT = this.quitAt = this.quitUntil = this.quitNear = 0;
   }
 
   get alive() { return !this.dead && !this.extracted; }
   get mergesModel() { return true; }
+  get ambushes() { return !(this.weapon.def.pellets > 1) && !this.drill?.rush; }
   get mode() { return this.raid.mode; }
   get aimDuration() {
     return this.opening ? Math.max(this.shotTime, TEMPER_RULES.warn) : this.shotTime;
@@ -166,6 +173,7 @@ export class Mercenary extends Enemy {
       this.pendingEvasion = null;
       if (this.canEvade && (!attacker || attacker.alive)) this.startEvasion(yaw, attacker, lateral);
     }
+    if (this.alive) updateMercenaryPursuit(this, dt);
     super.update(dt);
   }
 
@@ -285,7 +293,20 @@ export class Mercenary extends Enemy {
     this.attackGap = this.squad.takeTurn(this, foe, Math.max(this.raid.elapsed, this.wakeAt)) - this.raid.elapsed;
   }
 
+  stopMoving() { this.path = []; this.repathT = 0; }
+
+  followPath(dt, speed, arrival) {
+    if (!this.easy || speed !== this.t.run) return super.followPath(dt, speed, arrival);
+    const pace = easySpeed(this), done = super.followPath(dt, pace, arrival);
+    if (!done && pace > this.t.speed) this.running = true;
+    return done;
+  }
+
+  /** 子彈從身邊飛過（交戰中也會通知） */
+  noteShot(shooter) { this.squad.struckAt.set(shooter, this.raid.elapsed); }
+
   onAttacked(attacker, ...rest) {
+    if (attacker && !rest[1]) this.noteShot(attacker); // 流血不算
     const mark = this.squad.mood.marks.get(attacker);
     if (mark) mark.opening = false; // 對方已經還手，不用再讓
     if (this.alive && attacker?.alive && !sameCombatSide(this, attacker)) this.squad.alarm();
@@ -335,6 +356,11 @@ export class Mercenary extends Enemy {
   /** 看丟目標先守 hold 秒；裝填、受傷用藥時躲到掩體後，好了才出來 */
   doCombat(dt) {
     const w = this.weapon, now = this.raid.elapsed;
+    // 近戰對沒還手的玩家：還沒衝就用走的逼近；已經放棄、又看不到人，就回去做原本的事
+    if (this.easy && !w.melee) {
+      if (this.sees && stalk(this, dt, this.target.pos)) { this.lastKnown.copy(this.target.pos); this.lostT = 0; return; }
+      if (!this.sees && now < this.quitUntil) { this.rally(); return; }
+    }
     if (this.drill?.hold && !this.isMelee && !this.sees && this.lostT < this.drill.hold) {
       this.lostT += dt;
       this.aimT = null;
@@ -429,6 +455,7 @@ export class MercenarySquad {
     this.retreatSniper = null;
     this.rivals = new Set();
     this.contacts = new Map();
+    this.struckAt = new WeakMap(); // 敵人 → 最後一次打中隊員或子彈擦過的時間
     this.turns = new Map(); // 敵人 → { by, at } 最近一個對他舉槍的隊員與時間
     this.mission = mission;
     this.goal = null;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { y } from './bossGear.js';
 import {
-  BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_HOP_SWEEP, BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP,
+  BARON_BREAK, BARON_BURST, BARON_CLEAVE, BARON_COMBO_CLEAVE, BARON_COUNTER, BARON_HOP_SWEEP, BARON_QUICK, BARON_RELOAD, BARON_ROLL, BARON_SLIDE, BARON_STEP,
   BARON_SWEEP, BARON_VOLLEY,
 } from '../data/baron.js';
 
@@ -50,6 +50,14 @@ const burst = {
 const quick = {
   name: '快速點射', shots: Q.shots,
   frames: [[0, ready], [Q.shots[0] * 0.6, aim], [Q.shots.at(-1) + 0.1, aim], [Q.shots.at(-1) + Q.end, ready]],
+};
+
+// 破掩射擊：沉下重心、符文發亮，站定瞄準後連開兩槍。
+const K = BARON_BREAK;
+const braced = { ...aim, body: [0, -0.07, 0], glow: 1, footR: [0.12, 0, -0.18], footL: [-0.1, 0, 0.2] };
+const breaker = {
+  name: '破掩射擊', shots: K.shots,
+  frames: [[0, ready], [0.25, { ...braced, glow: 0.4 }], [K.shots[0], braced], [K.shots.at(-1) + 0.1, braced], [K.shots.at(-1) + K.end, ready]],
 };
 
 // 滑鏟：身體後仰壓低，前腳伸直、後腳屈起，槍身保持水平。
@@ -217,7 +225,7 @@ export function baronVolley(targets) {
 }
 
 export const BARON_CLIPS = {
-  burst, quick, slide: baronSlide(S.shots), volley: baronVolley(VOLLEY_PREVIEW), sweep, hopSweep, cleave, comboCleave,
+  burst, quick, break: breaker, slide: baronSlide(S.shots), volley: baronVolley(VOLLEY_PREVIEW), sweep, hopSweep, cleave, comboCleave,
   stepRight: stepClip(1), stepLeft: stepClip(-1), counterRight: counterClip(1), counterLeft: counterClip(-1), roll, reload,
 };
 export const BARON_CLIP_IDS = Object.keys(BARON_CLIPS);

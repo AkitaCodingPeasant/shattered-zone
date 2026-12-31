@@ -110,7 +110,7 @@ export class StagArcher extends Enemy {
     if (this.act) { this.act.t += dt; this[this.act.kind](dt, this.act); return; }
     if (flat(this.pos, this.anchor) > STAG_AI.leash) { this.giveUp(); return; }
 
-    const { world } = this.raid, d = flat(this.pos, this.lastKnown), yaw = this.yawTo(this.lastKnown);
+    const d = flat(this.pos, this.lastKnown), yaw = this.yawTo(this.lastKnown);
     if (!this.sees || !t) {
       if (this.chase(dt, this.lastKnown, this.t.run) || this.lostT > STAG_AI.giveUp) this.enterSearch(this.lastKnown, true);
       return;
@@ -119,7 +119,7 @@ export class StagArcher extends Enemy {
     const wait = Math.max(this.gapT, (1 - this.drawn) * STAG_SHOT.draw, STAG_SHOT.lock - this.seenT); // 離放箭還有多久
     this.face(wait <= STAG_SHOT.warn ? aim : yaw, dt, STAG_AI.turn);
     if (d < STAG_SLIDE.near && this.trySlide(yaw)) return;
-    const covered = world.coverBetween(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
+    const covered = !this.raid.canShoot(this.pos, t);
     if (covered || d > STAG_AI.far + 4) { this.seenT = 0; this.chase(dt, t.pos, this.t.run); return; }
     this.path = [];
     this.glide(dt, yaw, d, STAG_AI.glide * (this.drawn > 0 ? STAG_SHOT.slow : 1));

@@ -46,6 +46,6 @@ export function advanceBehindShield(e, dt, foe, follow = false) {
 export function followShield(e, dt) {
   const shield = e.group.vanguard;
   if (!e.isMelee || !shield?.alive || shield.resting || e.state === 'combat' || e.state === 'track' || e.state === 'flee') return false;
-  if (e.state === 'search' && shield.state !== 'combat') return false;
+  if ((e.state === 'search' || e.station) && shield.state !== 'combat') return false; // 守點的隊伍不去查看聲音
   return advanceBehindShield(e, dt, shield.lastKnown, true);
 }

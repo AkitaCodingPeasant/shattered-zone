@@ -5,6 +5,13 @@ export const WEAPON_DUR = 100;      // 武器的原始耐久（磨損見 durabil
 export const CRIT_MUL = 1.25;      // 玩家遠程爆擊的傷害倍率
 export const ENEMY_CRIT_MUL = 1.5; // 敵人與傭兵遠程爆擊的傷害倍率
 export const HIT_RADIUS = 0.5;    // 遠程命中判定半徑（公尺）
+// 開火露頭：遠程開火後 time 秒內（拉弓時也算），別人的子彈與箭有 pierce 的機率穿過矮掩體、窗戶打中他，雙方都適用
+export const EXPOSE = { time: 1, pierce: 0.5 };
+/**
+ * Boss 的破掩攻擊（黃線，射穿矮掩體與窗戶）：對手被掩體擋住累計每 every 秒擲一次，chance 各 Boss 擲中的機率。
+ * josh 賈許站定預警 time 秒後連射，最後 lock 秒鎖定方向；男爵的在 data/baron.js 的 BARON_BREAK
+ */
+export const COVER_BREAK = { every: 1.5, chance: { baron: 0.4, josh: 0.25 }, josh: { time: 0.65, lock: 0.15 } };
 export const CHAIN_AT = 0.4;      // 近戰收刀進行到 40% 就能接下一段／被移動取消（招式的 chainAt 優先）
 export const BOW_COOL = 0.25;     // 弓射出後多久才能再拉弓（秒）
 export const BLOOM_DECAY = 0.05;  // 射擊擴散（武器的 bloom）每秒收回多少（弧度）

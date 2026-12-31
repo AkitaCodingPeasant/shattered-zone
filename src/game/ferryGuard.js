@@ -269,6 +269,8 @@ class BowGuard extends FerryGuard {
     this.cover = null;
   }
 
+  get exposed() { return !!this.target?.alive && this.sees && this.raid.canShoot(this.pos, this.target); }
+
   /** 從開始探頭到縮回盾後。 */
   get peeking() { return !!this.act && this.act.t < FERRY_BOW.back; }
 

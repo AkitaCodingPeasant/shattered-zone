@@ -446,7 +446,7 @@ class GateGunner extends watchman(Enemy) {
   lineFrom(pos, foe) {
     const { world } = this.raid, d = flatDist(pos, foe.pos);
     if (d < 0.5) return true;
-    return !world.coverBetween(pos.x, pos.z, foe.pos.x, foe.pos.z) &&
+    return this.raid.canShoot(pos, foe) &&
       world.shotDist(pos.x, pos.y + 1, pos.z, (foe.pos.x - pos.x) / d, (foe.pos.y - pos.y) / d, (foe.pos.z - pos.z) / d, d) >= d;
   }
 

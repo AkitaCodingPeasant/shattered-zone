@@ -16,7 +16,7 @@
  *   careful 射線上有不相干的人就先不開火；leaves 背包裝滿就提早撤離；yields 玩家走近時舉著武器後退，不會開火
  *   reckless 敢惹會全圖記仇的格森斯獵團
  *   drill   個人的打法（倍率或秒數）：
- *     react 反應時間、aim 瞄準時間、error 瞄準誤差、band 交戰距離；rush 用跑的逼近；hold 看丟目標時守著原地幾秒再去找
+ *     react 反應時間、aim 瞄準時間、error 瞄準誤差、band 交戰距離；rush 用跑的逼近；chase 近戰追沒還手的玩家時，體力、多久放棄與距離上限的倍率；hold 看丟目標時守著原地幾秒再去找
  *     strafe 瞄準與等上膛時橫移的速度（走路的幾倍）、turn 多久換一次方向 [最短, 最長]
  *     cover 裝填或治療時找多近的掩體躲（公尺）、heal 生命剩幾成以下就躲起來用藥、rest 一次最多躲幾秒
  */
@@ -24,7 +24,7 @@ export const TEMPERS = {
   hunter: {
     name: '獵手', weight: 15, nerve: 1.25, brave: 0.35, noise: 'go', reckless: true, avoid: {},
     fights: { player: { when: 'any' }, grunt: { when: 'any', range: 18, odds: 0.8 }, wanderer: { when: 'any' }, squad: { when: 'any', odds: 0.8 }, boss: { when: 'any', size: 2 } },
-    drill: { band: 0.6, rush: true },
+    drill: { band: 0.6, rush: true, chase: 2 },
   },
   opportunist: {
     name: '投機者', weight: 20, nerve: 1, brave: 0.55, noise: 'wait', avoid: { others: 14 },

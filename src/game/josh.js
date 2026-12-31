@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { angleDiff } from '../core/util.js';
+import { COVER_BREAK } from '../data/combatRules.js';
 import { makeItem } from '../data/items.js';
 import { BOSSES, makeBossModel } from './bossModels.js';
+import { CoverBreaker } from './coverBreak.js';
 import { Enemy } from './enemy.js';
 
 const PROFILE = {
@@ -38,9 +40,14 @@ export class Josh extends Enemy {
     this.burstShot = 0;
     this.lastBurstTarget = null;
     this.followUpUntil = 0;
+    this.breaker = new CoverBreaker(this);
+    this.breaking = false; // 破掩射擊：站定亮黃線，連射射穿掩體
   }
 
   makeModel() { return makeBossModel('josh'); }
+
+  get breaksCover() { return this.breaking; }
+  get aimDuration() { return this.breaking ? COVER_BREAK.josh.time : super.aimDuration; }
 
   get aimingWhileMoving() {
     return this.retreating || (this.route?.kind === 'angle' &&
@@ -85,6 +92,7 @@ export class Josh extends Enemy {
   disengage() {
     this.target = null;
     this.sees = false;
+    this.breaking = false;
     this.aimT = null;
     this.weapon.burstLeft = 0;
     if (this.weapon.mag === 0 && !this.weapon.reloading) this.weapon.startReload();
@@ -98,6 +106,27 @@ export class Josh extends Enemy {
   shotClear(from, to) {
     const w = this.raid.world;
     return w.hasLOS(from.x, from.z, to.x, to.z, from.y) && !w.coverBetween(from.x, from.z, to.x, to.z);
+  }
+
+  /** 現在射得到對手：沒有東西擋著，或他正隔著矮掩體露頭 */
+  canFireAt(threat) {
+    const { raid, pos, target } = this;
+    return this.shotClear(pos, threat) || (this.sees && raid.world.hasLOS(pos.x, pos.z, target.pos.x, target.pos.z, pos.y) && raid.canShoot(pos, target));
+  }
+
+  /** 破掩射擊：鎖定前跟著轉向，時間到就照鎖定的方向射完一輪 */
+  breakCover(dt, threat) {
+    const { time, lock } = COVER_BREAK.josh, w = this.weapon;
+    if (this.aimT != null) {
+      if (this.aimT < time - lock) this.face(this.yawTo(threat), dt, 9);
+      this.aimT += dt;
+      if (this.aimT < time) return;
+      this.aimT = null;
+      w.burstLeft = Math.min(w.mag, w.def.burst);
+      this.burstShot = 0;
+    }
+    if (w.burstLeft > 0 && w.ready()) this.fireBurstShot(threat);
+    if (w.burstLeft <= 0) this.breaking = false;
   }
 
   /** 在當前交戰位置旁尋找掩體、射角或可拉開距離的路線。 */
@@ -153,6 +182,7 @@ export class Josh extends Enemy {
     for (const { dx, dz, end } of options) {
       if (!w.clearPath(this.pos, end, this.radius)) continue;
       if (!this.skill.start(dx, dz)) return false;
+      this.breaking = false;
       this.weapon.burstLeft = 0; // 只中斷連射；換彈不取消，翻滾途中繼續裝填
       this.aimT = null;
       this.path = [];
@@ -195,7 +225,16 @@ export class Josh extends Enemy {
     const threat = this.lastKnown;
     const distance = this.pos.distanceTo(threat), yaw = this.yawTo(threat);
     const opening = heard || (visible && !!target.weapon?.reloading);
-    const clear = visible && this.shotClear(this.pos, threat);
+    const clear = visible && this.canFireAt(threat);
+    if (this.breaking) { this.breakCover(dt, threat); return; }
+    if (!clear && !w.reloading && w.mag > 0 && distance <= w.def.range && this.breaker.tick(dt)) {
+      this.breaking = true;
+      this.aimT = 0;
+      this.route = null;
+      this.path = [];
+      w.burstLeft = 0;
+      return;
+    }
     const retreating = visible && distance < (this.retreating ? RETREAT_END : CLOSE);
     if (retreating !== this.retreating) {
       this.retreating = retreating;
@@ -219,7 +258,7 @@ export class Josh extends Enemy {
     if (this.route) {
       if (!this.followPath(dt, this.t.run)) {
         if (this.route.kind === 'angle' && visible && w.mag > 0 &&
-          this.pos.distanceTo(threat) <= w.def.range && this.shotClear(this.pos, threat)) {
+          this.pos.distanceTo(threat) <= w.def.range && this.canFireAt(threat)) {
           this.shootAt(dt, threat, opening);
         } else {
           this.aimT = null;
@@ -237,7 +276,7 @@ export class Josh extends Enemy {
       return;
     }
 
-    if (!visible || !this.shotClear(this.pos, threat)) {
+    if (!visible || !this.canFireAt(threat)) {
       this.aimT = null;
       w.burstLeft = 0;
       if (this.planRoute('angle', threat)) return;
@@ -269,7 +308,7 @@ export class Josh extends Enemy {
       this.running = true;
     }
     if (this.weapon.mag === 0 && !this.weapon.reloading) this.weapon.startReload();
-    if (this.shotClear(this.pos, threat) && !this.weapon.reloading) this.shootAt(dt, threat, opening);
+    if (this.canFireAt(threat) && !this.weapon.reloading) this.shootAt(dt, threat, opening);
     else {
       this.aimT = null;
       this.weapon.burstLeft = 0;
@@ -304,7 +343,7 @@ export class Josh extends Enemy {
       ? this.pos.clone().add(new THREE.Vector3(0, 1, 0))
       : undefined;
     this.burstShot++;
-    this.fire(closeOrigin, { ...this.weapon.shot, damage: 35, pen: this.burstShot === 3 ? 5 : 4 });
+    this.fire(closeOrigin, { ...this.weapon.shot, damage: 35, pen: this.burstShot === 3 ? 5 : 4, smash: this.breaking });
     if (this.weapon.burstLeft > 0) return;
     this.attackGap = 0.34;
     this.lastBurstTarget = this.target;

@@ -103,10 +103,10 @@ export class Collector extends Enemy {
   }
 
   // ---------- 判斷 ----------
-  /** 看得到目標，中間也沒有擋得住弩箭的掩體。 */
+  /** 看得到目標，弩箭也有機會打中。 */
   get exposed() {
     const t = this.target;
-    return !!t?.alive && this.sees && !this.raid.world.coverBetween(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
+    return !!t?.alive && this.sees && this.raid.canShoot(this.pos, t);
   }
 
   /** 弩口偏在身側，擦到轉角也會被擋，架盾前先確認這條線射得到。 */
@@ -114,7 +114,7 @@ export class Collector extends Enemy {
     const { raid, target } = this, { world } = raid, yaw = this.yawTo(target.pos), m = muzzleOf(this.pos, yaw), aim = raid.aimHeightFor(this);
     const dx = Math.sin(yaw), dz = Math.cos(yaw), d = Math.max(0, flatDist(m, target.pos) - 0.4);
     return world.shotDist(m.x, m.y, m.z, dx, raid.slopeTo(m, aim.x, aim.y, aim.z), dz, d) >= d - 0.01 &&
-      world.coverDist(m.x, m.z, dx, dz, d, this.pos.x, this.pos.z) >= d;
+      (raid.isExposed(target) || world.coverDist(m.x, m.z, dx, dz, d, this.pos.x, this.pos.z) >= d);
   }
 
   /** 走得到 to 的直線路徑。 */
