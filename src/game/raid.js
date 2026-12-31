@@ -14,7 +14,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, gridList, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
@@ -2731,7 +2731,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
@@ -2979,6 +2979,11 @@ export class Raid {
     const it = win.item;
     if (act === 'close') { this.ui.fw.close(win); return; }
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; } // 容器：格子 ↔ 詳情
+    if (win.host) { // 裝在武器上的配件
+      const parts = this.modList(win.host);
+      if (act === 'detach' && !parts.readonly && !transfer(parts, partPlace(win), p.bag)) this.ui.message('背包已滿', '#ff8a6a');
+      return;
+    }
     const loc = this.locate(it);
     if (!loc) return;
     const list = this.invList(loc.src);

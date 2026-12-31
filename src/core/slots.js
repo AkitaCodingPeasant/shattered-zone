@@ -196,6 +196,15 @@ export function weaponModList(weapon, onChange, { readonly = false, detachOnly =
   };
 }
 
+/** 武器內建刻印的位置（其他配件是槽位序號） */
+export const FIXED = 'fixed';
+/** 配件 item 在武器 host 上的哪個位置；已經拆下來回傳 null */
+export function partPlace({ item, host }) {
+  if (item.fixedEngrave) return FIXED;
+  const i = weaponSlots(host.id).findIndex((k) => host.mods?.[k] === item);
+  return i < 0 ? null : i;
+}
+
 /**
  * 換算拖放的目的地，回傳 [欄位, 序號, 移動選項]：
  *   配件拖到武器上（格子裡指著武器、或武器欄）→ 那把武器的對應配件槽

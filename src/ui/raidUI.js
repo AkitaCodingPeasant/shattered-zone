@@ -7,9 +7,10 @@ import { itemCell, ammoTip, durState } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
-import { modCandidates } from '../core/slots.js';
+import { modCandidates, partPlace } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { compareOf } from './compare.js';
+import { partHTML } from './partWin.js';
 import { FloatWins } from './floatWin.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
@@ -116,7 +117,7 @@ export class RaidUI {
     this.el.invWins.addEventListener('mouseover', (e) => {
       const win = this.fw.winOf(e.target);
       const stats = win && win.el.querySelector('.mp-stats');
-      if (!this.raid || !stats || !ITEMS[win.item.id].weapon) return;
+      if (!this.raid || !stats || win.host || !ITEMS[win.item.id].weapon) return;
       const w = win.item;
       const c = e.target.closest(`[data-install]:not([data-install="${AMMO_SLOT}"])`);
       const it = c && this.raid.invList(c.dataset.src)?.get(+c.dataset.idx);
@@ -509,6 +510,12 @@ export class RaidUI {
   renderWins(searchOpts) {
     const r = this.raid, p = r.player, loot = r.lootTarget;
     for (const win of [...this.fw.wins]) {
+      if (win.host) {
+        const at = partPlace(win);
+        if (at == null) win.host = null; // 拆下來了：當成一般物品
+        else if (!r.locate(win.host)) { this.fw.close(win); continue; }
+        else { this.fw.setContent(win, partHTML(win, r.modList(win.host).readonly ? null : '拆到背包')); continue; }
+      }
       const it = win.item;
       const loc = r.locate(it);
       if (!loc) { this.fw.close(win); continue; }
