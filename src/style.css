@@ -942,7 +942,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #mode-list button:is(:hover, .vhover) { border-color: #b9c0b2; }
 #mode-list button.on { border-color: #d9a441; background: #2a2a1e; }
 #mode-list button:disabled { opacity: .5; border-color: #3a403a; cursor: not-allowed; }
-#mode-list button:disabled b::after { content: ' 🔒'; font-size: 15px; }
+#mode-list button:disabled b::after { content: ''; display: inline-block; width: 15px; height: 18px; margin-left: 10px; vertical-align: -1px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23f0e6c8' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23f0e6c8'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E") center / contain no-repeat; }
 #mode-list em { font-style: normal; font-size: 13px; color: #9fc8ff; }
 #mode-list b { font-size: 22px; color: #f0e6c8; }
 #mode-list span { font-size: 14px; line-height: 1.6; color: #b9bcb0; }
