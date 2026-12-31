@@ -14,7 +14,7 @@ import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
 import { ENEMY_SKILL } from '../data/enemyCombat.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
-import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf, tintAimLine } from './models.js';
+import { layAimFan, makeAimFan, makeIndicator, makeAimLine, makeMeleeShape, muzzleOf, tintAimLine } from './models.js';
 import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
@@ -278,7 +278,7 @@ export class Enemy {
   }
 
   buildAttackWarnings() {
-    // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線
+    // 攻擊預警：近戰 = 地上的紅色範圍；遠程 = 紅色瞄準線，霰彈槍是扇形
     if (this.weapon && this.isMelee) {
       this.telegraphs = this.weapon.def.combo.map((step) => {
         const shape = makeMeleeShape(step, 0xff2020, 0.3);
@@ -287,7 +287,8 @@ export class Enemy {
         return shape;
       });
     } else if (this.weapon) {
-      this.aimLine = makeAimLine();
+      this.aimFan = this.weapon.def.pellets > 1;
+      this.aimLine = this.aimFan ? makeAimFan() : makeAimLine();
       (this.t.warnAll ? this.raid.scene : this.mesh).add(this.aimLine); // 遠處的狙擊手看不到人，紅線照樣要看得到
     }
   }
@@ -970,12 +971,18 @@ export class Enemy {
     });
   }
 
+  /** 現在開火的散佈（弧度），彈丸最多偏這麼多 */
+  get shotSpread() {
+    const w = this.weapon;
+    const spread = w.spread + (this.isBoss ? 0 : w.bloom * AIM_MUL) + (this.t.aimErr || 0) * this.mode.error; // 敵人都是瞄準後開火；Boss 不受射擊擴散影響
+    return this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y) ? spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD : spread;
+  }
+
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
     if (w.kind === 'bow') w.draw = w.def.draw;
-    let spread = w.spread + (this.isBoss ? 0 : w.bloom * AIM_MUL) + (this.t.aimErr || 0) * this.mode.error; // 敵人都是瞄準後開火；Boss 不受射擊擴散影響
+    const spread = this.shotSpread;
     w.fire();
-    if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;
     // 爆擊：這一發打中目標就套用爆擊倍率、看頭盔
     const crit = this.t.crit && Math.random() < this.t.crit ? this.target : null;
@@ -1198,7 +1205,7 @@ export class Enemy {
     return 0.25 + 0.75 * (left / win);
   }
 
-  /** 紅色預警線：長度到牆為止，越接近開火越亮 */
+  /** 紅色預警線：長度到牆為止，越接近開火越亮。霰彈槍畫成彈丸會散到的扇形 */
   updateAimLine() {
     const line = this.aimLine;
     if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > this.aimLineLead)) {
@@ -1209,8 +1216,17 @@ export class Enemy {
     const m = muzzleOf(this.pos, this.yaw);
     const aim = this.raid.aimHeightFor(this);
     const slope = this.raid.slopeTo(m, aim.x, aim.y, aim.z);
-    const len = Math.max(0.01, this.raid.world.shotDist(m.x, m.y, m.z, Math.sin(this.yaw), slope, Math.cos(this.yaw), this.weapon.def.range));
+    const reach = (a) => Math.max(0.01, this.raid.world.shotDist(m.x, m.y, m.z, Math.sin(this.yaw + a), slope, Math.cos(this.yaw + a), this.weapon.def.range));
+    const len = reach(0);
     line.visible = true;
+    if (this.aimFan) {
+      layAimFan(line, this.shotSpread, slope, reach);
+      if (this.t.warnAll) { line.position.copy(m); line.rotation.y = this.yaw; }
+      else line.position.set(0.24, 1.0, 0.9);
+      line.material.opacity = k > 0.85 ? 0.5 : 0.12 + 0.25 * k;
+      this.raid.warnMercenariesOfGun(this, m, this.yaw, slope, len);
+      return;
+    }
     line.scale.set(k > 0.85 ? 1.8 : 1, k > 0.85 ? 1.8 : 1, Math.hypot(len, slope * len));
     tintAimLine(line, this.breaksCover);
     line.rotation.x = -Math.atan(slope);
