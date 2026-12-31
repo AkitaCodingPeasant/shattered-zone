@@ -18,8 +18,11 @@
  *   garrison        Boss 駐地 { faction, area: [x, y, 寬, 深] }，範圍內的一般敵人都屬於這個陣營
  */
 
-/** 可以放在地圖上的 Boss，也是模擬器的排列順序 */
+/** 可以放在地圖上的 Boss */
 export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper', 'stagArcher', 'raven', 'whiteRaven'];
+
+/** 開放給玩家的 Boss：Boss 挑戰與競技場的名單，也是 Boss 挑戰的排列順序。新 Boss 做完才加進來，其他的只在開發版選得到 */
+export const CHALLENGE_BOSSES = ['ferryKnight', 'collector', 'josh', 'ironFist', 'founder', 'gatekeeper', 'hunter', 'leon', 'stagArcher', 'warden', 'ronin', 'baron'];
 
 const SIMULATION_DISTANCE = 13; // 自動決定的模擬起點離 Boss 幾格
 

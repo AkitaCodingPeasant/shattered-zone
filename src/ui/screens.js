@@ -12,6 +12,7 @@ import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
+import { recordText } from '../core/bossRecords.js';
 import { INSURER } from '../data/insurance.js';
 import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
@@ -1234,17 +1235,17 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   $('btn-result-menu').classList.toggle('hidden', !opening);
   $('btn-result-go').classList.toggle('hidden', !travel);
   $('btn-result-go').textContent = `直接前往${travel}`;
-  $('btn-result-ok').textContent = opening ? '從頭再來' : real ? '回到藏身處' : '回到模擬設定';
+  $('btn-result-ok').textContent = opening ? '從頭再來' : real ? '回到藏身處' : bossTest ? '回到 Boss 挑戰' : '回到模擬設定';
 
   // 標題只有兩種。模擬器沒有撤離點，達成目標（擊敗 Boss、特殊行動成功）就算撤離成功
   const extracted = event?.kind === 'operation' ? !!res.operations[0]?.ok : bossTest ? res.outcome === 'bossDown' : res.outcome === 'extracted';
   $('result-title').textContent = extracted ? '撤離成功' : '陣亡';
   $('result-title').className = extracted ? 'ok' : 'fail';
   const m = Math.floor(res.elapsed / 60), s = String(Math.floor(res.elapsed % 60)).padStart(2, '0');
-  const stats = `<p class="r-stats"><span>${real ? '存活' : '測試時間'}<b>${m}:${s}</b></span><span>擊殺<b>${res.kills}</b></span></p>`;
+  const stats = `<p class="r-stats"><span>${real ? '存活' : bossTest ? '用時' : '測試時間'}<b>${m}:${s}</b></span><span>擊殺<b>${res.kills}</b></span></p>`;
   const killer = !extracted && res.killedBy ? `<div class="r-killer">${killerHTML(res.killedBy)}</div>` : '';
   if (!real) {
-    $('result-body').innerHTML = opening ? '<p class="r-place">那一夜，沒有人活著走出城外。</p>' : killer + stats;
+    $('result-body').innerHTML = opening ? '<p class="r-place">那一夜，沒有人活著走出城外。</p>' : killer + stats + (res.record ? `<p class="r-news">${res.record.fresh ? '新紀錄' : `最快紀錄 ${recordText(res.record.best)}`}</p>` : '');
     return extracted;
   }
 

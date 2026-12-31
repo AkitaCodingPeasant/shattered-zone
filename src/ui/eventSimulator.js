@@ -1,7 +1,7 @@
 import { eventGroups } from '../data/eventSim.js';
 import { mapInfo } from '../data/map.js';
 import { stageText } from '../game/operations.js';
-import { loadoutOptions } from './bossSimulator.js';
+import { DEFAULT_LOADOUT, loadoutOptions } from './loadoutPicker.js';
 
 const $ = (id) => document.getElementById(`event-sim-${id}`);
 
@@ -53,7 +53,7 @@ export function bindEventSimulator(onStart, onBack) {
     return b;
   }));
   loadout.replaceChildren(...loadoutOptions());
-  loadout.value = 'crossbow';
+  loadout.value = DEFAULT_LOADOUT;
   map.onchange = pickMap;
   event.onchange = pickEvent;
   pickKind(group);

@@ -23,7 +23,9 @@ import { START_CLOCK, clockText } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
 import { questToast } from './ui/questToast.js';
 import { StashScreen, showScreen, renderResult } from './ui/screens.js';
-import { bindBossSimulator, simulatorLoadout } from './ui/bossSimulator.js';
+import { BossChallenge } from './ui/bossChallenge.js';
+import { simulatorLoadout } from './ui/loadoutPicker.js';
+import { recordBoss } from './core/bossRecords.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
 import { ArenaScreen, ArenaHud } from './ui/arena.js';
 import { recoverKept, returnPasses } from './core/passes.js';
@@ -244,16 +246,17 @@ function goSaves() {
   showScreen('saves');
 }
 
-/** 模擬器的設定畫面：'boss-sim'、'event-sim' 或 'arena'（Boss 競技場） */
+/** 模擬器的設定畫面：'boss-sim'（Boss 挑戰）、'event-sim' 或 'arena'（Boss 競技場） */
 function goSimulator(id) {
   state = id;
   document.getElementById(`${id}-error`).classList.add('hidden');
   showScreen(id);
 }
-const goBossSimulator = () => goSimulator('boss-sim');
+function goBossSimulator() { goSimulator('boss-sim'); bossChallenge.open(); }
+const bossChallenge = new BossChallenge(() => save, deploy, goMenu);
 const goEventSimulator = () => goSimulator('event-sim');
 function goArena() { goSimulator('arena'); arenaScreen.open(); }
-const arenaScreen = new ArenaScreen((arena) => deploy(null, { arena }), goMenu);
+const arenaScreen = new ArenaScreen(() => save, (arena) => deploy(null, { arena }), goMenu);
 /** 離開競技場的對戰：回設定畫面，或再打一場 */
 function leaveArena(then) {
   arenaHud.unbind();
@@ -483,6 +486,7 @@ function onRaidEnd(res) {
   resultFromOpening = false;
   if (raid.opening) { onOpeningEnd(res); return; }
   resultFromBossTest = !!raid.bossTest;
+  if (res.outcome === 'bossDown') res.record = recordBoss(raid.bossTest.bossId, res.elapsed);
   const { event } = raid;
   resultFromEvent = !!event;
   resultTo = !TEST && !resultFromBossTest && !event ? res.to : null;
@@ -558,12 +562,12 @@ function setPaused(v) {
   showPausePanel('main');
   syncInputMode();
   abandonArmed = false;
-  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest || raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
+  if (v) document.getElementById('btn-abandon').textContent = raid?.hideout ? '回到主選單' : raid?.arena ? '結束對戰' : raid?.event?.then ? '略過演出' : raid?.bossTest ? '結束挑戰' : raid?.event ? '結束模擬' : raid?.opening ? '回到主選單（下次從頭開始）' : '放棄戰局（視為陣亡）';
   document.getElementById('btn-retry').classList.toggle('hidden', !raid?.bossTest);
   showScreen(v ? 'pause' : null);
 }
 
-/** Boss 模擬：同一個 Boss、地點與裝備從頭開始 */
+/** Boss 挑戰：同一個 Boss、地點與裝備從頭開始 */
 async function retryBoss(button) {
   const { bossTest } = raid;
   state = 'boss-sim';
@@ -612,7 +616,6 @@ document.getElementById('btn-menu').addEventListener('click', () => {
   if (shipping) goStash(); else { leaveHideout(); goMenu(); }
 });
 document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulator);
-bindBossSimulator(deploy, goMenu);
 document.getElementById('btn-arena').addEventListener('click', goArena);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
 bindEventSimulator((event) => deploy(null, { event }), goMenu);
@@ -746,6 +749,7 @@ function frame(now) {
       syncInputMode();
       input.uiCursor.update();
     }
+    if (state === 'boss-sim') bossChallenge.update(dt);
     if (state === 'menu' || state === 'saves') title.render(dt);
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {

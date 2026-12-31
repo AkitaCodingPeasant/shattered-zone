@@ -516,10 +516,10 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #pause-keys dt { display: flex; gap: 3px; }
 #pause-keys dd { margin: 0; color: #b9c0b2; }
 #pause-keys kbd { font: inherit; font-size: 12px; font-weight: 700; color: #eee8d8; border: 1px solid #646b62; border-radius: 3px; padding: 1px 7px; }
-:is(#boss-sim, #event-sim) .card { gap: 8px; min-width: 0; width: min(430px, 94vw); max-height: 94vh; overflow: auto; }
-:is(#boss-sim, #event-sim) :is(h2, p) { margin: 4px 0; }
-:is(#boss-sim, #event-sim) label { display: flex; align-items: center; gap: 6px; }
-:is(#boss-sim, #event-sim) select { background: #252a25; color: inherit; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
+#event-sim .card { gap: 8px; min-width: 0; width: min(430px, 94vw); max-height: 94vh; overflow: auto; }
+#event-sim :is(h2, p) { margin: 4px 0; }
+#event-sim label { display: flex; align-items: center; gap: 6px; }
+#event-sim select { background: #252a25; color: inherit; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
 #event-sim-kind { display: flex; gap: 4px; }
 #event-sim-kind button { flex: 1; padding: 6px 4px; }
 #event-sim-kind button[aria-pressed="true"] { border-color: #d8b35c; color: #ffe3a1; }
@@ -553,6 +553,49 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .note { color: #aaa; }
 .note.offer { color: #ffd27a; }
 
+/* ===== Boss 挑戰 ===== */
+#boss-sim .card { width: min(1240px, 96vw); max-height: 96vh; box-sizing: border-box; overflow: auto; padding: 18px 24px; gap: 12px; }
+#boss-sim :is(h2, h3, h4, p) { margin: 0; }
+.bc-cols { display: grid; grid-template-columns: 282px minmax(220px, 1fr) 440px; gap: 20px; min-height: 0; }
+#boss-sim-list { overflow-y: auto; max-height: 72vh; }
+#boss-sim-list > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#boss-sim-list h4 { margin: 14px 0 6px; font-size: 13px; color: #9aa39a; }
+#boss-sim-list button { position: relative; margin: 0; padding: 0 0 5px; min-width: 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; background: #1c211c; border: 1px solid #3a403a; }
+#boss-sim-list button:hover { border-color: #b9c0b2; }
+#boss-sim-list button.on { border-color: #d9a441; background: #2a2a1e; }
+#boss-sim-list canvas { width: 100%; aspect-ratio: 1; }
+#boss-sim-list span { max-width: 100%; padding: 0 3px; box-sizing: border-box; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#boss-sim-list i { position: absolute; top: 4px; right: 5px; font: 700 12px/1.2 inherit; font-style: normal; color: #ffd27a; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+#boss-sim-view { width: 100%; height: 100%; min-height: 420px; border-radius: 6px; background: radial-gradient(ellipse at 50% 60%, #333c33 0%, #171b17 72%); cursor: grab; touch-action: none; }
+#boss-sim-view:active { cursor: grabbing; }
+.bc-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; max-height: calc(96vh - 140px); }
+.bc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bc-head h3 { font-size: 24px; color: #f0e6c8; }
+#boss-sim-best { font-size: 14px; color: #b9bcb0; white-space: nowrap; }
+.bc-side .field { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.bc-side select { flex: 1; min-width: 0; background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; }
+.bc-opts { display: flex; gap: 20px; min-height: 26px; align-items: center; } /* 沒有選項時也留位置，換 Boss 版面不跳 */
+.bc-opts label { display: flex; align-items: center; gap: 6px; }
+.bc-btns { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bc-btns .primary { min-width: 200px; }
+@media (max-width: 1080px) { .bc-cols { grid-template-columns: 282px minmax(0, 1fr); } #boss-sim-list { grid-row: span 2; } #boss-sim-view { min-height: 260px; } }
+
+/* 玩家套裝的卡片：Boss 挑戰與競技場共用 */
+.ls-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ls-cols h4 { margin: 0 0 6px !important; font-size: 13px; color: #9aa39a; }
+.ls-card { display: flex; flex-direction: column; gap: 5px; width: 100%; margin: 0 0 7px; padding: 6px 10px; text-align: left; background: #1c211c; border: 1px solid #3a403a; }
+.ls-card:hover { border-color: #b9c0b2; }
+.ls-card.on { border-color: #d9a441; background: #2a2a1e; }
+.ls-card b { font-size: 14px; color: #f0e6c8; }
+.ls-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ls-row.small { grid-template-columns: repeat(5, 1fr); }
+.ls-item { height: 30px; padding: 2px; min-width: 0; box-sizing: border-box; background: #232823; border-bottom: 2px solid var(--c); border-radius: 3px; }
+.ls-item img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ls-own .ls-card { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: center; }
+#arena-loadouts { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8,10,8,.7); }
+#arena-loadouts.hidden { display: none; }
+.ar-pick { width: min(520px, 92vw); max-height: 92vh; overflow: auto; padding: 18px 20px; box-sizing: border-box; background: #171b17; border: 1px solid #3a403a; border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+
 /* ===== Boss 競技場 ===== */
 #arena .card { width: min(1120px, 96vw); max-height: 96vh; overflow: auto; padding: 20px 26px; gap: 10px; }
 #arena :is(h2, h3, p) { margin: 0; }
@@ -561,11 +604,13 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .ar-team h3 { color: var(--team); }
 .ar-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
 .ar-rows .wide { grid-column: 1 / -1; }
+.ar-team .ls-card { margin: 0; padding: 6px 8px; gap: 4px; }
+.ar-team .ls-item { height: 26px; }
 .ar-team.off { opacity: .6; }
 .ar-team .field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #b9bdb2; }
 :is(.ar-team, .ar-top) select { background: #252a25; color: #e6e6e0; border: 1px solid #4a524a; border-radius: 4px; padding: 6px; font: inherit; width: 100%; }
 .ar-field { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; }
-.ar-field canvas { width: 100%; max-width: 132px; border-radius: 3px; }
+.ar-field canvas { width: 100%; max-width: min(132px, 13vh); border-radius: 3px; }
 .ar-field.on { border-color: #e8c470; box-shadow: 0 0 0 1px #e8c470; }
 .ar-formats { display: flex; flex-wrap: wrap; gap: 8px; }
 .ar-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
@@ -942,7 +987,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #mode-list button:is(:hover, .vhover) { border-color: #b9c0b2; }
 #mode-list button.on { border-color: #d9a441; background: #2a2a1e; }
 #mode-list button:disabled { opacity: .5; border-color: #3a403a; cursor: not-allowed; }
-#mode-list button:disabled b::after { content: ''; display: inline-block; width: 15px; height: 18px; margin-left: 10px; vertical-align: -1px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23f0e6c8' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23f0e6c8'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E") center / contain no-repeat; }
+#mode-list button:disabled b::after { content: ''; display: inline-block; width: 15px; height: 18px; margin-left: 10px; vertical-align: -1px; background: var(--lock) center / contain no-repeat; }
 #mode-list em { font-style: normal; font-size: 13px; color: #9fc8ff; }
 #mode-list b { font-size: 22px; color: #f0e6c8; }
 #mode-list span { font-size: 14px; line-height: 1.6; color: #b9bcb0; }
@@ -977,6 +1022,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 /* 主選單的配色：羊皮紙白字、黃銅金額，腥紅只給選中的項目 */
 :root {
   --paper: #e9dfc9; --paper-dim: #a59c8a; --brass: #c8a159; --crimson: #b3282f;
+  --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23f0e6c8' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23f0e6c8'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E");
   --serif: "Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "PMingLiU", serif;
 }
 #title-bg { position: fixed; inset: 0; background: #0a0a0c; }
@@ -998,6 +1044,9 @@ body.preloading #cinema { display: none; } /* 選難度時開場已經在背景�
 #title-nav button { position: relative; display: flex; align-items: baseline; gap: 22px; padding: 9px 40px 9px 0; background: none; border: 0; outline: none;
   font-size: 23px; font-weight: 600; line-height: 1.3; letter-spacing: .1em; color: #b9b09c; text-shadow: 0 2px 8px #000; transition: color .15s, padding .18s; }
 #title-nav button[hidden] { display: none; }
+#title-nav button:disabled { color: #7d776a; cursor: default; opacity: 1; }
+#title-nav button:disabled small { color: #8f8878; }
+#title-nav button:disabled span::after { content: ''; display: inline-block; width: 13px; height: 16px; margin-left: 10px; vertical-align: -1px; background: currentColor; mask: var(--lock) center / contain no-repeat; }
 #title-nav button::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 0; background: var(--crimson); transform: translateY(-50%); transition: height .18s; }
 #title-nav button.on { color: #fff6e0; padding-left: 20px; }
 #title-nav button.on::before { height: 26px; }

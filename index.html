@@ -138,10 +138,10 @@
     <nav id="title-nav">
       <button id="btn-continue"><span>繼續</span><small></small></button>
       <button id="btn-start">選擇存檔</button>
-      <button id="btn-arena">Boss 競技場</button>
+      <button id="btn-boss-sim"><span>Boss 挑戰</span><small></small></button>
+      <button id="btn-arena"><span>Boss 競技場</span><small></small></button>
     </nav>
     <div id="title-dev">
-      <button id="btn-boss-sim">Boss 戰模擬器</button>
       <button id="btn-event-sim">特殊事件模擬器</button>
     </div>
   </div>
@@ -169,23 +169,30 @@
     </div>
   </div>
 
+  <!-- ===== Boss 挑戰（頭像與套裝卡片由 ui/bossChallenge.js 產生） ===== -->
   <div id="boss-sim" class="screen hidden">
     <div class="card">
-      <h2>Boss 戰模擬器</h2>
-      <label for="boss-sim-boss">對手</label>
-      <select id="boss-sim-boss"></select>
-      <label for="boss-sim-site">刷新點</label>
-      <select id="boss-sim-site"></select>
-      <label for="boss-sim-count">敵人數量</label>
-      <select id="boss-sim-count"><option value="1">1 名</option><option value="2">2 名</option><option value="3">3 名</option></select>
-      <label for="boss-sim-loadout">玩家套裝</label>
-      <select id="boss-sim-loadout"></select>
-      <label><input id="boss-sim-allied" type="checkbox"> 與 Boss 同陣營的附近雜兵</label>
-      <label><input id="boss-sim-hostile" type="checkbox"> 與 Boss 敵對的附近雜兵</label>
-      <p class="dim small">玩家會在選定的刷新點附近出現。測試使用獨立的裝備和戰績。</p>
+      <h2>Boss 挑戰</h2>
+      <div class="bc-cols">
+        <div id="boss-sim-list"></div>
+        <canvas id="boss-sim-view"></canvas>
+        <div class="bc-side">
+          <div class="bc-head"><h3 id="boss-sim-name"></h3><span id="boss-sim-best"></span></div>
+          <label class="field">地點 <select id="boss-sim-site"></select></label>
+          <div class="bc-opts">
+            <label>人數 <select id="boss-sim-count"><option value="1">1 名</option><option value="2">2 名</option><option value="3">3 名</option></select></label>
+            <label><input id="boss-sim-allied" type="checkbox"><span>手下</span></label>
+            <label><input id="boss-sim-hostile" type="checkbox"><span></span></label>
+          </div>
+          <div id="boss-sim-loadouts"></div>
+        </div>
+      </div>
       <p id="boss-sim-error" class="sim-error hidden" role="alert"></p>
-      <button id="boss-sim-start" class="primary">開始模擬</button>
-      <button id="boss-sim-back">回到主選單</button>
+      <div class="bc-btns">
+        <button id="boss-sim-back">回到主選單</button>
+        <span class="dim small">裝備是複製品，不影響存檔</span>
+        <button id="boss-sim-start" class="primary">開始挑戰</button>
+      </div>
     </div>
   </div>
 
@@ -226,6 +233,7 @@
         <button id="arena-start" class="primary">開戰</button>
       </div>
     </div>
+    <div id="arena-loadouts" class="hidden"><div class="ar-pick"><div id="arena-loadout-list"></div><button id="arena-loadout-close">關閉</button></div></div>
   </div>
 
   <!-- ===== 倉庫 ===== -->

@@ -460,7 +460,7 @@ export class Raid {
 
     ui.bind(this);
     const intro = this.bossDisplay ? `${this.bossDisplay.name}外觀展示 · ${bossSite.name}`
-      : bossTest ? `${this.boss.name}戰鬥測試 · ${bossSite.name}`
+      : bossTest ? `${this.boss.name} · ${bossSite.name}`
       : `進入「${info.name}」。撤離點：${this.extracts.map((e) => e.name + (e.to ? `（前往${mapInfo(e.to).name}）` : '') + (e.keys ? `（需要${keyNames(e.keys)}）` : '')).join('、')}`;
     if (!info.story) ui.message(intro, '#9fe0a8');
     if (info.testOnly) ui.message(info.desc, '#9fc8ff');

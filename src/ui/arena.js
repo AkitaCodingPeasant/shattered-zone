@@ -2,7 +2,7 @@ import { ARENA_BOSSES, ARENA_FIELDS, ARENA_FORMATS, ARENA_HP, ARENA_LIMITS, AREN
 import { buildMap } from '../data/map.js';
 import { BOSS_NAMES } from '../data/items.js';
 import { pick } from '../core/util.js';
-import { loadoutOptions } from './bossSimulator.js';
+import { loadoutCard, loadoutCards, validLoadout } from './loadoutPicker.js';
 import { drawMapBase } from './mapDraw.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +23,8 @@ const teamLabel = (team) => team.entries.map(entryLabel).join('、');
 
 /** Boss 競技場的設定畫面。onStart 收到的內容格式見 data/arena.js */
 export class ArenaScreen {
-  constructor(onStart, onBack) {
+  constructor(getSave, onStart, onBack) {
+    this.getSave = getSave;
     this.onStart = onStart;
     const entry = (kind, boss, side) => ({ kind, side, boss, hp: 1, count: 1, escort: true, resist: 'npc', type: 'balanced', gear: 'normal', loadout: 'eliteRifle' });
     this.setup = { field: ARENA_FIELDS[0].id, noArmor: false, entries: [entry('boss', 'ironFist', 0), entry('boss', 'josh', 1), entry('none', 'ronin', 2), entry('none', 'baron', 3)] };
@@ -32,6 +33,13 @@ export class ArenaScreen {
     $('arena-start').onclick = () => this.start();
     $('arena-armor').onchange = (e) => { this.setup.noArmor = e.target.value === 'off'; };
     $('arena-teams').addEventListener('change', (e) => this.edit(e.target));
+    // 玩家的套裝：點卡片打開全部的套裝來換
+    $('arena-teams').addEventListener('click', (e) => { if (e.target.closest('[data-loadout]')) this.pickLoadout(); });
+    $('arena-loadouts').addEventListener('click', (e) => {
+      const id = e.target.closest('[data-loadout]')?.dataset.loadout;
+      if (id) { this.player.loadout = id; this.render(); }
+      if (id || e.target.id === 'arena-loadouts' || e.target.id === 'arena-loadout-close') $('arena-loadouts').classList.add('hidden');
+    });
     $('arena-fields').addEventListener('click', (e) => {
       const card = e.target.closest('[data-field]');
       if (card) { this.setup.field = card.dataset.field; this.render(); }
@@ -55,6 +63,13 @@ export class ArenaScreen {
       }
     }
     this.render();
+  }
+
+  get player() { return this.setup.entries.find((t) => t.kind === 'player'); }
+
+  pickLoadout() {
+    $('arena-loadout-list').innerHTML = loadoutCards(this.player.loadout, this.getSave());
+    $('arena-loadouts').classList.remove('hidden');
   }
 
   start() { if (!arenaProblem(this.setup)) this.onStart(structuredClone(this.setup)); }
@@ -99,13 +114,14 @@ export class ArenaScreen {
 
   render() {
     const { entries, field } = this.setup;
-    const select = (n, key, label, options, value) => `<label class="field${['boss', 'loadout', 'resist'].includes(key) ? ' wide' : ''}">${label}<select data-team="${n}" data-key="${key}">${options.map(([id, name]) => `<option value="${id}"${id === String(value) ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
+    if (this.player) this.player.loadout = validLoadout(this.player.loadout); // 存檔可能換掉了
+    const select = (n, key, label, options, value) => `<label class="field${['boss', 'resist'].includes(key) ? ' wide' : ''}">${label}<select data-team="${n}" data-key="${key}">${options.map(([id, name]) => `<option value="${id}"${id === String(value) ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
     const counts = (kind) => Array.from({ length: ARENA_LIMITS[kind] }, (_, i) => [String(i + 1), `${i + 1} 名`]);
     const names = (table) => Object.entries(table).map(([id, v]) => [id, v.name]);
     $('arena-teams').innerHTML = entries.map((t, n) => {
       const rows = [select(n, 'kind', '出場者', Object.entries(KINDS), t.kind)];
       if (t.kind !== 'none') rows.push(select(n, 'side', '隊伍', ARENA_TEAMS.map((team, i) => [String(i), team.name]), t.side));
-      if (t.kind === 'player') rows.push(select(n, 'loadout', '套裝', loadoutOptions().map((o) => [o.value, o.text]), t.loadout));
+      if (t.kind === 'player') rows.push(`<div class="wide">${loadoutCard(t.loadout, this.getSave(), { attrs: 'title="更換套裝"' })}</div>`);
       if (t.kind === 'boss') {
         rows.push(select(n, 'boss', 'Boss', ARENA_BOSSES.map((id) => [id, BOSS_NAMES[id]]), t.boss), select(n, 'count', '人數', counts('boss'), t.count));
       }

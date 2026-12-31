@@ -6,13 +6,14 @@
  * 出場設定 { field 場地 id, noArmor 裝甲無效模式, entries: [欄位 × 4] }。noArmor 時盔甲與天生護甲都不減傷、不扣耐久。
  * 每欄都有 side（ARENA_TEAMS 的編號）與 hp（血量倍率，ARENA_HP），其餘依 kind：
  *   { kind: 'none' }                                    不出場
- *   { kind: 'player', loadout }                         玩家，loadout 是 Boss 模擬器的套裝 id。全場最多一個
+ *   { kind: 'player', loadout }                         玩家，loadout 是套裝 id（loadoutSets.js）。全場最多一個
  *   { kind: 'boss', boss, count, escort, resist }       count 名同一位 Boss；escort 帶不帶自己的手下，resist 特殊減傷對誰有效（RESIST_MODES 的 key）
  *   { kind: 'squad', type, count, gear }                敵人小隊，type 是 SQUAD_TYPES、gear 是 SQUAD_GEARS 的 key
  *   { kind: 'raven', count }                            渡鴉
  */
 import { MAPS } from './maps/index.js';
-import { PLACEABLE_BOSSES } from './bossSites.js';
+import { DEV_TOOLS } from '../config.js';
+import { CHALLENGE_BOSSES, PLACEABLE_BOSSES } from './bossSites.js';
 import { BARON_PROFILE } from './baron.js';
 import { MASTER_ARMOR, ARMOR } from './armor.js';
 
@@ -43,7 +44,8 @@ export const ARENA_CENTER = [34.5, 31.5];
 /** 站位：從前排往後，row 是離入口前緣幾格（負的在門洞裡），across 是左右位置（格） */
 export const ARENA_FORMATION = { rows: [5, 3, 1, 7, -1, 9, 11], across: [0, -2, 2, -4, 4] };
 
-export const ARENA_BOSSES = PLACEABLE_BOSSES.filter((id) => id !== 'raven');
+/** Boss 欄可以選的：開放給玩家的 Boss 與白渡鴉，開發版再加上還沒開放的 */
+export const ARENA_BOSSES = [...CHALLENGE_BOSSES, 'whiteRaven', ...(DEV_TOOLS ? PLACEABLE_BOSSES.filter((id) => !CHALLENGE_BOSSES.includes(id) && !['raven', 'whiteRaven'].includes(id)) : [])];
 /** 自己帶手下出場的 Boss（隊伍組成見 windpassBosses.js 的 BOSS_SQUADS） */
 export const ESCORTED_BOSSES = ['leon', 'ferryKnight', 'gatekeeper'];
 /** 有特殊減傷的 Boss：受到玩家以外角色的傷害倍率 */

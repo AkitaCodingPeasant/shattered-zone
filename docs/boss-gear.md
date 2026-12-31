@@ -129,6 +129,8 @@
 
 ## 新增 Boss 的入口
 
+做完、可以給玩家打的 Boss，要加進 `src/data/bossSites.js` 的 `CHALLENGE_BOSSES`，才會出現在正式版的 Boss 挑戰與競技場。用自己的骨架擺姿勢的 Boss，也要在 `src/game/bossStage.js` 的 `STANCES` 補上待機姿勢。
+
 僅展示外觀時，可參考 `bossSpawns.js` 的 `elementTrio`。模型在 `bossModels.js`，展示位置在 `bossSpawns.js`，同時標記 `simulationOnly` 與 `appearanceOnly`，由模擬器載入。
 
 焰舞 雷恩、天雷 萊特、冰霜 羅蘭在 Boss 模擬器中共用一個「查看外觀」選項，也會一起出現在角色預覽的 Boss 合覽。`bossSpawns.js` 的 `elementTrio` 以 `displayMembers` 指定三人的名稱與站位，`game/elementTrio.js` 負責造型、專屬武器和握姿。三人只供展示，不參與正式對局。
