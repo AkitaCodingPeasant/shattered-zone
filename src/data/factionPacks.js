@@ -15,7 +15,7 @@ export const FACTION_PACKS = {
   tribe: [['bag_bow', 4], ['bag_small', 3], ['bag_hunter', 3], ['bag_hauler', 1]],
 };
 
-const STEPS = [12, 20, 25]; // 大小級距的上限（格數），超過最後一個的算最大級
+const STEPS = [20, 30, 38]; // 大小級距的上限（格數），超過最後一個的算最大級
 const stepOf = (id) => { const n = packCells({ id }), i = STEPS.findIndex((max) => n <= max); return i < 0 ? STEPS.length : i; };
 
 /** 把抽到的背包 id 換成陣營自己同級距的一個；沒有那一級就用小一點的，再沒有才用自己最小的 */

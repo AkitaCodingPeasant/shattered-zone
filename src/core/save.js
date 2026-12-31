@@ -1,4 +1,4 @@
-import { armoryItems, freshArmory } from './armory.js';
+import { armoryItems, freshArmory, rackGrid } from './armory.js';
 import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
@@ -212,18 +212,14 @@ function settleTable(save) {
 /** 口袋格子（直接包住 loadout.pockets） */
 export const pocketGrid = (items) => new Grid(POCKETS, 1, items, { only1x1: true });
 
-/** 頭部裝備（尺寸都改過） */
-const isHelm = (it) => ITEMS[it.id].armor?.slot === 'head';
-
 /**
- * 格子或物品的尺寸改過時：超出邊界或互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
- * 頭盔最後才放，讓其他物品留在原位。
+ * 格子或物品的尺寸改過時：超出邊界、互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
+ * 固定、鎖定的先放，盡量留在原位。
  */
 function refitGrid(g) {
   if (!g) return [];
-  const all = g.items.splice(0);
-  const bad = [];
-  for (const it of [...all.filter((o) => !isHelm(o)), ...all.filter(isHelm)]) {
+  const all = g.items.splice(0), kept = (it) => it.lock || it.safe, bad = [];
+  for (const it of [...all.filter(kept), ...all.filter((o) => !kept(o))]) {
     if (it.x != null && g.fits(it, it.x, it.y, !!it.r, it)) g.place(it, it.x, it.y, !!it.r);
     else bad.push(it);
   }
@@ -237,42 +233,32 @@ function stashAll(save, items) {
   g.sort();
 }
 
-/** 頭盔從 1×1 改成 2×2、面具 1×2、皮帽與頭環 2×1（resized 挑出這次改過尺寸的）：原位放不下的先找同一個格子的空位，再不行移到倉庫（信件附件留在信裡往下長） */
-function refitHelms(save, resized) {
-  const rest = [];
-  const refit = (g) => {
-    if (!g.items.some(resized)) return [];
-    for (const it of g.items) if (resized(it)) delete it.r;
-    return refitGrid(g);
-  };
-  const visit = (items) => {
+/**
+ * 物品、背包、容器或武器架的尺寸改過後，把存檔裡所有格子重排一次。背包、容器、武器架放不下的移到倉庫；
+ * 倉庫也放不下就先整理，再不行往下長（超出等級的留著，可以拿走）。信件附件留在信裡往下長。
+ * 以後再改尺寸時，把 SIZE_VERSION 加 1 就會對舊存檔再做一次。
+ */
+const SIZE_VERSION = 1;
+function refitAll(save) {
+  const lo = save.loadout, rest = [];
+  const inside = (items) => {
     for (const g of items.filter(Boolean).map(innerGrid).filter(Boolean)) {
-      rest.push(...refit(g));
-      visit(g.items);
+      rest.push(...refitGrid(g));
+      inside(g.items);
     }
   };
-  const lo = save.loadout;
-  rest.push(...refit(pocketGrid(lo.pockets)));
-  visit([lo.backpack, lo.vault, ...save.stash]);
-  for (const m of save.mail || []) {
+  rest.push(...refitGrid(pocketGrid(lo.pockets)), ...refitGrid(rackGrid(save)));
+  inside([lo.backpack, lo.vault, ...armoryItems(save), ...save.stash, ...(save.table ?? [])]);
+  for (const m of save.mail) {
     const g = mailGrid(m);
-    for (const it of refit(g)) g.addGrow(it, 9999);
-    visit(m.items);
+    for (const it of refitGrid(g)) g.addGrow(it, 9999);
+    inside(m.items);
   }
-  rest.push(...refit(stashGrid(save)));
-  const g = stashGrid(save); // 不整理倉庫，只找空位補進去
-  for (const it of rest) g.addGrow(it, 9999);
-}
-
-/** 武器箱內部從 12×6 縮成 10×4：落在箱外的武器重新擺放，裝不下的移到倉庫空位 */
-function refitWeaponBoxes(save) {
-  const rest = [];
-  for (const it of save.stash) {
-    const g = it.id === 'box_weapons' ? boxGrid(it) : null;
-    if (g?.items.some((o) => !g.fits(o, o.x, o.y))) rest.push(...refitGrid(g));
-  }
-  const g = stashGrid(save);
-  for (const it of rest) g.addGrow(it, 9999);
+  const stash = stashGrid(save);
+  rest.push(...refitGrid(stash));
+  let full = false;
+  for (const it of rest) if (stash.add(it) > 0) { stash.addGrow(it, 9999); full = true; }
+  if (full) stash.sort();
 }
 
 /** 武器改成內建刻印後沒有刻印槽：裝著的銀片退回倉庫 */
@@ -413,9 +399,8 @@ export function defaultSave() {
     gotRifleV1: true,
     gotBossRelicsV1: true, // 補發只給舊存檔，新存檔要自己打 Boss 拿
     gridV1: true,          // 格子背包
-    packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
-    helmSizeV1: true,      // 頭盔 2×2、面具 1×2
-    helmSizeV2: true,      // 皮帽、頭環 2×1
+    packSizeV2: true,      // 送過拾荒者腰包
+    sizeV: SIZE_VERSION,   // 格子與物品尺寸的版本（refitAll）
     gotVaultV1: true,      // 貼身鐵匣
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
     quests: {},  // 任務進度（game/quests.js）
@@ -530,26 +515,18 @@ function parseSave(raw) {
         s.loadout.pockets = [];
         s.loadout.backpack = backpack;
       }
-      // 背包尺寸調整（遠征背包 6×6 → 5×7）：放不下的內容物移到倉庫；拾荒者腰包送一個
+      // 拾荒者腰包：舊存檔送一個
       if (!s.packSizeV2) {
         s.packSizeV2 = true;
-        const rest = [s.loadout.backpack, ...s.stash].filter(Boolean).flatMap((it) => refitGrid(packGrid(it)));
-        const g = stashGrid(s); // 不整理倉庫，只找空位補進去
-        for (const it of [...rest, makeItem('bag_pouch')]) g.addGrow(it, 9999);
+        stashGrid(s).addGrow(makeItem('bag_pouch'), 9999);
       }
       // 貼身鐵匣：舊存檔直接裝上一個熟鐵匣（只送一次）
       if (!s.gotVaultV1) {
         s.gotVaultV1 = true;
         s.loadout.vault ||= makeItem('vault_iron');
       }
-      if (!s.helmSizeV2) {
-        const all = !s.helmSizeV1;
-        s.helmSizeV1 = s.helmSizeV2 = true;
-        refitHelms(s, all ? isHelm : (it) => it.id === 'helm_leather' || it.id === 'helm_circlet');
-      }
       splitCalibers(s);
       returnEngraves(s);
-      refitWeaponBoxes(s);
       s.quests ||= {};
       s.mail ||= [];
       s.crafts ||= {};
@@ -557,6 +534,12 @@ function parseSave(raw) {
       s.clock ??= START_CLOCK;
       s.mode = gameMode(s.mode).id;
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
+      if (s.sizeV !== SIZE_VERSION) {
+        s.sizeV = SIZE_VERSION;
+        delete s.helmSizeV1;
+        delete s.helmSizeV2;
+        refitAll(s);
+      }
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
       delete s.hotbar; // 以前的快捷欄記物品種類，現在記在物品上（it.hot）

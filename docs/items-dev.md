@@ -46,6 +46,7 @@
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取；介面一律用 `iconHTML()`，沒畫過的會排隊、每幀畫一點再補上，不要在介面裡直接呼叫會停住畫面的 `iconURL()`。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
 
 - 倉庫的列數固定，滿了就放不下。玩家的操作用 `stash.add()`，整份放不放得下先問 `canAdd()`；非玩家操作送回來的東西用 `save.js` 的 `stashOrMail()`，放不下會寄到信箱。倉庫的 `addGrow()` 會無視等級，只給舊存檔轉換與 Dev 按鈕用。
+- 改了物品、背包、容器或武器架的尺寸，要把 `save.js` 的 `SIZE_VERSION` 加 1，舊存檔才會重排（`refitAll()`）。背包格數改變時，`factionPacks.js` 的 `STEPS` 與 `mercenaryTempers.js` 的 `cells` 也要一起看。背包最寬 6 格，介面的欄寬照這個留。
 
 ## 存檔、死亡掉落與任務
 

@@ -21,7 +21,7 @@ export const DEFAULT_DIFFICULTY = {
   mercenaries: { light: 25, regular: 50, full: 25 },
 };
 
-/** 前期（柳渡村、新手關）的背包：最大到 20 格，旅行背包以上不出現 */
+/** 前期（柳渡村、新手關）的背包：最大到 30 格，旅行背包以上不出現 */
 const EARLY_PACKS = {
   bandit: [['bag_pouch', 0.15], ['bag_satchel', 0.08], ['bag_vest', 0.08], ['bag_twin', 0.05]],
   merc: [['bag_vest', 0.1], ['bag_twin', 0.1], ['bag_small', 0.08], ['bag_courier', 0.03], ['bag_hunter', 0.03]],

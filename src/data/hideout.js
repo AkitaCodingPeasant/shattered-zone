@@ -17,7 +17,7 @@
  * STASH_LEVELS 倉庫 1 級起每一級的 { rows 幾列, cost 升到這一級的費用 }，寬度固定是 config.js 的 STASH_W；目前等級存在 save.stashLevel，由 core/stashSize.js 處理
  * DOLL_SPOTS 假人站的格子；DOLL_Y 站在底座上的高度（公尺）；DOLL_YAW 轉向（弧度，0＝朝南），側一點才看得到背包
  * TROPHY_WALL 戰績牆：x, y 板面中心（格線座標）；h 離地高度；tilt 往後仰的弧度；cols 一排幾塊牌子；step 牌子間距（公尺）
- * RACK_WALL 武器牆：x, y 中心（格線座標）；cell 一格多大（公尺）；tilt 板面和地面的夾角（弧度）；h 板面中心離地高度（公尺）
+ * RACK_WALL 武器牆：x, y 中心（格線座標）；cell 一格的寬、高（公尺），做成扁的才填得滿木框；tilt 板面和地面的夾角（弧度）；h 板面中心離地高度（公尺）
  */
 export const HIDEOUT_MAP = 'hideout';
 
@@ -51,18 +51,18 @@ export const ARMORY = {
     { money: 12000, items: [['cloth_bolt', 4], ['rope', 4], ['lamp', 2]] },
     { money: 60000 },
   ] },
-  rack: { name: '武器架', sizes: [[8, 4], [9, 5], [10, 6]], costs: [
+  rack: { name: '武器架', sizes: [[10, 8], [10, 10], [10, 12]], costs: [
     { money: 4000, items: [['planks', 2], ['nails', 8]] },
     { money: 18000, items: [['iron_bar', 3], ['hinges', 4], ['tool_drill', 1]] },
     { money: 50000, items: [['chain', 4], ['gears', 2], ['toolkit', 1]] },
   ] },
 };
 export const STASH_LEVELS = [
-  { rows: 10 },
-  { rows: 14, cost: { items: [['planks', 2], ['nails', 10]] } },
-  { rows: 20, cost: { money: 8000, items: [['planks', 4], ['iron_bar', 3], ['hinges', 4]] } },
-  { rows: 28, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
-  { rows: 40, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
+  { rows: 16 },
+  { rows: 22, cost: { items: [['planks', 2], ['nails', 10]] } },
+  { rows: 30, cost: { money: 8000, items: [['planks', 4], ['iron_bar', 3], ['hinges', 4]] } },
+  { rows: 42, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
+  { rows: 60, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
 ];
 /** 哪些設施的擴建用得到這樣物品（名稱） */
 export const upgradesUsing = (id) => [['倉庫', STASH_LEVELS.map((l) => l.cost)], ...Object.values(ARMORY).map((a) => [a.name, a.costs])]
@@ -71,6 +71,6 @@ export const DOLL_SPOTS = [[24, 6], [26, 6], [28, 6]];
 export const DOLL_Y = 0.16;
 export const DOLL_YAW = 0.75;
 export const TROPHY_WALL = { x: 23.5, y: 13.45, h: 1.35, tilt: 0.45, cols: 9, step: 0.46 };
-export const RACK_WALL = { x: 19.5, y: 6, cell: 0.45, tilt: 0.86, h: 1.18 };
+export const RACK_WALL = { x: 19.5, y: 6, cell: [0.45, 0.225], tilt: 0.86, h: 1.18 };
 
 export const DUMMY_STATS = { reset: 3, hurt: 0.35 };
