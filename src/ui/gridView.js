@@ -70,12 +70,12 @@ export function detailHTML(item, { where, buttons, inner = '', flip = false, vs 
 
 const flipButton = (label) => `<button class="mp-flip" data-act="flip">${label}</button>`;
 
-/** 打開的容器：只有標題列和格子，標題列的按鈕切換到詳情頁 */
+/** 打開的容器：只有標題列和格子，標題列的按鈕整理內容物、切換到詳情頁 */
 export function boxHTML(item, grid, src, opts) {
   return `
     <div class="mp-head">
       <b style="color:${rarityColor(ITEMS[item.id])}">${ITEMS[item.id].name}</b>
-      ${flipButton('詳情')}<button class="mp-x" data-act="close">✕</button>
+      <button class="mp-flip" data-act="tidy">整理</button>${flipButton('詳情')}<button class="mp-x" data-act="close">✕</button>
     </div>
     ${gridHTML(grid, src, opts)}`;
 }

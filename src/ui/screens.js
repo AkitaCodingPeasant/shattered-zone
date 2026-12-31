@@ -859,6 +859,7 @@ export class StashScreen {
     if (act === 'close') { this.fw.close(win); return; }
     if (act === 'lock' || act === 'safe') { this.toggleLock(it, act); return; }
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; }
+    if (act === 'tidy') { boxGrid(it).tidy(); return; }
     if (win.host) {
       const parts = this.partsOf(c, win.host);
       if (act === 'detach' && win.item.loaded) this.unload(c, win.host);

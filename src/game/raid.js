@@ -3052,6 +3052,7 @@ export class Raid {
     const it = win.item;
     if (act === 'close') { this.ui.fw.close(win); return; }
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; } // 容器：格子 ↔ 詳情
+    if (act === 'tidy') { boxGrid(it).tidy(); return; }
     if (win.host) { // 裝在武器上的配件
       const parts = this.modList(win.host);
       if (act === 'detach' && win.item.loaded) this.unload(win.host);

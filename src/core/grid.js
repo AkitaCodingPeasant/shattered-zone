@@ -206,6 +206,15 @@ export class Grid {
       while (this.placeNew(it) > 0) this.h++; // 長到放得下為止，高的物品一次可能要多好幾列
     }
   }
+
+  /** 整理大小固定的格子（容器）：太滿、重排反而放不下時維持原樣 */
+  tidy() {
+    const { h } = this, before = this.items.map((it) => [it, { ...it }]);
+    this.sort();
+    if (this.h <= h) return;
+    this.h = h;
+    this.items.splice(0, Infinity, ...before.map(([it, old]) => { delete it.r; return Object.assign(it, old); }));
+  }
 }
 
 /** 還沒搜到的物品（只在戰局中）。標記跟著物品走，沒搜完的背包換到別處也一樣；離開戰局前由 raid.finish() 清掉 */
