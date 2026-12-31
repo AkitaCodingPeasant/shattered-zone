@@ -15,10 +15,14 @@ function blow(vol = 1) {
   playLayers([note(110, 113, 0.5, 'triangle'), note(220, 226, 0.3, 'triangle'), note(330, 338, 0.12, 'sine'), note(110, 113, 0.07, 'sawtooth')], 0.5 * vol);
 }
 
-const PLAY = {
-  bell: (n) => { for (let k = 0; k < n; k++) later(k * 1.1, () => strike()); },
+/** 第 k 聲在第幾秒；橫幅的亮光也照這份 */
+const BEAT = { bell: (k) => k * 1.1, fading: (k) => k * 1.5 + k * k * 0.12, horn: (k) => k * 1.7 };
+export const eventBeats = (kind, strokes) => Array.from({ length: strokes }, (_, k) => BEAT[kind](k));
+
+const HIT = {
+  bell: () => strike(),
   // 白渡鴉：各處的鐘一座一座停下來，越來越遠
-  fading: (n) => { for (let k = 0; k < n; k++) later(k * 1.5 + k * k * 0.12, () => strike(0.85 ** (k * 2.2), 1 - k * 0.035)); },
-  horn: (n) => { for (let k = 0; k < n; k++) later(k * 1.7, () => blow(1 - k * 0.08)); },
+  fading: (k) => strike(0.85 ** (k * 2.2), 1 - k * 0.035),
+  horn: (k) => blow(1 - k * 0.08),
 };
-export const playEventSound = (kind, strokes) => PLAY[kind](strokes);
+export const playEventSound = (kind, strokes) => eventBeats(kind, strokes).forEach((at, k) => later(at, () => HIT[kind](k)));

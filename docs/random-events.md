@@ -5,6 +5,8 @@
 ## 玩家看到什麼
 
 - 公會的守鐘人會用鐘聲傳消息，主角聽得懂。鐘一敲，畫面上方立刻寫出是哪個事件。軍隊的事件是號角。
+- 橫幅跟著每一聲亮一下。大事件與白渡鴉先是寬帶，讀完縮成窄條；小事件直接是窄條。預告中的事件會倒數，橫幅收掉後倒數留在右上角（按 O 時改看清單）。
+- 徽記代表發起的陣營：和隊長背後那面陣營旗同色同圖，邊境衝突並排兩面。預告時，事件名稱裡沒寫陣營的會在倒數旁寫出來。沒有陣營的事件用自己的圖案：鐵閘（封閉）、開著的門（開放）、角盔（Boss 過境）、渡鴉、小船（臨時接應）、白羽毛（白渡鴉）。
 - 地圖上紅色＝危險、金色＝機會，關閉的撤離點打紅叉。車隊用虛線標路線、實心菱形標目前位置。按 O 可以在右上角看說明與剩餘時間。
 - 事件的士兵反應更快、更會閃、瞄得更準，裝備普通。好東西在貨車、軍需箱與隊長的軍餉袋裡。
 - 事件的人從 80 公尺外、玩家看不到的地方進場，走到撤離點或看不到的地方才消失。
@@ -67,9 +69,9 @@
 | 貨車 | `src/game/cargoWagon.js` |
 | 部隊的披風、背旗、羽飾 | `src/game/troopBadge.js`，由 `chibi.js` 的 `setChibiArmor()` 加上 |
 | 駐守的盾兵、躲在盾後推進 | `src/game/squadShield.js`（沿用 `ferryGuard.js` 的盾兵）、`src/game/shelter.js`，數值是 `GARRISON_SHIELD`、`SHELTER` |
-| 橫幅、地圖標記、鐘聲與號角 | `src/ui/eventBanner.js`、`src/ui/raidMap.js` 的 `drawEvent`、`src/core/eventSounds.js` |
+| 橫幅、徽記、地圖標記、鐘聲與號角 | `src/ui/eventBanner.js`（節奏與尺寸在 `PACE`）、`src/ui/eventMarks.js`（旗色取自 `troopBadge.js` 的 `TROOP_COLORS`）、`src/ui/raidMap.js` 的 `drawEvent`、`src/core/eventSounds.js` |
 
-- 新增一種事件：在 `EVENTS` 加一筆，在 `raidEventKinds.js` 寫類別並加進 `KINDS`。[特殊事件模擬器](special-operations.md#特殊事件模擬器)會自動列出。
+- 新增一種事件：在 `EVENTS` 加一筆，在 `raidEventKinds.js` 寫類別並加進 `KINDS`。有發起陣營就填 `who`，沒有就在 `eventMarks.js` 的 `SIGN` 補一個同名徽記。[特殊事件模擬器](special-operations.md#特殊事件模擬器)會自動列出。
 - 新地圖要有事件，就在 `MAP_EVENTS` 加一筆。路線兩端、臨時撤離點與戰場都要走得到。
 - 事件的人有 `forced`，打他們不會讓整張地圖的同陣營記仇。中途離場用 `Raid.withdraw()`，不留屍體。
 - 離玩家太遠的敵人平常休眠，事件的人走近時會醒來（`RaidEvents.near`）。
