@@ -857,7 +857,7 @@ export class Player {
   useItem(item) {
     if (this.heal || this.skill.active) return;
     const { potion } = ITEMS[item.id];
-    if ((potion ? potion.heals : !this.status.has('bleed')) && !missingHp(this)) { this.raid.ui.message('生命值已滿'); return; }
+    if ((potion ? potion.heals : !this.status.has('bleed')) && !missingHp(this)) return;
     if (this.weapon) this.weapon.cancel();
     this.spell = null;
     this.heal = potion ? new PotionUse(item, this) : new KitUse(item, this);

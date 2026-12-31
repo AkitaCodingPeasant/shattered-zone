@@ -88,13 +88,13 @@ export class RuneBracelet {
   get aiming() { return this.aim >= 0; }
   get aimDef() { return this.aiming ? this.defOf(this.aim) : null; }
 
-  /** 可不可以施放第 i 格：回傳 null 或不行的原因 */
+  /** 可不可以施放第 i 格：回傳 null 或不行的原因（空字串＝不能施放，也不用提示） */
   blocker(i) {
     const def = this.defOf(i);
     if (!def) return '這格沒有符文';
     if (this.cd[i] > 0) return `${def.name}冷卻中`;
     if (this.mana < def.mana) return '魔力不足';
-    if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '生命值已滿';
+    if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '';
     return null;
   }
 
@@ -102,7 +102,7 @@ export class RuneBracelet {
   toggleAim(i) {
     if (this.aim === i) { this.cancelAim(); return null; }
     const why = this.blocker(i);
-    if (why) return why;
+    if (why != null) return why;
     this.aim = i;
     this.target = null;
     return null;
@@ -127,7 +127,7 @@ export class RuneBracelet {
   /** 自身型：按下直接施放。回傳不行的原因 */
   castSelf(i) {
     const why = this.blocker(i);
-    if (why) return why;
+    if (why != null) return why;
     const fail = this.raid.castSelfRune(this.owner, this.defOf(i));
     if (fail) return fail;
     this.pay(i);
