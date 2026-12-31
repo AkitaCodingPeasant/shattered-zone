@@ -52,7 +52,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
 const GAP_SPREAD_ADD = 0.05;
-const NORMAL_MODE = gameMode(DEFAULT_MODE);
+export const NORMAL_MODE = gameMode(DEFAULT_MODE);
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
 const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const QUICK_TURN = 14;       // 看到人馬上開火的槍手，轉身對準的速度（弧度／秒）
@@ -325,9 +325,10 @@ export class Enemy {
   /** 換背包（內容跟著走） */
   setPack(item) {
     const u = this.mesh.userData;
+    this.pack = item;
+    if ((u.packId ?? null) === (item?.id ?? null)) return; // 同款不用換模型，重複套裁切會讓著色器編譯失敗
     unmergeChibi(this.mesh);
     if (u.packMesh) this.clip.untrack(u.packMesh);
-    this.pack = item;
     setChibiPack(this.mesh, item?.id ?? null);
     if (u.packMesh) this.clip.track(u.packMesh);
   }
@@ -337,8 +338,9 @@ export class Enemy {
 
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
-  makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)) });
+  /** look 指定長相（makeChibi 的 skin、hair、hairStyle），不填隨機 */
+  makeModel(look) {
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)), ...look });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
@@ -351,6 +353,8 @@ export class Enemy {
   get aimDuration() { return (this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime) * this.mode.pace; }
   /** 套用在自己身上的遊戲難度（gameModes.js）。Boss 不受影響，一般敵人與傭兵改讀這一局的 */
   get mode() { return NORMAL_MODE; }
+  /** 開火前多久亮紅線（秒） */
+  get aimLineLead() { return AIM_LINE_LEAD; }
   /** 反應時間（秒） */
   get reaction() { return this.t.reaction * this.mode.pace; }
 
@@ -474,6 +478,10 @@ export class Enemy {
 
     const walkX = this.pos.x, walkZ = this.pos.z;
     if (this.state !== 'alert' && this.state !== 'cover') this.shotThreat = null;
+    if (this.avoid?.(dt)) { // 躲開攻擊優先於其他行動（奧托的熟人）
+      this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
+      return;
+    }
     // 拾荒者：沒有要反擊的對象時，看到威脅就逃
     if (this.threat && !this.sees && !this.shotThreat && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
     // 戒備：巡邏或搜索中看到戒備對象
@@ -903,6 +911,17 @@ export class Enemy {
 
   /** 開火前的額外檢查，子類別可改成避免誤傷 */
   clearShot() { return true; }
+  /** 和目標之間的射線上沒有不該打的第三方 */
+  noBystander() {
+    const { pos, target } = this;
+    const dx = target.pos.x - pos.x, dz = target.pos.z - pos.z, d = Math.hypot(dx, dz) || 1;
+    return !this.raid.actors.some((o) => {
+      if (o === this || o === target || !o.alive || sameCombatSide(this, o) || this.hostileTo(o)) return false;
+      const ox = o.pos.x - pos.x, oz = o.pos.z - pos.z;
+      const along = (ox * dx + oz * dz) / d;
+      return along > 0 && along < d && Math.abs(ox * dz - oz * dx) / d < 0.7;
+    });
+  }
 
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
@@ -1135,7 +1154,7 @@ export class Enemy {
   /** 紅色預警線：長度到牆為止，越接近開火越亮 */
   updateAimLine() {
     const line = this.aimLine;
-    if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > AIM_LINE_LEAD)) {
+    if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > this.aimLineLead)) {
       line.visible = false;
       return;
     }

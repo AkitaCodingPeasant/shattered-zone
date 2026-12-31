@@ -9,7 +9,7 @@ import { footprintCells } from '../data/footprints.js';
 import { PLACEABLE_BOSSES, chanceTotal, siteCells } from '../data/bossSites.js';
 import { BOSS_NAMES, CAT_NAME, ITEMS } from '../data/items.js';
 import { GROUND_LOOT } from '../data/groundLoot.js';
-import { KEYS, DOOR_SIDES, DOOR_STYLES } from '../data/keys.js';
+import { DEV_KEY_IDS, KEYS, DOOR_SIDES, DOOR_STYLES } from '../data/keys.js';
 
 /** 同一位 Boss 還沒分配的機率 */
 const chanceLeft = (boss) => Math.max(0, 100 - chanceTotal(S.O.BOSS_SPAWNS, boss));
@@ -189,11 +189,11 @@ const KIND_LABEL = { PROPS: '道具', CRATES: '箱子', ENEMY_SPAWNS: '敵人點
 function lootOptions(now) {
   const option = (id, name) => `<option value="${id}" ${id === now ? 'selected' : ''}>${name}</option>`;
   const groups = {};
-  for (const [id, d] of Object.entries(ITEMS)) if (!d.boss && !d.devOnly) (groups[d.cat] ??= []).push(option(id, d.name));
+  for (const [id, d] of Object.entries(ITEMS)) if (!d.boss) (groups[d.cat] ??= []).push(option(id, d.name));
   return `<optgroup label="隨機一件">${Object.entries(GROUND_LOOT).map(([id, t]) => option(id, t.name)).join('')}</optgroup>`
     + Object.entries(groups).map(([cat, list]) => `<optgroup label="${CAT_NAME[cat] ?? cat}">${list.join('')}</optgroup>`).join('');
 }
-const keyBoxes = (keys) => Object.entries(KEYS).map(([id, d]) => `<label><input type="checkbox" data-f="key" data-key="${id}" ${keys.includes(id) ? 'checked' : ''}> ${d.name}</label>`).join('');
+const keyBoxes = (keys) => [...Object.keys(KEYS), ...DEV_KEY_IDS].map((id) => [id, KEYS[id]]).map(([id, d]) => `<label><input type="checkbox" data-f="key" data-key="${id}" ${keys.includes(id) ? 'checked' : ''}> ${d.name}</label>`).join('');
 let onPropsChange = () => {};
 export function initProps(cb) { onPropsChange = cb; }
 

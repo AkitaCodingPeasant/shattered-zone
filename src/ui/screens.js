@@ -1,7 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/armor.js';
 import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
-import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
+import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
@@ -217,7 +217,7 @@ export class StashScreen {
         const probe = boxGrid(makeItem(boxId)); // probe：裝了東西的背包收不進箱子，留在原位
         for (const it of stash.items.filter((o) => !o.lock && ITEMS[o.id].cat !== 'box' && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
       }
-      for (const id of WEAPON_IDS) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
+      for (const id of [...WEAPON_IDS, ...DEV_WEAPON_IDS]) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
       // 刻印以前裝在改裝配件箱：移到銀片包
       for (const b of all.filter((o) => o.id === 'box_mods' && !holds(vault, o))) {
         const g = boxGrid(b);

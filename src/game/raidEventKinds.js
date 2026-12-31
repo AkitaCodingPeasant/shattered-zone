@@ -6,7 +6,7 @@ import { CargoWagon, solidify } from './cargoWagon.js';
 import { FACTIONS } from './factions.js';
 import { MarchGroup } from './marchGroup.js';
 import { attackAll, inRects } from './raidEvents.js';
-import { matchTarget } from './quests.js';
+import { operationTarget } from './operations.js';
 import { Raven, WhiteRaven } from './raven.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -330,10 +330,6 @@ function outlaw(units, spares) {
     e.spares = spares;
   }
 }
-const operationTarget = (raid, o) => {
-  const c = raid.operations?.run?.c;
-  return !!c && o !== raid.player && (c.unit === o || (c.d.type === 'kill' && matchTarget(c.d.target, o)));
-};
 
 class RavenHunt extends Kind {
   static can(d) { return d.night; }

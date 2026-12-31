@@ -13,7 +13,7 @@ import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
+import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
@@ -1341,7 +1341,8 @@ export class Raid {
       checked.add(member);
       const lateral = (member.pos.x - origin.x) * dz - (member.pos.z - origin.z) * dx;
       const clearance = Math.max(0, HIT_RADIUS - Math.abs(lateral));
-      member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
+      const answer = member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
+      if (answer === 'later') checked.delete(member); // 現在閃不了，下一幀再問
     }
   }
 
@@ -1650,7 +1651,7 @@ export class Raid {
       if (checked.has(member) || !this.meleeThreatens(attacker, member, step)) continue;
       checked.add(member);
       const distance = Math.hypot(member.pos.x - x, member.pos.z - z);
-      member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance));
+      if (member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance)) === 'later') checked.delete(member);
     }
   }
 
@@ -3143,7 +3144,7 @@ export class Raid {
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
-    const weaponIds = Object.keys(ITEMS).filter((id) => ITEMS[id].cat === 'weapon');
+    const weaponIds = [...WEAPON_IDS, ...DEV_WEAPON_IDS];
     this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.cast ?? []].flat()));
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));

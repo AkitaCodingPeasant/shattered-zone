@@ -156,6 +156,7 @@ export class RaidUI {
   unbind() {
     clearEventBanner();
     this.hints.reset();
+    this.speaker.forget();
     this.raid = null;
     this.el.hud.classList.add('hidden');
     this.el.sniperWarning.classList.add('hidden');
@@ -330,7 +331,7 @@ export class RaidUI {
     const speech = !r.invOpen && r.dialogue.speech();
     el.speech.classList.toggle('hidden', !speech);
     el.hud.classList.toggle('talking', !!speech); // 對話框占住畫面下方，其他面板先收起來
-    this.speaker.update(dt, speech?.npc);
+    this.speaker.update(dt, speech);
     if (speech) setMarkup(el.speech, `<b>${speech.name}</b><p>${speech.text}</p>`);
 
     // 新手引導與任務進度

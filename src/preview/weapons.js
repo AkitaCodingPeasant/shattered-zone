@@ -1,4 +1,4 @@
-import { AMMO_GROUPS, ITEMS, KIND_NAME, RARITY, SLOT_NAME, WEAPON_DEFAULTS, WEAPON_IDS } from '../data/items.js';
+import { AMMO_GROUPS, DEV_WEAPON_IDS, ITEMS, KIND_NAME, RARITY, SLOT_NAME, WEAPON_DEFAULTS, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, ENEMY_ARMOR } from '../data/armor.js';
 import { CHAIN_AT } from '../data/combatRules.js';
 import { ENEMY_TYPES } from '../game/enemy.js';
@@ -91,7 +91,7 @@ function edited(w) {
   return out;
 }
 
-const originals = () => [...WEAPON_IDS.map(fromItem), ...drafts.map(fromDraft)];
+const originals = () => [...[...WEAPON_IDS, ...DEV_WEAPON_IDS].map(fromItem), ...drafts.map(fromDraft)];
 const situation = () => ({ target: TARGETS[st.target] ?? TARGETS[0], dist: st.dist, aim: st.aim, moving: st.moving, crit: st.crit });
 
 /** 情境選的彈藥：基本是預設彈藥，穿甲、破甲是同類中穿甲不超過 5、6 的最高一種 */

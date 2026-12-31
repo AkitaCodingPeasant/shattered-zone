@@ -469,16 +469,7 @@ export class Grunt extends Enemy {
   }
 
   /** 射線上有不該打的第三方就先不開火 */
-  clearShot() {
-    const { pos, target } = this;
-    const dx = target.pos.x - pos.x, dz = target.pos.z - pos.z, d = Math.hypot(dx, dz) || 1;
-    return !this.raid.actors.some((o) => {
-      if (o === this || o === target || !o.alive || sameCombatSide(this, o) || this.hostileTo(o)) return false;
-      const ox = o.pos.x - pos.x, oz = o.pos.z - pos.z;
-      const along = (ox * dx + oz * dz) / d;
-      return along > 0 && along < d && Math.abs(ox * dz - oz * dx) / d < 0.7;
-    });
-  }
+  clearShot() { return this.noBystander(); }
 
   die() {
     this.raid.paths.cancel(this);

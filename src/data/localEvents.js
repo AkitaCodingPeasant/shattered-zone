@@ -64,7 +64,7 @@ export const BOUNTY_NAMES = {
 };
 
 /** 信差可能帶的鑰匙：普通（藍色、不限次數）的那幾把，不限當前地圖 */
-export const COURIER_KEYS = Object.keys(KEYS).filter((id) => !KEYS[id].devOnly && KEYS[id].rarity === 3);
+export const COURIER_KEYS = Object.keys(KEYS).filter((id) => KEYS[id].rarity === 3);
 
 // ---------- 戰利品（格式同 containers.js 的 rolls、loot）。除了拾荒者小機率的高價小物，都不出紫色 ----------
 const BLUE_WEAPONS = ['rifle', 'repeater', 'greatsword', 'poleaxe', 'officerpistol', 'warbow', 'birchgun', 'leafspear', 'volleygun', 'revolverrifle', 'tuberifle', 'overunder', 'rapier', 'warhammer', 'pepperbox', 'assassinxbow'];
@@ -103,28 +103,31 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
 
 // ---------- 奧托的熟人 ----------
 /**
- * feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
+ * hp 每個熟人的生命（一般傭兵是抽體格）；feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
  * heavy 其中一人穿 5 級甲的機率 [單人, 兩人以上]；time 沒有同行時待多久 [最短, 最長]
  * notice、forget 玩家走進這麼近他們會停下來、離開這麼遠才繼續做自己的事
  * patience 平時 [幾下]、交戰中 [幾下] 誤傷就翻臉，forgive 這麼久沒再打到就不計較；打死人一定翻臉
  * shun 打死過熟人之後，幾局不再遇到；share 共享視野的距離（中間不能隔牆）
  * hunt 一起打 Boss：chance 邀請的機率、range 只挑多遠內的 Boss、limit 最多多久、wait 玩家離這麼遠就停下來等、patience 等多久、lost 超過這麼遠也算跟丟、
  *   engage 離 Boss 多近算開打、share 玩家要造成多少比例的傷害才算一起打贏、loot 搜 Boss 要多久、lootLimit 最久占著屍體多久
+ * evade 閃避（翻臉前才有，翻臉後同一般傭兵）：察覺到的攻擊一定閃，而且打斷手上的事，次數與冷卻同玩家。early 沒有無敵的閃避多提前多久（秒）、margin 近戰多退多遠（公尺，對手會往前踏），
+ *   redGap 離地上的紅色範圍多遠才算安全、redRun 跑這麼多秒內出得去就用跑的，否則用閃避
  * escort 同行：time 多久後告別、near 跟到多近停下 [停, 走]、lost 玩家離這麼遠、patience 這麼久就離去、loot 玩家離他多近他才去搜
  */
 export const FRIENDS = {
-  feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
+  hp: 110, feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
   patience: [2, 4], forgive: 20, shun: 5, share: 16,
   hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
+  evade: { early: 0.05, margin: 0.6, redGap: 0.4, redRun: 0.3 },
   escort: { time: [300, 480], near: [5, 8], lost: 60, patience: 20, loot: 30 },
 };
 /**
  * 邀你打 Boss 的那幾隊的身手，裝備與生命不變：
- *   react 反應與進入戒備的時間、aim 瞄準時間（倍率）；evasion 察覺攻擊時閃避的機率、cooldown 閃避冷卻（玩家的幾倍）、delay 閃避最多慢多久（秒），瞄準到一半也會閃
+ *   react 反應與進入戒備的時間、aim 瞄準時間（倍率）
  *   strafe 瞄準、等上膛時橫移的速度（走路的幾倍）、turn 多久換一次方向 [最短, 最長]；cover 裝填或治療時找多近的掩體躲（公尺）
  *   heal 生命剩幾成以下就躲起來用藥、rest 一次最多躲幾秒；stand 從離 Boss 多遠、看得到他的地方開打 [最近, 最遠]
  */
-export const HUNT_DRILL = { react: 0.5, aim: 0.6, evasion: 0.95, cooldown: 1, delay: 0.08, strafe: 0.8, turn: [0.4, 0.9], cover: 12, heal: 0.6, rest: 7, stand: [14, 22] };
+export const HUNT_DRILL = { react: 0.5, aim: 0.6, strafe: 0.8, turn: [0.4, 0.9], cover: 12, heal: 0.6, rest: 7, stand: [14, 22] };
 /** 不邀你打的 Boss：杭特從 100 公尺外狙擊，他們走不到面前 */
 export const HUNT_SKIP = ['hunter'];
 export const FRIEND_NAMES = ['柯林', '多恩', '布蕾妲', '赫夫', '伊芙', '馬提亞', '奈爾', '蘿莎', '尤根', '提爾達'];
