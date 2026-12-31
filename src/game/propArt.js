@@ -38,7 +38,6 @@ const AREA = {
   awningTeal: [320, 0, 64, 64], // 攤位棚布：青綠與赭黃直條
   awningRed: [384, 0, 64, 64],
   water: [448, 0, 64, 64], // 池水：幾圈淡淡的水紋
-  carpet: [256, 64, 128, 84], // 織毯：金色雙框與三個菱形
   flag: [384, 64, 64, 96], // 紅旗：赭黃滾邊與菱形徽記
   quilt: [448, 64, 64, 64], // 毛毯：橄欖綠底加淺色橫條
   meat: [448, 128, 32, 32], // 燻肉
@@ -114,7 +113,7 @@ function paintMasonry(c) {
   }
 }
 
-/** 棚布、旗幟、織毯、毛毯，以及石柱、池水與食物 */
+/** 棚布、旗幟、毛毯，以及石柱、池水與食物 */
 function paintCloths(c) {
   const at = (name, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(AREA[name][0] + x, AREA[name][1] + y, w, h); };
   const diamond = (name, color, x, y, rx, ry) => {
@@ -138,15 +137,6 @@ function paintCloths(c) {
     c.strokeStyle = `rgba(200,232,236,${alpha})`;
     c.lineWidth = 2.5;
     c.beginPath(); c.arc(AREA.water[0] + 32, AREA.water[1] + 32, radius, 0, Math.PI * 2); c.stroke();
-  }
-  at('carpet', '#2f3f5c', 0, 0, 128, 84);
-  for (const [inset, width, color] of [[4, 4, '#b08a45'], [11, 1.5, '#8f7340']]) {
-    at('carpet', color, inset, inset, 128 - inset * 2, width); at('carpet', color, inset, 84 - inset - width, 128 - inset * 2, width);
-    at('carpet', color, inset, inset, width, 84 - inset * 2); at('carpet', color, 128 - inset - width, inset, width, 84 - inset * 2);
-  }
-  for (const [x, rx, ry] of [[64, 17, 22], [33, 9, 13], [95, 9, 13]]) {
-    diamond('carpet', '#8f7340', x, 42, rx, ry);
-    diamond('carpet', '#3b4d6e', x, 42, rx - 3, ry - 4);
   }
   at('flag', '#8c4a40', 0, 0, 64, 96);
   for (const x of [0, 59]) at('flag', '#b58a50', x, 0, 5, 96);
@@ -632,9 +622,12 @@ function throneGeometry() {
   ]);
 }
 
-/** 地毯：深藍織毯，金色滾邊與菱形花紋，薄薄一層貼在地上 */
+/** 地毯：深藍織毯、兩道金邊，薄薄一層貼在地上（使用者偏好素面，不加花紋） */
 function carpetGeometry() {
-  return merge([box('carpet', [4, 0.024, 2.6], [0, 0.012, 0])]);
+  return merge([
+    box('rug', [4, 0.024, 2.6], [0, 0.012, 0]),
+    ...[-1.12, 1.12].map((z) => box('gold', [4, 0.028, 0.12], [0, 0.014, z])),
+  ]);
 }
 
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
