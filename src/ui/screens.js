@@ -1212,9 +1212,8 @@ export class StashScreen {
         <h4>${q.title}${mainTag(q)}</h4>
         <div class="q-story">${q.story.map((p) => `<p>${speech(save, q.trader, p)}</p>`).join('')}</div>
         <h5>目標</h5><ul class="q-objs">${objs}</ul>
-        ${q.give ? `<h5>${gift ? '提供裝備' : '任務物品'}</h5><div class="dim small">接受時寄到信箱：${itemsText(q.give)}${gift ? '（完成後歸你，弄丟了不會補寄）' : status === 'active' ? '（弄丟了可以請委託人重寄）' : ''}</div>` : ''}
+        ${q.give ? `<h5>${gift ? '提供裝備' : '任務物品'}</h5><div class="dim small">${itemsText(q.give)}${gift ? '（完成後歸你，弄丟了不會補寄）' : ''}</div>` : ''}
         <h5>報酬</h5><div class="q-rewards">${rewards}</div>
-        <p class="dim small">報酬的錢直接入帳，物品寄到信箱。</p>
         ${btns ? `<div class="btns">${btns}</div>` : ''}
       </div>`;
   }
