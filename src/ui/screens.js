@@ -787,7 +787,7 @@ export class StashScreen {
   }
 
   /**
-   * Shift＋左鍵：只搬移，不裝備。軍械廳分頁打開時，武器、盔甲、背包先放上展示的空位。
+   * Shift＋左鍵：搬移。拿到身上時，對應的裝備欄空著就直接穿上，有東西才放進口袋與背包。軍械廳分頁打開時，武器、盔甲、背包先放上展示的空位。
    * 暫存開著：其他地方 → 暫存、暫存 → 倉庫。沒開著：打開的容器、倉庫 ↔ 口袋與背包，其他都收進倉庫
    */
   moveOnly(c, src, idx) {
@@ -806,9 +806,19 @@ export class StashScreen {
     if (src === 'mail') { this.flash(transfer(l, idx, c.stash) ? `領取 ${ITEMS[it.id].name}，放進倉庫` : this.fullText); return; }
     const packed = src.startsWith('open.') && packOf(this.fw.get(src.slice(5)).item); // 倉庫裡打開的背包
     if (src !== 'stash' && !packed) { if (!transfer(l, idx, c.stash)) this.flash(this.fullText); return; }
-    if (isVault(it)) this.flash('貼身鐵匣只能裝備或放在倉庫');
+    if (this.freeSlot(c, it)) this.equipGear(c, src, idx);
+    else if (isVault(it)) this.flash('貼身鐵匣只能裝備或放在倉庫');
     else if (boxOf(it)) { if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，中鍵打開'); }
     else if (!transfer(l, idx, c.carry) && !(packed && transfer(l, idx, c.stash))) this.flash('口袋和背包都放不下');
+  }
+
+  /** 身上有沒有空的裝備欄可以穿 it（武器、符文、盔甲、背包、鐵匣） */
+  freeSlot(c, it) {
+    const { cat } = ITEMS[it.id], lo = c.save.loadout;
+    return cat === 'weapon' ? slotsFor(it.id).some((i) => !c.weapons[i])
+      : cat === 'rune' ? c.runes.some((r) => !r)
+      : cat === 'armor' ? !c.armor[armorIndex(it.id)]
+      : packOf(it) ? !lo.backpack : isVault(it) && !lo.vault;
   }
 
   /** Alt＋左鍵：只裝備 */

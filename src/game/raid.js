@@ -2909,13 +2909,14 @@ export class Raid {
   /** 離開身上的物品解除快捷鍵（畫背包時呼叫） */
   tidyHot() { this.hotItems = tidyHot(this.hotItems, this.player.bag.items()); }
 
-  /** Shift＋左鍵：只搬移，不裝備。箱子、屍體 → 身上；身上 → 打開的容器，沒打開就在口袋與背包之間 */
+  /** Shift＋左鍵：搬移。箱子、屍體 → 身上，對應的裝備欄空著就直接穿上；身上 → 打開的容器，沒打開就穿上或在口袋與背包之間移動 */
   moveOnly(src, idx) {
     const list = this.invList(src), it = list.get(idx), p = this.player;
     if (boxOf(it) && this.staysInVault(src)) this.fromVault(list, idx); // 說明容器拿不出來
     else if (isLootSource(src)) {
-      if (!transfer(list, idx, p.bag)) this.ui.message(packOf(it) ? '背包裡只放得下空背包' : '背包已滿', '#ff8a6a');
+      if (!this.wearFree(list, idx) && !transfer(list, idx, p.bag)) this.ui.message(packOf(it) ? '背包裡只放得下空背包' : '背包已滿', '#ff8a6a');
     } else if ((src === 'pocket' || src === 'pack') && !this.lootTarget) {
+      if (this.wearFree(list, idx)) return;
       const other = src === 'pocket' ? p.bag.pack : p.pockets;
       if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
     } else this.stowWorn(src, list, idx);
@@ -3120,22 +3121,22 @@ export class Raid {
     this.ui.renderInv();
   }
 
+  /** 武器、符文、盔甲、背包：身上對應的欄位空著就穿上，回傳有沒有穿上。不會換掉原本的 */
+  wearFree(list, idx) {
+    const p = this.player, it = list.get(idx), { cat } = ITEMS[it.id];
+    const [src, s] = cat === 'weapon' ? ['weapon', slotsFor(it.id).find((i) => !p.weapons[i]) ?? -1]
+      : cat === 'rune' ? ['rune', p.runes.slots.findIndex((x) => !x)]
+      : cat === 'armor' ? ['armor', p.armor[armorIndex(it.id)] ? -1 : armorIndex(it.id)]
+      : ['packslot', packOf(it) && !p.backpack ? 0 : -1];
+    return s >= 0 && moveItem(list, idx, this.invList(src), s);
+  }
+
   /** 從容器拿東西：武器、符文、盔甲、背包、配件有空位就直接裝上，否則放進口袋／背包 */
   giveToPlayer(list, idx, quiet = false) {
     const p = this.player;
     const it = list && list.get(idx);
     if (!it) return; // 還沒搜到的拿不走
-    const cat = ITEMS[it.id].cat;
-    if (cat === 'weapon') {
-      const s = slotsFor(it.id).find((i) => !p.weapons[i]);
-      if (s != null && moveItem(list, idx, this.invList('weapon'), s)) return;
-    }
-    if (cat === 'rune') {
-      const s = p.runes.slots.findIndex((x) => !x);
-      if (s >= 0 && moveItem(list, idx, this.invList('rune'), s)) return;
-    }
-    if (cat === 'armor' && !p.armor[armorIndex(it.id)] && moveItem(list, idx, this.invList('armor'), armorIndex(it.id))) return;
-    if (packOf(it) && !p.backpack && moveItem(list, idx, this.invList('packslot'), 0)) return;
+    if (this.wearFree(list, idx)) return;
     // 配件、刻印：出戰武器有空的對應槽就直接裝上
     const slot = modSlotOf(it.id);
     if (slot) {
