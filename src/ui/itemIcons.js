@@ -24,21 +24,21 @@ function setup() {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   sun = new THREE.DirectionalLight();
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -1.6, near: 0.5, far: 12 });
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = 3;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // 不能用 PCFSoftShadowMap：Three.js 第一次畫陰影時會改成這個，先編譯好的著色器全部作廢
   rim = new THREE.DirectionalLight();
   ambient = new THREE.AmbientLight();
-  scene.add(sun, ambient, rim);
+  scene.add(sun, sun.target, ambient, rim);
   setLight(1);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
 }
 
 /** 物品圖示的打光：平均、看得清楚。env 環境光、sun 主光、ambient 補光、from 主光方向 */
 const FLAT = { env: 0.7, sun: 1.6, ambient: 0.35, from: [-2, 4, 3] };
-/** light 是 FLAT 的亮度倍率，或自訂一組：另可加 shadow 投影、rim 輪廓光 { color, power, from } */
+const SHADOW = { w: 1.2, h: 1.6, y: 0 }; // 投影涵蓋的範圍：中心高度 y，左右各 w、上下各 h（公尺）
+/** light 是 FLAT 的亮度倍率，或自訂一組：另可加 shadow 投影（true 或 SHADOW 的欄位）、rim 輪廓光 { color, power, from } */
 function setLight(light) {
   const k = typeof light === 'number' ? light : 1, l = typeof light === 'number' ? FLAT : light;
   scene.environmentIntensity = l.env * k;
@@ -46,6 +46,13 @@ function setLight(light) {
   sun.color.set(l.color ?? 0xffffff);
   sun.position.set(...l.from);
   sun.castShadow = !!l.shadow;
+  const { w, h, y } = { ...SHADOW, ...l.shadow };
+  sun.position.y += y;
+  sun.target.position.y = y;
+  if (l.shadow) {
+    Object.assign(sun.shadow.camera, { left: -w, right: w, top: h, bottom: -h, near: 0.5, far: 12 });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
   ambient.intensity = l.ambient * k;
   rim.visible = !!l.rim;
   if (l.rim) { rim.color.set(l.rim.color); rim.intensity = l.rim.power; rim.position.set(...l.rim.from); }

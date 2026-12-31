@@ -124,7 +124,7 @@
 
 ### Boss 戰模擬器
 
-遊戲裡叫「[Boss 挑戰](gameplay.md#boss-挑戰)」。從主選單可選 Boss、地點和玩家套裝。開放給玩家的 Boss 列在 `src/data/bossSites.js` 的 `CHALLENGE_BOSSES`，其他的（萊卡、索爾坎、渡鴉與只有外觀的角色）只在開發版選得到。畫面在 `src/ui/bossChallenge.js`，展示用的模型與站姿在 `src/game/bossStage.js`，套裝在 `src/data/loadoutSets.js`，最快紀錄在 `src/core/bossRecords.js`。
+遊戲裡叫「[Boss 挑戰](gameplay.md#boss-挑戰)」。從主選單可選 Boss、地點和玩家套裝。開放給玩家的 Boss 列在 `src/data/bossSites.js` 的 `CHALLENGE_BOSSES`，其他的（萊卡、索爾坎、渡鴉與只有外觀的角色）只在開發版選得到。畫面在 `src/ui/bossChallenge.js`（打光是開頭的 `LIGHT`，腳下的地面是 `FLOOR`），展示用的模型與站姿在 `src/game/bossStage.js`，套裝在 `src/data/loadoutSets.js`，最快紀錄在 `src/core/bossRecords.js`。
 
 杭特與焚風小隊可選斷風山驛的正式地點，或海崖港城的模擬地點；浪人的模擬地點只在海崖港城，男爵只在黑礁監獄島模擬出戰，歐德在柳渡村，決鬥者萊卡只在海崖港城、聽風者索爾坎只在斷風山驛模擬出戰。鐵閘・奧德溫在海崖港城的城堡中庭，模擬時不播入場演出。鑄砲匠巴爾薩可選海崖港城的鑄砲廠、火藥庫北院（正式地點）或西區住宅東南綠地（模擬地點）。使用目前出戰裝備時，第一把是遠程就多帶一把大劍，是近戰就多帶一把十字弩和 40 發鐵頭弩矢；主武器欄已滿時不補，也不會改動存檔。
 

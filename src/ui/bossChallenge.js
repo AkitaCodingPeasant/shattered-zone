@@ -20,7 +20,28 @@ const FACE = 128;       // 頭像的像素
 const TURN = 0.01;      // 每拖 1 像素轉多少弧度
 /** 一開始面向哪邊；歐德的大盾會擋住臉，要從另一側看 */
 const startYaw = (id) => (id === 'collector' ? -0.95 : 0.35);
-const LIGHT = { env: 0.5, sun: 1.5, ambient: 0.3, from: [-2, 4, 3], rim: { color: 0x9fc0e8, power: 1.6, from: [3, 3, -3] } };
+// 暖色主光從左上打來並投影，右側留暗，背後一道冷色輪廓光（欄位見 itemIcons.js 的 setLight）
+const LIGHT = {
+  env: 0.22, ambient: 0.14, sun: 3.4, color: 0xffe8c8, from: [-2.6, 3, 3.6], shadow: true,
+  rim: { color: 0x9cc4ff, power: 6, from: [3, 2.6, -2.6] },
+};
+const FLOOR = { r: 1.45, color: 0x5a6152 }; // 腳下受光的地面，往外淡出
+
+/** 腳下的圓形地面：接住影子，邊緣淡出融進背景 */
+function makeFloor() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'), fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(0.35, '#999');
+  fade.addColorStop(1, '#000');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 128, 128);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(FLOOR.r, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: FLOOR.color, alphaMap: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  floor.receiveShadow = true;
+  return floor;
+}
 
 /** 這位 Boss 選得到的地點；試驗用地圖上的只在開發版列出 */
 const sitesOf = (id) => BOSS_SPAWNS[id].filter((s) => DEV_TOOLS || !mapInfo(s.map).testOnly);
@@ -33,6 +54,8 @@ export class BossChallenge {
     this.loadout = DEFAULT_LOADOUT;
     this.figures = new Map(); // 模型建一次就留著
     this.faces = [];          // 還沒畫的頭像
+    this.floor = makeFloor();
+    this.stage = new THREE.Group().add(this.floor);
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
     this.canvas = $('view');
     this.time = 0;
@@ -121,7 +144,11 @@ export class BossChallenge {
   }
 
   figure(id) {
-    if (!this.figures.has(id)) this.figures.set(id, new BossFigure(id));
+    if (!this.figures.has(id)) {
+      const f = new BossFigure(id);
+      f.root.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+      this.figures.set(id, f);
+    }
     return this.figures.get(id);
   }
 
@@ -135,20 +162,29 @@ export class BossChallenge {
       const f = this.figure(next.dataset.boss);
       f.pose(0, 0);
       f.root.rotation.y = startYaw(next.dataset.boss);
-      this.aim(1, f.headY + 0.1, 2.5);
-      renderModel(f.root, camera, next.querySelector('canvas'), FACE, FACE, LIGHT);
+      this.aim(1, f.headY + 0.1, 2.5, 0.06);
+      this.render(f, next.querySelector('canvas'), FACE, FACE);
     }
     const f = this.figure(this.boss), ratio = Math.min(1.5, devicePixelRatio || 1), tall = f.headY + 0.75;
     f.pose(this.time, dt);
     f.root.rotation.y = this.yaw;
-    this.aim(w / h, tall / 2, tall * 2.9 * Math.max(1, (f.members.length > 1 ? 1.5 : 0.8) / (w / h)));
-    renderModel(f.root, camera, this.canvas, Math.round(w * ratio), Math.round(h * ratio), LIGHT);
+    this.aim(w / h, tall / 2, tall * 2.9 * Math.max(1, (f.members.length > 1 ? 1.5 : 0.8) / (w / h)), 0.16);
+    this.render(f, this.canvas, Math.round(w * ratio), Math.round(h * ratio));
   }
 
-  aim(aspect, y, dist) {
+  render(f, canvas, w, h) {
+    const group = f.members.length > 1, wide = group ? 2.8 : 1.9; // 要包住武器與落在地上的影子
+    this.floor.scale.setScalar(group ? 1.8 : 1);
+    this.stage.add(f.root);
+    renderModel(this.stage, this.camera, canvas, w, h, { ...LIGHT, shadow: { w: wide, h: 2.1, y: f.headY / 2 } });
+    this.stage.remove(f.root);
+  }
+
+  /** 鏡頭看高度 y、距離 dist；tilt 越大越往下看 */
+  aim(aspect, y, dist, tilt) {
     const { camera } = this;
     camera.aspect = aspect;
-    camera.position.set(0, y + dist * 0.06, dist);
+    camera.position.set(0, y + dist * tilt, dist);
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
