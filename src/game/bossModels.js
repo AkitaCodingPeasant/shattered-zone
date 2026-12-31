@@ -291,7 +291,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
   inner.add(armor);
   hands.r.add(fists[0]);
   hands.l.add(fists[1]);
-  char.userData.bossArmorParts = [armor, ...fists, ...bootPlates];
+  char.userData.bossArmorParts = char.userData.stuckArmor = [armor, ...fists, ...bootPlates]; // 沒掉板甲時整套留在屍體上
   return char;
 }
 

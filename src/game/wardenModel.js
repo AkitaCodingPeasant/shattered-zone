@@ -165,6 +165,7 @@ export function outfitWarden(char) {
   const armor = parts.armor.clone();
   u.inner.add(armor);
   u.bossArmorParts = [armor, u.helmetMesh]; // 倒下後換成實際掉落的外觀
+  u.stuckArmor = [armor]; // 重甲不會掉，一直留在屍體上
   for (const hand of Object.values(u.hands)) hand.add(parts.glove.clone());
   for (const boot of u.boots) boot.add(parts.boot.clone());
   // 長槍托抵在右肩前，留出厚胸甲與面甲的位置。
