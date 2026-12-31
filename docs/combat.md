@@ -102,7 +102,7 @@
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 
-武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法（`strike` 刻印是武器招式，算 `melee`）。持續傷害由狀態效果更新直接扣血。
+武器數值先由 `effectiveDef()` 套配件，再用 `shotDef()` 套彈藥。一般命中走 `raid.applyDamage(t, dmg, attacker, { kind, pen, crit })`，再由 `armorHit()` 算傷害與扣耐久。武器的磨損與啞火見 [物品與存檔開發](items-dev.md#常見改動)。`kind` 可為 `ranged`、`melee` 或 `magic`，符文、刻印歸入魔法（`strike` 刻印是武器招式，算 `melee`）。持續傷害由狀態效果更新直接扣血。
 
 武器填 `cast`（一段招式）並用 `fixedEngrave` 指向 `strike: true` 的刻印時，按 Q 施放那一段：`Player.castEngrave()` 呼叫 `Weapon.startCast()`。招式有 `dash`（秒）就是突進，會鎖定方向，衝刺期間每一幀都用 `meleeStrike()` 判定，同一趟每人只中一次（例：蒼鷺長矛）。
 

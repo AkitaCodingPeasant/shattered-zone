@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
-import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom } from '../data/armor.js';
+import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem, hasDur } from '../data/items.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom, durOf } from '../data/armor.js';
+import { WORN, durK, hitWear, jamChance, jamName, shotWear, wornMelee, wornSpread } from '../data/durability.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
 import { PLAYER_HEAL_VOLUME, PLAYER_STEP_VOLUME, stepSound } from '../data/bodySounds.js';
-import { PLAYER_HANDLING_VOLUME } from '../data/weaponSounds.js';
+import { PLAYER_HANDLING_VOLUME, SOUNDS } from '../data/weaponSounds.js';
 import { HandlingSounds } from './weaponSounds.js';
 import { muzzleOf } from './models.js';
 import { makeChibi, setChibiLook, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
@@ -151,6 +152,7 @@ export class Player {
     const fail = (why) => { raid.ui.message(why, '#ff8a6a'); return false; };
     if (this.bag.count(id) <= 0) return fail(`沒有${ITEMS[id].name}！`);
     if (this.heal) return fail('治療中不能更換彈藥');
+    if (w.jammed) return fail(`要先排除${jamName(w.def)}`);
     if (this.skill.active && w.usesMag && !w.def.flags?.reloadMobile) return fail('位移中不能更換彈藥');
     if (slot !== this.cur) this.switchTo(slot);
     raid.ui.invDirty = true;
@@ -408,6 +410,8 @@ export class Player {
       raid.ui.invDirty = true;
     }
     this.resumeReload(input, w);
+    // 排除啞火被翻滾、換武器或治療打斷：動作結束後從頭再來
+    if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell) w.clearJam();
     if (input.wasPressed('KeyR')) this.reload();
     this.updateAmmoPick(dt, input, w);
 
@@ -495,7 +499,8 @@ export class Player {
       if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
       if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
       if (ev.strike) {
-        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, 1, w.def.backstab, w.def.noise, ev.step, dash?.struck);
+        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), w.def.backstab, w.def.noise, ev.step, dash?.struck);
+        if (hits) this.wearWeapon(w, hitWear(ev.strike.damage));
         if (dash && hits) dash.landed = true;
       }
     }
@@ -612,6 +617,7 @@ export class Player {
     } else if (def === ENGRAVES.fan) {
       if (this.bag.consume(w.ammoId, def.arrows) !== def.arrows) return;
       shootFan(this, def, w);
+      this.wearWeapon(w, shotWear(w.def));
       w.draw = 0;
       w.cool = BOW_COOL;
       this.recoilAnim = 0.5;
@@ -696,15 +702,40 @@ export class Player {
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
     const move = this.moving ? (w.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0;
     const mul = (h) => h + (aim - h) * this.aimK;
-    return (w.spread + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip);
+    return (w.spread * wornSpread(w.item) + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip);
+  }
+
+  /** 武器磨損 amount 點耐久；藏身處、模擬器與競技場不會磨損 */
+  wearWeapon(w, amount) {
+    const { item } = w, before = durK(item);
+    if (!this.raid.wearsGear || !hasDur(item) || before <= 0) return;
+    item.dur = Math.max(0, durOf(item) - amount);
+    const now = durK(item), name = ITEMS[item.id].name;
+    if (now <= 0) this.raid.ui.message(`${name}損壞了！`, '#ff8a6a');
+    else if (before >= WORN && now < WORN) this.raid.ui.message(`${name}開始老舊，該修理了`, '#ff8a6a');
+  }
+
+  /** 這一發有沒有啞火、卡弦。啞火時火藥池只冒一陣煙，敵人聽不到 */
+  misfire(w) {
+    if (w.jamSafe > 0 || Math.random() >= jamChance(w.def, w.item)) return false;
+    w.jam();
+    playLayers(SOUNDS.latch, PLAYER_HANDLING_VOLUME);
+    if (w.kind === 'gun') {
+      const muzzle = muzzleOf(this.pos, this.yaw);
+      this.raid.effects.fizzle(muzzle.lerp(new THREE.Vector3(this.pos.x, muzzle.y, this.pos.z), 0.35), this.yaw);
+      playLayers(SOUNDS.fizzle, PLAYER_HANDLING_VOLUME);
+    }
+    return true;
   }
 
   // 爆擊目標 = 開火瞬間準星下方的敵人（raid.aimTarget），這一發命中時套用爆擊倍率
   shootRanged(w) {
+    if (this.misfire(w)) return;
     const spread = this.spreadOf(w);
     // 賈許的連弩：點射的最後一發穿甲加成
     const lastPen = w.def.lastBurstPen && w.burstLeft === 1 ? w.def.lastBurstPen : 0;
     w.fire(armorBloom(this.armor));
+    this.wearWeapon(w, shotWear(w.def));
     const muzzle = muzzleOf(this.pos, this.yaw);
     const yaw = this.aimYaw(muzzle);
     const crit = this.raid.aimTarget;
@@ -721,6 +752,7 @@ export class Player {
   shootAim(w) {
     const s = w.def.aimShot, muzzle = muzzleOf(this.pos, this.yaw);
     w.cool = 60 / s.rpm;
+    this.wearWeapon(w, hitWear(s.damage));
     this.holdFire = true;
     this.raid.fireHitscan(this, true, muzzle, this.aimYaw(muzzle), s.spread, s, 1, this.raid.aimTarget);
     this.raid.kickAim(s);
@@ -741,6 +773,7 @@ export class Player {
     this.raid.kickAim(d);
     this.recoilAnim = 0.5;
     w.cool = BOW_COOL;
+    this.wearWeapon(w, shotWear(w.def));
     this.raid.ui.invDirty = true;
   }
 
@@ -879,6 +912,7 @@ export class Player {
       reload: w && w.reloading ? w.reloadProgress : null,
       feed: w?.feed,
       cycle: w && w.cycling ? w.cycleProgress : null,
+      clear: w && w.clearing ? { k: w.clearProgress, kind: w.kind } : null, // 排除啞火、卡弦
       draw: w && w.kind === 'bow' ? w.drawK : 0,
       melee,
       attackMotion,

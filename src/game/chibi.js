@@ -711,6 +711,8 @@ export function poseChibi(char, st = {}) {
     work = reloadPose(st.reload, reloadContext(u, st.feed));
   } else if (st.cycle != null && st.cycle < 1) {
     work = cyclePose(st.cycle, reloadContext(u));
+  } else if (st.clear) {
+    work = cyclePose(st.clear.k, reloadContext(u), st.clear.kind);
   }
   if (work) {
     busy = Math.max(busy, work.w);

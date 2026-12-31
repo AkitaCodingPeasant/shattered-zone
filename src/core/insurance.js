@@ -1,0 +1,66 @@
+import { ITEMS, ownValue } from '../data/items.js';
+import { FOUND_LETTERS, INSURER, INTRO_LETTER, MIN_RAID, PREMIUM, RETURN_RAIDS } from '../data/insurance.js';
+import { sendMail } from './mail.js';
+import { pick, randInt } from './util.js';
+
+/**
+ * 投保。投保過的物品（含武器上的每個配件）帶 ins: true，跟著物品走；陣亡時由 fileClaim() 收進 save.claims：
+ *   [{ left 還要打完幾局, items 找回的東西, place 地點, by 擊倒你的人（沒有就是 null）}]
+ */
+const CATS = ['weapon', 'armor', 'pack', 'rune', 'engrave', 'mod'];
+const insurable = (it) => CATS.includes(ITEMS[it.id].cat) && !ITEMS[it.id].devOnly;
+/** 物品本身和裝在上面的配件 */
+const parts = (it) => [it, ...Object.values(it.mods ?? {})].filter(Boolean);
+const uninsured = (it) => parts(it).filter((p) => insurable(p) && !p.ins);
+
+/** 陣亡過一次才開放 */
+export const insuranceOpen = (save) => save.stats.deaths > 0;
+
+/** 物品（含配件）還沒投保的部分要付多少；全部保過、不能保是 0 */
+export const premiumOf = (it) => uninsured(it).reduce((sum, p) => sum + Math.max(1, Math.ceil(ownValue(p) * PREMIUM)), 0);
+
+/** 投保清單裡的物品，錢不夠就都不保。回傳付了多少，付不起是 null */
+export function insure(save, items) {
+  const cost = items.reduce((sum, it) => sum + premiumOf(it), 0);
+  if (cost > save.money) return null;
+  save.money -= cost;
+  for (const p of items.flatMap(uninsured)) p.ins = true;
+  return cost;
+}
+
+/** 從會遺失的東西裡找出投保的，回傳要寄回的樣子：槍是空的、背包是空的、沒投保的配件不見了，耐久維持原樣 */
+function takeInsured(list) {
+  return list.filter(Boolean).flatMap((it) => {
+    const inside = takeInsured(it.contents ?? []);
+    const { ins, x, y, r, lock, hidden, mods, ...back } = it;
+    const kept = Object.entries(mods ?? {}).filter(([, m]) => m?.ins).map(([slot, m]) => [slot, takeInsured([m])[0]]);
+    if (!ins) return [...kept.map(([, m]) => m), ...inside];
+    if (kept.length) back.mods = Object.fromEntries(kept);
+    if (back.mag != null) back.mag = 0;
+    if (back.contents) back.contents = [];
+    return [back, ...inside];
+  });
+}
+
+/** 陣亡：res 是戰局結果，res.dropped 是留在地上、屍體上的東西。回傳之後會寄回的物品；第一次陣亡時寄信介紹 */
+export function fileClaim(save, res) {
+  if (save.stats.deaths === 1) sendMail(save, { from: INSURER, ...INTRO_LETTER });
+  const items = takeInsured([...res.weapons, ...res.armor, ...res.runes, ...res.pockets, res.backpack, ...res.dropped]);
+  if (items.length) (save.claims ||= []).push({ left: randInt(...RETURN_RAIDS), items, place: res.place, by: res.killedBy?.name ?? null });
+  return items;
+}
+
+/** 打完一局：等待中的往前一局，找到的寄到信箱，回傳寄回的物品。要在這一局的 fileClaim() 之前呼叫 */
+export function tickClaims(save, res) {
+  if (res.outcome !== 'extracted' && res.elapsed < MIN_RAID) return [];
+  const found = [];
+  save.claims = (save.claims ?? []).filter((c) => {
+    if (--c.left > 0) return true;
+    const text = pick(FOUND_LETTERS.filter((t) => c.by || !t.includes('{人}')))
+      .replace('{裝備}', c.items.map((it) => ITEMS[it.id].name).join('、')).replace('{地點}', c.place).replace('{人}', c.by);
+    found.push(...c.items);
+    sendMail(save, { from: INSURER, title: '你的裝備找到了', text, items: c.items });
+    return false;
+  });
+  return found;
+}

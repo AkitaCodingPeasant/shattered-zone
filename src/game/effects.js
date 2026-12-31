@@ -437,6 +437,18 @@ export class Effects {
     }
   }
 
+  /** 啞火：火藥池噴出一小陣灰煙和幾點火星，沒有槍口的火光 */
+  fizzle(pos, yaw) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    for (let i = 0; i < 6; i++) {
+      const e = this.puff(i % 2 ? 0x8d8a84 : 0xc9c6bd, 0.5, 0.8 + Math.random() * 0.6, driftSmoke);
+      e.obj.position.copy(pos);
+      e.obj.scale.setScalar(0.5);
+      e.vel.set(fx * 0.3 + (Math.random() - 0.5) * 0.9, 0.9 + Math.random() * 0.9, fz * 0.3 + (Math.random() - 0.5) * 0.9);
+    }
+    this.parrySparks(pos);
+  }
+
   /**
    * 揮砍軌跡：扇形從起手那一側掃到另一側（SWEEP 秒），之後淡出。
    * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。重擊多一道外圈殘影、停留更久。

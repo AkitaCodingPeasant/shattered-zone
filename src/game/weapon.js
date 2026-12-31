@@ -1,5 +1,6 @@
 import { effectiveDef, shotDef } from '../data/items.js';
 import { BLOOM_MAX, CHAIN_AT, settleBloom } from '../data/combatRules.js';
+import { JAM_CLEAR, JAM_SAFE } from '../data/durability.js';
 
 const COMBO_WINDOW = 0.45; // 連段中斷後多久內再出手仍接續
 const LUNGE_WIN = 0.06;    // 突進在出刀前後各 0.06 秒內完成
@@ -30,6 +31,9 @@ export class Weapon {
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
     this.cycleT = 0;    // 拉栓／上弦剩餘秒數（def.cycle：每發之間的動作）
+    this.jammed = false; // 啞火、卡弦（只有玩家的武器會），排除完才能開火
+    this.jamT = 0;      // 排除動作剩餘秒數；被打斷歸零，由 Player 從頭再排除
+    this.jamSafe = 0;   // 還有幾發保證不會啞火
   }
 
   /** 配件改變後重新計算數值（中斷換彈、揮砍等動作） */
@@ -58,6 +62,9 @@ export class Weapon {
   get drawK() { return this.def.draw ? Math.min(1, this.draw / this.def.draw) : 0; }
   get cycling() { return this.cycleT > 0; }
   get cycleProgress() { return this.def.cycle ? 1 - this.cycleT / this.def.cycle : 0; }
+  /** 正在排除啞火 */
+  get clearing() { return this.jamT > 0; }
+  get clearProgress() { return 1 - this.jamT / JAM_CLEAR; }
   get busy() { return this.reloadT > 0 || this.melee != null; }
 
   /** 武器本身的散佈，不含射擊擴散 bloom（兩者的腰射倍率不同，由開火的人相加） */
@@ -79,6 +86,7 @@ export class Weapon {
     this.cool = Math.max(0, this.cool - dt);
     this.settle(dt);
     if (this.cycleT > 0) this.cycleT = Math.max(0, this.cycleT - dt);
+    if (this.jamT > 0 && (this.jamT -= dt) <= 0) { this.jamT = 0; this.jammed = false; }
     if (this.reloadT > 0) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) { this.reloadT = 0; this.cycleT = 0; return 'reloaded'; }
@@ -86,11 +94,21 @@ export class Weapon {
     return null;
   }
 
-  ready() { return this.cool <= 0 && this.cycleT <= 0 && this.reloadT <= 0 && (!this.usesMag || this.mag > 0); }
+  ready() { return !this.jammed && this.cool <= 0 && this.cycleT <= 0 && this.reloadT <= 0 && (!this.usesMag || this.mag > 0); }
+
+  /** 啞火：子彈還在槍裡，中斷點射，開始排除 */
+  jam() {
+    this.burstLeft = 0;
+    this.jammed = true;
+    this.jamSafe = JAM_SAFE;
+    this.clearJam();
+  }
+  clearJam() { this.jamT = JAM_CLEAR; }
 
   /** 遠程開火：扣彈匣、進入冷卻、累積射擊擴散（這一發的散佈要在呼叫前先算好）。bloomMul：盔甲的擴散倍率 */
   fire(bloomMul = 1) {
     if (this.usesMag) this.mag--;
+    if (this.jamSafe > 0) this.jamSafe--;
     this.cool = 60 / (this.def.rpm || 60);
     if (this.burstLeft > 0) {
       // 點射中：下一發用短間隔，打完（或沒子彈）才進入完整冷卻
@@ -106,7 +124,7 @@ export class Weapon {
 
   /** swapTo：換成另一種彈藥（彈匣還是滿的也能換） */
   startReload(timeMul = 1, swapTo = null) {
-    if (!this.usesMag || this.reloadT > 0 || (!swapTo && this.mag >= this.def.mag)) return false;
+    if (!this.usesMag || this.jammed || this.reloadT > 0 || (!swapTo && this.mag >= this.def.mag)) return false;
     this.swapTo = swapTo;
     this.reloadDur = this.reloadT = this.def.reload * timeMul;
     this.fed = 0;
@@ -142,6 +160,7 @@ export class Weapon {
   cancel() {
     this.burstLeft = 0;
     this.reloadT = 0;
+    this.jamT = 0; // 還是卡著，之後從頭排除
     this.swapTo = null;
     this.resume = null;
     this.draw = 0;

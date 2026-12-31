@@ -21,6 +21,7 @@ export const HINT_SEEN = 2;  // HINTS 顯示滿幾秒才算看過，太快離開
 
 export const HINTS = [
   { id: 'wheel', text: '[滾輪] 選擇', time: 8 },
+  { id: 'jam', text: '武器太舊會啞火，回倉庫修理', time: 6 },
   { id: 'key_o', text: '[O] 時間與撤離點', time: 9, calm: true },
   { id: 'key_m', text: '[M] 小地圖　[M] [M] 大地圖', time: 9, calm: true },
   { id: 'key_turn', text: '[J] [K] 旋轉鏡頭', time: 9, calm: true },

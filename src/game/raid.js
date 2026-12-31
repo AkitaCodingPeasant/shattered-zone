@@ -93,6 +93,7 @@ import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { CONTAINERS } from '../data/containers.js';
 import { makeContainerMesh, makeRemainsMesh, containerYaw, markSearched } from './containerArt.js';
+import { wearDroppedWeapon } from '../data/durability.js';
 import { armorHit, guardHit, ARMOR, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
 
 // 箱子以外的容器（欄位同 data/containers.js）；bossGrid Boss 屍體的格子
@@ -2336,6 +2337,7 @@ export class Raid {
     const ammo = e.weapon?.ammoId;
     if (ammo && Math.random() < 0.6) items.push(makeItem(ammo, 4 + Math.floor(Math.random() * 8)));
     const corpse = e.corpse = this.addContainer('body', e.pos, items, `${e.name}的屍體`, e.mesh, { bossBody: e.isBoss });
+    if (!e.isBoss) weapons.forEach(wearDroppedWeapon); // Boss 遺物是全新的
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     for (const it of e.pack?.contents ?? []) it.hidden = true;
     if (byPlayer) {
@@ -3077,6 +3079,14 @@ export class Raid {
     if (!transfer(list, idx, p.bag) && !quiet) this.ui.message(packOf(it) ? '已經背著背包了' : '背包已滿', '#ff8a6a');
   }
 
+  /** 武器會不會磨損：藏身處、模擬器與競技場不會 */
+  get wearsGear() { return !this.hideout && !this.arena && !this.bossTest && !this.event; }
+
+  /** 地上、箱子裡和屍體上的東西：陣亡時從這裡找出玩家留下的投保裝備 */
+  get leftBehind() {
+    return this.containers.flatMap(({ grid, overflow, body }) => [...grid.items, ...(overflow?.items ?? []), ...(body ? [...body.weapons, ...body.armor, body.backpack] : [])]).filter(Boolean);
+  }
+
   dropPile() { return this.addContainer('pile', this.player.pos, []); }
 
   /** 腳邊已經有的地面物品（不含擺放點），連續丟東西才會放在同一堆 */
@@ -3107,6 +3117,7 @@ export class Raid {
       vault: deepClone(p.vault), // 貼身鐵匣：陣亡也保留
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
+      dropped: outcome === 'extracted' ? [] : deepClone(this.leftBehind),
       startValue: this.startValue,
       endValue: p.carriedValue(),
       place: [this.mapInfo.name, exit?.name].filter(Boolean).join('・'),

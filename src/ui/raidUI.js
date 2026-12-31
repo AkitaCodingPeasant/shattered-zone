@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ITEMS, weaponSlots, packOf, boxOf } from '../data/items.js';
+import { ITEMS, weaponSlots, packOf, boxOf, hasDur } from '../data/items.js';
+import { jamName } from '../data/durability.js';
 import { EXTRACT_TIME, TRANSIT_COLOR } from '../config.js';
 import { mapInfo } from '../data/map.js';
-import { itemCell, ammoTip } from './itemCell.js';
+import { itemCell, ammoTip, durState } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
@@ -255,8 +256,7 @@ export class RaidUI {
     setMarkup(el.armorHud, p.armor.map((it, i) => {
       const label = ARMOR_SLOT_NAME[ARMOR_SLOTS[i]];
       if (!it) return `<span class="ap none">${label} —</span>`;
-      const dur = durOf(it), k = dur / ARMOR[it.id].dur;
-      const cls = dur <= 0 ? 'broken' : k < 0.4 ? 'low' : '';
+      const dur = durOf(it), cls = durState(it);
       return `<span class="ap ${cls}" title="${ARMOR[it.id].name}">${label}<span class="bar"><i style="width:${Math.round(dur / maxDurOf(it) * 100)}%"></i></span>${dur <= 0 ? '損壞' : Math.ceil(dur)}</span>`;
     }).join(''));
 
@@ -267,6 +267,7 @@ export class RaidUI {
       const stock = p.ammoFor(w), reserve = stock === Infinity ? '∞' : stock; // 藏身處的彈藥無限
       const ammoName = w.def.ammo ? `<span class="ammo-name">${ITEMS[w.ammoId].name}・穿甲 ${ITEMS[w.ammoId].ammo.pen} <small>[B]</small></span>` : '';
       if (w.kind === 'melee') setMarkup(el.wAmmo, p.aiming ? `<b>∞</b><span class="ammo-name">穿甲 ${w.def.aimShot.pen}</span>` : '<span class="melee">近戰</span>');
+      else if (w.jammed) setMarkup(el.wAmmo, `<span class="jammed">${jamName(w.def)}</span>${ammoName}`);
       else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">${w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : `裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}`}</span>${ammoName}`);
       else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
       else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
@@ -275,7 +276,7 @@ export class RaidUI {
       setMarkup(el.wAmmo, '—');
     }
     setMarkup(el.wSlots, p.weapons
-      .map((it, i) => `<span class="${i === p.cur ? 'on' : ''}">${i + 1} ${it ? ITEMS[it.id].name : '—'}</span>`)
+      .map((it, i) => `<span class="${i === p.cur ? 'on' : ''} ${it && hasDur(it) ? durState(it) : ''}">${i + 1} ${it ? ITEMS[it.id].name : '—'}</span>`)
       .join(''));
 
     // 位移技能冷卻
@@ -309,6 +310,7 @@ export class RaidUI {
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
     else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
+    else if (w?.clearing) { prompt = `排除${jamName(w.def)}…`; prog = w.clearProgress; }
     else if (w && w.reloading) { prompt = w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
     el.prompt.classList.toggle('hidden', !prompt);
@@ -353,10 +355,10 @@ export class RaidUI {
     el.crosshair.classList.toggle('crit', this.critFlash > 0);
     el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0);
     el.crosshair.classList.toggle('hidden', r.invOpen || !p.alive);
-    // 換彈中：準心換成環形進度條
-    const reloading = !!w && w.reloading;
+    // 換彈、排除啞火：準心換成環形進度條
+    const reloading = !!w && (w.reloading || w.clearing);
     el.crosshair.classList.toggle('reloading', reloading);
-    if (reloading) el.crosshairRl.style.setProperty('--p', w.reloadProgress.toFixed(3));
+    if (reloading) el.crosshairRl.style.setProperty('--p', (w.clearing ? w.clearProgress : w.reloadProgress).toFixed(3));
     // 瞄準時的準心樣式由瞄具決定（沒裝瞄具 = 四條線）
     const rt = ranged && p.aimK > 0.5 ? w.def.reticle : 'lines';
     if (rt !== this.reticle) {

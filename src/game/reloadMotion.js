@@ -373,14 +373,30 @@ const CYCLES = {
         const s = joints.string?.[0].node.userData ?? { y: 0.12, tip: 0.6, reach: -0.3 };
         drawString(joints, d);
         showQuarrel(joints, k > 0.68);
-        const home = W(H.grip.l), cord = W([0, s.y + 0.03, s.tip + s.reach * d]);
+        const home = H.grip.l ? W(H.grip.l) : SIDE, cord = W([0, s.y + 0.03, s.tip + s.reach * d]); // 單手弩的左手平常垂在身側
         show.l = { p: track(k, [[0.02, home], [0.2, cord], [0.66, cord], [0.92, home]]), w: 1, onWeapon: true };
       },
     };
   },
 };
-export function cyclePose(k, ctx) {
-  const style = CYCLES[ctx.H.cycle];
+/** 沒有拉栓動作的槍排除啞火：槍收近放低，右手往後扳兩下擊錘 */
+function cockHammer(k, { H, W }) {
+  const pull = bump(k, 0.35, 0.14) + bump(k, 0.72, 0.14);
+  return {
+    pos: [0.22, Y(0.86), 0.08 - 0.03 * pull], rot: [0.12 - 0.12 * pull, -0.25, 0.3],
+    body: [0.06, 0.1, 0, 0],
+    act(show) {
+      const home = W(H.grip.r), [x, y, z] = H.grip.r, hammer = W([x + 0.03, y + 0.16, z + 0.1 - 0.12 * pull]);
+      show.r = { p: track(k, [[0, home], [0.16, hammer], [0.86, hammer], [0.98, home]]), w: 1, onWeapon: true };
+    },
+  };
+}
+/** 排除啞火、卡弦：有拉栓、上弦動作的武器照做一次，沒有的用這裡的 */
+const CLEARS = { gun: cockHammer, xbow: CYCLES.string };
+
+/** clear：排除中的武器種類（gun／xbow），平常的拉栓不填 */
+export function cyclePose(k, ctx, clear = null) {
+  const style = CYCLES[ctx.H.cycle] ?? CLEARS[clear];
   return style ? { w: smooth(seg(k, 0, 0.15)) * (1 - smooth(seg(k, 0.85, 1))), ...style(k, ctx) } : null;
 }
 

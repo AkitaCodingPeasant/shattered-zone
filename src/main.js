@@ -6,6 +6,7 @@ import { initAudio, playMusic, stopMusic } from './core/audio.js';
 import { loadSave, defaultSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
+import { fileClaim, tickClaims } from './core/insurance.js';
 import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
@@ -411,6 +412,7 @@ function onRaidEnd(res) {
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
     res.crafted = tickCrafts(save);
+    res.found = tickClaims(save, res);
     if (res.outcome === 'extracted') {
       st.extracted++;
       st.earned += Math.max(0, res.endValue - res.startValue);
@@ -427,6 +429,7 @@ function onRaidEnd(res) {
       st.deaths++;
       // 陣亡：只留下貼身鐵匣和裡面的東西，通行證一類的道具回到倉庫
       res.kept = recoverKept(save, res);
+      res.claimed = fileClaim(save, res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
     }
     writeSave(save);

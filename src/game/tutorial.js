@@ -40,6 +40,7 @@ const TIPS = {
   },
   // 同時有好幾件事可以做：滾輪選過一次就會
   wheel: { when: ({ raid }) => raid.interactions.list.length > 1 && !raid.player.ammoPick, done: ({ raid }) => !!raid.interactions.picked },
+  jam: { when: ({ raid }) => !!raid.player.weapon?.jammed || raid.player.weapon?.jamSafe > 0 },
   key_o: teach('KeyO'),
   key_m: teach('KeyM'),
   key_turn: teach('KeyJ', 'KeyK'),

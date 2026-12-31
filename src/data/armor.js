@@ -10,7 +10,7 @@
  * 一般命中看胸甲，爆擊看頭盔；近戰只看胸甲。
  * 穿甲 ≥ 等級：全額傷害；差 1 級：×0.5；差 2 級以上：×0.2（沒打穿不會流血）。
  * 每次被打扣耐久：打穿扣得少、沒打穿扣得多；耐久歸零 = 壞掉，抗射、抗刃失效。
- * 壞了回倉庫花錢修，每修一次最大耐久減少 REPAIR_LOSS。
+ * 耐久低於原始的 ARMOR_WORN，抗射、抗刃各降 1 級（敵人也一樣）。修理與報廢見 durability.js。
  *
  *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
  *  look：外觀（armorArt.js 的 ARMOR_BODY_LOOKS／ARMOR_HEAD_LOOKS；Boss 遺物在 bossGear.js）
@@ -25,12 +25,12 @@
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
  *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：不依類別上架，只有同陣營的商人賣（traders.js 的 factions），沒有的就只能撿
  */
+import { WEAPON_DUR } from './combatRules.js';
+
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
 export const MAGIC_CAP = 0.6;
-export const REPAIR_LOSS = 0.1;      // 每次修理，最大耐久減少原始耐久的 10%
-export const REPAIR_MIN = 0.3;       // 最大耐久最少剩原始的 30%
-export const REPAIR_COST = 0.35;     // 修滿的費用 = 物品價值 × 損壞比例 × 0.35
+const ARMOR_WORN = 1 / 3;            // 耐久低於原始的這個比例，抗射、抗刃各降 1 級
 
 export const ARMOR = {
   // ---------- 胸甲 ----------
@@ -127,9 +127,13 @@ export const armorFits = (id, i) => !!ARMOR[id] && ARMOR_SLOTS[i] === ARMOR[id].
 
 /** 物品對應的盔甲定義（不是盔甲回傳 null） */
 export const armorDef = (item) => (item && ARMOR[item.id]) || null;
-export const maxDurOf = (item) => item.maxDur ?? ARMOR[item.id].dur;
+/** 原始耐久（武器也用這幾個函式） */
+export const baseDur = (item) => ARMOR[item.id]?.dur ?? WEAPON_DUR;
+export const maxDurOf = (item) => item.maxDur ?? baseDur(item);
 export const durOf = (item) => item.dur ?? maxDurOf(item);
 export const isBroken = (item) => durOf(item) <= 0;
+/** 太舊了：抗射、抗刃各降 1 級 */
+export const isWornArmor = (item) => durOf(item) < baseDur(item) * ARMOR_WORN;
 
 /**
  * 計算一次命中經過盔甲後的結果，並扣耐久。
@@ -147,8 +151,8 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
   const piece = kind === 'ranged' && crit ? armor[1] : armor[0];
   const d = armorDef(piece);
   if (!d || isBroken(piece)) return out;
-  const cls = kind === 'melee' ? d.melee : d.ranged;
-  if (!cls) return out;
+  const cls = (kind === 'melee' ? d.melee : d.ranged) - (isWornArmor(piece) ? 1 : 0);
+  if (cls <= 0) return out;
   const mul = penMul(pen, cls);
   out.piece = piece;
   out.pen = mul >= 1;
@@ -195,23 +199,6 @@ export function wearDropped(item) {
   if (!d || d.rarity < 4 || d.rarity > 5) return;
   item.maxDur = Math.min(maxDurOf(item), Math.round(d.dur * DROP_DUR));
   item.dur = Math.min(item.dur ?? item.maxDur, item.maxDur);
-}
-
-/** 修理費用（修到目前的最大耐久）；不需要修回傳 0 */
-export function repairCost(item) {
-  const d = armorDef(item);
-  if (!d) return 0;
-  const lost = maxDurOf(item) - durOf(item);
-  if (lost <= 0.5) return 0;
-  return Math.max(10, Math.round(d.value * (lost / d.dur) * REPAIR_COST));
-}
-
-/** 修理：耐久補滿，但最大耐久減少 */
-export function repair(item) {
-  const d = ARMOR[item.id];
-  const max = Math.max(d.dur * REPAIR_MIN, maxDurOf(item) - d.dur * REPAIR_LOSS);
-  item.maxDur = Math.round(max);
-  item.dur = item.maxDur;
 }
 
 /** 神工盔甲。敵人拿不到神工武器，但衛兵隊長與全裝傭兵有小機率換上其中一件（機率在 difficulty.js、mercenaryLoadout.js） */

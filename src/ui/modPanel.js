@@ -1,8 +1,8 @@
-import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weaponSlots, modEffects, itemValue, fixedEngraveOf, hasDur } from '../data/items.js';
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
-import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix } from './itemCell.js';
+import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from './itemCell.js';
 
 /**
  * 改裝面板（戰局背包與倉庫共用）：武器數值、配件槽、可用配件、按鈕。
@@ -172,6 +172,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${iconHTML(item, { cls: 'dt-icon' })}
     ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
+    ${[...(hasDur(item) ? durLines(item) : []), ...(item.ins ? ['已投保：陣亡弄丟會找回來'] : [])].map((t) => `<div class="dim small">${t}</div>`).join('')}
     <div class="mp-stats">${statsHTML(item)}</div>
     ${slotCells ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>
     <div class="mp-slots">${slotCells}</div>` : '<p class="dim small">這把武器沒有配件槽</p>'}

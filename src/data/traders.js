@@ -20,7 +20,7 @@
  * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4 以上的彈藥見 AMMO_PACKS，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
-import { ITEMS, makeItem, rarityOf, usesLeft } from './items.js';
+import { ITEMS, makeItem, ownValue, rarityOf } from './items.js';
 import { gunAmmo } from './ammo.js';
 import { FACTION_ARMOR } from './factionArmor.js';
 import { FACTION_WEAPONS } from './factionWeapons.js';
@@ -202,10 +202,7 @@ export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SEL
 /** 賣給商人的價格（武器配件、背包內容物各自依類別算） */
 export function sellValue(traderId, it) {
   if (!it) return 0;
-  const d = ITEMS[it.id];
-  let v = d.value * it.qty;
-  if (d.armor) v *= Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur); // 盔甲依耐久折價（同 itemValue）
-  v *= usesLeft(it) * sellRate(traderId, it.id);
+  let v = ownValue(it) * sellRate(traderId, it.id);
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(traderId, m.id);
   if (it.contents) for (const c of it.contents) v += sellValue(traderId, c);
   return Math.round(v);

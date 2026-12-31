@@ -1,5 +1,7 @@
-import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex, repairCost, repair } from '../data/armor.js';
-import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef } from '../data/items.js';
+import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/armor.js';
+import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
+import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
+import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
@@ -10,6 +12,7 @@ import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
+import { INSURER } from '../data/insurance.js';
 import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
@@ -106,6 +109,8 @@ export class StashScreen {
       if (cr) { this.mutate((c) => this.craftAction(c, RECIPE[cr.dataset.craft])); return; }
       if (e.target.closest('#btn-stash-up')) { this.expanding = !this.expanding; this.render(); return; }
       if (e.target.closest('[data-stashup]')) { this.mutate((c) => this.expandStash(c)); return; }
+      const care = e.target.closest('[data-care]');
+      if (care) { this.mutate((c) => (care.dataset.care === 'repair' ? this.repairItems(c, this.carried(c)) : this.insureItems(c, this.carried(c)))); return; }
       const up = e.target.closest('[data-upgrade]');
       if (up) { this.mutate((c) => this.upgrade(c, up.dataset.upgrade)); return; }
       const sw = e.target.closest('[data-dollswap]');
@@ -771,13 +776,45 @@ export class StashScreen {
     else if (act === 'vault') { if (!this.toVault(c, l, loc.idx)) this.flash('貼身鐵匣放不下'); }
     else if (act === 'install') { if (!this.quickInstall(c, loc.src, loc.idx)) this.flash('出戰武器裝不上'); }
     else if (act === 'sell') { this.sell(c, loc.src, loc.idx); this.fw.close(win); }
-    else if (act === 'repair') {
-      const cost = repairCost(it);
-      if (c.save.money < cost) { this.flash('資金不足'); return; }
-      c.save.money -= cost;
-      repair(it);
-      this.flash(`修好 ${ITEMS[it.id].name}，花費 $${fmt(cost)}`);
-    }
+    else if (act === 'repair') this.repairItems(c, [it]);
+    else if (act === 'insure') this.insureItems(c, [it]);
+  }
+
+  /** 帶去戰局、陣亡會弄丟的東西：身上、口袋與背包，不含貼身鐵匣 */
+  carried(c) {
+    return [...c.weapons, ...c.armor, ...c.runes, c.save.loadout.backpack, ...c.pockets.items, ...(c.carry.pack?.items ?? [])].filter(Boolean);
+  }
+
+  repairItems(c, items) {
+    const list = items.filter((it) => repairPrice(it) > 0), cost = list.reduce((sum, it) => sum + repairPrice(it), 0);
+    if (!list.length) return;
+    if (c.save.money < cost) { this.flash('資金不足'); return; }
+    c.save.money -= cost;
+    list.forEach(repair);
+    this.flash(`修好${list.length > 1 ? ` ${list.length} 件裝備` : ITEMS[list[0].id].name}，花費 $${fmt(cost)}`);
+  }
+
+  insureItems(c, items) {
+    const list = items.filter((it) => premiumOf(it) > 0);
+    if (!list.length) return;
+    const cost = insure(c.save, list);
+    this.flash(cost == null ? '資金不足' : `${list.length > 1 ? ` ${list.length} 件裝備` : ITEMS[list[0].id].name}已投保，花費 $${fmt(cost)}`);
+  }
+
+  /** 出戰裝備下方：全部修理、全部投保 */
+  careHTML(c) {
+    const items = this.carried(c), sum = (price) => items.reduce((s, it) => s + price(it), 0);
+    const fix = sum(repairPrice), cover = insuranceOpen(c.save) ? sum(premiumOf) : 0;
+    const button = (id, label, cost) => (cost ? `<button data-care="${id}" class="${c.save.money < cost ? 'dim' : ''}">${label} $${fmt(cost)}</button>` : '');
+    return button('repair', '全部修理', fix) + button('insure', '全部投保', cover);
+  }
+
+  /** 出發前的提醒：會啞火的武器、沒投保的裝備 */
+  deployNotes() {
+    const c = this.ctx(), items = this.carried(c);
+    const old = c.weapons.filter((it) => it && hasDur(it) && durK(it) < WORN && jamChance(effectiveDef(it), it) > 0);
+    const bare = insuranceOpen(c.save) ? items.filter((it) => premiumOf(it) > 0).length : 0;
+    return [...old.map((it) => `${ITEMS[it.id].name}太舊，可能${jamName(effectiveDef(it))}`), bare && `${bare} 件裝備沒有投保`].filter(Boolean);
   }
 
   /** 詳情面板的按鈕（依種類與所在位置） */
@@ -799,8 +836,10 @@ export class StashScreen {
     if (!worn && loc.src !== 'vault' && boxGrid(c.save.loadout.vault)?.accepts(it)) btns.push({ act: 'vault', label: '放進鐵匣' });
     if (['pocket', 'pack', 'vault', 'rack', 'doll'].includes(loc.src.split('.')[0])) btns.push({ act: 'store', label: this.shipTo ? '放進託運格' : '存入倉庫' });
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
-    const cost = d.armor && !this.shipTo ? repairCost(it) : 0; // 還在路上，不能修理
+    const cost = this.shipTo ? 0 : repairPrice(it); // 還在路上，不能修理
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
+    const premium = insuranceOpen(c.save) && !this.trader ? premiumOf(it) : 0;
+    if (premium) btns.push({ act: 'insure', label: `投保 $${fmt(premium)}`, cls: c.save.money < premium ? 'dim' : '' });
     if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(this.tab, it))}` });
     else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
@@ -827,6 +866,7 @@ export class StashScreen {
     this.viewMap = this.deployMap = null;
     const save = this.getSave();
     $('deploy-clock').textContent = clockText(save.clock);
+    $('deploy-notes').innerHTML = this.deployNotes().map((t) => `<div>${t}</div>`).join('');
     this.pickMap(mapOpen(save, DEPLOY_DEFAULT_MAP) ? DEPLOY_DEFAULT_MAP : DEPLOY_MAPS.findLast((m) => mapOpen(save, m.id)).id);
   }
 
@@ -1082,7 +1122,8 @@ export class StashScreen {
   renderMail(c, m) {
     const mail = c.save.mail || [];
     $('mail-count').textContent = mail.length ? `${mail.length} 封` : '';
-    $('mail-list').innerHTML = mail.map((x) => `
+    const seeking = (c.save.claims ?? []).flatMap((x) => x.items);
+    $('mail-list').innerHTML = (seeking.length ? `<p class="m-seek">${TRADER[INSURER].person}正在找：${seeking.map((it) => ITEMS[it.id].name).join('、')}</p>` : '') + mail.map((x) => `
       <div class="m-row ${x === m ? 'on' : ''} ${x.read ? '' : 'unread'}" data-mail="${x.id}">
         <span class="m-dot"></span><span class="m-from">${TRADER[x.from]?.person || '系統'}</span><span class="m-title">${x.title}</span>
         ${x.items.length ? `<span class="m-n">附件 ${x.items.length}</span>` : ''}
@@ -1176,6 +1217,7 @@ export class StashScreen {
       </div>`).join('');
     const loadValue = c.pockets.totalValue() + [save.loadout.backpack, save.loadout.vault, ...c.weapons, ...c.runes, ...c.armor].reduce((s, w) => s + itemValue(w), 0);
     $('load-value').textContent = `出戰裝備價值 $${fmt(loadValue)}`;
+    $('load-care').innerHTML = this.careHTML(c);
     this.renderTabs(c);
     this.renderWins(c);
     this.dd.refresh();
@@ -1213,6 +1255,8 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     res.opened && `${travel}已經永久開放`,
     ...(res.offers ?? []).map((q) => `${TRADER[q.trader].person}有新的委託：「${q.title}」`),
     ...res.operations.map((op) => `特殊行動・${op.name}：${op.ok ? '成功' : '失敗'}`),
+    res.claimed?.length && `${TRADER[INSURER].person}會去找你投保的 ${res.claimed.length} 件裝備，找到後寄到信箱`,
+    res.found?.length && `${TRADER[INSURER].person}找回 ${res.found.length} 件裝備，已寄到信箱`,
     ...(res.crafted ?? []).map((r) => `藏身處的${CRAFT_STATIONS[r.station]}做好了${ITEMS[r.out[0]].name}`),
   ].filter(Boolean);
   $('result-body').innerHTML = `

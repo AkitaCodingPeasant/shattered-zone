@@ -3,6 +3,7 @@ import { randInt, pick } from '../core/util.js';
 import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
+import { repairCost, wornValue } from './durability.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { KEYS } from './keys.js';
@@ -138,7 +139,7 @@ export const ITEMS = {
   // ---------- 開發者武器 ----------
   // 只能從 Dev 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）
   sun_sword: {
-    name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, devOnly: true, noShop: true, fixedEngrave: 'sunfire',
+    name: '聖劍．豔陽', base: 'longsword', cat: 'weapon', value: 0, stack: 1, rarity: 6, devOnly: true, noShop: true, noWear: true, fixedEngrave: 'sunfire',
     desc: '白刃鏤空，火在裡面流。',
     blessing: { hp: 500, heal: 5, mana: 5, every: 0.1, move: 2, stamina: true, freeSkill: true },
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 6, trail: 0xff8a2a, combo: MELEE_ATTACKS.sun_sword,
@@ -521,14 +522,17 @@ export const usesText = (it) => {
   return max ? `${it.uses ?? max} / ${max}` : '';
 };
 
-/** 物品價值；武器含裝在上面的配件與刻印，鑰匙依剩餘次數折價 */
+/** 有耐久度的物品：武器（noWear 除外）與盔甲，規則見 durability.js */
+export const hasDur = (it) => { const d = ITEMS[it.id]; return !!d.armor || (!!d.weapon && !d.noWear); };
+/** 修滿要付的錢；不需要修、不能修、沒有耐久的是 0 */
+export const repairPrice = (it) => (hasDur(it) ? repairCost(it, ITEMS[it.id].value) : 0);
+/** 物品本身的價值：依耐久、鑰匙次數折價，不含配件與裡面的東西 */
+export const ownValue = (it) => Math.round(ITEMS[it.id].value * it.qty * usesLeft(it) * (hasDur(it) ? wornValue(it) : 1));
+
+/** 物品價值；武器含裝在上面的配件與刻印 */
 export const itemValue = (it) => {
   if (!it) return 0;
-  const d = ITEMS[it.id];
-  let v = d.value * it.qty;
-  // 盔甲：依耐久折價（最少兩成）
-  if (d.armor) v = Math.round(v * Math.max(0.2, (it.dur ?? d.armor.dur) / d.armor.dur));
-  v = Math.round(v * usesLeft(it));
+  let v = ownValue(it);
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value;
   // 背包、容器：連裡面的東西一起算，還沒搜到的不算（否則看價值就知道裡面有好東西）
   if (it.contents) for (const c of it.contents) if (!c.hidden) v += itemValue(c);

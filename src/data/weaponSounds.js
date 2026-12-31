@@ -44,6 +44,7 @@ export const SOUNDS = {
   rod: [slide(2600, 5200, 0.1, 0.6), ...clang(1700, 0.35, 0.08)],
   ram: [slide(3600, 2600, 0.06, 0.4), ...clang(900, 0.75, 0.05)],
   cock: [...click(1300, 0.5), ...clang(1100, 0.8, 0.07, DOUBLE, 13)],
+  fizzle: [noise(5200, 1500, 0.32, 0.8, 0.02, 0.7), noise(900, 300, 0.12, 0.5, 0.01, 0.8, 'lowpass')], // 啞火：火藥池「嘶」地燒掉
   // 折開式
   breakOpen: [...click(1300, 0.5), ...clang(850, 0.7, 0.045)],
   breakShut: clang(950, 1, 0, [[0, -7], [11, 0], [22, -14]], 18),
@@ -93,6 +94,12 @@ export const CYCLE_CUES = {
   winch: [...Array.from({ length: 8 }, (_, i) => [0.22 + i * 0.07, 'winchTick']), [0.78, 'stringLock']],
   string: [[0.22, 'ratchet'], [0.62, 'stringLock'], [0.72, 'quarrel']],
   default: [[0.4, 'boltBack'], [0.64, 'boltForward']],
+};
+
+/** 排除啞火、卡弦，給沒有拉栓、上弦動作的武器；有的沿用 CYCLE_CUES */
+export const CLEAR_CUES = {
+  gun: [[0.3, 'latch'], [0.72, 'cock']],
+  xbow: CYCLE_CUES.string,
 };
 
 /** 拉弓的嘎吱聲：seconds 是拉滿要幾秒，拉得越久的弓越大把，聲音越低 */

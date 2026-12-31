@@ -1,5 +1,5 @@
 import { HEAL_CUES } from '../data/bodySounds.js';
-import { CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
+import { CLEAR_CUES, CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
 import { reloadStyle } from './reloadMotion.js';
 
 /** 換彈、拉栓、拉弓與治療的聲音：看動作進度走過哪些時間點就播哪些聲音。動作中斷，後面的聲音就不會響。玩家與敵人各持有一個。 */
@@ -27,9 +27,10 @@ export class HandlingSounds {
       play(SOUNDS.fullDraw);
     }
     const cues = weapon?.reloading ? RELOAD_CUES[reloadStyle(hold)] ?? RELOAD_CUES.default
-      : weapon?.cycling ? CYCLE_CUES[hold.cycle] ?? CYCLE_CUES.default : null;
+      : weapon?.cycling ? CYCLE_CUES[hold.cycle] ?? CYCLE_CUES.default
+        : weapon?.clearing ? CYCLE_CUES[hold.cycle] ?? CLEAR_CUES[weapon.kind] : null;
     if (!cues) { this.cues = null; return; }
-    const k = weapon.reloading ? weapon.reloadProgress : weapon.cycleProgress;
+    const k = weapon.reloading ? weapon.reloadProgress : weapon.cycling ? weapon.cycleProgress : weapon.clearProgress;
     // 換了動作，或進度往回（逐發裝填的下一發、重新開始）就從頭算
     const from = cues === this.cues && k >= this.k ? this.k : 0;
     this.cues = cues;
