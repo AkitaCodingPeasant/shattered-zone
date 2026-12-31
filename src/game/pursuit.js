@@ -1,4 +1,5 @@
 import { CHASE, PURSUIT } from '../data/enemyAI.js';
+import { ENEMY_STAMINA } from '../data/enemyCombat.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -39,14 +40,23 @@ export function updatePursuit(e, dt) {
   if (!e.easy) { e.charging = true; e.chaseT = e.quitUntil = 0; return; }
   e.recovering = false;
   if (!f.visible || (e.state === 'combat' && e.alertT > 0)) return;
-  const d = flat(e.pos, f.actor.pos);
+  tickChase(e, dt, flat(e.pos, f.actor.pos));
+}
+
+/** 對手看得到、沒還手，離自己 d 公尺：決定要不要衝、追不上時放棄 */
+function tickChase(e, dt, d) {
+  const now = e.raid.elapsed;
   if (now < e.quitUntil) {
     if (d > e.quitNear) return;
     e.quitUntil = 0;
     e.charging = true;
   } else if (!e.charging) e.charging = d <= PURSUIT.charge;
   if (!e.charging || d <= strikeRange(e)) { e.chaseT = 0; return; }
-  if ((e.chaseT += dt) < PURSUIT.patience) return;
+  if ((e.chaseT += dt) >= PURSUIT.patience) quit(e, d);
+}
+
+function quit(e, d) {
+  const now = e.raid.elapsed;
   e.charging = false;
   e.chaseT = 0;
   e.quitAt = now;
@@ -54,6 +64,32 @@ export function updatePursuit(e, dt) {
   e.quitNear = Math.min(CHASE.closeRange, d - 1); // 放棄時本來就很近的話，要再靠近才算挑釁
   e.stopMoving();
 }
+
+/**
+ * 傭兵的近戰用同一套規則（Mercenary.update 每格呼叫）。傭兵到處走、沒有崗位，origin 是開戰時的位置，追擊上限也從這裡量；
+ * 有沒有還手看整隊：打過任何一個隊員都算。沒有體力的設定，只在這種追擊裡會力竭。
+ */
+export function updateMercenaryPursuit(e, dt) {
+  const { raid } = e, now = raid.elapsed, { run, rest, restart } = ENEMY_STAMINA;
+  if (e.easy && e.running) {
+    e.stamina = Math.max(0, e.stamina - dt / run);
+    if (!e.stamina) e.winded = true;
+  } else {
+    e.stamina = Math.min(1, e.stamina + dt / rest);
+    if (e.stamina >= restart) e.winded = false;
+  }
+  if (e.resting) e.origin.copy(e.pos);
+  if (e.resting || e.target !== raid.player) { e.easy = e.charging = false; e.chaseT = 0; return; }
+  e.easy = e.isMelee && !raid.arena && now - (e.squad.struckAt.get(raid.player) ?? -Infinity) >= CHASE.recentHit;
+  if (!e.easy) { e.charging = true; e.chaseT = e.quitUntil = 0; return; }
+  if (!e.sees || e.state !== 'combat') return;
+  const d = flat(e.pos, raid.player.pos);
+  tickChase(e, dt, d);
+  if (e.charging && d > CHASE.closeRange && flat(e.pos, e.origin) > CHASE.leash[2]) quit(e, d);
+}
+
+/** 玩家沒還手時的移動速度：衝刺與力竭；看丟了就用走的過去查 */
+export const easySpeed = (e) => (e.winded || !e.sees ? PURSUIT.walk : PURSUIT.run);
 
 /** 看得到沒還手的玩家、又沒在衝：放棄後盯一下再退回崗位；還沒衝的用走的逼近，離崗位太遠就停。回傳 true = 這格處理完了 */
 export function stalk(e, dt, foe) {

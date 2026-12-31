@@ -1305,11 +1305,13 @@ export class Raid {
       const ox = x - origin.x, oy = y + 1 - origin.y, oz = z - origin.z;
       // 先以來彈線段外擴的盒子排除遠處角色，再算精確距離與遮擋。
       if (ox < minX || ox > maxX || oy < minY || oy > maxY || oz < minZ || oz > maxZ) continue;
-      if (!e.canReactToShot || sameCombatSide(shooter, e) || shooter.canHit?.(e) === false) continue;
+      if (!(e.canReactToShot || (e.alive && e.noteShot)) || sameCombatSide(shooter, e) || shooter.canHit?.(e) === false) continue;
       const along = Math.max(0, Math.min(distance, (ox * dx + oy * slope + oz * dz) / lenSq));
       if ((ox - dx * along) ** 2 + (oy - slope * along) ** 2 + (oz - dz * along) ** 2 > NEAR_SHOT_RANGE ** 2) continue;
       const atX = origin.x + dx * along, atY = origin.y + slope * along, atZ = origin.z + dz * along;
-      if (this.world.hasLOS(x, z, atX, atZ, y, atY - 1)) e.reactToShot(from, shooter);
+      if (!this.world.hasLOS(x, z, atX, atZ, y, atY - 1)) continue;
+      e.noteShot?.(shooter);
+      if (e.canReactToShot) e.reactToShot(from, shooter);
     }
   }
 

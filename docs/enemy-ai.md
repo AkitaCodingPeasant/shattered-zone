@@ -197,6 +197,7 @@
   | 全裝 | 0.35～0.42 秒 | 0.25～0.32 秒 | ×0.7 | ×0.6 | ×0.85 | ×0.7 | 85% | ×1.4 |
 
 - 傭兵會用看見的敵方人數、生命與裝備評估要不要開打，門檻依[性格](#傭兵的性格)。陷入劣勢的小隊會撤開，脫離戰鬥後再繼續行動。
+- 拿近戰武器的傭兵，追[沒還手的玩家](#敵人)時和一般敵人用同一套規則：8 公尺外用走的逼近，衝刺較慢、3 秒力竭，追 4 秒追不上就放棄，看丟後用走的去查。崗位換成開戰時的位置，離開 35 公尺也會放棄；放棄後看不到玩家，就回去做原本的事。5 秒內打過隊上任何一個人，或子彈從他們身邊飛過，全隊的近戰就照原本的強度追。拿槍、弩、弓與霰彈槍的傭兵不變。
 - 傭兵也能察覺身後、距離內且沒有遮擋的敵人。近戰傭兵的辨識延遲是一般敵人的 60%。
 - **戒備**：平時遇敵要先花 0.3～0.5 秒進入戒備，再花上表的首發時間瞄準開火；已經戒備就只要首發時間。看到敵人、被打或子彈從旁邊飛過都會讓全隊戒備，20 秒沒有接觸才解除，遠處的槍聲不算。
   - 首發時間只管每次重新看到敵人（看丟超過 0.5 秒）的第一發，而且武器要已經上膛；之後照一般的瞄準時間。這一發散佈較大。
@@ -282,7 +283,7 @@
 | 劇情地圖的固定站位 | `src/data/scriptedMaps.js` 寫隊伍、朝向、盔甲與甦醒範圍 `wake`，`Raid.placeScripted()` 擺放。玩家走進範圍前，隊伍留在原地，也不理會聲音 |
 | 據點槍手：躲掩體裝填、探頭射擊、換位夾擊 | `src/game/coverGunner.js`，數值在 `src/data/enemyAI.js` 的 `GUNNER`。目前只有 `scriptedMaps.js` 寫了 `posts` 的敵人會用 |
 | 追擊上限與交火判定 | `src/data/enemyAI.js` 的 `CHASE.leash`、`recentHit`，`Grunt.updateLeash()` 和 `EnemyMemory.underFire` |
-| 玩家沒還手時的逼近、衝刺與放棄追擊 | `src/game/pursuit.js`，數值在 `src/data/enemyAI.js` 的 `PURSUIT` |
+| 玩家沒還手時的逼近、衝刺與放棄追擊 | `src/game/pursuit.js`（傭兵是 `updateMercenaryPursuit()`），數值在 `src/data/enemyAI.js` 的 `PURSUIT` |
 | 守點隊伍（重兵駐守）的活動範圍 | `src/game/station.js` 與 `enemyStates.js` 的 `holdStation()`，盾兵在 `squadShield.js`；數值是 `src/data/raidEvents.js` 的 `GARRISON_POST`。`MarchGroup.station` 有值才會守點 |
 | 渡鴉：換武器、衝鋒、閃避與包抄 | `src/game/raven.js` 的 `Raven`（繼承 `Grunt`，用 `act()` 換掉交戰與追蹤），數值在 `src/data/raven.js`。登錄在 `BOSS_TYPES` 與 `PLACEABLE_BOSSES` 只是為了借用模擬器，它不是 Boss（`isBoss` 是 false）。模擬人數由 Boss 點的 `pickCount` 與 `members` 決定 |
 | Boss 競技場：隊伍、站位、小隊裝備、節奏 | 見 [Boss 競技場](#boss-競技場) |
