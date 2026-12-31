@@ -655,6 +655,14 @@ export class Raid {
     this.remains.push({ mesh: c.mesh, pos: c.pos, found: !!e.corpseFound });
   }
 
+  /** 換掉屍體背著的背包 */
+  setBodyPack(c, it) {
+    c.body.backpack = it;
+    if (c.bagged) return; // 已經換成遺物袋
+    setChibiPack(c.mesh, it?.id);
+    this.falls.refresh(c.mesh);
+  }
+
   bodyEmpty({ grid, overflow, body }) {
     return grid.isEmpty() && (!overflow || overflow.isEmpty()) && !body.backpack && ![...body.weapons, ...body.armor].some(Boolean);
   }
@@ -688,7 +696,8 @@ export class Raid {
     const gear = e.spawnGear;
     const swap = ownAmmo(e.weapon?.id);
     const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
-    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
+    // haul 指定背什麼、裡面裝什麼 { id, items }（localEventKinds.js）
+    e.pack = e.haul ? Object.assign(makeItem(e.haul.id), { contents: e.haul.items }) : gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
     e.bag = new Carry(pockets, () => e.pack);
     e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
     if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
@@ -2685,11 +2694,7 @@ export class Raid {
       case 'loot': return loot ? gridList(loot.grid, { auto: loot.kind === 'pile' }) : null; // 地上的物品不能自己排位置
       case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true, swapFallback: p.bag }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
-      case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
-        loot.body.backpack = it;
-        setChibiPack(loot.mesh, it?.id);
-        this.falls.refresh(loot.mesh);
-      }) : null;
+      case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => this.setBodyPack(loot, it)) : null;
       case 'bodyWeapon': return loot?.body ? {
         get: (i) => loot.body.weapons[i] || null,
         set: (i, it) => this.setBodyWeapon(loot, i, it),

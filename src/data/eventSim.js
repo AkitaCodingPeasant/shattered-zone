@@ -1,5 +1,6 @@
 import { CUTSCENES } from './cutscenes.js';
 import { OPERATIONS, OPERATION } from './operations.js';
+import { localSimList } from './localEvents.js';
 import { eventSimList } from './raidEvents.js';
 
 /**
@@ -32,7 +33,7 @@ function stageSpawn(op, stage) {
 /** 模擬器的類型與各自的清單，byMap = 先選地點再選事件；stageText(階段) 回傳階段的目標文字。每個起點的 setup 交給 Raid 的 event */
 export function eventGroups(stageText) {
   return [
-    { name: '特殊事件', byMap: true, events: eventSimList() },
+    { name: '特殊事件', byMap: true, events: [...eventSimList(), ...localSimList()] },
     { name: '劇情關卡', events: LEVELS.map(({ id, name, map, note, starts }) => ({
       kind: 'level', id, name, map, note,
       starts: starts.map((s) => ({ name: s.name, setup: { spawn: s.spawn ?? null, seen: s.seen ?? [] } })),

@@ -14,7 +14,7 @@ import { ENEMY_SKILLS } from '../data/enemyCombat.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { playLayers } from '../core/audio.js';
@@ -319,6 +319,16 @@ export class Enemy {
     setChibiArmor(this.mesh, armor);
     this.clip.track(u.armorGroup, u.headGear, u.hands.l.userData.fist, u.hands.r.userData.fist);
     this.refreshEquipmentStats();
+  }
+
+  /** 換背包（內容跟著走） */
+  setPack(item) {
+    const u = this.mesh.userData;
+    unmergeChibi(this.mesh);
+    if (u.packMesh) this.clip.untrack(u.packMesh);
+    this.pack = item;
+    setChibiPack(this.mesh, item?.id ?? null);
+    if (u.packMesh) this.clip.track(u.packMesh);
   }
 
   /** 外觀要不要合併成骨架網格（chibiMerge.js）。Boss 有自己的活動零件，不合併 */

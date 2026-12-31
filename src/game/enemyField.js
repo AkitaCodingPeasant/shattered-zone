@@ -65,7 +65,7 @@ export class EnemyFieldActions {
 
   updateLoot(dt) {
     const e = this.enemy;
-    if (!e.f.loots) return false;
+    if (!e.f.loots && !e.scavenges) return false;
 
     if (!this.target && e.raid.elapsed >= this.nextScan) {
       this.nextScan = e.raid.elapsed + LOOT_SCAN_INTERVAL;

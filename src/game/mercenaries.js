@@ -305,6 +305,13 @@ class MercenarySquad {
 
   get withdrawing() { return !!(this.retreat || this.exit); }
 
+  /** 正在交戰或戒備 */
+  get engaged() { return this.members.some((m) => m.alive && (m.sees || m.guarded)); }
+
+  /** 改派任務；done 之後可以叫他們馬上撤離 */
+  assign(mission) { this.mission = { state: 'active', ...mission }; this.goal = null; }
+  goHome() { this.mission = { kind: 'loot', state: 'done' }; this.goal = null; this.leaveAt = this.raid.elapsed; this.nextExitPlan = 0; }
+
   /** 接觸到敵人：全隊進入（或維持）戒備 */
   alarm() {
     const now = this.raid.elapsed;
@@ -323,6 +330,7 @@ class MercenarySquad {
   }
 
   allowsLoot(member, c) {
+    if (this.mission.kind === 'rob' && c === this.mission.target.corpse) return false; // 整個背簍一起拿走，不翻
     return !this.withdrawing && c.pos.distanceTo(member.pos) <= TEAM_SPACING + EXTRACT_RADIUS &&
       (member === this.leader || member.pos.distanceTo(this.leader.pos) <= TEAM_SPACING * 2);
   }
@@ -331,7 +339,8 @@ class MercenarySquad {
     const m = this.mission;
     return m.state === 'active' &&
       ((m.kind === 'hunt' && !actor.isBoss && factionOf(actor) === m.faction) ||
-       (m.kind === 'boss' && actor.isBoss && actor.typeId === m.bossId));
+       (m.kind === 'boss' && actor.isBoss && actor.typeId === m.bossId) ||
+       (m.kind === 'rob' && actor === m.target));
   }
 
   wantsFight(actor) {
@@ -363,7 +372,7 @@ class MercenarySquad {
   }
 
   onKill(actor) {
-    if (!this.isMissionTarget(actor)) return;
+    if (!this.isMissionTarget(actor) || this.mission.kind === 'rob') return; // 搶劫要拿到東西才算完
     this.mission.state = 'done';
     this.goal = null;
   }
@@ -472,6 +481,12 @@ class MercenarySquad {
   planDestination() {
     const lead = this.leader;
     const m = this.mission;
+    // 搶拾荒者：目標會跑，倒下後走到他的屍體旁（localEventKinds.js）
+    if (m.state === 'active' && m.kind === 'rob') {
+      const to = m.target.corpse?.pos ?? m.target.pos;
+      if (!this.goal || this.goal.distanceTo(to) > lead.radius) this.goal = to.clone();
+      return;
+    }
     if (this.goal && lead.pos.distanceTo(this.goal) > EXTRACT_RADIUS) return;
     if (m.state === 'active' && m.kind === 'visit') {
       if (this.goal === m.pos) m.state = 'done';

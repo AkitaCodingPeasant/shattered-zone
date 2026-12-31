@@ -68,7 +68,7 @@ export const MAPS = [
       { id: 'key_resident', chance: 0.03, areas: [[143, 140, 80, 118], [318, 172, 80, 66]] },                    // 西區、東區住宅
     ],
     enemyFinds: [{ type: 'captain', id: 'token_witch', chance: 0.01 }] },
-  { id: 'windpass', name: '斷風山驛', desc: '山風不止的邊境要道，要塞與驛鎮隔著界河對望。', landmarks: ['焚風要塞', '山口驛鎮', '走私者營地', '高坡獵場', '獵團冬營', '邊境舊關', '礦石轉運場', '瀑布古道場'], enemyCount: 80, difficulty: 3, outside: 'none',
+  { id: 'windpass', name: '斷風山驛', desc: '山風不止的邊境要道，要塞與驛鎮隔著界河對望。', landmarks: ['焚風要塞', '山口驛鎮', '走私者營地', '高坡獵場', '獵團冬營', '邊境舊關', '礦石轉運場', '瀑布古道場'], enemyCount: 80, difficulty: 3, mercenaries: [10, 14], outside: 'none',
     factions: { raider: 35, merchant: 20, wanderer: 20, tribe: 15, witch: 10 },
     garrisons: [
       { name: '焚風要塞', faction: 'witch', area: [112, 90, 58, 80], groups: [3, 4] },

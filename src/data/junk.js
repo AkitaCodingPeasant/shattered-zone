@@ -65,6 +65,7 @@ export const JUNK = {
   smuggler_coin: { name: '黑市銀幣', value: 600, stack: 20, rarity: 3, desc: '兩面都磨掉了頭像的銀幣。帝國的錢莊不收，黑市的人只認這個。' },
   medal:        { name: '帝國勳章', value: 850, stack: 2, rarity: 3, desc: '背面刻著編號，卻沒有名字。獵巫者願意收回這種東西。' },
   paybag:       { name: '軍餉袋', value: 2400, stack: 1, rarity: 3, size: [1, 2], desc: '封口蓋著火漆的帆布袋，裡面是一整隊士兵的月餉。' },
+  bounty_bag:   { name: '賞金袋', value: 2500, stack: 1, rarity: 3, size: [1, 2], desc: '要犯替自己存的買命錢。拿來買他的命，剛好。' },
   amber:        { name: '琥珀', value: 1000, stack: 2, rarity: 3, desc: '蜜色的琥珀，裡面封著一隻小蟲。島上的商人很喜歡。' },
   sea_chart:    { name: '航海圖', value: 1500, stack: 1, rarity: 3, size: [2, 1], desc: '標了暗礁與私人航道的海圖，跑船的人搶著要。' },
   lamp:         { name: '黃銅油燈', value: 420, stack: 2, rarity: 2 },

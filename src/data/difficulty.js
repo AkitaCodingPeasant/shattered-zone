@@ -50,8 +50,8 @@ const LEVELS = {
       witch: { tiers: [[2, 35], [3, 45], [4, 20]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
       regular: { tiers: [[3, 65], [4, 35]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
     } },
-  // 斷風山驛：後期，獵巫者、獵團、黑商 3 級與 4 級各半。5 級甲留給 Boss 與少數傭兵
-  3: { gear: {
+  // 斷風山驛：後期，獵巫者、獵團、黑商 3 級與 4 級各半。5 級甲留給 Boss 與少數傭兵，傭兵裝備同港城
+  3: { mercenaries: { light: 15, regular: 50, full: 35 }, gear: {
     wanderer: { tiers: [[1, 30], [2, 45], [3, 25]], captain: 3, weapon: 2 },
     raider: { tiers: [[1, 10], [2, 40], [3, 50]], captain: 3, weapon: 3, captainWeapon: 4 },
     merchant: { tiers: [[3, 50], [4, 50]], captain: 4, weapon: 3, captainWeapon: 4, master: 0.05 },
