@@ -261,7 +261,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     const char = makeChibi({ plain: true, tunic: 0x423931, accent: 0x674630, skin: 1, hair: 0, hairStyle: 'tied' });
     const armor = joshParts.armor.clone();
     char.userData.inner.add(armor);
-    char.userData.bossArmorParts = [armor];
+    char.userData.bossArmorParts = char.userData.stuckArmor = [armor]; // 沒掉披風時留在屍體上
     setChibiWeapon(char, BOSSES.josh.weaponId);
     char.userData.weaponMesh.add(joshParts.repeater.clone());
     return char;

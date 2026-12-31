@@ -315,5 +315,6 @@ export function outfitWindpassBoss(char, id) {
   inner.add(body);
   // 死亡掉落換裝時要拆掉的原始外觀（raid.onEnemyKilled）
   char.userData.bossArmorParts = [body];
+  char.userData.stuckArmor = [body]; // 沒掉披風、大衣時留在屍體上
   if (outfit.head) char.userData.bossArmorParts.push(head.children[head.children.length - 1]);
 }

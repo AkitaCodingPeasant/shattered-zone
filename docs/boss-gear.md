@@ -55,7 +55,7 @@
    - 武器放進手上的武器欄；胸甲放胸甲欄（原本的胸甲不掉）。
    - 頭部遺物放頭盔欄，原本的頭盔收進口袋；其他物品（例：符文）放口袋。
    - 拆掉 `mesh.userData.bossArmorParts`（Boss 模型原本的外觀），再用 `refreshBodyArmor` 換成實際掉落的外觀。新 Boss 的模型要設定 `bossArmorParts`（參考 `outfitWindpassBoss`），否則屍體會同時有兩套外觀。
-   - 沒掉胸甲時，`mesh.userData.stuckArmor` 列出的零件會留在屍體上，當作打爛了脫不下來，玩家拿不到。目前是費里的重甲（一直留著）與克西桑特的板甲（這次沒掉才留著）。
+   - 沒掉胸甲時，`mesh.userData.stuckArmor` 列出的零件會留在屍體上，當作打爛了脫不下來，玩家拿不到。目前是費里的重甲（一直留著），以及這次沒掉才留著的克西桑特的板甲、賈許的披風、焚風的披風、杭特的大衣。新 Boss 的胸甲外觀也要列進去。
 3. `SQUAD_DROPS[e.typeId]`：`{ id, chance, pity }`。每場戰局用 `raid.squadDropMisses[typeId]` 計數，連續 `pity - 1` 隻沒掉，下一隻必掉，掉了就歸零。物品放進屍體口袋；一般敵人的口袋只收 1×1，放不下的（面具是 1×2）由 `addContainer()` 放到屍體的「散落物品」。
 
 ## 武器內建刻印（以探測箭為例）

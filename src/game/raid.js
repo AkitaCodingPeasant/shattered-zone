@@ -2307,7 +2307,7 @@ export class Raid {
           armor[1] = it;
         } else items.unshift(it);
       }
-      // 沒掉胸甲時，stuckArmor 的重甲留在身上：當作打爛了脫不下來
+      // 沒掉胸甲時，stuckArmor 的衣甲留在身上：當作打爛了脫不下來
       const u = e.mesh.userData, stuck = !armor[0] && u.stuckArmor;
       u.armorStuck = !!stuck;
       for (const part of u.bossArmorParts ?? []) if (!stuck || !stuck.includes(part)) part.removeFromParent();
@@ -2354,7 +2354,7 @@ export class Raid {
     } else {
       setChibiArmor(mesh, armor);
     }
-    if (mesh.userData.armorStuck) { // 身上還套著脫不下來的重甲，不畫胸甲欄的外觀
+    if (mesh.userData.armorStuck) { // 身上還穿著脫不下來的衣甲，不畫胸甲欄的外觀
       mesh.userData.armorGroup.visible = false;
       for (const part of mesh.userData.limbGear) part.visible = false;
     }
