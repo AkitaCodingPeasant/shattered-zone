@@ -57,7 +57,7 @@ export function roomFor(store, it) {
   return grids.some((g) => g.findSpot(it));
 }
 
-const stackable = (a, b) => b && b !== a && b.id === a.id && !a.aid === !b.aid && ITEMS[a.id].stack > 1;
+const stackable = (a, b) => b && b !== a && !b.safe && b.id === a.id && !a.aid === !b.aid && ITEMS[a.id].stack > 1;
 
 /** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
@@ -82,7 +82,7 @@ const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = i
  * （a 原本在槽位的話，b 要能放進那個槽位）
  */
 function swapGridPlan(from, fi, a, to, b) {
-  if (boxOf(b)) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
+  if (boxOf(b) || b.safe) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
   const same = from.grid?.items === to.grid.items && to.grid.opts.count; // 算件數的容器裡互換：不看大小
   const ra = same ? false : orientFor(a, itemSize(b));
   if (ra == null || !to.grid.accepts(a) || from.takeOnly) return null;
@@ -116,7 +116,7 @@ function swapGridPlan(from, fi, a, to, b) {
 export function planMove(from, fi, to, ti, { r, over } = {}) {
   if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;
   const a = from.get(fi);
-  if (!a) return null;
+  if (!a || a.safe) return null;
 
   if (to.grid) {
     const g = to.grid;
@@ -171,11 +171,36 @@ export function moveItem(from, fi, to, ti, opts) {
   return !!plan;
 }
 
+/**
+ * 規劃從 from 第 fi 格的堆疊拆出 n 個，放到 to 第 ti 格（參數同 planMove）。不行回傳 null。
+ * 執行後原本那一疊只扣掉真的放進去的數量，目的地塞不下的留在原處。
+ */
+export function planSplit(from, fi, to, ti, opts, n) {
+  const a = from?.get(fi);
+  if (!a || a.safe || from.readonly || n < 1 || n >= a.qty) return null;
+  if (to?.grid && opts?.over != null && to.get(opts.over) === a) return null; // 放回自己身上
+  const { x, y, r, lock, ...rest } = a;
+  let held = { ...rest, qty: n };
+  if (r) held.r = true;
+  // 拆出來的那一份當成單獨的來源，不接受交換回來的東西
+  const move = planMove({ get: () => held, set: (i, it) => { held = it; }, accepts: () => false }, 0, to, ti, opts);
+  return move && plan(move.kind, () => { move(); a.qty -= n - (held?.qty ?? 0); });
+}
+
+/** 拆出 n 個放進收納（Grid 或 Carry）；全部放得下回傳 true，放不下的留在原處 */
+export function transferSplit(from, fi, store, n) {
+  const a = from?.get(fi);
+  if (!a || a.safe || from.readonly || n < 1 || n >= a.qty) return false;
+  const { x, y, r, lock, ...rest } = a, left = store.add({ ...rest, qty: n });
+  a.qty -= n - left;
+  return left <= 0;
+}
+
 /** 把 from 第 fi 格放進收納（Grid 或 Carry，自動堆疊、找空位）；全部放得下回傳 true，放不下的留在原處 */
 export function transfer(from, fi, store) {
   if (!from || from.readonly) return false;
   const it = from.get(fi);
-  if (!it) return false;
+  if (!it || it.safe) return false;
   if (!from.grid) {
     if (store.add(it) > 0) return false;
     takeOut(from, fi, it);

@@ -1,11 +1,12 @@
 import { armoryItems, freshArmory } from './armory.js';
-import { START_MONEY, STASH_W, POCKETS } from '../config.js';
+import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
+import { freshHotbar, loadHotbar } from './hotbar.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
 import { START_CLOCK } from '../data/dayCycle.js';
@@ -107,8 +108,8 @@ export function readSaveFile(text) {
   try { file = JSON.parse(text, cleanText); } catch { return { error: '檔案損壞，或不是破碎邊境的存檔。' }; }
   if (file?.type !== FILE_MARK) return { error: '這不是破碎邊境的存檔檔案。' };
   try {
-    const { stash, loadout: lo, armory, mail, progress } = file.save;
-    const items = [stash, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
+    const { stash, table, loadout: lo, armory, mail, progress } = file.save;
+    const items = [stash, table, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
       ...(armory?.dolls ?? []).map((d) => [...d.armor, d.backpack]), ...(mail ?? []).map((m) => m.items)];
     if (!items.every(knownItems) || !(progress?.maps ?? []).every((id) => MAPS.some((m) => m.id === id))) return { error: '存檔裡有這個版本沒有的內容，可能來自較新的版本。請重新整理網頁再試一次。' };
     if (!Number.isFinite(file.save.money)) return { error: '存檔內容損壞，無法匯入。' };
@@ -182,6 +183,25 @@ export const stashGrid = (save) => new StashGrid(stashRows(save), save.stash);
 export function stashOrMail(save, items, letter) {
   const g = stashGrid(save), rest = items.filter((it) => g.add(it) > 0);
   if (rest.length) sendMail(save, { ...letter, items: rest });
+}
+
+/**
+ * 倉庫的暫存欄位：整理時先把東西挪開用，存在 save.table，只在倉庫畫面開著時有東西。
+ * 離開倉庫前要收回去；中途關掉遊戲的話，下次讀檔送回倉庫（settleTable）。
+ */
+export const tableGrid = (save) => new Grid(...TABLE_GRID, save.table ||= []);
+
+/** 暫存欄位的東西全部放回倉庫；回傳放不下、還留在暫存的件數 */
+export function returnTable(save) {
+  const table = tableGrid(save), g = stashGrid(save);
+  for (const it of [...table.items]) if (g.add(it) <= 0) table.items.splice(table.items.indexOf(it), 1);
+  return table.items.length;
+}
+
+/** 讀檔時：上次來不及收的送回倉庫，倉庫滿了寄到信箱 */
+function settleTable(save) {
+  if (save.table?.length && returnTable(save)) stashOrMail(save, save.table, { title: '暫存的東西放不下', text: '倉庫滿了，上次暫存的東西先放在這裡。' });
+  delete save.table;
 }
 
 /** 口袋格子（直接包住 loadout.pockets） */
@@ -363,6 +383,7 @@ export function defaultSave() {
     stash: [],
     loadout: openingLoadout(),
     skill: 'roll',
+    hotbar: freshHotbar(), // 快捷欄 4～9（core/hotbar.js）
     gotRunesV2: true,
     gotModsV1: true,
     gotModsV2: true,
@@ -515,6 +536,8 @@ function parseSave(raw) {
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
+      s.hotbar = loadHotbar(s.hotbar);
+      settleTable(s);
       loadAchievements(s);
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;

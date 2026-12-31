@@ -5,7 +5,8 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
  *   it.x, it.y  左上角的格子；it.r = true 表示轉了 90°
- *   it.lock     鎖定（倉庫）：整理時留在原位，也不和其他份合併
+ *   it.lock     固定（倉庫，P 鍵）：整理時留在原位，也不和其他份合併
+ *   it.safe     鎖定（倉庫，L 鍵）：同固定，而且不能移動、出售、使用，也不算進數量與消耗。解鎖前拿不走（見 slots.js）
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：
@@ -159,14 +160,14 @@ export class Grid {
     return left;
   }
 
-  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !this.isHidden(it) ? it.qty : 0), 0); }
+  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !it.safe && !this.isHidden(it) ? it.qty : 0), 0); }
 
   /** 消耗指定數量，回傳實際消耗量 */
   consume(id, n) {
     let left = n;
     for (const s of [...this.items].reverse()) {
       if (left <= 0) break;
-      if (s.id !== id || this.isHidden(s)) continue;
+      if (s.id !== id || s.safe || this.isHidden(s)) continue;
       const take = Math.min(left, s.qty);
       s.qty -= take;
       left -= take;
@@ -181,10 +182,10 @@ export class Grid {
   usedCells() { return this.items.reduce((s, it) => { const [w, h] = this.size(it); return s + w * h; }, 0); }
   totalValue() { return this.items.reduce((s, it) => s + itemValue(it), 0); }
 
-  /** 整理：大的先放，同類放一起；鎖定的物品留在原位 */
+  /** 整理：大的先放，同類放一起；固定、鎖定的物品留在原位 */
   sort() {
     const all = this.items.splice(0);
-    const locked = all.filter((it) => it.lock), list = all.filter((it) => !it.lock);
+    const locked = all.filter((it) => it.lock || it.safe), list = all.filter((it) => !it.lock && !it.safe);
     list.sort((a, b) => {
       const [aw, ah] = itemSize(a, false), [bw, bh] = itemSize(b, false);
       const da = ITEMS[a.id], db = ITEMS[b.id];

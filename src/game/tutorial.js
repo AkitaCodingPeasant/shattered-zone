@@ -1,6 +1,7 @@
 import { ITEMS } from '../data/items.js';
 import { CALM_WAIT, HINTS, HINT_SEEN, TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
 import { playTone } from '../core/audio.js';
+import { HOT_FIRST } from '../core/hotbar.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
 const isRanged = (it) => !!it && ITEMS[it.id].cat === 'weapon' && ITEMS[it.id].weapon.kind !== 'melee';
@@ -16,6 +17,7 @@ const STEPS = {
   move: { done: (t, s) => t.walked >= s.dist },
   search: { find: () => true, done: (t) => t.raid.lootTarget?.kind === 'body' },
   bandage: { find: isHeal, done: (t) => t.healed || t.carried(isHeal) },
+  hotkey: { ready: (t) => t.carried(isHeal), done: (t) => t.raid.hotbar.some(Boolean) },
   heal: { ready: (t) => t.raid.player.hp < t.raid.player.maxHp && t.carried(isHeal), done: (t) => t.healed },
   gun: { find: (it) => it.id === 'rifle', done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
   ammo: { find: (it) => it.id === 'long', done: (t) => t.guns.some((w) => w.mag > 0) || ['long', 'small'].some((id) => t.raid.player.bag.count(id) > 0) },
@@ -74,6 +76,12 @@ export class Tutorial {
   /** 裝在身上的遠程武器，不含一開始就帶著的 */
   get guns() { return this.raid.player.states.filter((w) => holds(w) && w.item.id !== this.given); }
   carried(test) { const { bag } = this.raid.player; return [bag.pockets, bag.pack].some((g) => g?.items.some(test)); }
+
+  /** 帶著的醫療用品在快捷欄的哪個數字鍵，沒有就是 0 */
+  get healKey() {
+    const i = this.raid.hotbar.findIndex((id) => id && this.raid.player.bag.count(id) > 0);
+    return i < 0 ? 0 : i + HOT_FIRST;
+  }
 
   update(dt) {
     this.watch();
@@ -162,7 +170,7 @@ export class Tutorial {
   get view() {
     const { cur, raid } = this, w = raid.player.weapon;
     if (!cur || !raid.player.alive) return null;
-    let { text } = cur, at = null;
+    let text = cur.hot && this.healKey ? cur.hot.replace('#', this.healKey) : cur.text, at = null;
     const done = this.doneT > 0;
     if (this.tips.includes(cur)) {
       if (cur.melee && w?.kind === 'melee') text = w.def.backstab > 1 ? cur.stab : cur.melee;

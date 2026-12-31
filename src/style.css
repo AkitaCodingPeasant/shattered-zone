@@ -85,7 +85,7 @@ body.cinema #fps { visibility: hidden; }
 /* 說話的人：站在對話框左端，比框高 */
 #speaker { position: absolute; left: max(24px, calc(50vw - 640px)); bottom: 25px; width: 300px; height: 340px; }
 #speech:has(+ #speaker:not(.hidden)) { padding-left: 310px; }
-#hud.talking :is(#status, #buffs, #runes, #weapon, #skill) { visibility: hidden; }
+#hud.talking :is(#status, #buffs, #runes, #hotbar, #weapon, #skill) { visibility: hidden; }
 #hud.talking #actions { left: auto; right: calc(max(24px, 50vw - 640px) + 14px); bottom: 34px; transform: none; min-width: 200px; }
 #hud.talking #prompt { bottom: 196px; }
 /* 提示欄（ui/hintBar.js）：按鍵提示與任務進度。平常在角色下方，.at 標在遺體上，.over 背包開著時移到上方中央 */
@@ -318,6 +318,31 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #crosshair.target i { background: #ff5a4a; }   /* 準星在敵人上方：此時開火打中會爆擊 */
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
 
+/* 快捷欄 4～9：戰局畫面下方、背包與倉庫共用 */
+.hotbar { display: flex; gap: 4px; margin-bottom: 10px; width: calc(var(--cs) * 4 + 6px); }
+.hot { position: relative; box-sizing: border-box; flex: 1; min-width: 0; aspect-ratio: 1; background: rgba(20,24,20,.85); border: 1px solid #556070; border-radius: 3px; }
+.hot .key { position: absolute; left: 1px; top: 1px; padding: 0 2px; border-radius: 2px; background: rgba(0,0,0,.6); z-index: 1; font-size: 10px; line-height: 12px; color: #d8d3c0; text-shadow: 0 1px 2px #000; }
+.hot img { width: 100%; height: 100%; object-fit: contain; }
+.hot em { position: absolute; right: 1px; bottom: 1px; padding: 0 3px; border-radius: 2px; background: rgba(0,0,0,.72); line-height: 1.25; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.hot.none { opacity: .45; }
+.hot.out img { filter: grayscale(1) brightness(.5); }
+.hot.out em { color: #ff7a6a; }
+#hotbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; width: auto; }
+#hotbar .hot { flex: none; width: 48px; height: 48px; }
+#hotbar .hot em { font-size: 13px; }
+.cell .hot-tag { position: absolute; z-index: 2; left: 2px; bottom: 2px; min-width: 13px; font-size: 10px; line-height: 13px; text-align: center; border-radius: 2px; background: #e8c470; color: #1c1a14; font-weight: 700; }
+/* 拆分堆疊的數量視窗（ui/splitBox.js） */
+#split-box { position: fixed; z-index: 1300; box-sizing: border-box; width: 220px; padding: 10px 12px; background: #171b17; border: 1px solid #d9a441; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); user-select: none; }
+#split-box .sp-name { text-align: center; font-size: 13px; color: #e8c470; }
+#split-box .sp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+#split-box .sp-row:last-child { margin-bottom: 0; }
+#split-box .sp-row:last-child button { flex: 1; }
+#split-box b { font-size: 18px; font-variant-numeric: tabular-nums; }
+#split-box button { padding: 2px 12px; }
+#split-box .sp-bar { height: 16px; background: #2a2f2a; border: 1px solid #4a4028; border-radius: 3px; cursor: pointer; overflow: hidden; }
+#split-box .sp-bar i { display: block; height: 100%; background: #d9a441; pointer-events: none; }
+.drag-ghost.split::before { content: '拆分'; position: absolute; z-index: 3; right: 2px; top: 2px; padding: 0 4px; font-size: 11px; line-height: 15px; border-radius: 2px; background: #d9a441; color: #1c1a14; }
+
 /* ===== 物品格 ===== */
 /* 捲軸：細的深色軌道、黃銅色滑塊 */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -339,9 +364,12 @@ button.dev { background: #2a3550; border-color: #4a6090; }
   display: flex; flex-direction: column; padding: 4px; font-size: 12px; position: relative; cursor: pointer; overflow: hidden;
 }
 .cell:is(:hover, .vhover) { background: #333a33; border-color: var(--c, #6a746a); }
-/* 倉庫裡鎖定的物品：底色較淺，右上角一個小鎖 */
+/* 倉庫裡固定、鎖定的物品：底色較淺，右上角一個圖釘或小鎖 */
 .igrid .cell.pinned { background: #363e36; }
-.igrid .cell.pinned::after { content: ''; position: absolute; z-index: 2; right: 2px; top: 2px; width: 12px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23c4c9c4' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23c4c9c4'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.igrid .cell.pinned::after { content: ''; position: absolute; z-index: 2; right: 2px; top: 2px; width: 12px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3.5 1h5v1.6l-.8.8v2.8l2 1.9v1.3H6.7V13L6 13.8 5.3 13V9.4h-3V8.1l2-1.9V3.4l-.8-.8z' fill='%23c4c9c4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.igrid .cell.safe { background: #3f3826; }
+.igrid .cell.safe:is(:hover, .vhover) { background: #4c4430; }
+.igrid .cell.safe::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23c4c9c4' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23c4c9c4'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E"); }
 .igrid .cell.pinned .nm { padding-right: 13px; }
 .igrid .cell.pinned:is(:hover, .vhover) { background: #434c43; }
 .cell.empty { background: #1b1f1b; border-color: #2a2f2a; cursor: default; }
@@ -794,6 +822,14 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 倉庫的擴建面板，以及費用、以物易物的材料 */
 #btn-stash-up { margin-left: 12px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
 #stash.shipping #btn-stash-up { display: none; }
+#btn-table { margin-left: 8px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
+#btn-table.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
+/* 暫存欄位：開在倉庫格子上方 */
+#stash-table { flex-shrink: 0; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #5c4f2c; }
+.table-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; width: calc(var(--cs) * 12 + 22px); }
+.table-head b { color: #e8c470; }
+.table-head button { margin-left: auto; font-size: 12px; padding: 1px 10px; line-height: 18px; }
+#table-grid { padding: 2px; }
 #stash-up { flex-shrink: 0; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 12px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-sizing: border-box; width: calc(var(--cs) * 12 + 22px); }
 #stash-up:not(:empty) { display: flex; }
 #stash-up:empty { display: none; }
@@ -890,7 +926,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-head .mp-flip { margin-left: auto; padding: 2px 10px; font-size: 13px; }
 .mp-head .mp-lock { margin-left: auto; padding: 2px 10px; font-size: 13px; }
 .mp-head .mp-lock.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
-.mp-head :is(.mp-flip + .mp-lock, .mp-flip + .mp-x, .mp-lock + .mp-x) { margin-left: 0; }
+.mp-head :is(.mp-flip + .mp-lock, .mp-flip + .mp-x, .mp-lock + .mp-lock, .mp-lock + .mp-x) { margin-left: 0; }
 /* 打開的容器：只有格子，12 列要塞得進畫面 */
 .fwin.box-win { width: max-content; } /* 一格的大小和外面的倉庫、背包相同 */
 .fwin.box-win .igrid { margin: 10px 0 0; }

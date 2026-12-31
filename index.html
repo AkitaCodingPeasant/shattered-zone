@@ -39,6 +39,7 @@
     </div>
     <div id="buffs"></div>
     <div id="runes"></div>
+    <div id="hotbar" class="hotbar hidden"></div>
     <div id="rune-aim" class="hidden">左鍵確認 · 右鍵取消</div>
     <div id="weapon">
       <div id="w-name"></div>
@@ -99,6 +100,8 @@
         <div class="gear-r">
         <h3>口袋</h3>
         <div id="inv-pockets"></div>
+        <h3 title="滑鼠指著醫療用品按 4～9 指定，同一鍵再按一次清掉；關上背包後按同樣的鍵使用">快捷欄</h3>
+        <div id="inv-hotbar" class="hotbar"></div>
         <h3>背包 <span id="inv-bag-info" class="dim"></span></h3>
         <div id="inv-bag"></div>
         <div id="inv-value" class="dim"></div>
@@ -124,7 +127,7 @@
     </div>
     <div id="inv-wins" class="fwin-layer"></div>
     <div class="inv-hint">
-      <span>左鍵：詳情 · 右鍵、Alt＋左鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換 · Delete、拖到外面：丟在地上</span>
+      <span>左鍵：詳情 · 右鍵：拿取或裝備 · Shift＋左鍵：只搬移 · Alt＋左鍵：只裝備 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 4～9：放進快捷欄 · Delete、拖到外面：丟在地上</span>
       <button id="btn-close-inv">關閉</button>
     </div>
   </div>
@@ -295,8 +298,12 @@
         <div id="armory-pane" class="side-pane"></div>
       </section>
       <section id="sec-stash">
-        <h3><span id="stash-title">倉庫</span> <span id="stash-count" class="dim"></span><button id="btn-stash-up" class="stash-only">擴建</button><span class="side-tabs trade-only"></span></h3>
+        <h3><span id="stash-title">倉庫</span> <span id="stash-count" class="dim"></span><button id="btn-stash-up" class="stash-only">擴建</button><button id="btn-table">暫存</button><span class="side-tabs trade-only"></span></h3>
         <div id="stash-up" class="stash-only"></div>
+        <div id="stash-table" class="hidden">
+          <div class="table-head"><b>暫存</b><span class="dim small">Shift＋左鍵放進來或放回去；離開倉庫前要清空</span><button id="btn-table-close">全部放回倉庫</button></div>
+          <div id="table-grid"></div>
+        </div>
         <div id="stash-grid" class="stash-scroll"></div>
         <div class="btns stash-only">
           <button id="btn-sort">整理</button>
@@ -323,6 +330,8 @@
         <div class="gear-r">
         <h3>口袋 <button id="btn-pockets-to-stash" class="h3-btn">口袋存入倉庫</button></h3>
         <div id="load-pockets"></div>
+        <h3 title="滑鼠指著醫療用品按 4～9 指定，同一鍵再按一次清掉；戰局中按同樣的鍵使用">快捷欄</h3>
+        <div id="load-hotbar" class="hotbar"></div>
         <h3>背包 <span id="load-count" class="dim"></span> <button id="btn-pack-to-stash" class="h3-btn">背包存入倉庫</button></h3>
         <div id="load-bag"></div>
         <div class="stash-only">
@@ -401,6 +410,7 @@
         <div><dt><kbd>Q</kbd></dt><dd>刻印</dd></div>
         <div><dt><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></dt><dd>符文</dd></div>
         <div><dt><kbd>H</kbd></dt><dd>治療</dd></div>
+        <div><dt><kbd>4</kbd>～<kbd>9</kbd></dt><dd>快捷欄</dd></div>
         <div><dt><kbd>E</kbd></dt><dd>互動</dd></div>
         <div><dt><kbd>Tab</kbd></dt><dd>背包</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>地圖</dd></div>

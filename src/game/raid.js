@@ -14,8 +14,9 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
+import { assignHot, freshHotbar, hotIndex } from '../core/hotbar.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
@@ -191,13 +192,15 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, hotbar = freshHotbar(), onHotbar = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
     this.input = input;
     this.ui = ui;
     this.onEnd = onEnd;
+    this.hotbar = [...hotbar]; // 快捷欄 4～9（core/hotbar.js）；改了就呼叫 onHotbar(hotbar) 存起來
+    this.onHotbar = onHotbar;
     this.bossTest = bossTest;
     /**
      * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出／'random' 隨機事件（variant 指定形式）, id, map, spawn,
@@ -2850,29 +2853,34 @@ export class Raid {
 
   canDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return false;
-    if (this.ammoDropSlot(src, idx, dst, didx) >= 0) return 'slot';
+    if (!opts.split && this.ammoDropSlot(src, idx, dst, didx) >= 0) return 'slot';
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
+    if (opts.split) return planSplit(from, idx, to, ti, o, opts.split)?.kind || false;
     if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) return false; // 鐵匣裡的容器：戰局中不能拿出來
     return canMoveItem(from, idx, to, ti, o);
   }
 
-  /** 拖曳放下 */
+  /** 拖曳放下；opts.split：只拆出這個數量 */
   invDrop(src, idx, dst, didx, opts = {}) {
     if (!this.player.alive) return;
-    const gun = this.ammoDropSlot(src, idx, dst, didx);
+    const gun = opts.split ? -1 : this.ammoDropSlot(src, idx, dst, didx);
     if (gun >= 0) {
       this.player.loadAmmo(gun, this.invList(src).get(idx).id);
       this.ui.renderInv();
       return;
     }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
-    if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
+    if (opts.split) {
+      const split = planSplit(from, idx, to, ti, o, opts.split);
+      if (split) split();
+      else this.ui.message('放不進這裡', '#ff8a6a');
+    } else if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
     else if (!moveItem(from, idx, to, ti, o) && !(src === dst && to?.auto)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
-  /** 拖到背包介面外：丟在地上。正在看屍體或箱子時留在原本的畫面，東西放進腳邊的地面物品 */
-  invDropOutside(src, idx) {
+  /** 拖到背包介面外：丟在地上。正在看屍體或箱子時留在原本的畫面，東西放進腳邊的地面物品。n：只丟這個數量 */
+  invDropOutside(src, idx, n = 0) {
     const from = this.invList(src);
     if (!from || from.readonly || !from.get(idx) || !this.player.alive) return;
     if (boxOf(from.get(idx))) { this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a'); return; }
@@ -2881,13 +2889,53 @@ export class Raid {
     if (!loot) pile = this.lootTarget = this.dropPile();
     else if (loot.kind !== 'pile') pile = this.pileAtFeet() ?? this.dropPile();
     if (from.grid?.items === pile.grid.items) return; // 本來就在地上這一堆
-    if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
+    const store = this.lootStore(pile);
+    if (!(n ? transferSplit(from, idx, store, n) : transfer(from, idx, store))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
   }
 
   /** Delete：把自己的東西丟在地上。屍體、箱子與地上的東西不是自己的，不動 */
-  invDiscard(src, idx) {
-    if (!isLootSource(src) || this.staysInVault(src)) this.invDropOutside(src, idx);
+  invDiscard(src, idx, n = 0) {
+    if (!isLootSource(src) || this.staysInVault(src)) this.invDropOutside(src, idx, n);
+  }
+
+  /** 滑鼠指著物品時按 4～9：放進快捷欄 */
+  invKey(code, src, idx) {
+    const i = hotIndex(code), it = i >= 0 ? this.invList(src)?.get(idx) : null;
+    if (!it) return;
+    this.ui.message(assignHot(this.hotbar, i, it.id));
+    this.onHotbar?.(this.hotbar);
+    this.ui.renderInv();
+  }
+
+  /** Shift＋左鍵：只搬移，不裝備。箱子、屍體 → 身上；身上 → 打開的容器，沒打開就在口袋與背包之間 */
+  moveOnly(src, idx) {
+    const list = this.invList(src), it = list.get(idx), p = this.player;
+    if (boxOf(it) && this.staysInVault(src)) this.fromVault(list, idx); // 說明容器拿不出來
+    else if (isLootSource(src)) {
+      if (!transfer(list, idx, p.bag)) this.ui.message(packOf(it) ? '背包裡只放得下空背包' : '背包已滿', '#ff8a6a');
+    } else if ((src === 'pocket' || src === 'pack') && !this.lootTarget) {
+      const other = src === 'pocket' ? p.bag.pack : p.pockets;
+      if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
+    } else this.stowWorn(src, list, idx);
+  }
+
+  /** 身上的東西收起來：鐵匣裡的拿到背包，其他放到容器或背包 */
+  stowWorn(src, list, idx) {
+    if (src === 'vault' || src.startsWith('in.')) this.fromVault(list, idx); // in.：改裝面板列出的、鐵匣容器裡的配件
+    else if (src === 'packslot' && !this.lootTarget) this.ui.message('要卸下背包：打開容器後右鍵，或拖到外面丟在地上', '#ff8a6a');
+    else this.stow(list, idx);
+  }
+
+  /** Alt＋左鍵：只裝備 */
+  equipOnly(src, idx) {
+    if (['weapon', 'armor', 'rune', 'packslot'].includes(src)) return; // 已經穿著
+    const it = this.invList(src).get(idx), { cat } = ITEMS[it.id];
+    if (cat === 'weapon') this.equipWeapon(src, idx);
+    else if (cat === 'rune') this.equipRune(src, idx);
+    else if (cat === 'armor' || packOf(it)) this.equipGear(src, idx);
+    else if (modSlotOf(it.id)) this.quickInstall(src, idx);
+    else this.ui.message(`${ITEMS[it.id].name}不能裝備`);
   }
 
   /** 打開詳情視窗（武器是改裝面板；容器裡的背包會列出內容） */
@@ -2946,7 +2994,7 @@ export class Raid {
   }
 
   /**
-   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 快速移動）/ install（改裝面板的候選配件）/ panel（面板按鈕）
+   * 背包 UI 操作。kind：primary（左鍵 = 詳情）/ secondary（右鍵 = 自動判斷搬移或裝備）/ move（Shift＋左鍵 = 只搬移）/ equip（Alt＋左鍵 = 只裝備）/ install（改裝面板的候選配件）/ panel（面板按鈕）
    * win：install、panel 時是哪一個詳情視窗；arg：install 的槽位序號或 AMMO_SLOT、panel 的按鈕
    */
   invAction(kind, src, idx, arg, win = null) {
@@ -2971,6 +3019,10 @@ export class Raid {
       return;
     } else if (kind === 'primary') {
       this.openDetail(it);
+    } else if (kind === 'move') {
+      this.moveOnly(src, idx);
+    } else if (kind === 'equip') {
+      this.equipOnly(src, idx);
     } else if (boxOf(it) && this.staysInVault(src)) {
       this.fromVault(list, idx); // 說明容器拿不出來
     } else if (isLootSource(src)) {
@@ -2983,17 +3035,10 @@ export class Raid {
       else if (cat === 'armor') this.equipGear(src, idx);
       else if (modSlotOf(it.id) && p.modTarget(it.id) >= 0) this.quickInstall(src, idx);
       else {
-        // 口袋 ↔ 背包
-        const other = src === 'pocket' ? p.bag.pack : p.pockets;
-        if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
+        this.moveOnly(src, idx); // 口袋 ↔ 背包
       }
-    } else if (src === 'vault' || src.startsWith('in.')) { // in.：改裝面板列出的、鐵匣容器裡的配件
-      this.fromVault(list, idx);
-    } else if (src === 'packslot') {
-      if (this.lootTarget) this.stow(list, idx);
-      else this.ui.message('要卸下背包：打開容器後右鍵，或拖到外面丟在地上', '#ff8a6a');
     } else {
-      this.stow(list, idx);
+      this.stowWorn(src, list, idx);
     }
     this.ui.renderInv();
   }

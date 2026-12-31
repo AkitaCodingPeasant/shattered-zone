@@ -15,7 +15,8 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   price       (物品) => 價格：格子上顯示價格而不是數量（商人貨架）
  *   swap        (物品) => 是不是以物易物：是的話價格改成交換圖示（商人貨架）
  *   offer       (物品) => { ok, tag, why }：不能買的變暗，tag 標在左上角（商人貨架，見 core/progress.js）
- *   lock        true：鎖定的物品底色變淺（倉庫）
+ *   lock        true：標出固定（it.lock）與鎖定（it.safe）的物品（倉庫）
+ *   hot         (物品) => 快捷欄的數字鍵，沒有就是 0（口袋、背包）
  */
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
@@ -40,8 +41,8 @@ export function gridHTML(grid, src, opts = {}) {
       continue;
     }
     const offer = opts.offer?.(it);
-    const cls = [isActive(it) ? 'active' : '', opts.lock && it.lock ? 'pinned' : '', it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why });
+    const cls = [isActive(it) ? 'active' : '', opts.lock && (it.safe ? 'pinned safe' : it.lock ? 'pinned' : ''), it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why, hot: opts.hot?.(it) });
   }
   return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }

@@ -188,7 +188,7 @@ export function forceQuest(save, q, stash) {
 /** 存檔裡（倉庫、背包與容器內容、身上、信箱）這種物品有幾個 */
 export function ownedCount(save, id) {
   const lo = save.loadout;
-  const top = [...save.stash, ...(lo.pockets || []), lo.backpack, lo.vault, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []), ...armoryItems(save),
+  const top = [...save.stash, ...(save.table || []), ...(lo.pockets || []), lo.backpack, lo.vault, ...(lo.weapons || []), ...(lo.runes || []), ...(lo.armor || []), ...armoryItems(save),
     ...(save.mail || []).flatMap((m) => m.items)].filter(Boolean);
   const deep = (it) => [it, ...(it.contents || []).flatMap(deep)];
   const all = top.flatMap(deep);

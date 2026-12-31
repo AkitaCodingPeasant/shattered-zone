@@ -8,7 +8,7 @@ const LIFT = 22;          // 再往上抬多少像素，不壓到遺體
 const _v = new THREE.Vector3();
 
 /** 鍵帽文字 → 有沒有按著 */
-const CODES = { Shift: ['ShiftLeft', 'ShiftRight'], Space: ['Space'], Tab: ['Tab'] };
+const CODES = { Alt: ['AltLeft', 'AltRight'], Shift: ['ShiftLeft', 'ShiftRight'], Space: ['Space'], Tab: ['Tab'] };
 const codesOf = (key) => CODES[key] ?? [/^\d$/.test(key) ? `Digit${key}` : `Key${key}`];
 const MOUSE = { 左鍵: 'down', 右鍵: 'aim' };
 const held = (input, key) => (key === '滾輪' ? input.wheel !== 0 : MOUSE[key] ? input.mouse[MOUSE[key]] : codesOf(key).some((c) => input.isDown(c)));

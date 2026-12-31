@@ -18,9 +18,11 @@ import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
-import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
+import { canMoveItem, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
 import { clockText } from '../data/dayCycle.js';
-import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot } from '../core/save.js';
+import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot, tableGrid, returnTable } from '../core/save.js';
+import { assignHot, hotIndex, hotKeyOf } from '../core/hotbar.js';
+import { hotbarHTML } from './hotbarView.js';
 import { shipGrid } from '../core/shipment.js';
 import { canPay, payCost } from '../core/costs.js';
 import { nextStash, upgradeStash } from '../core/stashSize.js';
@@ -40,6 +42,7 @@ import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from '.
 
 const $ = (id) => document.getElementById(id);
 const LOCK_ICON = '<svg viewBox="0 0 13 15" role="img" aria-label="尚未開放"><path d="M2 6V4.5a4.5 4.5 0 0 1 9 0V6h1v9H1V6zm2 0h5V4.5a2.5 2.5 0 0 0-5 0z"/></svg>';
+const LOCKED_TEXT = '已鎖定，指著它按 L 解鎖';
 const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror', 'mode', 'achievements'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
@@ -49,7 +52,7 @@ const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還�
 const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
-const WHERE = { stash: '倉庫', pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環', mail: '信箱', doll: '假人', rack: '武器架' };
+const WHERE = { stash: '倉庫', table: '暫存', pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環', mail: '信箱', doll: '假人', rack: '武器架' };
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
 const itemsText = (list) => list.map(([id, n]) => `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`).join('、');
@@ -66,11 +69,13 @@ export function showScreen(name) {
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽
  *       vault 裝備中的貼身鐵匣的內容 / vaultslot 鐵匣槽
  *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / shop 商人貨架（拖進去 = 賣給這個商人）
+ *       table 暫存欄位（core/save.js 的 tableGrid）：整理時先挪開用，離開倉庫前要清空（clearTable）
  *       mail 選中信件的附件（只能拿出，core/mail.js）
  *       詳情視窗裡的：open.<視窗 id> 倉庫裡背包或容器的內容、mod.<視窗 id> 武器的配件槽
  * 託運（從轉移撤離點直接前往下一張地圖）：openShipping() 之後同一個畫面改成「託運格＋身上」，
  *   ctx().stash 和欄位 stash 換成託運格（core/shipment.js），倉庫、商人、信箱都碰不到
- * 左鍵：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：快速移動（倉庫 ↔ 身上）
+ * 左鍵：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：自動判斷裝備或搬移（倉庫 ↔ 身上）；
+ *   Shift＋左鍵只搬移、Alt＋左鍵只裝備。指著倉庫的物品按 P 固定、L 鎖定，指著醫療用品按 4～9 放進快捷欄
  */
 export class StashScreen {
   /** onDeploy() 進入戰局；onHideout() 回到藏身處 */
@@ -87,6 +92,7 @@ export class StashScreen {
     this.qsel = {};       // 各任務列表（qkey）選中的任務 id
     this.mailSel = null;  // 選中的信件 id
     this.expanding = false; // 倉庫的擴建面板開著
+    this.tabling = false;   // 暫存欄位開著
     this.shipTo = null;   // 託運中：接著要去的地圖 id
     this.leaving = false; // 託運完正在載入下一局：不再接受操作
     const root = $('stash');
@@ -126,16 +132,18 @@ export class StashScreen {
     });
 
     this.dd = new DragDrop(root, {
-      canDrag: (src, idx) => { const it = this.list(this.ctx(), src)?.get(idx); return !!it && !(src === 'shop' && this.swapOf(it)); }, // 從貨架拖出來 = 購買；以物易物只能從詳情交換
+      canDrag: (src, idx) => { const it = this.list(this.ctx(), src)?.get(idx); if (it?.safe) this.flash(LOCKED_TEXT); return !!it && !it.safe && !(src === 'shop' && this.swapOf(it)); }, // 從貨架拖出來 = 購買；以物易物只能從詳情交換
       item: (src, idx) => this.list(this.ctx(), src)?.get(idx) || null,
       canDrop: (src, idx, dst, didx, o) => this.canDrop(src, idx, dst, didx, o),
       drop: (src, idx, dst, didx, o) => this.mutate((c) => this.drop(c, src, idx, dst, didx, o)),
       dropOutside: () => {},
       isOutside: () => false,
+      canSplit: (src) => src !== 'shop',
+      key: (code, src, idx) => this.itemKey(code, src, idx),
       click: (kind, src, idx, cell) => {
         const win = this.fw.winOf(cell);
-        if (kind === 'middle') { if (src === 'stash' && !this.shipTo && cell.dataset.install == null) this.mutate((c) => this.toggleLock(c.stash.get(idx))); return; }
-        if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
+        if (kind === 'middle') { if (win && /^(mod|ammo)\./.test(src)) this.fw.openPart(win.item, src.startsWith('mod.') ? idx : AMMO_SLOT); else this.mutate((c) => this.action(c, 'primary', src, idx)); }
+        else if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.render(); }
         else if (src.startsWith(`${AMMO_SLOT}.`) && win) {
           if (kind === 'primary') { win.modSel = AMMO_SLOT; this.render(); } else this.mutate((c) => this.unload(c, win.item));
@@ -184,8 +192,10 @@ export class StashScreen {
       this.render();
     });
     // 準備：到選地圖畫面（3D 預覽）→ 進入戰局
-    $('btn-ready').addEventListener('click', () => { if (this.shipTo) this.onShip?.(this.shipTo); else this.openDeploy(); });
-    $('btn-hideout').addEventListener('click', () => this.onHideout());
+    $('btn-ready').addEventListener('click', () => { if (this.shipTo) this.onShip?.(this.shipTo); else if (this.clearTable()) this.openDeploy(); });
+    $('btn-hideout').addEventListener('click', () => { if (this.clearTable()) this.onHideout(); });
+    $('btn-table').addEventListener('click', () => { if (!this.tabling) this.tabling = true; else this.clearTable(); this.render(); });
+    $('btn-table-close').addEventListener('click', () => { this.clearTable(); this.render(); });
     $('btn-deploy-back').addEventListener('click', () => this.closeDeploy());
     $('map-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-map]');
@@ -216,7 +226,7 @@ export class StashScreen {
           return boxGrid(b).add(it) === 0 || put(it);
         };
         const probe = boxGrid(makeItem(boxId)); // probe：裝了東西的背包收不進箱子，留在原位
-        for (const it of stash.items.filter((o) => !o.lock && ITEMS[o.id].cat !== 'box' && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
+        for (const it of stash.items.filter((o) => !o.lock && !o.safe && ITEMS[o.id].cat !== 'box' && probe.accepts(o))) { stash.remove(it); store[boxId](it); }
       }
       for (const id of [...WEAPON_IDS, ...DEV_WEAPON_IDS]) if (!owned.has(id) && store.box_weapons(makeItem(id))) added++;
       // 刻印以前裝在改裝配件箱：移到銀片包
@@ -370,7 +380,34 @@ export class StashScreen {
     if (this.choosingMap) this.closeDeploy();
     else if (!more.contains('hidden')) more.add('hidden');
     else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
-    else if (!this.shipTo) this.onHideout();
+    else if (!this.shipTo && this.clearTable()) this.onHideout();
+  }
+
+  /** 收起暫存欄位，裡面的東西放回倉庫。放不下就留著、回傳 false：呼叫端不能離開倉庫 */
+  clearTable() {
+    const { save } = this.ctx();
+    if (this.leaving || !save.table?.length) { this.tabling = false; return true; }
+    const left = returnTable(save);
+    this.tabling = left > 0;
+    writeSave(save);
+    this.render();
+    if (left) this.flash(`倉庫放不下，暫存還有 ${left} 件，先整理出空位`);
+    return !left;
+  }
+
+  /** 暫存欄位開著，而且畫面上看得到（右邊切到身上裝備時看不到） */
+  get tableShown() { return this.tabling && !this.shipTo && (this.tab === 'stash' || this.side === 'stash'); }
+
+  /** 滑鼠指著物品時的按鍵：P 固定、L 鎖定（倉庫），4～9 快捷欄 */
+  itemKey(code, src, idx) {
+    const i = hotIndex(code), mark = src === 'stash' && !this.shipTo && { KeyP: 'lock', KeyL: 'safe' }[code];
+    if (i < 0 && !mark || src === 'shop') return;
+    this.mutate((c) => {
+      const it = this.list(c, src)?.get(idx);
+      if (!it) return;
+      if (mark) this.toggleLock(it, mark);
+      else this.flash(assignHot(c.save.hotbar, i, it.id));
+    });
   }
 
   /** 正在選地圖（3D 預覽要用真正的滑鼠操作） */
@@ -388,7 +425,7 @@ export class StashScreen {
   /** 換存檔：關掉詳情視窗，回到倉庫分頁 */
   reset() {
     this.fw.closeAll();
-    this.expanding = false;
+    this.expanding = this.tabling = false;
     this.tab = 'stash';
     this.side = 'stash';
     this.sub = 'shop';
@@ -426,6 +463,7 @@ export class StashScreen {
       save,
       armor: lo.armor,
       stash: this.shipTo ? shipGrid(save) : stashGrid(save),
+      table: tableGrid(save),
       pockets,
       carry: new Carry(pockets, () => lo.backpack),
       weapons: lo.weapons,
@@ -438,7 +476,7 @@ export class StashScreen {
     if (this.leaving) return;
     const c = this.ctx();
     fn(c);
-    for (const it of this.allItems(c)) if (it.lock && !c.stash.has(it)) delete it.lock; // 離開倉庫就解除鎖定
+    for (const it of this.allItems(c)) if ((it.lock || it.safe) && !c.stash.has(it)) { delete it.lock; delete it.safe; } // 離開倉庫就解除固定與鎖定
     writeSave(c.save);
     this.render();
   }
@@ -447,7 +485,7 @@ export class StashScreen {
   allItems(c) {
     const lo = c.save.loadout;
     const deep = (it) => [it, ...(it.contents || []).flatMap(deep)];
-    return [...c.stash.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, lo.backpack, lo.vault, ...armoryItems(c.save)].filter(Boolean).flatMap(deep);
+    return [...c.stash.items, ...c.table.items, ...c.pockets.items, ...c.weapons, ...c.runes, ...c.armor, lo.backpack, lo.vault, ...armoryItems(c.save)].filter(Boolean).flatMap(deep);
   }
 
   /** 可以打開格子的背包、容器：放在倉庫、背在假人身上；容器收在鐵匣、其他容器裡也行，背包收在行囊箱裡時必須是空的，不能打開 */
@@ -462,6 +500,7 @@ export class StashScreen {
     const win = wid ? this.fw.get(wid) : null;
     switch (base) {
       case 'stash': return gridList(c.stash);
+      case 'table': return this.shipTo ? null : gridList(c.table, { swapFallback: c.stash });
       case 'shop': return this.trader ? gridList(this.shopGrid(c, this.tab), { readonly: true }) : null;
       case 'mail': { const m = this.curMail(c.save); return m ? gridList(mailGrid(m), { takeOnly: true, swapFallback: c.stash }) : null; }
       case 'pocket': return gridList(c.pockets, { swapFallback: c.stash });
@@ -496,7 +535,7 @@ export class StashScreen {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(c, it) {
     if (!it) return null;
-    for (const src of ['shop', 'mail', 'weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', 'stash', 'rack', ...c.save.armory.dolls.map((_, i) => `doll.${i}`), ...this.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
+    for (const src of ['shop', 'mail', 'weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', 'stash', 'table', 'rack', ...c.save.armory.dolls.map((_, i) => `doll.${i}`), ...this.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
       const l = this.list(c, src);
       if (!l) continue;
       const i = l.grid ? l.grid.indexOf(it) : slotIndexOf(l, it, 3);
@@ -585,12 +624,12 @@ export class StashScreen {
     }, { swapFallback: c.stash, readonly });
   }
 
-  /** 檢視中的武器的配件槽：貨架上、信件裡的不能拆 */
-  partsOf(c, w) { return this.modList(c, w, STOCK_OF.has(w) || this.inMail(c, w)); }
+  /** 檢視中的武器的配件槽：貨架上、信件裡、鎖定的不能拆 */
+  partsOf(c, w) { return this.modList(c, w, STOCK_OF.has(w) || this.inMail(c, w) || !!w.safe); }
 
   dropTarget(c, src, idx, dst, didx, opts) {
     const from = this.list(c, src);
-    const [to, ti, o] = itemDropTarget(this.list(c, dst), didx, from?.get(idx), (w) => this.modList(c, w), opts, () => this.list(c, 'pack'));
+    const [to, ti, o] = itemDropTarget(this.list(c, dst), didx, from?.get(idx), (w) => this.partsOf(c, w), opts, () => this.list(c, 'pack'));
     return { from, to, ti, o };
   }
 
@@ -604,7 +643,7 @@ export class StashScreen {
     const it = buyItem(STOCK_OF.get(shopIt));
     let held = it;
     const from = { get: () => held, set: (i, x) => { held = x; }, accepts: () => false };
-    const [to, ti, o] = itemDropTarget(this.list(c, dst), didx, it, (w) => this.modList(c, w), opts, () => this.list(c, 'pack'));
+    const [to, ti, o] = itemDropTarget(this.list(c, dst), didx, it, (w) => this.partsOf(c, w), opts, () => this.list(c, 'pack'));
     return { shopIt, it, from, to, ti, o };
   }
 
@@ -615,14 +654,17 @@ export class StashScreen {
       const b = this.buyTarget(c, idx, dst, didx, opts);
       return b ? canMoveItem(b.from, 0, b.to, b.ti, b.o) : false;
     }
-    if (this.ammoDropWeapon(c, src, idx, dst, didx)) return 'slot';
+    if (!opts.split && this.ammoDropWeapon(c, src, idx, dst, didx)) return 'slot';
     const from = this.list(c, src);
     const a = from && from.get(idx);
+    if (a?.safe) return false;
     if (dst === 'shop') return a && this.trader && canSell(a) ? 'slot' : false;
     const t = this.dropTarget(c, src, idx, dst, didx, opts);
+    if (opts.split) return planSplit(t.from, idx, t.to, t.ti, t.o, opts.split)?.kind || false;
     return canMoveItem(t.from, idx, t.to, t.ti, t.o);
   }
 
+  /** 放下；opts.split：只拆出這個數量 */
   drop(c, src, idx, dst, didx, opts = {}) {
     if (src === 'shop') {
       const b = this.buyTarget(c, idx, dst, didx, opts);
@@ -632,27 +674,34 @@ export class StashScreen {
       if (b.it.qty > 0 && b.from.get(0) === b.it) this.stow(c, b.it); // 堆疊後剩下的進倉庫
       return;
     }
-    if (dst === 'shop') { this.sell(c, src, idx); return; }
-    const gun = this.ammoDropWeapon(c, src, idx, dst, didx);
+    if (dst === 'shop') { this.sell(c, src, idx, opts.split); return; }
+    const gun = !opts.split && this.ammoDropWeapon(c, src, idx, dst, didx);
     if (gun) { this.loadAmmo(c, gun, this.list(c, src).get(idx).id); return; }
     const t = this.dropTarget(c, src, idx, dst, didx, opts);
-    if (!moveItem(t.from, idx, t.to, t.ti, t.o)) this.flash('放不進這裡');
+    if (opts.split) {
+      const split = planSplit(t.from, idx, t.to, t.ti, t.o, opts.split);
+      if (split) split(); else this.flash('放不進這裡');
+    } else if (!moveItem(t.from, idx, t.to, t.ti, t.o)) this.flash('放不進這裡');
   }
 
-  sell(c, src, idx) {
+  /** 賣給目前的商人；n：只賣這個數量 */
+  sell(c, src, idx, n = 0) {
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
     if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
-    const v = sellValue(it);
+    if (it.safe) { this.flash(LOCKED_TEXT); return; }
+    const part = n > 0 && n < it.qty, v = sellValue(part ? { ...it, qty: n } : it);
     c.save.money += v;
-    if (l.grid) l.grid.remove(it); else l.set(idx, null);
+    if (part) it.qty -= n;
+    else if (l.grid) l.grid.remove(it); else l.set(idx, null);
     this.flash(`${ITEMS[it.id].name}賣給${this.trader.person}，獲得 $${fmt(v)}`);
   }
 
   /** 改裝面板的候選配件：裝進第 slotIdx 槽 */
   install(c, src, idx, slotIdx, win) {
-    if (win && slotIdx === AMMO_SLOT) this.loadAmmo(c, win.item, this.list(c, src).get(idx).id);
+    if (win?.item.safe) this.flash(LOCKED_TEXT);
+    else if (win && slotIdx === AMMO_SLOT) this.loadAmmo(c, win.item, this.list(c, src).get(idx).id);
     else if (win) moveItem(this.list(c, src), idx, this.list(c, `mod.${win.id}`), slotIdx);
   }
 
@@ -667,15 +716,15 @@ export class StashScreen {
 
   /** 右鍵彈匣格：退出彈藥，放進倉庫 */
   unload(c, w) {
-    if (this.modList(c, w, STOCK_OF.has(w) || this.inMail(c, w)).readonly) return;
+    if (this.partsOf(c, w).readonly) return;
     if (unloadAmmo(w, (id, n) => c.stash.add(makeItem(id, n)))) this.flash(this.fullText);
   }
 
   /** 彈藥拖到出戰武器的武器欄或彈匣格：回傳那把武器，不是這種情況回傳 null */
   ammoDropWeapon(c, src, idx, dst, didx) {
-    const it = ['stash', 'pocket', 'pack', 'open', 'in'].includes(src.split('.')[0]) ? this.list(c, src)?.get(idx) : null;
+    const it = ['stash', 'table', 'pocket', 'pack', 'open', 'in'].includes(src.split('.')[0]) ? this.list(c, src)?.get(idx) : null;
     const w = dst === 'weapon' ? c.weapons[didx] : dst.startsWith(`${AMMO_SLOT}.`) ? this.fw.get(dst.slice(5))?.item : null;
-    return it && w && ammoFits(w, it.id) && !STOCK_OF.has(w) && !this.inMail(c, w) ? w : null;
+    return it && w && ammoFits(w, it.id) && !it.safe && !this.partsOf(c, w).readonly ? w : null;
   }
 
   /** 配件快速安裝：優先出戰武器的空槽，否則換掉第一把能裝的 */
@@ -713,7 +762,7 @@ export class StashScreen {
     if (!ok) this.flash('換下來的裝備放不下');
   }
 
-  /** 點擊。primary 左鍵（詳情）/ secondary 右鍵（快速移動） */
+  /** 點擊。primary 左鍵、中鍵（詳情）/ secondary 右鍵（自動判斷裝備或搬移）/ move Shift＋左鍵（只搬移）/ equip Alt＋左鍵（只裝備） */
   action(c, kind, src, idx) {
     const { save, stash } = c;
     const l = this.list(c, src);
@@ -722,6 +771,9 @@ export class StashScreen {
     if (kind === 'primary') { this.openDetail(c, it); return; }
     if (src === 'shop') { if (this.swapOf(it)) this.openDetail(c, it); else this.buy(c, it); return; } // 右鍵：直接買進倉庫；以物易物只打開詳情
     if (l.readonly) return;
+    if (it.safe) { this.flash(LOCKED_TEXT); return; }
+    if (kind === 'equip') { this.equipOnly(c, src, idx); return; }
+    if (kind === 'move') { this.moveOnly(c, src, idx); return; }
     // 容器打開著：裝得下的東西右鍵直接收進去，從容器裡右鍵則拿回倉庫
     const box = src.startsWith('open.') || src.startsWith('in.') ? null : this.openBox(it);
     if (box && transfer(l, idx, box)) return;
@@ -751,6 +803,34 @@ export class StashScreen {
     } else if (!transfer(l, idx, stash)) this.flash(this.fullText);
   }
 
+  /**
+   * Shift＋左鍵：只搬移，不裝備。
+   * 暫存欄位開著：其他地方 → 暫存、暫存 → 倉庫。沒開著：打開的容器、倉庫 ↔ 口袋與背包，其他都收進倉庫
+   */
+  moveOnly(c, src, idx) {
+    const l = this.list(c, src), it = l.get(idx);
+    if (this.tableShown) {
+      if (!transfer(l, idx, src === 'table' ? c.stash : c.table)) this.flash(src === 'table' ? this.fullText : '暫存放不下');
+      return;
+    }
+    const inBox = src.startsWith('open.') || src.startsWith('in.'), box = inBox ? null : this.openBox(it);
+    if (box && transfer(l, idx, box)) return;
+    const packed = src.startsWith('open.') && packOf(this.fw.get(src.slice(5)).item); // 倉庫裡打開的背包
+    if (src !== 'stash' && !packed) { if (!transfer(l, idx, c.stash)) this.flash(this.fullText); return; }
+    if (isVault(it)) this.flash('貼身鐵匣只能裝備或放在倉庫');
+    else if (boxOf(it)) { if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，左鍵打開'); }
+    else if (!transfer(l, idx, c.carry) && !(packed && transfer(l, idx, c.stash))) this.flash('口袋和背包都放不下');
+  }
+
+  /** Alt＋左鍵：只裝備 */
+  equipOnly(c, src, idx) {
+    if (['weapon', 'armor', 'rune', 'packslot', 'vaultslot'].includes(src)) return; // 已經穿著
+    const it = this.list(c, src).get(idx), { cat } = ITEMS[it.id];
+    if (['weapon', 'armor', 'rune'].includes(cat) || packOf(it) || isVault(it)) this.equipGear(c, src, idx);
+    else if (!modSlotOf(it.id)) this.flash(`${ITEMS[it.id].name}不能裝備`);
+    else if (!this.quickInstall(c, src, idx)) this.flash('出戰武器裝不上');
+  }
+
   /** 放進裝備中的貼身鐵匣；沒裝鐵匣或放不下回傳 false */
   toVault(c, list, idx) {
     const g = boxGrid(c.save.loadout.vault);
@@ -764,10 +844,12 @@ export class StashScreen {
       .map((w) => boxGrid(w.item)).find((g) => g?.accepts(it)) ?? null;
   }
 
-  /** 鎖定倉庫裡的物品：自動整理、補齊軍械庫都不會動到它 */
-  toggleLock(it) {
-    if (!it) return;
-    if (it.lock) delete it.lock; else it.lock = true;
+  /** 固定（lock）或鎖定（safe）倉庫裡的物品，兩種只能選一種。整理、補齊軍械庫都不會動到它；鎖定的還不能移動、出售、使用 */
+  toggleLock(it, mark) {
+    const on = !it[mark];
+    delete it.lock;
+    delete it.safe;
+    if (on) it[mark] = true;
   }
 
   openDetail(c, it) {
@@ -777,7 +859,7 @@ export class StashScreen {
   panelAction(c, act, win) {
     const it = win.item;
     if (act === 'close') { this.fw.close(win); return; }
-    if (act === 'lock') { this.toggleLock(it); return; }
+    if (act === 'lock' || act === 'safe') { this.toggleLock(it, act); return; }
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; }
     if (win.host) {
       const parts = this.partsOf(c, win.host);
@@ -790,6 +872,7 @@ export class StashScreen {
     if (act === 'buy') { this.buy(c, it); return; }
     if (act === 'swap') { this.barter(c, it); return; }
     const l = this.list(c, loc.src);
+    if (it.safe && !['repair', 'insure'].includes(act)) { this.flash(LOCKED_TEXT); return; }
     if (act === 'equip') this.equipGear(c, loc.src, loc.idx);
     else if (act === 'unequip' || act === 'store') { if (!transfer(l, loc.idx, c.stash)) this.flash(this.fullText); }
     else if (act === 'carry') { if (!transfer(l, loc.idx, c.carry)) this.flash('口袋和背包都放不下'); }
@@ -852,9 +935,9 @@ export class StashScreen {
     const worn = ['weapon', 'armor', 'rune', 'packslot', 'vaultslot'].includes(loc.src);
     if (worn) btns.push({ act: 'unequip', label: this.shipTo ? '放進託運格' : '卸到倉庫' });
     else if (d.weapon || d.armor || d.rune || packOf(it) || isVault(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
-    if (!boxOf(it) && (loc.src === 'stash' || loc.src === 'vault' || loc.src.startsWith('open.'))) btns.push({ act: 'carry', label: '放入口袋／背包' });
+    if (!boxOf(it) && (loc.src === 'stash' || loc.src === 'table' || loc.src === 'vault' || loc.src.startsWith('open.'))) btns.push({ act: 'carry', label: '放入口袋／背包' });
     if (!worn && loc.src !== 'vault' && boxGrid(c.save.loadout.vault)?.accepts(it)) btns.push({ act: 'vault', label: '放進鐵匣' });
-    if (['pocket', 'pack', 'vault', 'rack', 'doll'].includes(loc.src.split('.')[0])) btns.push({ act: 'store', label: this.shipTo ? '放進託運格' : '存入倉庫' });
+    if (['table', 'pocket', 'pack', 'vault', 'rack', 'doll'].includes(loc.src.split('.')[0])) btns.push({ act: 'store', label: this.shipTo ? '放進託運格' : '存入倉庫' });
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
     const cost = this.shipTo ? 0 : repairPrice(it); // 還在路上，不能修理
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
@@ -994,12 +1077,12 @@ export class StashScreen {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
     }
-    $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · 右鍵：快速移動 · 左鍵：詳情'
+    $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · 右鍵、Shift＋左鍵：搬移 · 左鍵：詳情'
       : mailing ? '信件附件只能拿出：拖到倉庫或身上 · 右鍵：領取到倉庫 · 左鍵：詳情'
-      : crafting ? '材料從倉庫扣，也算容器裡的 · 左鍵：詳情 · 右鍵：快速移動'
+      : crafting ? '材料從倉庫扣，也算容器裡的 · 左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋左鍵：只搬移'
       : arming ? '右鍵：掛上武器架、穿到假人身上，或收回倉庫 · 左鍵：詳情 · 拖曳中按 R 旋轉'
-      : t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：快速移動 · 拖曳中按 R 旋轉'
-      : '左鍵：詳情 · 右鍵、Alt＋左鍵：快速移動 · 中鍵：鎖定 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換';
+      : t ? '把物品拖到左邊貨架上出售 · 左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋拖曳：拆分'
+      : '左鍵：詳情 · 右鍵：裝備或搬移 · Shift＋左鍵：只搬移 · Alt＋左鍵：只裝備 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 P：固定位置、L：鎖定、4～9：快捷欄';
     this.renderMail(c, m);
     if (logging) this.renderLog(c); else $('log-pane').innerHTML = '';
     $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
@@ -1190,7 +1273,7 @@ export class StashScreen {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
-        const editable = base !== 'shop' && base !== 'mail';
+        const editable = !this.partsOf(c, it).readonly;
         const candidates = key && editable ? modCandidates(it.id, key, [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, vs, inner: swapHTML, modSrc: `mod.${win.id}`,
           ammoChoices: ammoChoices(it, this.ammoSources(c)) }), () => reserveStats(win, key, candidates));
@@ -1205,7 +1288,7 @@ export class StashScreen {
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner: inner + swapHTML, vs, flip: openable }));
       }
       if (loc.src === 'stash' && !this.shipTo) {
-        win.el.querySelector('.mp-x').insertAdjacentHTML('beforebegin', `<button class="mp-lock${it.lock ? ' on' : ''}" data-act="lock" title="鎖定後自動整理不會移動它，也可以在倉庫按中鍵切換">${it.lock ? '已鎖定' : '鎖定'}</button>`);
+        win.el.querySelector('.mp-x').insertAdjacentHTML('beforebegin', `<button class="mp-lock${it.lock ? ' on' : ''}" data-act="lock" title="整理時不會移動它（指著物品按 P）">${it.lock ? '已固定' : '固定'}</button><button class="mp-lock${it.safe ? ' on' : ''}" data-act="safe" title="不能移動、出售、使用（指著物品按 L）">${it.safe ? '已鎖定' : '鎖定'}</button>`);
       }
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 在格子與詳情之間切換後大小不同
       win.previewKey = '';
@@ -1217,8 +1300,13 @@ export class StashScreen {
     const save = c.save;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
+    const hot = (it) => hotKeyOf(save.hotbar, it.id);
     $('stash-money').textContent = `$${fmt(save.money)}`;
     $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true });
+    $('btn-table').hidden = !!this.shipTo;
+    $('btn-table').classList.toggle('on', this.tabling);
+    $('stash-table').classList.toggle('hidden', !this.tabling || !!this.shipTo);
+    $('table-grid').innerHTML = this.tabling ? gridHTML(c.table, 'table', { active: open }) : '';
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * (c.stash.limit ?? c.stash.h)} 格`;
     const next = this.shipTo ? null : nextStash(save);
     $('btn-stash-up').hidden = !next;
@@ -1230,9 +1318,10 @@ export class StashScreen {
       + itemCell(save.loadout.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(save.loadout.vault) });
     $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
       + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
-    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open });
+    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot });
+    $('load-hotbar').innerHTML = hotbarHTML(save.hotbar, (id) => c.carry.count(id));
     const pack = c.carry.pack;
-    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('btn-pack-to-stash').hidden = !pack;
     const vault = boxGrid(save.loadout.vault);
     $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';

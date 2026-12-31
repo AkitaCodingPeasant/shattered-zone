@@ -21,6 +21,7 @@ import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { SunSword } from './sunSword.js';
 import { ammoFits } from '../core/loadedAmmo.js';
+import { HOT_FIRST, hotIndex } from '../core/hotbar.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -132,9 +133,11 @@ export class Player {
 
   /** 奔跑與體力。can：這一幀的狀態允許奔跑 */
   updateSprint(dt, can) {
-    const held = this.raid.input.isDown('ShiftLeft');
+    const { raid } = this;
+    // 開著背包、指著物品按下的 Shift 是要搬東西，不觸發奔跑；原本就在跑的不中斷
+    const held = raid.input.isDown('ShiftLeft') && !(raid.invOpen && raid.ui.dd.shiftOnItem);
     if (this.winded && !held && this.stamina >= PLAYER.stamina.restart) this.winded = false;
-    const endless = this.sun.endless || this.raid.event?.fastRun;
+    const endless = this.sun.endless || raid.event?.fastRun;
     if (endless) { this.stamina = 1; this.winded = false; }
     this.sprinting = can && held && !this.winded;
     if (this.sprinting && !endless) {
@@ -349,6 +352,7 @@ export class Player {
 
     // ---- 治療 ----
     if (input.wasPressed('KeyH')) this.quickHeal();
+    if (!raid.invOpen) for (const code of input.pressed) if (hotIndex(code) >= 0) this.useHot(hotIndex(code)); // 開著背包時 4～9 是指定物品
     if (this.heal) {
       this.heal.t += dt;
       if (this.heal.t >= this.heal.dur) {
@@ -847,6 +851,14 @@ export class Player {
     const id = order.find((i) => this.bag.count(i) > 0);
     if (!id) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
     this.startHeal(id);
+  }
+
+  /** 快捷欄第 i 格（core/hotbar.js） */
+  useHot(i) {
+    const id = this.raid.hotbar[i];
+    if (!id) this.raid.ui.message(`快捷鍵 ${i + HOT_FIRST} 還沒指定物品`);
+    else if (!this.bag.count(id)) this.raid.ui.message(`沒有${ITEMS[id].name}`, '#ff8a6a');
+    else this.startHeal(id);
   }
 
   startHeal(id) {
