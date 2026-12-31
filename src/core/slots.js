@@ -1,4 +1,5 @@
 import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, boxOf, isVault, itemSize } from '../data/items.js';
+import { kitsMerge, mergeKits } from '../data/medkits.js';
 import { innerGrid, boxGrid } from './grid.js';
 import { AMMO_SLOT, loadedAmmo } from './loadedAmmo.js';
 
@@ -59,7 +60,7 @@ export function roomFor(store, it) {
 
 const stackable = (a, b) => b && b !== a && !b.safe && b.id === a.id && !a.aid === !b.aid && ITEMS[a.id].stack > 1;
 
-/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊或合併醫療包／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
 
 /** 堆疊 a 到 b 上 */
@@ -72,6 +73,12 @@ function mergePlan(from, fi, a, b) {
     a.qty -= n;
     if (a.qty <= 0) takeOut(from, fi, a);
   });
+}
+
+/** 醫療包 a 拖到同種的 b 上：耐久倒過去。busy 是正在使用的那一包，不參與 */
+function kitPlan(from, fi, a, b, busy) {
+  if (!b || b === a || b.safe || a === busy || b === busy || !kitsMerge(a, b)) return null;
+  return plan('merge', () => { if (mergeKits(a, b)) takeOut(from, fi, a); });
 }
 
 /** 物品 it 用哪個方向剛好是 [w, h]（都不行回傳 null） */
@@ -111,9 +118,9 @@ function swapGridPlan(from, fi, a, to, b) {
 /**
  * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
  * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
- * （指著同種可堆疊的物品就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
+ * （指著同種可堆疊的物品或用過的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
-export function planMove(from, fi, to, ti, { r, over } = {}) {
+export function planMove(from, fi, to, ti, { r, over, busy } = {}) {
   if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;
   const a = from.get(fi);
   if (!a || a.safe) return null;
@@ -123,6 +130,8 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
     if (a.contents && g.items === a.contents) return null; // 背包、容器不能放進自己裡面
     const b = over != null ? to.get(over) : null;
     if (!to.auto && stackable(a, b)) return mergePlan(from, fi, a, b);
+    const kits = !to.auto && !(b && g.isHidden(b)) && kitPlan(from, fi, a, b, busy);
+    if (kits) return kits;
     // 指著背包或容器：放進裡面找得到的空位（收在背包裡的空背包不能再往裡面放東西）
     const pg = b && b !== a && !g.opts.emptyPacksOnly ? innerGrid(b) : null;
     if (pg) {

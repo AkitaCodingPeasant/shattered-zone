@@ -2841,7 +2841,7 @@ export class Raid {
   dropTarget(src, idx, dst, didx, opts) {
     const from = this.invList(src);
     const pack = dst === 'bodyPackSlot' ? 'bodyPack' : 'pack';
-    const [to, ti, o] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w), opts, () => this.invList(pack));
+    const [to, ti, o] = itemDropTarget(this.invList(dst), didx, from?.get(idx), (w) => this.modList(w), { ...opts, busy: this.player.heal?.item }, () => this.invList(pack));
     return { from, to, ti, o };
   }
 

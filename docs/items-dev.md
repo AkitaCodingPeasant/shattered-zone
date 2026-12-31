@@ -10,7 +10,7 @@
 | 雜物 | 名稱、單價、尺寸在 `src/data/junk.js`，模型在 `src/game/junkItemModels.js`，再到 `containers.js` 填從哪幾種箱子開出來（最多三種，玩家才猜得到去哪裡找）。只從[隨機事件](random-events.md)來的（軍餉袋、賞金袋）寫在 `src/data/raidEvents.js` 的 `CARGO` 與 `src/data/localEvents.js` |
 | 箱子的種類、內容、搜索速度與佔地 | `src/data/containers.js`，外觀在 `src/game/containerArt.js`。遊戲、地圖預覽和編輯器都讀這一份。位置在各地圖 `objects.js` 的 `CRATES`。調掉落表時比較各種箱子的平均價值，避免整張地圖的收入跑掉 |
 | 耐久、修理、啞火 | 數值與算式在 `src/data/durability.js`，盔甲扣耐久在 `src/data/armor.js` 的 `armorHit()`。`dur`、`maxDur` 存在物品實例上，武器全新時沒有這兩個欄位。不會壞的武器填 `noWear`。玩家的磨損與啞火在 `player.js` 的 `wearWeapon()`、`misfire()`，排除的狀態在 `weapon.js`，動作在 `reloadMotion.js` 的 `cyclePose()` |
-| 醫療包 | 耐久、速度、價格、掉落時剩幾成與舊存檔補償在 `src/data/medkits.js`，使用過程在 `src/game/kitUse.js`（玩家與敵人共用），動作與聲音的進度在 `src/data/bodySounds.js` 的 `KIT_POSE`。剩餘耐久存在物品實例的 `left`，全新的沒有這個欄位。`Grid` 的 `count()`、`consume()` 不算用過的，交付任務只收沒用過的 |
+| 醫療包 | 耐久、速度、價格、掉落時剩幾成與舊存檔補償在 `src/data/medkits.js`，使用過程在 `src/game/kitUse.js`（玩家與敵人共用），動作與聲音的進度在 `src/data/bodySounds.js` 的 `KIT_POSE`。剩餘耐久存在物品實例的 `left`，全新的沒有這個欄位；合併（`kitsMerge()`、`mergeKits()`，由 `planMove()` 呼叫）補滿的有，仍算用過。`Grid` 的 `count()`、`consume()` 不算用過的，交付任務只收沒用過的 |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
 | 奧托的支援 | 條件、次數、內容與信件在 `src/data/aid.js`，處理在 `src/core/aid.js`，由 `main.js` 的 `onRaidEnd()` 在陣亡時呼叫。用過幾次存在 `save.aid`；支援品的實例帶 `aid: true`，不能賣、不能投保、不和一般物品堆疊 |
 | 藏身處的製作配方 | `src/data/recipes.js`。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |

@@ -3,7 +3,7 @@
  *   kit.dur   耐久（全新時能補多少血）
  *   kit.open  打開要幾秒，這段時間還沒開始回血
  *   kit.rate  打開後每秒回多少血
- * 剩餘耐久存在物品實例的 left，全新的沒有這個欄位。
+ * 剩餘耐久存在物品實例的 left，全新的沒有這個欄位（合併補滿的有，仍算用過）。
  */
 export const MEDKITS = {
   kit_basic:   { name: '簡易布包', value: 200, rarity: 1, size: [1, 1], kit: { dur: 50, open: 1, rate: 25 }, desc: '粗布裹著一捲繃帶和一小罐藥膏。' },
@@ -20,8 +20,21 @@ const FOUND_LEFT = [0.3, 1];
 
 /** 剩下多少耐久 */
 export const kitLeft = (it) => it.left ?? MEDKITS[it.id].kit.dur;
-/** 用過的（不能拿去交付任務） */
-export const kitOpened = (it) => !!MEDKITS[it.id] && kitLeft(it) < MEDKITS[it.id].kit.dur;
+/** 用過的（不能拿去交付任務），兩包合併補滿的也算 */
+export const kitOpened = (it) => !!MEDKITS[it.id] && it.left != null;
+
+const kitFull = (it) => kitLeft(it) >= MEDKITS[it.id].kit.dur;
+/** a 的耐久能不能倒進 b：同一種、兩包都不是滿的 */
+export const kitsMerge = (a, b) => !!MEDKITS[a.id] && a.id === b.id && !kitFull(a) && !kitFull(b);
+/** 把 a 的耐久倒進 b，補到滿為止。a 用光了回傳 true，由呼叫的人拿掉；登記的數字鍵在 b 沒有登記時移過去 */
+export function mergeKits(a, b) {
+  const all = kitLeft(a) + kitLeft(b), dur = MEDKITS[b.id].kit.dur;
+  b.left = Math.min(all, dur);
+  a.left = all - b.left;
+  if (a.left > 0.01) return false;
+  if (a.hot) b.hot ??= a.hot;
+  return true;
+}
 
 /** 掉落的醫療包變成用過的，直接改傳入的物品；其他物品不動 */
 export function wearFoundKit(it) {
