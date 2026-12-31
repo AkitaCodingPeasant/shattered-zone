@@ -125,7 +125,7 @@ const suspect = {
     s.t += dt;
     if (s.phase === 'turn') {
       watchPoint(e, dt, s.pos);
-      if (s.t < e.t.reaction || Math.abs(angleDiff(e.yaw, e.yawTo(s.pos))) > 0.05) return;
+      if (s.t < e.reaction || Math.abs(angleDiff(e.yaw, e.yawTo(s.pos))) > 0.05) return;
       s.t = 0;
       s.phase = 'go';
       s.wait = rand(...LOOK_TIME);
@@ -166,7 +166,7 @@ const combat = {
     // 平時發現敵人要反應；警戒中較快；追蹤中或剛被打中不用
     const alert = from === 'suspect' || from === 'search' || from === 'guard';
     e.alertT = from === 'track' || now - foe.hitMeAt < 1 ? 0
-      : alert ? 0.25 : e.t.reaction * (0.5 + e.pos.distanceTo(foe.pos) / e.view);
+      : alert ? 0.25 * e.mode.pace : e.reaction * (0.5 + e.pos.distanceTo(foe.pos) / e.view);
     e.coverAt = 0;
     // 鎮壓部隊的槍手：槍裡有彈就馬上開火；看到人時還在裝填的照一般節奏
     e.quick = !!e.t.quickShot?.[e.weapon.kind] && !e.isMelee && e.weapon.ready();

@@ -17,13 +17,13 @@ function slotHTML(n) {
     const note = backup ? `可以還原到${backup.savedAt ? ` ${when(backup.savedAt)} ` : '上次'}的備份` : '原本的資料還在，沒有被改動';
     return `<div class="save-slot"><div><b>存檔 ${n}</b><span>無法讀取，${note}</span></div>${backup ? `<button data-restore="${n}" class="primary">還原備份</button>` : ''}${load}${remove}</div>`;
   }
-  if (info.opening) return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}"><div><b>存檔 ${n}</b><span>還沒離開城外</span></div>
+  if (info.opening) return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}"><div><b>存檔 ${n}</b><span>${info.mode}｜還沒離開城外</span></div>
     <button data-open="${n}" class="primary">從頭開始</button>${skip}${load}${remove}</div>`;
   const { raids = 0, extracted = 0, deaths = 0 } = info.stats;
   const maps = info.maps.length > 1 ? `已開放 ${info.maps.length} 張地圖` : info.maps.map((id) => mapInfo(id).name).join('');
   const detail = [`出擊 ${raids}｜撤離 ${extracted}｜陣亡 ${deaths}`, maps].filter(Boolean).join('｜');
   return `<div class="save-slot ${n === currentSlot() ? 'on' : ''}">
-    <div><b>${info.name ?? `存檔 ${n}`}<em>$${fmt(info.money)}</em></b><span>${info.name ? `存檔 ${n}｜` : ''}${detail}</span>${info.savedAt ? `<span>上次遊玩 ${when(info.savedAt)}</span>` : ''}</div>
+    <div><b>${info.name ?? `存檔 ${n}`}<em>$${fmt(info.money)}</em></b><span>${info.name ? `存檔 ${n}｜` : ''}${info.mode}｜${detail}</span>${info.savedAt ? `<span>上次遊玩 ${when(info.savedAt)}</span>` : ''}</div>
     <button data-open="${n}" class="primary">繼續</button><button data-export="${n}">匯出</button>${load}${remove}</div>`;
 }
 

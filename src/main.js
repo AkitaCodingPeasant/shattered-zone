@@ -3,7 +3,7 @@ import { flushIcons, warmIcons } from './ui/itemIcons.js';
 import './style.css';
 import { Input } from './core/input.js';
 import { initAudio, playMusic, stopMusic } from './core/audio.js';
-import { loadSave, defaultSave, openSlot, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
+import { loadSave, defaultSave, openSlot, peekSlot, slotInfo, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { fileClaim, tickClaims } from './core/insurance.js';
@@ -32,6 +32,8 @@ import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
 import { bindSaveSlots, renderSaveSlots } from './ui/saveSlots.js';
 import { TitleMenu } from './ui/titleMenu.js';
+import { ModePicker } from './ui/modePicker.js';
+import { DEFAULT_MODE, gameMode } from './data/gameModes.js';
 import { bindDisplayPanel, pauseSubpageOpen, showPausePanel } from './ui/displayPanel.js';
 import { quality } from './core/quality.js';
 
@@ -58,11 +60,11 @@ const input = new Input(renderer.domElement);
 const raidUI = new RaidUI();
 
 let save = loadSave() ?? defaultSave(); // 讀不出來時先用全新的撐著，不會寫回去（core/save.js）
-// 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>（再加 &clock=<時刻> 指定幾點），直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
+// 地圖編輯器的「從這裡試玩」：/?test=<地圖>&x=<格>&y=<格>（再加 &clock=<時刻> 指定幾點、&mode=<難度 id> 指定難度），直接用目前的裝備進戰局，結束後不寫存檔（只在開發時有效）
 const testQ = new URLSearchParams(location.search);
 const TEST = import.meta.env.DEV && testQ.has('test')
   ? { map: testQ.get('test'), spawn: testQ.has('x') && testQ.has('y')
-    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene'), clock: +(testQ.get('clock') ?? START_CLOCK) }
+    ? [+testQ.get('x'), +testQ.get('y'), testQ.has('level') ? +testQ.get('level') : undefined] : null, scene: testQ.get('scene'), mode: testQ.get('mode') ?? DEFAULT_MODE, clock: +(testQ.get('clock') ?? START_CLOCK) }
   : null;
 
 const OPENING_MAP = 'opening';
@@ -165,12 +167,18 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
   if (!await deploy(null, { hideout: true, button })) goStash();
 }
 
-/** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子。藏身處留著，回來時還在原地 */
+/** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度。藏身處留著，回來時還在原地 */
 function useHideout(use) {
   if (use === 'mirror') {
     state = 'mirror';
     showScreen('mirror');
     mirror.open();
+    return;
+  }
+  if (use === 'mode') {
+    state = 'mode';
+    showScreen('mode');
+    modes.open({ id: save.mode, fresh: false, onPick: (id) => { save.mode = id; writeSave(save); goHideout(); }, onBack: () => goHideout() });
     return;
   }
   goStash();
@@ -231,6 +239,7 @@ function goMenu() {
 
 function goSaves() {
   state = 'saves';
+  title.backdrop();
   renderSaveSlots();
   showScreen('saves');
 }
@@ -257,6 +266,94 @@ const arenaHud = new ArenaHud({
   onMenu: () => leaveArena(goMenu),
 });
 
+/** 正式戰局、新手關與試玩才套用難度；模擬器與競技場固定用一般難度 */
+const modeFor = (sim, from) => (sim ? DEFAULT_MODE : TEST ? TEST.mode : from.mode);
+
+/** 預先編譯並畫好第一幀，進場才不會卡頓。title 要先關掉：它會釋放和戰局共用的材質，編好的著色器會跟著作廢，戰鬥中第一次用到就卡頓 */
+async function warmRaid(next, bag = true) {
+  await next.prewarm();
+  warmIcons();
+  if (bag) { raidUI.renderInv(); await flushIcons(); } // 身上物品的圖示先畫好，第一次打開背包才不會停住
+  raidUI.speaker.warm();
+  next.render();
+}
+
+/** 新手關的戰局。from：用哪一份存檔開始 */
+function makeOpening(from) {
+  const next = new Raid({
+    renderer, loadout: { ...deepClone(from.loadout), skill: from.skill }, input, ui: raidUI, onEnd: onRaidEnd, mapId: OPENING_MAP, mode: from.mode,
+    questOwned: (id) => ownedCount(from, id), seenScenes: from.seenScenes, look: from.look, tips: from.tips,
+    hints: from.hints, onHint: (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
+  });
+  next.opening = true;
+  return next;
+}
+
+// ---- 選難度時先在背景載入開場 ----
+let preload = null;                   // { raid: Promise<Raid|null> }
+let preloadDone = Promise.resolve();  // 上一次的背景載入（含取消後的釋放）結束。渲染器與 HUD 同時只能給一場戰局用
+
+/** 開始載入存檔 n 的開場，失敗時 raid 是 null，按下開始再照平常的方式載入 */
+function preloadOpening(n) {
+  const job = preload = { dropped: false };
+  title.freeze();
+  job.raid = preloadDone.then(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 120)); // 先讓選難度的畫面出來
+    if (job.dropped) return null;
+    let next = null;
+    try {
+      document.body.classList.add('preloading');
+      next = makeOpening(peekSlot(n));
+      await warmRaid(next);
+      return next;
+    } catch (error) {
+      console.error('開場預先載入失敗', error);
+      renderer.setRenderTarget(null);
+      next?.dispose();
+      return null;
+    }
+  });
+  preloadDone = job.raid;
+}
+
+/** 沒有要開始：載入完就放掉 */
+function dropPreload() {
+  const job = preload;
+  if (!job) return;
+  preload = null;
+  job.dropped = true;
+  preloadDone = job.raid.then((next) => { next?.dispose(); document.body.classList.remove('preloading'); });
+}
+
+/** 選好難度，播開場。背景還沒載入完就等它 */
+async function startOpening(button) {
+  const job = preload, label = button.textContent;
+  button.disabled = true;
+  button.textContent = '準備戰局…';
+  initAudio();
+  input.setCapturing(true); // 要在按下按鈕的當下鎖定滑鼠
+  const next = await job.raid;
+  preload = null;
+  document.body.classList.remove('preloading');
+  button.disabled = false;
+  button.textContent = label;
+  if (!next) { if (!await deploy(null, { opening: true, button })) goSaves(); return; }
+  next.mode = gameMode(save.mode);
+  enterRaid(next);
+  input.setCapturing(false);
+}
+
+/** 畫面切到準備好的戰局 */
+function enterRaid(next, watching = false) {
+  title.close();
+  raid = next;
+  raid.resize(); // 載入途中視窗可能改過大小
+  paused = false;
+  state = 'raid';
+  if (!watching) input.setMode(true);
+  showScreen(null);
+}
+
 /** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
 async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : arena ? 'arena' : null; // 從哪個模擬器進來
@@ -275,6 +372,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
   button.textContent = busy;
   // 先讓瀏覽器畫出載入狀態，再建立場景並提交第一幀。
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await preloadDone;
   let nextRaid;
   if (raid?.hideout) { raid.dispose(); raid = null; } // 從藏身處出發：先放掉它，HUD 才不會接錯戰局
   try {
@@ -288,9 +386,9 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !hideout && event?.kind !== 'scene' && !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
-    nextRaid = new Raid({
+    nextRaid = opening ? makeOpening(save) : new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
-      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : opening ? OPENING_MAP : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
+      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       questStash: practice ? null : stashGrid(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
@@ -300,26 +398,18 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote, onSleep: sleepUntil },
+      hideout: kit && { ammo: kit.ammo, armory: kit.armory, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
       eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
-      clock: event?.clock ?? (sim || opening || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),
+      mode: modeFor(sim, save),
+      clock: event?.clock ?? (sim || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),
     });
     if (arena) arenaHud.bind(nextRaid);
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
-    title.close(); // 要在預先編譯之前：它會釋放和戰局共用的材質，編好的著色器會跟著作廢，戰鬥中第一次用到就卡頓
-    await nextRaid.prewarm();
-    warmIcons();
-    if (!watching) { raidUI.renderInv(); await flushIcons(); } // 身上物品的圖示先畫好，第一次打開背包才不會停住
-    raidUI.speaker.warm();
-    nextRaid.render();
+    title.close();
+    await warmRaid(nextRaid, !watching);
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
-    nextRaid.opening = opening;
-    raid = nextRaid;
-    paused = false;
-    state = 'raid';
-    if (!watching) input.setMode(true);
-    showScreen(null);
+    enterRaid(nextRaid, watching);
     return true;
   } catch (error) {
     renderer.setRenderTarget(null);
@@ -447,7 +537,7 @@ function onRaidEnd(res) {
 function syncInputMode() {
   if (nameDialogOpen()) { input.setMode(false); return; } // 正在輸入名字
   const live = state === 'raid' && !paused && !!raid?.player.alive && !raid.arena?.finished;
-  const stashOpen = state === 'mirror' || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
+  const stashOpen = state === 'mirror' || state === 'mode' && !!raid?.hideout || state === 'stash' && !!raid?.hideout && !stash.choosingMap;
   input.setMode(live && !raid.invOpen, stashOpen || (live && raid.invOpen));
 }
 
@@ -483,19 +573,36 @@ async function retryBoss(button) {
 
 // ---- 按鈕 ----
 document.getElementById('btn-start').addEventListener('click', () => { initAudio(); goSaves(); });
-/** 打開存檔 n 開始玩。button 是顯示載入文字的元素 */
-function playSlot(n, skip, button) {
+/** 從選存檔畫面打開存檔 n。還沒離開城外的先選難度，返回時不留下空存檔 */
+function pickSlot(n, skip, button) {
+  const info = slotInfo(n);
+  if (info && !info.opening) { playSlot(n, false, button); return; }
+  state = 'mode';
+  if (!skip) preloadOpening(n);
+  modes.open({
+    id: peekSlot(n)?.mode, fresh: true,
+    onPick: (id, ok) => playSlot(n, skip, ok, id),
+    onBack: () => { dropPreload(); goSaves(); },
+  });
+  showScreen('mode');
+}
+/** 打開存檔 n 開始玩。mode：剛選的難度；button 是顯示載入文字的元素 */
+function playSlot(n, skip, button, mode = null) {
   const opened = openSlot(n);
-  if (!opened) { goSaves(); return; } // 讀不出來：留在選存檔畫面，那裡會說明並提供備份
+  if (!opened) { dropPreload(); goSaves(); return; } // 讀不出來：留在選存檔畫面，那裡會說明並提供備份
   save = opened;
   stash.reset();
-  if (save.opening && skip) { finishOpening(save); writeSave(save); }
-  if (save.opening) deploy(null, { opening: true, button });
+  if (mode) save.mode = mode;
+  if (save.opening && skip) finishOpening(save);
+  if (mode) writeSave(save);
+  if (save.opening && preload) startOpening(button);
+  else if (save.opening) deploy(null, { opening: true, button });
   else goHideout(button);
 }
 const title = new TitleMenu(() => save, { onContinue: (n, label) => playSlot(n, false, label) });
+const modes = new ModePicker();
 bindSaveSlots({
-  onOpen: playSlot,
+  onOpen: pickSlot,
   onChange: (n) => { if (n === currentSlot()) save = loadSave() ?? defaultSave(); }, // 刪掉或還原目前的存檔：手上那份跟著換
   onBack: goMenu,
 });
@@ -634,7 +741,12 @@ function frame(now) {
       input.uiCursor.update();
       if (state === 'mirror') mirror.update(dt);
     }
-    if (state === 'menu' || state === 'saves') title.render(dt);
+    if (state === 'mode') {
+      if (input.wasPressed('Escape')) modes.back();
+      syncInputMode();
+      input.uiCursor.update();
+    }
+    if (state === 'menu' || state === 'saves' || state === 'mode') title.render(dt);
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
       menuFrameTimes.push(frameMs);

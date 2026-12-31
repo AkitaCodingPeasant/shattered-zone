@@ -873,6 +873,7 @@ export class Player {
   /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉、不打斷治療與癒合 */
   damage(amount, attacker = null, opts = {}) {
     if (!this.alive || (this.invuln && !opts.dot) || this.raid.event?.invincible || this.raid.hideout) return;
+    amount *= this.raid.mode.damage;
     this.hp -= amount;
     this.hurtT = opts.dot ? 0.06 : 0.12;
     this.raid.onPlayerHit(amount, opts);

@@ -6,6 +6,7 @@ import { ITEMS, makeItem, weaponSlots, modFits, MODS_BY_RARITY, ENGRAVE_ITEM_IDS
 import { ENEMY_MOD_GRADES, MODS } from '../data/mods.js';
 import { CONVOY } from '../data/raidEvents.js';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty.js';
+import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
 import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
@@ -49,6 +50,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
 const GAP_SPREAD_ADD = 0.05;
+const NORMAL_MODE = gameMode(DEFAULT_MODE);
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
 const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const QUICK_TURN = 14;       // 看到人馬上開火的槍手，轉身對準的速度（弧度／秒）
@@ -325,7 +327,11 @@ export class Enemy {
   get alive() { return !this.dead && !this.gone; } // gone：已經離場（Raid.withdraw）
   /** 拉弓進度 0～1（不是弓就是 0） */
   get drawK() { return this.weapon?.kind === 'bow' && this.aimT != null ? Math.min(1, this.aimT / this.aimDuration) : 0; }
-  get aimDuration() { return this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime; }
+  get aimDuration() { return (this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime) * this.mode.pace; }
+  /** 套用在自己身上的遊戲難度（gameModes.js）。Boss 不受影響，一般敵人與傭兵改讀這一局的 */
+  get mode() { return NORMAL_MODE; }
+  /** 反應時間（秒） */
+  get reaction() { return this.t.reaction * this.mode.pace; }
 
   /** 會不會攻擊 o：記仇的對象，或陣營表（加上兵種的 attacks）上會主動攻擊的對象 */
   hostileTo(o) {
@@ -465,7 +471,7 @@ export class Enemy {
         if (this.sees) {
           const d = this.pos.distanceTo(tg.pos);
           this.state = 'alert';
-          this.alertT = this.t.reaction * (0.5 + d / this.view);
+          this.alertT = this.reaction * (0.5 + d / this.view);
           this.lastKnown.copy(tg.pos);
           this.path = [];
         }
@@ -518,7 +524,7 @@ export class Enemy {
         } else this.doSearch(dt);
         if (this.sees) {
           this.state = 'alert';
-          this.alertT = 0.25 * (this.t.reactionMul ?? 1);
+          this.alertT = 0.25 * (this.t.reactionMul ?? 1) * this.mode.pace;
           this.lastKnown.copy(tg.pos);
         }
         break;
@@ -633,7 +639,7 @@ export class Enemy {
     this.shotThreat = new THREE.Vector3().copy(from);
     this.path = [];
     this.aimT = null;
-    this.alertT = this.t.reaction;
+    this.alertT = this.reaction;
     this.state = 'alert';
   }
 
@@ -876,7 +882,7 @@ export class Enemy {
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
     if (w.kind === 'bow') w.draw = w.def.draw;
-    let spread = w.spread + (this.isBoss ? 0 : w.bloom * AIM_MUL) + (this.t.aimErr || 0); // 敵人都是瞄準後開火；Boss 不受射擊擴散影響
+    let spread = w.spread + (this.isBoss ? 0 : w.bloom * AIM_MUL) + (this.t.aimErr || 0) * this.mode.error; // 敵人都是瞄準後開火；Boss 不受射擊擴散影響
     w.fire();
     if (this.target && this.raid.world.bigGap(this.pos.y, this.target.pos.y)) spread = spread * GAP_SPREAD_MUL + GAP_SPREAD_ADD;
     this.recoilAnim = 1;

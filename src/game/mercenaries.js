@@ -77,6 +77,7 @@ class Mercenary extends Enemy {
 
   get alive() { return !this.dead && !this.extracted; }
   get mergesModel() { return true; }
+  get mode() { return this.raid.mode; }
   get aimDuration() { return this.quick ? this.reactTime : super.aimDuration; }
   /** 戒備中：剛接觸過敵人 */
   get guarded() { return this.raid.elapsed < this.calmAt; }
@@ -103,7 +104,7 @@ class Mercenary extends Enemy {
   }
 
   queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
-    if (this.pendingEvasion || !this.canEvade || Math.random() >= this.evasionChance) return false;
+    if (this.pendingEvasion || !this.canEvade || Math.random() >= this.evasionChance * this.mode.evasion) return false;
     const { def } = this.skill;
     // 把預計命中時刻對準閃避有效時段的中點。翻滾起手即無敵，其他位移要先離開攻擊範圍。
     const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
@@ -189,7 +190,7 @@ class Mercenary extends Enemy {
     this.quick = !!w && !this.isMelee && w.ready();
     if (!this.quick) return;
     const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.arrow;
-    this.reactTime = fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0);
+    this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace;
     this.field?.stop();
     this.enterCombat();
     this.path = [];
@@ -302,7 +303,7 @@ class MercenarySquad {
   alarm() {
     const now = this.raid.elapsed;
     for (const m of this.members) {
-      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake);
+      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake) * m.mode.pace;
       m.calmAt = now + GUARD.calm;
     }
   }

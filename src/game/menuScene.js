@@ -9,6 +9,7 @@ const WIDE = 16 / 9; // 視角以這個畫面比例為準，比較窄的畫面�
 export class MenuScene {
   constructor(canvas, id, save) {
     this.id = id;
+    this.canvas = canvas;
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
