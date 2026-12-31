@@ -3,8 +3,8 @@ import { armorDef, durOf } from '../data/armor.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS } from '../data/items.js';
 import {
-  MERCENARY_EVASION_CHANCE, MERCENARY_EVASION_REACTION_WINDOW,
-  MERCENARY_FIRST_AIM, MERCENARY_REACTION, rollMercenaryLoadout,
+  MERCENARY_EVASION_REACTION_WINDOW, MERCENARY_GUARD as GUARD, MERCENARY_REACTION,
+  MERCENARY_TIERS, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
 import { SQUAD_FLOW } from '../data/reinforcements.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
@@ -47,17 +47,26 @@ class Mercenary extends Enemy {
   constructor(raid, type, pos, squad) {
     const gear = rollMercenaryLoadout(raid.difficulty.mercenaries);
     const kind = ITEMS[gear.weapon].weapon.kind;
-    const original = ENEMY_TYPES[type];
+    const original = ENEMY_TYPES[type], k = MERCENARY_TIERS[gear.tier];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
     super(raid, type, pos, 'mercenary', {
       ...base, ...STANDARD_ENEMY_MOVEMENT, hp: original.hp,
+      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime, aimErr: base.aimErr * k.aimErr }),
+      ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
-    this.skill = new Skill(gear.evasion, 2, { ...SKILLS[gear.evasion], charges: 1 });
+    this.evasionChance = k.evasion;
+    this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
-    this.firstShot = true;
+    this.reactRange = k.react;
+    this.calmAt = 0;              // 到這個時間解除戒備（raid.elapsed）
+    this.wakeAt = 0;              // 到這個時間才完全進入戒備
+    this.quick = false;           // 剛看到敵人，下一發用反應時間
+    this.reactTime = 0;
+    this.seenAt = -Infinity;      // 最後一次看到 seenFoe 的時間
+    this.seenFoe = null;
     this.squad = squad;
     this.squadId = squad.id;
     this.exitT = 0;
@@ -68,7 +77,9 @@ class Mercenary extends Enemy {
 
   get alive() { return !this.dead && !this.extracted; }
   get mergesModel() { return true; }
-  get aimDuration() { return super.aimDuration * (this.firstShot ? MERCENARY_FIRST_AIM : 1); }
+  get aimDuration() { return this.quick ? this.reactTime : super.aimDuration; }
+  /** 戒備中：剛接觸過敵人 */
+  get guarded() { return this.raid.elapsed < this.calmAt; }
 
   onAttack() {} // 共用的攻擊事件不含命中時間，傭兵由各種攻擊的預警排定閃避。
 
@@ -86,7 +97,7 @@ class Mercenary extends Enemy {
   }
 
   queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
-    if (this.pendingEvasion || !this.canEvade || Math.random() >= MERCENARY_EVASION_CHANCE) return false;
+    if (this.pendingEvasion || !this.canEvade || Math.random() >= this.evasionChance) return false;
     const { def } = this.skill;
     // 把預計命中時刻對準閃避有效時段的中點。翻滾起手即無敵，其他位移要先離開攻擊範圍。
     const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
@@ -149,24 +160,64 @@ class Mercenary extends Enemy {
 
   scan() {
     this.squad.observe(this);
-    if (!this.squad.withdrawing) { super.scan(); return; }
-    this.target = null;
-    this.sees = false;
+    if (this.squad.withdrawing) {
+      this.target = null;
+      this.sees = false;
+      return;
+    }
+    // 主動探點：戒備中正走向敵人可能的位置
+    const peeking = this.guarded && !this.sees && this.path.length > 0 && (this.state === 'search' || this.state === 'combat');
+    super.scan();
+    if (!this.sees) return;
+    const now = this.raid.elapsed;
+    const fresh = this.target !== this.seenFoe || now - this.seenAt > GUARD.resight;
+    this.seenFoe = this.target;
+    this.seenAt = now;
+    this.squad.alarm();
+    if (fresh) this.reactTo(this.target, peeking);
+  }
+
+  /** 剛看到（或重新看到）foe：拿著上膛的遠程武器就搶第一發 */
+  reactTo(foe, peeking) {
+    const w = this.weapon;
+    this.quick = !!w && !this.isMelee && w.ready();
+    if (!this.quick) return;
+    const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.arrow;
+    this.reactTime = fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0);
+    this.field?.stop();
+    this.enterCombat();
+    this.path = [];
+    this.aimT = null;
+    this.attackGap = this.squad.takeTurn(this, foe, Math.max(this.raid.elapsed, this.wakeAt)) - this.raid.elapsed;
+  }
+
+  onAttacked(attacker, ...rest) {
+    if (this.alive && attacker?.alive && !sameCombatSide(this, attacker)) this.squad.alarm();
+    super.onAttacked(attacker, ...rest);
+  }
+
+  reactToShot(from) {
+    if (this.canReactToShot) this.squad.alarm();
+    super.reactToShot(from);
   }
 
   enterCombat() {
     if (this.squad.withdrawing) { this.aimT = null; return; }
-    if (this.state !== 'combat') this.firstShot = true;
     super.enterCombat();
   }
 
   fire(muzzle, shot) {
+    const { aimErr } = this.t;
+    if (this.quick) this.t.aimErr = (aimErr ?? 0) + GUARD.spread; // 搶快的第一發比較不準
     super.fire(muzzle, shot);
-    this.firstShot = false;
+    this.t.aimErr = aimErr;
+    this.quick = false;
   }
 
   enterSearch(pos, reached) {
-    if (!this.squad.withdrawing) super.enterSearch(pos, reached);
+    if (this.squad.withdrawing) return;
+    this.quick = false;
+    super.enterSearch(pos, reached);
   }
 
   rally() {
@@ -177,6 +228,7 @@ class Mercenary extends Enemy {
     this.sees = false;
     this.target = null;
     this.aimT = null;
+    this.quick = false;
     this.path = [];
     this.travelGoal = null;
     this.repathT = 0;
@@ -221,6 +273,7 @@ class MercenarySquad {
     this.retreatSniper = null;
     this.rivals = new Set();
     this.contacts = new Map();
+    this.turns = new Map(); // 敵人 → { by, at } 最近一個對他舉槍的隊員與時間
     this.mission = mission;
     this.goal = null;
     this.nextThink = 0;
@@ -238,6 +291,23 @@ class MercenarySquad {
   }
 
   get withdrawing() { return !!(this.retreat || this.exit); }
+
+  /** 接觸到敵人：全隊進入（或維持）戒備 */
+  alarm() {
+    const now = this.raid.elapsed;
+    for (const m of this.members) {
+      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake);
+      m.calmAt = now + GUARD.calm;
+    }
+  }
+
+  /** member 最早在 at 對 foe 舉槍；隊友剛舉過就往後錯開。回傳實際的時間 */
+  takeTurn(member, foe, at) {
+    const last = this.turns.get(foe);
+    if (last && last.by !== member) at = Math.max(at, last.at + rand(...GUARD.stagger));
+    if (!last || at >= last.at) this.turns.set(foe, { by: member, at });
+    return at;
+  }
 
   allowsLoot(member, c) {
     return !this.withdrawing && c.pos.distanceTo(member.pos) <= TEAM_SPACING + EXTRACT_RADIUS &&
@@ -314,6 +384,7 @@ class MercenarySquad {
     for (const [actor, contact] of this.contacts) {
       if (!actor.alive || raid.elapsed - contact.time > CONTACT_MEMORY) this.contacts.delete(actor);
     }
+    for (const actor of this.turns.keys()) if (!actor.alive) this.turns.delete(actor);
     const contacts = [...this.contacts.values()];
     const hostile = contacts.filter((c) => c.hostile || this.rivals.has(c.rival));
     const sniper = [...this.contacts].find(([actor]) => actor.typeId === 'hunter');

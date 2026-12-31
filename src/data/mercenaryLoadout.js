@@ -5,8 +5,30 @@ import { pick } from '../core/util.js';
 
 // 傭兵出戰裝備。輕裝、一般、全裝的比例依地圖強度（difficulty.js 的 mercenaries）。
 export const MERCENARY_REACTION = 0.6;
-export const MERCENARY_FIRST_AIM = 0.5;
-export const MERCENARY_EVASION_CHANCE = 0.7;
+/**
+ * 戒備與反應時間（秒）。非戒備時遇敵要先花 wake 進入戒備，再花反應時間瞄準；戒備中只要反應時間。
+ *   wake     進入戒備要多久
+ *   calm     這麼久沒有接觸就解除戒備。看到敵人、被打、子彈從旁邊飛過都算接觸，全隊共用；遠處的槍聲不算
+ *   gun、arrow 反應時間 [最快, 最慢]：火槍、弓弩。只管每次重新看到敵人的第一發，之後照一般的瞄準時間
+ *   peek     主動走過去搜索時看到敵人，再快這麼多
+ *   resight  看丟超過這麼久才算重新看到
+ *   stagger  隊友看到同一個敵人時，每人比前一人晚多久舉槍，避免整隊同時開火
+ *   spread   搶快的第一發多加的散佈（弧度）
+ */
+export const MERCENARY_GUARD = {
+  wake: [0.3, 0.5], calm: 20, gun: [0.35, 0.5], arrow: [0.25, 0.4], peek: 0.05, resight: 0.5, stagger: [0.15, 0.3], spread: 0.055,
+};
+/**
+ * 依裝備分級的強度，帶的東西越好越難打：
+ *   react 反應時間落在 MERCENARY_GUARD 範圍的哪一段（0 最快、1 最慢）
+ *   aimTime 後續射擊的瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 近戰攻擊間隔（都是倍率，越小越強）；生命不分級
+ *   evasion 察覺攻擊時閃避的機率、cooldown 閃避的冷卻（玩家同一招的幾倍）
+ */
+export const MERCENARY_TIERS = {
+  light: { react: [0.65, 1], aimTime: 1, aimErr: 1, windup: 1, gap: 1, evasion: 0.7, cooldown: 2 },
+  regular: { react: [0.25, 0.75], aimTime: 0.85, aimErr: 0.8, windup: 0.92, gap: 0.85, evasion: 0.75, cooldown: 1.7 },
+  full: { react: [0, 0.45], aimTime: 0.7, aimErr: 0.6, windup: 0.85, gap: 0.7, evasion: 0.85, cooldown: 1.4 },
+};
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
 const EVASION_SKILLS = ['roll', 'dash', 'step'];
@@ -31,8 +53,8 @@ function pickAmmo(group) {
   let r = Math.random() * group.reduce((s, id) => s + w(id), 0);
   return group.find((id) => (r -= w(id)) <= 0) ?? group[0];
 }
-// 身上帶的備彈總價上限：貴的彈藥帶得少
-const AMMO_WORTH = 640;
+// 身上帶的備彈總價上限：貴的彈藥帶得少（鉛丸約 36 發穿甲 5、13 發穿甲 6），另外最多一疊
+const AMMO_WORTH = 2400;
 const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && !MASTER_ARMOR.includes(id) && armorIndex(id) === i));
 // 胸甲、頭盔隨機一種，抗射 5 級的權重較低：少數傭兵才穿
 const HEAVY_WEIGHT = 0.25;
