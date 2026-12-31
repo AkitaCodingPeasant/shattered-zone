@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHASE, GUNNER, HOLD, OUTNUMBERED, SHOTGUN, SPACING } from '../data/enemyAI.js';
-import { rand } from '../core/util.js';
+import { ENEMY_EVADE, ENEMY_STAMINA, MELEE_PRESS } from '../data/enemyCombat.js';
+import { angleDiff, rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
 import { EnemyGroup } from './enemyGroup.js';
@@ -53,6 +54,9 @@ export class Grunt extends Enemy {
     this.hideT = 0;               // 盾兵已經夠近、卻還躲在後面多久了
     this.brokeOut = false;        // 已經離開盾兵背後衝出去（shelter.js）
     this.quick = false;           // 剛看到敵人，下一發馬上射出（t.quickShot）
+    this.stamina = 1;
+    this.winded = false;          // 跑到力竭，只能用走的
+    this.recovering = false;      // 力竭又追不上，先退到掩體
     // 沒有編隊的人自成一隊，守在出生的位置
     this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
@@ -265,6 +269,7 @@ export class Grunt extends Enemy {
   // ---------- 4. 行動 ----------
   update(dt) {
     if (this.dead) return;
+    this.tickStamina(dt);
     this.running = false;
     this.watching = false;
     this.status.update(dt);
@@ -322,7 +327,27 @@ export class Grunt extends Enemy {
       && this.neighbors.some((o) => o.alive && Math.hypot(p.x - o.pos.x, p.z - o.pos.z) < SPACING.walk);
   }
 
+  /** 主動逼近的人才算體力；鎮壓部隊（meleeTraits）不會累。看的是上一格有沒有在跑 */
+  tickStamina(dt) {
+    if (!this.t.standard || !this.rushes || this.t.meleeTraits) return;
+    const { run, rest, restart } = ENEMY_STAMINA;
+    if (this.running && this.state !== 'flee') {
+      this.stamina = Math.max(0, this.stamina - dt / run);
+      if (!this.stamina) this.winded = true;
+    } else {
+      this.stamina = Math.min(1, this.stamina + dt / rest);
+      if (this.stamina >= restart) this.winded = this.recovering = false;
+    }
+  }
+
+  /** 力竭時離對手太遠就先退開，回復後才再上。d 是與對手的距離 */
+  givesUpChase(d) {
+    this.recovering = this.winded && d > (this.recovering ? CHASE.closeRange : ENEMY_STAMINA.retreat);
+    return this.recovering;
+  }
+
   followPath(dt, speed, arrival) {
+    if (this.winded && speed === this.t.run) speed = this.t.speed;
     const [to, next] = this.path;
     if (to && this.besideCrowded(to) && (!next || this.raid.world.clearPath(this.pos, next, this.radius))) arrival = SPACING.stand;
     return super.followPath(dt, speed, arrival);
@@ -346,6 +371,49 @@ export class Grunt extends Enemy {
     if (n < 0.05) return;
     const step = this.t.speed * 0.5 * this.moveMul * dt * Math.min(1, n / 0.3) / n;
     this.raid.world.move(this.pos, sx * step, sz * step, this.radius);
+  }
+
+  // ---------- 近戰出手與閃避 ----------
+  /** 快出刀時方向鎖定 */
+  windupTurn(left) { return this.t.standard && left <= MELEE_PRESS.lock ? 0 : super.windupTurn(left); }
+
+  meleeAttacking(dt) {
+    if (this.t.standard) this.pressIn(dt);
+    super.meleeAttacking(dt);
+  }
+
+  /** 前搖時跟著往前踏，直線後退拉不開距離 */
+  pressIn(dt) {
+    const pose = this.weapon.meleePose(this.t.windupMul);
+    if (pose?.phase !== 'windup' || !this.target?.alive) return;
+    const { speed, stop, minGap } = MELEE_PRESS, { x, z } = this.target.pos;
+    if (Math.hypot(x - this.pos.x, z - this.pos.z) <= Math.max(minGap, pose.s.range * stop)) return;
+    const step = speed * this.moveMul * dt;
+    this.raid.world.move(this.pos, Math.sin(this.yaw) * step, Math.cos(this.yaw) * step, this.radius);
+  }
+
+  /** 交戰中的對手出手：有機率用位移技能閃開。瞄準、出招與收招中不能閃 */
+  onAttack(attacker, origin, yaw, shot) {
+    const { skill, weapon } = this, E = ENEMY_EVADE;
+    if (!this.t.standard || this.dead || !skill?.ready || this.staggerT > 0 || weapon?.melee || this.aimT != null) return;
+    if (this.state !== 'combat' || !this.sees || this.target !== attacker) return;
+    const dx = this.pos.x - origin.x, dz = this.pos.z - origin.z, away = Math.atan2(dx, dz);
+    if (Math.hypot(dx, dz) > (shot ? E.shotRange : E.meleeRange) || Math.abs(angleDiff(yaw, away)) > 0.3) return;
+    if (Math.random() >= (this.t.dodge ?? (this.isMelee ? E.melee : E.ranged)) * this.mode.evasion) return;
+    // 射擊往左右閃，揮砍往後閃；被擋住就換邊
+    const side = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
+    const angle = (shot ? [side, -side] : [0, side, -side]).map((a) => away + a).find((a) => this.roomTo(a, skill.def.dist));
+    if (angle == null || !this.startDodge(angle)) return;
+    this.path = [];
+    if (shot?.hitscan && !skill.def.iframes) skill.update(E.lead, this.pos, this.raid.world, this.radius);
+  }
+
+  roomTo(angle, dist) {
+    const { world } = this.raid, to = _side.copy(this.pos);
+    to.x += Math.sin(angle) * dist;
+    to.z += Math.cos(angle) * dist;
+    to.y = world.walkHeightAt(to.x, to.z, this.pos.y);
+    return world.standable(to, this.radius) && world.clearPath(this.pos, to, this.radius);
   }
 
   outOfReach(d, reach) { return (this.closing = d > reach + (this.closing ? 0 : HOLD.reach)); }

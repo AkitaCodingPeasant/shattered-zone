@@ -1,7 +1,7 @@
 /**
  * 地圖的敵人強度：maps/index.js 的 difficulty 指到這裡的等級，省略時用 DEFAULT_DIFFICULTY。
  * 強度不改血量與傷害，同一種敵人在每張地圖一樣耐打。
- *   types            一般敵人的兵種權重 [[兵種 id, 權重]]（守衛點固定是隊長，不受影響）
+ *   types            一般敵人拿哪一類武器的權重 [[敵人種類 id, 權重]]：bandit 短兵、swordsman 長兵、musketeer 火槍、crossbowman 弓弩（守衛點固定是隊長，不受影響）
  *   maxWeaponRarity  武器最高稀有度（省略＝不限），gear 沒列的陣營用
  *   ap               帶穿甲彈的機率倍率
  *   reaction         反應時間倍率（越大越慢）
@@ -15,7 +15,7 @@
  *   mercenaries      傭兵的裝備權重 { light 輕裝, regular 一般, full 全裝 }；三種都抽得到，只改比例
  */
 export const DEFAULT_DIFFICULTY = {
-  types: [['bandit', 30], ['swordsman', 25], ['musketeer', 20], ['crossbowman', 25]],
+  types: [['bandit', 15], ['swordsman', 25], ['musketeer', 30], ['crossbowman', 30]],
   ap: 1,
   reaction: 1,
   mercenaries: { light: 25, regular: 50, full: 25 },
@@ -29,8 +29,8 @@ const EARLY_PACKS = {
 };
 
 const LEVELS = {
-  // 新手圖（柳渡村）：刺客為主、武器普通、反應慢，盔甲 0～3 級
-  1: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
+  // 新手圖（柳渡村）：近戰一半、武器普通、反應慢，盔甲 0～3 級
+  1: { types: [['bandit', 30], ['swordsman', 20], ['musketeer', 20], ['crossbowman', 30]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
     gear: {
       wanderer: { tiers: [[0, 60], [1, 30], [2, 10]], captain: 2, weapon: 2 },
       raider: { tiers: [[0, 40], [1, 30], [2, 25], [3, 5]], captain: 3, weapon: 2 },
@@ -40,7 +40,7 @@ const LEVELS = {
     // 保險箱的名匠盔甲換成精工
     crateSwap: { armor_plate: 'armor_vest', armor_cuirass: 'armor_scale', armor_silvermail: 'armor_scale', helm_great: 'helm_visor', helm_silver: 'helm_visor' } },
   // 新手關（城外夜路）：武器同柳渡村，反應和一般地圖一樣快；裝備與站位寫在 scriptedMaps.js
-  opening: { types: [['bandit', 50], ['swordsman', 20], ['musketeer', 12], ['crossbowman', 18]], maxWeaponRarity: 2, ap: 0, packs: EARLY_PACKS },
+  opening: { types: [['bandit', 30], ['swordsman', 20], ['musketeer', 20], ['crossbowman', 30]], maxWeaponRarity: 2, ap: 0, packs: EARLY_PACKS },
   // 海崖港城：傭兵較常全裝
   2: { mercenaries: { light: 15, regular: 50, full: 35 },
     gear: {

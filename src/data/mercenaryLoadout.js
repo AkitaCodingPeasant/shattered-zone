@@ -29,6 +29,8 @@ export const MERCENARY_TIERS = {
   regular: { react: [0.25, 0.75], aimTime: 0.85, aimErr: 0.8, windup: 0.92, gap: 0.85, evasion: 0.75, cooldown: 1.7 },
   full: { react: [0, 0.45], aimTime: 0.7, aimErr: 0.6, windup: 0.85, gap: 0.7, evasion: 0.85, cooldown: 1.4 },
 };
+/** 傭兵的生命：依權重抽一種體格 [生命, 權重, 拿近戰武器時沿用的敵人種類]，和一般敵人的武器比例無關 */
+export const MERCENARY_BUILDS = [[60, 30, 'bandit'], [110, 25, 'swordsman'], [70, 45, 'bandit']];
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
 const EVASION_SKILLS = ['roll', 'dash', 'step'];

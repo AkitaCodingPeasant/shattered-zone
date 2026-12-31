@@ -4,7 +4,7 @@ import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS } from '../data/items.js';
 import {
   MERCENARY_EVASION_REACTION_WINDOW, MERCENARY_GUARD as GUARD, MERCENARY_REACTION,
-  MERCENARY_TIERS, rollMercenaryLoadout,
+  MERCENARY_TIERS, MERCENARY_BUILDS, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
 import { SQUAD_FLOW } from '../data/reinforcements.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
@@ -43,14 +43,20 @@ function distanceToPath(from, path) {
   return distance;
 }
 
+/** 依權重抽體格 */
+function pickBuild() {
+  let r = Math.random() * MERCENARY_BUILDS.reduce((sum, [, w]) => sum + w, 0);
+  return MERCENARY_BUILDS.find(([, w]) => (r -= w) < 0) ?? MERCENARY_BUILDS[0];
+}
+
 class Mercenary extends Enemy {
-  constructor(raid, type, pos, squad) {
+  constructor(raid, pos, squad) {
     const gear = rollMercenaryLoadout(raid.difficulty.mercenaries);
     const kind = ITEMS[gear.weapon].weapon.kind;
-    const original = ENEMY_TYPES[type], k = MERCENARY_TIERS[gear.tier];
-    const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
+    const [hp, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
+    const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
-      ...base, ...STANDARD_ENEMY_MOVEMENT, hp: original.hp,
+      ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null,
       ...(base.aimTime && { aimTime: base.aimTime * k.aimTime, aimErr: base.aimErr * k.aimErr }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
@@ -294,7 +300,7 @@ class MercenarySquad {
   recruit() {
     const { raid, spawn, members } = this;
     const pos = members.length ? raid.world.randomFloorNear(spawn, TEAM_SPACING) ?? spawn : spawn;
-    members.push(new Mercenary(raid, raid.pickEnemyType(), pos, this));
+    members.push(new Mercenary(raid, pos, this));
   }
 
   get withdrawing() { return !!(this.retreat || this.exit); }
@@ -597,7 +603,7 @@ export function spawnSimulationMercenaries(raid, test) {
   if (!test.hostile || !test.site.mercenaries?.length) return [];
   const positions = test.site.mercenaries.map((cell) => raid.world.cellCenter(...cell));
   const squad = new MercenarySquad(raid, 'mercenary-simulation', positions[0], [], [], { kind: 'loot', state: 'active' });
-  squad.members = positions.map((pos) => new Mercenary(raid, raid.pickEnemyType(), pos, squad));
+  squad.members = positions.map((pos) => new Mercenary(raid, pos, squad));
   squad.leader = squad.members[0];
   return [squad];
 }

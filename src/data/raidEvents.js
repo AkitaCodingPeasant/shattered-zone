@@ -90,7 +90,7 @@ export const MAP_EVENTS = {
 
 /**
  * 事件士兵的加成（乘在 enemy.js 的兵種數值上），裝備不變。elite 是精銳部隊；suppress 是鎮壓部隊（全面封鎖、重兵駐守），再多一層強化。
- *   name     名字前面加的字；badge 辨識用的外觀（troopBadge.js）：'cloth' 左肩的陣營色短披風（對比色寬條紋加徽記）與隊長背旗、'plume' 陣營色羽飾
+ *   name     名字前面加的字；badge 辨識用的外觀（troopBadge.js）：'cloth' 左肩的陣營色短披風（對比色寬條紋加徽記）、'plume' 陣營色羽飾
  *   reaction 反應時間、aimTime 瞄準時間、aimErr 準度誤差、windup 近戰前搖、gap 攻擊間隔（都是倍率，越小越強）
  *   dodge    至少有這個機率翻滾閃開玩家的攻擊
  *   hp       生命倍率

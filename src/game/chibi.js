@@ -15,7 +15,7 @@ import { FOUNDER_BODY_LOOKS } from './founderModel.js';
 import { STAG_BODY_LOOKS } from './stagArcherModel.js';
 import { FACTION_BODY_LOOKS, FACTION_HEAD_LOOKS } from './factionArmorArt.js';
 import { makeArmyCap, makeBedroll, makeFurMantle, makeHeadband, makeLeafMantle, makeRegularCloth, makeScarf, makeStrawHat, TRICORN_FIT, makeWitchCape, raiderRag } from './factionGear.js';
-import { makeTroopCloth, makeTroopPlume } from './troopBadge.js';
+import { makeCaptainBanner, makeTroopCloth, makeTroopPlume } from './troopBadge.js';
 import { ARMOR } from '../data/armor.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { COLORS, colorOf, colorIndex, DEFAULT_LOOK } from '../data/appearance.js';
@@ -449,7 +449,8 @@ export function setChibiArmor(char, armor) {
   u.head.add(u.headGear);
   if (headDef && HEAD_LOOKS[headDef.look]) u.headGear.add(...HEAD_LOOKS[headDef.look](u));
   if (u.badge === 'plume') u.headGear.add(makeTroopPlume(u.faction));
-  if (u.badge === 'cloth') g.add(...makeTroopCloth(u.faction, u.captain));
+  if (u.badge === 'cloth') g.add(makeTroopCloth(u.faction));
+  if (u.captain) g.add(makeCaptainBanner(u.faction));
   if (parts.length) g.add(...parts); // three.js 的 add() 沒有參數會報錯
   // 獵巫者的披風：等級看胸甲的抗射。素面身體（焚風等 Boss）有自己的披風
   if (u.faction === 'witch' && !u.plain) g.add(makeWitchCape(Math.max(bodyDef?.ranged ?? 0, u.captain ? 3 : 0)));

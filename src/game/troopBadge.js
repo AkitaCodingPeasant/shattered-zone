@@ -4,8 +4,8 @@ import { fourStar, leafAt, sheet } from './factionGear.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
- * 隨機事件部隊的標誌（data/raidEvents.js 的 ELITE.badge），由 setChibiArmor 加在盔甲上，穿什麼都看得到。
- *   'cloth' 精銳部隊：每個人左肩披一件陣營色短披風（對比色寬條紋與徽記），隊長背後多一面陣營旗
+ * 隊長的小背旗（所有隊長都有），以及隨機事件部隊的標誌（data/raidEvents.js 的 ELITE.badge）。由 setChibiArmor 加在盔甲上，穿什麼都看得到。
+ *   'cloth' 精銳部隊：每個人左肩披一件陣營色短披風（對比色寬條紋與徽記）
  *   'plume' 鎮壓部隊：頭上一大束陣營色羽飾
  */
 const D = THREE.DoubleSide;
@@ -15,6 +15,7 @@ const SILVER = 0xb9c2cc;
  * 事件橫幅的陣營旗（ui/eventMarks.js）用同一份。肩布和陣營衣服同色系，靠條紋與徽記跳出來。白底金邊是鳳凰騎士的標記，不要用
  */
 export const TROOP_COLORS = {
+  wanderer: { flag: 0x6a5a3c, stripe: 0x3b3228, mark: 0xd8c9a0, plume: 0x8a7448 },
   regular: { flag: 0x8a4238, stripe: 0xc9ccc8, mark: 0xe6e8e4, plume: 0x9c4334 },
   witch: { flag: 0x4a1119, stripe: 0xd3dae1, mark: 0xeef2f6, plume: 0xb3202e },
   tribe: { flag: 0x2f6238, stripe: 0x7a5230, mark: 0xfaf0d8, plume: 0x4f9a55 },
@@ -60,9 +61,10 @@ function shoulderCloth(faction, c) {
 }
 
 // ---------- 隊長背旗 ----------
-const FLAG_W = 0.62, FLAG_H = 0.78, FLAG_TOP = 2.42;
+const FLAG_W = 0.5, FLAG_H = 0.6, MARK_SIZE = 0.78, FLAG_TOP = 2.42;
 /** 旗上的圖案，中心在原點、朝 +z */
 const MARKS = {
+  wanderer: () => join([new THREE.BoxGeometry(0.24, 0.24, 0.02).rotateZ(Math.PI / 4), new THREE.BoxGeometry(0.4, 0.035, 0.03)]), // 一塊補丁
   witch: () => fourStar(0.2),
   tribe: () => join([0, 1, -1].map((k) => leafAt(0, 0.02, 0.17, 0.36, 0.13, 0.02).rotateZ(k * 0.85))),
   raider: () => join([1, -1].map((s) => new THREE.BoxGeometry(0.08, 0.46, 0.02).rotateZ(s * 0.75))),
@@ -70,7 +72,9 @@ const MARKS = {
   regular: () => join([0.12, 0, -0.12].flatMap((h) => [1, -1].map((s) => new THREE.BoxGeometry(0.2, 0.055, 0.02).rotateZ(-s * 0.6).translate(s * 0.08, h, 0)))),
 };
 const markOf = (faction) => geo(`troop:mark:${faction}`, MARKS[faction] ?? MARKS.regular);
-function backBanner(faction, c) {
+/** 小背旗：不分部隊，用來辨識隊長 */
+export function makeCaptainBanner(faction) {
+  const c = TROOP_COLORS[faction] ?? TROOP_COLORS.regular;
   const g = new THREE.Group(), low = FLAG_TOP - FLAG_H;
   const wave = (x, h) => 0.035 * Math.sin((h / FLAG_H) * 5 + x * 4) * (0.3 + h / FLAG_H);
   g.add(
@@ -84,18 +88,22 @@ function backBanner(faction, c) {
       return [x, Y(FLAG_TOP - h), 0.03 + wave(x, h)];
     })), mat(`troopFlag${c.flag}`, c.flag, { r: 0.9, side: D })),
   );
-  for (const s of [1, -1]) g.add(part(markOf(faction), mat(`troopMark${c.mark}`, c.mark, { r: 0.8, side: D }), 0, Y((FLAG_TOP + low) / 2 + 0.03), 0.03 + s * 0.05, 0, s > 0 ? 0 : Math.PI));
+  for (const s of [1, -1]) {
+    const mark = part(markOf(faction), mat(`troopMark${c.mark}`, c.mark, { r: 0.8, side: D }), 0, Y((FLAG_TOP + low) / 2 + 0.03), 0.03 + s * 0.05, 0, s > 0 ? 0 : Math.PI);
+    mark.scale.setScalar(MARK_SIZE);
+    g.add(mark);
+  }
   g.position.z = -0.5;
   g.rotation.x = -0.1;
   return g;
 }
 
 const FURRED = 1.09; // 劫掠民披著厚毛皮，披風放寬才蓋得住
-export function makeTroopCloth(faction, captain) {
+export function makeTroopCloth(faction) {
   const cloth = new THREE.Group(), c = TROOP_COLORS[faction] ?? TROOP_COLORS.regular;
   cloth.add(...shoulderCloth(faction, c));
   if (faction === 'raider') { cloth.scale.set(FURRED, 1, FURRED); cloth.position.y = 0.03; }
-  return captain ? [cloth, backBanner(faction, c)] : [cloth];
+  return cloth;
 }
 
 // ---------- 羽飾 ----------

@@ -52,7 +52,7 @@ const spotTaken = (e, p) => [...e.neighbors, ...e.allies].some((a) => a.alive &&
 
 /** 退守時刀要靠過去的槍：最近的一個，而且不必往敵人的方向跑 */
 function gunToJoin(e, from) {
-  if (!e.outnumbered || !e.rushes) return null;
+  if (!(e.outnumbered || e.recovering) || !e.rushes) return null;
   const own = flat(e.pos, from);
   const guns = e.allies.filter((a) => a.alive && a.memory && !a.rushes && !a.f.flees && flat(a.pos, from) >= own * 0.8);
   return guns.length ? guns.reduce((a, b) => (flat(a.pos, e.pos) <= flat(b.pos, e.pos) ? a : b)) : null;
@@ -178,7 +178,7 @@ const combat = {
     const d = e.pos.distanceTo(p.pos), close = d <= CHASE.closeRange;
     if (e.isMelee && advanceBehindShield(e, dt, p.pos)) return;
     if (e.rushes) {
-      if (!close && e.aimT == null && (e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
+      if (!close && e.aimT == null && (e.givesUpChase(d) || e.outnumbered || e.raid.elapsed < e.unreachableUntil)) { takeCover(e, dt, p.pos); return; }
       if (e.isMelee) e.meleeCombat(dt, d, e.yawTo(p.pos));
       else e.rangedCombat(dt, d, e.yawTo(p.pos));
       // 走不到：先躲起來，過一陣子再試
@@ -269,7 +269,7 @@ const track = {
     if (e.isMelee && e.group.vanguard?.state === 'combat' && advanceBehindShield(e, dt, f.pos)) return;
     // 盾兵倒了：直接衝過去，不包圍也不守著
     if (e.isMelee && e.group.shieldDown) { if (approach(e, dt, f, e.t.run)) lose(); return; }
-    if (e.outnumbered || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
+    if (e.outnumbered || e.recovering || e.raid.elapsed < e.unreachableUntil) { takeCover(e, dt, f.pos); return; }
     if (searches(e)) {
       if (approach(e, dt, f, e.rushes ? e.t.run : e.t.speed)) lose();
       return;

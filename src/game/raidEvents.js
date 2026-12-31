@@ -222,10 +222,9 @@ export class RaidEvents {
       if (t.aimErr) t.aimErr *= k.aimErr;
       if (t.windupMul) t.windupMul *= k.windup;
       if (t.attackGap) t.attackGap = t.attackGap.map((v) => v * k.gap);
-      t.skill ??= 'roll';
       t.dodge = Math.max(t.dodge ?? 0, k.dodge);
       t.hp = Math.round(t.hp * (k.hp ?? 1));
-      t.name = k.name + t.name;
+      t.name = k.name + (t.name ?? '士兵');
       t.badge = k.badge;
       t.quickShot = k.quickShot;
       t.meleeTraits = k.melee;

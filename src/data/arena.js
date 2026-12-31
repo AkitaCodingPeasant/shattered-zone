@@ -54,14 +54,14 @@ export const SPECIAL_RESIST = { baron: BARON_PROFILE.npcTaken };
 export const RESIST_MODES = { npc: { name: '對 NPC' }, all: { name: '對 NPC 與 Boss' }, none: { name: '無' } };
 export const ARENA_LIMITS = { boss: 3, squad: 10, raven: 4 };
 
-/** 小隊的兵種。members 依序輪流，null 表示照預設比例隨機 */
+/** 小隊拿的武器類別。members 依序輪流，null 表示照預設比例隨機 */
 export const SQUAD_TYPES = {
   mixed: { name: '混編', members: null },
   balanced: { name: '隊長帶隊', members: ['captain', 'swordsman', 'musketeer', 'crossbowman', 'bandit'] },
-  bandit: { name: '全刺客', members: ['bandit'] },
-  swordsman: { name: '全劍士', members: ['swordsman'] },
-  musketeer: { name: '全火槍手', members: ['musketeer'] },
-  crossbowman: { name: '全弩手', members: ['crossbowman'] },
+  bandit: { name: '全短兵', members: ['bandit'] },
+  swordsman: { name: '全長兵', members: ['swordsman'] },
+  musketeer: { name: '全火槍', members: ['musketeer'] },
+  crossbowman: { name: '全弓弩', members: ['crossbowman'] },
   captain: { name: '全衛兵隊長', members: ['captain'] },
 };
 
