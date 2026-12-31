@@ -203,7 +203,7 @@ class BlastProp {
     this.root.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
-      if (o.material !== stoneMaterial()) o.material.dispose(); // 石材質是全部道具共用的
+      for (const m of [o.material].flat()) if (m !== stoneMaterial()) m.dispose(); // 石材質是全部道具共用的
       o.dispose?.();
     });
   }
@@ -479,9 +479,12 @@ export class Factory extends BlastProp {
     };
     // 方形石框挖出圓窗，窗格就是工廠的記號：圓環裡一道往下的箭形。劇情之後才解釋
     this.sign = new THREE.Group();
+    // 石框正面和牆面齊平、邊緣又重疊，用深度偏移固定蓋在牆前面，邊緣才不會閃爍。側面不能偏移，不然會透出牆外變成黑色虛線
+    const trim = stone.clone();
+    Object.assign(trim, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     const h = ROSE.half + 0.05, frame = new THREE.Shape([[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, y]) => new THREE.Vector2(x, y)));
     frame.holes.push(new THREE.Path().absarc(0, 0, ROSE.radius, 0, Math.PI * 2, true));
-    add(this.sign, new THREE.ExtrudeGeometry(frame, { depth: 0.55, bevelEnabled: false, curveSegments: 14 }), stone, 0, 0, -0.55);
+    add(this.sign, new THREE.ExtrudeGeometry(frame, { depth: 0.55, bevelEnabled: false, curveSegments: 14 }), [trim, stone], 0, 0, -0.55);
     add(this.sign, new THREE.TorusGeometry(ROSE.radius, 0.2, 6, 28), iron, 0, 0, 0.05);
     add(this.sign, new THREE.TorusGeometry(1.35, 0.1, 5, 24), iron, 0, 0, -0.1);
     add(this.sign, new THREE.BoxGeometry(0.3, ROSE.radius * 2, 0.2), iron, 0, 0, 0);
