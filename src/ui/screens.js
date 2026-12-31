@@ -68,7 +68,7 @@ export function showScreen(name) {
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽
  *       vault 裝備中的貼身鐵匣的內容 / vaultslot 鐵匣槽
  *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / shop 商人貨架（拖進去 = 賣給這個商人）
- *       table 暫存欄位（core/save.js 的 tableGrid）：整理時先挪開用，離開倉庫前要清空（clearTable）
+ *       table 暫存（core/save.js 的 tableGrid）：整理時先挪開用的浮動視窗，離開倉庫前要清空（tableEmpty）
  *       mail 選中信件的附件（只能拿出，core/mail.js）
  *       詳情視窗裡的：open.<視窗 id> 倉庫裡背包或容器的內容、mod.<視窗 id> 武器的配件槽
  * 託運（從轉移撤離點直接前往下一張地圖）：openShipping() 之後同一個畫面改成「託運格＋身上」，
@@ -91,7 +91,8 @@ export class StashScreen {
     this.qsel = {};       // 各任務列表（qkey）選中的任務 id
     this.mailSel = null;  // 選中的信件 id
     this.expanding = false; // 倉庫的擴建面板開著
-    this.tabling = false;   // 暫存欄位開著
+    this.tabling = false;   // 暫存視窗開著
+    this.tableWin = { el: $('stash-table') }; // 暫存視窗的位置 x、y：第一次打開時決定，之後記得玩家拖到哪裡
     this.shipTo = null;   // 託運中：接著要去的地圖 id
     this.leaving = false; // 託運完正在載入下一局：不再接受操作
     const root = $('stash');
@@ -191,10 +192,15 @@ export class StashScreen {
       this.render();
     });
     // 準備：到選地圖畫面（3D 預覽）→ 進入戰局
-    $('btn-ready').addEventListener('click', () => { if (this.shipTo) this.onShip?.(this.shipTo); else if (this.clearTable()) this.openDeploy(); });
-    $('btn-hideout').addEventListener('click', () => { if (this.clearTable()) this.onHideout(); });
-    $('btn-table').addEventListener('click', () => { if (!this.tabling) this.tabling = true; else this.clearTable(); this.render(); });
-    $('btn-table-close').addEventListener('click', () => { this.clearTable(); this.render(); });
+    $('btn-ready').addEventListener('click', () => { if (this.shipTo) this.onShip?.(this.shipTo); else if (this.tableEmpty()) this.openDeploy(); });
+    $('btn-hideout').addEventListener('click', () => { if (this.tableEmpty()) this.onHideout(); });
+    // 暫存視窗：標題列拖曳移動、右鍵或連點兩下關閉，和詳情視窗一樣
+    const table = this.tableWin.el, head = table.querySelector('.mp-head'), closeTable = () => { if (this.tableEmpty('關閉')) this.render(); };
+    $('btn-table').addEventListener('click', () => { if (this.tabling) closeTable(); else { this.tabling = true; this.render(); } });
+    $('btn-table-close').addEventListener('click', closeTable);
+    $('btn-table-return').addEventListener('click', () => this.mutate(({ save }) => { const left = returnTable(save); if (left) this.flash(`倉庫放不下，暫存還有 ${left} 件`); }));
+    head.addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button')) this.fw.startMove(this.tableWin, e); });
+    for (const type of ['contextmenu', 'dblclick']) head.addEventListener(type, (e) => { if (!e.target.closest('button')) closeTable(); });
     $('btn-deploy-back').addEventListener('click', () => this.closeDeploy());
     $('map-select').addEventListener('click', (e) => {
       const card = e.target.closest('[data-map]');
@@ -367,23 +373,38 @@ export class StashScreen {
     if (this.choosingMap) this.closeDeploy();
     else if (!more.contains('hidden')) more.add('hidden');
     else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
-    else if (!this.shipTo && this.clearTable()) this.onHideout();
+    else if (!this.shipTo && this.tableEmpty()) this.onHideout();
   }
 
-  /** 收起暫存欄位，裡面的東西放回倉庫。放不下就留著、回傳 false：呼叫端不能離開倉庫 */
-  clearTable() {
-    const { save } = this.ctx();
-    if (this.leaving || !save.table?.length) { this.tabling = false; return true; }
-    const left = returnTable(save);
-    this.tabling = left > 0;
-    writeSave(save);
+  /** 暫存清空了沒：清空了就收起視窗、回傳 true；還有東西就提醒，不能關閉視窗，也不能離開倉庫 */
+  tableEmpty(verb = '離開') {
+    const { save } = this.ctx(), n = this.leaving ? 0 : save.table?.length ?? 0;
+    this.tabling = n > 0;
+    if (!n) return true;
     this.render();
-    if (left) this.flash(`倉庫放不下，暫存還有 ${left} 件，先整理出空位`);
-    return !left;
+    this.flash(`暫存還有 ${n} 件，清空後才能${verb}`);
+    this.tableWin.el.animate([0, -8, 8, -5, 5, 0].map((x) => ({ translate: `${x}px` })), { duration: 320 });
+    return false;
   }
 
-  /** 暫存欄位開著，而且畫面上看得到（右邊切到身上裝備時看不到） */
-  get tableShown() { return this.tabling && !this.shipTo && (this.tab === 'stash' || this.side === 'stash'); }
+  /** 暫存視窗開著（託運時沒有） */
+  get tableShown() { return this.tabling && !this.shipTo; }
+
+  /** 畫暫存視窗，大小跟著內容（tableGrid）。第一次開在右欄下方，不蓋住倉庫 */
+  renderTable(c) {
+    const win = this.tableWin;
+    win.el.classList.toggle('hidden', !this.tableShown);
+    if (!this.tableShown) return;
+    $('table-grid').innerHTML = gridHTML(c.table, 'table', { active: (it) => this.fw.has(it) });
+    $('btn-table-return').disabled = c.table.isEmpty();
+    if (win.x == null) {
+      const col = document.querySelector('.stash-cols').getBoundingClientRect();
+      win.x = col.right - win.el.offsetWidth;
+      win.y = col.bottom - 64 - win.el.offsetHeight;
+    }
+    if (win.h === win.el.offsetHeight) this.fw.place(win);
+    else { win.h = win.el.offsetHeight; this.fw.fit(win); } // 變大了：整個移回畫面內
+  }
 
   /** 滑鼠指著物品時的按鍵：P 固定、L 鎖定（倉庫），4～9 快捷欄 */
   itemKey(code, src, idx) {
@@ -767,12 +788,12 @@ export class StashScreen {
 
   /**
    * Shift＋左鍵：只搬移，不裝備。軍械廳分頁打開時，武器、盔甲、背包先放上展示的空位。
-   * 暫存欄位開著：其他地方 → 暫存、暫存 → 倉庫。沒開著：打開的容器、倉庫 ↔ 口袋與背包，其他都收進倉庫
+   * 暫存開著：其他地方 → 暫存、暫存 → 倉庫。沒開著：打開的容器、倉庫 ↔ 口袋與背包，其他都收進倉庫
    */
   moveOnly(c, src, idx) {
     const l = this.list(c, src), it = l.get(idx);
     if (this.tableShown) {
-      if (!transfer(l, idx, src === 'table' ? c.stash : c.table)) this.flash(src === 'table' ? this.fullText : '暫存放不下');
+      if (!transfer(l, idx, src === 'table' ? c.stash : { add: (x) => c.table.addGrow(x, Infinity) })) this.flash(this.fullText);
       return;
     }
     const inBox = src.startsWith('open.') || src.startsWith('in.'), box = inBox ? null : this.openBox(it);
@@ -1272,8 +1293,7 @@ export class StashScreen {
     $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true });
     $('btn-table').hidden = !!this.shipTo;
     $('btn-table').classList.toggle('on', this.tabling);
-    $('stash-table').classList.toggle('hidden', !this.tabling || !!this.shipTo);
-    $('table-grid').innerHTML = this.tabling ? gridHTML(c.table, 'table', { active: open }) : '';
+    this.renderTable(c);
     $('stash-count').textContent = `${c.stash.usedCells()}/${c.stash.w * (c.stash.limit ?? c.stash.h)} 格`;
     const next = this.shipTo ? null : nextStash(save);
     $('btn-stash-up').hidden = !next;

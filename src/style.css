@@ -828,11 +828,10 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #btn-table { margin-left: 8px; font-size: 12px; padding: 1px 12px; line-height: 18px; }
 #btn-table.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
 /* 暫存欄位：開在倉庫格子上方 */
-#stash-table { flex-shrink: 0; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #5c4f2c; }
-.table-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; width: calc(var(--cs) * 12 + 22px); }
-.table-head b { color: #e8c470; }
-.table-head button { margin-left: auto; font-size: 12px; padding: 1px 10px; line-height: 18px; }
-#table-grid { padding: 2px; }
+#stash-table { z-index: 9; } /* 詳情視窗（10 起）疊在它上面 */
+#stash-table .mp-head b { color: #e8c470; }
+#btn-table-return { margin-left: auto; padding: 2px 10px; font-size: 13px; }
+#btn-table-close { padding: 2px 8px; }
 #stash-up { flex-shrink: 0; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 12px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-sizing: border-box; width: calc(var(--cs) * 12 + 22px); }
 #stash-up:not(:empty) { display: flex; }
 #stash-up:empty { display: none; }
@@ -862,7 +861,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .small-btn { margin-top: 20px; font-size: 12px; padding: 4px 10px; }
 #stash-toast {
-  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 70;
   background: #2c3a2c; padding: 10px 20px; border-radius: 4px; opacity: 0; pointer-events: none;
 }
 #stash-toast.show { animation: toast 1.8s ease; }

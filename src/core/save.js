@@ -186,12 +186,17 @@ export function stashOrMail(save, items, letter) {
 }
 
 /**
- * 倉庫的暫存欄位：整理時先把東西挪開用，存在 save.table，只在倉庫畫面開著時有東西。
- * 離開倉庫前要收回去；中途關掉遊戲的話，下次讀檔送回倉庫（settleTable）。
+ * 倉庫的暫存：整理時先把東西挪開用，存在 save.table，只在倉庫畫面開著時有東西。
+ * 列數跟著內容增減，沒有上限；放進去用 addGrow。離開倉庫前要清空；中途關掉遊戲的話，下次讀檔送回倉庫（settleTable）。
  */
-export const tableGrid = (save) => new Grid(...TABLE_GRID, save.table ||= []);
+export function tableGrid(save) {
+  const grid = new Grid(TABLE_GRID.w, TABLE_GRID.minH, save.table ||= []);
+  const used = Math.max(0, ...grid.items.map((it) => it.y + grid.size(it)[1]));
+  if (used) grid.h = Math.max(TABLE_GRID.minH, used + TABLE_GRID.spare);
+  return grid;
+}
 
-/** 暫存欄位的東西全部放回倉庫；回傳放不下、還留在暫存的件數 */
+/** 暫存的東西全部放回倉庫；回傳放不下、還留在暫存的件數 */
 export function returnTable(save) {
   const table = tableGrid(save), g = stashGrid(save);
   for (const it of [...table.items]) if (g.add(it) <= 0) table.items.splice(table.items.indexOf(it), 1);

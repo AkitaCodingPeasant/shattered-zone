@@ -639,7 +639,7 @@ bindSaveSlots({
 });
 document.getElementById('btn-menu').addEventListener('click', () => {
   const shipping = !!stash.shipTo;
-  if (!stash.clearTable()) return;
+  if (!stash.tableEmpty()) return;
   stash.reset();
   if (shipping) goStash(); else { leaveHideout(); goMenu(); }
 });
@@ -763,7 +763,7 @@ function frame(now) {
     if (state === 'stash') {
       // 倉庫開著時再按一次 Tab 就回藏身處
       if (input.wasPressed('Escape')) stash.escape();
-      else if (input.wasPressed('Tab') && !stash.shipTo && !stash.choosingMap) goHideout();
+      else if (input.wasPressed('Tab') && !stash.shipTo && !stash.choosingMap && stash.tableEmpty()) goHideout();
       syncInputMode();
       input.uiCursor.update();
     }

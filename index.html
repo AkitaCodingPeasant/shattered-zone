@@ -298,10 +298,6 @@
       <section id="sec-stash">
         <h3><span id="stash-title">倉庫</span> <span id="stash-count" class="dim"></span><button id="btn-stash-up" class="stash-only">擴建</button><button id="btn-table">暫存</button><span class="side-tabs trade-only"></span></h3>
         <div id="stash-up" class="stash-only"></div>
-        <div id="stash-table" class="hidden">
-          <div class="table-head"><b>暫存</b><span class="dim small">Shift＋左鍵放進來或放回去；離開倉庫前要清空</span><button id="btn-table-close">全部放回倉庫</button></div>
-          <div id="table-grid"></div>
-        </div>
         <div id="stash-grid" class="stash-scroll"></div>
         <div class="btns stash-only">
           <button id="btn-sort">整理</button>
@@ -342,7 +338,13 @@
     <div id="skill-pop" class="boxed hidden"><div id="skill-select"></div></div>
     <!-- 準備：選地圖 → 預覽 → 進入戰局 -->
     <button id="btn-ready" class="primary">準備</button>
-    <div id="stash-wins" class="fwin-layer"></div>
+    <div id="stash-wins" class="fwin-layer">
+      <!-- 暫存：整理倉庫時先挪開東西的浮動視窗，清空了才能關閉或離開倉庫 -->
+      <div id="stash-table" class="fwin mod-panel boxed box-win hidden">
+        <div class="mp-head"><b>暫存</b><span class="dim small">Shift＋左鍵放進來或放回去</span><button id="btn-table-return">全部放回倉庫</button><button id="btn-table-close" title="清空後才能關閉">✕</button></div>
+        <div id="table-grid"></div>
+      </div>
+    </div>
     <div id="stash-toast"></div>
   </div>
 
