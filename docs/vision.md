@@ -56,7 +56,7 @@
 
 範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
 
-密林整格都擋路，`addForest` 因此讓邊緣（周圍八格有任何一格不是密林）每格必種樹、樹冠較小，並在腳邊加一叢矮灌木（`forestShrubs`）。灌木刻意不列入 `TARGETS`，樹淡掉時仍看得出哪裡擋路。只有走不到的內部會隨機跳過格子。
+密林整格都擋路，`addForest` 因此讓邊緣（周圍八格有任何一格不是密林）每格必種樹，樹幹較粗、樹冠較小，林地的地面也壓成深色（`FOREST_SHADE`）。樹幹（`forestTrunks`）底部半公尺不會變透明（`cutaway.js` 的 `TRUNK`），樹淡掉時仍看得出哪裡擋路。只有走不到的內部會隨機跳過格子。
 
 ## 鏡頭方向（`game/cameraRig.js`）
 
