@@ -408,7 +408,9 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .cell.revealed { animation: reveal 0.25s ease-out; }
 /* 物品圖示：3D 模型畫成的圖片墊在底下，名稱、數量疊在上面 */
 .cell .ic { position: absolute; left: 3px; top: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: contain; pointer-events: none; }
-.cell .ic.rot { left: 50%; top: 50%; object-fit: fill; transform: translate(-50%, -50%) rotate(90deg); }
+.cell .ic.rot { left: 50%; top: 50%; object-fit: fill; transform: translate(-50%, -50%) rotate(90deg) scale(var(--ic, 1)); }
+.cell.big .ic { --ic: .82; } /* 大件物品的圖示四周留白 */
+.cell.big .ic:not(.rot) { transform: scale(var(--ic)); }
 .cell.has-ic .nm { position: relative; font-size: 11px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; -webkit-line-clamp: 1; }
 .cell.no-ic .nm { font-size: 12px; }
 .cell .badge { position: absolute; right: 4px; bottom: 3px; font-size: 11px; color: #e8e8d8; text-shadow: 0 0 3px #000, 0 0 2px #000; }

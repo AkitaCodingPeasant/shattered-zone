@@ -199,11 +199,12 @@ export function itemCell(item, src, idx, opts = {}) {
   const icon = iconHTML(item, { rot: !!(g && item.r) });
   const worn = hasDur(item) ? durState(item) : '', broken = worn === 'broken' ? worn : '';
   const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
+  const big = g && Math.min(g.w, g.h) >= 2 && g.w * g.h > 4; // 比 2×2 大的
   // 右下角：商店價格、可堆疊物品的數量、鑰匙剩餘次數（醫療包的耐久看底部那一條，數字在詳情）
   const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? '' : usesText(item);
   // 底部一條耐久，全長是原始耐久；全新的武器、貨架上的醫療包不畫
   const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 || (d.kit && opts.price == null) ? k : null;
-  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
+  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', big ? 'big' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
     ${item.ins ? '<div class="ins-tag" title="已投保">保</div>' : ''}
