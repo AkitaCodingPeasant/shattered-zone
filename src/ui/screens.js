@@ -32,7 +32,7 @@ import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { questToast } from './questToast.js';
 import { killerHTML } from './raidUI.js';
-import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
+import { modPanelHTML, reserveStats, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/loadedAmmo.js';
 import { compareOf } from './compare.js';
 import { partHTML } from './partWin.js';
@@ -1192,7 +1192,7 @@ export class StashScreen {
         const editable = base !== 'shop' && base !== 'mail';
         const candidates = key && editable ? modCandidates(it.id, key, [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, vs, inner: swapHTML, modSrc: `mod.${win.id}`,
-          ammoChoices: ammoChoices(it, this.ammoSources(c)) }));
+          ammoChoices: ammoChoices(it, this.ammoSources(c)) }), () => reserveStats(win, key, candidates));
       } else if (openable && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {

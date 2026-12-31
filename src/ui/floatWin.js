@@ -117,10 +117,11 @@ export class FloatWins {
     return win;
   }
 
-  /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個 */
-  setContent(win, html) {
+  /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個。beforePlace：放好內容、還沒決定位置時呼叫（會改變大小的調整） */
+  setContent(win, html, beforePlace = null) {
     win.el.innerHTML = html;
     this.placeViewer(win);
+    beforePlace?.();
     if (win.x == null) { win.shownSel = win.modSel; this.anchor(win); return; }
     // 選了另一個槽位：下面多出候選物品，整個視窗移回畫面內
     if (win.modSel === win.shownSel) return;

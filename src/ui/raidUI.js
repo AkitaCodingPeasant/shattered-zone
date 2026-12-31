@@ -5,7 +5,7 @@ import { EXTRACT_TIME, TRANSIT_COLOR } from '../config.js';
 import { mapInfo } from '../data/map.js';
 import { itemCell, ammoTip, durState } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
-import { modPanelHTML, statsHTML, clampModSel } from './modPanel.js';
+import { modPanelHTML, reserveStats, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
 import { modCandidates, partPlace } from '../core/slots.js';
 import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
@@ -538,7 +538,7 @@ export class RaidUI {
         const key = slots[win.modSel];
         const candidates = editable && key ? modCandidates(it.id, key, [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, vs, modSrc: `mod.${win.id}`,
-          loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }));
+          loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }), () => reserveStats(win, key, candidates));
       } else if (box && !win.info) {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {

@@ -117,6 +117,25 @@ export function statsHTML(item, preview = null, vs = null) {
   return ammo + rows + flags.join('') + lost.join('');
 }
 
+/**
+ * 數值表先留好這一槽所有候選配件裡最高的高度。有的配件預覽時會多幾行（例如「★ 命中造成流血」），
+ * 不留的話下面的候選配件會被推開、預覽跟著取消，整個視窗來回抖動。slot 是槽位名稱
+ */
+export function reserveStats(win, slot, candidates) {
+  const stats = win.el.querySelector('.mp-stats');
+  const ids = [...new Set(candidates.map((c) => c.item.id))];
+  if (!stats || !ids.length) return;
+  const { item, vsItem } = win;
+  const key = JSON.stringify([item.id, item.mods, item.ammo, slot, ids, vsItem?.id, vsItem?.mods]);
+  if (win.reserved?.key !== key) { // 要實際排版才知道高度，內容沒變就沿用
+    const now = stats.innerHTML;
+    const heights = ids.map((id) => { stats.innerHTML = statsHTML(item, { slot, id }); return stats.offsetHeight; });
+    stats.innerHTML = now;
+    win.reserved = { key, h: Math.max(stats.offsetHeight, ...heights) };
+  }
+  stats.style.minHeight = `${win.reserved.h}px`;
+}
+
 /** 內建刻印的格子 */
 function fixedCell(d, eng) {
   return `<div class="mslot" data-part="${FIXED}"><span class="sname">${MOD_SLOTS.engrave}（Q）</span>
