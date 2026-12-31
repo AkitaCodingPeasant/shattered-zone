@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { CHASE, GUNNER, HOLD, OUTNUMBERED, SHOTGUN, SPACING } from '../data/enemyAI.js';
+import { CHASE, GUNNER, HOLD, OUTNUMBERED, PURSUIT, SHOTGUN, SPACING } from '../data/enemyAI.js';
 import { ENEMY_EVADE, ENEMY_STAMINA, MELEE_PRESS } from '../data/enemyCombat.js';
 import { angleDiff, rand } from '../core/util.js';
 import { Enemy, DORMANT_RANGE } from './enemy.js';
 import { EnemyMemory } from './enemyMemory.js';
 import { EnemyGroup } from './enemyGroup.js';
-import { nextState, STATES } from './enemyStates.js';
+import { holdStation, nextState, STATES } from './enemyStates.js';
 import { chooseFoe } from './enemyTargeting.js';
 import { organize } from './enemySquad.js';
+import { updatePursuit } from './pursuit.js';
 import { followShield } from './shelter.js';
 import { sameCombatSide, STRAY_PROVOKE, WARY_WATCH } from './factions.js';
 
@@ -57,6 +58,12 @@ export class Grunt extends Enemy {
     this.stamina = 1;
     this.winded = false;          // 跑到力竭，只能用走的
     this.recovering = false;      // 力竭又追不上，先退到掩體
+    this.easy = false;            // 對手是沒還手的玩家，追得比較鬆（pursuit.js）
+    this.charging = false;        // 已經衝出去了
+    this.chaseT = 0;              // 連續追了多久都沒進到出手距離
+    this.quitAt = this.quitUntil = this.quitNear = 0; // 放棄追擊的時間、到什麼時候、靠多近會再追
+    this.zoneOpen = false;        // 守點時：對手在範圍內（station.js）
+    this.fallingBack = false;     // 守點時：正在退回守點
     // 沒有編隊的人自成一隊，守在出生的位置
     this.group = new EnemyGroup(this.raid, this.pos, [this], 'post');
   }
@@ -67,6 +74,7 @@ export class Grunt extends Enemy {
   /** 用刀的打法（近戰與霰彈槍）：主動逼近、親自去查消失點 */
   get ambushes() { return !this.rushes; }
   get rushes() { return this.isMelee || this.weapon.def.pellets > 1; }
+  get station() { return this.group.station; }
   get resting() { return this.state === 'idle' || this.state === 'return'; }
   get wideView() { return this.state === 'combat' || this.state === 'track' || this.state === 'flee'; }
   get canReactToShot() { return this.alive; }
@@ -234,6 +242,8 @@ export class Grunt extends Enemy {
       this.foe = foe;
       this.foeSince = this.raid.elapsed;
       this.aimT = null;
+      this.charging = false;
+      this.chaseT = 0;
       this.stopMoving();
     }
     // 沿用的戰鬥動作、模型與預警讀這三個欄位；只在這裡寫入
@@ -248,6 +258,7 @@ export class Grunt extends Enemy {
 
   /** 追擊上限只管對方沒還手的追逐；交火中一律繼續打，停火 CHASE.recentHit 秒後才算追過頭 */
   updateLeash() {
+    if (this.station) { this.leashed = false; return; } // 守點的隊伍用自己的範圍
     const { vanguard } = this.group; // 跟著盾兵推進時不受追擊上限限制
     if (this.memory.underFire || (this.isMelee && vanguard?.alive && !vanguard.resting)) { this.leashed = false; return; }
     if (this.resting) return;
@@ -286,6 +297,7 @@ export class Grunt extends Enemy {
     const x = this.pos.x, z = this.pos.z;
     if (swinging) this.meleeAttacking(dt);
     else {
+      updatePursuit(this, dt);
       this.act(dt);
       if (this.pos.x === x && this.pos.z === z && this.aimT == null) this.makeRoom(dt);
     }
@@ -293,7 +305,10 @@ export class Grunt extends Enemy {
   }
 
   /** 執行目前狀態的行動；渡鴉用自己的打法取代其中幾種 */
-  act(dt) { if (!followShield(this, dt)) STATES[this.state].update(this, dt); }
+  act(dt) {
+    if (holdStation(this, dt) || followShield(this, dt)) return;
+    STATES[this.state].update(this, dt);
+  }
 
   // ---------- 走位 ----------
   /** 走路時往旁邊讓開隊友；旁邊沒空間就照原路走，可以短暫穿過 */
@@ -348,10 +363,14 @@ export class Grunt extends Enemy {
   }
 
   followPath(dt, speed, arrival) {
-    if (this.winded && speed === this.t.run) speed = this.t.speed;
+    const rush = speed === this.t.run;
+    if (rush && this.easy) speed = this.winded ? PURSUIT.walk : PURSUIT.run;
+    else if (rush && this.winded) speed = this.t.speed;
     const [to, next] = this.path;
     if (to && this.besideCrowded(to) && (!next || this.raid.world.clearPath(this.pos, next, this.radius))) arrival = SPACING.stand;
-    return super.followPath(dt, speed, arrival);
+    const done = super.followPath(dt, speed, arrival);
+    if (rush && this.easy && !this.winded && !done) this.running = true;
+    return done;
   }
 
   /**

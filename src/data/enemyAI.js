@@ -38,6 +38,15 @@
  *  linkRange        同伴互相傳訊的距離，中間不能有牆，矮掩體不算（公尺）
  *  shareInterval    回報看見敵人的間隔（秒）
  *
+ * PURSUIT（一般近戰與霰彈槍面對「沒還手的玩家」；CHASE.recentHit 秒內被打或子彈擦過就照原本的強度追）：
+ *  charge           玩家進到這個距離才衝刺，更遠只用走的逼近（公尺）
+ *  stray            用走的逼近時，最多離崗位多遠（公尺）
+ *  run／walk        衝刺；逼近、力竭後與查看消失點的速度（公尺／秒，再乘盔甲的移動倍率）
+ *  patience         看得到人、連續追幾秒都沒進到出手距離就放棄
+ *  rest             放棄後幾秒內不再追，除非被打或玩家靠近 CHASE.closeRange
+ *  stare            放棄後先站著盯多久才退回崗位（秒）
+ *  searchTime       到達消失點後最多搜索多久（秒）
+ *
  * SEARCH（分工搜索）：
  *  assignDelay      全隊看不到目標多久後開始分工（秒）
  *  moved            消失點移動超過這個距離就重新分工（公尺）
@@ -125,6 +134,8 @@ export const CHASE = {
   linkRange: 25,
   shareInterval: 0.25,
 };
+
+export const PURSUIT = { charge: 8, stray: 10, run: 6.5, walk: 4, patience: 4, rest: 8, stare: 1.5, searchTime: 8 };
 
 export const SEARCH = {
   assignDelay: 0.6,

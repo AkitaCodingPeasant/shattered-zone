@@ -62,6 +62,9 @@ export class EnemyMemory {
 
   attackedBy(actor) { this.firedAt.set(actor, this.now); }
 
+  /** 這名敵人剛打過我或隊友，或子彈剛從我身邊飛過（不管現在看不看得到） */
+  provokedBy(f) { return this.now - Math.max(f.hitUsAt, this.firedAt.get(f.actor) ?? NEVER) < CHASE.recentHit; }
+
   /** 正在交火：看得到對方，而且他剛打過我 */
   get underFire() {
     for (const [actor, f] of this.foes) {

@@ -1,6 +1,9 @@
-import { ELITE, GARRISON_SHIELD } from '../data/raidEvents.js';
+import { ELITE, GARRISON_POST, GARRISON_SHIELD } from '../data/raidEvents.js';
 import { rand } from '../core/util.js';
+import { FERRY_SHIELD, FERRY_SHOVE } from '../data/ferryKnight.js';
+import { flatDist } from './clipBoss.js';
 import { ShieldGuard } from './ferryGuard.js';
+import { keepStation, mayAdvance } from './station.js';
 
 /** 盾兵從隊友那裡得到的情報：有人看得到對手，他就知道對手在哪裡。介面同 ferryKnight.js 的 FerryBand */
 class SquadBand {
@@ -32,6 +35,36 @@ export class SquadShield extends ShieldGuard {
     this.forced = true;
     this.band.guards.push(this);
     this.tellT = 0;
+    this.struckAt = new WeakMap(); // 每個人最後一次打我、或子彈從我身邊飛過的時間
+  }
+
+  // ---------- 守點（station.js） ----------
+  get station() { return this.marching?.station; }
+  onAttacked(attacker, blocked, dot) {
+    if (attacker && !dot) this.struckAt.set(attacker, this.raid.elapsed);
+    super.onAttacked(attacker, blocked, dot);
+  }
+  reactToShot(from, shooter = null) {
+    if (shooter) this.struckAt.set(shooter, this.raid.elapsed);
+    super.reactToShot(from, shooter);
+  }
+
+  think(dt) {
+    if (!this.station) { super.think(dt); return; }
+    const { target, lastKnown } = this, known = !!target?.alive && (this.sees || this.band.knows);
+    if (known && (flatDist(this.pos, target.pos) <= FERRY_SHOVE.start || mayAdvance(this, target))) { super.think(dt); return; }
+    // 對手在範圍外沒動手，或看不到人：舉盾守著，不追出去
+    this.lostT = known ? 0 : this.lostT + dt;
+    if (this.lostT > GARRISON_POST.wait) { this.state = 'patrol'; this.path = []; return; }
+    if (!keepStation(this, dt, lastKnown)) { this.path = []; this.face(this.yawTo(lastKnown), dt, FERRY_SHIELD.turn); }
+  }
+
+  /** 守點時聽到聲音或追丟了人，只轉向那邊看 */
+  enterSearch(pos, reached = false) { super.enterSearch(pos, reached || !!this.station); }
+  doSearch(dt) {
+    if (!this.station) { super.doSearch(dt); return; }
+    this.face(this.yawTo(this.lastKnown), dt, FERRY_SHIELD.turn);
+    if ((this.searchT -= dt) <= 0) this.state = 'patrol';
   }
 
   /** 沒有固定駐守時不休眠 */
@@ -48,7 +81,7 @@ export class SquadShield extends ShieldGuard {
   /** 把對手的位置告訴全隊 */
   tell(actor) {
     if (!actor?.alive) return;
-    const news = { actor, pos: actor.pos, hitUsAt: this.raid.elapsed };
+    const news = { actor, pos: actor.pos, hitUsAt: this.struckAt.get(actor) ?? -Infinity };
     for (const e of this.band.group?.alive ?? []) {
       if (!e.hostileTo(actor)) continue;
       e.memory.told(news);

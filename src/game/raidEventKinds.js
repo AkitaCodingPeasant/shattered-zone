@@ -633,6 +633,7 @@ class Garrison extends Kind {
   settle(group, site) {
     group.onSite = null;
     group.parked = true;
+    group.station = { pos: site.clone(), group };
     this.crates.push(supplyCrate(this.raid, site, () => alive(group), GARRISON.crate));
   }
 

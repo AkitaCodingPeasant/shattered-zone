@@ -285,6 +285,7 @@ export class RaidEvents {
   leave(group, run = false) {
     if (!group || this.leavers.some((l) => l.group === group)) return;
     group.parked = false;
+    group.station = null;
     if (run) group.pace = 5;
     const door = this.doors.filter((d) => d.edge).sort((a, b) => flat(a.pos, group.rally) - flat(b.pos, group.rally))[0];
     if (door) group.goTo(door.pos);
