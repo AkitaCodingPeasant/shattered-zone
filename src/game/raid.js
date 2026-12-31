@@ -2682,7 +2682,7 @@ export class Raid {
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'vault': return p.vault ? gridList(boxGrid(p.vault), { swapFallback: p.bag }) : null;
       case 'in': return nestedList(src, (s) => this.invList(s));
-      case 'loot': return loot ? gridList(loot.grid) : null;
+      case 'loot': return loot ? gridList(loot.grid, { auto: loot.kind === 'pile' }) : null; // 地上的物品不能自己排位置
       case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true, swapFallback: p.bag }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
       case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
@@ -2739,9 +2739,10 @@ export class Raid {
     return null;
   }
 
-  /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器（含地面）放不下時往下長 */
+  /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器放不下時往下長，地面還會自動整理 */
   lootStore(c = this.lootTarget) {
     if (c.kind === 'body') return new Carry(c.grid, () => c.body?.backpack);
+    if (c.kind === 'pile') return { add: (it) => { const left = c.grid.addGrow(it); c.grid.sort(); return left; }, grids: () => [c.grid] };
     return { add: (it) => c.grid.addGrow(it), grids: () => [c.grid] };
   }
 
@@ -2834,7 +2835,7 @@ export class Raid {
     }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
     if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
-    else if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
+    else if (!moveItem(from, idx, to, ti, o) && !(src === dst && to?.auto)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
@@ -2847,6 +2848,7 @@ export class Raid {
     let pile = loot;
     if (!loot) pile = this.lootTarget = this.dropPile();
     else if (loot.kind !== 'pile') pile = this.pileAtFeet() ?? this.dropPile();
+    if (from.grid?.items === pile.grid.items) return; // 本來就在地上這一堆
     if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
   }

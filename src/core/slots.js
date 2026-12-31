@@ -13,6 +13,7 @@ import { AMMO_SLOT, loadedAmmo } from './loadedAmmo.js';
  *   accepts(item, i)  這格能不能放這件物品
  *   readonly          不能拿出也不能放入（例如還在看別人的武器）
  * swapFallback：交換時換下來的物品放不回原處，就放進這裡（Grid 或 Carry）
+ * auto：不能自己排位置（地上的物品）：放進來的東西自動堆疊、整理，裡面的也不能互相移動
  * takeOnly：只能拿出、不能放入（信箱附件）：交換時換下來的物品也不會放回去，改放 swapFallback
  */
 
@@ -58,7 +59,7 @@ export function roomFor(store, it) {
 
 const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
 
-/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置） */
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
 
 /** 堆疊 a 到 b 上 */
@@ -96,6 +97,7 @@ function swapGridPlan(from, fi, a, to, b) {
       to.grid.remove(b);
       to.grid.place(a, bx, by, ra);
       fg.place(b, ax, ay, rb);
+      if (from.auto) fg.sort();
     });
   }
   if (!from.accepts(b, fi)) return null;
@@ -120,12 +122,16 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
     const g = to.grid;
     if (a.contents && g.items === a.contents) return null; // 背包、容器不能放進自己裡面
     const b = over != null ? to.get(over) : null;
-    if (stackable(a, b)) return mergePlan(from, fi, a, b);
+    if (!to.auto && stackable(a, b)) return mergePlan(from, fi, a, b);
     // 指著背包或容器：放進裡面找得到的空位（收在背包裡的空背包不能再往裡面放東西）
     const pg = b && b !== a && !g.opts.emptyPacksOnly ? innerGrid(b) : null;
     if (pg) {
       const spot = pg.findSpot(a);
       if (spot) return plan('into', () => { takeOut(from, fi, a); pg.place(a, spot.x, spot.y, spot.r); });
+    }
+    if (to.auto) {
+      if (from.grid?.items === g.items || !g.accepts(a)) return null;
+      return plan('auto', () => { if (transfer(from, fi, { add: (it) => g.addGrow(it) })) g.sort(); });
     }
     const rr = r ?? !!a.r;
     const x = ti % g.w, y = Math.floor(ti / g.w);
@@ -146,7 +152,7 @@ export function planMove(from, fi, to, ti, { r, over } = {}) {
     const g = from.grid;
     const spot = [false, true].map((rr) => (g.fits(b, a.x, a.y, rr, a) ? { x: a.x, y: a.y, r: rr } : null)).find(Boolean)
       || g.findSpot(b, a);
-    if (spot) return plan('swap', () => { g.remove(a); to.set(ti, a); g.place(b, spot.x, spot.y, spot.r); });
+    if (spot) return plan('swap', () => { g.remove(a); to.set(ti, a); g.place(b, spot.x, spot.y, spot.r); if (from.auto) g.sort(); });
   } else if (!from.grid && from.accepts(b, fi)) {
     return plan('swap', () => { to.set(ti, a); from.set(fi, b); });
   }
@@ -170,9 +176,17 @@ export function transfer(from, fi, store) {
   if (!from || from.readonly) return false;
   const it = from.get(fi);
   if (!it) return false;
-  if (store.add(it) > 0) return false;
-  takeOut(from, fi, it);
-  return true;
+  if (!from.grid) {
+    if (store.add(it) > 0) return false;
+    takeOut(from, fi, it);
+    return true;
+  }
+  // 先拿出來再放：store 可能就是（或包含）原本的格子，放好之後才移除會把東西弄丟
+  const { items } = from.grid, at = items.indexOf(it);
+  items.splice(at, 1);
+  if (store.add(it) <= 0) return true;
+  items.splice(at, 0, it); // 放不下：位置沒變，放回原處
+  return false;
 }
 
 /** 物品在槽位欄位的第幾格（找不到 -1） */
@@ -216,7 +230,7 @@ export function partPlace({ item, host }) {
 export function itemDropTarget(list, idx, item, getModList, opts = {}, getPackList = null) {
   if (!list || !item) return [list, idx, opts];
   const slot = modSlotOf(item.id);
-  const target = slot && list.get(list.grid ? opts.over ?? idx : idx);
+  const target = slot && !list.auto && list.get(list.grid ? opts.over ?? idx : idx);
   if (target && target !== item && ITEMS[target.id].weapon) {
     return [getModList(target), weaponSlots(target.id).indexOf(slot), {}];
   }

@@ -95,6 +95,7 @@ export class RaidUI {
       canDrag: (src, idx) => live() && this.raid.canDrag(src, idx),
       item: (src, idx) => (live() ? this.raid.dragItem(src, idx) : null),
       canDrop: (src, idx, dst, didx, o) => live() && this.raid.canDrop(src, idx, dst, didx, o),
+      autoGrid: (src) => live() && !!this.raid.invList(src)?.auto,
       drop: (src, idx, dst, didx, o) => live() && this.raid.invDrop(src, idx, dst, didx, o),
       dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
       discard: (src, idx) => live() && this.raid.invDiscard(src, idx),

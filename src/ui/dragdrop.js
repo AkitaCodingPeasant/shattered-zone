@@ -18,7 +18,7 @@ import { itemSize } from '../data/items.js';
  *   游標下的格子加 .drop-hover。
  *
  * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
- *          drop, dropOutside, discard, click, isOutside(el) }
+ *          autoGrid(src) 是不是自動整理、不能自己排位置的格子, drop, dropOutside, discard, click, isOutside(el) }
  */
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
 const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
@@ -193,6 +193,8 @@ export class DragDrop {
     const kind = this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, t.opts);
     if (INTERACT.has(kind) && t.cell) { this.mark(t.cell, 'drop-hover'); return; }
     if (kind === 'swapPos' && t.cell) { this.mark(t.cell, 'drop-hover', 'drop-fit'); return; }
+    if (kind === 'auto') { this.mark(t.grid, 'drop-fit'); return; } // 位置由系統排：整塊標
+    if (t.dst === d.src && this.hooks.autoGrid?.(t.dst)) return; // 不能自己排位置的格子：在裡面拖沒有作用
     for (let y = t.ay; y < Math.min(t.H, t.ay + t.h); y++) {
       for (let x = t.ax; x < Math.min(t.W, t.ax + t.w); x++) this.mark(t.grid.children[y * t.W + x], kind ? 'drop-fit' : 'drop-bad'); // 前 W×H 個子元素是空格
     }
