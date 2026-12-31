@@ -363,21 +363,25 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .g3 { grid-template-columns: repeat(3, var(--item-size)); }
 .g4 { grid-template-columns: repeat(4, var(--item-size)); }
 .g6 { grid-template-columns: repeat(6, var(--item-size)); }
-/* 物品格：底色是稀有度（--c），邊框留給拖曳與選取的提示 */
+/* 物品格：名稱的顏色是稀有度（--c），邊框留給拖曳與選取的提示 */
 .cell {
-  width: var(--item-size); aspect-ratio: 1; background: color-mix(in srgb, var(--c, #3a403a) var(--tint, 17%), #171a17); border: 2px solid #3a403a;
+  width: var(--item-size); aspect-ratio: 1; background: #252a25; border: 2px solid #3a403a;
   display: flex; flex-direction: column; padding: 4px; font-size: 12px; position: relative; cursor: pointer; overflow: hidden;
 }
-.cell:is(:hover, .vhover) { --tint: 28%; border-color: #6a746a; }
-/* 倉庫裡固定、鎖定的物品：右上角一個圖釘或小鎖 */
+.cell:is(:hover, .vhover) { background: #333a33; border-color: #6a746a; }
+/* 倉庫裡固定、鎖定的物品：底色較淺，右上角一個圖釘或小鎖 */
+.igrid .cell.pinned { background: #363e36; }
 .igrid .cell.pinned::after { content: ''; position: absolute; z-index: 2; right: 2px; top: 2px; width: 12px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3.5 1h5v1.6l-.8.8v2.8l2 1.9v1.3H6.7V13L6 13.8 5.3 13V9.4h-3V8.1l2-1.9V3.4l-.8-.8z' fill='%23c4c9c4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.igrid .cell.safe { background: #3f3826; }
+.igrid .cell.safe:is(:hover, .vhover) { background: #4c4430; }
 .igrid .cell.safe::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 7V4.4a3 3 0 0 1 6 0V7' fill='none' stroke='%23c4c9c4' stroke-width='1.6'/%3E%3Crect x='1.5' y='6.5' width='9' height='6.2' rx='1.1' fill='%23c4c9c4'/%3E%3Crect x='5.3' y='8.3' width='1.4' height='2.6' fill='%23363d36'/%3E%3C/svg%3E"); }
 .igrid .cell.pinned .nm { padding-right: 13px; }
+.igrid .cell.pinned:is(:hover, .vhover) { background: #434c43; }
 .cell.empty { background: #1b1f1b; border-color: #2a2f2a; cursor: default; }
 .cell.active { outline: 2px solid #d9a441; outline-offset: -2px; }
 .cell.cur { box-shadow: inset 0 0 0 2px #5f8fb0; }
 .cell .nm {
-  font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
+  color: var(--c); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-shrink: 0;
 }
 .cell .meta { color: #bbb; font-size: 11px; line-height: 12px; min-height: 0; overflow: hidden; }
@@ -388,6 +392,8 @@ button.dev { background: #2a3550; border-color: #4a6090; }
   border-radius: 2px; background: #4a3c1c; color: #e8c470;
 }
 .cell .tag.side { background: #1f3a4a; color: #8fc8e8; }
+/* Boss 遺物 */
+.cell.relic { background: linear-gradient(160deg, #3a3220, #252a25 60%); }
 /* 容器搜索：正在揭示的格子、剛揭示的物品 */
 .cell.unknown {
   background: repeating-linear-gradient(135deg, #2a2f2a 0 6px, #242824 6px 12px);
@@ -619,7 +625,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .ls-card b { font-size: 14px; color: #f0e6c8; }
 .ls-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .ls-row.small { grid-template-columns: repeat(5, 1fr); }
-.ls-item { height: 30px; padding: 2px; min-width: 0; box-sizing: border-box; background: color-mix(in srgb, var(--c) 17%, #171a17); border-radius: 3px; }
+.ls-item { height: 30px; padding: 2px; min-width: 0; box-sizing: border-box; background: #232823; border-bottom: 2px solid var(--c); border-radius: 3px; }
 .ls-item img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ls-own .ls-card { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: center; }
 #arena-loadouts { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8,10,8,.7); }
