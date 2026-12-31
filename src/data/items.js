@@ -263,7 +263,7 @@ export const ITEMS = {
   box_case:   { name: '手提箱', cat: 'box', value: 80000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
   box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
   box_mods:   { name: '改裝配件箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
-  box_ammo:   { name: '彈藥箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
+  box_ammo:   { name: '彈藥箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [8, 6], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
   box_weapons: { name: '武器箱', cat: 'box', value: 90000, stack: 1, rarity: 3, box: { size: [10, 8], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
   box_packs:  { name: '行囊箱', cat: 'box', value: 30000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
   // 開發版限定（devOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
