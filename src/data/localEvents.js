@@ -111,7 +111,7 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
  * hunt 一起打 Boss：chance 邀請的機率、range 只挑多遠內的 Boss、limit 最多多久、wait 玩家離這麼遠就停下來等、patience 等多久、lost 超過這麼遠也算跟丟、
  *   engage 離 Boss 多近算開打、share 玩家要造成多少比例的傷害才算一起打贏、loot 搜 Boss 要多久、lootLimit 最久占著屍體多久
  * evade 閃避（翻臉前才有，翻臉後同一般傭兵）：察覺到的攻擊一定閃，而且打斷手上的事，次數與冷卻同玩家。early 沒有無敵的閃避多提前多久（秒）、margin 近戰多退多遠（公尺，對手會往前踏），
- *   redGap 離地上的紅色範圍多遠才算安全、redRun 跑這麼多秒內出得去就用跑的，否則用閃避
+ *   skills 每人從這幾種位移抽一種、redGap 離地上的紅色範圍多遠才算安全、redRun 跑這麼多秒內出得去就用跑的，否則用閃避
  * escort 同行：time 多久後告別、beside 玩家走動時他走在旁邊的位置 [往前, 往側]、lost 玩家離這麼遠、patience 這麼久就離去、loot 玩家離他多近他才去搜、
  *   stroll 玩家停下時在周圍閒晃：near 離玩家多遠 [近, 遠]、pause 走到之後停多久 [最短, 最長]、pace 走路速度的倍率；still 玩家停下多久才開始晃
  */
@@ -119,7 +119,7 @@ export const FRIENDS = {
   hp: 110, feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
   patience: [2, 4], forgive: 20, shun: 5, share: 16,
   hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
-  evade: { early: 0.05, margin: 0.6, redGap: 0.4, redRun: 0.3 },
+  evade: { skills: ['roll', 'dash', 'step'], early: 0.05, margin: 0.6, redGap: 0.4, redRun: 0.3 },
   escort: { time: [300, 480], beside: [3, 2.5], lost: 60, patience: 20, loot: 30, stroll: { near: [3, 7], pause: [1.5, 4], pace: 0.5, still: 0.8 } },
 };
 /**

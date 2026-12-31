@@ -4,7 +4,7 @@ import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS } from '../data/items.js';
 import {
   MERCENARY_EVASION_REACTION_WINDOW, MERCENARY_GUARD as GUARD, MERCENARY_REACTION,
-  MERCENARY_TIERS, MERCENARY_BUILDS, rollMercenaryLoadout,
+  MERCENARY_TIERS, MERCENARY_ROLL_ODDS, MERCENARY_BUILDS, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
 import { rollTemper, TEMPERS, TEMPER_RULES } from '../data/mercenaryTempers.js';
 import { SQUAD_FLOW } from '../data/reinforcements.js';
@@ -63,14 +63,14 @@ export class Mercenary extends Enemy {
       ...base, ...STANDARD_ENEMY_MOVEMENT, hp: hp ?? build, name: null, feather,
       ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr * (drill?.error ?? 1) }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
-      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
+      weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
     this.temper = temper;
     this.drill = drill;
-    this.evasionChance = k.evasion;
     this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
+    this.evasionChance = k.evasion * (this.skill.def.iframes ? MERCENARY_ROLL_ODDS : 1);
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.reactRange = k.react;
     this.calmAt = 0;              // 到這個時間解除戒備（raid.elapsed）
@@ -183,10 +183,10 @@ export class Mercenary extends Enemy {
       const dx = this.pos.x - attacker.pos.x, dz = this.pos.z - attacker.pos.z;
       return [dx || dz ? Math.atan2(dx, dz) : yaw + Math.PI];
     }
-    if (this.skill.id === 'roll') return [this.yaw];
     const side = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
     const offset = side * Math.PI / 2;
-    return [yaw + offset, yaw - offset];
+    // 往左右閃；兩側都被擋住時，翻滾有無敵，可以順著彈道往後滾
+    return [yaw + offset, yaw - offset, ...(this.skill.def.iframes ? [yaw] : [])];
   }
 
   startEvasion(yaw, attacker, lateral) {

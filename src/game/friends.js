@@ -48,7 +48,7 @@ export class Friends extends LocalKind {
       left: size,
       add: () => {
         const n = squad.members.length;
-        const m = squad.recruit({ gear: rollMercenaryLoadout(weights, { heavy: heavy && n === size - 1 }), drill: boss && HUNT_DRILL });
+        const m = squad.recruit({ gear: rollMercenaryLoadout(weights, { heavy: heavy && n === size - 1, evasions: FRIENDS.evade.skills }), drill: boss && HUNT_DRILL });
         m.nick = this.names[n];
         m.name = `奧托的熟人・${m.nick}`;
       },

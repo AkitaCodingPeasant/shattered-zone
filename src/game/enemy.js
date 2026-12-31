@@ -11,7 +11,7 @@ import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
 import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
-import { ENEMY_SKILLS } from '../data/enemyCombat.js';
+import { ENEMY_SKILL } from '../data/enemyCombat.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf, tintAimLine } from './models.js';
@@ -46,7 +46,6 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
  *  wary：在陣營表之外，額外戒備的陣營
  *  hatedBy：看到他就會主動攻擊的陣營（陣營表之外，例如黑商對男爵）
  *  tunic：衣服顏色，省略時用陣營色（Boss 競技場的隊伍色）
- *  defensiveSkill：位移留給防禦，不用於接近近戰目標
  *  mods：武器裝幾個配件（[最少, 最多] 或 'all'）；modGrades：配件稀有度機率（mods.js 的 ENEMY_MOD_GRADES，預設 soldier）
  * 盔甲等級見 difficulty.js 的 gear，沒列的陣營用 armor.js 的 ENEMY_ARMOR，換成陣營自己的裝備見 factionArmor.js；死亡時盔甲一定掉落
  */
@@ -120,7 +119,7 @@ export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, 
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
     ...(!captain && ITEMS[weapon].weapon.kind === 'melee' && meleeHandling(weapon)),
-    name: captain ? t.name : null, standard: true, skill: pick(ENEMY_SKILLS), weapon,
+    name: captain ? t.name : null, standard: true, skill: ENEMY_SKILL, weapon,
     ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction,
     ...(own && { armorTiers: captain ? [[own.captain, 1]] : own.tiers, masterArmor: captain ? own.master : 0 }),
   };
@@ -823,11 +822,6 @@ export class Enemy {
     this.face(desired, dt, 7);
     this.attackGap -= dt;
     const reach = w.def.combo[0].range + 0.3;
-    // 刺客：中距離衝刺拉近
-    if (this.skill && !this.t.defensiveSkill && !this.skill.def.iframes && this.skill.ready && d > 3.5 && d < 9 && Math.random() < dt * 1.5) {
-      this.skill.start(Math.sin(desired), Math.cos(desired));
-      return;
-    }
     if (this.outOfReach(d, reach * 0.85)) {
       this.chase(dt, this.target.pos, this.t.run);
     } else {
@@ -1112,7 +1106,7 @@ export class Enemy {
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
     const back = sk?.moving && this.rollBack; // 後滾：面向前方往後翻（渡鴉）
-    const turns = sk?.moving && !back && (sk.def.iframes || !this.t.standard); // 一般敵人衝刺、墊步時仍面向對手
+    const turns = sk?.moving && !back;
     this.mesh.rotation.y = turns ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
