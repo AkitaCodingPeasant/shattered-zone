@@ -292,7 +292,7 @@ export class Player {
       this.skillBuffer = 0;
     }
 
-    if (input.wasPressed('Mouse2') && !raid.invOpen) this.cancelAction(w);
+    if (input.wasPressed('Mouse0') && !raid.invOpen) this.cancelAction(w);
 
     // ---- 位移技能（空白鍵）----
     if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
@@ -434,8 +434,6 @@ export class Player {
           break;
         }
         if (!down || !can) break;
-        // 逐發裝填：已經有子彈就能停下來開槍
-        if (w.def.reloadEach && w.reloading && w.mag > 0 && this.triggerReady) w.cancel();
         if (w.mag <= 0 && !w.reloading) {
           if (this.triggerReady) { playTone(1400, 0.03, 0.05); this.triggerReady = false; }
           this.reload();
@@ -798,13 +796,15 @@ export class Player {
     else this.reload();
   }
 
-  /** 右鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的取消時不算 */
+  /** 左鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的確認時不算 */
   cancelAction(w) {
     if (this.ammoPick || this.runes.aiming) return;
     if (this.heal) { this.heal = null; this.raid.ui.invDirty = true; }
-    else if (w?.reloading) w.cancel();
-    else return;
-    this.holdFire = true; // 還按著左鍵的話先放開，免得空槍馬上又開始換彈
+    else if (w?.reloading) {
+      w.cancel();
+      if (w.def.reloadEach && w.mag > 0) return; // 逐發裝填：已經有子彈，同一下直接開槍
+    } else return;
+    this.holdFire = true; // 這一下只取消，不攻擊，也免得空槍馬上又開始換彈
   }
 
   reload() {
