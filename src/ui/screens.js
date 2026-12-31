@@ -265,18 +265,6 @@ export class StashScreen {
       writeSave(save);
       if (await this.onDeploy()) $('map-frame').src = 'about:blank'; // 進戰局了：放掉預覽的 3D 場景
     });
-    // 口袋、背包裡的東西全部存入倉庫
-    // 口袋／背包裡的東西全部存入倉庫（分開兩個按鈕）
-    const storeAll = (src) => this.mutate((c) => {
-      const g = src === 'pocket' ? c.pockets : c.carry.pack;
-      if (!g || g.isEmpty()) { this.flash(src === 'pocket' ? '口袋是空的' : '背包是空的'); return; }
-      const l = this.list(c, src);
-      let fail = 0;
-      for (const it of [...g.items]) if (!transfer(l, g.indexOf(it), c.stash)) fail++;
-      if (fail) this.flash('倉庫已滿，有東西沒存進去');
-    });
-    $('btn-pockets-to-stash').addEventListener('click', () => storeAll('pocket'));
-    $('btn-pack-to-stash').addEventListener('click', () => storeAll('pack'));
     $('btn-sort').addEventListener('click', () => this.mutate(({ stash }) => stash.sort()));
     $('btn-reset').addEventListener('click', () => {
       if (!confirm(`確定要清除存檔 ${currentSlot()}「${this.getSave().name}」重新開始？`)) return;
@@ -1300,7 +1288,6 @@ export class StashScreen {
     $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot: true });
     const pack = c.carry.pack;
     $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
-    $('btn-pack-to-stash').hidden = !pack;
     const vault = boxGrid(save.loadout.vault);
     $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     $('load-vault-count').textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
