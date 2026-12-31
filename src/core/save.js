@@ -6,8 +6,9 @@ import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { mailGrid, sendMail } from './mail.js';
 import { stashRows } from './stashSize.js';
-import { DEFAULT_NAME } from '../data/playerName.js';
+import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
 import { START_CLOCK } from '../data/dayCycle.js';
+import { MAPS } from '../data/maps/index.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
 const ARMOR_GIFT = () => [...ARMOR_IDS.filter((id) => id !== 'armor_leather' && id !== 'helm_leather').map((id) => makeItem(id)),
@@ -69,6 +70,54 @@ export function slotInfo(n) {
 export function deleteSlot(n) {
   for (const key of [keyOf(n), backupOf(n), unreadableOf(n)]) localStorage.removeItem(key);
   unreadable.delete(n);
+}
+
+const FILE_MARK = 'shattered-zone-save'; // 存檔檔案的記號，用來認出選錯的檔案
+
+/** 匯出存檔 n：{ name 檔名, text 內容 }。內容是存檔原文外面包一層記號 */
+export function exportSlot(n) {
+  const save = JSON.parse(localStorage.getItem(keyOf(n)));
+  const d = new Date(save.savedAt ?? Date.now()), two = (v) => String(v).padStart(2, '0');
+  const time = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+  const who = (save.name ?? `存檔${n}`).replace(/[\\/:*?|]/g, '');
+  return { name: `破碎邊境_${who}_${time}.json`, text: JSON.stringify({ type: FILE_MARK, save }) };
+}
+
+/** 檔案可能是別人給的：文字會進到介面的 HTML，先拿掉能夾帶標籤的符號 */
+const cleanText = (key, v) => {
+  if (typeof v === 'string') return v.replace(/[<>&"'`]/g, '');
+  if (v && typeof v === 'object' && Object.keys(v).some((k) => /[<>&"'`]/.test(k))) throw new Error('欄位名稱不合法');
+  return v;
+};
+
+/** 物品（連同容器裡的）是不是這個版本都認得 */
+const knownItems = (list) => (list ?? []).flat().every((it) => !it || (Object.hasOwn(ITEMS, it.id) && knownItems(it.contents)));
+
+/** 讀匯入的檔案，回傳 { save } 或 { error 給玩家看的原因 }。只檢查，不寫入 */
+export function readSaveFile(text) {
+  let file;
+  try { file = JSON.parse(text, cleanText); } catch { return { error: '檔案損壞，或不是破碎邊境的存檔。' }; }
+  if (file?.type !== FILE_MARK) return { error: '這不是破碎邊境的存檔檔案。' };
+  try {
+    const { stash, loadout: lo, armory, mail, progress } = file.save;
+    const items = [stash, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
+      ...(armory?.dolls ?? []).map((d) => [...d.armor, d.backpack]), ...(mail ?? []).map((m) => m.items)];
+    if (!items.every(knownItems) || !(progress?.maps ?? []).every((id) => MAPS.some((m) => m.id === id))) return { error: '存檔裡有這個版本沒有的內容，可能來自較新的版本。請重新整理網頁再試一次。' };
+    if (!Number.isFinite(file.save.money)) return { error: '存檔內容損壞，無法匯入。' };
+  } catch { return { error: '存檔內容損壞，無法匯入。' }; }
+  const save = parseSave(JSON.stringify(file.save));
+  if (!save) return { error: '存檔內容損壞，無法匯入。' };
+  if (save.name) save.name = cleanName(save.name);
+  return { save };
+}
+
+/** 把讀好的存檔放進存檔 n，取代原本的內容。瀏覽器空間不夠時回傳 false，原本的存檔不變 */
+export function importSlot(n, save) {
+  try { localStorage.setItem(keyOf(n), JSON.stringify(save)); } catch { return false; }
+  for (const key of [backupOf(n), unreadableOf(n)]) localStorage.removeItem(key); // 那是被取代的存檔留下的
+  unreadable.delete(n);
+  if (!save.opening) markOpeningSeen(); // 換了電腦也能跳過開場
+  return true;
 }
 
 /** 物品最低佔到第幾列 */
