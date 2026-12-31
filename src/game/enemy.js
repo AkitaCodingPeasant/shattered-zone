@@ -207,6 +207,7 @@ export class Enemy {
     this.home = pos.clone();
     this.yaw = rand(-Math.PI, Math.PI);
     this.hp = this.maxHp = this.t.hp;
+    this.fromPlayer = 0;      // 玩家總共造成多少傷害
     this.radius = 0.45;
     this.dead = false;
     this.state = 'patrol';
@@ -337,7 +338,7 @@ export class Enemy {
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
   makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, hairStyle: pick(Object.keys(HAIR_STYLES)) });
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)) });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
@@ -709,6 +710,7 @@ export class Enemy {
   damage(amount, attacker = null, opts = {}) {
     if (this.dead || (this.invuln && !opts.dot)) return;
     this.truce?.struck(attacker);
+    if (attacker === this.raid.player) this.fromPlayer += Math.min(amount, this.hp);
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
     if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom, opts.dot ? 'dot' : opts.cause); return; }

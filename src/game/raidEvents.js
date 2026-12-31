@@ -22,8 +22,8 @@ const BYPASS_COST = 60; // 車隊繞開的範圍，每格多算多少路
 const COLOR = { danger: '#ff8a6a', chance: '#ffd27a', end: '#9fc8ff' };
 
 const roll = ([a, b]) => rand(a, b);
-/** 事件計時的存檔內容：大、小事件各累積了幾秒、多少秒時發生、這一輪發生過的大事件、上一件小事件 */
-export const freshEventClock = () => ({ big: 0, bigAt: roll(TIMING.big), small: 0, smallAt: roll(TIMING.small), done: [], last: null });
+/** 事件計時的存檔內容：大、小事件各累積了幾秒、多少秒時發生、這一輪發生過的大事件、上一件小事件、還有幾局遇不到奧托的熟人 */
+export const freshEventClock = () => ({ big: 0, bigAt: roll(TIMING.big), small: 0, smallAt: roll(TIMING.small), done: [], last: null, shunned: 0 });
 
 /**
  * 戰局隨機事件：計時、挑選、預告，以及各種事件共用的零件（分幀生人、從玩家看不到的地方進場、離場）。
@@ -35,6 +35,8 @@ export class RaidEvents {
     this.raid = raid;
     this.map = MAP_EVENTS[raid.mapInfo.id] ?? null;
     this.clock = clock && this.map ? { ...freshEventClock(), ...clock, done: [...clock.done ?? []] } : null;
+    this.shunned = this.clock?.shunned > 0; // 打死過奧托的熟人，這一局遇不到他們
+    if (this.shunned) this.clock.shunned--;
     this.saved = clock;     // 沒有事件的地圖原樣帶回
     this.run = null;        // 進行中 { id, def, variant, kind, t, left 預告剩幾秒 }
     this.sim = sim;
@@ -78,7 +80,7 @@ export class RaidEvents {
       const { id, variant } = this.sim;
       this.sim = null;
       if (EVENTS[id]) this.begin(id, variant, true);
-      else this.local.simulate(id);
+      else this.local.simulate(id, variant);
     }
     this.local.update(dt);
     if (this.run) this.updateRun(dt);
@@ -323,7 +325,7 @@ export class RaidEvents {
   }
 
   /** 互動項目（格式見 interactions.js） */
-  actions() { return this.wagons.map((w) => w.action()).filter(Boolean); }
+  actions() { return [...this.wagons.map((w) => w.action()).filter(Boolean), ...this.local.actions()]; }
 
   /** 有人發出聲響：玩家的槍聲會引來封鎖中的搜索隊 */
   onNoise(pos) { this.run?.live && this.run.kind.onNoise?.(pos); }

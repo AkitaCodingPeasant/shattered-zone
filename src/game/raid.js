@@ -1110,9 +1110,9 @@ export class Raid {
       if (seen) e.seenAt = this.elapsed;
       // 隊友正看著的 Boss 整隻顯示，視野陰影照常蓋在上面
       const shared = p.alive && !!e.isBoss && this.simulationAllies.some((ally) => ally.alive && ally.sees && ally.target === e);
-      // 被標記（探知範圍內、探測箭的探測區內、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
+      // 被標記（探知範圍內、探測箭的探測區內、奧托的熟人看著、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
       // 身體不受標記影響，仍依視野顯示全部、一部分或完全不顯示。
-      const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) ||
+      const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) || !!this.events?.local.shows(e) ||
         (!seen && afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
       e.clip.set(p.alive && !shared);
       e.clip.hide(p.alive && !seen && !shared);
@@ -2264,6 +2264,7 @@ export class Raid {
     const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
       (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
     e.die();
+    e.squad?.onLoss?.(killer);
     // 擊飛時身體會離開原地，搜索點與視野判定跟著落地處
     e.pos.copy(this.falls.start(e, { cause, from: attackFrom }));
     if (e.summoner) return;
@@ -2275,12 +2276,13 @@ export class Raid {
         ally.reactToShot(attackFrom);
       }
     }
-    const byPlayer = killer === this.player;
+    const shared = !!this.events?.local.credits(e, killer); // 和奧托的熟人一起打贏的 Boss
+    const byPlayer = killer === this.player || shared;
     if (byPlayer) {
       this.kills++;
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
       this.operations?.onKill(e);
-      this.achievements?.onKill(e, cause);
+      this.achievements?.onKill(e, shared ? null : cause);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
@@ -2333,6 +2335,7 @@ export class Raid {
     if (!e.isBoss) weapons.forEach(wearDroppedWeapon); // Boss 遺物是全新的
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     for (const it of e.pack?.contents ?? []) it.hidden = true;
+    this.events?.local.onKill(e, killer);
     if (byPlayer) {
       playTone(600, 0.1, 0.08, 'triangle');
     }

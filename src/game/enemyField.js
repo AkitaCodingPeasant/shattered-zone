@@ -27,6 +27,9 @@ function hasSupplies(c) {
   return !c.grid.isEmpty() || (c.overflow && !c.overflow.isEmpty()) || c.body?.backpack?.contents?.length > 0;
 }
 
+const packCells = (item) => (item ? packGrid(item).cells : 0);
+const biggerPack = (e, c) => packCells(c.body?.backpack) > packCells(e.pack);
+
 /** 巡邏空檔的治療、搜刮與屍體換裝。戰鬥與逃跑沿用敵人的狀態機。 */
 export class EnemyFieldActions {
   constructor(enemy) {
@@ -96,6 +99,7 @@ export class EnemyFieldActions {
     e.raid.advanceContainerSearch(c, dt, e);
     if (!c.searched || this.searchT < c.reveal || e.raid.isLootPointerBusy(c)) return true;
     if (c.body && (e.faction === 'wanderer' || e.f.upgrades)) this.upgrade(c);
+    if (e.swapsPack) this.swapPack(c);
     this.takeSupplies(c);
     this.checked.add(c);
     this.stop();
@@ -160,13 +164,13 @@ export class EnemyFieldActions {
     const e = this.enemy;
     let best = null, bestPriority = -1, bestDistance = Infinity;
     for (const c of e.raid.containers) {
-      if (c.kind === 'pile' || c.lock || c.guard?.() || this.checked.has(c)) continue;
+      if (c.kind === 'pile' || c.lock || c.guard?.(e) || this.checked.has(c)) continue;
       const distance = c.pos.distanceTo(e.pos);
       if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c)) || (e.group && !e.group.allowsLoot(e, c))) continue;
       const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
       const upgrade = body && (bestWeaponSlot(e, body) >= 0 ||
         (e.f.upgrades && body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i]))));
-      if (!upgrade && !hasSupplies(c)) continue;
+      if (!upgrade && !hasSupplies(c) && !(e.swapsPack && biggerPack(e, c))) continue;
       const priority = upgrade ? 1 : 0;
       if (priority < bestPriority || (priority === bestPriority && distance >= bestDistance)) continue;
       if (!e.raid.world.hasSightLOS(e.pos.x, e.pos.z, c.pos.x, c.pos.z, e.pos.y)) continue;
@@ -200,6 +204,15 @@ export class EnemyFieldActions {
       armor[i] = item;
     }
     if (armor.some((item, i) => item !== e.armor[i])) e.setLootArmor(armor);
+  }
+
+  /** 屍體的背包比較大就換過來，自己的東西一起搬，舊背包留在屍體上（奧托的熟人） */
+  swapPack(c) {
+    if (!biggerPack(this.enemy, c)) return;
+    const e = this.enemy, pack = c.body.backpack, old = e.pack, mine = old?.contents?.splice(0) ?? [];
+    e.raid.setBodyPack(c, old ?? null);
+    e.setPack(pack);
+    for (const it of mine) if (e.bag.add(it) > 0) e.raid.addBodyOverflow(c, it);
   }
 
   takeSupplies(c) {

@@ -52,7 +52,7 @@ const darken = (hex, k) => new THREE.Color(hex).multiplyScalar(1 - k).getHex();
 // =========================================================
 /**
  * opts：tunic 衣服顏色、accent 陣營色（袖口、羽飾）、faction（'player' 或陣營 id，決定帽子披風）、
- *       badge 事件部隊的標誌（troopBadge.js）、skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
+ *       badge 事件部隊的標誌（troopBadge.js）、feather 傭兵羽毛的顏色（不填是黑色）、skin / hair 顏色序號（不填隨機）、hairStyle 髮型、plain 素面身體（Boss 用，外面會蓋上自己的衣甲）
  */
 export function makeChibi(opts = {}) {
   const root = new THREE.Group();
@@ -123,7 +123,7 @@ export function makeChibi(opts = {}) {
   };
   addGear(root, opts.faction ?? 'player');
   if (!opts.plain) root.userData.hatFit = HAT_FIT[opts.faction] ?? null;
-  if (opts.faction === 'mercenary') addMercenaryHeadwear(root);
+  if (opts.faction === 'mercenary') addMercenaryHeadwear(root, opts.feather);
   // 帽子與面罩跟著頭轉（造型函式用的是 inner 座標）
   for (const o of [...inner.children]) if (o.userData.hat || o.userData.worn) { o.position.y -= HEAD_Y; head.add(o); }
   // 隊長：背後多一件陣營色披風（獵巫者人人有披風，改成至少有 3 級的銀滾邊）
@@ -289,8 +289,8 @@ const FEATHER_MOUNT = {
   circlet: [0.28, 0.11, -0.10],
 };
 
-/** 傭兵的黑羽毛跟著佩戴的頭飾調整位置。 */
-function addMercenaryHeadwear(char) {
+/** 傭兵的羽毛跟著佩戴的頭飾調整位置。一般是黑色，奧托的熟人是藍色 */
+function addMercenaryHeadwear(char, color = 0x141417) {
   const u = char.userData;
   const cloth = mat('mercenaryCap', 0x29292c);
   const band = mat('mercenaryCapBand', 0x1b1b1d);
@@ -314,7 +314,7 @@ function addMercenaryHeadwear(char) {
     12, 0.008, 5, false,
   ));
   const feather = new THREE.Group();
-  feather.add(part(vane, mat('mercenaryFeather', 0x141417, { r: 0.82, side: THREE.DoubleSide })),
+  feather.add(part(vane, mat(`mercenaryFeather${color}`, color, { r: 0.82, side: THREE.DoubleSide })),
     part(quill, mat('mercenaryFeatherQuill', 0x353539), 0, 0, 0.003));
   feather.rotation.set(-0.62, 0.18, -0.38);
   u.head.add(feather);

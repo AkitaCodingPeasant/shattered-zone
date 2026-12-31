@@ -49,14 +49,14 @@ function pickBuild() {
   return MERCENARY_BUILDS.find(([, w]) => (r -= w) < 0) ?? MERCENARY_BUILDS[0];
 }
 
-class Mercenary extends Enemy {
-  constructor(raid, pos, squad) {
-    const gear = rollMercenaryLoadout(raid.difficulty.mercenaries);
+export class Mercenary extends Enemy {
+  /** gear 指定裝備（rollMercenaryLoadout 的格式）；feather 帽子上羽毛的顏色 */
+  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), feather } = {}) {
     const kind = ITEMS[gear.weapon].weapon.kind;
     const [hp, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
-      ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null,
+      ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null, feather,
       ...(base.aimTime && { aimTime: base.aimTime * k.aimTime, aimErr: base.aimErr * k.aimErr }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
@@ -269,7 +269,7 @@ class Mercenary extends Enemy {
   }
 }
 
-class MercenarySquad {
+export class MercenarySquad {
   /** stay：再待幾秒就撤離（模擬器的小隊沒有撤離點，不會離開） */
   constructor(raid, id, spawn, waypoints, exits, mission, stay = Infinity) {
     this.raid = raid;
@@ -580,8 +580,8 @@ export function squadSpots(raid) {
     .map(([x, z]) => ({ x, z, pos: walkablePoint(world, x, z) })).filter(({ pos }) => pos);
 }
 
-/** 建立一隊還沒有隊員的傭兵，用 squad.recruit() 逐一加入。stay：再待幾秒就撤離 */
-export function createSquad(raid, number, { x, z, pos }, stay) {
+/** 建立一隊還沒有隊員的傭兵，用 squad.recruit() 逐一加入。stay：再待幾秒就撤離；Squad：小隊的類別 */
+export function createSquad(raid, number, { x, z, pos }, stay, Squad = MercenarySquad) {
   const { world } = raid, { map } = world;
   const waypoints = map.districts.map((d) => walkablePoint(world, d.x, d.y)).filter(Boolean);
   if (!waypoints.length) waypoints.push(...map.enemySpawns.map(([ex, ez]) => walkablePoint(world, ex, ez)).filter(Boolean));
@@ -590,7 +590,7 @@ export function createSquad(raid, number, { x, z, pos }, stay) {
   const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
     .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))
     .map((e) => ({ ...e, pos: world.cellCenter(e.x, e.y) }));
-  return new MercenarySquad(raid, `mercenary-${number}`, pos, waypoints, exits, assignMission(raid, waypoints), stay);
+  return new Squad(raid, `mercenary-${number}`, pos, waypoints, exits, assignMission(raid, waypoints), stay);
 }
 
 /** 開局就在場的小隊。每隊進度不同，有的一開始就要撤離 */

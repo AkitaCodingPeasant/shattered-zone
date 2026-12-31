@@ -31,6 +31,8 @@ export class LocalEvents {
     this.nextAt = 0;    // 再過幾秒放下一件
     this.last = null;
     this.placed = false;
+    this.tips = [];     // 熟人告訴玩家的地點 { pos, r, tone, over() 什麼時候拿掉 }
+    this.squads = [];   // 奧托的熟人的小隊，事件結束後還在離場路上
   }
 
   /** 有事件正在進行，大事件要等它結束 */
@@ -43,6 +45,8 @@ export class LocalEvents {
   }
 
   update(dt) {
+    this.squads = this.squads.filter((s) => { s.update(dt); return s.members.some((m) => m.alive); });
+    this.tips = this.tips.filter((tip) => !tip.over());
     this.active = this.active.filter((run) => {
       run.t += dt;
       if (!run.kind.update(dt)) return true;
@@ -67,7 +71,7 @@ export class LocalEvents {
   // ---------- 放置 ----------
   /** 放一件待命的事件，回傳有沒有找到地點 */
   place() {
-    const using = [...this.waiting, ...this.active].map((e) => e.id), { kinds } = this.map;
+    const using = [...this.waiting, ...this.active].map((e) => e.id), kinds = this.map.kinds.filter((id) => id !== 'friends' || !this.d.shunned);
     const free = kinds.filter((id) => !using.includes(id)), fresh = free.filter((id) => id !== this.last);
     const id = pick(fresh.length ? fresh : free.length ? free : kinds), pos = this.findSite();
     if (!pos) return false;
@@ -114,8 +118,8 @@ export class LocalEvents {
   }
 
   // ---------- 開始 ----------
-  begin(id, site) {
-    const def = LOCAL_EVENTS[id], kind = new LOCAL_KINDS[id](this, site);
+  begin(id, site, variant) {
+    const def = LOCAL_EVENTS[id], kind = new LOCAL_KINDS[id](this, site, variant);
     this.active.push({ id, def, kind, t: 0 });
     kind.start();
     chime();
@@ -123,15 +127,21 @@ export class LocalEvents {
   }
 
   /** 特殊事件模擬器：放在玩家附近，馬上開始 */
-  simulate(id) {
+  simulate(id, variant) {
     const { player } = this.raid, [min, max] = LOCAL.sim, d = (pos) => flat(pos, player.pos);
     const site = this.search((pos) => d(pos) >= min && d(pos) <= max && this.d.clear(pos, LOCAL.clear))
       ?? this.search((pos) => this.d.clear(pos, LOCAL.clear) && d(pos) < max * 2) ?? this.search((pos) => this.d.clear(pos, LOCAL.clear));
-    if (site) this.begin(id, site);
+    if (site) this.begin(id, site, variant);
   }
 
+  // ---------- 奧托的熟人用的掛鉤 ----------
+  actions() { return this.active.flatMap(({ kind }) => kind.actions?.() ?? []); }
+  shows(e) { return this.active.some(({ kind }) => kind.shows?.(e)); }
+  credits(e, killer) { return this.active.some(({ kind }) => kind.credits?.(e, killer)); }
+  onKill(e, killer) { for (const { kind } of this.active) kind.onKill?.(e, killer); }
+
   // ---------- 給畫面用 ----------
-  marks() { return this.active.flatMap(({ def, kind }) => kind.marks().map((m) => ({ tone: def.tone, ...m }))); }
+  marks() { return [...this.active.flatMap(({ def, kind }) => kind.marks().map((m) => ({ tone: def.tone, ...m }))), ...this.tips.map(({ pos, r, tone }) => ({ type: 'circle', pos, r, tone }))]; }
   hud() {
     return this.active.map(({ def, kind }) => {
       const left = kind.left?.();

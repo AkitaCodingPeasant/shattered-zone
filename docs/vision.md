@@ -92,7 +92,7 @@
 
 ```
 seen   = partlySeen(e)       // 視線規則＋視野距離／瞄準扇形
-marked = 探知符文範圍內 或 探測區覆蓋（scout.covers）或 殘影時間內（看不到之後 elapsed - e.seenAt <= armorAfterimage）
+marked = 探知符文範圍內 或 探測區覆蓋（scout.covers）或 奧托的熟人看著（events.local.shows）或 殘影時間內（看不到之後 elapsed - e.seenAt <= armorAfterimage）
 shared = Boss 模擬的隊友（raid.simulationAllies）正看著這名 Boss
 clip.set(!shared)；clip.hide(!seen && !shared)；clip.mark(marked)
 mesh.visible = seen || marked || shared

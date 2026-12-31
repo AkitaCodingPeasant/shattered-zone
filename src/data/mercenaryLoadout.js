@@ -68,8 +68,12 @@ function pickArmor(ids) {
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
 const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 
-/** weights：{ light, regular, full } 的權重 */
-export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
+// 全身 5 級甲：抗射剛好 5 級、紫色以下的胸甲與頭盔
+const heavyArmor = armor.map((ids) => ids.filter((id) => ITEMS[id].armor.ranged === 5 && rarityOf(ITEMS[id]) <= 4));
+
+/** weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人） */
+export function rollMercenaryLoadout(weights, { heavy = false } = {}) {
+  const { light: lightW, regular, full: fullW } = heavy ? { light: 0, regular: 0, full: 1 } : weights;
   const roll = Math.random() * (lightW + regular + fullW);
   const tier = roll < lightW ? 'light' : roll < lightW + regular ? 'regular' : 'full';
   const light = tier === 'light';
@@ -83,7 +87,8 @@ export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
   if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
   const worn = light ? [null, null] : [pickArmor(armor[0]), pickArmor(full ? armor[1] : [null, ...armor[1]])];
-  if (full && Math.random() < MASTER_ARMOR_CHANCE) {
+  if (heavy) heavyArmor.forEach((ids, i) => { worn[i] = pick(ids); });
+  else if (full && Math.random() < MASTER_ARMOR_CHANCE) {
     const id = pick(MASTER_ARMOR);
     worn[armorIndex(id)] = id;
   }

@@ -17,7 +17,7 @@ import { CARGO } from './raidEvents.js';
  *   sim        模擬器把事件放在離玩家多遠的地方 [最近, 最遠]
  * LOCAL_EVENTS 每種事件：name 名稱、tone 地圖標記顏色（'danger' 紅、'chance' 金）、hint 靠近時的那一行字、note 模擬器的說明
  * LOCAL_MAPS 每張地圖：kinds 會發生哪幾種；foes 狹路相逢的兩方；wagon、courier、bounty 可能是哪些陣營（獵團對玩家中立，不當要犯）；
- *   easy 新手圖：人數減半、戰利品降一級
+ *   easy 新手圖：人數減半、戰利品降一級、熟人不邀請打 Boss
  */
 export const LOCAL = { every: [240, 480], first: 2, max: 3, wake: 150, wait: 600, far: 150, apart: 120, exit: 60, boss: 60, edge: 12, open: 4, hush: 480, clear: 60, sim: [90, 130] };
 
@@ -27,17 +27,18 @@ export const LOCAL_EVENTS = {
   stranded: { name: '拋錨的貨車', tone: 'chance', hint: '附近有輛貨車壞在路上', note: '只有少數人留守。四分鐘後車主帶人回來，修三分鐘後把車拉走。' },
   courier: { name: '趕路的信差', tone: 'chance', hint: '附近有信差經過', note: '帶著四名護衛，途中休息兩次。身上必有一把藍色鑰匙，不一定是這張地圖的。' },
   bounty: { name: '懸賞要犯', tone: 'danger', hint: '附近有懸賞要犯紮營', note: '要犯比一般隊長耐打、反應更快，帶著五名手下。身上有賞金袋與一件藍色武器或配件。' },
+  friends: { name: '奧托的熟人', tone: 'chance', hint: '附近有奧托的熟人，帽子上插著藍羽毛', note: '一到三人，不收錢。可以打招呼拿物資、交換消息；單人可以同行，有時會邀你一起打 Boss。' },
 };
 
 export const LOCAL_MAPS = {
-  ferry: { easy: true, kinds: ['scavenger', 'stranded'], wagon: ['witch'] },
+  ferry: { easy: true, kinds: ['scavenger', 'stranded', 'friends'], wagon: ['witch'] },
   harbor: {
-    kinds: ['standoff', 'scavenger', 'stranded', 'courier', 'bounty'],
+    kinds: ['standoff', 'scavenger', 'stranded', 'courier', 'bounty', 'friends'],
     foes: [['merchant', 'witch'], ['witch', 'raider'], ['raider', 'regular']],
     wagon: ['merchant', 'witch'], courier: ['merchant', 'witch'], bounty: ['raider', 'merchant', 'witch'],
   },
   windpass: {
-    kinds: ['standoff', 'scavenger', 'stranded', 'courier', 'bounty'],
+    kinds: ['standoff', 'scavenger', 'stranded', 'courier', 'bounty', 'friends'],
     foes: [['tribe', 'witch'], ['witch', 'raider'], ['tribe', 'regular'], ['merchant', 'witch']],
     wagon: ['witch', 'tribe', 'merchant'], courier: ['merchant', 'witch', 'tribe'], bounty: ['raider', 'merchant', 'witch'],
   },
@@ -100,8 +101,44 @@ export const strandedCargo = (faction, easy) => plain(CARGO[faction], easy ? [4,
 /** 信差的背包除了鑰匙以外的東西 */
 export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entries: [['tobacco', 3, 1, 3], ['candles', 3, 1, 2], ['old_book', 3, 1, 1], ['bandage', 3, 1, 2], ['smuggler_coin', 2, 1, 1]] } };
 
+// ---------- 奧托的熟人 ----------
+/**
+ * feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
+ * heavy 其中一人穿 5 級甲的機率 [單人, 兩人以上]；time 沒有同行時待多久 [最短, 最長]
+ * notice、forget 玩家走進這麼近他們會停下來、離開這麼遠才繼續做自己的事
+ * patience 平時 [幾下]、交戰中 [幾下] 誤傷就翻臉，forgive 這麼久沒再打到就不計較；打死人一定翻臉
+ * shun 打死過熟人之後，幾局不再遇到；share 共享視野的距離（中間不能隔牆）
+ * hunt 一起打 Boss：chance 邀請的機率、range 只挑多遠內的 Boss、limit 最多多久、wait 玩家離這麼遠就停下來等、patience 等多久、lost 超過這麼遠也算跟丟、
+ *   engage 離 Boss 多近算開打、share 玩家要造成多少比例的傷害才算一起打贏、loot 搜 Boss 要多久、lootLimit 最久占著屍體多久
+ * escort 同行：time 多久後告別、near 跟到多近停下 [停, 走]、lost 玩家離這麼遠、patience 這麼久就離去、loot 玩家離他多近他才去搜
+ */
+export const FRIENDS = {
+  feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
+  patience: [2, 4], forgive: 20, shun: 5, share: 16,
+  hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
+  escort: { time: [300, 480], near: [5, 8], lost: 60, patience: 20, loot: 30 },
+};
+export const FRIEND_NAMES = ['柯林', '多恩', '布蕾妲', '赫夫', '伊芙', '馬提亞', '奈爾', '蘿莎', '尤根', '提爾達'];
+/** 打招呼送的物資，另外加一份玩家手上武器的彈藥 ammo 發 */
+export const FRIEND_GIFT = { ammo: 12, table: { rolls: [2, 3], entries: [['bandage', 5, 1, 2], ['medkit', 2, 1, 1], ['suture', 3, 1, 1], ['tobacco', 2, 1, 2]] } };
+
+/** 台詞。{boss}、{news} 會換成名稱與方位；每組隨機挑一句（邀請是逐頁） */
+export const FRIEND_LINES = {
+  greet: ['奧托常提起你。這點東西拿去用，別跟我們客氣。', '藍衣服的，你就是奧托說的那個人吧？多帶點繃帶，總會用到。', '自己人。東西不多，拿著，路上小心。'],
+  gift: '收下物資',
+  news: ['我們剛從那邊過來。{news}，我替你標在地圖上了。', '有件事你或許用得上：{news}。地圖拿來，我標給你看。'],
+  noNews: ['今天沒什麼新鮮事。安靜成這樣，反而要小心。'],
+  hunt: ['我們正要去收拾{boss}。多一個人多一分把握，要不要一起來？', '規矩先說好：誰砍下最後一刀，東西就歸誰。是我們的，就讓我們先挑，剩下的給你。', '跟緊一點。等太久，我們就自己上了。'],
+  huntAlone: ['我正要去收拾{boss}。多一個人多一分把握，要不要一起來？', '規矩先說好：誰砍下最後一刀，東西就歸誰。是我的，就讓我先挑，剩下的給你。', '跟緊一點。等太久，我就自己上了。'],
+  escort: ['反正順路，陪你走一段吧。不收錢，奧托的朋友就是我的朋友。', '只有一件事：我打倒的，讓我先搜。'],
+};
+
 /** 特殊事件模擬器的清單，格式見 eventSim.js */
-export const localSimList = () => Object.entries(LOCAL_MAPS).flatMap(([map, { kinds }]) => kinds.map((id) => ({
+const start = (name, variant = {}) => ({ name, setup: { spawn: null, variant, clock: 12 } });
+const FRIEND_STARTS = [start('單人'), start('單人，穿 5 級甲', { heavy: true }), start('三人，正在趕路', { size: 3, moving: true, invite: false })];
+const FRIEND_HUNTS = [start('單人，邀你打 Boss', { size: 1, invite: true }), start('三人，邀你打 Boss', { size: 3, invite: true })];
+FRIEND_STARTS.slice(0, 2).forEach((s) => Object.assign(s.setup.variant, { size: 1, invite: false }));
+export const localSimList = () => Object.entries(LOCAL_MAPS).flatMap(([map, { kinds, easy }]) => kinds.map((id) => ({
   kind: 'random', id, map, name: LOCAL_EVENTS[id].name, note: `${LOCAL_EVENTS[id].note}（正式戰局要走近才會發生）`,
-  starts: [{ name: '開始', setup: { spawn: null, variant: {}, clock: 12 } }],
+  starts: id === 'friends' ? [...FRIEND_STARTS, ...(easy ? [] : FRIEND_HUNTS)] : [start('開始')],
 })));

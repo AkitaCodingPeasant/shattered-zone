@@ -7,6 +7,8 @@ import { enemyProfile } from './enemy.js';
 import { EnemyGroup } from './enemyGroup.js';
 import { FACTIONS } from './factions.js';
 import { Grunt } from './grunt.js';
+import { Friends } from './friends.js';
+import { LocalKind } from './localKind.js';
 import { MarchGroup } from './marchGroup.js';
 import { createSquad } from './mercenaries.js';
 
@@ -15,25 +17,6 @@ const alive = (group) => group?.alive.length > 0;
 const GRAB_REACH = 4;   // 傭兵隊長離屍體多近開始翻（公尺）
 const CREW_REACH = 12;  // 回來修車的人離貨車多近就算到了（公尺）
 const FADE = 45;        // 離場的人離玩家多遠、又看不到時就消失（公尺）
-
-/**
- * 每種區域事件做什麼。l 是 LocalEvents，site 是中心；生人、離場等共用零件在 this.d（RaidEvents）。
- *   start()     玩家走近、正式開始
- *   update(dt)  每格呼叫，回傳 true = 事件結束
- *   end()       結束時的處理
- *   marks()     地圖標記（格式見 ui/raidMap.js 的 drawEvent）；text()、left() 右上角的說明與剩幾秒
- */
-class LocalKind {
-  constructor(l, site) {
-    this.l = l;
-    this.d = l.d;
-    this.raid = l.raid;
-    this.map = l.map;
-    this.site = site;
-    this.t = 0;
-  }
-  circle(r, pos = this.site) { return { type: 'circle', pos, r }; }
-}
 
 // ---------- 狹路相逢 ----------
 class Standoff extends LocalKind {
@@ -162,7 +145,7 @@ class Scavenger extends LocalKind {
     const near = raid.mercenarySquads.filter((s) => s.leader?.alive && !s.withdrawing && !s.engaged && flat(s.leader.pos, prey.pos) < SCAVENGER.reach && raid.world.connected(s.leader.pos, prey.pos))
       .sort((a, b) => flat(a.leader.pos, prey.pos) - flat(b.leader.pos, prey.pos))[0];
     if (near) { this.send(near); return; }
-    const room = raid.mapInfo.mercenaries[1] - raid.mercenaries.filter((m) => m.alive).length;
+    const room = raid.mapInfo.mercenaries[1] - raid.mercenaries.filter((m) => m.alive && !m.squad.friendly).length;
     const pos = room > 0 ? d.entry(prey.pos, { min: 60 }) : null;
     if (!pos) return;
     const [x, z] = raid.world.toCell(pos.x, pos.z), squad = createSquad(raid, `event-${Math.round(raid.elapsed)}`, { x, z, pos }, SCAVENGER.limit);
@@ -369,4 +352,4 @@ class Bounty extends LocalKind {
   text() { return '帶著手下紮營，之後離開'; }
 }
 
-export const LOCAL_KINDS = { standoff: Standoff, scavenger: Scavenger, stranded: Stranded, courier: Courier, bounty: Bounty };
+export const LOCAL_KINDS = { standoff: Standoff, scavenger: Scavenger, stranded: Stranded, courier: Courier, bounty: Bounty, friends: Friends };

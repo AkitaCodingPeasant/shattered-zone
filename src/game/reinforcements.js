@@ -47,7 +47,7 @@ export class Reinforcements {
     });
     const due = this.arrivals.findIndex((at) => at <= elapsed);
     if (due < 0) return;
-    const room = this.squadCap - raid.mercenaries.filter((m) => m.alive).length;
+    const room = this.squadCap - raid.mercenaries.filter((m) => m.alive && !m.squad.friendly).length;
     if (room <= 0) return;
     const spot = squadSpots(raid).find(({ pos }) => this.hidden(pos, SQUAD_FLOW.distance)
       && !raid.actors.some((a) => a.alive && a.pos.distanceTo(pos) < 15));
