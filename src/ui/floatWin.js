@@ -1,5 +1,6 @@
 import { ItemViewer } from './itemViewer.js';
 import { modelOf } from '../game/itemModel.js';
+import { AMMO_SLOT } from '../core/loadedAmmo.js';
 import { FIXED } from '../core/slots.js';
 import { partAt } from './partWin.js';
 
@@ -74,7 +75,7 @@ export class FloatWins {
         return;
       }
       const slot = this.layer.contains(e.target) && e.target.closest('[data-part]'), win = slot && this.winOf(slot);
-      if (win) first = { win, at: slot.dataset.part === FIXED ? FIXED : +slot.dataset.part, t: performance.now(), x: e.clientX, y: e.clientY };
+      if (win) first = { win, at: slot.dataset.part === FIXED || slot.dataset.part === AMMO_SLOT ? slot.dataset.part : +slot.dataset.part, t: performance.now(), x: e.clientX, y: e.clientY };
     }, true);
     for (const type of ['click', 'dblclick']) document.addEventListener(type, (e) => {
       if (!eat) return;

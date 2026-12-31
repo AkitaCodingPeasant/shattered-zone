@@ -2981,7 +2981,8 @@ export class Raid {
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; } // 容器：格子 ↔ 詳情
     if (win.host) { // 裝在武器上的配件
       const parts = this.modList(win.host);
-      if (act === 'detach' && !parts.readonly && !transfer(parts, partPlace(win), p.bag)) this.ui.message('背包已滿', '#ff8a6a');
+      if (act === 'detach' && win.item.loaded) this.unload(win.host);
+      else if (act === 'detach' && !parts.readonly && !transfer(parts, partPlace(win), p.bag)) this.ui.message('背包已滿', '#ff8a6a');
       return;
     }
     const loc = this.locate(it);

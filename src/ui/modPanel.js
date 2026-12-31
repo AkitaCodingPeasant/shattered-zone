@@ -2,7 +2,7 @@ import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weapo
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
-import { compareHead, compareRow } from './compare.js';
+import { afterText, compareHead, compareRow } from './compare.js';
 import { FIXED } from '../core/slots.js';
 import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from './itemCell.js';
 
@@ -11,7 +11,7 @@ import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from
  * 配件槽的格子 data-src="mod" data-idx=槽位序號；候選配件是它們原本所在的格子（背包／倉庫，或裡面的容器），
  * 另外帶 data-install=槽位序號，點擊就裝進該槽，也可以直接拖曳。
  * 武器內建的刻印也佔一格，但不是物品：沒有 data-src，所以拖不動、拆不掉。
- * 帶 data-part 的格子連點兩下，另開視窗檢視那件配件或刻印（floatWin.js、partWin.js）。
+ * 帶 data-part 的格子連點兩下，另開視窗檢視那件配件、刻印或彈藥（floatWin.js、partWin.js）。
  */
 
 /** 槽位變少時，把選中的槽位拉回範圍內；沒有配件槽的遠程武器選彈匣 */
@@ -104,7 +104,7 @@ export function statsHTML(item, preview = null, vs = null) {
     if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
     const diff = Math.abs(b - a) > 1e-6;
     const cls = !diff ? '' : good === 0 ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down';
-    return `<div class="st"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${fmt(b, next)}</b>` : ''}</div>`;
+    return `<div class="st"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;
   }).join('');
   const flags = Object.keys(next.flags || {}).map((f) => {
     const isNew = !(cur.flags && cur.flags[f]);
@@ -129,7 +129,7 @@ function fixedCell(d, eng) {
 function ammoCell(ammo, src, selected) {
   const name = !ammo.cap ? '箭矢' : `${ammo.cap === 1 ? '槍膛' : '彈匣'} ${ammo.qty}/${ammo.cap}`;
   const item = ammo.qty || !ammo.cap ? { id: ammo.id, qty: ammo.qty } : null;
-  return `<div class="mslot ammo-slot ${selected ? 'sel' : ''}"><span class="sname">${name}</span>${itemCell(item, src, 0, { emptyLabel: '空', noBadge: true })}<div class="ammo-load"><i></i></div></div>`;
+  return `<div class="mslot ammo-slot ${selected ? 'sel' : ''}"${item ? ` data-part="${AMMO_SLOT}"` : ''}><span class="sname">${name}</span>${itemCell(item, src, 0, { emptyLabel: '空', noBadge: true })}<div class="ammo-load"><i></i></div></div>`;
 }
 
 /** 選中彈匣：目前彈藥的效果、可以換的彈藥 */

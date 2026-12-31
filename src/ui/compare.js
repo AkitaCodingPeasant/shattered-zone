@@ -41,11 +41,14 @@ export function compareHead(vs) {
     : vs.list.map((x, i) => `<button data-vs="${i}" class="${x.item === vs.sel ? 'on' : ''}">${name(x)}</button>`).join('')}</div>`;
 }
 
+/** 「from → to」右邊那個數字的寫法：左邊已經寫了「每發」就不再重複 */
+export const afterText = (from, to) => (from.startsWith('每發 ') ? to.replace('每發 ', '') : to);
+
 /** 一列數值；good：1 越大越好、-1 越小越好、0 中性。a、b 是比較用的數字，from、to 是顯示的文字 */
 export function compareRow(name, a, b, from, to, good) {
   const same = Math.abs(b - a) < 1e-6;
   if (same && from === to) return `<div class="st"><span>${name}</span><b>${to}</b></div>`;
-  return `<div class="st"><span>${name}</span><b class="was">${to.startsWith('每發 ') ? from.replace('每發 ', '') : from}</b><i>→</i><b class="${same || !good ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down'}">${to}</b></div>`;
+  return `<div class="st"><span>${name}</span><b class="was">${from}</b><i>→</i><b class="${same || !good ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down'}">${afterText(from, to)}</b></div>`;
 }
 
 const times = (v) => `×${+v.toFixed(2)}`;

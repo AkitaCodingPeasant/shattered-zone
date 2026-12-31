@@ -780,7 +780,8 @@ export class StashScreen {
     if (act === 'flip') { win.info = !win.info; win.fitted = false; return; }
     if (win.host) {
       const parts = this.partsOf(c, win.host);
-      if (act === 'detach' && !parts.readonly && !transfer(parts, partPlace(win), c.stash)) this.flash(this.fullText);
+      if (act === 'detach' && win.item.loaded) this.unload(c, win.host);
+      else if (act === 'detach' && !parts.readonly && !transfer(parts, partPlace(win), c.stash)) this.flash(this.fullText);
       return;
     }
     const loc = this.locate(c, it);
