@@ -29,6 +29,8 @@ export const MERCENARY_TIERS = {
   regular: { react: [0.25, 0.75], aimTime: 0.85, aimErr: 0.8, windup: 0.92, gap: 0.85, evasion: 0.75, cooldown: 1.7 },
   full: { react: [0, 0.45], aimTime: 0.7, aimErr: 0.6, windup: 0.85, gap: 0.7, evasion: 0.85, cooldown: 1.4 },
 };
+/** 傭兵的生命：依權重抽一種體格 [生命, 權重, 拿近戰武器時沿用的敵人種類]，和一般敵人的武器比例無關 */
+export const MERCENARY_BUILDS = [[60, 30, 'bandit'], [110, 25, 'swordsman'], [70, 45, 'bandit']];
 // 抽中閃避後，理想起手時間額外延遲 0～0.3 秒。
 export const MERCENARY_EVASION_REACTION_WINDOW = 0.3;
 const EVASION_SKILLS = ['roll', 'dash', 'step'];
@@ -66,8 +68,12 @@ function pickArmor(ids) {
 const packs = Object.keys(ITEMS).filter((id) => ITEMS[id].pack && ordinary(id));
 const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 
-/** weights：{ light, regular, full } 的權重 */
-export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
+// 全身 5 級甲：抗射剛好 5 級、紫色以下的胸甲與頭盔
+const heavyArmor = armor.map((ids) => ids.filter((id) => ITEMS[id].armor.ranged === 5 && rarityOf(ITEMS[id]) <= 4));
+
+/** weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人） */
+export function rollMercenaryLoadout(weights, { heavy = false } = {}) {
+  const { light: lightW, regular, full: fullW } = heavy ? { light: 0, regular: 0, full: 1 } : weights;
   const roll = Math.random() * (lightW + regular + fullW);
   const tier = roll < lightW ? 'light' : roll < lightW + regular ? 'regular' : 'full';
   const light = tier === 'light';
@@ -81,7 +87,8 @@ export function rollMercenaryLoadout({ light: lightW, regular, full: fullW }) {
   if (!light) supplies.push(makeItem(full ? 'medkit' : 'bandage'));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
   const worn = light ? [null, null] : [pickArmor(armor[0]), pickArmor(full ? armor[1] : [null, ...armor[1]])];
-  if (full && Math.random() < MASTER_ARMOR_CHANCE) {
+  if (heavy) heavyArmor.forEach((ids, i) => { worn[i] = pick(ids); });
+  else if (full && Math.random() < MASTER_ARMOR_CHANCE) {
     const id = pick(MASTER_ARMOR);
     worn[armorIndex(id)] = id;
   }

@@ -6,7 +6,7 @@
  *   damage   玩家受到的傷害倍率（含 Boss 與流血等持續傷害）
  *   pace     一般敵人與傭兵的反應、瞄準時間倍率（越大越慢）
  *   error    一般敵人與傭兵的瞄準誤差倍率（越大越不準）
- *   evasion  傭兵閃避機率的倍率
+ *   evasion  一般敵人與傭兵閃避機率的倍率
  */
 export const GAME_MODES = [
   { id: 'ballad', name: '吟遊詩篇', tag: '劇情', text: '受到的傷害很低，敵人反應很慢。適合想看故事的人。', damage: 0.4, pace: 1.6, error: 1.6, evasion: 0.5 },

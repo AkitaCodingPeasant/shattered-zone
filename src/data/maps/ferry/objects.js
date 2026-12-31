@@ -38,7 +38,15 @@ export const CRATES = [
   [350,146,"barrel"], [356,137,"medical"], [347,120,"crate"], [366,122,"crate"], [383,121,"ammo"], [390,172,"crate"], [403,186,"crate"], [364,180,"medical"],
   [377,162,"crate"], [421,128,"crate"], [427,134,"medical"], [435,163,"weapon"], [440,180,"crate"], [416,165,"barrel"], [432,147,"barrel"], [484,125,"crate"],
   [41,240,"crate"], [70,233,"barrel"], [78,261,"medical"], [97,263,"ammo"], [110,264,"crate"], [111,256,"medical"], [390,82,"crate"], [420,273,"crate"],
-  [398,212,"barrel"], [59,92,"sack"], [160,100,"crate"],
+  [398,212,"barrel"], [59,92,"sack"], [160,100,"crate"], [95,53,"sack"], [146,41,"wardrobe"], [206,21,"toolbox"], [85,108,"sack"], [91,95,"crate"],
+  [47,158,"wardrobe"], [64,158,"cupboard"], [55,113,"cupboard"], [38,113,"wardrobe"], [114,84,"cupboard"], [129,98,"sack"], [131,124,"toolbox"], [146,124,"crate"],
+  [163,132,"cupboard"], [180,134,"barrel"], [124,172,"sack"], [186,196,"crate"], [55,226,"barrel"], [57,237,"crate"], [38,231,"cupboard"], [65,254,"barrel"],
+  [130,220,"cupboard"], [116,220,"toolbox"], [220,127,"crate"], [226,127,"barrel"], [229,163,"cupboard"], [227,173,"wardrobe"], [260,173,"wardrobe"], [241,173,"cupboard"],
+  [278,138,"toolbox"], [301,126,"barrel"], [277,92,"wardrobe"], [270,33,"crate"], [299,39,"crate"], [290,238,"barrel"], [360,211,"sack"], [342,173,"wardrobe"],
+  [336,173,"cupboard"], [325,138,"crate"], [325,155,"crate"], [408,125,"sack"], [370,134,"bureau"], [426,120,"cupboard"], [52,50,"crate"], [81,24,"sack"],
+  [30,123,"sack"], [39,177,"crate"], [34,205,"barrel"], [81,134,"sack"], [80,243,"barrel"], [304,100,"crate"], [299,192,"sack"], [254,232,"crate"],
+  [280,48,"toolbox"], [165,175,"wardrobe"], [155,173,"cupboard"], [231,191,"toolbox"], [247,191,"sack"], [413,172,"barrel"], [409,174,"sack"], [424,174,"crate"],
+  [91,48,"wardrobe"], [295,136,"wardrobe"], [359,219,"cupboard"],
 ];
 
 // [x, y, 'post'|'guard'?]：有填就優先生成；guard 另外帶一名衛兵隊長

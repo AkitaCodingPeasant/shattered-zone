@@ -8,7 +8,7 @@ const _p = new THREE.Vector3();
 
 function describe(e) {
   const f = e.foe;
-  const lines = [`${e.t.name}・${STATE_NAMES[e.state] ?? e.state}${e.activity ? `・${e.activity}` : ''}`];
+  const lines = [`${e.name}・${STATE_NAMES[e.state] ?? e.state}${e.activity ? `・${e.activity}` : ''}`];
   if (f) {
     const name = f.actor === e.raid.player ? '玩家' : f.actor.name;
     lines.push(`→ ${name}（${e.memory.tier(f)} 級・${f.visible ? '看得到' : f.lost ? '跟丟' : f.blind ? '猜的位置' : '遮蔽'}）`);

@@ -163,4 +163,4 @@ export const GROUP = {
   postRest: [8, 16], loiterRest: [1.5, 4.5],
 };
 
-export const OUTNUMBERED = { enter: 2, leave: 1.5, rally: 5, types: ['bandit', 'musketeer', 'crossbowman'] };
+export const OUTNUMBERED = { enter: 2, leave: 1.5, rally: 5, types: ['bandit', 'swordsman', 'musketeer', 'crossbowman'] };

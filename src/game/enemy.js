@@ -10,10 +10,11 @@ import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { ENEMY_ARMOR, ARMOR, MASTER_ARMOR, armorMove, armorView } from '../data/armor.js';
 import { factionPiece, factionWear } from '../data/factionArmor.js';
 import { FACTION_WEAPONS, WEAPON_TACTICS } from '../data/factionWeapons.js';
+import { ENEMY_SKILLS } from '../data/enemyCombat.js';
 import { LOOT_AWARENESS, SUMMON_FOLLOW_GAP, SUMMON_FOLLOW_BUFFER } from '../data/enemyField.js';
 import { StatusEffects, makeStatusMark, updateStatusMark } from './status.js';
 import { makeIndicator, makeAimLine, makeMeleeShape, muzzleOf } from './models.js';
-import { makeChibi, setChibiArmor, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
+import { makeChibi, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { weaponLook } from './weaponModArt.js';
 import { meleeMotion } from './meleeMotion.js';
 import { playLayers } from '../core/audio.js';
@@ -28,13 +29,14 @@ import { HAIR_STYLES } from './chibiHair.js';
 import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
- * 敵人種類
+ * 敵人種類。一般敵人不分職業：血量相同，位移技能、閃避與體力共用（data/enemyCombat.js），這裡的分類只決定拿哪一類武器，
+ * 以及那類武器的傷害、前搖、瞄準與掉落。bandit 短兵、swordsman 長兵、musketeer 火槍、crossbowman 弓弩、captain 隊長。
  *  weapons：武器池 [[武器 id, 權重], ...]，生成時依權重抽一把。各陣營有自己的池（factionWeapons.js），這裡的給傭兵陣營與競技場。
  *           指定 weapon（Boss、傭兵、試玩場哨兵）時優先用 weapon
  *  windupMul：近戰前搖倍率（比玩家慢，留反應時間）
  *  aimTime：遠程瞄準時間
  *  band：遠程敵人偏好的交戰距離 [近, 遠]
- *  dodge：玩家朝他攻擊時翻滾閃避的機率
+ *  dodge：玩家朝他攻擊時閃避的機率（一般敵人省略，用 enemyCombat.js 的 ENEMY_EVADE）
  *  poise：被近戰擊退／硬直的倍率（越小越難打斷）
  *  mods：武器隨機帶幾個配件 [最少, 最多]，'all' = 每個槽都裝（只抽裝得上的）；死亡時整把武器連配件掉落
  *  crit：遠程爆擊機率（套用爆擊倍率、看玩家的頭盔，且打不穿掩體）
@@ -64,30 +66,30 @@ export const STANDARD_ENEMY_MOVEMENT = { speed: PLAYER.speed, run: PLAYER.sprint
 
 export const ENEMY_TYPES = {
   bandit: {
-    name: '刺客', hp: 60, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]], skill: 'dash',
+    name: '短兵', hp: 100, speed: 3.3, run: 5.0, weapons: [['dagger', 6], ['skinner', 3], ['stiletto', 2]],
     dmgMul: 0.8, view: 20, fov: Math.PI * 0.65, reaction: 0.6, windupMul: 2.2, attackGap: [0.5, 1.0],
     loot: 'bandit', mods: [0, 1], modGrades: 'bandit',
   },
   swordsman: {
-    name: '劍士', hp: 110, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]], skill: 'roll',
-    dmgMul: 0.55, view: 22, fov: Math.PI * 0.65, reaction: 0.55, windupMul: 2.0, attackGap: [0.6, 1.2], dodge: 0.35,
+    name: '長兵', hp: 100, speed: 3.0, run: 4.4, weapons: [['longsword', 6], ['saber', 3], ['greatsword', 1.5]],
+    dmgMul: 0.55, view: 22, fov: Math.PI * 0.65, reaction: 0.55, windupMul: 2.0, attackGap: [0.6, 1.2],
     loot: 'merc', mods: [1, 2],
   },
   musketeer: {
-    name: '火槍手', hp: 70, speed: 2.8, run: 4.0, weapons: [['musket', 6], ['carbine', 3], ['rifle', 1.5]],
+    name: '火槍', hp: 100, speed: 2.8, run: 4.0, weapons: [['musket', 6], ['carbine', 3], ['rifle', 1.5]],
     dmgMul: 0.45, view: 28, fov: Math.PI * 0.6, reaction: 0.6, aimErr: 0.02, aimTime: 1.0, band: [10, 24],
     loot: 'merc', mods: [1, 2], crit: 0.2, ap: 0.25, ap5: 0.1,
   },
   crossbowman: {
-    name: '弩手', hp: 70, speed: 3.0, run: 4.4, weapons: [['crossbow', 6], ['repeater', 1.5]],
+    name: '弓弩', hp: 100, speed: 3.0, run: 4.4, weapons: [['crossbow', 6], ['repeater', 1.5]],
     dmgMul: 0.65, view: 26, fov: Math.PI * 0.6, reaction: 0.55, aimErr: 0.03, aimTime: 0.6, band: [8, 20],
     loot: 'merc', mods: [1, 2], crit: 0.15, ap: 0.25, ap5: 0.3,
   },
   captain: {
-    name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2, skill: 'roll',
+    name: '衛兵隊長', hp: 220, speed: 3.0, run: 4.2,
     // 長柄武器為主；約 1 成拿 4 級遠程武器（aimErr、aimTime、band、crit 給遠程用）
     weapons: [['spear', 5], ['poleaxe', 3], ['boarspear', 2], ['deerrifle', 0.3], ['lightrifle', 0.3], ['heavyxbow', 0.3], ['duelpistol', 0.3]],
-    dmgMul: 0.6, view: 24, fov: Math.PI * 0.7, reaction: 0.4, windupMul: 1.7, attackGap: [0.5, 1.0], dodge: 0.2, poise: 0.5,
+    dmgMul: 0.6, view: 24, fov: Math.PI * 0.7, reaction: 0.4, windupMul: 1.7, attackGap: [0.5, 1.0], poise: 0.5,
     aimErr: 0.02, aimTime: 0.8, band: [10, 24], crit: 0.15,
     loot: 'captain', mods: 'all', modGrades: 'elite',
   },
@@ -103,13 +105,21 @@ export const ENEMY_TYPES = {
  */
 const _flee = new THREE.Vector3();
 
-/** 一般敵人的兵種設定，套上地圖強度（data/difficulty.js）、陣營的武器池與這張地圖的裝備等級 */
+/** 近戰武器的傷害倍率、前搖與出手間隔看武器：副武器欄的短兵用 bandit，其餘用 swordsman */
+function meleeHandling(id) {
+  const { dmgMul, windupMul, attackGap } = ENEMY_TYPES[ITEMS[id].weapon.slot === 'side' ? 'bandit' : 'swordsman'];
+  return { dmgMul, windupMul, attackGap };
+}
+
+/** 一般敵人的設定，套上地圖強度（data/difficulty.js）、陣營的武器池與這張地圖的裝備等級 */
 export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, reaction, gear } = DEFAULT_DIFFICULTY) {
   const t = ENEMY_TYPES[typeId], pool = FACTION_WEAPONS[faction]?.[typeId] ?? t.weapons, own = gear?.[faction], captain = typeId === 'captain';
   const rarity = own ? (captain && own.captainWeapon) || own.weapon : maxWeaponRarity;
+  const weapon = pickW(pool.filter(([id]) => ITEMS[id].rarity <= rarity));
   return {
     ...t, ...STANDARD_ENEMY_MOVEMENT,
-    weapons: pool.filter(([id]) => ITEMS[id].rarity <= rarity),
+    ...(!captain && ITEMS[weapon].weapon.kind === 'melee' && meleeHandling(weapon)),
+    name: captain ? t.name : null, standard: true, skill: pick(ENEMY_SKILLS), weapon,
     ap: (t.ap ?? 0) * ap, reaction: t.reaction * reaction, reactionMul: reaction,
     ...(own && { armorTiers: captain ? [[own.captain, 1]] : own.tiers, masterArmor: captain ? own.master : 0 }),
   };
@@ -185,7 +195,7 @@ export class Enemy {
     this.t = profile;
     this.faction = faction;
     this.f = FACTIONS[faction];
-    this.name = `${this.f.name}・${this.t.name}`;
+    this.name = this.t.name ? `${this.f.name}・${this.t.name}` : this.f.name;
     this.grudge = new Set();  // 打過自己的對象：不論陣營關係都會攻擊
     this.target = null;       // 目前（或最後）交戰的對象
     this.threat = null;       // 拾荒者正在躲的對象
@@ -197,6 +207,7 @@ export class Enemy {
     this.home = pos.clone();
     this.yaw = rand(-Math.PI, Math.PI);
     this.hp = this.maxHp = this.t.hp;
+    this.fromPlayer = 0;      // 玩家總共造成多少傷害
     this.radius = 0.45;
     this.dead = false;
     this.state = 'patrol';
@@ -311,13 +322,23 @@ export class Enemy {
     this.refreshEquipmentStats();
   }
 
+  /** 換背包（內容跟著走） */
+  setPack(item) {
+    const u = this.mesh.userData;
+    unmergeChibi(this.mesh);
+    if (u.packMesh) this.clip.untrack(u.packMesh);
+    this.pack = item;
+    setChibiPack(this.mesh, item?.id ?? null);
+    if (u.packMesh) this.clip.track(u.packMesh);
+  }
+
   /** 外觀要不要合併成骨架網格（chibiMerge.js）。Boss 有自己的活動零件，不合併 */
   get mergesModel() { return false; }
 
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
   makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, hairStyle: pick(Object.keys(HAIR_STYLES)) });
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)) });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
@@ -689,6 +710,7 @@ export class Enemy {
   damage(amount, attacker = null, opts = {}) {
     if (this.dead || (this.invuln && !opts.dot)) return;
     this.truce?.struck(attacker);
+    if (attacker === this.raid.player) this.fromPlayer += Math.min(amount, this.hp);
     this.hp -= amount;
     this.flashT = opts.dot ? 0.06 : 0.12;
     if (this.hp <= 0) { this.raid.onEnemyKilled(this, attacker, opts.attackFrom, opts.dot ? 'dot' : opts.cause); return; }
@@ -808,7 +830,7 @@ export class Enemy {
     const pose = w.meleePose(this.t.windupMul);
     // 前搖時慢慢轉向，玩家可以繞開或翻滾
     if (pose?.phase === 'windup') {
-      if (this.target) this.face(this.yawTo(this.target.pos), dt, 2.5);
+      if (this.target) this.face(this.yawTo(this.target.pos), dt, this.windupTurn(pose.windup - w.melee.t));
       this.raid.warnOfMelee(this, pose.s, pose.windup - w.melee.t, w.melee);
       this.raid.meleeSwing(this, pose.s, pose.windup - w.melee.t);
     }
@@ -823,6 +845,9 @@ export class Enemy {
     }
     if (!w.melee) this.attackGap = rand(...this.t.attackGap);
   }
+
+  /** 近戰前搖時的轉速（弧度／秒），left 是離出刀還有幾秒 */
+  windupTurn() { return 2.5; }
 
   // ---------- 遠程 ----------
   rangedCombat(dt, d, desired) {
@@ -1015,7 +1040,8 @@ export class Enemy {
     this.mesh.position.set(this.pos.x, this.jumpY ?? drawHeight(this, dt), this.pos.z);
     const sk = this.skill;
     const back = sk?.moving && this.rollBack; // 後滾：面向前方往後翻（渡鴉）
-    this.mesh.rotation.y = sk && sk.moving && !back ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
+    const turns = sk?.moving && !back && (sk.def.iframes || !this.t.standard); // 一般敵人衝刺、墊步時仍面向對手
+    this.mesh.rotation.y = turns ? Math.atan2(sk.act.dx, sk.act.dz) : this.yaw;
     // 翻滾前翻一圈；硬直時身體往後仰
     const rolling = sk?.moving && sk.def.iframes;
     const roll = rolling ? sk.progress * Math.PI * 2 * (back ? -1 : 1) : 0;

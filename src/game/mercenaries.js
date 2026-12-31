@@ -4,7 +4,7 @@ import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { ITEMS } from '../data/items.js';
 import {
   MERCENARY_EVASION_REACTION_WINDOW, MERCENARY_GUARD as GUARD, MERCENARY_REACTION,
-  MERCENARY_TIERS, rollMercenaryLoadout,
+  MERCENARY_TIERS, MERCENARY_BUILDS, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
 import { SQUAD_FLOW } from '../data/reinforcements.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
@@ -43,22 +43,29 @@ function distanceToPath(from, path) {
   return distance;
 }
 
-class Mercenary extends Enemy {
-  constructor(raid, type, pos, squad) {
-    const gear = rollMercenaryLoadout(raid.difficulty.mercenaries);
+/** 依權重抽體格 */
+function pickBuild() {
+  let r = Math.random() * MERCENARY_BUILDS.reduce((sum, [, w]) => sum + w, 0);
+  return MERCENARY_BUILDS.find(([, w]) => (r -= w) < 0) ?? MERCENARY_BUILDS[0];
+}
+
+export class Mercenary extends Enemy {
+  /** gear 指定裝備（rollMercenaryLoadout 的格式）；feather 帽子上羽毛的顏色；drill 身手（data/localEvents.js 的 HUNT_DRILL） */
+  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), feather, drill = null } = {}) {
     const kind = ITEMS[gear.weapon].weapon.kind;
-    const original = ENEMY_TYPES[type], k = MERCENARY_TIERS[gear.tier];
-    const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? (type === 'swordsman' ? 'swordsman' : 'bandit')];
+    const [hp, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
+    const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
-      ...base, ...STANDARD_ENEMY_MOVEMENT, hp: original.hp,
-      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime, aimErr: base.aimErr * k.aimErr }),
+      ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null, feather,
+      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
-    this.evasionChance = k.evasion;
-    this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
+    this.drill = drill;
+    this.evasionChance = drill?.evasion ?? k.evasion;
+    this.skill = new Skill(gear.evasion, drill?.cooldown ?? k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.reactRange = k.react;
     this.calmAt = 0;              // 到這個時間解除戒備（raid.elapsed）
@@ -100,7 +107,7 @@ class Mercenary extends Enemy {
   }
 
   get canEvade() {
-    return this.alive && this.skill.ready && this.aimT == null && this.staggerT <= 0;
+    return this.alive && this.skill.ready && (this.aimT == null || !!this.drill) && this.staggerT <= 0;
   }
 
   queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
@@ -110,7 +117,7 @@ class Mercenary extends Enemy {
     const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
     const lead = (clearanceTime + def.dur) / 2;
     const ideal = Math.max(0, eta - lead);
-    const delay = Math.random() * MERCENARY_EVASION_REACTION_WINDOW;
+    const delay = Math.random() * (this.drill?.delay ?? MERCENARY_EVASION_REACTION_WINDOW);
     this.pendingEvasion = { at: this.raid.elapsed + ideal + delay, yaw, attacker, lateral };
     return true;
   }
@@ -146,6 +153,7 @@ class Mercenary extends Enemy {
       if (!this.skill.start(dx, dz)) return false;
       this.field?.stop();
       this.weapon.cancel();
+      this.aimT = null;
       this.path = [];
       this.repathT = 0;
       return true;
@@ -190,7 +198,7 @@ class Mercenary extends Enemy {
     this.quick = !!w && !this.isMelee && w.ready();
     if (!this.quick) return;
     const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.arrow;
-    this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace;
+    this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace * (this.drill?.react ?? 1);
     this.field?.stop();
     this.enterCombat();
     this.path = [];
@@ -263,7 +271,7 @@ class Mercenary extends Enemy {
   }
 }
 
-class MercenarySquad {
+export class MercenarySquad {
   /** stay：再待幾秒就撤離（模擬器的小隊沒有撤離點，不會離開） */
   constructor(raid, id, spawn, waypoints, exits, mission, stay = Infinity) {
     this.raid = raid;
@@ -294,16 +302,23 @@ class MercenarySquad {
   recruit() {
     const { raid, spawn, members } = this;
     const pos = members.length ? raid.world.randomFloorNear(spawn, TEAM_SPACING) ?? spawn : spawn;
-    members.push(new Mercenary(raid, raid.pickEnemyType(), pos, this));
+    members.push(new Mercenary(raid, pos, this));
   }
 
   get withdrawing() { return !!(this.retreat || this.exit); }
+
+  /** 正在交戰或戒備 */
+  get engaged() { return this.members.some((m) => m.alive && (m.sees || m.guarded)); }
+
+  /** 改派任務；done 之後可以叫他們馬上撤離 */
+  assign(mission) { this.mission = { state: 'active', ...mission }; this.goal = null; }
+  goHome() { this.mission = { kind: 'loot', state: 'done' }; this.goal = null; this.leaveAt = this.raid.elapsed; this.nextExitPlan = 0; }
 
   /** 接觸到敵人：全隊進入（或維持）戒備 */
   alarm() {
     const now = this.raid.elapsed;
     for (const m of this.members) {
-      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake) * m.mode.pace;
+      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake) * m.mode.pace * (m.drill?.react ?? 1);
       m.calmAt = now + GUARD.calm;
     }
   }
@@ -317,6 +332,7 @@ class MercenarySquad {
   }
 
   allowsLoot(member, c) {
+    if (this.mission.kind === 'rob' && c === this.mission.target.corpse) return false; // 整個背簍一起拿走，不翻
     return !this.withdrawing && c.pos.distanceTo(member.pos) <= TEAM_SPACING + EXTRACT_RADIUS &&
       (member === this.leader || member.pos.distanceTo(this.leader.pos) <= TEAM_SPACING * 2);
   }
@@ -325,7 +341,8 @@ class MercenarySquad {
     const m = this.mission;
     return m.state === 'active' &&
       ((m.kind === 'hunt' && !actor.isBoss && factionOf(actor) === m.faction) ||
-       (m.kind === 'boss' && actor.isBoss && actor.typeId === m.bossId));
+       (m.kind === 'boss' && actor.isBoss && actor.typeId === m.bossId) ||
+       (m.kind === 'rob' && actor === m.target));
   }
 
   wantsFight(actor) {
@@ -357,7 +374,7 @@ class MercenarySquad {
   }
 
   onKill(actor) {
-    if (!this.isMissionTarget(actor)) return;
+    if (!this.isMissionTarget(actor) || this.mission.kind === 'rob') return; // 搶劫要拿到東西才算完
     this.mission.state = 'done';
     this.goal = null;
   }
@@ -466,6 +483,12 @@ class MercenarySquad {
   planDestination() {
     const lead = this.leader;
     const m = this.mission;
+    // 搶拾荒者：目標會跑，倒下後走到他的屍體旁（localEventKinds.js）
+    if (m.state === 'active' && m.kind === 'rob') {
+      const to = m.target.corpse?.pos ?? m.target.pos;
+      if (!this.goal || this.goal.distanceTo(to) > lead.radius) this.goal = to.clone();
+      return;
+    }
     if (this.goal && lead.pos.distanceTo(this.goal) > EXTRACT_RADIUS) return;
     if (m.state === 'active' && m.kind === 'visit') {
       if (this.goal === m.pos) m.state = 'done';
@@ -559,8 +582,8 @@ export function squadSpots(raid) {
     .map(([x, z]) => ({ x, z, pos: walkablePoint(world, x, z) })).filter(({ pos }) => pos);
 }
 
-/** 建立一隊還沒有隊員的傭兵，用 squad.recruit() 逐一加入。stay：再待幾秒就撤離 */
-export function createSquad(raid, number, { x, z, pos }, stay) {
+/** 建立一隊還沒有隊員的傭兵，用 squad.recruit() 逐一加入。stay：再待幾秒就撤離；Squad：小隊的類別 */
+export function createSquad(raid, number, { x, z, pos }, stay, Squad = MercenarySquad) {
   const { world } = raid, { map } = world;
   const waypoints = map.districts.map((d) => walkablePoint(world, d.x, d.y)).filter(Boolean);
   if (!waypoints.length) waypoints.push(...map.enemySpawns.map(([ex, ez]) => walkablePoint(world, ex, ez)).filter(Boolean));
@@ -569,7 +592,7 @@ export function createSquad(raid, number, { x, z, pos }, stay) {
   const exits = (far.length ? shuffle(far).slice(0, 2) : [...open]
     .sort((a, b) => Math.hypot(b.x - x, b.y - z) - Math.hypot(a.x - x, a.y - z)).slice(0, 2))
     .map((e) => ({ ...e, pos: world.cellCenter(e.x, e.y) }));
-  return new MercenarySquad(raid, `mercenary-${number}`, pos, waypoints, exits, assignMission(raid, waypoints), stay);
+  return new Squad(raid, `mercenary-${number}`, pos, waypoints, exits, assignMission(raid, waypoints), stay);
 }
 
 /** 開局就在場的小隊。每隊進度不同，有的一開始就要撤離 */
@@ -597,7 +620,7 @@ export function spawnSimulationMercenaries(raid, test) {
   if (!test.hostile || !test.site.mercenaries?.length) return [];
   const positions = test.site.mercenaries.map((cell) => raid.world.cellCenter(...cell));
   const squad = new MercenarySquad(raid, 'mercenary-simulation', positions[0], [], [], { kind: 'loot', state: 'active' });
-  squad.members = positions.map((pos) => new Mercenary(raid, raid.pickEnemyType(), pos, squad));
+  squad.members = positions.map((pos) => new Mercenary(raid, pos, squad));
   squad.leader = squad.members[0];
   return [squad];
 }

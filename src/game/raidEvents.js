@@ -12,6 +12,7 @@ import { MarchGroup } from './marchGroup.js';
 import { SquadShield } from './squadShield.js';
 import { hiddenFrom } from './reinforcements.js';
 import { KINDS } from './raidEventKinds.js';
+import { LocalEvents } from './localEvents.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const VANISH = 45;      // 離場的人離玩家多遠、又看不到時就消失（公尺）
@@ -21,8 +22,8 @@ const BYPASS_COST = 60; // 車隊繞開的範圍，每格多算多少路
 const COLOR = { danger: '#ff8a6a', chance: '#ffd27a', end: '#9fc8ff' };
 
 const roll = ([a, b]) => rand(a, b);
-/** 事件計時的存檔內容：大、小事件各累積了幾秒、多少秒時發生、這一輪發生過的大事件、上一件小事件 */
-export const freshEventClock = () => ({ big: 0, bigAt: roll(TIMING.big), small: 0, smallAt: roll(TIMING.small), done: [], last: null });
+/** 事件計時的存檔內容：大、小事件各累積了幾秒、多少秒時發生、這一輪發生過的大事件、上一件小事件、還有幾局遇不到奧托的熟人 */
+export const freshEventClock = () => ({ big: 0, bigAt: roll(TIMING.big), small: 0, smallAt: roll(TIMING.small), done: [], last: null, shunned: 0 });
 
 /**
  * 戰局隨機事件：計時、挑選、預告，以及各種事件共用的零件（分幀生人、從玩家看不到的地方進場、離場）。
@@ -34,6 +35,8 @@ export class RaidEvents {
     this.raid = raid;
     this.map = MAP_EVENTS[raid.mapInfo.id] ?? null;
     this.clock = clock && this.map ? { ...freshEventClock(), ...clock, done: [...clock.done ?? []] } : null;
+    this.shunned = this.clock?.shunned > 0; // 打死過奧托的熟人，這一局遇不到他們
+    if (this.shunned) this.clock.shunned--;
     this.saved = clock;     // 沒有事件的地圖原樣帶回
     this.run = null;        // 進行中 { id, def, variant, kind, t, left 預告剩幾秒 }
     this.sim = sim;
@@ -45,6 +48,8 @@ export class RaidEvents {
     this.visitors = [];     // 事件的人，走近時會喚醒附近休眠的敵人
     this.crowds = [];       // 他們大概在哪些位置，每 CROWD_TIME 秒整理一次
     this.crowdAt = 0;
+    this.fading = [];       // 單獨離場的人 { e, distance }
+    this.local = new LocalEvents(this); // 走近才會發生的區域事件
   }
 
   /** 戰局結束時寫回存檔的計時 */
@@ -71,7 +76,13 @@ export class RaidEvents {
     for (const w of this.wagons) w.update(dt);
     this.wagons = this.wagons.filter((w) => !w.gone);
     this.updateLeavers(dt);
-    if (this.sim) { const { id, variant } = this.sim; this.sim = null; this.begin(id, variant, true); }
+    if (this.sim) {
+      const { id, variant } = this.sim;
+      this.sim = null;
+      if (EVENTS[id]) this.begin(id, variant, true);
+      else this.local.simulate(id, variant);
+    }
+    this.local.update(dt);
     if (this.run) this.updateRun(dt);
     this.tick(dt);
   }
@@ -83,7 +94,7 @@ export class RaidEvents {
     if (!run?.def.big) clock.small += dt;
     if (run || raid.operations?.run) return;
     if (this.map.big && clock.big >= clock.bigAt) {
-      if (raid.elapsed < TIMING.quiet) return;
+      if (raid.elapsed < TIMING.quiet || this.local.busy) return; // 等進行中的區域事件結束
       const left = BIG_EVENTS.filter((id) => !clock.done.includes(id));
       const id = this.choose(left.length ? left : BIG_EVENTS);
       if (!id) return;
@@ -212,9 +223,9 @@ export class RaidEvents {
   }
 
   /** 事件的士兵。elite 見 data/raidEvents.js 的 ELITE；attacks、wary 蓋在陣營表之上 */
-  soldier(type, faction, pos, { elite = null, attacks = null, wary = null } = {}) {
+  soldier(type, faction, pos, { elite = null, attacks = null, wary = null, boost = ELITE[elite] } = {}) {
     const { raid } = this, base = raid.difficulty;
-    const t = enemyProfile(type, faction, { ...base, reaction: 1, gear: { ...EVENT_GEAR, ...base.gear } }), k = ELITE[elite];
+    const t = enemyProfile(type, faction, { ...base, reaction: 1, gear: { ...EVENT_GEAR, ...base.gear } }), k = boost;
     if (k) {
       t.reaction *= k.reaction;
       t.reactionMul = k.reaction;
@@ -222,10 +233,9 @@ export class RaidEvents {
       if (t.aimErr) t.aimErr *= k.aimErr;
       if (t.windupMul) t.windupMul *= k.windup;
       if (t.attackGap) t.attackGap = t.attackGap.map((v) => v * k.gap);
-      t.skill ??= 'roll';
       t.dodge = Math.max(t.dodge ?? 0, k.dodge);
       t.hp = Math.round(t.hp * (k.hp ?? 1));
-      t.name = k.name + t.name;
+      t.name = k.name + (t.name ?? '士兵');
       t.badge = k.badge;
       t.quickShot = k.quickShot;
       t.meleeTraits = k.melee;
@@ -237,9 +247,10 @@ export class RaidEvents {
 
   /**
    * 建立一隊並進場，一幀一個人。done(group)。
-   * at 進場位置；size 人數；march 給 MarchGroup 的選項；carry 隊長身上多帶的物品 id；shield 多帶一名盾兵，近戰兵躲在他後面推進
+   * at 進場位置；size 人數；march 給 MarchGroup 的選項；carry 隊長身上多帶的物品（id 或物品清單）；leader 隊長的強化（格式同 ELITE）；
+   * prepare(units) 進場前再調整；shield 多帶一名盾兵，近戰兵躲在他後面推進
    */
-  squad({ faction, size, at, elite, attacks, wary, march = {}, carry = null, captain = true, shield = false }, done = () => {}) {
+  squad({ faction, size, at, elite, attacks, wary, march = {}, carry = null, captain = true, shield = false, leader = null, prepare = null }, done = () => {}) {
     const { raid } = this, types = SQUADS[faction], units = [];
     let bearer = null;
     if (shield) this.jobs.push({ left: 1, add: () => { bearer = new SquadShield(raid, at, faction, { elite, attacks, wary }); }, done: () => {} });
@@ -247,16 +258,17 @@ export class RaidEvents {
       left: size,
       add: () => {
         const n = units.length, type = n === 0 && captain ? types[0] : types[1 + (n + (captain ? -1 : 0)) % (types.length - 1)];
-        units.push(this.soldier(type, faction, n ? raid.world.randomFloorNear(at, 4) ?? at : at, { elite, attacks, wary }));
+        units.push(this.soldier(type, faction, n ? raid.world.randomFloorNear(at, 4) ?? at : at, { elite, attacks, wary, ...(leader && !n && { boost: leader }) }));
       },
       done: () => {
         const group = new MarchGroup(raid, at, units, march);
+        prepare?.(units);
         this.join(units);
         if (bearer) {
           this.join([bearer]);
           bearer.lead(group);
         }
-        if (carry) units[0].unpackedLoot.push(makeItem(carry));
+        if (carry) units[0].unpackedLoot.push(...(Array.isArray(carry) ? carry : [makeItem(carry)]));
         done(group);
       },
     });
@@ -279,7 +291,14 @@ export class RaidEvents {
     this.leavers.push({ group, t: 0 });
   }
 
+  /** 單獨一個人：沒事而且玩家看不到時消失 */
+  fade(e, distance) { this.fading.push({ e, distance }); }
+
   updateLeavers(dt) {
+    this.fading = this.fading.filter(({ e, distance }) => {
+      if (e.alive && e.resting && this.clear(e.pos, distance)) this.raid.withdraw(e);
+      return e.alive;
+    });
     this.leavers = this.leavers.filter((l) => {
       const { group } = l;
       l.t += dt;
@@ -295,23 +314,23 @@ export class RaidEvents {
 
   // ---------- 給畫面用 ----------
   /** 地圖標記：{ type 'circle'|'troops'|'route'|'band'|'wagon', tone, … }，見 ui/raidMap.js */
-  marks() { return this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, ...m })) ?? []; }
+  marks() { return [...this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, ...m })) ?? [], ...this.local.marks()]; }
 
-  /** 右上角的說明 { name, text, left 剩餘秒數 } */
+  /** 右上角的說明 [{ name, text, left 剩餘秒數, tone }] */
   hud() {
     const { run } = this;
-    if (!run) return null;
+    if (!run) return this.local.hud();
     const left = run.live ? run.kind.left?.() ?? null : run.left;
-    return { name: run.title, text: run.live ? run.kind.text?.() ?? '' : '即將開始', left: left == null ? null : Math.max(0, Math.ceil(left)), tone: run.def.tone };
+    return [{ name: run.title, text: run.live ? run.kind.text?.() ?? '' : '即將開始', left: left == null ? null : Math.max(0, Math.ceil(left)), tone: run.def.tone }, ...this.local.hud()];
   }
 
   /** 互動項目（格式見 interactions.js） */
-  actions() { return this.wagons.map((w) => w.action()).filter(Boolean); }
+  actions() { return [...this.wagons.map((w) => w.action()).filter(Boolean), ...this.local.actions()]; }
 
   /** 有人發出聲響：玩家的槍聲會引來封鎖中的搜索隊 */
   onNoise(pos) { this.run?.live && this.run.kind.onNoise?.(pos); }
 
-  /** 附近的傭兵小隊趕去湊熱鬧（只有港城有傭兵） */
+  /** 附近的傭兵小隊趕去湊熱鬧（柳渡村沒有傭兵） */
   lure(pos, count = 2) {
     const squads = this.raid.mercenarySquads.filter((s) => s.leader && !s.withdrawing).sort((a, b) => flat(a.leader.pos, pos) - flat(b.leader.pos, pos));
     for (const s of squads.slice(0, count)) { s.mission = { kind: 'visit', pos: pos.clone(), state: 'active' }; s.goal = null; }

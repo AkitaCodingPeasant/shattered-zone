@@ -7,6 +7,7 @@ import { playBlip } from '../core/audio.js';
  * 話題 topic：
  *   ref    對象本身（互動清單用來認出同一項）
  *   name, pos, pages: ['文字' 或 { name, text }]，{ name, text } 是說明，不出聲也沒有人像
+ *   speaks 沒有人像、但要配講話聲（奧托的熟人）
  *   npc    說話的人（data/questNpcs.js 的 id）：台詞配講話聲，畫面左下方顯示他的模型
  *   open   還沒開始時的清單文字；note、ok 同 interactions.js
  *   close  最後一頁的清單文字；hold 最後一頁要按住幾秒
@@ -43,7 +44,7 @@ export class Dialogue {
   turn(i) {
     this.page = i;
     const { npc, text, name } = this.speech();
-    this.voice = npc ? { list: blips(text, Infinity, voiceOf(name)), t: 0, i: 0 } : null;
+    this.voice = npc || (this.topic.speaks && name === this.topic.name) ? { list: blips(text, Infinity, voiceOf(name)), t: 0, i: 0 } : null;
   }
 
   /** 開始一個話題的互動項目 */

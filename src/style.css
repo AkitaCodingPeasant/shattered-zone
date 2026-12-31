@@ -458,6 +458,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .igrid .cell.s1 .nm { font-size: 10.5px; line-height: 1.15; }
 .igrid .cell.s1 .val { font-size: 10.5px; }
 .cell.drop-fit { background: #2c4a29 !important; border-color: #8fdf7a !important; }
+.igrid.drop-fit { outline: 2px solid #8fdf7a; outline-offset: 2px; } /* 地上：放進去自動整理，標整塊 */
 .cell.drop-bad { background: #4a2420 !important; border-color: #a04a40 !important; }
 @keyframes search-pulse { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes reveal { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
@@ -568,7 +569,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #boss-sim-list canvas { width: 100%; aspect-ratio: 1; }
 #boss-sim-list span { max-width: 100%; padding: 0 3px; box-sizing: border-box; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #boss-sim-list i { position: absolute; top: 4px; right: 5px; font: 700 12px/1.2 inherit; font-style: normal; color: #ffd27a; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
-#boss-sim-view { width: 100%; height: 100%; min-height: 420px; border-radius: 6px; background: radial-gradient(ellipse at 50% 60%, #333c33 0%, #171b17 72%); cursor: grab; touch-action: none; }
+#boss-sim-view { width: 100%; height: 100%; min-height: 420px; border-radius: 6px; background: radial-gradient(ellipse 62% 48% at 50% 46%, #46524a 0%, #262d28 48%, #171b17 100%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); cursor: grab; touch-action: none; }
 #boss-sim-view:active { cursor: grabbing; }
 .bc-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; max-height: calc(96vh - 140px); }
 .bc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

@@ -14,7 +14,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
@@ -655,6 +655,14 @@ export class Raid {
     this.remains.push({ mesh: c.mesh, pos: c.pos, found: !!e.corpseFound });
   }
 
+  /** 換掉屍體背著的背包 */
+  setBodyPack(c, it) {
+    c.body.backpack = it;
+    if (c.bagged) return; // 已經換成遺物袋
+    setChibiPack(c.mesh, it?.id);
+    this.falls.refresh(c.mesh);
+  }
+
   bodyEmpty({ grid, overflow, body }) {
     return grid.isEmpty() && (!overflow || overflow.isEmpty()) && !body.backpack && ![...body.weapons, ...body.armor].some(Boolean);
   }
@@ -688,7 +696,8 @@ export class Raid {
     const gear = e.spawnGear;
     const swap = ownAmmo(e.weapon?.id);
     const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
-    e.pack = gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
+    // haul 指定背什麼、裡面裝什麼 { id, items }（localEventKinds.js）
+    e.pack = e.haul ? Object.assign(makeItem(e.haul.id), { contents: e.haul.items }) : gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
     e.bag = new Carry(pockets, () => e.pack);
     e.unpackedLoot = gear ? items.filter((it) => e.bag.add(it) > 0) : packItems(pockets, items);
     if (!e.simulationEncounter) e.field = new EnemyFieldActions(e);
@@ -1101,9 +1110,9 @@ export class Raid {
       if (seen) e.seenAt = this.elapsed;
       // 隊友正看著的 Boss 整隻顯示，視野陰影照常蓋在上面
       const shared = p.alive && !!e.isBoss && this.simulationAllies.some((ally) => ally.alive && ally.sees && ally.target === e);
-      // 被標記（探知範圍內、探測箭的探測區內、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
+      // 被標記（探知範圍內、探測箭的探測區內、奧托的熟人看著、殘影時間內）：整個剪影描紅光，隔著牆和樓板也看得到。
       // 身體不受標記影響，仍依視野顯示全部、一部分或完全不顯示。
-      const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) ||
+      const marked = p.alive && ((this.revealT > 0 && d < this.revealR) || this.scout.covers(e.pos) || !!this.events?.local.shows(e) ||
         (!seen && afterimage > 0 && e.seenAt != null && this.elapsed - e.seenAt <= afterimage));
       e.clip.set(p.alive && !shared);
       e.clip.hide(p.alive && !seen && !shared);
@@ -2255,6 +2264,7 @@ export class Raid {
     const witnesses = this.enemies.filter((o) => o !== e && o.alive && sameCombatSide(e, o) &&
       (o.linkedTo ? o.linkedTo(e) : o.pos.distanceTo(e.pos) < ALLY_RANGE));
     e.die();
+    e.squad?.onLoss?.(killer);
     // 擊飛時身體會離開原地，搜索點與視野判定跟著落地處
     e.pos.copy(this.falls.start(e, { cause, from: attackFrom }));
     if (e.summoner) return;
@@ -2266,12 +2276,13 @@ export class Raid {
         ally.reactToShot(attackFrom);
       }
     }
-    const byPlayer = killer === this.player;
+    const shared = !!this.events?.local.credits(e, killer); // 和奧托的熟人一起打贏的 Boss
+    const byPlayer = killer === this.player || shared;
     if (byPlayer) {
       this.kills++;
       this.quests?.onKill(e, e.lastPlayerWeapon ?? null);
       this.operations?.onKill(e);
-      this.achievements?.onKill(e, cause);
+      this.achievements?.onKill(e, shared ? null : cause);
     }
     if (e === this.boss) this.bossDefeatedByPlayer = byPlayer || killer?.summoner === this.player;
     killer?.squad?.onKill(e);
@@ -2324,6 +2335,7 @@ export class Raid {
     if (!e.isBoss) weapons.forEach(wearDroppedWeapon); // Boss 遺物是全新的
     corpse.body = { weapons, heldSlot, armor, backpack: e.pack ?? null };
     for (const it of e.pack?.contents ?? []) it.hidden = true;
+    this.events?.local.onKill(e, killer);
     if (byPlayer) {
       playTone(600, 0.1, 0.08, 'triangle');
     }
@@ -2666,7 +2678,7 @@ export class Raid {
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
    * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
-   *      vault 貼身鐵匣的內容 / vaultslot 鐵匣槽
+   *      vault 貼身鐵匣的內容（鐵匣本身戰局中不能卸下，不顯示欄位）
    *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環
    *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽；
    *      ammo.<視窗 id> 是武器裡的彈藥，不是欄位，另外處理（ammoDropSlot、unload）
@@ -2682,15 +2694,10 @@ export class Raid {
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'vault': return p.vault ? gridList(boxGrid(p.vault), { swapFallback: p.bag }) : null;
       case 'in': return nestedList(src, (s) => this.invList(s));
-      case 'vaultslot': return vaultSlotList(() => p.vault, () => {}, true); // 戰局中不能卸下、更換
-      case 'loot': return loot ? gridList(loot.grid) : null;
+      case 'loot': return loot ? gridList(loot.grid, { auto: loot.kind === 'pile' }) : null; // 地上的物品不能自己排位置
       case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true, swapFallback: p.bag }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
-      case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => {
-        loot.body.backpack = it;
-        setChibiPack(loot.mesh, it?.id);
-        this.falls.refresh(loot.mesh);
-      }) : null;
+      case 'bodyPackSlot': return loot?.body ? packSlotList(() => loot.body.backpack, (it) => this.setBodyPack(loot, it)) : null;
       case 'bodyWeapon': return loot?.body ? {
         get: (i) => loot.body.weapons[i] || null,
         set: (i, it) => this.setBodyWeapon(loot, i, it),
@@ -2731,7 +2738,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
@@ -2740,9 +2747,10 @@ export class Raid {
     return null;
   }
 
-  /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器（含地面）放不下時往下長 */
+  /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器放不下時往下長，地面還會自動整理 */
   lootStore(c = this.lootTarget) {
     if (c.kind === 'body') return new Carry(c.grid, () => c.body?.backpack);
+    if (c.kind === 'pile') return { add: (it) => { const left = c.grid.addGrow(it); c.grid.sort(); return left; }, grids: () => [c.grid] };
     return { add: (it) => c.grid.addGrow(it), grids: () => [c.grid] };
   }
 
@@ -2835,7 +2843,7 @@ export class Raid {
     }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
     if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
-    else if (!moveItem(from, idx, to, ti, o)) this.ui.message('放不進這裡', '#ff8a6a');
+    else if (!moveItem(from, idx, to, ti, o) && !(src === dst && to?.auto)) this.ui.message('放不進這裡', '#ff8a6a');
     this.ui.renderInv();
   }
 
@@ -2848,6 +2856,7 @@ export class Raid {
     let pile = loot;
     if (!loot) pile = this.lootTarget = this.dropPile();
     else if (loot.kind !== 'pile') pile = this.pileAtFeet() ?? this.dropPile();
+    if (from.grid?.items === pile.grid.items) return; // 本來就在地上這一堆
     if (!transfer(from, idx, this.lootStore(pile))) this.ui.message('地上放不下了', '#ff8a6a');
     this.ui.renderInv();
   }
@@ -2954,8 +2963,6 @@ export class Raid {
         const other = src === 'pocket' ? p.bag.pack : p.pockets;
         if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
       }
-    } else if (src === 'vaultslot') {
-      this.ui.message('貼身鐵匣在戰局中不能卸下', '#ff8a6a');
     } else if (src === 'vault' || src.startsWith('in.')) { // in.：改裝面板列出的、鐵匣容器裡的配件
       this.fromVault(list, idx);
     } else if (src === 'packslot') {

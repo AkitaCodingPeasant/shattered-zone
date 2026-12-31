@@ -17,14 +17,14 @@ const PAN = [['KeyW', 0, -1], ['KeyS', 0, 1], ['KeyA', -1, 0], ['KeyD', 1, 0], [
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const _move = new THREE.Vector3();
 
-/** 小隊成員的兵種設定，套上裝備強度 */
+/** 小隊成員的設定，套上裝備強度 */
 function squadProfile(type, gear, color) {
   const base = enemyProfile(type, null, difficultyOf()), pool = ENEMY_TYPES[type].weapons;
   const [low, high] = gear.weaponRarity, rarity = ([id]) => ITEMS[id].rarity;
   const fits = pool.filter((w) => rarity(w) >= low && rarity(w) <= high);
   const best = Math.max(...pool.map(rarity)), worst = Math.min(...pool.map(rarity));
   return {
-    ...base, tunic: color, mods: gear.mods, modGrades: gear.grades, ap: gear.ap,
+    ...base, weapon: null, tunic: color, mods: gear.mods, modGrades: gear.grades, ap: gear.ap,
     reaction: ENEMY_TYPES[type].reaction * gear.reaction, reactionMul: gear.reaction, armor: pick(gear.armor),
     weapons: fits.length ? fits : pool.filter((w) => rarity(w) === (best < low ? best : worst)),
   };
