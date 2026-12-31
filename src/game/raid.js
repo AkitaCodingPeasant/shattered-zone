@@ -8,6 +8,7 @@ import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { ENEMY_AUDIO, MAX_PAN, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
 import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
+import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
@@ -187,7 +188,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -201,6 +202,7 @@ export class Raid {
      */
     this.event = event;
     this.eventLeft = EVENT_END_TIME;
+    this.mode = gameMode(mode); // 遊戲難度，用到的當下才讀，所以建好之後還能換（開場在選難度時就先載入）
     this.hideout = null; // 藏身處（game/hideout.js），下面建立玩家後才有
     const noEnemies = !!event && !event.enemies;
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色

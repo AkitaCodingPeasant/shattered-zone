@@ -8,6 +8,7 @@ import { mailGrid, sendMail } from './mail.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
 import { START_CLOCK } from '../data/dayCycle.js';
+import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { MAPS } from '../data/maps/index.js';
 
 // 盔甲與彈藥等級：舊存檔送一份（只送一次）
@@ -42,6 +43,12 @@ export function openSlot(n) {
   return save;
 }
 
+/** 看存檔 n 的內容但不切換過去；空的就給新存檔，讀不出來時回傳 null */
+export function peekSlot(n) {
+  const raw = localStorage.getItem(keyOf(n));
+  return raw ? parseSave(raw) : defaultSave();
+}
+
 /** 讀不出來的存檔有沒有可用的備份：{ savedAt }，沒有就是 null */
 export function slotBackup(n) {
   const s = parseSave(localStorage.getItem(backupOf(n)));
@@ -62,8 +69,8 @@ export function slotInfo(n) {
   if (!raw) return null;
   if (unreadable.has(n)) return { broken: true };
   try {
-    const { name, intro, money, stats, savedAt, progress, opening } = JSON.parse(raw);
-    return { name: name ?? (opening || intro?.next === 'arrival' ? null : DEFAULT_NAME), money, stats: { ...stats }, savedAt, opening: !!opening, maps: progress?.maps ?? [] };
+    const { name, intro, money, stats, savedAt, progress, opening, mode } = JSON.parse(raw);
+    return { name: name ?? (opening || intro?.next === 'arrival' ? null : DEFAULT_NAME), money, stats: { ...stats }, savedAt, opening: !!opening, mode: gameMode(mode).name, maps: progress?.maps ?? [] };
   } catch { return { broken: true }; }
 }
 
@@ -374,6 +381,7 @@ export function defaultSave() {
     mail: [],    // 信箱（core/mail.js）
     crafts: {},  // 藏身處進行中的製作（core/crafting.js）
     stashLevel: 1, // 倉庫等級（core/stashSize.js）
+    mode: DEFAULT_MODE, // 難度（data/gameModes.js）
     clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
     // raidEvents 隨機事件累積的時間，第一次進戰局時建立（game/raidEvents.js 的 freshEventClock）
@@ -503,6 +511,7 @@ function parseSave(raw) {
       s.crafts ||= {};
       s.armory ||= freshArmory();
       s.clock ??= START_CLOCK;
+      s.mode = gameMode(s.mode).id;
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];

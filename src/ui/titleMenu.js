@@ -41,6 +41,11 @@ export class TitleMenu {
     $('btn-start').textContent = SLOTS.some(slotInfo) ? '選擇存檔' : '開始遊戲';
     if (!resume.hidden) resume.querySelector('small').replaceChildren(...info.opening ? ['還沒離開城外'] : [info.name ?? `存檔 ${currentSlot()}`, el('i', ''), el('b', `$${fmt(info.money)}`)]);
     this.choose(this.items.find((b) => !b.hidden));
+    this.backdrop();
+  }
+
+  /** 載入背景（已經有就換上目前存檔的外觀） */
+  backdrop() {
     const id = sceneId();
     if (this.scene?.id === id) { this.scene.dress(this.getSave()); return; }
     if (this.scene) this.close(); // 建立或刪光存檔後換背景
@@ -59,6 +64,18 @@ export class TitleMenu {
   }
 
   render(dt) { this.scene?.render(dt); }
+
+  /** 背景換成一張靜止的圖並釋放場景：接下來要在背後載入戰局，兩邊不能同時佔用材質 */
+  freeze() {
+    let still = null;
+    if (this.scene) {
+      this.scene.render(0);
+      const { canvas } = this.scene;
+      still = Object.assign(new Image(), { src: canvas.toDataURL('image/jpeg', 0.9) }); // 畫完要在同一輪讀出來
+    }
+    this.close();
+    if (still) $('title-bg').replaceChildren(still);
+  }
 
   /** 進戰局或藏身處：放掉背景 */
   close() {
