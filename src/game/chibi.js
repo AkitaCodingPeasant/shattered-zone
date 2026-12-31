@@ -62,7 +62,7 @@ export function makeChibi(opts = {}) {
   feet.position.y = CENTER_Y;
   root.add(inner, feet);
 
-  const skinHex = C.skin[opts.skin ?? Math.floor(Math.random() * C.skin.length)];
+  const skinIndex = opts.skin ?? Math.floor(Math.random() * C.skin.length), skinHex = C.skin[skinIndex];
   const skin = mat(`skin${skinHex}`, skinHex, { r: 0.75 });
   const tunicHex = opts.tunic ?? 0x4f91ad;
   const tunic = mat(`tunic${tunicHex}`, tunicHex, { r: 0.85 });
@@ -116,7 +116,7 @@ export function makeChibi(opts = {}) {
 
   root.userData = {
     chibi: true, inner, head, torso, faceParts, eyes, brows, feet, boots, gait: { phase: 0, x: 0, z: 0 }, pivot, hands, glow, ramrod,
-    bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, captain: !!opts.captain, skin, accent, faction: opts.faction ?? 'player',
+    bodyMat: tunic, tunicHex, trim: opts.accent, plain: !!opts.plain, captain: !!opts.captain, skin, skinIndex, accent, faction: opts.faction ?? 'player',
     weaponId: null, weaponKey: null, weaponMesh: null, hold: HOLDS.none, arrow: null, armorGroup: null, gear: [],
     badge: opts.badge ?? null, ownPlume: opts.badge === 'plume' || opts.faction === 'mercenary', // ownPlume：有自己的羽飾，頭盔不加盔纓
     headGear: null, run: { k: 0, walk: 0, calm: 0, time: 0, ...gaitStyles(null, null) },

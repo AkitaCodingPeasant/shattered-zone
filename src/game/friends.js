@@ -270,7 +270,7 @@ export class Friends extends LocalKind {
     const { dialogue } = raid, near = squad.alive.filter((m) => dialogue.inReach(m.pos)).sort((a, b) => dialogue.distance(a.pos) - dialogue.distance(b.pos))[0];
     if (!near) return [];
     const topic = (id, open, pages, close, done, note = '') => dialogue.opening({
-      ref: this.refs[id], name: near.nick, pos: near.pos, speaks: true, open, note, pages, close, done,
+      ref: this.refs[id], name: near.nick, pos: near.pos, person: near, open, note, pages, close, done,
     });
     const list = [], say = (id) => (this.said ??= {})[id] ??= pick(FRIEND_LINES[id]);
     if (!this.used.greet) list.push(topic('greet', '打聲招呼', [say('greet')], FRIEND_LINES.gift, () => this.gift()));

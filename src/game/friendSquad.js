@@ -3,6 +3,7 @@ import { FRIENDS } from '../data/localEvents.js';
 import { ITEMS } from '../data/items.js';
 import { rand } from '../core/util.js';
 import { roomFor } from '../core/slots.js';
+import { setChibiPack } from './chibi.js';
 import { sameCombatSide } from './factions.js';
 import { Mercenary, MercenarySquad } from './mercenaries.js';
 
@@ -20,6 +21,15 @@ class Friend extends Mercenary {
     super(raid, pos, squad, opts);
     this.swapsPack = true;
     this.clip.outline(false); // 不是敵人，不描紅色輪廓
+  }
+
+  /** 對話人像（ui/speaker.js）用的模型：長相和身上的裝備都和本人一樣。裝備換了 portraitKey 就會變 */
+  get portraitKey() { return [this.mesh.userData.weaponKey, ...this.armor.map((it) => it?.id), this.pack?.id].join(); }
+  makePortrait() {
+    const { skinIndex: skin, hairColor: hair, hairStyle } = this.mesh.userData;
+    const mesh = this.makeModel({ skin, hair, hairStyle });
+    setChibiPack(mesh, this.pack?.id ?? null);
+    return mesh;
   }
 
   /** 是玩家或玩家召喚的 */

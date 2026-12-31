@@ -325,9 +325,10 @@ export class Enemy {
   /** 換背包（內容跟著走） */
   setPack(item) {
     const u = this.mesh.userData;
+    this.pack = item;
+    if ((u.packId ?? null) === (item?.id ?? null)) return; // 同款不用換模型，重複套裁切會讓著色器編譯失敗
     unmergeChibi(this.mesh);
     if (u.packMesh) this.clip.untrack(u.packMesh);
-    this.pack = item;
     setChibiPack(this.mesh, item?.id ?? null);
     if (u.packMesh) this.clip.track(u.packMesh);
   }
@@ -337,8 +338,9 @@ export class Enemy {
 
   get awarenessScale() { return this.field?.searching ? LOOT_AWARENESS : 1; }
 
-  makeModel() {
-    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)) });
+  /** look 指定長相（makeChibi 的 skin、hair、hairStyle），不填隨機 */
+  makeModel(look) {
+    const mesh = makeChibi({ tunic: this.t.tunic ?? this.f.color, accent: this.t.tunic == null ? this.f.accent : undefined, faction: this.faction, captain: this.typeId === 'captain', badge: this.t.badge, feather: this.t.feather, hairStyle: pick(Object.keys(HAIR_STYLES)), ...look });
     setChibiArmor(mesh, this.armor);
     setChibiWeapon(mesh, this.weapon?.item ?? null);
     return mesh;
