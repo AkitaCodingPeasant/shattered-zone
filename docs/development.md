@@ -31,7 +31,7 @@
 
 ## 主選單
 
-選單項目在 `src/ui/titleMenu.js`，背景由 `src/game/menuScene.js` 用自己的渲染器畫，進戰局或藏身處時釋放，角色穿目前存檔的外觀與裝備。每一種背景寫在 `src/game/menuStages.js`：`factory` 燃燒的工廠（還沒有任何存檔時）、`ferry` 柳渡村溪口的黃昏（有存檔後）；`harbor` 港城夜晚、`windpass` 山驛吊橋、`hideout` 藏身處夜裡是候選，還沒決定何時出現。`DEV_TOOLS` 開著時網址加 `?menu=代號` 可以直接看。鏡頭與角色位置用地圖座標寫死，改到那一帶的地形後要回來看構圖。特殊事件模擬器跟著 `DEV_TOOLS` 顯示；Boss 挑戰與競技場在過完新手關後開放，判斷在 `titleMenu.js` 的 `bossOpen()`。
+選單項目在 `src/ui/titleMenu.js`，背景由 `src/game/menuScene.js` 用自己的渲染器畫，進戰局或藏身處時釋放，角色穿目前存檔的外觀與裝備。每一種背景寫在 `src/game/menuStages.js`：`factory` 燃燒的工廠（通過新手關以前）、`ferry` 柳渡村溪口的黃昏（通過新手關後）；`harbor` 港城夜晚、`windpass` 山驛吊橋、`hideout` 藏身處夜裡是候選，還沒決定何時出現。`DEV_TOOLS` 開著時網址加 `?menu=代號` 可以直接看。鏡頭與角色位置用地圖座標寫死，改到那一帶的地形後要回來看構圖。特殊事件模擬器跟著 `DEV_TOOLS` 顯示；Boss 挑戰與競技場在過完新手關後開放，判斷在 `titleMenu.js` 的 `bossOpen()`。
 
 ## 藏身處
 
