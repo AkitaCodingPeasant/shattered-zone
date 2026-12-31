@@ -4,9 +4,11 @@ import { itemSize } from '../data/items.js';
  * 物品格的滑鼠操作（戰局背包與倉庫共用）：
  *   左鍵點擊 → click('primary', src, idx, cell)    （查看詳情）
  *   右鍵點擊 → click('secondary', src, idx, cell)  （快速移動）
+ *   Alt＋左鍵   → 同右鍵，按下就算，不用等放開
  *   中鍵點擊 → click('middle', src, idx, cell)     （倉庫：切換鎖定）
  *   左鍵拖曳 → 放到格子上 drop(src, idx, dst, didx, opts)；放到 isOutside(元素) 為真的地方 dropOutside(src, idx)
  *   拖曳中按 R 旋轉物品
+ *   Delete     → discard(src, idx)：滑鼠指著或拖曳中的物品（沒給 discard 就沒有作用）
  * 格子是帶 data-src、data-idx 的 .cell。按鈕（data-act）不會觸發拖曳。
  * 帶 data-drop-zone 的元素整塊都是放置目標（dst = 它的值、didx = 0），能放時整塊標 .drop-ok，裡面的物品不個別標。
  * 格子欄位（.igrid，見 gridView.js）：didx = 物品左上角要放的格子（依抓住的位置換算），
@@ -16,7 +18,7 @@ import { itemSize } from '../data/items.js';
  *   游標下的格子加 .drop-hover。
  *
  * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
- *          drop, dropOutside, click, isOutside(el) }
+ *          drop, dropOutside, discard, click, isOutside(el) }
  */
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
 const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
@@ -31,12 +33,14 @@ export class DragDrop {
     this.press = null;  // 按下左鍵的格子 { src, idx, x, y, cell, grab }
     this.drag = null;   // 拖曳中 { src, idx, ghost, rot 方向, w, h 目前的格數, ox, oy 抓住的位置 }
     this.marked = [];   // 目前加了標記的元素
+    this.at = null;     // 滑鼠在 root 裡最後的位置 [x, y]
 
     root.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || e.target.closest('[data-act]')) return;
       const cell = e.target.closest('.cell[data-src]');
       if (!cell) return;
       e.preventDefault(); // 避免選取文字
+      if (e.altKey) { hooks.click('secondary', cell.dataset.src, +cell.dataset.idx, cell); return; }
       const grid = cell.closest('.igrid');
       let grab = null; // 抓住的位置（佔物品寬、高的比例；格子大小可能和拖曳中的影子不同）
       if (grid && cell.classList.contains('gi')) {
@@ -58,6 +62,9 @@ export class DragDrop {
     });
     addEventListener('mousemove', (e) => this.onMove(e));
     addEventListener('mouseup', (e) => this.onUp(e));
+    for (const type of ['mouseover', 'mousemove']) root.addEventListener(type, (e) => { this.at = [e.clientX, e.clientY]; });
+    root.addEventListener('mouseleave', () => { this.at = null; });
+    addEventListener('keydown', (e) => { if (e.code === 'Delete' && !e.repeat && !e.target.closest?.('input, textarea')) this.discard(); });
     // 拖曳中按 R 旋轉：攔在最前面，不讓遊戲收到（R 是裝填）
     addEventListener('keydown', (e) => {
       if (!this.drag || e.code !== 'KeyR') return;
@@ -65,6 +72,15 @@ export class DragDrop {
       e.stopImmediatePropagation();
       if (!e.repeat) this.rotate();
     }, true);
+  }
+
+  /** 丟掉拖曳中的物品；沒在拖曳就丟滑鼠指著的 */
+  discard() {
+    if (!this.hooks.discard) return;
+    const { drag } = this;
+    if (drag) { this.cancel(); this.hooks.discard(drag.src, drag.idx); return; }
+    const el = this.at && document.elementFromPoint(...this.at), cell = el?.closest('.cell[data-src]');
+    if (cell && this.root.contains(cell)) this.hooks.discard(cell.dataset.src, +cell.dataset.idx);
   }
 
   /** 格子欄位一格的間距（像素） */

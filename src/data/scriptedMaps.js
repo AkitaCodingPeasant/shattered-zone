@@ -49,7 +49,7 @@ export const SCRIPTED_MAPS = {
     ],
     bodies: [
       { name: '隊長', at: [52, 75], face: 170, look: { tunic: 0x3f5a6b, accent: 0x8a6a3a, skin: 1, hairStyle: 'tied', hair: 1 },
-        weapon: 'flintpistol', spent: true, items: [['long', 12], ['small', 6]] },
+        weapon: 'flintpistol', spent: true, items: [['long', 30], ['small', 6]] },
       { name: '隊友', at: [48, 74], face: 150, look: { tunic: 0x5a6b3f, accent: 0x6b4a2f, skin: 0, hairStyle: 'shoulder', hair: 2 },
         armor: ['armor_leather', null], weapon: 'rifle', spent: true, pack: 'bag_small', items: [['bandage', 1]] },
       { name: '隊友', at: [56, 74], face: 200, look: { tunic: 0x6b4a3f, accent: 0x3f5a6b, skin: 2, hairStyle: 'tousled', hair: 3 },

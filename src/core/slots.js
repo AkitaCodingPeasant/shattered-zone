@@ -1,5 +1,6 @@
 import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, boxOf, isVault, itemSize } from '../data/items.js';
 import { innerGrid, boxGrid } from './grid.js';
+import { AMMO_SLOT, loadedAmmo } from './loadedAmmo.js';
 
 /**
  * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
@@ -194,6 +195,16 @@ export function weaponModList(weapon, onChange, { readonly = false, detachOnly =
     },
     accepts: (item, i) => !detachOnly && slots[i] != null && modFits(item.id, weapon.id, slots[i]),
   };
+}
+
+/** 武器內建刻印的位置（其他配件是槽位序號） */
+export const FIXED = 'fixed';
+/** 配件 item 在武器 host 上的哪個位置（槽位序號、FIXED 或 AMMO_SLOT）；已經拆下來、彈匣空了回傳 null */
+export function partPlace({ item, host }) {
+  if (item.fixedEngrave) return FIXED;
+  if (item.loaded) { const { cap, qty } = loadedAmmo(host); return cap && !qty ? null : AMMO_SLOT; }
+  const i = weaponSlots(host.id).findIndex((k) => host.mods?.[k] === item);
+  return i < 0 ? null : i;
 }
 
 /**

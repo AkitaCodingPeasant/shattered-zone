@@ -892,10 +892,18 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 /* 打開的容器：只有格子，12 列要塞得進畫面 */
 .fwin.box-win { width: max-content; } /* 一格的大小和外面的倉庫、背包相同 */
 .fwin.box-win .igrid { margin: 10px 0 0; }
-.mp-stats { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.mp-stats { margin-top: 8px; display: grid; align-content: start; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }
 .mp-stats .st span { color: #9aa39a; flex: 1; }
 .mp-stats .st i { color: #777; font-style: normal; }
+/* 和身上的裝備對比（ui/compare.js） */
+.mp-vs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: 10px; }
+.mp-vs span { color: #9aa39a; }
+.mp-vs b { color: #e8c470; }
+.mp-vs button { padding: 2px 8px; font-size: 12px; }
+.mp-vs button.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
+.mp-stats .st b { white-space: nowrap; }
+.mp-stats .st b.was { color: #8a8f88; font-weight: 400; }
 .mp-stats .flag { grid-column: 1 / -1; color: #e8c470; }
 .mod-panel .up { color: #7fd49a; }
 .mod-panel .down { color: #ff8a6a; }

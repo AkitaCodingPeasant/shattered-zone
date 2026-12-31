@@ -27,13 +27,14 @@ export class Input {
     this.lastClient = null; // 系統游標最後的位置
 
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab') e.preventDefault();
+      if (e.code === 'Tab' || e.key === 'Alt') e.preventDefault(); // Alt 會跳到瀏覽器選單
       if (!e.repeat) { if (e.code === 'Escape') this.escape('key'); else this.pressed.add(e.code); }
       this.keys.add(e.code);
       if (!e.repeat && e.code !== 'Escape') this.lock();
     });
     addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.key === 'Alt') e.preventDefault();
       if (e.code === 'Escape') this.lock(); // 按著時沒去鎖的，放開後補上
     });
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.aim = false; });

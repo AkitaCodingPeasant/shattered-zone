@@ -95,7 +95,7 @@ export function describeItem(item) {
     if (rune.bossSummon) lines.push('裝在符文手環上，以 Z／X／C 施放。由 Dev 軍械庫發放，可重複使用。');
   } else if (slot) {
     meta = MOD_SLOTS[slot];
-    lines.push(...modEffects(item.id).map((e) => `${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}`), `${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`);
+    lines.push(...modEffects(item.id).map((e) => `<span class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : 'mid'}">${e.sign > 0 ? '＋' : e.sign < 0 ? '－' : '・'} ${e.text}</span>`), `${MOD_SLOTS[slot]}，可裝在：${modFitsText(item.id)}`);
   } else if (d.armor) {
     const a = d.armor;
     const dur = durOf(item), max = maxDurOf(item);

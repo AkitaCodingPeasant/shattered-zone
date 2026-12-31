@@ -1,6 +1,8 @@
 import { ItemViewer } from './itemViewer.js';
 import { modelOf } from '../game/itemModel.js';
-import { FIXED_ENGRAVE } from './modPanel.js';
+import { AMMO_SLOT } from '../core/loadedAmmo.js';
+import { FIXED } from '../core/slots.js';
+import { partAt } from './partWin.js';
 
 /**
  * 浮動視窗（物品詳情）：最多同時開 max 個，可以拖標題列移動，最後互動的在最上層；
@@ -12,10 +14,12 @@ import { FIXED_ENGRAVE } from './modPanel.js';
  */
 let seq = 0;
 
+const DBL_MS = 450, DBL_DIST = 5; // 連點兩下的時間與距離上限
+
 export class FloatWins {
   /**
    * layer：放視窗的容器（全螢幕、本身不吃滑鼠）
-   * onChange：玩家從標題列關掉視窗、點內建刻印後呼叫，讓呼叫端重畫
+   * onChange：玩家從標題列關掉視窗、換對比的裝備、打開配件後呼叫，讓呼叫端重畫
    */
   constructor(layer, { max = 3, onChange = null } = {}) {
     this.layer = layer;
@@ -40,15 +44,54 @@ export class FloatWins {
       this.close(win);
       this.onChange?.(win);
     };
-    // 武器內建刻印的格子（modPanel.js）：不能拆換，點了只看效果
+    this.bindParts();
+    // 對比（compare.js）：換一件身上的來比
     layer.addEventListener('click', (e) => {
-      const win = this.winOf(e.target);
-      if (!win || !e.target.closest('[data-fixed-engrave]')) return;
-      win.modSel = FIXED_ENGRAVE;
+      const win = this.winOf(e.target), b = win && e.target.closest('[data-vs]');
+      if (!b) return;
+      win.vs = win.vsList[+b.dataset.vs].item;
       this.onChange?.(win);
     });
     layer.addEventListener('dblclick', closeFromHead);
     layer.addEventListener('contextmenu', closeFromHead);
+  }
+
+  /**
+   * 配件槽（data-part）連點兩下：打開那件配件的視窗。
+   * 第一下會選槽並重畫，視窗可能跟著移動，所以第二下只看時間與位置，不管底下變成什麼，也不讓它點到別的東西。
+   */
+  bindParts() {
+    let first = null, eat = false;
+    document.addEventListener('mousedown', (e) => {
+      eat = false;
+      const last = first;
+      first = null;
+      if (e.button !== 0 || e.altKey) return;
+      if (last && last.win.el.isConnected && performance.now() - last.t < DBL_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DBL_DIST) {
+        eat = true;
+        e.preventDefault();
+        e.stopPropagation();
+        this.openPart(last.win.item, last.at);
+        return;
+      }
+      const slot = this.layer.contains(e.target) && e.target.closest('[data-part]'), win = slot && this.winOf(slot);
+      if (win) first = { win, at: slot.dataset.part === FIXED || slot.dataset.part === AMMO_SLOT ? slot.dataset.part : +slot.dataset.part, t: performance.now(), x: e.clientX, y: e.clientY };
+    }, true);
+    for (const type of ['click', 'dblclick']) document.addEventListener(type, (e) => {
+      if (!eat) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+
+  /** 檢視裝在武器 host 上的配件；已經開著就拉到最上層 */
+  openPart(host, at) {
+    const item = partAt(host, at);
+    if (!item) return;
+    const had = this.find(item);
+    if (had) this.focus(had);
+    else this.toggle(item, { host, modSel: 0 });
+    this.onChange?.(this.find(item));
   }
 
   get(id) { return this.wins.find((w) => w.id === id) || null; }
@@ -74,10 +117,11 @@ export class FloatWins {
     return win;
   }
 
-  /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個 */
-  setContent(win, html) {
+  /** 更新視窗內容；物品圖（.dt-icon）換成可以旋轉的 3D 檢視，重畫時沿用同一個。beforePlace：放好內容、還沒決定位置時呼叫（會改變大小的調整） */
+  setContent(win, html, beforePlace = null) {
     win.el.innerHTML = html;
     this.placeViewer(win);
+    beforePlace?.();
     if (win.x == null) { win.shownSel = win.modSel; this.anchor(win); return; }
     // 選了另一個槽位：下面多出候選物品，整個視窗移回畫面內
     if (win.modSel === win.shownSel) return;

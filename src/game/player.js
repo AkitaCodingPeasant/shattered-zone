@@ -284,6 +284,8 @@ export class Player {
       this.skillBuffer = 0;
     }
 
+    if (input.wasPressed('Mouse2') && !raid.invOpen) this.cancelAction(w);
+
     // ---- 位移技能（空白鍵）----
     if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
       if (this.skill.ready) this.useSkill();
@@ -299,8 +301,8 @@ export class Player {
     this.skill.update(dt, this.pos, raid.world, this.radius);
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
 
-    // ---- 右鍵瞄準（遠程武器）----
-    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w?.canAim && !w.melee && !(w.kind === 'melee' && this.spell);
+    // ---- 右鍵瞄準（遠程武器）；換彈時不能瞄準，還按著的話裝好後接著瞄準 ----
+    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w?.canAim && !w.reloading && !w.melee && !(w.kind === 'melee' && this.spell);
     this.aimK = Math.max(0, Math.min(1, this.aimK + (this.aiming ? dt : -dt) / (w?.canAim ? w.def.aimTime : AIM_TIME)));
 
     // ---- 一般移動 ----
@@ -799,6 +801,15 @@ export class Player {
     if (input.mouse.down && !this.holdFire && this.triggerReady && w.mag > 0 && !this.raid.invOpen) return;
     if (swapTo) this.loadAmmo(this.cur, swapTo);
     else this.reload();
+  }
+
+  /** 右鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的取消時不算 */
+  cancelAction(w) {
+    if (this.ammoPick || this.runes.aiming) return;
+    if (this.heal) this.heal = null;
+    else if (w?.reloading) w.cancel();
+    else return;
+    this.holdFire = true; // 還按著左鍵的話先放開，免得空槍馬上又開始換彈
   }
 
   reload() {
