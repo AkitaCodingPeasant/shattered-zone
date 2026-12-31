@@ -185,6 +185,7 @@ const suspect = {
 
 const combat = {
   enter(e, from) {
+    e.push = null;
     if (from !== 'track') e.attackGap = rand(0.2, 0.6);
     const { foe } = e, now = e.raid.elapsed;
     // 平時發現敵人要反應；警戒中較快；追蹤中或剛被打中不用
@@ -265,6 +266,21 @@ function angleSpot(e, center, [near, far]) {
 }
 
 /**
+ * 交戰中正要換到射擊位置（e.push，由 rangedCombat 設定）時視線斷了：把這段路走完。
+ * 立刻改成盯著消失點的話，會退回剛才看得到的地方、看到人又再出發，在牆角來回不停。
+ * 回傳 true = 還在走
+ */
+function pressOn(e, dt, f) {
+  const { push } = e;
+  if (!push) return false;
+  const done = e.station || e.leashed || e.raid.elapsed > push.until || flat(e.pos, f.pos) < push.stop;
+  if (!done && !e.chase(dt, push.pos, e.t.speed)) { e.watching = true; return true; }
+  e.push = null;
+  e.stopMoving();
+  return false;
+}
+
+/**
  * 盯著消失點：平時保持 guardBand，有隊友在搜時靠近到 escortBand，移動中也看著它。
  * 一開始就太近的，要先退到 guardBand 才會再跟著隊友靠近。
  * 回傳 true = 找不到任何看得到它的位置。
@@ -315,6 +331,7 @@ const track = {
     }
     // 不知道是誰打的：先躲好
     if (f.blind) { takeCover(e, dt, f.pos); return; }
+    if (pressOn(e, dt, f)) return;
     if (holdAngle(e, dt, f)) lose();
     else if (sees(e, f.pos) && (f.watchT += dt) >= CHASE.gunWatch) lose();
   },

@@ -32,6 +32,7 @@ export class Grunt extends Enemy {
     this.leashLimit = CHASE.leash[2]; // 目前的追擊上限；放棄目標後沿用，不會突然縮短
     this.outnumbered = false;     // 劣勢退守中
     this.holding = false;         // 只還擊、不前進
+    this.push = null;             // 正要換過去的射擊位置 { pos, stop, until }，視線斷了也會走完
     this.blocked = false;         // 走不到目前的目的地
     this.unreachableUntil = 0;
     this.coverAt = 0;

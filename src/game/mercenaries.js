@@ -399,15 +399,14 @@ export class Mercenary extends Enemy {
     if (this.drill?.strafe && !this.path.length && (this.aimT != null || !this.weapon.ready())) this.sidestep(dt);
   }
 
-  /** 面向對手橫移，隨機換邊，撞牆就往回走；太近就斜著往後退 */
+  /** 面向對手橫移，隨機換邊，撞牆或會走進牆角後面就往回走；太近就斜著往後退 */
   sidestep(dt) {
     const { strafe, turn } = this.drill, step = this.t.speed * this.moveMul * strafe * dt;
     this.sideT = (this.sideT ?? 0) - dt;
     if (this.sideT <= 0) { this.sideT = rand(...turn); this.side = Math.random() < 0.5 ? -1 : 1; }
     const near = !this.isMelee && this.target && flat(this.target.pos, this.pos) < this.fireBand().near;
     const a = this.yaw + (near ? Math.PI * 0.75 : Math.PI / 2) * this.side, { x, z } = this.pos;
-    this.raid.world.move(this.pos, Math.sin(a) * step, Math.cos(a) * step, this.radius);
-    if (Math.hypot(this.pos.x - x, this.pos.z - z) < step * 0.3) this.side = -this.side;
+    if (!this.sidle(a, step) || Math.hypot(this.pos.x - x, this.pos.z - z) < step * 0.3) this.side = -this.side;
   }
 
   fireBand() {

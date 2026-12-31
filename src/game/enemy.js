@@ -1,5 +1,5 @@
 import { AIM_MUL } from '../data/combatRules.js';
-import { AMBUSH } from '../data/enemyAI.js';
+import { AMBUSH, HOLD } from '../data/enemyAI.js';
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { rand, randInt, pick, shuffle, angleDiff, turnToward, stepKnock, drawHeight } from '../core/util.js';
@@ -859,6 +859,7 @@ export class Enemy {
   rangedCombat(dt, d, desired) {
     const w = this.weapon;
     const { near, far, reach, speed } = this.fireBand();
+    this.push = null;
     if (this.aimT != null) {
       // 瞄準中：站定、慢慢追蹤，玩家橫移可以躲開
       this.face(desired, dt, this.quick ? QUICK_TURN : 2.2);
@@ -871,14 +872,21 @@ export class Enemy {
     // 目標躲在掩體後（中間的掩體離自己超過一格）：射不穿，留在原地等他露頭，或逼近、繞過去找射擊位置
     const tp = this.target.pos;
     // 正在繞側面的人不為了露頭停下來，由留在原地的人抓
-    const covered = this.flankT > 0 ? this.raid.world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z) : !this.raid.canShoot(this.pos, this.target);
+    const { world } = this.raid;
+    let covered = this.flankT > 0 ? world.coverBetween(this.pos.x, this.pos.z, tp.x, tp.z) : !this.raid.canShoot(this.pos, this.target);
     if (covered && d >= near && d <= reach && this.lurks(dt, desired)) return;
+    // 從牆角只看得到對方半個身子、彈道會打到牆：一樣要換位置
+    if (this.ambushes) covered ||= !world.hasLOS(this.pos.x, this.pos.z, tp.x, tp.z, this.pos.y, tp.y);
     const range = this.rangeMove(d, near, far);
-    if (range > 0 || covered) this.chase(dt, covered && this.ambushes ? this.flankSpot(near, far) : tp, speed);
-    else if (range < 0) {
+    if (range > 0 || covered) {
+      const flank = covered && this.ambushes, goal = flank ? this.flankSpot(near, far) : tp;
+      // 視線斷了還會繼續走完（enemyStates.js 的 pressOn）；走向對方的，進到射程內就停
+      if (this.ambushes && !this.holding) this.push = { pos: goal.clone(), stop: flank ? 0 : far * HOLD.far, until: this.raid.elapsed + AMBUSH.push };
+      this.chase(dt, goal, speed);
+    } else if (range < 0) {
       // 太近就後退拉開距離
       const sp = this.t.speed * this.moveMul * 0.8 * dt;
-      this.raid.world.move(this.pos, -Math.sin(desired) * sp, -Math.cos(desired) * sp, this.radius);
+      this.sidle(desired + Math.PI, sp);
       this.path = [];
     } else {
       this.strafeT -= dt;
@@ -886,7 +894,7 @@ export class Enemy {
       if (this.strafeDir) {
         const a = desired + (Math.PI / 2) * this.strafeDir;
         const sp = this.t.speed * this.moveMul * 0.6 * dt;
-        this.raid.world.move(this.pos, Math.sin(a) * sp, Math.cos(a) * sp, this.radius);
+        if (!this.sidle(a, sp)) this.strafeDir = 0;
       }
       this.path = [];
     }
@@ -895,6 +903,19 @@ export class Enemy {
       this.aimT = 0;
       this.shotEvasionChecks = null;
     }
+  }
+
+  /** 交戰中橫移、後退一步。Boss 以外的人不會自己走進牆角後面：前方或實際走到的地方（可能沿牆滑開）看不到或打不到目標就不走，回傳 false */
+  sidle(yaw, step) {
+    const { world } = this.raid, { pos } = this, to = this.target.pos, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const clear = (x, z) => world.hasLOS(x, z, to.x, to.z, pos.y, to.y) && world.visibleBodyHeight({ x, y: pos.y, z }, to, 1, true) != null;
+    const guards = !this.isBoss && clear(pos.x, pos.z); // 本來就被擋住的照走
+    if (guards && !clear(pos.x + sin * AMBUSH.edge, pos.z + cos * AMBUSH.edge)) return false;
+    const from = guards && pos.clone();
+    world.move(pos, sin * step, cos * step, this.radius);
+    if (!guards || clear(pos.x, pos.z)) return true;
+    pos.copy(from);
+    return false;
   }
 
   // ---------- 對付躲在矮掩體後的人（AMBUSH）----------
@@ -906,7 +927,7 @@ export class Enemy {
     if (!this.ambushes || !this.raid.world.lowCoverBetween(this.pos, this.target.pos)) return false;
     if (this.flankT > 0 && !this.holding) { this.flankT -= dt; return false; }
     if (!(this.lurkT > 0)) {
-      if (!this.holding && Math.random() >= AMBUSH.share) { this.flankT = rand(...AMBUSH.flank); this.flank = null; return false; }
+      if (!this.holding && Math.random() >= AMBUSH.share) { this.flankT = rand(...AMBUSH.flank); return false; }
       this.lurkT = rand(...AMBUSH.wait);
     }
     this.path = [];
@@ -923,24 +944,26 @@ export class Enemy {
     if (!(this.lurkT > 0) || this.raid.isExposed(this.target) || !this.raid.world.lowCoverBetween(this.pos, this.target.pos)) return false;
     this.lurkT -= dt;
     this.aimT = Math.min(this.aimT + dt, Math.max(0, this.aimDuration - AMBUSH.react * this.mode.pace));
-    if (this.lurkT <= 0) { this.aimT = null; this.flankT = rand(...AMBUSH.flank); this.flank = null; }
+    if (this.lurkT <= 0) { this.aimT = null; this.flankT = rand(...AMBUSH.flank); }
     return true;
   }
 
-  /** 對方側面打得到他的最近位置；找不到就直接走過去 */
+  /** 對方側面打得到他的最近位置；對方沒換地方時，去過的不再去，免得在兩處之間來回。找不到就直接走過去 */
   flankSpot(near, far) {
     const { raid: { world, elapsed }, target: { pos: to }, pos } = this;
-    if (this.flank && elapsed < this.flank.until && this.flank.to.distanceTo(to) < 2 && this.flank.pos.distanceTo(pos) > 0.6) return this.flank.pos;
+    const last = this.flank, same = last?.to.distanceTo(to) < 2;
+    if (same && elapsed < last.until && last.pos.distanceTo(pos) > 0.6) return last.pos;
+    const tried = same ? [...last.tried, last.pos] : [];
     const from = Math.atan2(pos.x - to.x, pos.z - to.z), d = Math.max(near, Math.min(far, pos.distanceTo(to)));
     let best = to, bestD = Infinity;
     for (const r of [d, Math.max(near, d * 0.7)]) for (const a of AMBUSH.angles) for (const side of [-a, a]) {
       const [x, z] = world.toCell(to.x + Math.sin(from + side) * r, to.z + Math.cos(from + side) * r);
       if (world.isSolid(x, z)) continue;
       const p = world.cellCenter(x, z), walk = p.distanceTo(pos);
-      if (walk >= bestD || world.bigGap(p.y, to.y) || !world.hasLOS(p.x, p.z, to.x, to.z, p.y, to.y) || world.coverBetween(p.x, p.z, to.x, to.z)) continue;
+      if (walk >= bestD || tried.some((q) => q.distanceTo(p) < AMBUSH.apart) || world.bigGap(p.y, to.y) || !world.hasLOS(p.x, p.z, to.x, to.z, p.y, to.y) || world.coverBetween(p.x, p.z, to.x, to.z)) continue;
       best = p; bestD = walk;
     }
-    this.flank = { pos: best.clone(), to: to.clone(), until: elapsed + 2 };
+    this.flank = { pos: best.clone(), to: same ? last.to : to.clone(), tried, until: elapsed + AMBUSH.push };
     return this.flank.pos;
   }
 
@@ -1223,7 +1246,7 @@ export class Enemy {
       layAimFan(line, this.shotSpread, slope, reach);
       if (this.t.warnAll) { line.position.copy(m); line.rotation.y = this.yaw; }
       else line.position.set(0.24, 1.0, 0.9);
-      line.material.opacity = k > 0.85 ? 0.5 : 0.12 + 0.25 * k;
+      line.material.opacity = k > 0.85 ? 0.3 : 0.07 + 0.15 * k;
       this.raid.warnMercenariesOfGun(this, m, this.yaw, slope, len);
       return;
     }

@@ -160,9 +160,10 @@ export const HOLD = { far: 0.88, near: 1.2, reach: 0.5, stare: 3 };
 
 /**
  * 槍手對付躲在矮掩體後的人：share 留在原地瞄準、等他露頭的機率，其餘繞到側面；wait 最多等多久，flank 繞多久後重新決定；
- * react 對方露頭後多久開火（乘難度的 pace）；angles 從對方看，繞到偏多少角度的位置
+ * react 對方露頭後多久開火（乘難度的 pace）；angles 從對方看，繞到偏多少角度的位置；
+ * push 換位置途中視線斷了，最多繼續往那裡走幾秒，不折返；edge 橫移、後退時預看幾公尺，會走進牆角後面就不走；apart 側面位置離去過的至少多遠
  */
-export const AMBUSH = { share: 0.5, wait: [3, 5], flank: [4, 6], react: 0.35, angles: [0.7, 1.1, 1.5, 1.9] };
+export const AMBUSH = { share: 0.5, wait: [3, 5], flank: [4, 6], react: 0.35, angles: [0.7, 1.1, 1.5, 1.9], push: 5, edge: 0.6, apart: 3 };
 
 export const SHOTGUN = { near: 2, far: 0.6 };
 
