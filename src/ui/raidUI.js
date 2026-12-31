@@ -522,8 +522,7 @@ export class RaidUI {
       const buttons = r.detailButtons(it, loc);
       const box = !!boxOf(it) && holds(p.vault, it); // 鐵匣裡的容器：可以打開格子
       win.el.classList.toggle('box-win', box && !win.info);
-      const mine = base === 'open' && holds(p.vault, this.fw.get(loc.src.slice(5)).item) ? 'vault' : base;
-      const vs = compareOf(win, mine, p);
+      const vs = compareOf(win, base, p);
       if (ITEMS[it.id].weapon) {
         const editable = base === 'weapon' || base === 'pocket' || base === 'pack';
         const detachable = !r.modList(it).readonly;

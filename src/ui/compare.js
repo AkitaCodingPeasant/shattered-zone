@@ -2,12 +2,11 @@ import { ITEMS, packCells, packOf, slotsFor } from '../data/items.js';
 import { armorIndex, durOf, isBroken } from '../data/armor.js';
 
 /**
- * 詳情視窗的對比：檢視不在自己身上的武器、盔甲、背包時，和身上同類的那件比。
+ * 詳情視窗的對比：檢視沒有裝備著的武器、盔甲、背包時（口袋、背包裡的也算），和裝備中同類的那件比。
  * 每一列是「身上的 → 這件」，這件比較好標綠、比較差標紅。武器的數值列在 modPanel.js 的 statsHTML。
  */
-const OWN = new Set(['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', 'in']);
-/** 這個欄位（src 開頭）是不是在自己身上 */
-export const isOwn = (base) => OWN.has(base);
+/** 裝備中的欄位（src 開頭），裡面的東西不用比 */
+const WORN = new Set(['weapon', 'armor', 'packslot']);
 
 const melee = (id) => ITEMS[id].weapon.kind === 'melee';
 
@@ -28,7 +27,7 @@ export function compareList(item, { weapons, cur = -1, armor, backpack }) {
 
 /** 這個視窗要比的 { list, sel 選中的物品 }；win.vs 是玩家點選的那件，不在身上了就回到預設 */
 export function compareOf(win, base, gear) {
-  const list = isOwn(base) ? [] : compareList(win.item, gear);
+  const list = WORN.has(base) ? [] : compareList(win.item, gear);
   win.vsList = list;
   win.vsItem = (list.find((x) => x.item === win.vs) ?? list[0])?.item ?? null;
   return win.vsItem && { list, sel: win.vsItem };
