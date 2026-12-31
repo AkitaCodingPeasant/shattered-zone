@@ -4,7 +4,7 @@ import { WEAPON_DUR } from './combatRules.js';
 /**
  * 耐久度：武器與盔甲越用越舊，修理會讓最大耐久變少，修到剩 SCRAP 就不能再修。
  * 存在物品實例上：dur 目前耐久、maxDur 最大耐久，沒寫就是全新的。原始耐久：武器一律 WEAPON_DUR（combatRules.js），盔甲看 armor.js。
- * 盔甲怎麼扣耐久、太舊降級見 armor.js；聖劍．豔陽不會壞（items.js 的 noWear）。
+ * 盔甲怎麼扣耐久見 armor.js；聖劍．豔陽不會壞（items.js 的 noWear）。
  * 只有玩家的武器會磨損、啞火；敵人的不會。
  *
  * 武器依每發的傷害扣耐久（近戰依打中的那一下），所以不必逐把設定：

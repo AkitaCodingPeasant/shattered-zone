@@ -9,7 +9,7 @@
 | 物品名稱、類型、格數與掉落 | `src/data/items.js` 的 `ITEMS`、`SIZES`、`LOOT` 和 `BOSS_DROPS`。醫療與任務物品的圖示模型加在 `src/game/miscItemModels.js` 的 `BUILDERS` |
 | 雜物 | 名稱、單價、尺寸在 `src/data/junk.js`，模型在 `src/game/junkItemModels.js`，再到 `containers.js` 填從哪幾種箱子開出來（最多三種，玩家才猜得到去哪裡找）。只從[隨機事件](random-events.md)來的（軍餉袋）寫在 `src/data/raidEvents.js` 的 `CARGO` |
 | 箱子的種類、內容、搜索速度與佔地 | `src/data/containers.js`，外觀在 `src/game/containerArt.js`。遊戲、地圖預覽和編輯器都讀這一份。位置在各地圖 `objects.js` 的 `CRATES`。調掉落表時比較各種箱子的平均價值，避免整張地圖的收入跑掉 |
-| 耐久、修理、啞火 | 數值與算式在 `src/data/durability.js`，盔甲扣耐久與降級在 `src/data/armor.js` 的 `armorHit()`。`dur`、`maxDur` 存在物品實例上，武器全新時沒有這兩個欄位。不會壞的武器填 `noWear`。玩家的磨損與啞火在 `player.js` 的 `wearWeapon()`、`misfire()`，排除的狀態在 `weapon.js`，動作在 `reloadMotion.js` 的 `cyclePose()` |
+| 耐久、修理、啞火 | 數值與算式在 `src/data/durability.js`，盔甲扣耐久在 `src/data/armor.js` 的 `armorHit()`。`dur`、`maxDur` 存在物品實例上，武器全新時沒有這兩個欄位。不會壞的武器填 `noWear`。玩家的磨損與啞火在 `player.js` 的 `wearWeapon()`、`misfire()`，排除的狀態在 `weapon.js`，動作在 `reloadMotion.js` 的 `cyclePose()` |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
 | 藏身處的製作配方 | `src/data/recipes.js`。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |

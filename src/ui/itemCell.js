@@ -9,7 +9,7 @@ import { sourcesOf } from '../data/containers.js';
 import { CRAFT_STATIONS, recipesUsing } from '../data/recipes.js';
 import { upgradesUsing } from '../data/hideout.js';
 import { usedInBarter } from '../data/traders.js';
-import { ARMOR_SLOT_NAME, baseDur, durOf, isWornArmor, maxDurOf } from '../data/armor.js';
+import { ARMOR_SLOT_NAME, baseDur, durOf, maxDurOf } from '../data/armor.js';
 import { WORN, WORN_BAD, durK, isScrap, jamChance, jamName, wornMelee, wornSpread } from '../data/durability.js';
 
 const r1 = (v) => +v.toFixed(1);
@@ -45,10 +45,10 @@ export function modFitsText(id) {
   return list.map((w) => ITEMS[w].name).join('、');
 }
 
-/** 耐久的狀態，也是介面上的顏色：broken 壞了、bad 很舊、low 開始變差，正常是空字串 */
+/** 耐久的狀態，也是介面上的顏色：broken 壞了、bad 很舊、low 開始變差（盔甲是快壞了，只提醒、不影響效果），正常是空字串 */
 export function durState(item) {
   const k = durK(item), armor = !!ITEMS[item.id].armor;
-  return k <= 0 ? 'broken' : armor ? (isWornArmor(item) ? 'low' : '') : k < WORN_BAD ? 'bad' : k < WORN ? 'low' : '';
+  return k <= 0 ? 'broken' : armor ? (k < 0.4 ? 'low' : '') : k < WORN_BAD ? 'bad' : k < WORN ? 'low' : '';
 }
 
 /** 耐久的說明（每行一筆） */
@@ -56,7 +56,6 @@ export function durLines(item) {
   const d = ITEMS[item.id], dur = durOf(item), cost = repairPrice(item), lines = [`耐久 ${Math.ceil(dur)}/${Math.round(maxDurOf(item))}（原始 ${baseDur(item)}）`];
   if (d.armor) {
     if (dur <= 0) lines.push('已損壞：抗射、抗刃失效（抗魔仍有效）');
-    else if (isWornArmor(item)) lines.push('太舊了：抗射、抗刃各降 1 級');
   } else if (durState(item)) {
     const def = effectiveDef(item), jam = jamChance(def, item);
     if (def.kind === 'melee') lines.push(`鈍了：傷害 ×${wornMelee(item).toFixed(2)}`);

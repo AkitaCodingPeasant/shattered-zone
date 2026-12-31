@@ -10,7 +10,7 @@
  * 一般命中看胸甲，爆擊看頭盔；近戰只看胸甲。
  * 穿甲 ≥ 等級：全額傷害；差 1 級：×0.5；差 2 級以上：×0.2（沒打穿不會流血）。
  * 每次被打扣耐久：打穿扣得少、沒打穿扣得多；耐久歸零 = 壞掉，抗射、抗刃失效。
- * 耐久低於原始的 ARMOR_WORN，抗射、抗刃各降 1 級（敵人也一樣）。修理與報廢見 durability.js。
+ * 壞掉之前等級不變。每修一次最大耐久變少，能擋的次數跟著變少。修理與報廢見 durability.js。
  *
  *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
  *  look：外觀（armorArt.js 的 ARMOR_BODY_LOOKS／ARMOR_HEAD_LOOKS；Boss 遺物在 bossGear.js）
@@ -30,7 +30,6 @@ import { WEAPON_DUR } from './combatRules.js';
 export const ARMOR_SLOTS = ['body', 'head'];
 export const ARMOR_SLOT_NAME = { body: '胸甲', head: '頭盔' };
 export const MAGIC_CAP = 0.6;
-const ARMOR_WORN = 1 / 3;            // 耐久低於原始的這個比例，抗射、抗刃各降 1 級
 
 export const ARMOR = {
   // ---------- 胸甲 ----------
@@ -132,8 +131,6 @@ export const baseDur = (item) => ARMOR[item.id]?.dur ?? WEAPON_DUR;
 export const maxDurOf = (item) => item.maxDur ?? baseDur(item);
 export const durOf = (item) => item.dur ?? maxDurOf(item);
 export const isBroken = (item) => durOf(item) <= 0;
-/** 太舊了：抗射、抗刃各降 1 級 */
-export const isWornArmor = (item) => durOf(item) < baseDur(item) * ARMOR_WORN;
 
 /**
  * 計算一次命中經過盔甲後的結果，並扣耐久。
@@ -151,8 +148,8 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
   const piece = kind === 'ranged' && crit ? armor[1] : armor[0];
   const d = armorDef(piece);
   if (!d || isBroken(piece)) return out;
-  const cls = (kind === 'melee' ? d.melee : d.ranged) - (isWornArmor(piece) ? 1 : 0);
-  if (cls <= 0) return out;
+  const cls = kind === 'melee' ? d.melee : d.ranged;
+  if (!cls) return out;
   const mul = penMul(pen, cls);
   out.piece = piece;
   out.pen = mul >= 1;
