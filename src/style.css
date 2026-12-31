@@ -1002,7 +1002,8 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .ach em { margin-left: 8px; font-style: normal; font-size: 13px; font-weight: 400; color: var(--tier); }
 .ach span { font-size: 13px; color: #b0b5a8; }
 .ach small { font-size: 12px; color: #a0a598; font-variant-numeric: tabular-nums; }
-.ach small u { text-decoration: none; color: #e8c470; }
+.ach-bar { height: 5px; margin: 4px 0 2px; background: #0f120f; }
+.ach-bar u { display: block; height: 100%; background: #e8c470; }
 
 /* ===== 選擇難度 ===== */
 #mode .card { width: min(1080px, 94vw); box-sizing: border-box; }
