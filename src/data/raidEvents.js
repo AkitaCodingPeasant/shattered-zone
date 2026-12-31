@@ -66,7 +66,7 @@ export const MAP_EVENTS = {
       { faction: 'witch', boss: 'ferryKnight', guards: 8, foe: 'raider', foes: 10, foeBoss: 'josh', foeBossChance: 0.5 },
     ],
     dens: { raider: [104, 68] },
-    passing: ['hunter'],
+    passing: ['hunter', 'warden'],
     spots: [{ name: '接應・港口碼頭', x: 215, y: 285 }, { name: '接應・外港街', x: 500, y: 240 }, { name: '接應・修道院後山', x: 470, y: 70 }, { name: '接應・南岸倉庫街', x: 270, y: 345 }],
     fronts: [{ name: '城外田園', sides: [[60, 176], [88, 204]] }, { name: '鹽沼', sides: [[156, 338], [184, 366]] }],
     keepout: [[297, 20, 108, 121]],
@@ -81,7 +81,7 @@ export const MAP_EVENTS = {
       { faction: 'tribe', boss: 'stagArcher', guards: 10, foe: 'witch', foes: 10 },
     ],
     dens: { tribe: [508, 50], witch: [140, 190] },
-    passing: ['josh', 'ironFist'],
+    passing: ['josh', 'ironFist', 'warden'],
     spots: [{ name: '接應・倒木空地', x: 401, y: 60 }, { name: '接應・南嶺', x: 302, y: 318 }, { name: '接應・界河渡口', x: 445, y: 200 }, { name: '接應・荒廢林屋', x: 110, y: 350 }],
     fronts: [{ name: '邊境舊關前', sides: [[522, 164], [522, 204]] }, { name: '界河旁', sides: [[413, 182], [453, 182]] }],
     keepout: [[112, 90, 58, 80], [466, 142, 50, 62]],
@@ -224,7 +224,7 @@ const SIM_NOTE = {
 const variantsOf = (id, map) => {
   if (id === 'convoy') return [...map.convoy.map((f) => [{ witch: '獵巫者', tribe: '格森斯獵團' }[f], { faction: f }, 12]), ['黑商夜運', { faction: 'merchant' }, 23]];
   if (id === 'heavyConvoy') return map.heavy.map((h, i) => [`${{ witch: '獵巫者押送', tribe: '獵團押送' }[h.faction]}${h.boss ? `・${BOSS_NAMES[h.boss]}` : ''}`, { heavy: i }]);
-  if (id === 'bossPass') return map.passing.map((boss) => [{ hunter: '杭特', josh: '賈許', ironFist: '鐵拳' }[boss], { boss }]);
+  if (id === 'bossPass') return map.passing.map((boss) => [{ hunter: '杭特', josh: '賈許', ironFist: '鐵拳', warden: '費里' }[boss], { boss }]);
   if (id === 'clash') return map.fronts.map((f, i) => [f.name, { front: i }]);
   return SIM_VARIANTS[id] ?? [['開始', {}]];
 };
