@@ -4,11 +4,10 @@ import { fmt } from '../core/util.js';
 import { totalText } from './achievements.js';
 import { MenuScene } from '../game/menuScene.js';
 
-/** 還沒有任何存檔時是燒著的工廠（新手關的開場），有了存檔換成柳渡村。開發模式可用 ?menu=代號 指定 */
-const sceneId = () => (DEV_TOOLS && new URLSearchParams(location.search).get('menu')) || (SLOTS.some(slotInfo) ? 'ferry' : 'factory');
-
 /** Boss 挑戰與競技場：這台電腦走完過一次新手關，或有任何一個離開新手關的存檔就開放 */
-const bossOpen = () => openingSeen() || SLOTS.some((n) => { const info = slotInfo(n); return info && !info.broken && !info.opening; });
+const openingDone = () => openingSeen() || SLOTS.some((n) => { const info = slotInfo(n); return info && !info.broken && !info.opening; });
+/** 通過新手關以前是燒著的工廠（新手關的開場），之後換成柳渡村。開發模式可用 ?menu=代號 指定 */
+const sceneId = () => (DEV_TOOLS && new URLSearchParams(location.search).get('menu')) || (openingDone() ? 'ferry' : 'factory');
 
 /** 主選單與選存檔畫面共用的背景，以及主選單的項目（滑鼠或上下鍵選，Enter 確定） */
 const $ = (id) => document.getElementById(id);
@@ -45,7 +44,7 @@ export class TitleMenu {
     $('btn-achievements').querySelector('small').textContent = totalText();
     $('btn-start').textContent = SLOTS.some(slotInfo) ? '選擇存檔' : '開始遊戲';
     if (!resume.hidden) resume.querySelector('small').replaceChildren(...info.opening ? ['還沒離開城外'] : [info.name ?? `存檔 ${currentSlot()}`, el('i', ''), el('b', `$${fmt(info.money)}`)]);
-    const open = bossOpen();
+    const open = openingDone();
     for (const id of ['btn-boss-sim', 'btn-arena']) {
       $(id).disabled = !open;
       $(id).querySelector('small').textContent = open ? '' : '離開城外後開放';
@@ -58,7 +57,7 @@ export class TitleMenu {
   backdrop() {
     const id = sceneId();
     if (this.scene?.id === id) { this.scene.dress(this.getSave()); return; }
-    if (this.scene) this.close(); // 建立或刪光存檔後換背景
+    if (this.scene) this.close(); // 通過新手關後換背景
     if (this.loading) return;
     this.loading = requestAnimationFrame(() => {
       this.loading = requestAnimationFrame(() => {
