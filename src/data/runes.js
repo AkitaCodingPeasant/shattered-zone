@@ -16,6 +16,8 @@
  *   落地對 radius 內、同一高度（差不到兩層）的目標造成傷害（中心 dmgCenter → 邊緣 dmgEdge）與擊退、硬直。
  *   掩體不擋震波、沒有爆擊。滯空時近戰打不到，子彈、箭仍打得到。
  */
+import { hideEntries } from '../core/util.js';
+
 const SUMMON_MANA = 50;
 const SUMMON_DURATION = 30;
 export const SUMMON_RUNES = Object.fromEntries(Object.entries({
@@ -104,6 +106,7 @@ export const RUNES = {
     noise: 6,
   },
 };
+hideEntries(RUNES, (r) => r.bossSummon); // 召喚是開發者用的：RUNES[id] 拿得到，但列舉不到（見 items.js 的 DEV_ITEM_IDS）
 
 /**
  * 刻印：近戰武器專用的符文（刻印銀片，可拆裝），每把近戰武器一格，拿著那把武器按 Q 施放，消耗魔力。

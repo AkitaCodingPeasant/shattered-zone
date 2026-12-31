@@ -1,4 +1,4 @@
-import { randInt, pick } from '../core/util.js';
+import { hideEntries, randInt, pick } from '../core/util.js';
 
 import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
@@ -6,7 +6,7 @@ import { ARMOR } from './armor.js';
 import { repairCost, wornValue } from './durability.js';
 import { MELEE_ATTACKS } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
-import { KEYS } from './keys.js';
+import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
 import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
@@ -323,7 +323,8 @@ for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, c
 for (const [id, a] of Object.entries(ARMOR)) ITEMS[id] = { name: a.name, cat: 'armor', holdAs: a.slot, value: a.value, stack: 1, armor: a, boss: a.boss, rarity: a.rarity, noShop: a.noShop };
 
 // ---------- 鑰匙與銀片憑證（依 keys.js）----------
-for (const [id, k] of Object.entries(KEYS)) {
+for (const id of [...Object.keys(KEYS), ...DEV_KEY_IDS]) {
+  const k = KEYS[id];
   ITEMS[id] = { name: k.name, cat: k.token ? 'token' : 'key', value: k.value, stack: 1, rarity: k.rarity, key: { uses: k.uses }, desc: k.desc, devOnly: k.devOnly, noShop: true };
 }
 
@@ -335,6 +336,15 @@ for (const id of DEV_SUMMON_IDS) {
 
 // ---------- 尺寸 ----------
 for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || (d.armor ? [2, 2] : [1, 1]);
+
+// ---------- 開發者物品 ----------
+/**
+ * devOnly 的物品從這裡起列舉不到：ITEMS[id] 照常能用，但 Object.keys(ITEMS) 與下面所有清單都沒有它們，
+ * 抽裝備、掉落、上架都不用自己排除。要用的開發工具必須指名 DEV_ITEM_IDS、DEV_WEAPON_IDS 或 DEV_SUMMON_IDS。
+ * 手寫進掉落表或地圖的由 tools/check-dev-items.mjs 在建置前擋下。
+ */
+export const DEV_ITEM_IDS = hideEntries(ITEMS, (d) => d.devOnly);
+export const DEV_WEAPON_IDS = DEV_ITEM_IDS.filter((id) => ITEMS[id].weapon);
 /** 物品實例目前佔的格數 [寬, 高]（r = 轉 90°） */
 export const itemSize = (it, r = it.r) => {
   const [w, h] = ITEMS[it.id].size;
@@ -396,7 +406,7 @@ export function shotDef(def, ammoId) {
   return d;
 }
 
-export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && !ITEMS[id].devOnly);
+export const RUNE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].rune);
 export const ENGRAVE_ITEM_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].engrave);
 /** 物品對應的符文定義（不是符文銀片回傳 null） */
 export const runeOf = (id) => (ITEMS[id] && ITEMS[id].rune ? RUNES[ITEMS[id].rune] : null);
@@ -515,7 +525,7 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
 export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
 /** 正式的鑰匙與銀片憑證（不含試驗用的） */
-export const KEY_ITEM_IDS = Object.keys(KEYS).filter((id) => !KEYS[id].devOnly);
+export const KEY_ITEM_IDS = Object.keys(KEYS);
 /** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
 export const usesText = (it) => {
   const max = ITEMS[it.id].key?.uses;

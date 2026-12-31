@@ -64,7 +64,7 @@ export const BOUNTY_NAMES = {
 };
 
 /** 信差可能帶的鑰匙：普通（藍色、不限次數）的那幾把，不限當前地圖 */
-export const COURIER_KEYS = Object.keys(KEYS).filter((id) => !KEYS[id].devOnly && KEYS[id].rarity === 3);
+export const COURIER_KEYS = Object.keys(KEYS).filter((id) => KEYS[id].rarity === 3);
 
 // ---------- 戰利品（格式同 containers.js 的 rolls、loot）。除了拾荒者小機率的高價小物，都不出紫色 ----------
 const BLUE_WEAPONS = ['rifle', 'repeater', 'greatsword', 'poleaxe', 'officerpistol', 'warbow', 'birchgun', 'leafspear', 'volleygun', 'revolverrifle', 'tuberifle', 'overunder', 'rapier', 'warhammer', 'pepperbox', 'assassinxbow'];

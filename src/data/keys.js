@@ -5,7 +5,7 @@
  *   name、value、rarity、desc  同一般物品
  *   token     true＝銀片憑證，收在銀片包；省略＝鑰匙，收在鑰匙串（手提箱兩種都收）
  *   uses      可以開幾次，用完消失；省略＝不限次數。物品實例的 uses 記剩餘次數，價值照比例下降
- *   devOnly  只在試驗場使用，不能賣
+ *   devOnly  只在試驗場使用，不能賣，Object.keys(KEYS) 列不出來
  * 所有鑰匙都不上架（noShop），取得方式由掉落或任務另外設定。
  *
  * 鎖記著「哪些鑰匙能開」，所以一把鑰匙可以對多個鎖，一個鎖也可以有多把鑰匙。放在 maps/<id>/objects.js：
@@ -18,6 +18,8 @@
  *   EXTRACTS 的 keys：撤離點在上鎖的門後面。每局固定開放，不佔隨機抽選的名額，傭兵也不會選；門打開前畫面會寫需要哪把鑰匙
  * 每局重置；開了的門這一局不會再關上。敵人打不開鎖。
  */
+import { hideEntries } from '../core/util.js';
+
 export const UNLOCK_TIME = 1.5; // 開鎖要按住幾秒
 export const DOOR_REACH = 1.3;  // 離門幾公尺內可以開
 
@@ -48,6 +50,8 @@ export const KEYS = {
   key_test_rusty: { name: '鏽鑰匙', value: 300, rarity: 1, uses: 1, devOnly: true, desc: '試驗用：這把鑰匙不會發給你，用來看缺鑰匙時的提示。' },
   token_test: { name: '鬥場憑證', value: 5000, rarity: 4, token: true, uses: 1, devOnly: true, desc: '試驗用：刻著通行紋路的銀片，打得開鬥場大門。' },
 };
+/** 試驗用的鑰匙：KEYS[id] 拿得到，但列舉不到（見 items.js 的 DEV_ITEM_IDS） */
+export const DEV_KEY_IDS = hideEntries(KEYS, (k) => k.devOnly);
 
 /** 鎖的設定有沒有問題：回傳錯誤訊息，沒問題回傳 null */
 export function lockError(lock) {

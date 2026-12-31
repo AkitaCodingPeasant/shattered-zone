@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAMERA } from '../config.js';
-import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, WEAPON_IDS } from '../data/items.js';
+import { BOSS_NAMES, ITEMS, makeItem, modFits, modSlotOf, DEV_WEAPON_IDS, WEAPON_IDS } from '../data/items.js';
 import { ARMOR, isLightArmor } from '../data/armor.js';
 import { FACTION_ARMOR, NEUTRAL_ARMOR } from '../data/factionArmor.js';
 import { FACTION_WEAPONS } from '../data/factionWeapons.js';
@@ -292,7 +292,7 @@ const PREVIEW_MODELS = {
   rune_gun: { name: '符文銃', base: 'musket' },
   triple_gun: { name: '三管火槍', base: 'musket' },
 };
-const PREVIEW_WEAPONS = [...WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
+const PREVIEW_WEAPONS = [...WEAPON_IDS, ...DEV_WEAPON_IDS, ...Object.keys(PREVIEW_MODELS)];
 /** 只有模型的武器借用底版的數值 */
 const weaponDef = (id) => ITEMS[PREVIEW_MODELS[id]?.base ?? id].weapon;
 /** 「武器」頁的分塊：每個陣營會拿的武器，沒有陣營拿的放最後一塊 */

@@ -63,3 +63,13 @@ export function stepKnock(ent, world, dt) {
   if (Math.hypot(ent.kbX, ent.kbZ) < 0.05) ent.kbX = ent.kbZ = 0;
   return stopped;
 }
+
+/**
+ * 把 table 裡符合 test 的項目藏起來：table[id] 照常拿得到，但 Object.keys／entries／values 與展開都列不出來。
+ * 開發者物品用這個，任何「從全部裡面抽一個」的程式就不可能抽到。回傳藏起來的 id
+ */
+export function hideEntries(table, test) {
+  const ids = Object.keys(table).filter((id) => test(table[id]));
+  for (const id of ids) Object.defineProperty(table, id, { enumerable: false });
+  return ids;
+}
