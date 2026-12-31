@@ -19,12 +19,12 @@ const SHAPES = {
 /** 藏身處的戰績牆：一個成就一塊牌子，顏色是等級 */
 export class TrophyWall {
   constructor(scene, heightAt) {
-    const { x, y, h, tilt, cols, step } = TROPHY_WALL;
+    const { x, y, h, yaw, cols, step } = TROPHY_WALL;
     const rows = Math.ceil(ACHIEVEMENTS.length / cols);
     const W = (cols - 1) * step + SIZE * 2 + MARGIN, H = (rows - 1) * step + SIZE * 2 + MARGIN;
     this.root = new THREE.Group();
     this.root.position.set(x, heightAt(x, y) + h, y);
-    this.root.rotation.x = -tilt;
+    this.root.rotation.y = yaw;
     scene.add(this.root);
     this.owned = []; // 要釋放的幾何與材質
     const own = (o) => { this.owned.push(o); return o; };
