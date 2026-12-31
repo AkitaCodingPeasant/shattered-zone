@@ -1,5 +1,7 @@
 import { EXTRACT_RADIUS } from '../config.js';
 import { FRIENDS } from '../data/localEvents.js';
+import { ITEMS } from '../data/items.js';
+import { rand } from '../core/util.js';
 import { roomFor } from '../core/slots.js';
 import { sameCombatSide } from './factions.js';
 import { Mercenary, MercenarySquad } from './mercenaries.js';
@@ -49,6 +51,52 @@ class Friend extends Mercenary {
 
   /** 背包和口袋都塞滿了 */
   get full() { return !roomFor(this.bag, { id: 'bandage', qty: 1 }); }
+
+  // ---------- 身手（drill）：邀你打 Boss 的隊伍邊打邊走位 ----------
+  /** 裝填、受傷用藥時躲到掩體後，好了才出來 */
+  doCombat(dt) {
+    const w = this.weapon, now = this.raid.elapsed;
+    if (!this.drill || w.melee) { super.doCombat(dt); return; }
+    // 受傷又有藥：躲 rest 秒，隔一樣久才會再躲
+    if (!this.mending && this.hp < this.maxHp * this.drill.heal && now > (this.mendAt ?? 0) && this.bag.items().some((it) => ITEMS[it.id].heal)) {
+      this.mending = true;
+      this.mendAt = now + this.drill.rest;
+    }
+    if (this.mending && (now > this.mendAt || (this.hp >= this.maxHp * 0.95 && !this.field.heal))) {
+      this.mending = false;
+      this.field.stop();
+      this.mendAt = now + this.drill.rest;
+    }
+    if (!this.mending && (this.isMelee || !w.reloading)) { this.shelter = null; super.doCombat(dt); return; }
+    if (this.sees) this.lastKnown.copy(this.target.pos);
+    this.lostT = 0;
+    this.aimT = null;
+    this.shelter ??= this.raid.world.findCoverPath(this.pos, this.lastKnown, this.radius, this.drill.cover) ?? [];
+    if (this.shelter.length) {
+      this.path = this.shelter;
+      this.followPath(dt, this.t.run);
+    } else {
+      this.face(this.yawTo(this.lastKnown), dt, 6);
+      if (this.sees) this.sidestep(dt);
+      else if (this.mending) this.field.updateHeal(dt);
+    }
+  }
+
+  rangedCombat(dt, d, desired) {
+    super.rangedCombat(dt, d, desired);
+    if (this.drill && !this.path.length && (this.aimT != null || !this.weapon.ready())) this.sidestep(dt);
+  }
+
+  /** 面向對手橫移，隨機換邊，撞牆就往回走；太近就斜著往後退 */
+  sidestep(dt) {
+    const { strafe, turn } = this.drill, step = this.t.speed * this.moveMul * strafe * dt;
+    this.sideT = (this.sideT ?? 0) - dt;
+    if (this.sideT <= 0) { this.sideT = rand(...turn); this.side = Math.random() < 0.5 ? -1 : 1; }
+    const near = !this.isMelee && this.target && flat(this.target.pos, this.pos) < this.fireBand().near;
+    const a = this.yaw + (near ? Math.PI * 0.75 : Math.PI / 2) * this.side, { x, z } = this.pos;
+    this.raid.world.move(this.pos, Math.sin(a) * step, Math.cos(a) * step, this.radius);
+    if (Math.hypot(this.pos.x - x, this.pos.z - z) < step * 0.3) this.side = -this.side;
+  }
 
   doPatrol(dt) {
     const order = this.sees ? null : this.squad.orderFor(this);

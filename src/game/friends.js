@@ -1,4 +1,4 @@
-import { FRIENDS, FRIEND_GIFT, FRIEND_LINES, FRIEND_NAMES, LOCAL_EVENTS } from '../data/localEvents.js';
+import { FRIENDS, HUNT_DRILL, HUNT_SKIP, FRIEND_GIFT, FRIEND_LINES, FRIEND_NAMES, LOCAL_EVENTS } from '../data/localEvents.js';
 import { BOSS_DROPS, BOSS_NAMES, ITEMS, makeItem, rollTable } from '../data/items.js';
 import { rollMercenaryLoadout } from '../data/mercenaryLoadout.js';
 import { pick, rand, shuffle } from '../core/util.js';
@@ -48,7 +48,7 @@ export class Friends extends LocalKind {
       left: size,
       add: () => {
         const n = squad.members.length;
-        const m = squad.recruit({ gear: rollMercenaryLoadout(weights, { heavy: heavy && n === size - 1 }) });
+        const m = squad.recruit({ gear: rollMercenaryLoadout(weights, { heavy: heavy && n === size - 1 }), drill: boss && HUNT_DRILL });
         m.nick = this.names[n];
         m.name = `奧托的熟人・${m.nick}`;
       },
@@ -71,7 +71,7 @@ export class Friends extends LocalKind {
   /** 最近的一位有遺物可拿、走得到的 Boss */
   findBoss(range) {
     const { raid, site } = this;
-    return raid.bosses.filter((b) => b.alive && BOSS_DROPS[b.typeId] && !b.marching && flat(b.pos, site) <= range && raid.world.connected(site, b.pos))
+    return raid.bosses.filter((b) => b.alive && BOSS_DROPS[b.typeId] && !HUNT_SKIP.includes(b.typeId) && !b.marching && flat(b.pos, site) <= range && raid.world.connected(site, b.pos))
       .sort((a, b) => flat(a.pos, site) - flat(b.pos, site))[0] ?? null;
   }
 
@@ -140,10 +140,24 @@ export class Friends extends LocalKind {
       squad.mode = 'fight';
       for (const o of [boss, ...boss.members ?? []]) if (o.alive) squad.foes.add(o);
     }
-    if (!squad.goal || flat(squad.goal, boss.pos) > 2) squad.goal = boss.pos.clone();
+    this.aimGoal(dt);
     if (squad.stuck > LOST * 3) { this.d.msg('他們找不到路過去，先走了', 'end'); return true; }
     if (squad.mode === 'lead') squad.stuck = squad.leader.path.length ? 0 : squad.stuck;
     return false;
+  }
+
+  /** 領隊的目的地：看得到 Boss 的射擊位置，找不到就直接走過去 */
+  aimGoal(dt) {
+    const { squad, boss, raid } = this, { world } = raid, [near, far] = HUNT_DRILL.stand, from = squad.leader.pos;
+    this.goalT = (this.goalT ?? 0) - dt;
+    if (this.goalT > 0 && flat(squad.goal, from) > 2) return;
+    this.goalT = 3;
+    let best = null;
+    if (flat(from, boss.pos) < HUNT.engage * 2) for (let i = 0; i < 40; i++) {
+      const q = world.randomFloorNear(boss.pos, far);
+      if (q && flat(q, boss.pos) >= near && (!best || flat(q, from) < flat(best, from)) && world.hasSightLOS(q.x, q.z, boss.pos.x, boss.pos.z, q.y, boss.pos.y)) best = q;
+    }
+    squad.goal = best ?? boss.pos.clone();
   }
 
   /** 玩家落後就停下來等，等太久或離太遠就自己去打 */

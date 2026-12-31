@@ -118,6 +118,15 @@ export const FRIENDS = {
   hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
   escort: { time: [300, 480], near: [5, 8], lost: 60, patience: 20, loot: 30 },
 };
+/**
+ * 邀你打 Boss 的那幾隊的身手，裝備與生命不變：
+ *   react 反應與進入戒備的時間、aim 瞄準時間（倍率）；evasion 察覺攻擊時閃避的機率、cooldown 閃避冷卻（玩家的幾倍）、delay 閃避最多慢多久（秒），瞄準到一半也會閃
+ *   strafe 瞄準、等上膛時橫移的速度（走路的幾倍）、turn 多久換一次方向 [最短, 最長]；cover 裝填或治療時找多近的掩體躲（公尺）
+ *   heal 生命剩幾成以下就躲起來用藥、rest 一次最多躲幾秒；stand 從離 Boss 多遠、看得到他的地方開打 [最近, 最遠]
+ */
+export const HUNT_DRILL = { react: 0.5, aim: 0.6, evasion: 0.95, cooldown: 1, delay: 0.08, strafe: 0.8, turn: [0.4, 0.9], cover: 12, heal: 0.6, rest: 7, stand: [14, 22] };
+/** 不邀你打的 Boss：杭特從 100 公尺外狙擊，他們走不到面前 */
+export const HUNT_SKIP = ['hunter'];
 export const FRIEND_NAMES = ['柯林', '多恩', '布蕾妲', '赫夫', '伊芙', '馬提亞', '奈爾', '蘿莎', '尤根', '提爾達'];
 /** 打招呼送的物資，另外加一份玩家手上武器的彈藥 ammo 發 */
 export const FRIEND_GIFT = { ammo: 12, table: { rolls: [2, 3], entries: [['bandage', 5, 1, 2], ['medkit', 2, 1, 1], ['suture', 3, 1, 1], ['tobacco', 2, 1, 2]] } };

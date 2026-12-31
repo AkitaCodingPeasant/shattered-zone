@@ -50,21 +50,22 @@ function pickBuild() {
 }
 
 export class Mercenary extends Enemy {
-  /** gear 指定裝備（rollMercenaryLoadout 的格式）；feather 帽子上羽毛的顏色 */
-  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), feather } = {}) {
+  /** gear 指定裝備（rollMercenaryLoadout 的格式）；feather 帽子上羽毛的顏色；drill 身手（data/localEvents.js 的 HUNT_DRILL） */
+  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), feather, drill = null } = {}) {
     const kind = ITEMS[gear.weapon].weapon.kind;
     const [hp, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
       ...base, ...STANDARD_ENEMY_MOVEMENT, hp, name: null, feather,
-      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime, aimErr: base.aimErr * k.aimErr }),
+      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
-    this.evasionChance = k.evasion;
-    this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
+    this.drill = drill;
+    this.evasionChance = drill?.evasion ?? k.evasion;
+    this.skill = new Skill(gear.evasion, drill?.cooldown ?? k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.reactRange = k.react;
     this.calmAt = 0;              // 到這個時間解除戒備（raid.elapsed）
@@ -106,7 +107,7 @@ export class Mercenary extends Enemy {
   }
 
   get canEvade() {
-    return this.alive && this.skill.ready && this.aimT == null && this.staggerT <= 0;
+    return this.alive && this.skill.ready && (this.aimT == null || !!this.drill) && this.staggerT <= 0;
   }
 
   queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
@@ -116,7 +117,7 @@ export class Mercenary extends Enemy {
     const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
     const lead = (clearanceTime + def.dur) / 2;
     const ideal = Math.max(0, eta - lead);
-    const delay = Math.random() * MERCENARY_EVASION_REACTION_WINDOW;
+    const delay = Math.random() * (this.drill?.delay ?? MERCENARY_EVASION_REACTION_WINDOW);
     this.pendingEvasion = { at: this.raid.elapsed + ideal + delay, yaw, attacker, lateral };
     return true;
   }
@@ -152,6 +153,7 @@ export class Mercenary extends Enemy {
       if (!this.skill.start(dx, dz)) return false;
       this.field?.stop();
       this.weapon.cancel();
+      this.aimT = null;
       this.path = [];
       this.repathT = 0;
       return true;
@@ -196,7 +198,7 @@ export class Mercenary extends Enemy {
     this.quick = !!w && !this.isMelee && w.ready();
     if (!this.quick) return;
     const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.arrow;
-    this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace;
+    this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace * (this.drill?.react ?? 1);
     this.field?.stop();
     this.enterCombat();
     this.path = [];
@@ -316,7 +318,7 @@ export class MercenarySquad {
   alarm() {
     const now = this.raid.elapsed;
     for (const m of this.members) {
-      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake) * m.mode.pace;
+      if (!m.guarded) m.wakeAt = now + rand(...GUARD.wake) * m.mode.pace * (m.drill?.react ?? 1);
       m.calmAt = now + GUARD.calm;
     }
   }
