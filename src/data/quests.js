@@ -18,10 +18,10 @@ import { gunAmmo } from './ammo.js';
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
  *               會開放地圖或商人的任務，目標只能在已經開放的地圖（或同一個任務的 transit 會開放的地圖），也不要求打 Boss
  *   objectives 目標清單，type：
- *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）
+ *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）。任務道具（items.js 的 quest）放在身上也能交付
  *     pay       付錢 { amount }：交付時從帳上扣
  *     retrieve  帶出道具 { item, map, spots: [[x, y]…], area }：任務進行中、手上還沒有這件道具時，進戰局才隨機出現在
- *                 其中一個候選點（格；可以在桌面上）。交付時和上交物品一樣從倉庫扣。area 是說明文字裡的大概區域，候選點不會標在地圖上。
+ *                 其中一個候選點（格；可以在桌面上）。交付時從倉庫或身上扣。area 是說明文字裡的大概區域，候選點不會標在地圖上。
  *                 道具要設 noVault（items.js）。陣亡弄丟了，下一局會再出現
  *     talk      和任務 NPC 說話 { map, x, y, face 面向（弧度，0 = 南、π/2 = 東）, npc（questNpcs.js 的代號）, who 說明裡的稱呼（不填 = 名字）,
  *                 label, mark, lines: [台詞…] }：靠近按 E 逐句往下，說完才算；走遠或受傷會中斷，要重新說。
@@ -435,7 +435,7 @@ export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 /** 目標需要的數量（地點、道具、對話 = 1） */
 export const objNeed = (o) => (o.type === 'pay' ? o.amount : o.type === 'kill' || o.type === 'handover' ? o.count : 1);
-/** 交付時從倉庫扣物品的目標 */
+/** 交付時要扣物品的目標（從哪裡扣見 game/quests.js 的 handStores） */
 export const fromStash = (o) => o.type === 'handover' || o.type === 'retrieve';
 /** 目標開放了沒；isDone(序號) 回傳那個目標達成了沒 */
 export const objOpen = (o, isDone) => o.after == null || isDone(o.after);

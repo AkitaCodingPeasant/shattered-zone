@@ -520,7 +520,6 @@ function onRaidEnd(res) {
     const ready = () => QUESTS.filter((q) => canComplete(save, q, stashGrid(save)));
     const known = new Set([...ready().map((q) => q.id), ...(raid.quests?.announced ?? [])]);
     applyQuestResult(save, res.quests);
-    for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q));
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
@@ -549,6 +548,7 @@ function onRaidEnd(res) {
       res.claimed = fileClaim(save, res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
     }
+    for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q)); // 帶出來的任務道具也算，要等身上的東西更新完
     writeSave(save);
   }
   if (arrival) { toasts.forEach(questToast); playScene(arrival.scene, goStash); return; }

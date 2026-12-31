@@ -8,6 +8,8 @@ import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
 import { returnPasses } from '../core/passes.js';
+import { pocketGrid } from '../core/save.js';
+import { innerGrid } from '../core/grid.js';
 import { grantProgress, mapOpen, openMap, speech, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
@@ -107,11 +109,24 @@ export function allQuests(save) {
 /** 一位商人的任務列表 */
 export const traderQuests = (save, traderId) => allQuests(save).filter((x) => x.q.trader === traderId);
 
-/** 目標目前的進度（上交物品、帶出道具看倉庫裡有幾個） */
+/** 物品裡面的格子，連同裡面的容器 */
+const innerGrids = (items) => items.map((it) => it && innerGrid(it)).filter(Boolean).flatMap((g) => [g, ...innerGrids(g.items)]);
+
+/** 交付物品 id 時從哪裡扣，依序：倉庫；任務道具再加上身上的口袋、背包和貼身鐵匣 */
+function handStores(save, id, stash) {
+  if (!ITEMS[id].quest) return [stash];
+  const lo = save.loadout;
+  return [stash, pocketGrid(lo.pockets || []), ...innerGrids([lo.backpack, lo.vault])];
+}
+
+/** 可以拿來交付的物品 id 有幾個 */
+export const handCount = (save, id, stash) => handStores(save, id, stash).reduce((s, g) => s + g.count(id), 0);
+
+/** 目標目前的進度（上交物品、帶出道具看手上有幾個） */
 export function objProgress(save, q, i, stash) {
   const o = q.objectives[i];
   if (o.type === 'pay') return Math.min(o.amount, save.money);
-  if (fromStash(o)) return Math.min(objNeed(o), stash.count(o.item));
+  if (fromStash(o)) return Math.min(objNeed(o), handCount(save, o.item, stash));
   return Math.min(objNeed(o), rec(save, q.id)?.prog?.[i] || 0);
 }
 
@@ -145,7 +160,10 @@ export function acceptQuest(save, q) {
 export function completeQuest(save, q, stash, force = false) {
   if (!force && !canComplete(save, q, stash)) return false;
   for (const o of q.objectives) {
-    if (fromStash(o)) stash.consume(o.item, objNeed(o));
+    if (fromStash(o)) {
+      let left = objNeed(o);
+      for (const g of handStores(save, o.item, stash)) if (left > 0) left -= g.consume(o.item, left);
+    }
     if (o.type === 'pay') save.money = Math.max(0, save.money - o.amount); // 強制交付時可能不夠付
   }
   save.quests[q.id].state = 'done';
@@ -159,7 +177,7 @@ export function completeQuest(save, q, stash, force = false) {
   return true;
 }
 
-/** Dev 測試用：不管目標有沒有達成，直接交付進行中的任務。倉庫裡有的上交物品照扣，轉移撤離點的目的地也照樣開放 */
+/** Dev 測試用：不管目標有沒有達成，直接交付進行中的任務。手上有的上交物品照扣，轉移撤離點的目的地也照樣開放 */
 export function forceQuest(save, q, stash) {
   if (questStatus(save, q) !== 'active') return false;
   save.quests[q.id].prog = q.objectives.map(objNeed);
