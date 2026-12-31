@@ -20,7 +20,6 @@ const AREA = {
   rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
   iron: [128, 128, 64, 64], // 鐵件
   goods: [192, 128, 64, 64], // 貨架正面：兩層書冊與瓶罐
-  ember: [0, 192, 32, 32], // 燻魚架底下的炭火
   linen: [32, 192, 32, 32], // 床單
   crimson: [64, 192, 32, 32], // 腥紅符文（自發光）
   steel: [96, 192, 32, 32], // 還沒刻印的空白刀身
@@ -34,6 +33,16 @@ const AREA = {
   soot: [128, 256, 32, 64], // 爐膛內壁：越往上燻得越黑
   coals: [160, 256, 32, 32], // 炭火（自發光）
   flame: [192, 256, 32, 64], // 火焰：根部亮黃、尖端橘紅（自發光）
+  melt: [224, 256, 32, 32], // 熔爐裡的鐵水：橘黃液面浮著暗色的渣（自發光）
+  drum: [256, 0, 64, 64], // 圓柱石段：上下各一道接縫
+  awningTeal: [320, 0, 64, 64], // 攤位棚布：青綠與赭黃直條
+  awningRed: [384, 0, 64, 64],
+  water: [448, 0, 64, 64], // 池水：幾圈淡淡的水紋
+  carpet: [256, 64, 128, 84], // 織毯：金色雙框與三個菱形
+  flag: [384, 64, 64, 96], // 紅旗：赭黃滾邊與菱形徽記
+  quilt: [448, 64, 64, 64], // 毛毯：橄欖綠底加淺色橫條
+  meat: [448, 128, 32, 32], // 燻肉
+  fruit: [480, 128, 32, 32], // 攤位上的蔬果
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
@@ -45,7 +54,7 @@ function propMaterial() {
   }));
 }
 
-/** 自發光貼圖：只有腥紅符文、鐵水與爐火會亮，其餘全黑 */
+/** 自發光貼圖：只有腥紅符文、鐵水與各種爐火會亮，其餘全黑 */
 function glowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -67,10 +76,19 @@ function paintFire(c) {
   const [x, y, w, h] = AREA.coals, [fx, fy, fw, fh] = AREA.flame;
   c.fillStyle = '#7a2412';
   c.fillRect(x, y, w, h);
-  for (let k = 0; k < 16; k++) {
-    c.fillStyle = ['#e8702a', '#b8401a', '#f29a3c', '#c94f1e'][(k * 3 + (k >> 2)) % 4];
-    c.fillRect(x + (k % 4) * 8 + 1, y + (k >> 2) * 8 + 1, 6, 6);
+  for (const [cx, cy, r, color] of [ // 大小不一的炭塊
+    [7, 7, 6, '#c94f1e'], [20, 6, 5, '#e8702a'], [28, 14, 4, '#b8401a'], [13, 17, 6, '#ee8a34'], [24, 23, 6, '#d25a22'], [6, 26, 5, '#e8702a'], [16, 28, 3.5, '#b8401a'],
+  ]) {
+    c.fillStyle = color;
+    c.beginPath(); c.arc(x + cx, y + cy, r, 0, Math.PI * 2, false); c.fill();
   }
+  const [mx, my, mw, mh] = AREA.melt;
+  c.fillStyle = '#ef8a35';
+  c.fillRect(mx, my, mw, mh);
+  c.fillStyle = '#f2993f';
+  c.fillRect(mx + 5, my + 5, 22, 22);
+  c.fillStyle = '#c25a22';
+  for (const [x1, y1, w1, h1] of [[4, 7, 9, 3], [17, 12, 10, 3], [8, 20, 8, 3], [20, 24, 7, 2]]) c.fillRect(mx + x1, my + y1, w1, h1);
   const heat = c.createLinearGradient(0, fy, 0, fy + fh);
   for (const [at, color] of [[0, '#d9481c'], [0.45, '#f0802c'], [1, '#ffd070']]) heat.addColorStop(at, color);
   c.fillStyle = heat;
@@ -96,6 +114,57 @@ function paintMasonry(c) {
   }
 }
 
+/** 棚布、旗幟、織毯、毛毯，以及石柱、池水與食物 */
+function paintCloths(c) {
+  const at = (name, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(AREA[name][0] + x, AREA[name][1] + y, w, h); };
+  const diamond = (name, color, x, y, rx, ry) => {
+    const [x0, y0] = AREA[name];
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x0 + x, y0 + y - ry); c.lineTo(x0 + x + rx, y0 + y); c.lineTo(x0 + x, y0 + y + ry); c.lineTo(x0 + x - rx, y0 + y);
+    c.fill();
+  };
+  at('drum', '#7b756b', 0, 0, 64, 64);
+  for (let k = 0; k < 8; k++) at('drum', k % 2 ? '#817b70' : '#777167', k * 8, 0, 8, 64);
+  at('drum', 'rgba(255,240,215,.16)', 0, 3, 64, 4);
+  for (const y of [0, 61]) at('drum', '#5d574f', 0, y, 64, 3);
+  for (const [name, color, dark] of [['awningTeal', '#427371', '#386462'], ['awningRed', '#8c5348', '#7a473e']]) {
+    at(name, color, 0, 0, 64, 64);
+    for (let k = 0; k < 3; k++) { at(name, '#b99a63', 9 + k * 19, 0, 9, 64); at(name, dark, 18 + k * 19, 0, 2, 64); }
+    at(name, 'rgba(0,0,0,.18)', 0, 58, 64, 6);
+  }
+  at('water', '#477681', 0, 0, 64, 64);
+  for (const [radius, alpha] of [[25, 0.12], [16, 0.16], [8, 0.2]]) {
+    c.strokeStyle = `rgba(200,232,236,${alpha})`;
+    c.lineWidth = 2.5;
+    c.beginPath(); c.arc(AREA.water[0] + 32, AREA.water[1] + 32, radius, 0, Math.PI * 2); c.stroke();
+  }
+  at('carpet', '#2f3f5c', 0, 0, 128, 84);
+  for (const [inset, width, color] of [[4, 4, '#b08a45'], [11, 1.5, '#8f7340']]) {
+    at('carpet', color, inset, inset, 128 - inset * 2, width); at('carpet', color, inset, 84 - inset - width, 128 - inset * 2, width);
+    at('carpet', color, inset, inset, width, 84 - inset * 2); at('carpet', color, 128 - inset - width, inset, width, 84 - inset * 2);
+  }
+  for (const [x, rx, ry] of [[64, 17, 22], [33, 9, 13], [95, 9, 13]]) {
+    diamond('carpet', '#8f7340', x, 42, rx, ry);
+    diamond('carpet', '#3b4d6e', x, 42, rx - 3, ry - 4);
+  }
+  at('flag', '#8c4a40', 0, 0, 64, 96);
+  for (const x of [0, 59]) at('flag', '#b58a50', x, 0, 5, 96);
+  at('flag', '#b58a50', 0, 0, 64, 5);
+  diamond('flag', '#c49a5c', 32, 40, 17, 24);
+  diamond('flag', '#8c4a40', 32, 40, 9, 13);
+  at('quilt', '#747050', 0, 0, 64, 64);
+  at('quilt', '#a59b7c', 0, 0, 64, 9); // 翻摺的被頭
+  for (const y of [22, 44]) { at('quilt', '#8d8765', 0, y, 64, 7); at('quilt', '#666245', 0, y + 7, 64, 2); }
+  at('meat', '#7d4433', 0, 0, 32, 32);
+  at('meat', '#93583f', 6, 4, 8, 22);
+  at('fruit', '#4b3526', 0, 0, 32, 32);
+  for (let k = 0; k < 9; k++) {
+    c.fillStyle = ['#a8503a', '#b98a3e', '#6f7f45'][(k + (k / 3 | 0)) % 3];
+    c.beginPath(); c.arc(AREA.fruit[0] + 6 + (k % 3) * 10, AREA.fruit[1] + 6 + (k / 3 | 0) * 10, 4.6, 0, Math.PI * 2); c.fill();
+  }
+}
+
 function propTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -103,6 +172,9 @@ function propTexture() {
   const fill = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
   ['#8d6446', '#7f583c', '#956b4b'].forEach((color, r) => {
     fill(color, 0, r * 21.4, 64, 21.4);
+    // 木紋：幾道低對比的長紋，上緣一道受光的淺邊
+    fill('rgba(255,225,185,.10)', 0, r * 21.4, 64, 2);
+    for (const [x, y, w] of [[0, 6, 26], [34, 8, 30], [12, 13, 34], [52, 15, 12]]) fill('rgba(60,34,20,.13)', (x + r * 19) % 64, r * 21.4 + y, Math.min(w, 64 - ((x + r * 19) % 64)), 1.5);
     fill('#4c3324', 0, (r + 1) * 21.4 - 2, 64, 2);
   });
   fill('#5f412e', 64, 0, 32, 32);
@@ -139,9 +211,6 @@ function propTexture() {
     fill(color, 196 + k * 7, 134 + (k % 3) * 2, 5, 24 - (k % 3) * 2);
     fill(color, 196 + ((k * 3) % 8) * 7, 166 + (k % 2) * 4, 5, 22 - (k % 2) * 4);
   });
-  fill('#7c2f16', 0, 192, 32, 32);
-  fill('#e2742a', 4, 200, 24, 24);
-  fill('#f6bd55', 9, 208, 14, 16);
   fill('#a39a86', 32, 192, 32, 32);
   fill('#c21a2e', 64, 192, 32, 32);
   fill('#a9b0b4', 96, 192, 32, 32);
@@ -158,6 +227,7 @@ function propTexture() {
   }
   paintMasonry(c);
   paintFire(c);
+  paintCloths(c);
   const soot = c.createLinearGradient(0, 256, 0, 320);
   soot.addColorStop(0, '#1d1916');
   soot.addColorStop(1, '#4d3a2e');
@@ -375,7 +445,7 @@ function bunkGeometry() {
     box('beam', [0.94, 0.46, 0.08], [0, 0.23, 0.93]),
     box('linen', [0.8, 0.14, 1.72], [0, 0.46, 0]),
     box('linen', [0.56, 0.1, 0.34], [0, 0.57, -0.66]),
-    box('canvas', [0.84, 0.08, 0.86], [0, 0.55, 0.42]),
+    box('quilt', [0.88, 0.2, 1.14], [0, 0.49, 0.32]),
   ]);
 }
 
@@ -417,12 +487,12 @@ function barrelsGeometry() {
   ]));
 }
 
-/** 砌石方塊：依實際位置貼圖（2 公尺寬、2.5 公尺高一張），相鄰的方塊石縫會接上。底面在 y */
-function masonry([w, h, d], [x, y, z]) {
+/** 砌石方塊：依實際位置貼圖（2 公尺寬、2.5 公尺高一張），相鄰的方塊石縫會接上。底面在 y；span 把石塊放大幾倍 */
+function masonry([w, h, d], [x, y, z], span = 1) {
   const geometry = new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
   const { position, normal, uv } = geometry.attributes;
   for (let k = 0; k < uv.count; k++) {
-    const px = position.getX(k), py = position.getY(k), pz = position.getZ(k);
+    const px = position.getX(k) / span, py = position.getY(k) / span, pz = position.getZ(k) / span;
     const side = Math.abs(normal.getX(k)) > 0.5, flat = Math.abs(normal.getY(k)) > 0.5;
     uv.setXY(k, ((side ? pz : px) + 1) / 2, (flat ? 1 - pz : py) / 2.5);
   }
@@ -484,15 +554,15 @@ function blanksGeometry() {
 /** 大熔爐：四公尺見方的石砌爐身、收窄的爐頂，南北兩面都有爐口 */
 function furnaceGeometry() {
   const parts = [
-    ashlar([3.9, 0.5, 3.9], [0, 0, 0]),
-    ashlar([3.3, 1.5, 3.3], [0, 0.5, 0]),
-    ashlar([2.3, 0.9, 2.3], [0, 2, 0]),
+    masonry([3.9, 0.5, 3.9], [0, 0, 0], 2),
+    masonry([3.3, 1.5, 3.3], [0, 0.5, 0], 2),
+    masonry([2.3, 0.9, 2.3], [0, 2, 0], 2),
     box('iron', [3.42, 0.16, 3.42], [0, 1.62, 0]),
     box('iron', [2.42, 0.14, 2.42], [0, 2.8, 0]),
-    box('molten', [1.6, 0.05, 1.6], [0, 2.89, 0]),
+    box('melt', [1.6, 0.05, 1.6], [0, 2.89, 0]),
   ];
   for (const s of [-1, 1]) {
-    parts.push(box('molten', [1.3, 0.8, 0.05], [0, 1.02, s * 1.66]), box('iron', [1.56, 0.12, 0.16], [0, 1.48, s * 1.68]));
+    parts.push(box('flame', [1.3, 0.8, 0.05], [0, 1.02, s * 1.66]), box('iron', [1.56, 0.12, 0.16], [0, 1.48, s * 1.68]));
     for (const x of [-0.4, 0, 0.4]) parts.push(box('iron', [0.07, 0.84, 0.07], [x, 1.02, s * 1.71]));
     parts.push(box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, 0.9]), box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, -0.9]));
   }
@@ -522,13 +592,17 @@ function engraverGeometry() {
   return merge(parts);
 }
 
-/** 石柱：方形柱基、八角柱身與柱頭 */
+/** 大石柱：方座、三段石鼓砌成的八角柱身、上下柱箍與方頂 */
 function pillarGeometry() {
+  const drum = (r0, r1, h, y) => mapTo(new THREE.CylinderGeometry(r0, r1, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0), 'drum');
   return merge([
-    ashlar([1.9, 0.4, 1.9], [0, 0, 0]),
-    mapTo(new THREE.CylinderGeometry(0.66, 0.74, 2.1, 8).rotateY(Math.PI / 8).translate(0, 1.45, 0), 'stone'),
+    masonry([1.9, 0.3, 1.9], [0, 0, 0]),
+    ashlar([1.64, 0.12, 1.64], [0, 0.3, 0]),
+    drum(0.8, 0.84, 0.16, 0.42),
+    drum(0.7, 0.74, 0.62, 0.58), drum(0.68, 0.7, 0.62, 1.2), drum(0.64, 0.68, 0.5, 1.82),
+    drum(0.8, 0.68, 0.14, 2.32),
+    box('gold', [1.56, 0.07, 1.56], [0, 2.47, 0]),
     ashlar([1.7, 0.3, 1.7], [0, 2.5, 0]),
-    box('gold', [1.56, 0.07, 1.56], [0, 2.46, 0]),
   ]);
 }
 
@@ -558,12 +632,9 @@ function throneGeometry() {
   ]);
 }
 
-/** 長地毯：4×3 公尺一段，兩側金邊，沿東西向接起來 */
+/** 地毯：深藍織毯，金色滾邊與菱形花紋，薄薄一層貼在地上 */
 function carpetGeometry() {
-  return merge([
-    box('rug', [4, 0.024, 2.6], [0, 0.012, 0]),
-    ...[-1.12, 1.12].map((z) => box('gold', [4, 0.028, 0.12], [0, 0.014, z])),
-  ]);
+  return merge([box('carpet', [4, 0.024, 2.6], [0, 0.012, 0])]);
 }
 
 /** 帳篷：兩片斜布、前後三角布，門口留深色開口，前後各一根撐竿 */
@@ -655,11 +726,75 @@ function clothGeometry() {
 
 /** 燻魚架：低矮的木架上掛著一排魚 */
 function smokerackGeometry() {
+  const meat = (x, z) => mapTo(new THREE.CylinderGeometry(0.05, 0.11, 0.4, 6).translate(x, 0.72, z), 'meat');
   return merge([
     ...[-1.3, 1.3].map((x) => box('beam', [0.12, 1.05, 0.5], [x, 0.52, 0])),
     box('beam', [2.8, 0.08, 0.08], [0, 1.02, -0.16]), box('beam', [2.8, 0.08, 0.08], [0, 1.02, 0.16]),
-    ...Array.from({ length: 6 }, (_, k) => box('iron', [0.16, 0.46, 0.1], [-1 + k * 0.4, 0.74, k % 2 ? 0.16 : -0.16])),
-    box('ember', [1.6, 0.08, 0.5], [0, 0.06, 0]),
+    ...Array.from({ length: 6 }, (_, k) => [meat(-1 + k * 0.4, k % 2 ? 0.16 : -0.16), box('iron', [0.03, 0.1, 0.03], [-1 + k * 0.4, 0.95, k % 2 ? 0.16 : -0.16])]).flat(),
+    // 石頭圍起來的炭火
+    ...[-0.4, 0, 0.4].map((x) => box('coals', [0.4, 0.08, 0.4], [x, 0.06, 0])),
+    ...[-0.27, 0.27].map((z) => ashlar([1.4, 0.13, 0.14], [0, 0, z])), ...[-0.68, 0.68].map((x) => ashlar([0.14, 0.13, 0.42], [x, 0, 0])),
+  ]);
+}
+
+/** 攤位：木櫃台、四根柱子、往前斜的條紋棚布與垂邊，前面斜放兩箱蔬果 */
+function stallGeometry(cloth = 'awningTeal') {
+  const parts = [
+    box('planks', [1.58, 0.72, 0.8], [0, 0.36, 0.1]), box('beam', [1.68, 0.1, 0.9], [0, 0.77, 0.1]),
+    ...[-0.8, 0.8].flatMap((x) => [box('beam', [0.1, 1.86, 0.1], [x, 0.93, -0.55]), box('beam', [0.1, 1.5, 0.1], [x, 0.75, 0.55])]),
+    box(cloth, [1.86, 0.07, 1.4], [0, 1.72, 0], 0.27),
+    ...[-0.42, 0.42].flatMap((x) => [box('crate', [0.72, 0.2, 0.44], [x, 0.46, 0.74], 0.5), box('fruit', [0.6, 0.06, 0.34], [x, 0.56, 0.79], 0.5)]),
+  ];
+  for (let k = 0; k < 6; k++) { // 棚布前緣的三角垂邊
+    const flap = new THREE.BoxGeometry(0.31, 0.24, 0.04, 2, 1, 1), { position } = flap.attributes;
+    for (let i = 0; i < position.count; i++) if (position.getY(i) < 0 && Math.abs(position.getX(i)) > 0.01) position.setY(i, -0.02);
+    flap.computeVertexNormals();
+    if (k % 2 === 0) for (let i = 0, { uv } = flap.attributes; i < uv.count; i++) uv.setXY(i, 0.04, 0.5); // 取棚布的底色
+    parts.push(mapTo(flap.translate(-0.775 + k * 0.31, 1.42, 0.68), k % 2 ? 'gold' : cloth));
+  }
+  return merge(parts);
+}
+
+/** 噴泉：八角石階與水池，中央石柱托著小水盤 */
+function fountainGeometry() {
+  const lathe = (points, name) => mapTo(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), 8), name);
+  const pool = (radius, y) => mapTo(new THREE.CircleGeometry(radius, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8).translate(0, y, 0), 'water');
+  return merge([
+    lathe([[0.98, 0], [0.98, 0.14], [0.86, 0.14]], 'drum'),
+    lathe([[0.84, 0.14], [0.84, 0.44], [0.9, 0.46], [0.9, 0.54], [0.72, 0.54], [0.72, 0.3]], 'drum'),
+    pool(0.74, 0.44).rotateY(Math.PI / 8),
+    lathe([[0.2, 0.4], [0.13, 0.55], [0.13, 0.82], [0.42, 0.92], [0.42, 0.99], [0.34, 0.99], [0.34, 0.92]], 'drum'),
+    pool(0.36, 0.955).rotateY(Math.PI / 8),
+    lathe([[0.07, 0.94], [0.05, 1.08], [0, 1.12]], 'drum'),
+  ]);
+}
+
+/** 紀念碑：兩階石座、嵌著銅牌的碑座與收尖的方碑 */
+function monumentGeometry() {
+  const taper = (top, bottom, h, y) => mapTo(new THREE.CylinderGeometry(top * Math.SQRT1_2, bottom * Math.SQRT1_2, h, 4).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), 'drum');
+  return merge([
+    masonry([1.8, 0.22, 1.8], [0, 0, 0]), masonry([1.4, 0.2, 1.4], [0, 0.22, 0]),
+    ashlar([0.96, 0.5, 0.96], [0, 0.42, 0]), ashlar([1.08, 0.1, 1.08], [0, 0.92, 0]),
+    ...[-1, 1].map((s) => box('gold', [0.52, 0.26, 0.03], [0, 0.67, s * 0.49])),
+    taper(0.46, 0.7, 1.1, 1.02), taper(0, 0.46, 0.26, 2.12),
+  ]);
+}
+
+/** 旗幟：石座上的旗桿，掛著燕尾紅旗 */
+function bannerGeometry() {
+  const flag = new THREE.BoxGeometry(0.76, 1.16, 0.05, 2, 1, 1), { position, uv } = flag.attributes;
+  for (let k = 0; k < position.count; k++) {
+    if (position.getY(k) > 0 || Math.abs(position.getX(k)) > 0.01) continue;
+    position.setY(k, -0.36); // 下緣中間往上收成燕尾
+    if (Math.abs(position.getZ(k)) > 0.02) uv.setY(k, 0.19);
+  }
+  flag.computeVertexNormals();
+  return merge([
+    ashlar([0.34, 0.16, 0.34], [-0.66, 0, 0.72]),
+    mapTo(new THREE.CylinderGeometry(0.045, 0.055, 2.7, 6).translate(-0.66, 1.45, 0.72), 'beam'),
+    mapTo(new THREE.ConeGeometry(0.08, 0.2, 6).translate(-0.66, 2.88, 0.72), 'gold'),
+    box('beam', [1.0, 0.07, 0.08], [-0.2, 2.56, 0.72]), box('gold', [0.07, 0.11, 0.11], [0.3, 2.56, 0.72]),
+    mapTo(flag.translate(-0.2, 1.95, 0.72), 'flag'),
   ]);
 }
 
@@ -804,6 +939,7 @@ function dollstandGeometry() {
 }
 
 const MODELS = {
+  stall: () => stallGeometry(), stallRed: () => stallGeometry('awningRed'), fountain: fountainGeometry, monument: monumentGeometry, banner: bannerGeometry,
   weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,
