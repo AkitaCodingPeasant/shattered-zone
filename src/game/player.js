@@ -301,8 +301,8 @@ export class Player {
     this.skill.update(dt, this.pos, raid.world, this.radius);
     if (wasMoving && Math.random() < 0.5) raid.effects.dust(this.pos);
 
-    // ---- 右鍵瞄準（遠程武器）----
-    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w?.canAim && !w.melee && !(w.kind === 'melee' && this.spell);
+    // ---- 右鍵瞄準（遠程武器）；換彈時不能瞄準，還按著的話裝好後接著瞄準 ----
+    this.aiming = input.mouse.aim && !raid.invOpen && !this.heal && !this.skill.moving && !!w?.canAim && !w.reloading && !w.melee && !(w.kind === 'melee' && this.spell);
     this.aimK = Math.max(0, Math.min(1, this.aimK + (this.aiming ? dt : -dt) / (w?.canAim ? w.def.aimTime : AIM_TIME)));
 
     // ---- 一般移動 ----
