@@ -6,6 +6,7 @@ import { roomFor } from '../core/slots.js';
 import { setChibiPack } from './chibi.js';
 import { Skill } from './skills.js';
 import { nearTriangle, redGround } from './groundWarnings.js';
+import { NORMAL_MODE } from './enemy.js';
 import { sameCombatSide } from './factions.js';
 import { Mercenary, MercenarySquad } from './mercenaries.js';
 
@@ -42,6 +43,8 @@ class Friend extends Mercenary {
   ofPlayer(o) { const p = this.raid.player; return o === p || (!!o && o.summoner === p); }
   /** 還當玩家是自己人 */
   get trusts() { return !this.squad.betrayed; }
+  /** 幫玩家的人不因難度變弱，翻臉後才照難度 */
+  get mode() { return this.trusts ? NORMAL_MODE : super.mode; }
 
   canHit(o) { return !(this.trusts && this.ofPlayer(o)); }
 

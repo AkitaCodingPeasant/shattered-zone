@@ -85,7 +85,12 @@ export class Mercenary extends Enemy {
   get alive() { return !this.dead && !this.extracted; }
   get mergesModel() { return true; }
   get mode() { return this.raid.mode; }
-  get aimDuration() { return this.quick ? this.reactTime : super.aimDuration; }
+  get aimDuration() {
+    const { weapon: w } = this;
+    if (w?.kind === 'bow') return Math.max(GUARD.bow * this.mode.pace, (this.aimT ?? 0) + (w.def.draw - w.draw) * this.mode.pace);
+    return this.quick ? this.reactTime : super.aimDuration;
+  }
+  get drawK() { return this.weapon?.kind === 'bow' ? this.weapon.drawK : 0; }
   /** 戒備中：剛接觸過敵人 */
   get guarded() { return this.raid.elapsed < this.calmAt; }
   /** 頭上不顯示驚嘆號與問號，玩家從武器姿勢判斷：戒備中一直舉著，否則放下 */
@@ -94,6 +99,19 @@ export class Mercenary extends Enemy {
   get relaxed() { return !this.guarded; }
   get guardsBlade() { return this.guarded; }
   get restsWeapon() { return !this.guarded && this.aimT == null; }
+
+  tickBody(dt) {
+    super.tickBody(dt);
+    this.tickDraw(dt);
+  }
+
+  /** 戒備中一直拉著弓，放箭後馬上再拉；閃避、硬直、用藥與搜刮時放下 */
+  tickDraw(dt) {
+    const w = this.weapon;
+    if (w?.kind !== 'bow') return;
+    const holds = this.raisesWeapon && !this.skill.active && this.staggerT <= 0 && !this.field?.heal && !this.field?.searching;
+    w.draw = holds ? Math.min(w.def.draw, w.draw + dt / this.mode.pace) : 0;
+  }
 
   onAttack() {} // 共用的攻擊事件不含命中時間，傭兵由各種攻擊的預警排定閃避。
 
@@ -210,7 +228,7 @@ export class Mercenary extends Enemy {
     const w = this.weapon;
     this.quick = !!w && !this.isMelee && w.ready();
     if (!this.quick) return;
-    const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.arrow;
+    const [fast, slow] = w.kind === 'gun' ? GUARD.gun : GUARD.bolt;
     this.reactTime = (fast + (slow - fast) * rand(...this.reactRange) - (peeking ? GUARD.peek : 0)) * this.mode.pace * (this.drill?.react ?? 1);
     this.field?.stop();
     this.enterCombat();

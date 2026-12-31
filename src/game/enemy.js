@@ -52,7 +52,7 @@ import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN,
 export const DORMANT_RANGE = 70;   // 離玩家這麼遠、還在巡邏的敵人暫停更新（公尺），地圖大、敵人多時省效能
 const GAP_SPREAD_MUL = 2.2; // 高低差太大時的散佈倍率（敵人沒有爆擊，改成準度下降）
 const GAP_SPREAD_ADD = 0.05;
-const NORMAL_MODE = gameMode(DEFAULT_MODE);
+export const NORMAL_MODE = gameMode(DEFAULT_MODE);
 const WARN_TIME = 0.35;     // 出手前多久閃白光（秒）：提示玩家閃避
 const AIM_LINE_LEAD = 0.3;  // 開火前顯示紅線的秒數
 const QUICK_TURN = 14;       // 看到人馬上開火的槍手，轉身對準的速度（弧度／秒）
