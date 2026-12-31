@@ -6,14 +6,17 @@ import {
   MERCENARY_EVASION_REACTION_WINDOW, MERCENARY_GUARD as GUARD, MERCENARY_REACTION,
   MERCENARY_TIERS, MERCENARY_BUILDS, rollMercenaryLoadout,
 } from '../data/mercenaryLoadout.js';
+import { rollTemper, TEMPERS, TEMPER_RULES } from '../data/mercenaryTempers.js';
 import { SQUAD_FLOW } from '../data/reinforcements.js';
 import { pick, rand, randInt, shuffle } from '../core/util.js';
 import { Enemy, ENEMY_TYPES, STANDARD_ENEMY_MOVEMENT } from './enemy.js';
-import { factionOf, sameCombatSide } from './factions.js';
+import { factionOf, sameCombatSide, WARY_RANGE } from './factions.js';
 import { SKILLS, Skill } from './skills.js';
+import { SquadMood } from './squadMood.js';
 
 export const TEAM_LIMIT = 4;
 const TEAM_SPACING = 4;
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
 const HUNT_FACTIONS = ['witch', 'raider', 'merchant', 'wanderer'];
@@ -50,19 +53,20 @@ function pickBuild() {
 }
 
 export class Mercenary extends Enemy {
-  /** gear 指定裝備（rollMercenaryLoadout 的格式）；hp 指定生命（沒填就抽體格）；feather 帽子上羽毛的顏色；drill 身手（data/localEvents.js 的 HUNT_DRILL） */
-  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), hp, feather, drill = null } = {}) {
+  /** gear 指定裝備（rollMercenaryLoadout 的格式）；hp 指定生命（沒填就抽體格）；feather 帽子上羽毛的顏色；temper 性格（data/mercenaryTempers.js）；drill 身手（沒填就照性格，邀打 Boss 的熟人用 data/localEvents.js 的 HUNT_DRILL） */
+  constructor(raid, pos, squad, { gear = rollMercenaryLoadout(raid.difficulty.mercenaries), hp, feather, temper = null, drill = TEMPERS[temper]?.drill ?? null } = {}) {
     const kind = ITEMS[gear.weapon].weapon.kind;
     const [build, , type] = pickBuild(), k = MERCENARY_TIERS[gear.tier];
     const base = ENEMY_TYPES[WEAPON_PROFILE[kind] ?? type];
     super(raid, type, pos, 'mercenary', {
       ...base, ...STANDARD_ENEMY_MOVEMENT, hp: hp ?? build, name: null, feather,
-      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr }),
+      ...(base.aimTime && { aimTime: base.aimTime * k.aimTime * (drill?.aim ?? 1), aimErr: base.aimErr * k.aimErr * (drill?.error ?? 1) }),
       ...(base.windupMul && { windupMul: base.windupMul * k.windup, attackGap: base.attackGap.map((t) => t * k.gap) }),
       weapon: gear.weapon, armor: gear.armor, mods: gear.mods, modGrades: gear.modGrades, ap: 0, skill: null, defensiveSkill: true,
       reaction: base.reaction * MERCENARY_REACTION, reactionMul: MERCENARY_REACTION, fov: Math.PI * 2,
     });
     this.spawnGear = gear;
+    this.temper = temper;
     this.drill = drill;
     this.evasionChance = k.evasion;
     this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
@@ -86,19 +90,29 @@ export class Mercenary extends Enemy {
   get mergesModel() { return true; }
   get mode() { return this.raid.mode; }
   get aimDuration() {
+    return this.opening ? Math.max(this.shotTime, TEMPER_RULES.warn) : this.shotTime;
+  }
+  get shotTime() {
     const { weapon: w } = this;
     if (w?.kind === 'bow') return Math.max(GUARD.bow * this.mode.pace, (this.aimT ?? 0) + (w.def.draw - w.draw) * this.mode.pace);
     return this.quick ? this.reactTime : super.aimDuration;
   }
+  /** 主動打玩家的第一槍：紅線亮久一點，讓玩家來得及閃 */
+  get opening() {
+    if (this.target !== this.raid.player) return false;
+    const mark = this.squad.mood?.marks.get(this.target);
+    return !!mark?.opening && !mark.shot.has(this);
+  }
+  get aimLineLead() { return this.opening ? TEMPER_RULES.warn : super.aimLineLead; }
   get drawK() { return this.weapon?.kind === 'bow' ? this.weapon.drawK : 0; }
   /** 戒備中：剛接觸過敵人 */
   get guarded() { return this.raid.elapsed < this.calmAt; }
   /** 頭上不顯示驚嘆號與問號，玩家從武器姿勢判斷：戒備中一直舉著，否則放下 */
   get mood() { return null; }
-  get raisesWeapon() { return this.guarded || this.aimT != null; }
-  get relaxed() { return !this.guarded; }
+  get raisesWeapon() { return this.guarded || this.aimT != null || this.watching; }
+  get relaxed() { return !this.guarded && !this.watching; }
   get guardsBlade() { return this.guarded; }
-  get restsWeapon() { return !this.guarded && this.aimT == null; }
+  get restsWeapon() { return !this.raisesWeapon; }
 
   tickBody(dt) {
     super.tickBody(dt);
@@ -197,6 +211,40 @@ export class Mercenary extends Enemy {
       (super.hostileTo(actor) || this.squad.wantsFight(actor));
   }
 
+  /** 和氣的（yields）遇到玩家：先僵持一下，之後各走各的 */
+  waryOf(o) {
+    if (o !== this.raid.player || !this.squad.mood.temper?.yields || this.hostileTo(o)) return super.waryOf(o);
+    const [stay, gap] = TEMPER_RULES.yield, since = this.raid.elapsed - (this.yieldAt ?? -Infinity);
+    return since < stay || since > stay + gap;
+  }
+
+  /** 和氣的看著玩家、舉著武器後退，不會因為被靠近就開火 */
+  doWatch(dt) {
+    const o = this.watch;
+    if (o !== this.raid.player || !this.squad.mood.temper?.yields) return super.doWatch(dt);
+    if (!this.waryOf(o)) { this.watch = null; return false; }
+    const [stay, gap] = TEMPER_RULES.yield, now = this.raid.elapsed;
+    if (now - (this.yieldAt ?? -Infinity) > stay + gap) this.yieldAt = now;
+    this.field?.stop();
+    this.path = [];
+    this.watching = true;
+    const yaw = this.yawTo(o.pos);
+    this.face(yaw, dt, 5);
+    if (this.pos.distanceTo(o.pos) < WARY_RANGE + 1.5) {
+      const step = this.t.speed * 0.5 * dt;
+      this.raid.world.move(this.pos, -Math.sin(yaw) * step, -Math.cos(yaw) * step, this.radius);
+    }
+    if (now + dt - this.yieldAt >= stay) this.squad.mood.steerFrom(o.pos); // 僵持完就走開
+    return true;
+  }
+
+  clearShot() { return !TEMPERS[this.temper]?.careful || this.noBystander(); }
+
+  hear(pos) {
+    if (!this.squad.mood.temper) super.hear(pos);
+    else if (this.alive && (this.state === 'patrol' || this.state === 'search') && this.squad.mood.hear(this, pos)) super.hear(pos);
+  }
+
   provokedBy(attacker) {
     super.provokedBy(attacker);
     if (attacker?.alive && !sameCombatSide(this, attacker) && attacker.squadId != null) {
@@ -238,6 +286,8 @@ export class Mercenary extends Enemy {
   }
 
   onAttacked(attacker, ...rest) {
+    const mark = this.squad.mood.marks.get(attacker);
+    if (mark) mark.opening = false; // 對方已經還手，不用再讓
     if (this.alive && attacker?.alive && !sameCombatSide(this, attacker)) this.squad.alarm();
     super.onAttacked(attacker, ...rest);
   }
@@ -258,6 +308,7 @@ export class Mercenary extends Enemy {
     super.fire(muzzle, shot);
     this.t.aimErr = aimErr;
     this.quick = false;
+    this.squad.mood.marks.get(this.target)?.shot.add(this);
   }
 
   enterSearch(pos, reached) {
@@ -280,8 +331,67 @@ export class Mercenary extends Enemy {
     this.repathT = 0;
   }
 
+  // ---------- 身手（drill）：依性格，或邀玩家打 Boss 的熟人 ----------
+  /** 看丟目標先守 hold 秒；裝填、受傷用藥時躲到掩體後，好了才出來 */
+  doCombat(dt) {
+    const w = this.weapon, now = this.raid.elapsed;
+    if (this.drill?.hold && !this.isMelee && !this.sees && this.lostT < this.drill.hold) {
+      this.lostT += dt;
+      this.aimT = null;
+      this.path = [];
+      this.face(this.yawTo(this.lastKnown), dt, 6);
+      return;
+    }
+    if (!this.drill?.cover || w.melee) { super.doCombat(dt); return; }
+    // 受傷又有藥：躲 rest 秒，隔一樣久才會再躲
+    if (!this.mending && this.hp < this.maxHp * this.drill.heal && now > (this.mendAt ?? 0) && this.bag.items().some((it) => ITEMS[it.id].heal)) {
+      this.mending = true;
+      this.mendAt = now + this.drill.rest;
+    }
+    if (this.mending && (now > this.mendAt || (this.hp >= this.maxHp * 0.95 && !this.field.heal))) {
+      this.mending = false;
+      this.field.stop();
+      this.mendAt = now + this.drill.rest;
+    }
+    if (!this.mending && (this.isMelee || !w.reloading)) { this.shelter = null; super.doCombat(dt); return; }
+    if (this.sees) this.lastKnown.copy(this.target.pos);
+    this.lostT = 0;
+    this.aimT = null;
+    this.shelter ??= this.raid.world.findCoverPath(this.pos, this.lastKnown, this.radius, this.drill.cover) ?? [];
+    if (this.shelter.length) {
+      this.path = this.shelter;
+      this.followPath(dt, this.t.run);
+    } else {
+      this.face(this.yawTo(this.lastKnown), dt, 6);
+      if (this.sees) this.sidestep(dt);
+      else if (this.mending) this.field.updateHeal(dt);
+    }
+  }
+
+  rangedCombat(dt, d, desired) {
+    super.rangedCombat(dt, d, desired);
+    if (this.drill?.strafe && !this.path.length && (this.aimT != null || !this.weapon.ready())) this.sidestep(dt);
+  }
+
+  /** 面向對手橫移，隨機換邊，撞牆就往回走；太近就斜著往後退 */
+  sidestep(dt) {
+    const { strafe, turn } = this.drill, step = this.t.speed * this.moveMul * strafe * dt;
+    this.sideT = (this.sideT ?? 0) - dt;
+    if (this.sideT <= 0) { this.sideT = rand(...turn); this.side = Math.random() < 0.5 ? -1 : 1; }
+    const near = !this.isMelee && this.target && flat(this.target.pos, this.pos) < this.fireBand().near;
+    const a = this.yaw + (near ? Math.PI * 0.75 : Math.PI / 2) * this.side, { x, z } = this.pos;
+    this.raid.world.move(this.pos, Math.sin(a) * step, Math.cos(a) * step, this.radius);
+    if (Math.hypot(this.pos.x - x, this.pos.z - z) < step * 0.3) this.side = -this.side;
+  }
+
+  fireBand() {
+    const b = super.fireBand(), { band = 1, rush } = this.drill ?? {};
+    return { ...b, near: b.near * band, far: Math.min(b.far * band, b.reach), speed: rush ? this.t.run : b.speed };
+  }
+
   doPatrol(dt) {
-    const s = this.squad;
+    const s = this.squad, ear = s.withdrawing ? null : s.mood.ear;
+    if (ear && !this.sees) { this.path = []; this.face(this.yawTo(ear), dt, 5); return; }
     const goal = s.destinationFor(this);
     if (!goal || this.sees) return;
     const distance = this.pos.distanceTo(goal.pos);
@@ -322,6 +432,7 @@ export class MercenarySquad {
     this.turns = new Map(); // 敵人 → { by, at } 最近一個對他舉槍的隊員與時間
     this.mission = mission;
     this.goal = null;
+    this.mood = new SquadMood(this);
     this.nextThink = 0;
     this.nextExitPlan = 0;
   }
@@ -333,7 +444,7 @@ export class MercenarySquad {
   recruit() {
     const { raid, spawn, members } = this;
     const pos = members.length ? raid.world.randomFloorNear(spawn, TEAM_SPACING) ?? spawn : spawn;
-    members.push(new Mercenary(raid, pos, this));
+    members.push(new Mercenary(raid, pos, this, { temper: rollTemper() }));
   }
 
   get withdrawing() { return !!(this.retreat || this.exit); }
@@ -364,7 +475,7 @@ export class MercenarySquad {
 
   allowsLoot(member, c) {
     if (this.mission.kind === 'rob' && c === this.mission.target.corpse) return false; // 整個背簍一起拿走，不翻
-    return !this.withdrawing && c.pos.distanceTo(member.pos) <= TEAM_SPACING + EXTRACT_RADIUS &&
+    return !this.withdrawing && !this.mood.shuns(c.pos) && c.pos.distanceTo(member.pos) <= TEAM_SPACING + EXTRACT_RADIUS &&
       (member === this.leader || member.pos.distanceTo(this.leader.pos) <= TEAM_SPACING * 2);
   }
 
@@ -377,7 +488,7 @@ export class MercenarySquad {
   }
 
   wantsFight(actor) {
-    return this.isMissionTarget(actor) || (actor.squadId != null && this.rivals.has(actor.squadId));
+    return this.isMissionTarget(actor) || this.mood.marks.has(actor) || (actor.squadId != null && this.rivals.has(actor.squadId));
   }
 
   observe(member) {
@@ -391,6 +502,7 @@ export class MercenarySquad {
       if (!rival && !member.hostileTo(actor)) continue;
       if (!member.canSee(actor)) continue;
       this.contacts.set(actor, {
+        actor,
         time: this.raid.elapsed,
         pos: actor.pos.clone(),
         power: power(actor),
@@ -401,7 +513,7 @@ export class MercenarySquad {
   }
 
   observeSniper(actor) {
-    this.contacts.set(actor, { time: this.raid.elapsed, pos: actor.pos.clone(), power: power(actor), hostile: true });
+    this.contacts.set(actor, { actor, time: this.raid.elapsed, pos: actor.pos.clone(), power: power(actor), hostile: true });
   }
 
   onKill(actor) {
@@ -464,10 +576,13 @@ export class MercenarySquad {
       }
     }
     const ownPower = alive.filter((a) => a.pos.distanceTo(lead.pos) <= lead.view).reduce((sum, a) => sum + power(a), 0);
-    if (!this.retreat && hostile.reduce((sum, c) => sum + c.power, 0) > ownPower) {
+    // 自己挑的對手不嚇人，打到撐不下去才跑
+    const { mood } = this, risk = hostile.reduce((sum, c) => sum + (mood.marks.has(c.actor) ? 0 : c.power), 0);
+    if (!this.retreat && hostile.length && (risk > ownPower * mood.nerve || mood.broken)) {
       const threat = hostile.reduce((a, b) => a.pos.distanceTo(lead.pos) < b.pos.distanceTo(lead.pos) ? a : b);
       this.retreat = this.retreatPoint(threat.pos);
       if (this.retreat) {
+        mood.giveUp();
         for (const member of alive) member.rally();
         if (this.mission.kind === 'boss' && this.goal === this.mission.sites[0]) this.mission.sites.shift();
         this.goal = null;
@@ -483,7 +598,8 @@ export class MercenarySquad {
       if (c.rival != null && !this.rivals.has(c.rival)) rivalPower.set(c.rival, (rivalPower.get(c.rival) ?? 0) + c.power);
     }
     let remaining = ownPower - hostile.reduce((sum, c) => sum + c.power, 0);
-    for (const [id, strength] of rivalPower) {
+    if (mood.temper) mood.think(alive, remaining, power);
+    else for (const [id, strength] of rivalPower) {
       if (strength >= remaining) continue;
       this.rivals.add(id);
       remaining -= strength;

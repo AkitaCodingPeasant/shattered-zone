@@ -8,6 +8,12 @@ import { playTone } from '../core/audio.js';
 import { missingNote, matchTarget, targetText } from './quests.js';
 import { QuestNpc } from './questNpc.js';
 
+/** o 是不是玩家正在進行的行動要對付（或護送）的人 */
+export const operationTarget = (raid, o) => {
+  const c = raid.operations?.run?.c;
+  return !!c && o !== raid.player && (c.unit === o || (c.d.type === 'kill' && matchTarget(c.d.target, o)));
+};
+
 const RING_SEEN = 14;  // 沒有 NPC 的觸發點，多近才看得到地上的圈（公尺）
 const COLOR = '#ffb45a';
 

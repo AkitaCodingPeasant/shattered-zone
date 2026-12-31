@@ -353,6 +353,8 @@ export class Enemy {
   get aimDuration() { return (this.weapon?.kind === 'bow' ? this.weapon.def.draw : this.t.aimTime) * this.mode.pace; }
   /** 套用在自己身上的遊戲難度（gameModes.js）。Boss 不受影響，一般敵人與傭兵改讀這一局的 */
   get mode() { return NORMAL_MODE; }
+  /** 開火前多久亮紅線（秒） */
+  get aimLineLead() { return AIM_LINE_LEAD; }
   /** 反應時間（秒） */
   get reaction() { return this.t.reaction * this.mode.pace; }
 
@@ -909,6 +911,17 @@ export class Enemy {
 
   /** 開火前的額外檢查，子類別可改成避免誤傷 */
   clearShot() { return true; }
+  /** 和目標之間的射線上沒有不該打的第三方 */
+  noBystander() {
+    const { pos, target } = this;
+    const dx = target.pos.x - pos.x, dz = target.pos.z - pos.z, d = Math.hypot(dx, dz) || 1;
+    return !this.raid.actors.some((o) => {
+      if (o === this || o === target || !o.alive || sameCombatSide(this, o) || this.hostileTo(o)) return false;
+      const ox = o.pos.x - pos.x, oz = o.pos.z - pos.z;
+      const along = (ox * dx + oz * dz) / d;
+      return along > 0 && along < d && Math.abs(ox * dz - oz * dx) / d < 0.7;
+    });
+  }
 
   fire(muzzle = muzzleOf(this.pos, this.yaw), shot = this.weapon.shot) {
     const w = this.weapon;
@@ -1141,7 +1154,7 @@ export class Enemy {
   /** 紅色預警線：長度到牆為止，越接近開火越亮 */
   updateAimLine() {
     const line = this.aimLine;
-    if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > AIM_LINE_LEAD)) {
+    if (this.aimT == null || (this.typeId !== 'josh' && !this.t.warnAll && this.aimDuration - this.aimT > this.aimLineLead)) {
       line.visible = false;
       return;
     }
