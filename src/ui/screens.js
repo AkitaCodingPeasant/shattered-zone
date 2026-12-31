@@ -94,6 +94,7 @@ export class StashScreen {
       const t = e.target.closest('[data-tab]');
       if (t) {
         if (this.tab !== t.dataset.tab) this.greetFor = null; // 重新拜訪：換一句寒暄
+        else if (this.trader) this.sub = this.sub === 'shop' ? 'quest' : 'shop'; // 再點一次目前的商人：切換交易／任務
         this.tab = t.dataset.tab;
         this.render();
         return;
@@ -987,7 +988,7 @@ export class StashScreen {
       { id: 'quest', name: '任務', icon: 'q_ledger', n: TRADERS.reduce((n, x) => n + ready(x.id), 0) }, { id: 'mail', name: '信箱', icon: 'letter', n: unreadMail(c.save) },
       { id: 'craft', name: '製作', icon: 'toolkit', n: finishedCrafts(c.save).length }, { id: 'armory', name: '軍械廳', icon: 'helm_iron' }];
     const traders = TRADERS.filter((x) => x.id !== HIDDEN_TRADER || traderMet(c.save, x.id)).map((x) => (traderMet(c.save, x.id) ? { id: x.id, name: x.person, title: x.name, icon: x.icon, n: ready(x.id) } : { name: '？？？', icon: x.icon }));
-    const tile = (x) => `<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
+    const tile = (x) => `<button class="tile${x.id && this.tab === x.id ? ' on' : ''}" ${x.id ? `data-tab="${x.id}" title="${x.title || ''}${t && t.id === x.id ? '（再點一次切換交易／任務）' : ''}"` : 'disabled title="還不認識的商人"'}>${iconHTML({ id: x.icon }, { cls: ITEMS[x.icon].size[0] > ITEMS[x.icon].size[1] * 2 ? 'ic wide' : 'ic' })}<span>${x.name}</span>${badge(x.n)}</button>`;
     $('stash-tabs').innerHTML = `<div>${left.map(tile).join('')}</div><div>${traders.map(tile).join('')}</div>`;
     for (const el of root.querySelectorAll('.side-tabs')) {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
