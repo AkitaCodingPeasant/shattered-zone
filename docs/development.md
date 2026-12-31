@@ -43,7 +43,7 @@
 - 倉庫的擴建見 [物品與存檔開發](items-dev.md#常見改動)。軍械廳的升級費用、格數與擺放位置在 `src/data/hideout.js` 的 `ARMORY`，存檔規則在 `src/core/armory.js`（`save.armory`），3D 展示在 `src/game/armoryView.js`，介面是 `screens.js` 的 `armoryHTML()`。要算玩家擁有的全部物品時，記得加上 `armoryItems(save)`。
 - 鏡子的畫面在 `src/ui/mirror.js`，可選的顏色在 `src/data/appearance.js`，選好的存在 `save.look`。改名用 `src/ui/nameDialog.js`，存在 `save.name`。
 - 序章兩段演出 `hideout_arrival`、`hideout_departure` 由 `main.js` 的 `playArrival()`、`departHideout()` 播放，進度在 `save.intro`。倉庫的「重置」會重播，方便試玩。搬動倉庫、地圖桌或樓梯時要重看這兩段。
-- 開新存檔選難度時，`preloadOpening()` 已在背景建好並編譯開場，按「開始」就直接播。主選單的背景會先換成靜止的圖（`TitleMenu.freeze()`），因為兩邊共用材質。返回時由 `dropPreload()` 放掉；`deploy()` 會等它結束，渲染器與 HUD 同時只能給一場戰局用。
+- 開新存檔選難度時，`preloadOpening()` 已在背景建好並編譯開場，按「開始」就直接播。選難度的畫面是素面底，主選單的背景會先關掉，因為兩邊共用材質。返回時由 `dropPreload()` 放掉；`deploy()` 會等它結束，渲染器與 HUD 同時只能給一場戰局用。
 - 進入戰局前要先釋放藏身處，因為 HUD 同時只能接一場戰局（見 `deploy()`）。
 
 ## 戰局中的介面與滑鼠

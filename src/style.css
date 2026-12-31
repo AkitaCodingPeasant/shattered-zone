@@ -926,12 +926,14 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .save-slot button { margin: 0; width: auto; }
 
 /* ===== 選擇難度 ===== */
-#mode .card { width: min(860px, 90vw); box-sizing: border-box; }
+#mode .card { width: min(1080px, 94vw); box-sizing: border-box; }
 .mode-normal b { color: #e8c470; }
-#mode-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+#mode-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
 #mode-list button { display: flex; flex-direction: column; gap: 8px; margin: 0; width: auto; padding: 18px 16px; text-align: left; background: #1f241f; border: 1px solid #3a403a; }
 #mode-list button:is(:hover, .vhover) { border-color: #b9c0b2; }
 #mode-list button.on { border-color: #d9a441; background: #2a2a1e; }
+#mode-list button:disabled { opacity: .5; border-color: #3a403a; cursor: not-allowed; }
+#mode-list button:disabled b::after { content: ' 🔒'; font-size: 15px; }
 #mode-list em { font-style: normal; font-size: 13px; color: #9fc8ff; }
 #mode-list b { font-size: 22px; color: #f0e6c8; }
 #mode-list span { font-size: 14px; line-height: 1.6; color: #b9bcb0; }
@@ -971,12 +973,11 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #title-bg { position: fixed; inset: 0; background: #0a0a0c; }
 #title-bg canvas { display: block; width: 100%; height: 100%; animation: title-in 1.2s ease-out; }
 @keyframes title-in { from { opacity: 0; } }
-body:not(:has(> :is(#menu, #saves, #mode.fresh):not(.hidden))) #title-bg { display: none; }
+body:not(:has(> :is(#menu, #saves):not(.hidden))) #title-bg { display: none; }
 #menu { flex-direction: column; align-items: flex-start; gap: 7vh; padding-left: 7vw; color: var(--paper); background:
   linear-gradient(90deg, rgba(6,7,9,.86) 0%, rgba(6,7,9,.6) 24%, transparent 52%),
   linear-gradient(0deg, rgba(6,7,9,.6) 0%, transparent 24%), radial-gradient(ellipse at 60% 50%, transparent 55%, rgba(4,5,7,.6) 100%); }
-#saves, #mode { background: rgba(6,7,9,.6); }
-#title-bg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#saves { background: rgba(6,7,9,.6); }
 body.preloading #cinema { display: none; } /* 選難度時開場已經在背景建好，黑邊先不要露出來 */
 /* 標題被一刀筆直的斜線切成兩半，下半微微錯開。襯線字只用在這裡 */
 #menu h1 { position: relative; margin: 0; font: 900 clamp(60px, 6.6vw, 118px)/1.12 var(--serif); letter-spacing: .07em; white-space: nowrap; filter: drop-shadow(0 3px 12px rgba(0,0,0,.55)); } /* 陰影加在外層，才不會被斜線切到 */

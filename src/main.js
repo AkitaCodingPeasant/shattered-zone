@@ -295,7 +295,7 @@ let preloadDone = Promise.resolve();  // 上一次的背景載入（含取消後
 /** 開始載入存檔 n 的開場，失敗時 raid 是 null，按下開始再照平常的方式載入 */
 function preloadOpening(n) {
   const job = preload = { dropped: false };
-  title.freeze();
+  title.close(); // 選難度的畫面沒有背景，而且它和戰局共用材質，不能同時開著
   job.raid = preloadDone.then(async () => {
     await new Promise((resolve) => setTimeout(resolve, 120)); // 先讓選難度的畫面出來
     if (job.dropped) return null;
@@ -743,7 +743,7 @@ function frame(now) {
       syncInputMode();
       input.uiCursor.update();
     }
-    if (state === 'menu' || state === 'saves' || state === 'mode') title.render(dt);
+    if (state === 'menu' || state === 'saves') title.render(dt);
     frameWindowStart = 0;
     if (!document.hidden && menuFrameTimes.length < 24 && frameMs >= 4 && frameMs < 100) {
       menuFrameTimes.push(frameMs);
