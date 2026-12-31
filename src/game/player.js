@@ -3,6 +3,7 @@ import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem, hasDur } from '../data/items.js';
 import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom, durOf } from '../data/armor.js';
 import { durK, hitWear, jamChance, shotWear, wornMelee, wornSpread } from '../data/durability.js';
+import { SIM_TRAVEL } from '../data/eventSim.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
@@ -133,9 +134,10 @@ export class Player {
   updateSprint(dt, can) {
     const held = this.raid.input.isDown('ShiftLeft');
     if (this.winded && !held && this.stamina >= PLAYER.stamina.restart) this.winded = false;
-    if (this.sun.endless) { this.stamina = 1; this.winded = false; }
+    const endless = this.sun.endless || this.raid.event?.fastRun;
+    if (endless) { this.stamina = 1; this.winded = false; }
     this.sprinting = can && held && !this.winded;
-    if (this.sprinting && !this.sun.endless) {
+    if (this.sprinting && !endless) {
       this.stamina = Math.max(0, this.stamina - dt / this.runTime);
       if (!this.stamina) this.winded = true;
     } else if (!this.weapon?.dashing) this.stamina = Math.min(1, this.stamina + dt / this.restTime);
@@ -313,6 +315,7 @@ export class Player {
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
       const steady = armorSteady(this.armor); // 風行者的披肩：瞄準、拉弓不減速
+      if (this.sprinting && raid.event?.fastRun) speed *= SIM_TRAVEL.run;
       if (w?.canAim && !steady) speed *= 1 - (1 - w.def.aimMove) * this.aimK;
       if (this.heal || this.spell) speed *= 0.5;
       else if (w && w.kind === 'bow' && w.draw > 0) speed *= steady ? 1 : 0.55;

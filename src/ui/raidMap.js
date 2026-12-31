@@ -26,6 +26,9 @@ export class RaidMap {
     this.miniT = 0;       // 小地圖還要顯示幾秒
     this.sinceTap = Infinity;
     this.full = false;
+    this.fullBox.querySelector('p').textContent = raid.travel ? '左鍵點地圖順移 · M 關閉地圖' : 'M 關閉地圖';
+    $('sim-hint').classList.toggle('hidden', !raid.travel);
+    if (raid.travel) $('sim-hint').textContent = `連按 M 點地圖順移${raid.event.kind === 'level' ? '' : '　T 到事件旁'}${raid.event.fastRun ? '　Shift 快速奔跑' : ''}`;
     this.refresh();
     this.sync();
   }
@@ -49,11 +52,18 @@ export class RaidMap {
     this.miniT = Math.max(0, this.miniT - dt);
     this.sinceTap += dt;
     if (raid.invOpen || !raid.player.alive) this.full = false;
-    // 劇情地圖沒有地圖可看
-    else if (raid.input.wasPressed('KeyM') && !raid.mapInfo.story) this.tap();
+    // 劇情地圖沒有地圖可看，模擬器除外（要用來順移）
+    else if (raid.input.wasPressed('KeyM') && (!raid.mapInfo.story || raid.travel)) this.tap();
     this.sync();
     if (this.full) this.draw(this.fullCanvas, this.openBase(), this.fullScale, true);
     else if (this.miniT > 0) this.draw(this.mini, this.miniBase, MINI_SCALE);
+  }
+
+  /** 大地圖上畫面座標 (px, py) 對應的地圖位置（公尺），在地圖外回傳 null */
+  pointAt(px, py) {
+    const box = this.fullCanvas.getBoundingClientRect(), { map } = this.raid.world;
+    const x = (px - box.left) / box.width, z = (py - box.top) / box.height;
+    return x >= 0 && x < 1 && z >= 0 && z < 1 ? { x: x * map.W * CELL, z: z * map.H * CELL } : null;
   }
 
   tap() {
@@ -178,6 +188,14 @@ export class RaidMap {
       if (e.dead || !e.mesh.visible) continue;
       c.fillStyle = e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString();
       dot(e.pos, 4);
+    }
+    // 模擬器：游標指到的順移落點
+    const spot = labels && r.travel?.spot;
+    if (spot) {
+      c.fillStyle = 'rgba(95,176,255,.35)';
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(spot.x * k, spot.z * k, 12, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     const p = r.player;
     c.fillStyle = c.strokeStyle = '#5fb0ff';

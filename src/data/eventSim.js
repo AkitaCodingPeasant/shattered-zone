@@ -4,6 +4,13 @@ import { localSimList } from './localEvents.js';
 import { eventSimList } from './raidEvents.js';
 
 /**
+ * 模擬器的移動工具（game/simTravel.js）。距離是公尺
+ *   run   勾選快速奔跑時，奔跑速度的倍率；ring 按 T 停在事件多遠的外圍 [近, 遠]；apart 靠這麼近的地點算同一個
+ *   quiet 盡量不停在敵人這麼近的地方；arrows 清掉玩家身邊多遠內還在飛的箭；reach 點到牆或水面時最多往外找幾格；room 走得通的區域至少幾格才算能站
+ */
+export const SIM_TRAVEL = { run: 3, ring: [27, 33], apart: 25, quiet: 12, arrows: 60, reach: 40, room: 12 };
+
+/**
  * 特殊事件模擬器的清單。特殊行動與演出直接讀 operations.js、cutscenes.js，新增後會自動出現；
  * 有自己一整張地圖流程的劇情關卡要在 LEVELS 加一筆：
  *   id, name, map, note 說明

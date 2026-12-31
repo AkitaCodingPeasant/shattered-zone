@@ -35,6 +35,7 @@ import { Grunt } from './grunt.js';
 import { BossSummons } from './bossSummons.js';
 import { EnemyFieldActions } from './enemyField.js';
 import { EnemyGroup, escortGroup, groupStyle } from './enemyGroup.js';
+import { SimTravel } from './simTravel.js';
 import { spawnMercenarySquads, spawnSimulationMercenaries } from './mercenaries.js';
 import { BOSSES, makeBossModel, setIronHelmetVisible } from './bossModels.js';
 import { makeTrioModel } from './elementTrio.js';
@@ -200,7 +201,7 @@ export class Raid {
     this.bossTest = bossTest;
     /**
      * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出／'random' 隨機事件（variant 指定形式）, id, map, spawn,
-     *   stage 行動從第幾階段開始（null = 自己觸發）, seen 不播的演出, enemies 要不要一般敵人, invincible 玩家無敵 }
+     *   stage 行動從第幾階段開始（null = 自己觸發）, seen 不播的演出, enemies 要不要一般敵人, invincible 玩家無敵, fastRun 奔跑加速、不耗體力 }
      */
     this.event = event;
     this.eventLeft = EVENT_END_TIME;
@@ -457,6 +458,8 @@ export class Raid {
     // 新手引導（data/tutorial.js），tips 是之前學過的；指定位置試玩時只留情境提示
     // HINTS 是每張地圖都有的首次提示：hints 是看過的，新看過一則就呼叫 onHint(id)
     this.tutorial = arena ? null : new Tutorial(this, { steps: [], tips: [], ...TUTORIAL[info.id] }, { learned: [...tips ?? [], ...hints], ordered: !spawnAt, onHint });
+
+    this.travel = event && event.kind !== 'scene' ? new SimTravel(this) : null; // 模擬器的順移工具
 
     this.arena = arena && new ArenaMatch(this, arena); // Boss 競技場（game/arena.js）
 
@@ -896,6 +899,7 @@ export class Raid {
     }
     if (!this.invOpen) this.view.handleInput(dt, input);
 
+    this.travel?.update(input);
     this.updateAimKick(dt);
     this.computeAim();
     this.player.update(dt, input);
