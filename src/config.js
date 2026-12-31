@@ -12,7 +12,7 @@ export const POCKETS = 4;         // 口袋：4 個 1×1 的格子
 export const STASH_W = 12;        // 倉庫與商人貨架寬（格）；倉庫的高度看等級，見 data/hideout.js 的 STASH_LEVELS
 export const SHIP_GRID = [5, 5];   // 轉移撤離點的託運格（寬、高）
 export const START_MONEY = 1500;
-export const DEV_TOOLS = true;    // 開發工具：倉庫顯示 Dev 按鈕（補齊軍械庫、信任全滿、全部解鎖）；給玩家的版本（試玩版、正式版）改成 false
+export const DEV_TOOLS = !!import.meta.env?.DEV; // 開發工具（倉庫的 Dev 按鈕、主選單的模擬器）：npm run dev 時開啟，打包給玩家的版本自動關閉。用 Node 直接執行的工具沒有 env，也算關閉
 
 export const PLAYER = {
   hp: 100,

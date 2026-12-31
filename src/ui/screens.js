@@ -851,7 +851,7 @@ export class StashScreen {
     clearTimeout(this.mapTimer);
     // 等舊地圖淡出再換，載入時的空白才不會閃出來
     this.mapTimer = setTimeout(() => {
-      if (this.choosingMap) $('map-frame').src = `/maps.html?embed=1&map=${id}${open ? '' : '&locked=1'}`;
+      if (this.choosingMap) $('map-frame').src = `${import.meta.env.BASE_URL}maps.html?embed=1&map=${id}${open ? '' : '&locked=1'}`;
     }, wasShown ? 250 : 0);
     root.classList.toggle('locked', !open);
     $('map-select').innerHTML = DEPLOY_MAPS.map((m) => {

@@ -18,7 +18,16 @@
 
 ## Dev 工具（與試玩版不同）
 
-「Dev」指開發測試用的功能；「試玩版（demo）」指之後給玩家的版本，範圍見 [劇情背景](story.md#試玩版)。`src/config.js` 的 `DEV_TOOLS` 是總開關。`true` 時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕（按過補齊軍械庫後，進行中的任務會多出「強制交付」，不看目標直接完成），改成 `false` 時隱藏，打包試玩版或正式版前要改。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
+「Dev」指開發測試用的功能；「試玩版（demo）」指之後給玩家的版本，範圍見 [劇情背景](story.md#試玩版)。`src/config.js` 的 `DEV_TOOLS` 是總開關。`npm run dev` 時開啟，打包時自動關閉，不必手動改。開啟時倉庫顯示補齊軍械庫、商人信任全滿、全部解鎖三個按鈕（按過補齊軍械庫後，進行中的任務會多出「強制交付」，不看目標直接完成），主選單也會顯示模擬器。新存檔的起始裝備、信任與解鎖規則兩邊相同：`src/core/save.js` 的 `defaultSave()` 只有手弩與 10 支弩矢（`openingLoadout()`），離開新手關時由 `finishOpening()` 把 `START_GEAR` 穿上或放進倉庫；測試需要全套裝備時按「補齊軍械庫」。
+
+## 分支與發布
+
+- `dev`：平常開發的分支，改動都提交到這裡。
+- `main`：給玩家的穩定版本。推送後 `.github/workflows/deploy.yml` 會自動建置並發布到 [GitHub Pages](https://akitacodingpeasant.github.io/shattered-zone/)，也可在 GitHub 的 Actions 頁面手動執行。
+- 發布新版本：`dev` 驗證過後合併進 `main` 再推送。合併與推送 `main` 等於更新玩家的遊戲，要使用者同意才做。
+- 兩個分支的程式碼相同，Dev 工具由建置方式決定，不要在 `main` 另外刪除，以免之後合併衝突。
+- 程式裡的網址不要以 `/` 開頭寫死，遊戲在 `/shattered-zone/` 底下；連到打包頁面用 `import.meta.env.BASE_URL`。
+- 玩家的存檔在瀏覽器裡，跟著網域走。存檔格式變更要能讀舊存檔，更換網域會讓玩家看不到原本的進度。
 
 ## 主選單
 
