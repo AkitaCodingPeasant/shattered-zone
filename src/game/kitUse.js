@@ -48,11 +48,17 @@ export class KitUse {
     return this.left >= EPS && missingHp(actor) > 0;
   }
 
+  /** 還要回血幾秒：補滿或用完為止 */
+  get healing() { return Math.min(this.left, missingHp(this.actor)) / this.def.rate; }
+
+  /** 整個過程的進度 0～1，從打開算到補完（畫面的進度條）。途中又受傷，要補的變多就會退一點 */
+  get progress() { return this.t / (Math.max(this.t, this.def.open) + this.healing); }
+
   /** 動作與聲音的進度 0～1（KIT_POSE）：打開走一次、回血時循環、快好了就收尾 */
   get pose() {
     const { raise, open, loop, end, turn, close } = KIT_POSE, { def, t } = this;
     if (!this.opened) return t < raise.sec ? raise.k * t / raise.sec : raise.k + (open - raise.k) * Math.min(1, (t - raise.sec) / (def.open - raise.sec));
-    const rest = Math.min(this.left, missingHp(this.actor)) / def.rate;
+    const rest = this.healing;
     return rest < close ? 1 - (1 - end) * rest / close : open + (loop - open) * ((t - def.open) / turn % 1);
   }
 }

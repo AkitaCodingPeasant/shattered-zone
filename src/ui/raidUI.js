@@ -323,11 +323,7 @@ export class RaidUI {
     let prompt = null, prog = 0;
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
-    else if (p.heal) {
-      const { id, t, opened, left, def } = p.heal, { name } = ITEMS[id];
-      prompt = opened ? `${name}　剩 ${Math.ceil(left)}` : `打開${name}…`;
-      prog = opened ? left / def.dur : t / def.open;
-    }
+    else if (p.heal) { prompt = ITEMS[p.heal.id].name; prog = p.heal.progress; }
     else if (w?.clearing) { prompt = `排除${jamName(w.def)}…`; prog = w.clearProgress; }
     else if (w && w.reloading) { prompt = w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
