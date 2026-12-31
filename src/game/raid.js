@@ -1341,7 +1341,8 @@ export class Raid {
       checked.add(member);
       const lateral = (member.pos.x - origin.x) * dz - (member.pos.z - origin.z) * dx;
       const clearance = Math.max(0, HIT_RADIUS - Math.abs(lateral));
-      member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
+      const answer = member.tryShotEvasion(shooter, Math.atan2(dx, dz), timeToImpact ?? d / speed, lateral, clearance);
+      if (answer === 'later') checked.delete(member); // 現在閃不了，下一幀再問
     }
   }
 
@@ -1650,7 +1651,7 @@ export class Raid {
       if (checked.has(member) || !this.meleeThreatens(attacker, member, step)) continue;
       checked.add(member);
       const distance = Math.hypot(member.pos.x - x, member.pos.z - z);
-      member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance));
+      if (member.tryMeleeEvasion(attacker, Math.max(0, timeToImpact), Math.max(0, step.range + 0.45 - distance)) === 'later') checked.delete(member);
     }
   }
 

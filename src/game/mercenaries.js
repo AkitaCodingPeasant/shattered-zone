@@ -64,8 +64,8 @@ export class Mercenary extends Enemy {
     });
     this.spawnGear = gear;
     this.drill = drill;
-    this.evasionChance = drill?.evasion ?? k.evasion;
-    this.skill = new Skill(gear.evasion, drill?.cooldown ?? k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
+    this.evasionChance = k.evasion;
+    this.skill = new Skill(gear.evasion, k.cooldown, { ...SKILLS[gear.evasion], charges: 1 });
     if (gear.ammo) this.weapon.ammoId = gear.ammo;
     this.reactRange = k.react;
     this.calmAt = 0;              // 到這個時間解除戒備（raid.elapsed）
@@ -107,17 +107,23 @@ export class Mercenary extends Enemy {
   }
 
   get canEvade() {
-    return this.alive && this.skill.ready && (this.aimT == null || !!this.drill) && this.staggerT <= 0;
+    return this.alive && this.skill.ready && this.aimT == null && this.staggerT <= 0;
+  }
+
+  /** 察覺攻擊時會閃的機率、抽中後最多慢多久（秒） */
+  get evadeOdds() { return this.evasionChance * this.mode.evasion; }
+  get evadeDelay() { return MERCENARY_EVASION_REACTION_WINDOW; }
+
+  /** 命中前多久開始閃：把預計命中時刻對準閃避有效時段的中點。翻滾起手即無敵，其他位移要先離開攻擊範圍 */
+  evadeLead(clearance) {
+    const { def } = this.skill;
+    return ((def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist)) + def.dur) / 2;
   }
 
   queueEvasion(yaw, eta, clearance, attacker = null, lateral = 0) {
-    if (this.pendingEvasion || !this.canEvade || Math.random() >= this.evasionChance * this.mode.evasion) return false;
-    const { def } = this.skill;
-    // 把預計命中時刻對準閃避有效時段的中點。翻滾起手即無敵，其他位移要先離開攻擊範圍。
-    const clearanceTime = def.iframes ? 0 : Math.min(def.dur, clearance * def.dur / def.dist);
-    const lead = (clearanceTime + def.dur) / 2;
-    const ideal = Math.max(0, eta - lead);
-    const delay = Math.random() * (this.drill?.delay ?? MERCENARY_EVASION_REACTION_WINDOW);
+    if (this.pendingEvasion || !this.canEvade || Math.random() >= this.evadeOdds) return false;
+    const ideal = Math.max(0, eta - this.evadeLead(clearance));
+    const delay = Math.random() * this.evadeDelay;
     this.pendingEvasion = { at: this.raid.elapsed + ideal + delay, yaw, attacker, lateral };
     return true;
   }
@@ -131,18 +137,20 @@ export class Mercenary extends Enemy {
     super.update(dt);
   }
 
-  startEvasion(yaw, attacker, lateral) {
-    let choices;
+  /** 閃避可以走的方向，依序嘗試 */
+  evasionYaws(yaw, attacker, lateral) {
     if (attacker) {
       const dx = this.pos.x - attacker.pos.x, dz = this.pos.z - attacker.pos.z;
-      choices = [dx || dz ? Math.atan2(dx, dz) : yaw + Math.PI];
-    } else if (this.skill.id === 'roll') {
-      choices = [this.yaw];
-    } else {
-      const side = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
-      const offset = side * Math.PI / 2;
-      choices = [yaw + offset, yaw - offset];
+      return [dx || dz ? Math.atan2(dx, dz) : yaw + Math.PI];
     }
+    if (this.skill.id === 'roll') return [this.yaw];
+    const side = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
+    const offset = side * Math.PI / 2;
+    return [yaw + offset, yaw - offset];
+  }
+
+  startEvasion(yaw, attacker, lateral) {
+    const choices = this.evasionYaws(yaw, attacker, lateral);
     const world = this.raid.world;
     for (const direction of choices) {
       const dx = Math.sin(direction), dz = Math.cos(direction);
@@ -150,15 +158,20 @@ export class Mercenary extends Enemy {
       goal.x += dx * this.skill.def.dist;
       goal.z += dz * this.skill.def.dist;
       if (!world.clearPath(this.pos, goal, this.radius) || !world.standable(goal, this.radius)) continue;
-      if (!this.skill.start(dx, dz)) return false;
-      this.field?.stop();
-      this.weapon.cancel();
-      this.aimT = null;
-      this.path = [];
-      this.repathT = 0;
-      return true;
+      return this.leap(dx, dz);
     }
     return false;
+  }
+
+  /** 往 dx, dz 閃，中斷手上的事 */
+  leap(dx, dz) {
+    if (!this.skill.start(dx, dz)) return false;
+    this.field?.stop();
+    this.weapon.cancel();
+    this.aimT = null;
+    this.path = [];
+    this.repathT = 0;
+    return true;
   }
 
   hostileTo(actor) {

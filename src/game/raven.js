@@ -5,6 +5,7 @@ import { ITEMS, makeItem } from '../data/items.js';
 import { RAVEN, RAVEN_ARMS, RAVEN_CHARGE, RAVEN_EVADE, RAVEN_FLANK, RAVEN_LEASH, RAVEN_SWAP, WHITE_RAVEN } from '../data/raven.js';
 import { makeRaven } from './bossModels.js';
 import { sameCombatSide } from './factions.js';
+import { nearTriangle, redGround } from './groundWarnings.js';
 import { Grunt } from './grunt.js';
 import { holdRaven, poseRavenCape, RAVEN_HAIR } from './ravenModel.js';
 import { Skill, SKILLS } from './skills.js';
@@ -26,35 +27,6 @@ function passes(from, to, p) {
 }
 
 const WAYS = 72; // 閃避時試幾個方向
-
-/** 地上的紅色範圍拆成三角形（世界座標 [x, z] ×3）；完整的圓環代表整個圓 */
-function groundTriangles(root) {
-  const out = [];
-  root.updateMatrixWorld();
-  root.traverseVisible((o) => { if (o.geometry) out.push(...trianglesOf(o)); });
-  return out;
-}
-
-function trianglesOf(mesh) {
-  const { index, attributes: { position } } = mesh.geometry, v = new THREE.Vector3(), out = [];
-  const at = (i) => { v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld); return [v.x, v.z]; };
-  for (let i = 0, n = index?.count ?? position.count; i + 2 < n; i += 3) out.push([at(i), at(i + 1), at(i + 2)]);
-  if (!(mesh.geometry.parameters?.innerRadius > 0 && mesh.geometry.parameters.thetaLength >= 6.28)) return out;
-  const { x, z } = v.setFromMatrixPosition(mesh.matrixWorld);
-  return out.flatMap(([a, b, c]) => [[[x, z], a, b], [[x, z], b, c], [[x, z], c, a]]);
-}
-
-/** 點在三角形內，或離邊不到 gap */
-function nearTriangle(tri, x, z, gap) {
-  let plus = false, minus = false;
-  for (let i = 0; i < 3; i++) {
-    const [ax, az] = tri[i], [bx, bz] = tri[(i + 1) % 3], ex = bx - ax, ez = bz - az, px = x - ax, pz = z - az;
-    const k = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1)));
-    if (Math.hypot(px - ex * k, pz - ez * k) < gap) return true;
-    if (ex * pz - ez * px >= 0) plus = true; else minus = true;
-  }
-  return plus !== minus;
-}
 
 /**
  * 渡鴉：獵巫者的祕密精銳，每人一把弩、一把劍。
@@ -408,11 +380,7 @@ export class Raven extends Grunt {
 
   /** 站在對手招式的紅色範圍裡：走最短的路離開，來不及跑就墊步，一步出不去就連墊兩步 */
   leaveWarnings(dt) {
-    const red = [];
-    for (const e of this.raid.enemies) {
-      if (!e.warnings || e === this || !e.alive || sameCombatSide(this, e)) continue;
-      for (const mesh of Object.values(e.warnings)) if (mesh?.visible && !mesh.userData.harmless && Math.abs(mesh.position.y - this.pos.y) < 2) red.push(...groundTriangles(mesh));
-    }
+    const red = redGround(this);
     const { redGap, redRun } = this.dodges, { dist } = this.skill.def, speed = this.t.run * this.moveMul;
     const inside = (x, z) => red.some((t) => nearTriangle(t, x, z, redGap));
     if (!red.length || !inside(this.pos.x, this.pos.z)) return false;

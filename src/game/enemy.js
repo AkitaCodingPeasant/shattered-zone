@@ -476,6 +476,10 @@ export class Enemy {
 
     const walkX = this.pos.x, walkZ = this.pos.z;
     if (this.state !== 'alert' && this.state !== 'cover') this.shotThreat = null;
+    if (this.avoid?.(dt)) { // 躲開攻擊優先於其他行動（奧托的熟人）
+      this.syncMesh(dt, this.pos.x - walkX, this.pos.z - walkZ);
+      return;
+    }
     // 拾荒者：沒有要反擊的對象時，看到威脅就逃
     if (this.threat && !this.sees && !this.shotThreat && this.state !== 'combat' && this.state !== 'flee') this.enterFlee();
     // 戒備：巡邏或搜索中看到戒備對象

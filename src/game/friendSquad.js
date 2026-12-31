@@ -4,6 +4,8 @@ import { ITEMS } from '../data/items.js';
 import { rand } from '../core/util.js';
 import { roomFor } from '../core/slots.js';
 import { setChibiPack } from './chibi.js';
+import { Skill } from './skills.js';
+import { nearTriangle, redGround } from './groundWarnings.js';
 import { sameCombatSide } from './factions.js';
 import { Mercenary, MercenarySquad } from './mercenaries.js';
 
@@ -13,6 +15,7 @@ const THREAT_RANGE = 45;  // 理會多近的威脅（公尺）
 const REPATH = 0.5;       // 重新尋路的間隔（秒）
 const ONE_HIT = 0.4;      // 這麼短時間內的命中算同一下（霰彈、連段）
 const STRAY = 14;         // 隊員離領隊超過這麼遠就用跑的（公尺）
+const AWAY = Array.from({ length: 24 }, (_, i) => [Math.sin(i / 12 * Math.PI), Math.cos(i / 12 * Math.PI)]); // 離開紅色範圍時試的方向
 const VANISH = 45;        // 告別後離玩家這麼遠、又看不到就離場（公尺）
 
 /** 奧托的熟人：不會主動打玩家，也不會傷到玩家；誤傷他幾下以內不計較，打過頭或打死人才翻臉 */
@@ -21,6 +24,9 @@ class Friend extends Mercenary {
     super(raid, pos, squad, opts);
     this.swapsPack = true;
     this.clip.outline(false); // 不是敵人，不描紅色輪廓
+    this.hardSkill = this.skill;     // 一般傭兵的次數與冷卻，翻臉後換回來
+    this.skill = new Skill(this.skill.id);
+    this.fleeing = null;             // 閃避還在冷卻，先用跑的 { x, z, until }
   }
 
   /** 對話人像（ui/speaker.js）用的模型：長相和身上的裝備都和本人一樣。裝備換了 portraitKey 就會變 */
@@ -57,6 +63,127 @@ class Friend extends Mercenary {
       if (this.trusts) return;
     }
     super.onAttacked(attacker, blocked, dot);
+  }
+
+  // ---------- 閃避：察覺到的攻擊一定閃，優先於其他行動 ----------
+  get canEvade() { return this.trusts ? this.alive && this.skill.ready && this.staggerT <= 0 : super.canEvade; }
+  get evadeOdds() { return this.trusts ? 1 : super.evadeOdds; }
+  get evadeDelay() { return this.trusts ? 0 : super.evadeDelay; }
+
+  /** 沒有無敵的位移要在命中前整段走完，一次不夠遠就留兩次的時間 */
+  evadeLead(clearance) {
+    const { def, charges } = this.skill;
+    if (!this.trusts || def.iframes) return super.evadeLead(clearance);
+    return Math.min(charges, Math.ceil(clearance / def.dist)) * def.dur + FRIENDS.evade.early;
+  }
+
+  /** 已經來不及等下一幀：馬上閃。沒有無敵的可能一次躲不開，還打得到就再問 */
+  queueEvasion(...args) {
+    const ok = super.queueEvasion(...args), plan = this.pendingEvasion;
+    if (!ok || !this.trusts) return ok;
+    if (plan.at <= this.raid.elapsed) {
+      this.pendingEvasion = null;
+      this.startEvasion(plan.yaw, plan.attacker, plan.lateral);
+    }
+    return this.skill.def.iframes ? true : 'later';
+  }
+
+  /** 瞄準、揮刀、用藥都放下，裝填邊閃邊繼續 */
+  leap(dx, dz) {
+    if (!this.trusts) return super.leap(dx, dz);
+    if (!this.skill.start(dx, dz)) return false;
+    this.dropAction();
+    return true;
+  }
+
+  /** 四周都不夠寬時，挑空間最大的方向；翻滾有無敵，原地滾也躲得掉 */
+  startEvasion(yaw, attacker, lateral) {
+    if (super.startEvasion(yaw, attacker, lateral)) return true;
+    if (!this.trusts) return false;
+    const yaws = this.evasionYaws(yaw, attacker, lateral), { dist, iframes } = this.skill.def;
+    for (const k of [0.7, 0.4, 0.2]) for (const a of yaws) if (this.open(Math.sin(a), Math.cos(a), dist * k)) return this.leap(Math.sin(a), Math.cos(a));
+    return iframes && this.leap(Math.sin(yaws[0]), Math.cos(yaws[0]));
+  }
+
+  tryShotEvasion(shooter, yaw, eta, lateral, clearance) {
+    if (!this.trusts || (this.canEvade && !this.pendingEvasion)) return super.tryShotEvasion(shooter, yaw, eta, lateral, clearance);
+    const side = Math.sign(lateral) || 1;
+    return this.runFrom(Math.cos(yaw) * side, -Math.sin(yaw) * side);
+  }
+
+  tryMeleeEvasion(attacker, eta, clearance) {
+    if (!this.trusts || (this.canEvade && !this.pendingEvasion)) return super.tryMeleeEvasion(attacker, eta, clearance + (this.trusts ? FRIENDS.evade.margin + ((attacker.weapon?.melee && attacker.weapon.meleeStep.lunge) || 0) : 0));
+    const dx = this.pos.x - attacker.pos.x, dz = this.pos.z - attacker.pos.z, d = Math.hypot(dx, dz) || 1;
+    return this.runFrom(dx / d, dz / d);
+  }
+
+  /** 現在閃不了：先往 x, z 方向跑，並要求下一幀再問一次 */
+  runFrom(x, z) {
+    if (!this.pendingEvasion) this.fleeing = { x, z, until: this.raid.elapsed + 0.1 };
+    return 'later';
+  }
+
+  /** 正後方或正側面有牆時改走斜的；翻滾先往旁邊，不要滾進對手懷裡 */
+  evasionYaws(yaw, attacker, lateral) {
+    const first = super.evasionYaws(yaw, attacker, lateral);
+    if (!this.trusts) return first;
+    if (attacker) return [0, 0.8, -0.8, 1.57, -1.57].map((turn) => first[0] + turn);
+    const side = (Math.sign(lateral) || 1) * Math.PI / 2;
+    return [side, -side, side * 1.5, -side * 1.5, side / 2, -side / 2].map((turn) => yaw + turn);
+  }
+
+  open(x, z, dist) {
+    const { world } = this.raid, to = this.pos.clone();
+    to.x += x * dist;
+    to.z += z * dist;
+    to.y = world.walkHeightAt(to.x, to.z, this.pos.y);
+    return world.standable(to, this.radius) && world.clearPath(this.pos, to, this.radius);
+  }
+
+  /** 每一幀先看要不要躲：站在紅色範圍裡就離開，閃避還在冷卻就用跑的。回傳 true = 這一幀用來躲 */
+  avoid(dt) {
+    if (!this.trusts) return false;
+    if (this.leaveRed(dt)) return true;
+    const run = this.fleeing;
+    if (!run || run.until < this.raid.elapsed || !this.open(run.x, run.z, 0.6)) return false;
+    this.dash(dt, run.x, run.z);
+    return true;
+  }
+
+  leaveRed(dt) {
+    const red = redGround(this), { x: px, z: pz } = this.pos, { redGap, redRun } = FRIENDS.evade;
+    const inside = (x, z) => red.some((t) => nearTriangle(t, x, z, redGap));
+    if (!red.length || !inside(px, pz)) return false;
+    let best = null;
+    for (const [x, z] of AWAY) {
+      let out = 0.3;
+      while (out < 8 && inside(px + x * out, pz + z * out)) out += 0.3;
+      if ((!best || out < best.out) && this.open(x, z, out)) best = { x, z, out };
+    }
+    if (!best) return false;
+    const { x, z, out } = best;
+    if (out > this.t.run * this.moveMul * redRun && this.canEvade && this.open(x, z, this.skill.def.dist) && this.skill.start(x, z)) {
+      this.pendingEvasion = null;
+      this.dropAction();
+    } else this.dash(dt, x, z);
+    return true;
+  }
+
+  /** 放下手上的事往 x, z 跑，裝填不中斷 */
+  dash(dt, x, z) {
+    this.dropAction();
+    const step = this.t.run * this.moveMul * dt;
+    this.running = true;
+    this.raid.world.move(this.pos, x * step, z * step, this.radius);
+  }
+
+  dropAction() {
+    this.field?.stop();
+    this.aimT = null;
+    this.weapon.burstLeft = 0;
+    this.weapon.melee = null;
+    this.path = [];
+    this.repathT = 0;
   }
 
   /** 背包和口袋都塞滿了 */
@@ -185,6 +312,8 @@ export class FriendSquad extends MercenarySquad {
     this.spotted.clear();
     for (const m of this.alive) {
       m.clip.outline(true);
+      m.skill = m.hardSkill;
+      m.pendingEvasion = m.fleeing = null;
       m.rally();
       m.provokedBy(p);
       m.lastKnown.copy(p.pos);
