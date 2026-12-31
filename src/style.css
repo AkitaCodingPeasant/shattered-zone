@@ -706,16 +706,17 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .more { position: relative; }
 #btn-more { width: 40px; padding: 4px 0; font-size: 20px; line-height: 26px; }
 #more-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; padding: 6px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
-.side-tabs { display: inline-flex; gap: 4px; margin-left: 12px; vertical-align: middle; }
+.side-tabs { display: inline-flex; gap: 4px; margin-left: auto; }
+:is(#sec-stash, #sec-load) > h3 { display: flex; align-items: center; gap: 8px; }
+:is(#sec-trader, #sec-stash, #sec-load) > h3 { flex-shrink: 0; height: 26px; } /* 切換按鈕靠右：兩頁的標題不一樣長，按鈕也在同一個位置 */
 .side-tabs button { font-size: 12px; padding: 2px 10px; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
 .side-tabs button.on { border-color: #d9a441; color: #f0e6c8; }
 #stash:not(.trading) .trade-only, #stash.trading .stash-only { display: none !important; }
 #stash.trading.side-gear #sec-stash, #stash.trading:not(.side-gear) #sec-load { display: none; }
-#sec-trader { width: min-content; }
 /* 託運：同一個畫面只留託運格與身上裝備 */
 #stash.shipping :is(#stash-tabs, #stash-money, #btn-more, #sec-stash .btns, .h3-btn) { display: none; }
 #stash.shipping #more-pop { display: block !important; position: static; padding: 0; background: none; border: 0; box-shadow: none; } /* 「不前往」直接看得到 */
-#stash.shipping #sec-stash { width: calc(var(--cs) * 5 + 90px); }
+#stash.shipping .stash-cols { grid-template-columns: calc(var(--cs) * 5 + 90px) auto; }
 #stash.leaving { pointer-events: none; }
 /* 商人分頁的子分頁（交易／任務）、信箱分頁 */
 #stash:is(.logging, .mailing, .crafting, .armoring) #sec-trader, #stash:not(.logging) #sec-quests, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
@@ -729,7 +730,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .sub-tabs button { position: relative; }
 /* 數量紅點疊在按鈕右上角，不佔寬度，出現或消失時按鈕不位移 */
 .sub-tabs .badge-n, #stash-tabs .badge-n { display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; position: absolute; top: -8px; right: -7px; z-index: 1; pointer-events: none; border-radius: 9px; background: #c8503c; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
-.side-pane { width: calc(var(--cs) * 12 + 32px); box-sizing: border-box; overflow: auto; min-height: 0; }
+.side-pane { width: 100%; box-sizing: border-box; overflow: auto; min-height: 0; }
 #quest-pane, #log-pane { display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .q-list { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .q-row, .m-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #1a1f1a; border: 1px solid #2e342e; border-radius: 4px; cursor: pointer; }
@@ -847,17 +848,18 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .skill-card.locked { opacity: .55; cursor: not-allowed; }
 .skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
 #stash .money { text-align: right; font-size: 26px; color: #8fdf7a; font-weight: 700; }
-.stash-cols { display: flex; justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: var(--stash-w); align-self: center;
+/* 所有分頁共用兩個固定寬度的欄位（12 格＋捲軸），切換分頁、我的倉庫／身上裝備時位置都不動 */
+.stash-cols { display: grid; grid-template-columns: repeat(2, minmax(0, calc(var(--cs) * 12 + 42px))); grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: var(--stash-w); align-self: center;
   flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }
 .stash-cols > section { display: flex; flex-direction: column; min-height: 0; }
 .stash-cols .stash-scroll { max-height: none; flex: 0 1 auto; min-height: 0; }
-#sec-load { overflow-y: auto; padding-right: 8px; }
-#sec-load > * { flex-shrink: 0; }
+#sec-load > h3 { flex-shrink: 0; }
+#sec-load > .gear-cols { min-height: 0; overflow-y: auto; margin-left: -2px; padding: 0 8px 0 2px; } /* 只捲內容，標題列的切換按鈕不動 */
 .stash-cols > section { max-width: 100%; min-width: 0; }
 .stash-scroll { max-height: calc(100vh - 230px); overflow: auto; width: max-content; padding: 2px 8px 2px 2px; margin-bottom: 8px; }
 .stash-cols section > .grid { overflow-x: auto; padding: 2px; margin: -2px -2px 8px; }
 .stash-cols section h3 { margin: 6px 0 8px; font-size: 15px; }
-.btns { display: flex; gap: 8px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 標題列的按鈕靠右，對齊口袋第四格的右緣 */
 .stash-cols section h3:has(.h3-btn) { display: flex; align-items: center; gap: 8px; width: calc(var(--cs) * 4 + 6px); }
 .h3-btn { margin-left: auto; font-size: 12px; font-weight: normal; padding: 1px 10px; line-height: 18px; }
