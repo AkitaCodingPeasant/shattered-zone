@@ -903,6 +903,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-vs button { padding: 2px 8px; font-size: 12px; }
 .mp-vs button.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
 .mp-stats .st b { white-space: nowrap; }
+.mp-stats .st b.was { color: #8a8f88; font-weight: 400; }
 .mp-stats .flag { grid-column: 1 / -1; color: #e8c470; }
 .mod-panel .up { color: #7fd49a; }
 .mod-panel .down { color: #ff8a6a; }

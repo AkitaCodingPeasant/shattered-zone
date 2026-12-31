@@ -46,7 +46,7 @@ export function compareHead(vs) {
 export function compareRow(name, a, b, from, to, good) {
   const same = Math.abs(b - a) < 1e-6;
   if (same && from === to) return `<div class="st"><span>${name}</span><b>${to}</b></div>`;
-  return `<div class="st"><span>${name}</span><b>${to.startsWith('每發 ') ? from.replace('每發 ', '') : from}</b><i>→</i><b class="${same || !good ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down'}">${to}</b></div>`;
+  return `<div class="st"><span>${name}</span><b class="was">${to.startsWith('每發 ') ? from.replace('每發 ', '') : from}</b><i>→</i><b class="${same || !good ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down'}">${to}</b></div>`;
 }
 
 const times = (v) => `×${+v.toFixed(2)}`;
