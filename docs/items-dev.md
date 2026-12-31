@@ -11,6 +11,7 @@
 | 箱子的種類、內容、搜索速度與佔地 | `src/data/containers.js`，外觀在 `src/game/containerArt.js`。遊戲、地圖預覽和編輯器都讀這一份。位置在各地圖 `objects.js` 的 `CRATES`。調掉落表時比較各種箱子的平均價值，避免整張地圖的收入跑掉 |
 | 耐久、修理、啞火 | 數值與算式在 `src/data/durability.js`，盔甲扣耐久在 `src/data/armor.js` 的 `armorHit()`。`dur`、`maxDur` 存在物品實例上，武器全新時沒有這兩個欄位。不會壞的武器填 `noWear`。玩家的磨損與啞火在 `player.js` 的 `wearWeapon()`、`misfire()`，排除的狀態在 `weapon.js`，動作在 `reloadMotion.js` 的 `cyclePose()` |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
+| 奧托的支援 | 條件、次數、內容與信件在 `src/data/aid.js`，處理在 `src/core/aid.js`，由 `main.js` 的 `onRaidEnd()` 在陣亡時呼叫。用過幾次存在 `save.aid`；支援品的實例帶 `aid: true`，不能賣、不能投保、不和一般物品堆疊 |
 | 藏身處的製作配方 | `src/data/recipes.js`。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
 | 彈藥 | `src/data/ammo.js`。火器彈藥的 id 是口徑（`small`、`ball`、`long`、`shot`）加等級字尾，`gunAmmo('_ap')` 列出四種口徑的同一級。圖示在 `itemModels.js` 的 `AMMO_MODELS`：同口徑只換彈頭顏色 |
@@ -19,7 +20,7 @@
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`SHELF_LEVEL`（依商人延後開放）、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
-| 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
+| 商人貨架、買價、收購價 | `src/data/traders.js` 的 `homeTrader()`（只決定貨架）、`BUY_MUL`、`SELL`、`SELL_FINE`、`SELL_BOX`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
 | 以物易物 | `src/data/traders.js` 的 `BARTER`：商人、商品、信任等級與材料。材料總價要略高於商品價值，不然換來轉賣會賺錢 |
 | 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`，費用寫成 `{ money, items }`，付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
 | 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。要上架就加進 `traders.js` 的 `SHOP_BOXES`（試玩版只有雜物箱、錫匣、黃銅匣）。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |

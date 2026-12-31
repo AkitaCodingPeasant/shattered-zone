@@ -197,7 +197,7 @@ export function modPanelHTML({ item, where, editable, detachable = editable, sel
     ${iconHTML(item, { cls: 'dt-icon' })}
     ${d.boss ? `<div class="dt-relic">★ Boss 遺物：${BOSS_NAMES[d.boss]}</div>` : ''}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${effectiveDef(item).mag ? `・彈匣 ${item.mag ?? effectiveDef(item).mag}/${effectiveDef(item).mag}` : ''}</div>
-    ${[...(hasDur(item) ? durLines(item) : []), ...(item.ins ? ['已投保：陣亡弄丟會找回來'] : [])].map((t) => `<div class="dim small">${t}</div>`).join('')}
+    ${[...(hasDur(item) ? durLines(item) : []), ...(item.ins ? ['已投保：陣亡弄丟會找回來'] : []), ...(item.aid ? ['公會支援品：不能賣、不能投保'] : [])].map((t) => `<div class="dim small">${t}</div>`).join('')}
     ${compareHead(vs)}
     <div class="mp-stats">${statsHTML(item, null, vs?.sel)}</div>
     ${slotCells ? `<h4>配件槽 <span class="dim small">${slotHint}</span></h4>

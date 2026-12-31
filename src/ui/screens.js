@@ -3,7 +3,7 @@ import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
 import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL_OFF, BARTER, barterOf } from '../data/traders.js';
+import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL, SELL_FINE, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
@@ -643,7 +643,7 @@ export class StashScreen {
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
     if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
-    const v = sellValue(this.tab, it);
+    const v = sellValue(it);
     c.save.money += v;
     if (l.grid) l.grid.remove(it); else l.set(idx, null);
     this.flash(`${ITEMS[it.id].name}賣給${this.trader.person}，獲得 $${fmt(v)}`);
@@ -859,7 +859,7 @@ export class StashScreen {
     if (cost) btns.push({ act: 'repair', label: `修理 $${fmt(cost)}`, cls: c.save.money < cost ? 'dim' : '' });
     const premium = insuranceOpen(c.save) && !this.trader ? premiumOf(it) : 0;
     if (premium) btns.push({ act: 'insure', label: `投保 $${fmt(premium)}`, cls: c.save.money < premium ? 'dim' : '' });
-    if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(this.tab, it))}` });
+    if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(it))}` });
     else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
@@ -1017,7 +1017,7 @@ export class StashScreen {
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
-    $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：自家類別全價，其他類別 ${Math.round(SELL_OFF * 10)} 折；名匠以上的武器再打對折`;
+    $('trader-hint').textContent = `左鍵：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`;
   }
 
   /** 製作分頁：每個設施的配方、材料與進度 */
@@ -1283,6 +1283,7 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
     ...res.operations.map((op) => `特殊行動・${op.name}：${op.ok ? '成功' : '失敗'}`),
     res.claimed?.length && `${TRADER[INSURER].person}會去找你投保的 ${res.claimed.length} 件裝備，找到後寄到信箱`,
     res.found?.length && `${TRADER[INSURER].person}找回 ${res.found.length} 件裝備，已寄到信箱`,
+    res.aid && '奧托寄了一批支援物資到信箱',
     ...(res.crafted ?? []).map((r) => `藏身處的${CRAFT_STATIONS[r.station]}做好了${ITEMS[r.out[0]].name}`),
   ].filter(Boolean);
   $('result-body').innerHTML = `

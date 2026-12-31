@@ -57,7 +57,7 @@ export function roomFor(store, it) {
   return grids.some((g) => g.findSpot(it));
 }
 
-const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
+const stackable = (a, b) => b && b !== a && b.id === a.id && !a.aid === !b.aid && ITEMS[a.id].stack > 1;
 
 /** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
 const plan = (kind, fn) => Object.assign(fn, { kind });

@@ -1,13 +1,11 @@
 /**
- * 商人：每個商人賣自己類別的貨，收購什麼都收。
- *   自家類別：收購價 = 物品價值（全價）；其他類別：乘上 SELL_OFF（打折）。
- *   名匠以上的武器再乘 SELL_FINE（強的武器買很貴，但撿來賣不會跟著賺那麼多）。
+ * 商人：每個商人賣自己類別的貨，收購什麼都收，賣給誰價錢都一樣。
  *   買價 = 物品價值 × BUY_MUL。
- *   一般容器（貼身鐵匣除外）收購時再乘 SELL_BOX，買得貴、賣得便宜。
+ *   收購價 = 買價 × SELL；名匠以上的武器改乘 SELL_FINE，一般容器（貼身鐵匣除外）改乘 SELL_BOX。
  * 以物易物（BARTER）：列在裡面的商品在那位商人那裡只能用雜物換，不收錢，每局 1 件；其他商人有賣的同款照樣用錢買。
  *   材料的總價要略高於商品的價值，不然換來轉賣會賺錢。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
- * 商人另外賣自己陣營（factions）用的武器、盔甲與背包，同一件貨可以有好幾位商人賣，限量各自計算。收購價仍照 homeTrader()。
+ * 商人另外賣自己陣營（factions）用的武器、盔甲與背包，同一件貨可以有好幾位商人賣，限量各自計算。
  * 德里克只賣 DEREK_GOODS 這幾樣，每樣每局 1 件。
  * 容器目前只賣 SHOP_BOXES 這幾樣，其他的試玩版之後再開放（熟鐵匣改由支線取得，任務還沒做）。
  * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品。noShop 不依類別上架，只有同陣營的商人會賣。QUEST_GOODS 例外。
@@ -27,9 +25,9 @@ import { FACTION_WEAPONS } from './factionWeapons.js';
 import { FACTION_PACKS } from './factionPacks.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
-export const SELL_OFF = 0.6;  // 非自家類別的收購折扣
-export const SELL_FINE = 0.5; // 名匠以上（稀有度 4+）的武器收購倍率
-export const SELL_BOX = 0.2;  // 一般容器的收購倍率
+export const SELL = 0.5;       // 收購價是買價的幾成
+export const SELL_FINE = 0.33; // 名匠以上（稀有度 4+）的武器
+export const SELL_BOX = 0.13;  // 一般容器
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
 const AP_PEN = 5;
 const AMMO_PACKS = { 4: 5, 5: 1, 6: 1 }; // 穿甲 → 每局幾份（沒列的無限）
@@ -118,10 +116,10 @@ export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object
 const AMMO_LEVEL = [2, 2, 1, 2, 3, 4, 4];
 /** 完成任務才開放的貨 */
 export const QUEST_GOODS = ['vault_silver', 'rune_blink'];
-/** 奧托另外賣的公會備品：只認識他時也買得到基本裝備。收購價仍照各自的類別 */
+/** 奧托另外賣的公會備品：只認識他時也買得到基本裝備 */
 const GUILD_SUPPLIES = ['dagger', 'flintpistol', 'handxbow', 'armor_leather', 'helm_leather', 'bag_pouch', 'bag_satchel', 'bag_vest', 'bag_twin', ...gunAmmo(), 'bolt', 'arrow'];
 
-/** 德里克的貨（少而精）與需要的信任等級；祕銀匣要完成任務才開放（QUEST_GOODS），不看這裡的等級。雜物的收購仍以奧托最好，鐵匣與手提箱歸德里克 */
+/** 德里克的貨（少而精）與需要的信任等級；祕銀匣要完成任務才開放（QUEST_GOODS），不看這裡的等級 */
 const DEREK_GOODS = { rune_ink: 1, letter: 1, toolkit: 2, doctor_bag: 2, vault_steel: 3, mithril_bar: 3, box_case: 4, vault_silver: 4 };
 
 /** 一開始就認識的商人 */
@@ -132,7 +130,7 @@ export const HIDDEN_TRADER = 'derek';
 /** 商人清單（分頁順序）。name 身分、person 名字、icon 分頁方牌上的代表物品 id、factions 所屬陣營（賣這些陣營的裝備）、greetings 每次拜訪隨機說一句（{稱呼} 會換成對玩家的叫法，見 playerName.js）。任務在 quests.js（依 trader 欄位對應） */
 export const TRADERS = [
   {
-    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', factions: ['wanderer', 'raider'], desc: '醫療用品、公會備品，以及拾荒者與劫掠民的裝備；雜物在這裡賣最好',
+    id: 'otto', name: '冒險者公會', person: '奧托', icon: 'doctor_bag', factions: ['wanderer', 'raider'], desc: '醫療用品、公會備品，以及拾荒者與劫掠民的裝備',
     greetings: ['「登記簿在這裡，名字寫清楚一點。」', '「公會不選邊。我也一樣。」',
       '「回來了？那我把你的名字從另一本簿子上劃掉。」', '「需要什麼就說，不必告訴我原因。」', '「{稱呼}，樓下的燈記得熄。燈油也要錢。」'],
   },
@@ -192,19 +190,18 @@ export function homeTrader(id) {
 /** 裝著東西的容器：要先清空才能賣 */
 export const isFilledBox = (it) => !!ITEMS[it.id].box && !!it.contents?.length;
 
-/** 任務物品與 Dev 護符不能賣，裝有這些物品的背包亦同；容器要清空才能賣。 */
-export const canSell = (it) => !isFilledBox(it) && !ITEMS[it.id].quest && !ITEMS[it.id].devOnly && !(it.contents || []).some((c) => !canSell(c));
+/** 任務物品、Dev 護符與奧托的支援品（aid）不能賣，裝有這些物品的背包亦同；容器要清空才能賣。 */
+export const canSell = (it) => !isFilledBox(it) && !it.aid && !ITEMS[it.id].quest && !ITEMS[it.id].devOnly && !(it.contents || []).some((c) => !canSell(c));
 
-/** 商人 traderId 收購 id 的倍率 */
-export const sellRate = (traderId, id) => (homeTrader(id) === traderId ? 1 : SELL_OFF) *
-  (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : 1) * (ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : 1);
+/** 收購 id 的倍率（乘在物品價值上） */
+const sellRate = (id) => BUY_MUL * (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : SELL);
 
-/** 賣給商人的價格（武器配件、背包內容物各自依類別算） */
-export function sellValue(traderId, it) {
+/** 賣給商人的價格（武器配件、背包內容物各自算） */
+export function sellValue(it) {
   if (!it) return 0;
-  let v = ownValue(it) * sellRate(traderId, it.id);
-  if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(traderId, m.id);
-  if (it.contents) for (const c of it.contents) v += sellValue(traderId, c);
+  let v = ownValue(it) * sellRate(it.id);
+  if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(m.id);
+  if (it.contents) for (const c of it.contents) v += sellValue(c);
   return Math.round(v);
 }
 

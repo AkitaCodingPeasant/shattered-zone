@@ -298,11 +298,9 @@ function dropRemovedItems(save) {
 
 /** 起始物資：[物品 id, 數量]。離開新手關後由奧托給玩家（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
-  ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
-  ['musket', 1], ['militiagun', 2], ['handxbow', 2],
-  ['longsword', 2], ['spear', 2],
-  ['ball', 200], ['bolt', 200], ['bandage', 25],
-  ['armor_studded', 1], ['helm_iron', 1], ['bag_pouch', 2],
+  ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1],
+  ['militiagun', 1], ['dagger', 1],
+  ['ball', 40], ['bolt', 40], ['bandage', 10],
 ];
 
 const OPENING_KEY = 'grayzone_opening_done';
@@ -318,7 +316,7 @@ function wearStartGear(lo, items) {
     const [list, places, part] = slots[it.id] ?? [];
     delete slots[it.id]; // 同一種只穿一件，其他進倉庫
     const at = places?.find((i) => !list[i]);
-    if (it.id === 'bag_small' && !lo.backpack) { lo.backpack = it; worn.push('pack'); }
+    if (it.id === 'bag_pouch' && !lo.backpack) { lo.backpack = it; worn.push('pack'); }
     else if (at != null) {
       list[at] = it;
       if (part) worn.push(part);

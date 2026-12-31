@@ -113,7 +113,7 @@ export class Grid {
     if (def.stack <= 1) return it.qty;
     for (const s of this.items) {
       if (it.qty <= 0) break;
-      if (s === it || s.id !== it.id || this.isHidden(s) || s.qty >= def.stack) continue;
+      if (s === it || s.id !== it.id || !s.aid !== !it.aid || this.isHidden(s) || s.qty >= def.stack) continue;
       const n = Math.min(it.qty, def.stack - s.qty);
       s.qty += n;
       it.qty -= n;

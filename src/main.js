@@ -7,6 +7,7 @@ import { loadSave, defaultSave, openSlot, peekSlot, slotInfo, currentSlot, stash
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { fileClaim, tickClaims } from './core/insurance.js';
+import { sendAid } from './core/aid.js';
 import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
@@ -547,6 +548,7 @@ function onRaidEnd(res) {
       res.kept = recoverKept(save, res);
       res.claimed = fileClaim(save, res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
+      res.aid = sendAid(save); // 要等身上的東西清掉才判斷
     }
     for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q)); // 帶出來的任務道具也算，要等身上的東西更新完
     writeSave(save);
