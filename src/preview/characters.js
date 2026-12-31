@@ -71,6 +71,7 @@ const BOSS_GEAR_SETS = [
   { name: '巴爾薩的圍裙＋巴爾薩的手砲', ids: ['founder_apron', null], weaponId: 'founder_cannon' },
   { name: '破門戰鎚', ids: ['armor_plate', null], weaponId: 'gate_hammer' },
   { name: '鎖子甲＋蒼鷺盔＋蒼鷺長矛', ids: ['armor_chain', 'heron_helm'], weaponId: 'heron_spear' },
+  { name: '板甲＋獨眼重盔', ids: ['armor_plate', 'warden_helm'] },
   { name: '風行者的披肩＋風行長弓', ids: ['stag_mantle', null], weaponId: 'still_bow' },
   { name: '守軍半身甲＋守軍寬簷盔＋守軍火槍', ids: ['gate_coat', 'gate_helm'], weaponId: 'gate_musket' },
 ];

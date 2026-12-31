@@ -88,8 +88,8 @@ export class Weapon {
 
   ready() { return this.cool <= 0 && this.cycleT <= 0 && this.reloadT <= 0 && (!this.usesMag || this.mag > 0); }
 
-  /** 遠程開火：扣彈匣、進入冷卻、累積射擊擴散（這一發的散佈要在呼叫前先算好） */
-  fire() {
+  /** 遠程開火：扣彈匣、進入冷卻、累積射擊擴散（這一發的散佈要在呼叫前先算好）。bloomMul：盔甲的擴散倍率 */
+  fire(bloomMul = 1) {
     if (this.usesMag) this.mag--;
     this.cool = 60 / (this.def.rpm || 60);
     if (this.burstLeft > 0) {
@@ -100,7 +100,7 @@ export class Weapon {
     }
     // 拉栓／上弦：還有子彈才需要（打空直接換彈）；點射要整串打完才做
     if (this.def.cycle && this.usesMag && this.mag > 0 && this.burstLeft <= 0) this.cycleT = this.def.cycle;
-    this.bloom = Math.min(this.bloom + (this.def.bloom || 0), BLOOM_MAX);
+    this.bloom = Math.min(this.bloom + (this.def.bloom || 0) * bloomMul, BLOOM_MAX);
     this.idle = 0;
   }
 

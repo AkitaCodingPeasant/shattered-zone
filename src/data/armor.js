@@ -20,6 +20,7 @@
  *  reload：換彈時間倍率（杭特的大衣）
  *  reloadGuard：裝填時受到的傷害倍率，盔甲計算之後再乘，流血不算（巴爾薩的圍裙）
  *  steady：瞄準、拉弓時不減速，所有遠程武器都有效（風行者的披肩）
+ *  bloom：每發增加的射擊擴散倍率，所有遠程武器都有效，和配件相乘（費里的獨眼重盔）
  *  stamina：奔跑體力上限的倍率，回滿的時間不變（蒼鷺盔）
  *  afterimage：殘影秒數：敵人從看得到變成看不到後，紅色輪廓繼續顯示這麼久（焚風的披風、面具；整套相加）
  *  rarity：稀有度 1～6（見 items.js 的 RARITY）；noShop：不依類別上架，只有同陣營的商人賣（traders.js 的 factions），沒有的就只能撿
@@ -103,6 +104,7 @@ export const ARMOR = {
   gate_helm:     { name: '守軍寬簷盔',   slot: 'head', ranged: 1, melee: 0, magic: 0.05, dur: 25, move: 1.0, value: 130, rarity: 1, noShop: true, look: 'gateHelm' },
   leon_mask:     { name: '焚風的面具',   slot: 'head', ranged: 2, melee: 0, magic: 0.50, dur: 45, move: 1.0, afterimage: 0.5, value: 6000, rarity: 6, look: 'leonMask', boss: 'leon' },
   heron_helm:    { name: '蒼鷺盔',       slot: 'head', ranged: 3, melee: 0, magic: 0.10, dur: 55, move: 1.0, stamina: 4 / 3, value: 6000, rarity: 6, look: 'heronHelm', boss: 'ferryKnight' },
+  warden_helm:   { name: '獨眼重盔',     slot: 'head', ranged: 5, melee: 0, magic: 0,    dur: 90, move: 0.95, view: -12, bloom: 0.7, value: 6000, rarity: 6, look: 'wardenHelm', boss: 'warden' },
 };
 
 // 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
@@ -176,6 +178,8 @@ export const armorReloadGuard = (armor) => (armor || []).reduce((m, it) => m * (
 export const armorReload = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.reload ?? 1), 1);
 /** 瞄準、拉弓時會不會減速（風行者的披肩） */
 export const armorSteady = (armor) => (armor || []).some((it) => armorDef(it)?.steady);
+/** 每發增加的射擊擴散倍率（費里的獨眼重盔） */
+export const armorBloom = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.bloom ?? 1), 1);
 /** 奔跑體力上限的倍率（蒼鷺盔） */
 export const armorStamina = (armor) => (armor || []).reduce((m, it) => m * (armorDef(it)?.stamina ?? 1), 1);
 /** 殘影秒數（焚風的披風＋面具可疊加） */

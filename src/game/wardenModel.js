@@ -143,10 +143,16 @@ function sabaton() {
   return fuse(g);
 }
 
+let helmet;
+/** 頭盔外觀（格式同 gateGunnerModel.js 的 GATE_HEAD_LOOKS）：玩家撿到的獨眼重盔和費里同一頂 */
+export const WARDEN_HEAD_LOOKS = {
+  wardenHelm: (headY) => { const m = (helmet ??= helm()).clone(); m.position.y = headY; return [m]; },
+};
+
 let parts;
 export function outfitWarden(char) {
   parts ??= {
-    helmet: helm(), armor: cuirass(),
+    helmet: (helmet ??= helm()), armor: cuirass(),
     glove: gauntlet(), boot: sabaton(),
   };
   const u = char.userData;
@@ -158,7 +164,7 @@ export function outfitWarden(char) {
   u.head.add(u.helmetMesh);
   const armor = parts.armor.clone();
   u.inner.add(armor);
-  u.bossArmorParts = [armor];
+  u.bossArmorParts = [armor, u.helmetMesh]; // 倒下後換成實際掉落的外觀
   for (const hand of Object.values(u.hands)) hand.add(parts.glove.clone());
   for (const boot of u.boots) boot.add(parts.boot.clone());
   // 長槍托抵在右肩前，留出厚胸甲與面甲的位置。

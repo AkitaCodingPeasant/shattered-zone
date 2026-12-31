@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem } from '../data/items.js';
-import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady } from '../data/armor.js';
+import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom } from '../data/armor.js';
 import { Carry } from '../core/grid.js';
 import { pocketGrid } from '../core/save.js';
 import { playLayers, playTone, playWhoosh } from '../core/audio.js';
@@ -704,7 +704,7 @@ export class Player {
     const spread = this.spreadOf(w);
     // 賈許的連弩：點射的最後一發穿甲加成
     const lastPen = w.def.lastBurstPen && w.burstLeft === 1 ? w.def.lastBurstPen : 0;
-    w.fire();
+    w.fire(armorBloom(this.armor));
     const muzzle = muzzleOf(this.pos, this.yaw);
     const yaw = this.aimYaw(muzzle);
     const crit = this.raid.aimTarget;

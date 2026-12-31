@@ -87,6 +87,7 @@ export function describeItem(item) {
       a.reload ? `換彈時間 ×${a.reload}` : null,
       a.reloadGuard ? `裝填時受到的傷害 ×${a.reloadGuard}（流血除外）` : null,
       a.steady ? '瞄準、拉弓時不減速' : null,
+      a.bloom ? `連續開火時，每發增加的射擊擴散 ×${a.bloom}` : null,
       a.stamina ? `奔跑體力 ×${+a.stamina.toFixed(2)}` : null,
       a.afterimage ? `殘影 ${a.afterimage} 秒：敵人離開視線後，紅色輪廓繼續顯示（可與其他殘影裝備疊加）` : null].filter(Boolean).join('｜');
     const cost = repairCost(item);

@@ -41,6 +41,7 @@
 | `poise` | `armorPoise` | `raid.knockPlayer` |
 | `reloadGuard` | `armorReloadGuard`（相乘） | `player.js` 的 `damageTaken`，`raid.applyDamage` 在盔甲計算後乘上 |
 | `stamina` | `armorStamina`（相乘） | `player.js` 的 `runTime`（奔跑體力上限） |
+| `bloom` | `armorBloom`（相乘） | `player.js` 開火時傳給 `Weapon.fire()`（每發增加的射擊擴散） |
 | `reload` | `armorReload`（相乘） | `player.js` 的 `startReload(armorReload(armor))` |
 | `afterimage` | `armorAfterimage`（相加） | `raid.updateVisibility`，見 [vision.md](vision.md) |
 
@@ -92,6 +93,7 @@
 - **焚風里昂**：焚風的弩、焚風的披風、焚風的面具，一次決定掉幾件：50% 一件、25% 兩件、25% 三件全掉。掉了面具時屍體戴面具，原本的鐵盔收進口袋。另外必掉一把里昂的鑰匙，不佔遺物件數。
   - 焚風的披風（抗射 2、抗刃 2、抗魔 20%）、焚風的面具（頭盔欄，抗射 2、抗魔 50%）都有**殘影 0.5 秒**：敵人離開你的視線後，紅色輪廓繼續顯示 0.5 秒，兩件一起穿是 1 秒。
 - **徵收官歐德**：歐德的弩，必掉。三發弩匣的短武器，單發 48 傷害，在短武器裡偏強，火力不如主武器。
+- **狂怒費里**：獨眼重盔，必掉，他的砲和重甲拿不到。抗射 5、耐久 90、移速 ×0.95、視野 -12m；每發增加的射擊擴散 ×0.7，所有遠程武器都有效，和配件相乘。
 - **鐵閘・奧德溫**：破門戰鎚、守將號角，50% 掉一件、50% 兩件都掉。
   - 破門戰鎚：橫鎚 58、砸落 90，穿甲 6，距離 2.3m，拿著移速 ×0.9，沒有配件槽。內建刻印**破門重砸**（Q，30 魔力）：傷害 90，把敵人打退約 3m，撞上牆、柱子或掩體就暈眩 1.2 秒；強韌的敵人退得較近、暈得較短，Boss 的擊退和一般戰鎚相同，也不會撞暈。普通砸落的擊退和一般戰鎚相同，不會撞暈。重砸的數值在 `meleeStats.js` 的 `gate_smash`。
   - 守將號角（符文，40 魔力）：四名半透明的幻影火槍手在身後列隊浮現，站定不動，朝準星齊射後消散，數值在 `runes.js` 的 `volley`，人影在 `game/phantomGunners.js`。

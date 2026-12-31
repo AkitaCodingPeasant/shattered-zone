@@ -453,6 +453,7 @@ export const BOSS_DROPS = {
   ferryKnight: ['heron_spear', 'heron_helm'],
   stagArcher: ['still_bow', 'stag_mantle'],
   collector: ['collector_xbow'], // 只有一件，必掉
+  warden: ['warden_helm'], // 只有一件，必掉；砲和重甲拿不到
 };
 export const BOSS_DROP_COUNTS = {
   leon: [[1, 0.5], [2, 0.25], [3, 0.25]],

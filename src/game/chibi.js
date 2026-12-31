@@ -6,6 +6,7 @@ import { aimBow, bowBody, poseBow, updateBow } from './bowMotion.js';
 import { collectJoints, cyclePose, makeReloadProps, reloadContext, reloadPose, restJoints, showReloadProps, winchAngle } from './reloadMotion.js';
 import { BOSS_BODY_LOOKS, BOSS_WEAPON_LOOKS } from './bossGear.js';
 import { FERRY_HEAD_LOOKS } from './ferryKnightModel.js';
+import { WARDEN_HEAD_LOOKS } from './wardenModel.js';
 import { GATE_BODY_LOOKS, GATE_HEAD_LOOKS } from './gateGunnerModel.js';
 import { ARMOR_BODY_LOOKS, ARMOR_HEAD_LOOKS } from './armorArt.js';
 import { BODY_SCALE, CENTER_Y, HEAD_R, HEAD_Y, TORSO_Y, Y, boxG, cyl, geo, lathe, mat, part, sphere, torus } from './chibiParts.js';
@@ -388,11 +389,11 @@ const BODY_LOOKS = {
 const HEAD_LOOKS = {
   ...ARMOR_HEAD_LOOKS, // 一般頭盔
   ...FACTION_HEAD_LOOKS, // 陣營專屬頭盔
-  // 焚風的面具、焚風小隊面具、城堡火槍手的寬簷盔
-  ...Object.fromEntries(Object.entries({ ...WINDPASS_HEAD_LOOKS, ...GATE_HEAD_LOOKS, ...FERRY_HEAD_LOOKS }).map(([k, build]) => [k, () => build(HEAD_Y)])),
+  // 焚風的面具、焚風小隊面具、城堡火槍手的寬簷盔、蒼鷺盔、獨眼重盔
+  ...Object.fromEntries(Object.entries({ ...WINDPASS_HEAD_LOOKS, ...GATE_HEAD_LOOKS, ...FERRY_HEAD_LOOKS, ...WARDEN_HEAD_LOOKS }).map(([k, build]) => [k, () => build(HEAD_Y)])),
 };
 /** 遮住整張臉的頭部外觀（戴上時藏起眼睛） */
-const FACE_COVER = new Set(['leonMask', 'flameMask', 'heronHelm']);
+const FACE_COVER = new Set(['leonMask', 'flameMask', 'heronHelm', 'wardenHelm']);
 /** 不蓋住頭頂，戴上時照樣露出頭髮 */
 const SHOWS_HAIR = new Set(['circlet', 'halfMask']);
 
