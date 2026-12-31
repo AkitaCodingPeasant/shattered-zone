@@ -56,7 +56,11 @@ export class StatusEffects {
       this.tick(STATUS_TICK);
       if (!this.list.length) break;
     }
-    for (const s of this.list) s.left -= dt;
+    const o = this.owner;
+    for (const s of this.list) {
+      if (s.def.heal && o.hp > 0) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * s.def.heal * Math.min(dt, s.left));
+      s.left -= dt;
+    }
     this.list = this.list.filter((s) => s.left > 0);
   }
 

@@ -19,11 +19,13 @@ import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
+import { STATUS } from '../data/status.js';
 import { SunSword } from './sunSword.js';
 import { ammoFits } from '../core/loadedAmmo.js';
 import { hotKey } from '../core/hotbar.js';
 import { pickKit } from '../data/medkits.js';
 import { KitUse, missingHp } from './kitUse.js';
+import { PotionUse } from './potionUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -58,7 +60,7 @@ export class Player {
     this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
     this.moveZ = 0;
-    this.heal = null;        // 正在用的醫療包（KitUse）
+    this.heal = null;        // 正在用的醫療包（KitUse）或藥水（PotionUse）
     this.triggerReady = true;
     this.hurtT = 0;
     this.stunT = 0;          // 蠻牛衝撞撞牆的暈眩秒數
@@ -117,7 +119,7 @@ export class Player {
   get invuln() { return this.skill.invuln; }
   get airborne() { return this.runes.airborne; }
   /** 體力全滿能跑幾秒、從零回滿要幾秒；之後的升級從這裡加 */
-  get runTime() { return PLAYER.stamina.run * armorStamina(this.armor); }
+  get runTime() { return PLAYER.stamina.run * armorStamina(this.armor) / this.status.mul('stamina'); }
   get restTime() { return PLAYER.stamina.rest; }
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
@@ -842,22 +844,23 @@ export class Player {
   quickHeal() {
     const kit = pickKit(this.bag.items(), missingHp(this));
     if (!kit) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
-    this.startHeal(kit);
+    this.useItem(kit);
   }
 
   /** 使用登記在數字鍵 key 的那一件（core/hotbar.js） */
   useHot(key) {
-    const kit = this.bag.items().find((it) => it.hot === key);
-    if (kit) this.startHeal(kit);
+    const it = this.bag.items().find((o) => o.hot === key);
+    if (it) this.useItem(it);
   }
 
-  /** 使用身上的醫療包 item */
-  startHeal(item) {
+  /** 使用身上的醫療包或藥水 item */
+  useItem(item) {
     if (this.heal || this.skill.active) return;
-    if (!missingHp(this) && !this.status.has('bleed')) { this.raid.ui.message('生命值已滿'); return; }
+    const { potion } = ITEMS[item.id];
+    if ((potion ? potion.heals : !this.status.has('bleed')) && !missingHp(this)) { this.raid.ui.message('生命值已滿'); return; }
     if (this.weapon) this.weapon.cancel();
     this.spell = null;
-    this.heal = new KitUse(item, this);
+    this.heal = potion ? new PotionUse(item, this) : new KitUse(item, this);
   }
 
   /** 拿到一把武器：有空的對應欄位就直接裝上 */
@@ -881,7 +884,7 @@ export class Player {
   /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉、不打斷治療與癒合 */
   damage(amount, attacker = null, opts = {}) {
     if (!this.alive || (this.invuln && !opts.dot) || this.raid.event?.invincible || this.raid.hideout) return;
-    amount *= this.raid.mode.damage;
+    amount *= this.raid.mode.damage * this.status.mul('taken');
     this.hp -= amount;
     this.hurtT = opts.dot ? 0.06 : 0.12;
     this.raid.onPlayerHit(amount, opts);
@@ -928,6 +931,8 @@ export class Player {
       parry: parry && bladeParryPose(this.raid.elapsed - parry.start,
         parry.contact == null ? null : parry.contact - parry.start),
       heal: this.heal?.pose ?? null,
+      drink: this.heal instanceof PotionUse ? this.heal.progress : null,
+      flask: this.heal && STATUS[ITEMS[this.heal.id].potion?.status]?.color,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,
     };
@@ -936,6 +941,7 @@ export class Player {
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     if (footfall(this.mesh)) playLayers(stepSound(this.sprinting, this.raid.world.softGround(this.pos)), PLAYER_STEP_VOLUME);
     this.handling.heal(st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
+    this.handling.drink(st.drink, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);
     // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）

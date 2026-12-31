@@ -2,6 +2,7 @@ import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SL
 import { mapInfo } from '../data/map.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
+import { STATUS } from '../data/status.js';
 import { BLEED_COST } from '../data/medkits.js';
 import { fmt } from '../core/util.js';
 import { iconAttrs } from './itemIcons.js';
@@ -138,6 +139,7 @@ export function describeItem(item) {
     meta = usesText(item);
     lines.push(`耐久 ${usesText(item)}，回復 1 HP 扣 1`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST}）｜隨時可以中斷，用完就會消失`);
   }
+  if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完，效果不會被打斷，再喝一瓶只重設時間`);
   if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
   if (item.aid) lines.push('公會支援品：不能賣、不能投保');
   if (d.desc) lines.push(d.desc);

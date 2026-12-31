@@ -1,4 +1,4 @@
-import { ITEMS } from '../data/items.js';
+import { canUse } from '../data/items.js';
 
 /**
  * 快捷欄：戰局中按 4～9 使用指定的那一件物品。
@@ -8,7 +8,7 @@ import { ITEMS } from '../data/items.js';
 export const HOT_FIRST = 4, HOT_COUNT = 6;
 
 /** 能不能放進快捷欄：有使用動作的物品 */
-export const canHotkey = (id) => !!ITEMS[id]?.kit;
+export const canHotkey = canUse;
 
 /** 按鍵代碼（Digit4、Numpad 不算）→ 數字鍵 4～9，不是快捷欄的按鍵回傳 0 */
 export function hotKey(code) {

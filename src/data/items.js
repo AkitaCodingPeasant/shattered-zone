@@ -10,6 +10,7 @@ import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
 import { MEDKITS, kitLeft, wearFoundKit } from './medkits.js';
+import { POTIONS } from './potions.js';
 import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
@@ -199,8 +200,9 @@ export const ITEMS = {
   eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
 
   // ---------- 醫療 ----------
-  // （醫療包的耐久、速度與大小在 medkits.js）
+  // （醫療包的耐久、速度與大小在 medkits.js，藥水在 potions.js）
   ...Object.fromEntries(Object.entries(MEDKITS).map(([id, d]) => [id, { cat: 'med', stack: 1, ...d }])),
+  ...Object.fromEntries(Object.entries(POTIONS).map(([id, d]) => [id, { cat: 'med', stack: 1, ...d }])),
 
   // ---------- 雜物 ----------
   // （雜物的清單、大小與說明在 junk.js）
@@ -436,8 +438,12 @@ export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
   bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 9, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
   merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 15, 1, 1], ['kit_fine', 3, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
-  captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20]] },
+  captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20],
+    ['potion_regen', 0.4, 1, 1], ['potion_iron', 0.4, 1, 1], ['potion_haste', 0.4, 1, 1], ['potion_focus', 0.4, 1, 1], ['potion_revive', 0.15, 1, 1]] },
 };
+
+/** 能不能直接使用（醫療包、藥水） */
+export const canUse = (id) => !!(ITEMS[id]?.kit || ITEMS[id]?.potion);
 
 export function makeItem(id, qty = 1) {
   const d = ITEMS[id];

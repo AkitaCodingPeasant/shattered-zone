@@ -197,6 +197,7 @@ export const CARGO = {
   army: { rolls: [16, 20], entries: [
     ...guns('_ap', 4, 12, 24), ...guns('_steel', 1, 8, 16), ...guns('_breach', 0.4, 5, 10), ['bolt_bodkin', 5, 10, 18], ['bolt_ap', 1.5, 8, 14], ['bolt_breach', 1, 5, 10],
     ['kit_basic', 8, 1, 1], ['kit_fine', 6, 1, 1], ['kit_leather', 2, 1, 1], ['kit_roll', 0.6, 1, 1], ['kit_chest', 0.4, 1, 1], ['suture', 4, 1, 2], ['powder_keg', 4, 1, 1],
+    ['potion_regen', 0.5, 1, 1], ['potion_iron', 0.5, 1, 1], ['potion_haste', 0.5, 1, 1], ['potion_focus', 0.5, 1, 1], ['potion_revive', 0.25, 1, 1],
     ['rifle', 5, 1, 1], ['musket', 5, 1, 1], ['officerpistol', 4, 1, 1], ['greatsword', 4, 1, 1], ['heavyxbow', 1.5, 1, 1], ['wallgun', 1, 1, 1],
     ['army_infantry', 6, 1, 1], ['helm_iron', 6, 1, 1], ['armor_plate', 2, 1, 1], ['army_helm', 2.5, 1, 1], ['bag_march', 3, 1, 1], ['paybag', 5, 1, 1],
   ] },

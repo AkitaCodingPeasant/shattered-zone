@@ -1,4 +1,4 @@
-import { HEAL_CUES, KIT_POSE } from '../data/bodySounds.js';
+import { DRINK_CUES, HEAL_CUES, KIT_POSE } from '../data/bodySounds.js';
 import { CLEAR_CUES, CYCLE_CUES, RELOAD_CUES, SOUNDS, drawSound } from '../data/weaponSounds.js';
 import { reloadStyle } from './reloadMotion.js';
 
@@ -9,6 +9,7 @@ export class HandlingSounds {
     this.cues = null;
     this.k = 0;
     this.healK = 0; // 治療聲播到哪個進度
+    this.drinkK = 0; // 喝藥水的聲音播到哪個進度
     this.drawing = false;
     this.stopDraw = null;
     this.fullDraw = fullDraw;
@@ -44,6 +45,12 @@ export class HandlingSounds {
     const from = k >= this.healK ? this.healK : KIT_POSE.open; // 往回是循環的下一圈
     this.healK = k;
     for (const [at, layers] of HEAL_CUES) if (at > from && at <= k) play(layers);
+  }
+
+  /** 每幀呼叫。k 是喝藥水的進度 0～1，沒在喝就是 null */
+  drink(k, play) {
+    for (const [at, layers] of DRINK_CUES) if (k != null && at > this.drinkK && at <= k) play(layers);
+    this.drinkK = k ?? 0;
   }
 
   /** 放箭、放棄拉弓或倒下時停掉嘎吱聲 */

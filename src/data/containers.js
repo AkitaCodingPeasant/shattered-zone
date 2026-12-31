@@ -47,7 +47,8 @@ export const CONTAINERS = {
     ['tool_drill', 4, 1, 1], ['tool_caliper', 2, 1, 1], ['toolkit', 1.2, 1, 1],
   ] },
   medical: { label: '醫療箱', short: '醫', reveal: 0.5, grid: [4, 3], size: [0.95, 0.7, 0.8], foot: ['x'], rolls: [2, 3], loot: [
-    ['kit_basic', 40, 1, 1], ['kit_fine', 3, 1, 1], ['kit_leather', 1.5, 1, 1], ['kit_roll', 0.3, 1, 1], ['kit_chest', 0.2, 1, 1], ['herbs', 12, 1, 3], ['suture', 9, 1, 1], ['scalpel', 7, 1, 1], ['distiller', 6, 1, 1], ['bonesaw', 4, 1, 1], ['doctor_bag', 0.8, 1, 1],
+    ['kit_basic', 40, 1, 1], ['kit_fine', 3, 1, 1], ['kit_leather', 1.5, 1, 1], ['kit_roll', 0.3, 1, 1], ['kit_chest', 0.2, 1, 1],
+    ['potion_regen', 0.15, 1, 1], ['potion_iron', 0.15, 1, 1], ['potion_haste', 0.15, 1, 1], ['potion_focus', 0.15, 1, 1], ['potion_revive', 0.03, 1, 1], ['herbs', 12, 1, 3], ['suture', 9, 1, 1], ['scalpel', 7, 1, 1], ['distiller', 6, 1, 1], ['bonesaw', 4, 1, 1], ['doctor_bag', 0.8, 1, 1],
   ] },
   ammo: { label: '彈藥箱', short: '彈', reveal: 0.6, grid: [5, 3], size: [1.5, 0.6, 0.75], foot: ['xx'], rolls: [2, 4], loot: [
     ...guns('', 4.5, 10, 24), ...guns('_soft', 1.2, 8, 16), ...guns('_heavy', 1.5, 8, 16), ...guns('_hard', 1.3, 8, 16),
@@ -87,6 +88,7 @@ export const CONTAINERS = {
     ['armor_cuirass', 1, 1, 1], ['armor_silvermail', 1, 1, 1], ['helm_silver', 1, 1, 1],
     ['rune_echo', 3, 1, 1], ['rune_wall', 2, 1, 1], ['rune_reveal', 2, 1, 1], ['rune_brand', 2, 1, 1], ['rune_mend', 2, 1, 1], ['rune_blink', 2, 1, 1],
     ['mod:4', 1, 1, 1],
+    ['potion_regen', 0.6, 1, 1], ['potion_iron', 0.6, 1, 1], ['potion_haste', 0.6, 1, 1], ['potion_focus', 0.6, 1, 1], ['potion_revive', 0.5, 1, 1],
   ] },
 };
 

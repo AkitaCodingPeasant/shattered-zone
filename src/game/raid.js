@@ -13,7 +13,7 @@ import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
+import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText, canUse } from '../data/items.js';
 import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
@@ -3034,8 +3034,8 @@ export class Raid {
     } else if (kind === 'equip') {
       this.equipOnly(src, idx);
     } else if (kind === 'secondary') {
-      if (!ITEMS[it.id].kit) { if (canWear(it)) this.equipOnly(src, idx); }
-      else if (p.bag.has(it)) p.startHeal(it); // 還在箱子、屍體上的不能用
+      if (!canUse(it.id)) { if (canWear(it)) this.equipOnly(src, idx); }
+      else if (p.bag.has(it)) p.useItem(it); // 還在箱子、屍體上的不能用
     }
     this.ui.renderInv();
   }
@@ -3071,7 +3071,7 @@ export class Raid {
     else if (act === 'vault') { if (!transfer(list, loc.idx, boxGrid(p.vault))) this.ui.message('貼身鐵匣放不下', '#ff8a6a'); }
     else if (act === 'unvault') this.fromVault(list, loc.idx);
     else if (act === 'take') this.giveToPlayer(list, loc.idx);
-    else if (act === 'use') p.startHeal(it);
+    else if (act === 'use') p.useItem(it);
     else if (act === 'install') this.quickInstall(loc.src, loc.idx);
     else if (act === 'drop') this.invDropOutside(loc.src, loc.idx);
   }
@@ -3097,7 +3097,7 @@ export class Raid {
     } else if (carried) {
       if (d.weapon || d.rune) btns.push({ act: 'equip', label: '裝備' });
       if (d.armor) btns.push({ act: 'equip', label: '穿上' });
-      if (d.kit) btns.push({ act: 'use', label: '使用' });
+      if (canUse(it.id)) btns.push({ act: 'use', label: '使用' });
       if (modSlotOf(it.id) && this.player.modTarget(it.id) >= 0) btns.push({ act: 'install', label: '裝到出戰武器' });
       btns.push(...toVault, { act: 'drop', label: '丟在地上' });
     }

@@ -245,7 +245,7 @@ export class RuneBracelet {
 
   /** 每幀：魔力回復、冷卻、跳躍、衝撞。回傳跳躍中的畫面高度（沒在跳回傳 null） */
   update(dt) {
-    this.mana = Math.min(this.maxMana, this.mana + MANA.regen * dt);
+    this.mana = Math.min(this.maxMana, this.mana + MANA.regen * this.owner.status.mul('mana') * dt);
     for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     if (this.charge) this.updateCharge(dt);
     const V = this.volley;

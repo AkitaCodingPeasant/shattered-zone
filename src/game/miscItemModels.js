@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mats, add, HALF, cyl, ball, ring, rbox, lathe, slab, rope, tilt } from './modelKit.js';
+import { STATUS } from '../data/status.js';
 import { JUNK_BUILDERS } from './junkItemModels.js';
 
 /**
@@ -201,6 +202,23 @@ function redCross(g, M, s, at) {
   for (const [w, h] of [[s, s / 3], [s / 3, s]]) add(g, rbox(w, h, 0.03, 0.01), M.red, at);
 }
 
+/** 藥水瓶：瓶身自己畫，這裡加上瓶頸、瓶口與木塞。top 是瓶身頂端的高度 */
+function flaskNeck(g, M, top, r = 0.1, h = 0.18) {
+  add(g, cyl(r, h), M.edge, [0, top + h / 2, 0]);
+  add(g, ring(r + 0.02, 0.03), M.edge, [0, top + h, 0], [HALF]);
+  add(g, cyl(r * 0.85, 0.16, r), M.oak, [0, top + h + 0.09, 0]);
+}
+const liquids = {};
+/** 藥水的顏色，和喝下去的狀態相同 */
+function liquid(status) {
+  if (!liquids[status]) {
+    const { color } = STATUS[status];
+    liquids[status] = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.22 });
+    liquids[status].userData.shared = true;
+  }
+  return liquids[status];
+}
+
 const BUILDERS = {
   ...JUNK_BUILDERS,
   // ---------- 醫療 ----------
@@ -260,6 +278,46 @@ const BUILDERS = {
     add(g, new THREE.TorusGeometry(0.24, 0.045, 10, 28, Math.PI), M.leather, [0, 0.54, 0]);
     add(g, rbox(0.54, 0.54, 0.03, 0.02), M.linen, [0, -0.2, 0.355]);
     redCross(g, M, 0.4, [0, -0.2, 0.375]);
+  },
+
+  // ---------- 藥水（瓶形各不相同） ----------
+  // 復生靈藥：金框圓瓶，正面鑲一顆紅寶石
+  potion_revive: (g, M) => {
+    add(g, ball(0.42), liquid('revive'), [0, -0.12, 0]);
+    add(g, ring(0.43, 0.04), M.gold, [0, -0.12, 0], [HALF]);
+    add(g, ring(0.43, 0.04), M.gold, [0, -0.12, 0]);
+    add(g, cyl(0.28, 0.1, 0.2), M.gold, [0, -0.54, 0]);
+    add(g, new THREE.OctahedronGeometry(0.13), M.ruby, [0, -0.12, 0.44]);
+    flaskNeck(g, M, 0.26);
+    add(g, ring(0.13, 0.035), M.gold, [0, 0.3, 0], [HALF]);
+  },
+  // 緩癒藥水：圓肩的高瓶，綁著麻繩
+  potion_regen: (g, M) => {
+    add(g, lathe([[0, -0.55], [0.28, -0.55], [0.32, -0.48], [0.32, 0.08], [0.22, 0.24], [0.1, 0.3]]), liquid('regen'));
+    add(g, rbox(0.34, 0.3, 0.03, 0.01), M.paper, [0, -0.2, 0.32]);
+    flaskNeck(g, M, 0.28);
+    add(g, ring(0.12, 0.03), M.twine, [0, 0.34, 0], [HALF]);
+  },
+  // 鐵膚藥水：方瓶，箍著兩條鐵帶
+  potion_iron: (g, M) => {
+    add(g, rbox(0.68, 0.74, 0.5, 0.08), liquid('ironskin'), [0, -0.17, 0]);
+    for (const y of [-0.4, 0.06]) add(g, rbox(0.73, 0.1, 0.55, 0.03), M.iron, [0, y, 0]);
+    flaskNeck(g, M, 0.2, 0.12);
+  },
+  // 疾行藥水：細長的瓶子，斜放
+  potion_haste: (g, M) => {
+    const t = new THREE.Group();
+    add(t, cyl(0.17, 0.86), liquid('haste'), [0, -0.14, 0]);
+    for (const y of [-0.55, 0.28]) add(t, cyl(0.185, 0.07), M.brass, [0, y, 0]);
+    flaskNeck(t, M, 0.3, 0.08);
+    t.rotation.z = -0.5;
+    g.add(t);
+  },
+  // 凝神藥水：錐形瓶
+  potion_focus: (g, M) => {
+    add(g, lathe([[0, -0.55], [0.42, -0.55], [0.45, -0.46], [0.1, 0.3]]), liquid('focus'));
+    add(g, ring(0.29, 0.03), M.steel, [0, -0.1, 0], [HALF]);
+    flaskNeck(g, M, 0.28);
   },
 
   // ---------- 容器 ----------

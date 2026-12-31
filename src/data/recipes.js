@@ -11,6 +11,7 @@ export const RECIPES = [
   { id: 'toolkit', station: 'workbench', out: ['toolkit', 1], needs: [['tool_hammer', 1], ['tool_tongs', 1], ['tool_wrench', 1], ['tool_saw', 1]], raids: 1 },
   { id: 'doctor_bag', station: 'herbs', out: ['doctor_bag', 1], needs: [['scalpel', 1], ['bonesaw', 1], ['suture', 1], ['distiller', 1]], raids: 2 },
   { id: 'kit_chest', station: 'herbs', out: ['kit_chest', 1], needs: [['doctor_bag', 1], ['herbs', 5], ['suture', 2], ['cloth_bolt', 1]], raids: 2 },
+  { id: 'potion_revive', station: 'herbs', out: ['potion_revive', 1], needs: [['herbs', 10], ['distiller', 2], ['amber', 2], ['ruby', 1]], raids: 3 },
 ];
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
