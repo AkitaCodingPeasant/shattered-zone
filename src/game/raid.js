@@ -14,7 +14,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
-import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, moveItem, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
@@ -2666,7 +2666,7 @@ export class Raid {
   // ---------- 背包欄位（拖曳、右鍵移動共用，見 core/slots.js）----------
   /**
    * src：pocket 口袋 / pack 身上背包的內容 / packslot 背包槽 / loot 打開的容器
-   *      vault 貼身鐵匣的內容 / vaultslot 鐵匣槽
+   *      vault 貼身鐵匣的內容（鐵匣本身戰局中不能卸下，不顯示欄位）
    *      weapon 武器欄 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環
    *      詳情視窗（ui.fw）裡的：open.<視窗 id> 容器裡背包的內容、mod.<視窗 id> 武器的配件槽；
    *      ammo.<視窗 id> 是武器裡的彈藥，不是欄位，另外處理（ammoDropSlot、unload）
@@ -2682,7 +2682,6 @@ export class Raid {
       case 'packslot': return packSlotList(() => p.backpack, (it) => p.setBackpack(it));
       case 'vault': return p.vault ? gridList(boxGrid(p.vault), { swapFallback: p.bag }) : null;
       case 'in': return nestedList(src, (s) => this.invList(s));
-      case 'vaultslot': return vaultSlotList(() => p.vault, () => {}, true); // 戰局中不能卸下、更換
       case 'loot': return loot ? gridList(loot.grid) : null;
       case 'bodyOverflow': return loot?.overflow ? gridList(loot.overflow, { takeOnly: true, swapFallback: p.bag }) : null;
       case 'bodyPack': return loot?.body?.backpack ? gridList(packGrid(loot.body.backpack)) : null;
@@ -2731,7 +2730,7 @@ export class Raid {
   /** 物品在哪一格：{ src, idx }（找不到 null） */
   locate(it) {
     if (!it) return null;
-    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
+    for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
       const l = this.invList(src);
       if (!l) continue;
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
@@ -2954,8 +2953,6 @@ export class Raid {
         const other = src === 'pocket' ? p.bag.pack : p.pockets;
         if (!other || !transfer(list, idx, other)) this.ui.message(src === 'pocket' ? '背包放不下' : '口袋放不下', '#ff8a6a');
       }
-    } else if (src === 'vaultslot') {
-      this.ui.message('貼身鐵匣在戰局中不能卸下', '#ff8a6a');
     } else if (src === 'vault' || src.startsWith('in.')) { // in.：改裝面板列出的、鐵匣容器裡的配件
       this.fromVault(list, idx);
     } else if (src === 'packslot') {

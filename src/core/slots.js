@@ -233,9 +233,9 @@ export function itemDropTarget(list, idx, item, getModList, opts = {}, getPackLi
   return [list, idx, opts];
 }
 
-/** 鐵匣槽：只放貼身鐵匣。readonly：戰局中不能卸下或更換 */
-export function vaultSlotList(get, set, readonly = false) {
-  return { vaultSlot: true, readonly, get: () => get(), set: (i, it) => set(it), accepts: isVault };
+/** 鐵匣槽：只放貼身鐵匣（只有藏身處用，戰局中不能卸下或更換） */
+export function vaultSlotList(get, set) {
+  return { vaultSlot: true, get: () => get(), set: (i, it) => set(it), accepts: isVault };
 }
 
 /** 背包槽：只放背包 */

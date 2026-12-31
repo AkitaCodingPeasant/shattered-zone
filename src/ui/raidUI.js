@@ -42,7 +42,7 @@ const ACTION_ROWS = 5; // 互動清單一次最多顯示幾項
 export const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 
 const renderedMarkup = new WeakMap();
-const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環' };
+const WHERE = { pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', armor: '穿著', rune: '符文手環' };
 
 function weaponCells(weapons, src, held, active) {
   return weapons.map((it, i) => itemCell(it, src, i, { emptyLabel: SLOT_LABELS[i], cls: `${i === held ? 'cur' : ''} ${active(it)}` })).join('');
@@ -464,8 +464,7 @@ export class RaidUI {
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
     el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
-    el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act)
-      + itemCell(p.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(p.vault) });
+    el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
     el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
     const pack = p.bag.pack;
@@ -474,7 +473,7 @@ export class RaidUI {
     el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}${worn ? '（搜索中…）' : ''}` : '';
     const vault = boxGrid(p.vault);
     el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
-    el.invVaultInfo.textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
+    el.invVaultInfo.textContent = vault ? `${ITEMS[p.vault.id].name} ${vault.usedCells()}/${vault.w * vault.h}` : '';
     el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
     const loot = r.lootTarget;
     el.invLootCol.classList.toggle('hidden', !loot);
@@ -543,7 +542,6 @@ export class RaidUI {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
-          : it === p.vault ? '<p class="dim small">內容物在左邊的「貼身鐵匣」欄</p>'
           : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, flip: box }));
