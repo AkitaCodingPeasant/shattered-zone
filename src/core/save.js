@@ -6,7 +6,6 @@ import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
-import { freshHotbar, loadHotbar } from './hotbar.js';
 import { OLD_MEDS, OLD_MEDS_LETTER, oldMedsWorth } from '../data/medkits.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
@@ -101,7 +100,7 @@ const cleanText = (key, v) => {
 };
 
 /** 物品（連同容器裡的）是不是這個版本都認得 */
-const knownItems = (list) => (list ?? []).flat().every((it) => !it || ((Object.hasOwn(ITEMS, it.id) || Object.hasOwn(OLD_MEDS, it.id)) && knownItems(it.contents)));
+const knownItems = (list) => (list ?? []).flat().every((it) => !it || ((Object.hasOwn(ITEMS, it.id) || OLD_MEDS.includes(it.id)) && knownItems(it.contents)));
 
 /** 讀匯入的檔案，回傳 { save } 或 { error 給玩家看的原因 }。只檢查，不寫入 */
 export function readSaveFile(text) {
@@ -329,7 +328,6 @@ function swapOldMeds(save) {
   };
   const lo = save.loadout;
   for (const list of [save.stash, save.table, save.shipment, lo.pockets, lo.bag, [lo.backpack, lo.vault], save.armory && armoryItems(save), ...(save.mail || []).map((m) => m.items)]) take(list);
-  if (Array.isArray(save.hotbar)) save.hotbar = save.hotbar.map((id) => OLD_MEDS[id] ?? id);
   const items = oldMedsWorth(had);
   if (!items.length) return;
   const list = [had.bandage && `繃帶 ×${had.bandage}`, had.medkit && `治療藥劑 ×${had.medkit}`].filter(Boolean).join('、');
@@ -403,7 +401,6 @@ export function defaultSave() {
     stash: [],
     loadout: openingLoadout(),
     skill: 'roll',
-    hotbar: freshHotbar(), // 快捷欄 4～9（core/hotbar.js）
     gotRunesV2: true,
     gotModsV1: true,
     gotModsV2: true,
@@ -557,7 +554,7 @@ function parseSave(raw) {
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
-      s.hotbar = loadHotbar(s.hotbar);
+      delete s.hotbar; // 以前的快捷欄記物品種類，現在記在物品上（it.hot）
       settleTable(s);
       loadAchievements(s);
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著

@@ -8,6 +8,7 @@ const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種�
  *   it.x, it.y  左上角的格子；it.r = true 表示轉了 90°
  *   it.lock     固定（倉庫，P 鍵）：整理時留在原位，也不和其他份合併
  *   it.safe     鎖定（倉庫，L 鍵）：同固定，而且不能移動、出售、使用，也不算進數量與消耗。解鎖前拿不走（見 slots.js）
+ *   it.hot      快捷欄的數字鍵 4～9（只有口袋、背包裡的，見 hotbar.js）
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：

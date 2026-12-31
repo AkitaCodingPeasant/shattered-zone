@@ -21,7 +21,6 @@ import { Speaker } from './speaker.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { RaidMap } from './raidMap.js';
 import { packGrid, boxGrid, holds } from '../core/grid.js';
-import { hotKeyOf } from '../core/hotbar.js';
 import { hotbarHTML } from './hotbarView.js';
 import { keyNames } from '../game/keyUse.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
@@ -76,7 +75,7 @@ export class RaidUI {
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), hotbar: $('hotbar'), invHotbar: $('inv-hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -264,8 +263,8 @@ export class RaidUI {
     if (rb.aiming) el.runeAim.textContent = AIM_HINT[rb.aimDef?.type] || '左鍵確認 · 右鍵取消';
 
     // 快捷欄：都還沒指定就不顯示
-    el.hotbar.classList.toggle('hidden', !r.hotbar.some(Boolean));
-    setMarkup(el.hotbar, hotbarHTML(r.hotbar, p.bag.items()));
+    el.hotbar.classList.toggle('hidden', !p.bag.items().some((it) => it.hot));
+    setMarkup(el.hotbar, hotbarHTML(p.bag.items()));
 
     // 盔甲耐久
     setMarkup(el.armorHud, p.armor.map((it, i) => {
@@ -479,15 +478,14 @@ export class RaidUI {
     const el = this.el;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
-    const hot = (it) => hotKeyOf(r.hotbar, it.id);
+    r.tidyHot();
     el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
     el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
-    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open, hot });
-    el.invHotbar.innerHTML = hotbarHTML(r.hotbar, p.bag.items());
+    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open, hot: true });
     const pack = p.bag.pack;
     const worn = r.wornSearch(); // 身上沒搜完的背包：眼前的容器搜完才輪到
-    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}${worn ? '（搜索中…）' : ''}` : '';
     const vault = boxGrid(p.vault);
     el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';

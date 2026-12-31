@@ -21,7 +21,7 @@ import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
 import { SunSword } from './sunSword.js';
 import { ammoFits } from '../core/loadedAmmo.js';
-import { HOT_FIRST, hotIndex } from '../core/hotbar.js';
+import { hotKey } from '../core/hotbar.js';
 import { pickKit } from '../data/medkits.js';
 import { KitUse, missingHp } from './kitUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
@@ -354,7 +354,7 @@ export class Player {
 
     // ---- 治療 ----
     if (input.wasPressed('KeyH')) this.quickHeal();
-    if (!raid.invOpen) for (const code of input.pressed) if (hotIndex(code) >= 0) this.useHot(hotIndex(code)); // 開著背包時 4～9 是指定物品
+    if (!raid.invOpen) for (const code of input.pressed) if (hotKey(code)) this.useHot(hotKey(code)); // 開著背包時 4～9 是指定物品
     if (this.heal && !this.heal.update(dt)) {
       if (this.heal.opened) playTone(880, 0.12, 0.08, 'sine');
       this.heal = null;
@@ -845,12 +845,11 @@ export class Player {
     this.startHeal(kit);
   }
 
-  /** 快捷欄第 i 格（core/hotbar.js） */
-  useHot(i) {
-    const id = this.raid.hotbar[i], kit = pickKit(this.bag.items().filter((it) => it.id === id), missingHp(this));
-    if (!id) this.raid.ui.message(`快捷鍵 ${i + HOT_FIRST} 還沒指定物品`);
-    else if (!kit) this.raid.ui.message(`沒有${ITEMS[id].name}`, '#ff8a6a');
-    else this.startHeal(kit);
+  /** 使用登記在數字鍵 key 的那一件（core/hotbar.js） */
+  useHot(key) {
+    const kit = this.bag.items().find((it) => it.hot === key);
+    if (kit) this.startHeal(kit);
+    else this.raid.ui.message(`快捷鍵 ${key} 還沒指定物品`);
   }
 
   /** 使用身上的醫療包 item */

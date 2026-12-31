@@ -21,8 +21,7 @@ import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.j
 import { canMoveItem, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
 import { clockText } from '../data/dayCycle.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot, tableGrid, returnTable } from '../core/save.js';
-import { assignHot, hotIndex, hotKeyOf } from '../core/hotbar.js';
-import { hotbarHTML } from './hotbarView.js';
+import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { shipGrid } from '../core/shipment.js';
 import { canPay, payCost } from '../core/costs.js';
 import { nextStash, upgradeStash } from '../core/stashSize.js';
@@ -400,13 +399,13 @@ export class StashScreen {
 
   /** 滑鼠指著物品時的按鍵：P 固定、L 鎖定（倉庫），4～9 快捷欄 */
   itemKey(code, src, idx) {
-    const i = hotIndex(code), mark = src === 'stash' && !this.shipTo && { KeyP: 'lock', KeyL: 'safe' }[code];
-    if (i < 0 && !mark || src === 'shop') return;
+    const key = hotKey(code), mark = src === 'stash' && !this.shipTo && { KeyP: 'lock', KeyL: 'safe' }[code];
+    if (!key && !mark || src === 'shop') return;
     this.mutate((c) => {
       const it = this.list(c, src)?.get(idx);
       if (!it) return;
       if (mark) this.toggleLock(it, mark);
-      else this.flash(assignHot(c.save.hotbar, i, it.id));
+      else this.flash(assignHot(c.carry.items(), key, it));
     });
   }
 
@@ -477,6 +476,7 @@ export class StashScreen {
     const c = this.ctx();
     fn(c);
     for (const it of this.allItems(c)) if ((it.lock || it.safe) && !c.stash.has(it)) { delete it.lock; delete it.safe; } // 離開倉庫就解除固定與鎖定
+    tidyHot(this.allItems(c), c.carry.items());
     writeSave(c.save);
     this.render();
   }
@@ -1300,7 +1300,6 @@ export class StashScreen {
     const save = c.save;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
-    const hot = (it) => hotKeyOf(save.hotbar, it.id);
     $('stash-money').textContent = `$${fmt(save.money)}`;
     $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true });
     $('btn-table').hidden = !!this.shipTo;
@@ -1318,10 +1317,9 @@ export class StashScreen {
       + itemCell(save.loadout.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(save.loadout.vault) });
     $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
       + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
-    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot });
-    $('load-hotbar').innerHTML = hotbarHTML(save.hotbar, c.carry.items());
+    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot: true });
     const pack = c.carry.pack;
-    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     $('btn-pack-to-stash').hidden = !pack;
     const vault = boxGrid(save.loadout.vault);
     $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';

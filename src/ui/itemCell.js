@@ -2,7 +2,7 @@ import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SL
 import { mapInfo } from '../data/map.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
-import { BLEED_COST, kitLeft } from '../data/medkits.js';
+import { BLEED_COST } from '../data/medkits.js';
 import { fmt } from '../core/util.js';
 import { iconAttrs } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
@@ -199,10 +199,10 @@ export function itemCell(item, src, idx, opts = {}) {
   const icon = iconHTML(item, { rot: !!(g && item.r) });
   const worn = hasDur(item) ? durState(item) : '', broken = worn === 'broken' ? worn : '';
   const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
-  // 右下角：商店價格、可堆疊物品的數量、醫療包剩餘耐久
-  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? Math.ceil(kitLeft(item)) : usesText(item);
-  // 底部一條耐久，全長是原始耐久；全新的武器、醫療包不畫
-  const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 ? k : null;
+  // 右下角：商店價格、可堆疊物品的數量、鑰匙剩餘次數（醫療包的耐久看底部那一條，數字在詳情）
+  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? '' : usesText(item);
+  // 底部一條耐久，全長是原始耐久；全新的武器、貨架上的醫療包不畫
+  const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 || (d.kit && opts.price == null) ? k : null;
   const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}

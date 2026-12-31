@@ -16,7 +16,7 @@ import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText } from '../data/items.js';
 import { canMoveItem, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
-import { assignHot, freshHotbar, hotIndex } from '../core/hotbar.js';
+import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
 import { setListenerIndoor, playShot, playLayers, playTone, playNoise, playWhoosh } from '../core/audio.js';
 import { rand, pick, shuffle, deepClone, angleDiff, addKnock } from '../core/util.js';
@@ -192,15 +192,14 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, hotbar = freshHotbar(), onHotbar = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
     this.input = input;
     this.ui = ui;
     this.onEnd = onEnd;
-    this.hotbar = [...hotbar]; // 快捷欄 4～9（core/hotbar.js）；改了就呼叫 onHotbar(hotbar) 存起來
-    this.onHotbar = onHotbar;
+    this.hotItems = []; // 上次畫背包時登記著快捷鍵的物品（core/hotbar.js）
     this.bossTest = bossTest;
     /**
      * 特殊事件模擬器：{ kind 'level' 劇情關卡／'operation' 特殊行動／'scene' 只播一段演出／'random' 隨機事件（variant 指定形式）, id, map, spawn,
@@ -2901,12 +2900,14 @@ export class Raid {
 
   /** 滑鼠指著物品時按 4～9：放進快捷欄 */
   invKey(code, src, idx) {
-    const i = hotIndex(code), it = i >= 0 ? this.invList(src)?.get(idx) : null;
+    const key = hotKey(code), it = key ? this.invList(src)?.get(idx) : null;
     if (!it) return;
-    this.ui.message(assignHot(this.hotbar, i, it.id));
-    this.onHotbar?.(this.hotbar);
+    this.ui.message(assignHot(this.player.bag.items(), key, it));
     this.ui.renderInv();
   }
+
+  /** 離開身上的物品解除快捷鍵（畫背包時呼叫） */
+  tidyHot() { this.hotItems = tidyHot(this.hotItems, this.player.bag.items()); }
 
   /** Shift＋左鍵：只搬移，不裝備。箱子、屍體 → 身上；身上 → 打開的容器，沒打開就在口袋與背包之間 */
   moveOnly(src, idx) {

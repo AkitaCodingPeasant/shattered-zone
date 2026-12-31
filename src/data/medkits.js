@@ -44,8 +44,7 @@ export function pickKit(items, missing) {
 }
 
 // ---------- 已刪除的繃帶與治療藥劑 ----------
-/** 舊物品 → 快捷欄換成哪一種醫療包 */
-export const OLD_MEDS = { bandage: 'kit_basic', medkit: 'kit_fine' };
+export const OLD_MEDS = ['bandage', 'medkit'];
 /** 舊存檔的補償 [[醫療包 id, 件數]]：2 捲繃帶換 1 個簡易布包；3 瓶藥劑換 1 個精製藥包，零頭每瓶換 3 個布包 */
 export const oldMedsWorth = ({ bandage, medkit }) => [
   ['kit_fine', Math.floor(medkit / 3)], ['kit_basic', Math.ceil(bandage / 2) + (medkit % 3) * 3],
