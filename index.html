@@ -50,6 +50,7 @@
       <span id="skill-name"></span>
       <div class="bar"><div id="skill-bar"></div></div>
     </div>
+    <div id="sim-hint" class="hidden"></div>
     <div id="fullmap"><canvas></canvas><p>M 關閉地圖</p></div>
     <div id="gun-flash" aria-hidden="true"></div>
     <div id="vignette"></div>
@@ -216,6 +217,7 @@
       <label class="field">玩家套裝 <select id="event-sim-loadout"></select></label>
       <label><input id="event-sim-enemies" type="checkbox" checked> 地圖上的一般敵人</label>
       <label><input id="event-sim-invincible" type="checkbox"> 玩家無敵</label>
+      <label><input id="event-sim-fast" type="checkbox"> 快速奔跑（三倍速、不耗體力）</label>
       <p id="event-sim-note" class="dim small"></p>
       <p class="dim small">測試使用獨立的裝備和戰績，不會改動存檔。</p>
       <p id="event-sim-error" class="sim-error hidden" role="alert"></p>

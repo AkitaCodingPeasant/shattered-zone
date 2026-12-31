@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(`event-sim-${id}`);
 
 /** 特殊事件模擬器的設定畫面：類型 → 地點（只有特殊事件要選）→ 事件 → 形式或起點。onStart 收到的內容就是 Raid 的 event */
 export function bindEventSimulator(onStart, onBack) {
-  const kind = $('kind'), map = $('map'), event = $('event'), from = $('from'), loadout = $('loadout'), enemies = $('enemies'), invincible = $('invincible');
+  const kind = $('kind'), map = $('map'), event = $('event'), from = $('from'), loadout = $('loadout'), enemies = $('enemies'), invincible = $('invincible'), fast = $('fast');
   const groups = eventGroups(stageText);
   const picked = new Map(); // 每種類型上次選的事件，切回來時還原
   let group = groups[0], list = [];
@@ -23,6 +23,7 @@ export function bindEventSimulator(onStart, onBack) {
     show(loadout, e.kind === 'operation' || e.kind === 'random');
     show(enemies, e.kind !== 'scene');
     show(invincible, e.kind !== 'scene');
+    show(fast, e.kind !== 'scene');
   };
   /** 列出這個地點的事件；上次選的事件這裡也有就繼續選它 */
   const pickMap = () => {
@@ -61,6 +62,6 @@ export function bindEventSimulator(onStart, onBack) {
   $('start').onclick = () => {
     const { kind, id, map, starts } = list[event.value];
     const play = kind !== 'scene';
-    onStart({ kind, id, map, ...starts[from.value].setup, loadoutId: loadout.value, enemies: play && enemies.checked, invincible: play && invincible.checked });
+    onStart({ kind, id, map, ...starts[from.value].setup, loadoutId: loadout.value, enemies: play && enemies.checked, invincible: play && invincible.checked, fastRun: play && fast.checked });
   };
 }

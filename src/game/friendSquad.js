@@ -2,6 +2,7 @@ import { EXTRACT_RADIUS } from '../config.js';
 import { FRIENDS } from '../data/localEvents.js';
 import { roomFor } from '../core/slots.js';
 import { setChibiPack } from './chibi.js';
+import { rand } from '../core/util.js';
 import { Skill } from './skills.js';
 import { nearTriangle, redGround } from './groundWarnings.js';
 import { NORMAL_MODE } from './enemy.js';
@@ -190,10 +191,24 @@ class Friend extends Mercenary {
   /** 背包和口袋都塞滿了 */
   get full() { return !roomFor(this.bag, { id: 'bandage', qty: 1 }); }
 
+  /** 直直走向 pos，越近越慢，才不會走走停停 */
+  walkTo(dt, pos) {
+    const dx = pos.x - this.pos.x, dz = pos.z - this.pos.z, d = Math.hypot(dx, dz), speed = Math.min(this.t.run, d * 2);
+    this.path = [];
+    this.travelGoal = null;
+    this.repathT = 0;
+    if (speed < 0.3) return;
+    const step = speed * this.moveMul * dt;
+    this.running = speed > this.t.speed * 1.2;
+    this.face(Math.atan2(dx, dz), dt, 8);
+    this.raid.world.move(this.pos, dx / d * step, dz / d * step, this.radius);
+  }
+
   doPatrol(dt) {
     const order = this.sees ? null : this.squad.orderFor(this);
     if (!order) return;
-    const { pos, stop = 1.5, go = stop, speed = this.t.speed, look } = order;
+    const { pos, stop = 1.5, go = stop, speed = this.t.speed, look, direct, repath = REPATH } = order;
+    if (direct) { this.walkTo(dt, pos); return; }
     const moving = this.path.length > 0;
     if (!pos || flat(pos, this.pos) <= (moving ? stop : go)) {
       this.path = [];
@@ -203,7 +218,7 @@ class Friend extends Mercenary {
     }
     this.repathT -= dt;
     if (this.repathT <= 0 && (!moving || !this.travelGoal || flat(this.travelGoal, pos) > 1.5)) {
-      this.repathT = REPATH;
+      this.repathT = repath;
       this.travelGoal = pos.clone();
       this.path = this.raid.world.findPath(this.pos, pos, this.radius) || [];
       if (!this.path.length) this.squad.blocked(this);
@@ -243,7 +258,7 @@ export class FriendSquad extends MercenarySquad {
   }
 
   get alive() { return this.members.filter((m) => m.alive); }
-  get withdrawing() { return !!this.exit && !this.betrayed; }
+  get withdrawing() { return !!this.exit && !this.betrayed && !this.foes.size; }
   /** 手上正忙著打，或還在找人 */
   get fighting() { return this.members.some((m) => m.alive && (m.sees || !m.resting)); }
 
@@ -306,24 +321,27 @@ export class FriendSquad extends MercenarySquad {
   update(dt) {
     super.update(dt);
     const { raid } = this;
+    if (this.mode === 'escort' && dt > 0) this.watchPlayer(dt);
     if (!this.leader || raid.elapsed < this.nextLook) return;
     this.nextLook = raid.elapsed + THINK;
     if (this.betrayed) return;
+    this.findFoes();
     if (this.mode === 'leave') {
+      // 離開途中只管眼前的，追遠了就算了
+      for (const o of this.foes) if (flat(o.pos, this.leader.pos) > THREAT_RANGE) this.foes.delete(o);
       for (const m of this.alive) if (m.resting && raid.events.clear(m.pos, VANISH)) raid.withdrawMercenary(m);
       return;
     }
-    this.findFoes();
     this.lookOut();
   }
 
-  /** 正在打他們的人；一起行動時，也包括正在打玩家的、玩家打傷的 */
+  /** 正在打他們的人，還有正在打玩家的人（沒有一起行動時，要看得到玩家才幫）；一起行動時也包括玩家打傷的 */
   findFoes() {
-    const { raid, joined, leader } = this, p = raid.player;
+    const { raid, joined, leader } = this, p = raid.player, helps = p.alive && (joined || this.alive.some((m) => m.canSee(p)));
     for (const o of raid.enemies) {
       if (!o.alive || o.squad === this || this.foes.has(o) || flat(o.pos, leader.pos) > THREAT_RANGE) continue;
       const { target } = o, aims = o.sees && target?.alive && o.hostileTo(target);
-      if ((aims && (target.squad === this || (joined && target === p))) || (joined && o.fromPlayer > 0 && flat(o.pos, p.pos) < THREAT_RANGE)) this.foes.add(o);
+      if ((aims && (target.squad === this || (helps && target === p))) || (joined && o.fromPlayer > 0 && flat(o.pos, p.pos) < THREAT_RANGE)) this.foes.add(o);
     }
   }
 
@@ -337,21 +355,63 @@ export class FriendSquad extends MercenarySquad {
   }
 
   // ---------- 移動 ----------
-  /** 隊員現在該去哪裡：{ pos 目的地、stop 走到多近停下、go 離多遠才再出發、speed、look 站定後看向哪裡 } */
+  /** 隊員現在該去哪裡：{ pos 目的地、stop 走到多近停下、go 離多遠才再出發、speed、look 站定後看向哪裡、direct 不找路直接走過去、repath 多久可以重新找路 } */
   orderFor(m) {
     const { leader, mode, goal, raid } = this, player = raid.player.pos;
     if (this.betrayed) return null;
     if (this.exit) return { pos: this.exit.pos, stop: EXTRACT_RADIUS - m.radius };
     if (mode === 'meet' || mode === 'hold') return { look: player };
-    if (mode === 'escort') {
-      const [stop, go] = FRIENDS.escort.near, gap = flat(player, m.pos);
-      return { pos: player, stop, go, speed: gap > go + 1 || (m.running && gap > stop + 1) ? m.t.run : m.t.speed };
-    }
+    if (mode === 'escort') return this.accompany(m);
     if (mode === 'camp') return m === leader ? { look: this.members[1]?.pos } : { pos: leader.pos, stop: 2.5, go: 4, look: leader.pos };
     if (m !== leader) return { pos: leader.pos, stop: 2 + this.members.indexOf(m), go: 5, speed: flat(m.pos, leader.pos) > STRAY ? m.t.run : m.t.speed };
     if (!goal) return null;
     if (mode === 'walk') return { pos: goal, stop: 3, speed: m.t.speed * 0.5 };
     return { pos: goal, stop: 1.2, look: goal };
+  }
+
+  /** 玩家正往哪裡走；idle 是停了幾秒 */
+  watchPlayer(dt) {
+    const { pos } = this.raid.player, was = this.pace ??= { x: pos.x, z: pos.z, dx: 0, dz: 0, idle: Infinity };
+    const x = pos.x - was.x, z = pos.z - was.z, step = Math.hypot(x, z);
+    was.x = pos.x;
+    was.z = pos.z;
+    if (step > 0.5 * dt) Object.assign(was, { dx: x / step, dz: z / step, idle: 0 });
+    else was.idle += dt;
+  }
+
+  /** 同行：玩家走動就走在他旁邊，停下來就在附近閒晃；附近剛有敵人時只待在旁邊 */
+  accompany(m) {
+    const { raid, pace } = this, { world } = raid, player = raid.player.pos, { beside, stroll } = FRIENDS.escort;
+    const gap = flat(player, m.pos), hurry = gap > 8 || (m.running && gap > 5);
+    const open = (pos) => { pos.y = world.walkHeightAt(pos.x, pos.z, player.y); return world.standable(pos, m.radius) && world.clearPath(player, pos, m.radius); };
+    if (!pace) return null;
+    if (pace.idle < stroll.still) {
+      m.stroll = null;
+      const { dx, dz } = pace, side = Math.sign((m.pos.x - player.x) * dz - (m.pos.z - player.z) * dx) || 1;
+      const at = (ahead, out) => { const pos = player.clone(); pos.x += dx * ahead + dz * side * out; pos.z += dz * ahead - dx * side * out; return pos; };
+      // 走在旁邊；旁邊沒位置（沿著牆、過窄門）就跟在身後
+      const spot = [at(...beside), at(-beside[1], 0)].find(open);
+      // 走得直就直接走過去，不必一段一段找路
+      if (spot && gap < 8 && world.clearPath(m.pos, spot, m.radius)) return { pos: spot, direct: true };
+      return { pos: spot ?? player, stop: spot ? 0.6 : 2, speed: Math.min(m.t.run, flat(spot ?? player, m.pos) * 2), repath: 0.1 };
+    }
+    if (gap > stroll.near[1] + 1.5) return { pos: player, stop: stroll.near[1] - 1, speed: hurry ? m.t.run : m.t.speed };
+    if (m.guarded) { m.stroll = null; return { look: null }; }
+    const now = raid.elapsed;
+    if (!m.stroll || now > m.stroll.until) {
+      const a = Math.random() * Math.PI * 2, r = rand(...stroll.near), spot = player.clone();
+      spot.x += Math.sin(a) * r;
+      spot.z += Math.cos(a) * r;
+      // 路線不要穿過玩家身上
+      const wx = spot.x - m.pos.x, wz = spot.z - m.pos.z, t = Math.max(0, Math.min(1, ((player.x - m.pos.x) * wx + (player.z - m.pos.z) * wz) / (wx * wx + wz * wz || 1)));
+      if (gap > 1.5 && Math.hypot(m.pos.x + wx * t - player.x, m.pos.z + wz * t - player.z) < 1.2) return null;
+      if (!open(spot)) return null; // 下一幀換個方向再找
+      const turn = Math.random() * Math.PI * 2, look = spot.clone();
+      look.x += Math.sin(turn) * 5;
+      look.z += Math.cos(turn) * 5;
+      m.stroll = { pos: spot, look, until: now + flat(spot, m.pos) / (m.t.speed * stroll.pace) + rand(...stroll.pause) };
+    }
+    return { pos: m.stroll.pos, stop: 0.5, speed: m.t.speed * stroll.pace, look: m.stroll.look };
   }
 
   blocked(member) { if (member === this.leader) this.stuck++; }

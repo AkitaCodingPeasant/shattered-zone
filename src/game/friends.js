@@ -22,7 +22,7 @@ const weighted = (table) => {
 };
 
 /**
- * 奧托的熟人：打招呼、交換消息、一起打 Boss、同行。小隊怎麼走、打誰在 friendSquad.js，數值與台詞在 data/localEvents.js。
+ * 奧托的熟人：要物資、打聽消息、一起打 Boss、同行，四選一。小隊怎麼走、打誰在 friendSquad.js，數值與台詞在 data/localEvents.js。
  * phase：idle 自己休息或趕路 → hunt 去打 Boss（tale 是進度）或 escort 和玩家同行 → 告別（事件結束，小隊自己走去撤離點）
  */
 export class Friends extends LocalKind {
@@ -35,8 +35,8 @@ export class Friends extends LocalKind {
     this.phase = 'idle';
     this.roams = variant.moving ?? Math.random() < FRIENDS.moving;
     this.limit = rand(...FRIENDS.time);
-    this.used = {};
-    this.refs = { greet: {}, news: {}, hunt: {}, escort: {} };
+    this.chosen = false;    // 四個選項已經選過一項
+    this.refs = { gift: {}, news: {}, hunt: {}, escort: {} };
     this.awayT = 0;
     const squad = this.squad = createSquad(raid, `friends-${Math.round(raid.elapsed)}`, { x, z, pos: this.site }, Infinity, FriendSquad);
     squad.onWarn = () => this.d.msg(`${squad.leader.nick}：喂！看清楚再打！`, 'danger');
@@ -113,6 +113,7 @@ export class Friends extends LocalKind {
 
   // ---------- 一起打 Boss ----------
   startHunt() {
+    if (!this.boss?.alive) return false; // 說話時 Boss 被打倒了，還可以選別的
     this.phase = 'hunt';
     this.tale = 'lead'; // lead 帶路 → fight 開打 → loot 他們先搜
     this.huntT = 0;
@@ -264,30 +265,28 @@ export class Friends extends LocalKind {
   }
 
   // ---------- 對話 ----------
+  /** 物資、消息、打 Boss、同行只能選一項，選完就沒有別的可談 */
   actions() {
     const { squad, raid } = this;
-    if (!this.ready || squad.betrayed || squad.fighting || !['idle', 'escort', 'hunt'].includes(this.phase) || this.tale === 'loot') return [];
+    if (!this.ready || this.chosen || squad.betrayed || squad.fighting || this.phase !== 'idle') return [];
     const { dialogue } = raid, near = squad.alive.filter((m) => dialogue.inReach(m.pos)).sort((a, b) => dialogue.distance(a.pos) - dialogue.distance(b.pos))[0];
     if (!near) return [];
-    const topic = (id, open, pages, close, done, note = '') => dialogue.opening({
-      ref: this.refs[id], name: near.nick, pos: near.pos, person: near, open, note, pages, close, done,
+    const topic = (id, open, pages, close, done) => dialogue.opening({
+      ref: this.refs[id], name: near.nick, pos: near.pos, person: near, open, pages, close, done: () => { this.chosen = done() !== false; },
     });
-    const list = [], say = (id) => (this.said ??= {})[id] ??= pick(FRIEND_LINES[id]);
-    if (!this.used.greet) list.push(topic('greet', '打聲招呼', [say('greet')], FRIEND_LINES.gift, () => this.gift()));
-    if (!this.used.news) {
-      const news = this.news ??= this.findNews();
-      list.push(topic('news', '交換消息', [news ? say('news').replace('{news}', news.text) : say('noNews')], news ? '標在地圖上' : '結束對話', () => this.shareNews(news)));
-    }
-    if (this.phase !== 'idle') return list;
-    if (this.boss?.alive) list.push(topic('hunt', `一起去打${this.bossName()}`, FRIEND_LINES[this.solo ? 'huntAlone' : 'hunt'].map((s) => s.replace('{boss}', this.bossName())), '一起去', () => this.boss?.alive && this.startHunt(), '最後一刀是誰的，東西就歸誰'));
-    if (this.solo) list.push(topic('escort', '邀他同行', FRIEND_LINES.escort, '一起走', () => this.startEscort(), '不收錢'));
+    const say = (id) => (this.said ??= {})[id] ??= pick(FRIEND_LINES[id]);
+    const list = [topic('gift', '要一些物資', [say('gift')], '收下物資', () => this.gift())];
+    if (this.news === undefined) this.news = this.findNews();
+    const { news } = this;
+    if (news) list.push(topic('news', '打聽消息', [say('news').replace('{news}', news.text)], '標在地圖上', () => this.shareNews(news)));
+    if (this.boss?.alive) list.push(topic('hunt', `一起去打${this.bossName()}`, FRIEND_LINES[this.solo ? 'huntAlone' : 'hunt'].map((s) => s.replace('{boss}', this.bossName())), '一起去', () => this.startHunt()));
+    if (this.solo) list.push(topic('escort', '邀他同行', FRIEND_LINES.escort, '一起走', () => this.startEscort()));
     return list;
   }
 
   /** 送一些物資，放不下的擺在腳邊 */
   gift() {
     const { raid } = this, p = raid.player, ammo = p.weapon?.def.ammo;
-    this.used.greet = true;
     const items = [...rollTable(FRIEND_GIFT.table), ...(ammo ? [makeItem(ammo, FRIEND_GIFT.ammo)] : [])];
     const names = items.map((it) => `${ITEMS[it.id].name}${it.qty > 1 ? ` ×${it.qty}` : ''}`).join('、');
     const left = items.filter((it) => p.bag.add(it) > 0);
@@ -313,8 +312,6 @@ export class Friends extends LocalKind {
   }
 
   shareNews(news) {
-    this.used.news = true;
-    if (!news) return;
     const { l } = this, { target } = news;
     if (news.event) target.t = 0; // 重新算待命時間，不會剛講完就不見
     l.tips.push({ pos: news.pos, r: news.event ? 30 : 20, tone: news.event ? LOCAL_EVENTS[target.id].tone : 'danger', over: () => (news.event ? !l.waiting.includes(target) : !target.alive) });
