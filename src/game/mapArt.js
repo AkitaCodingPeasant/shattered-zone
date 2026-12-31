@@ -544,16 +544,34 @@ function addMountains(scene, map, cliff, stone) {
   }
 }
 
-/** 密林：每格一團樹冠，地圖外也延伸出去 */
+/**
+ * 密林：地圖外也延伸出去。整格都擋路，所以看得到的範圍要對得上：
+ *   邊緣（周圍八格有任何一格不是密林）每格必種，樹幹靠近格子中央、樹冠較小，腳邊再加一叢矮灌木
+ *   往內第二圈樹冠也收一點，才不會越過邊緣蓋到走得到的地面
+ *   內部走不到，隨機跳過一些格子，看起來比較自然
+ * 灌木不列在 cutaway.js 的 TARGETS：樹淡成半透明時，仍看得出哪裡擋路
+ */
 function addForest(scene, map) {
-  const { wallStyle, wallType } = map;
-  const crowns = [], trunks = [];
+  const { wallStyle, wallType, W, H } = map;
+  const crowns = [], trunks = [], shrubs = [];
+  const isForest = (x, y) => {
+    const i = Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x));
+    return wallType[i] > 0 && wallStyle[i] === WALL_STYLE.forest;
+  };
+  /** 周圍 r 格內有沒有不是密林的格子 */
+  const nearOpen = (x, y, r) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!isForest(x + dx, y + dy)) return true;
+    return false;
+  };
   forPadded(map, (x, y, i) => {
     if (!wallType[i] || wallStyle[i] !== WALL_STYLE.forest) return;
-    if (noise(x + 3, y + 7) < 0.35) return; // 不要每格都種，看起來比較自然
-    const g = cellHeight(map, i % map.W, (i / map.W) | 0);
-    const s = 1.7 + noise(x, y + 1) * 1.1;
-    const ox = (noise(x + 5, y) - 0.5) * 0.6, oz = (noise(x, y + 5) - 0.5) * 0.6;
+    const edge = nearOpen(x, y, 1);
+    if (!edge && noise(x + 3, y + 7) < 0.35) return;
+    const g = cellHeight(map, i % W, (i / W) | 0);
+    const size = noise(x, y + 1), jitter = edge ? 0.2 : 0.6;
+    const s = edge ? 1.15 + size * 0.45 : nearOpen(x, y, 2) ? 1.7 + size * 0.5 : 1.7 + size * 1.1;
+    const ox = (noise(x + 5, y) - 0.5) * jitter, oz = (noise(x, y + 5) - 0.5) * jitter;
+    if (edge) shrubs.push([x + 0.5, g, y + 0.5, noise(x + 13, y + 2)]);
     crowns.push([x + 0.5 + ox, g + 1.6 + s * 0.6, y + 0.5 + oz, s, noise(x + 9, y + 9)]);
     trunks.push([x + 0.5 + ox, g, y + 0.5 + oz]);
   });
@@ -564,16 +582,25 @@ function addForest(scene, map) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const c = new THREE.Color();
   const leaves = [0x3f5a3a, 0x4b6340, 0x35503a, 0x556b45];
+  const leaf = (k) => c.setHex(leaves[Math.min(leaves.length - 1, Math.floor(k * leaves.length))]);
   crowns.forEach(([x, y, z, s, k], n) => {
     q.setFromEuler(e.set(0, k * 6.28, 0));
     crown.setMatrixAt(n, m.compose(p.set(x * CELL, y, z * CELL), q, sc.set(s, s * 0.9, s)));
-    crown.setColorAt(n, c.setHex(leaves[Math.min(leaves.length - 1, Math.floor(k * leaves.length))]));
+    crown.setColorAt(n, leaf(k));
   });
   trunks.forEach(([x, g, z], n) => trunk.setMatrixAt(n, m.makeTranslation(x * CELL, g + 0.9, z * CELL)));
+  // 灌木：大致填滿一格，高約 0.5 公尺；太矮，不投影子
+  const shrub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), crown.material, shrubs.length);
+  shrubs.forEach(([x, g, z, k], n) => {
+    q.setFromEuler(e.set(0, k * 6.28, 0));
+    shrub.setMatrixAt(n, m.compose(p.set(x * CELL, g + 0.1, z * CELL), q, sc.set(0.62, 0.38 + k * 0.1, 0.62)));
+    shrub.setColorAt(n, leaf(k));
+  });
   crown.name = 'forest';
   trunk.name = 'forestTrunks';
-  crown.castShadow = crown.receiveShadow = trunk.castShadow = true;
-  scene.add(crown, trunk);
+  shrub.name = 'forestShrubs';
+  crown.castShadow = crown.receiveShadow = trunk.castShadow = shrub.receiveShadow = true;
+  scene.add(crown, trunk, shrub);
 }
 
 function addWalls(scene, map) {

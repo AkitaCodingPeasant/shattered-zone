@@ -56,6 +56,8 @@
 
 範圍、濃度與淡入淡出時間在 `config.js` 的 `CUTAWAY`。適用的網格由 `TARGETS` 依名稱列出（`mapArt.js` 設定 `mesh.name`），道具與掩體不包含在內；橋面沿用 `world.updatePlatformCutaway`。
 
+密林整格都擋路，`addForest` 因此讓邊緣（周圍八格有任何一格不是密林）每格必種樹、樹冠較小，並在腳邊加一叢矮灌木（`forestShrubs`）。灌木刻意不列入 `TARGETS`，樹淡掉時仍看得出哪裡擋路。只有走不到的內部會隨機跳過格子。
+
 ## 鏡頭方向（`game/cameraRig.js`）
 
 `raid.view`（`CameraRig`）保存鏡頭的 `yaw`、`pitch`，處理 J／K／L，按鍵時間與轉速在檔案開頭。`raid.updateCamera` 用它擺放鏡頭，旋轉時跟隨偏移一起轉，玩家在畫面上不會晃動。背包打開時不接受旋轉按鍵。
