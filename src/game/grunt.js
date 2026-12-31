@@ -375,7 +375,10 @@ export class Grunt extends Enemy {
 
   // ---------- 近戰出手與閃避 ----------
   /** 快出刀時方向鎖定 */
-  windupTurn(left) { return this.t.standard && left <= MELEE_PRESS.lock ? 0 : super.windupTurn(left); }
+  windupTurn(left) {
+    const lock = this.weapon.meleeStep?.width ? MELEE_PRESS.thrustLock : MELEE_PRESS.swingLock;
+    return this.t.standard && left <= lock ? 0 : super.windupTurn(left);
+  }
 
   meleeAttacking(dt) {
     if (this.t.standard) this.pressIn(dt);

@@ -11,7 +11,8 @@
  *
  * MELEE_PRESS（近戰前搖時跟著往前踏，直線後退會被打中）：
  *  speed            前踏速度（公尺／秒，再乘盔甲的移動倍率）
- *  lock             出刀前多久鎖定方向，之後側移就躲得開突刺（秒）
+ *  thrustLock       突刺（meleeStats.js 有 width 的招式）出刀前多久鎖定方向，之後側移就躲得開（秒）
+ *  swingLock        揮砍（有 arc 的招式）出刀前多久鎖定方向，比較短，側移不容易躲開（秒）
  *  stop             離目標近到武器距離的幾成就不再往前；minGap 是最近的距離（公尺）
  *
  * ENEMY_STAMINA（主動逼近的敵人的體力；拾荒者逃跑時不消耗）：
@@ -24,6 +25,6 @@ export const ENEMY_SKILLS = ['roll', 'dash', 'step'];
 
 export const ENEMY_EVADE = { melee: 0.35, ranged: 0.2, meleeRange: 4.5, shotRange: 20, lead: 0.06 };
 
-export const MELEE_PRESS = { speed: 5, lock: 0.25, stop: 0.6, minGap: 1.1 };
+export const MELEE_PRESS = { speed: 5, thrustLock: 0.25, swingLock: 0.1, stop: 0.6, minGap: 1.1 };
 
 export const ENEMY_STAMINA = { run: 3, rest: 6, restart: 0.6, retreat: 8 };
