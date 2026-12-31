@@ -20,7 +20,7 @@ import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
 import { HIDEOUT_MAP } from './data/hideout.js';
 import { armoryItems } from './core/armory.js';
-import { START_CLOCK, clockText } from './data/dayCycle.js';
+import { START_CLOCK } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
 import { questToast } from './ui/questToast.js';
 import { addCounts, onAchieved } from './core/achievements.js';
@@ -215,7 +215,6 @@ function sleepUntil(hour) {
     raidUI.cinema.release();
     if (raid !== bed) return;
     bed.clock = hour;
-    raidUI.message(`你睡醒了，現在是${clockText(hour)}`, '#9fc8ff');
   }, 900);
 }
 

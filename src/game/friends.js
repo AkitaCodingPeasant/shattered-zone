@@ -121,7 +121,6 @@ export class Friends extends LocalKind {
     this.squad.goal = this.boss.pos.clone();
     this.squad.mode = 'lead';
     this.boss.fromPlayer ??= 0;
-    this.d.msg(`跟著他們去找${this.bossName()}`, 'chance');
   }
 
   updateHunt(dt) {
@@ -236,7 +235,6 @@ export class Friends extends LocalKind {
     this.awayT = 0;
     squad.mode = 'escort';
     squad.joined = true;
-    this.d.msg(`${squad.leader.nick}和你同行`, 'chance');
   }
 
   updateEscort(dt) {
@@ -288,11 +286,11 @@ export class Friends extends LocalKind {
   gift() {
     const { raid } = this, p = raid.player, ammo = p.weapon?.def.ammo;
     const items = [...rollTable(FRIEND_GIFT.table), ...(ammo ? [makeItem(ammo, FRIEND_GIFT.ammo)] : [])];
-    const names = items.map((it) => `${ITEMS[it.id].name}${it.qty > 1 ? ` ×${it.qty}` : ''}`).join('、');
     const left = items.filter((it) => p.bag.add(it) > 0);
-    if (left.length) raid.addContainer('pile', p.pos, left);
     raid.ui.invDirty = true;
-    this.d.msg(`收到 ${names}${left.length ? '（放不下的在腳邊）' : ''}`, 'chance');
+    if (!left.length) return;
+    raid.addContainer('pile', p.pos, left);
+    this.d.msg('背包已滿，放不下的在腳邊', 'chance');
   }
 
   /** 一處待命事件或一位 Boss（各半，只有一種就說那一種） */
@@ -315,7 +313,6 @@ export class Friends extends LocalKind {
     const { l } = this, { target } = news;
     if (news.event) target.t = 0; // 重新算待命時間，不會剛講完就不見
     l.tips.push({ pos: news.pos, r: news.event ? 30 : 20, tone: news.event ? LOCAL_EVENTS[target.id].tone : 'danger', over: () => (news.event ? !l.waiting.includes(target) : !target.alive) });
-    this.d.msg('已經標在地圖上', 'chance');
   }
 
   // ---------- 給畫面用 ----------

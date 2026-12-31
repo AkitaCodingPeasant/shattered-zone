@@ -13,7 +13,7 @@ import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, usesText, canUse } from '../data/items.js';
+import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
 import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
@@ -2440,18 +2440,17 @@ export class Raid {
     this.interactions.update(dt, input);
   }
 
-  /** 用鑰匙開鎖：扣次數、提示剩餘次數 */
-  spendKey(key, name) {
-    const left = spendKey(key), keyName = ITEMS[key.item.id].name;
-    const note = left === Infinity ? '' : left > 0 ? `（${keyName} ${usesText(key.item)}）` : `（${keyName}用完了）`;
-    this.ui.message(`打開了${name}${note}`, '#e8c470');
+  /** 用鑰匙開鎖：扣次數、提示剩餘次數（不限次數的不提示） */
+  spendKey(key) {
+    const left = spendKey(key);
+    if (left !== Infinity) this.ui.message(`${ITEMS[key.item.id].name} 剩 ${left} 次`, '#e8c470');
     this.ui.invDirty = true;
     playTone(330, 0.05, 0.12, 'square');
     playTone(520, 0.14, 0.1, 'triangle');
   }
 
   unlockContainer(c, key) {
-    this.spendKey(key, `${c.label}的鎖`);
+    this.spendKey(key);
     c.lock = null;
     c.mesh.remove(c.padlock);
     this.disposeModel(c.padlock);
@@ -2460,11 +2459,8 @@ export class Raid {
 
   /** 用鑰匙開鎖；單向門沒有鑰匙，從裡面直接打開 */
   openDoor(door, key = null) {
-    if (key) this.spendKey(key, door.name);
-    else {
-      this.ui.message(`打開了${door.name}`, '#e8c470');
-      playTone(150, 0.12, 0.14, 'square');
-    }
+    if (key) this.spendKey(key);
+    else playTone(150, 0.12, 0.14, 'square');
     door.unlock(this.player.pos);
     this.world.openDoor(door.cells);
     this.vision.invalidate();
@@ -2870,11 +2866,9 @@ export class Raid {
     }
     const { from, to, ti, o } = this.dropTarget(src, idx, dst, didx, opts);
     if (opts.split) {
-      const split = planSplit(from, idx, to, ti, o, opts.split);
-      if (split) split();
-      else this.ui.message('放不進這裡', '#ff8a6a');
+      planSplit(from, idx, to, ti, o, opts.split)?.();
     } else if (boxOf(from?.get(idx)) && !this.staysInVault(dst)) this.ui.message('戰局中不能把容器拿出鐵匣', '#ff8a6a');
-    else if (!moveItem(from, idx, to, ti, o) && !(src === dst && to?.auto)) this.ui.message('放不進這裡', '#ff8a6a');
+    else moveItem(from, idx, to, ti, o);
     this.ui.renderInv();
   }
 
@@ -2962,9 +2956,7 @@ export class Raid {
     const s = this.player.modTarget(it.id);
     if (s < 0) { this.ui.message(`出戰武器沒有能裝${ITEMS[it.id].name}的槽位`, '#ff8a6a'); return; }
     const w = this.player.weapons[s];
-    if (moveItem(from, idx, this.modList(w), weaponSlots(w.id).indexOf(modSlotOf(it.id)))) {
-      this.ui.message(`${ITEMS[it.id].name}裝在${ITEMS[w.id].name}上`, '#e0c0ff');
-    }
+    moveItem(from, idx, this.modList(w), weaponSlots(w.id).indexOf(modSlotOf(it.id)));
   }
 
   /** 裝備武器：有空的對應欄位就放，否則和目前（或第一個）對應欄位交換，換下來的放回原處 */

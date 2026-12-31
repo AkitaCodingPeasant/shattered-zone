@@ -88,12 +88,12 @@ export class RuneBracelet {
   get aiming() { return this.aim >= 0; }
   get aimDef() { return this.aiming ? this.defOf(this.aim) : null; }
 
-  /** 可不可以施放第 i 格：回傳 null 或不行的原因（空字串＝不能施放，也不用提示） */
+  /** 可不可以施放第 i 格：回傳 null，或空字串＝不能施放（原因看手環與血條就知道，不提示） */
   blocker(i) {
     const def = this.defOf(i);
-    if (!def) return '這格沒有符文';
-    if (this.cd[i] > 0) return `${def.name}冷卻中`;
-    if (this.mana < def.mana) return '魔力不足';
+    if (!def) return '';
+    if (this.cd[i] > 0) return '';
+    if (this.mana < def.mana) return '';
     if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '';
     return null;
   }
@@ -208,7 +208,7 @@ export class RuneBracelet {
   confirm() {
     const i = this.aim;
     const why = this.blocker(i);
-    if (why) { this.cancelAim(); return why; }
+    if (why != null) { this.cancelAim(); return why; }
     const def = this.defOf(i);
     // 鎖定型沒有目標、石壁沒有可用的格子：保持瞄準
     if (def.type === 'target' && !this.target) return '沒有可以鎖定的目標';

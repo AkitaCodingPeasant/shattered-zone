@@ -175,7 +175,6 @@ export class Player {
 
   ammoSwapped(w, id) {
     w.ammoId = id;
-    this.raid.ui.message(`換成 ${ITEMS[id].name}`, '#d8d0a0');
     playTone(380, 0.05, 0.06);
   }
 
@@ -198,7 +197,7 @@ export class Player {
     const pick = this.ammoPick;
     if (!pick) {
       if (this.raid.invOpen || !input.wasPressed('KeyB')) return;
-      if (!w.def.ammo) { this.raid.ui.message('這把武器不用彈藥', '#ff8a6a'); return; }
+      if (!w.def.ammo) return;
       this.ammoPick = { w, id: w.swapping ? w.swapTo : w.ammoId, t: AMMO_PICK_TIME, held: true, scrolled: false };
       playTone(900, 0.04, 0.04, 'sine');
       return;
@@ -509,33 +508,29 @@ export class Player {
 
   /** 符文施放：哪些狀態不能開始瞄準 */
   runeBlocked(w) {
-    if (this.raid.invOpen) return '';
-    if (this.heal) return '治療中不能施放符文';
-    return null;
+    return this.raid.invOpen || !!this.heal;
   }
 
   updateRunes(input, w) {
     const r = this.runes, raid = this.raid;
-    const fail = (why) => { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); };
+    const fail = (why) => { if (why) raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); };
     RUNE_KEYS.forEach((code, i) => {
       if (!input.wasPressed(code)) return;
       if (r.aim === i) { r.cancelAim(); return; }
-      const blocked = this.runeBlocked(w);
-      if (blocked === '') return;
-      if (blocked) { fail(blocked); return; }
+      if (this.runeBlocked(w)) return;
       // 自身型：按下直接施放（不影響其他符文的瞄準）
       if (r.defOf(i)?.type === 'self') {
         const why = r.castSelf(i);
-        if (why) fail(why);
+        if (why != null) fail(why);
         return;
       }
       const why = r.toggleAim(i);
-      if (why) fail(why);
+      if (why != null) fail(why);
       else playTone(900, 0.04, 0.04, 'sine');
     });
     if (!r.aiming) { this.castPending = false; return; }
     // 瞄準中變成不能施放的狀態（被打開背包、開始治療等）就取消
-    if (this.runeBlocked(w) != null || input.wasPressed('Mouse2')) { r.cancelAim(); return; }
+    if (this.runeBlocked(w) || input.wasPressed('Mouse2')) { r.cancelAim(); return; }
     this.aiming = false;
     r.updateAim(raid.rawAim.x, raid.rawAim.z);
     if (input.wasPressed('Mouse0')) { this.holdFire = true; this.castPending = true; }
@@ -544,7 +539,7 @@ export class Player {
     if (this.castPending && (!moves || (!(w && w.melee) && !this.skill.active && !this.spell))) {
       this.castPending = false;
       const why = r.confirm();
-      if (why) { fail(why); return; }
+      if (why != null) { fail(why); return; }
       if (moves) {
         // 起跳：打斷換彈、拉弓、點射
         w?.cancel();
@@ -571,14 +566,11 @@ export class Player {
     if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
       const def = this.engrave;
-      let why = null;
-      if (!w || (w.kind !== 'melee' && !def)) why = '只有近戰武器有刻印槽';
-      else if (!def) why = '這把武器沒有刻印';
-      else if (this.heal) why = '治療中不能施放刻印';
-      else if (this.runes.mana < def.mana) why = '魔力不足';
-      else if (def.arrows && this.ammoFor(w) < def.arrows) why = `沒有${ITEMS[w.ammoId].name}！`;
-      if (why) { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); }
-      else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
+      const noArrows = def?.arrows && this.ammoFor(w) < def.arrows;
+      if (!def || this.heal || this.runes.mana < def.mana || noArrows) {
+        if (noArrows && !this.heal && this.runes.mana >= def.mana) raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
+        playTone(300, 0.05, 0.05);
+      } else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
     }
     if (this.engravePending > 0) {
       this.engravePending -= dt;
