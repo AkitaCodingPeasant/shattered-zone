@@ -162,7 +162,7 @@ export function describeItem(item) {
 /** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的顏色表示穿甲等級 */
 export const rarityColor = (d) => RARITY[rarityOf(d)]?.color ?? null;
 
-/** 物品的格子邊框顏色：稀有度；沒有分級的（任務物品）依種類 */
+/** 物品的格子底色：稀有度；沒有分級的（任務物品）依種類 */
 export const itemColor = (d) => rarityColor(d) ?? CAT_COLOR[d.cat];
 
 /** 名稱前的稀有度標示，例如「名匠・」；彈藥的顏色只表示穿甲，不標 */
@@ -203,13 +203,13 @@ export function itemCell(item, src, idx, opts = {}) {
   const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? '' : usesText(item);
   // 底部一條耐久，全長是原始耐久；全新的武器、貨架上的醫療包不畫
   const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 || (d.kit && opts.price == null) ? k : null;
-  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
+  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
     ${item.ins ? '<div class="ins-tag" title="已投保">保</div>' : ''}
     ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
     ${opts.hot ? `<div class="hot-tag">${opts.hot}</div>` : ''}
-    <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
+    <div class="nm">${d.name}</div>
     ${badge ? `<div class="badge${opts.swap ? ' swap' : ''}">${badge}</div>` : ''}
     ${dur != null ? `<div class="durbar ${worn}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
   </div>`;
