@@ -16,7 +16,7 @@ export const MERCENARY_REACTION = 0.6;
  *   spread   搶快的第一發多加的散佈（弧度）
  */
 export const MERCENARY_GUARD = {
-  wake: [0.3, 0.5], calm: 20, gun: [0.35, 0.5], arrow: [0.25, 0.4], peek: 0.05, resight: 0.5, stagger: [0.15, 0.3], spread: 0.055,
+  wake: [0.3, 0.5], calm: 20, gun: [0.35, 0.5], arrow: [0.25, 0.4], peek: 0.05, resight: 0.5, stagger: [0.25, 0.45], spread: 0.055,
 };
 /**
  * 依裝備分級的強度，帶的東西越好越難打：

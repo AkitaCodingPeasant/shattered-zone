@@ -80,6 +80,12 @@ class Mercenary extends Enemy {
   get aimDuration() { return this.quick ? this.reactTime : super.aimDuration; }
   /** 戒備中：剛接觸過敵人 */
   get guarded() { return this.raid.elapsed < this.calmAt; }
+  /** 頭上不顯示驚嘆號與問號，玩家從武器姿勢判斷：戒備中一直舉著，否則放下 */
+  get mood() { return null; }
+  get raisesWeapon() { return this.guarded || this.aimT != null; }
+  get relaxed() { return !this.guarded; }
+  get guardsBlade() { return this.guarded; }
+  get restsWeapon() { return !this.guarded && this.aimT == null; }
 
   onAttack() {} // 共用的攻擊事件不含命中時間，傭兵由各種攻擊的預警排定閃避。
 

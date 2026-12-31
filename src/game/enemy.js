@@ -235,6 +235,8 @@ export class Enemy {
     this.mesh = this.makeModel();
     skipHiddenMatrices(this.mesh);
     this.aimAnim = 0;    // 舉槍程度（動畫用）
+    this.guardAnim = 0;  // 近戰架刀程度（動畫用）
+    this.restAnim = 0;   // 垂下武器程度（動畫用）
     this.recoilAnim = 0; // 開火後座（動畫用）
     this.animT0 = Math.random() * 10; // 呼吸擺動錯開
     // 身體與武器：被擋住時描紅色輪廓（之後加上的提示圖示、預警線不算）
@@ -570,6 +572,15 @@ export class Enemy {
     return this.state === 'combat' ? 'combat'
       : this.state === 'alert' || this.state === 'cover' || this.state === 'flee' ? 'alert' : this.state === 'search' ? 'search' : null;
   }
+
+  /** 舉起遠程武器，否則放在腰間 */
+  get raisesWeapon() { return this.aimT != null || !!this.watching || (this.state === 'combat' && this.sees); }
+  /** 走路時放鬆地扛著或垂著武器 */
+  get relaxed() { return (this.state === 'patrol' || this.state === 'idle') && !this.watching && !this.summoner; }
+  /** 拿近戰武器時擺出架刀姿勢 */
+  get guardsBlade() { return false; }
+  /** 站著時把武器垂下 */
+  get restsWeapon() { return false; }
 
   canSee(o) {
     if (!o.alive) return false;
@@ -1044,15 +1055,22 @@ export class Enemy {
   poseBody(dt, pose, attackMotion, moving) {
     const w = this.weapon;
     const ranged = w.kind !== 'melee';
-    const want = ranged && (this.aimT != null || this.watching || (this.state === 'combat' && this.sees)) ? 1 : 0;
+    const want = ranged && this.raisesWeapon ? 1 : 0;
     this.aimAnim += (want - this.aimAnim) * (1 - Math.exp(-8 * dt));
+    // 出手時很快收掉架刀，招式從待機姿勢開始
+    const guard = !ranged && !pose && !attackMotion && this.guardsBlade ? 1 : 0;
+    this.guardAnim += (guard - this.guardAnim) * (1 - Math.exp(-(guard ? 8 : 25) * dt));
+    const rest = this.restsWeapon && !pose && !attackMotion ? 1 : 0;
+    this.restAnim += (rest - this.restAnim) * (1 - Math.exp(-(rest ? 5 : 12) * dt));
     this.recoilAnim *= Math.exp(-14 * dt);
     const st = {
       time: this.raid.elapsed + this.animT0,
       moving: moving ? 1 : 0,
       running: moving && this.running && !pose && !this.aimingWhileMoving,
-      calm: (this.state === 'patrol' || this.state === 'idle') && !this.watching && !this.summoner,
+      calm: this.relaxed,
       aimK: this.aimAnim,
+      guard: this.guardAnim,
+      rest: this.restAnim,
       recoil: this.recoilAnim,
       reload: w.reloading ? w.reloadProgress : null,
       feed: w.feed,
