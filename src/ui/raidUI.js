@@ -561,6 +561,7 @@ export class RaidUI {
       const base = loc.src.split('.')[0];
       const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
         : base === 'open' ? `${holds(p.vault, this.fw.get(loc.src.slice(5)).item) ? '貼身鐵匣' : loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'in' ? `${WHERE[loc.src.slice(3).split('/')[0]]}・${ITEMS[loc.holder.id].name}`
         : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
         : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
         : base === 'bodyOverflow' ? `${loot.label}・散落物品`
@@ -575,7 +576,7 @@ export class RaidUI {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
-        const candidates = editable && key ? modCandidates(it.id, key, [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]) : [];
+        const candidates = editable && key ? modCandidates(it.id, key, r.nestRoots()) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, vs, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }), () => reserveStats(win, key, candidates));
       } else if (box && !win.info) {

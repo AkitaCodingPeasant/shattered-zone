@@ -20,7 +20,7 @@ import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
 import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
-import { canMoveItem, canWear, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, modCandidates } from '../core/slots.js';
+import { canMoveItem, canWear, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, locateNested, modCandidates } from '../core/slots.js';
 import { clockText } from '../data/dayCycle.js';
 import { writeSave, defaultSave, finishOpening, stashGrid, stashOrMail, pocketGrid, currentSlot, tableGrid, returnTable } from '../core/save.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
@@ -589,7 +589,10 @@ export class StashScreen {
     return null;
   }
 
-  /** 物品在哪一格：{ src, idx }（找不到 null） */
+  /** 候選配件的來源，裡面的背包與容器也算 */
+  nestRoots(c) { return [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]; }
+
+  /** 物品在哪一格：{ src, idx }（找不到 null）；收在沒打開的容器裡時 src 是 in.…，另外帶 holder */
   locate(c, it) {
     if (!it) return null;
     for (const src of ['shop', 'mail', 'weapon', 'armor', 'rune', 'packslot', 'vaultslot', 'pocket', 'pack', 'vault', 'stash', 'table', 'rack', ...c.save.armory.dolls.map((_, i) => `doll.${i}`), ...this.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
@@ -598,7 +601,7 @@ export class StashScreen {
       const i = l.grid ? l.grid.indexOf(it) : slotIndexOf(l, it, 3);
       if (i >= 0) return { src, idx: i };
     }
-    return null;
+    return locateNested(it, this.nestRoots(c)); // 從候選配件、彈藥打開的詳情：收在沒打開的容器裡
   }
 
   /** 商人的貨架格子：只放已開放的貨，依類別、大小排整齊；開放的貨變多才重排。能不能買另外查 offer() */
@@ -990,7 +993,7 @@ export class StashScreen {
     const worn = ['weapon', 'armor', 'rune', 'packslot', 'vaultslot'].includes(loc.src);
     if (worn) btns.push({ act: 'unequip', label: this.shipTo ? '放進託運格' : '卸到倉庫' });
     else if (d.weapon || d.armor || d.rune || packOf(it) || isVault(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
-    if (!boxOf(it) && (loc.src === 'stash' || loc.src === 'table' || loc.src === 'vault' || loc.src.startsWith('open.'))) btns.push({ act: 'carry', label: '放入口袋／背包' });
+    if (!boxOf(it) && (loc.src === 'stash' || loc.src === 'table' || loc.src === 'vault' || /^(open|in)\./.test(loc.src))) btns.push({ act: 'carry', label: '放入口袋／背包' });
     if (!worn && loc.src !== 'vault' && boxGrid(c.save.loadout.vault)?.accepts(it)) btns.push({ act: 'vault', label: '放進鐵匣' });
     if (['table', 'pocket', 'pack', 'vault', 'rack', 'doll'].includes(loc.src.split('.')[0])) btns.push({ act: 'store', label: this.shipTo ? '放進託運格' : '存入倉庫' });
     if (modSlotOf(it.id)) btns.push({ act: 'install', label: '裝到出戰武器' });
@@ -1357,7 +1360,8 @@ export class StashScreen {
       if (!loc) { this.fw.close(win); continue; }
       const base = loc.src.split('.')[0];
       const where = base === 'shop' ? `${this.trader.person}的貨架` : base === 'weapon' ? SLOT_LABELS[loc.idx]
-        : base === 'stash' && this.shipTo ? '託運格' : base === 'open' ? `倉庫・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}` : WHERE[base];
+        : base === 'stash' && this.shipTo ? '託運格' : base === 'open' ? `倉庫・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'in' ? `${WHERE[loc.src.slice(3).split('/')[0]]}・${ITEMS[loc.holder.id].name}` : WHERE[base];
       const buttons = this.detailButtons(c, it, loc);
       const swap = base === 'shop' && this.swapOf(it);
       const swapHTML = swap ? `<div class="swap-needs"><h4>交換需要</h4>${this.costHTML(c, { items: swap })}</div>` : '';
@@ -1369,7 +1373,7 @@ export class StashScreen {
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
         const editable = !this.partsOf(c, it).readonly;
-        const candidates = key && editable ? modCandidates(it.id, key, [['pocket', c.pockets], ['pack', c.carry.pack], ['vault', boxGrid(c.save.loadout.vault)], ['stash', c.stash]]) : [];
+        const candidates = key && editable ? modCandidates(it.id, key, this.nestRoots(c)) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, vs, inner: swapHTML, modSrc: `mod.${win.id}`,
           ammoChoices: ammoChoices(it, this.ammoSources(c)) }), () => reserveStats(win, key, candidates));
       } else if (openable && !win.info) {

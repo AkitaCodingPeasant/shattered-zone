@@ -14,7 +14,7 @@ import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
 import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, LOOT, rollLoot, rollWorn, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
-import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
+import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList, locateNested } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
@@ -2760,7 +2760,10 @@ export class Raid {
     return null;
   }
 
-  /** 物品在哪一格：{ src, idx }（找不到 null） */
+  /** 候選配件的來源，裡面的背包與容器也算 */
+  nestRoots() { const p = this.player; return [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]; }
+
+  /** 物品在哪一格：{ src, idx }（找不到 null）；收在沒打開的容器裡時 src 是 in.…，另外帶 holder */
   locate(it) {
     if (!it) return null;
     for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
@@ -2769,7 +2772,7 @@ export class Raid {
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
       if (i >= 0) return { src, idx: i };
     }
-    return null;
+    return locateNested(it, this.nestRoots()); // 從候選配件打開的詳情：收在沒打開的容器裡
   }
 
   /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器放不下時往下長，地面還會自動整理 */
@@ -3081,7 +3084,7 @@ export class Raid {
     const toVault = !boxOf(it) && boxGrid(this.player.vault)?.accepts(it) ? [{ act: 'vault', label: '放進鐵匣' }] : [];
     if (boxOf(it)) {
       // 鐵匣裡的容器拿不出來，只能打開
-    } else if (isLootSource(loc.src)) {
+    } else if (isLootSource(loc.src) || loc.src.startsWith('in.')) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
       btns.push({ act: 'take', label: '拿取' }, ...toVault);
     } else if (loc.src === 'vault') {

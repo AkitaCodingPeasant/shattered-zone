@@ -32,6 +32,12 @@ export function nestedSources(sources) {
     .map((it) => [`${src.startsWith('in.') ? src : `in.${src}`}/${g.indexOf(it)}`, innerGrid(it), it]))] : []));
 }
 
+/** 物品收在 sources 的哪個背包或容器裡（不必打開視窗）：{ src, idx, holder 所在的背包或容器 }，找不到 null */
+export function locateNested(it, sources) {
+  const hit = nestedSources(sources).find(([, g, holder]) => holder && g.has(it) && !g.isHidden(it));
+  return hit ? { src: hit[0], idx: hit[1].indexOf(it), holder: hit[2] } : null;
+}
+
 /** `in.…` 欄位名稱換回欄位；getList(src) 取得最外層的欄位。東西已經不在回傳 null */
 export function nestedList(src, getList) {
   const [base, ...path] = src.slice(3).split('/');
