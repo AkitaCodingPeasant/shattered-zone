@@ -1,7 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/armor.js';
-import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
+import { WORN, durK, jamChance, jamName } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
-import { modEffects, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
+import { modEffects, repairItem, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
@@ -989,7 +989,7 @@ export class StashScreen {
     if (!list.length) return;
     if (c.save.money < cost) { this.flash('資金不足'); return; }
     c.save.money -= cost;
-    list.forEach(repair);
+    list.forEach(repairItem);
     this.flash(`修好${list.length > 1 ? ` ${list.length} 件裝備` : ITEMS[list[0].id].name}，花費 $${fmt(cost)}`);
   }
 

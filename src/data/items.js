@@ -3,7 +3,7 @@ import { hideEntries, randInt, pick } from '../core/util.js';
 import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
-import { repairCost, wornValue } from './durability.js';
+import { repair, repairCost, wornValue } from './durability.js';
 import { MELEE_ATTACKS, meleeAlt } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { DEV_KEY_IDS, KEYS } from './keys.js';
@@ -563,6 +563,8 @@ export const usesText = (it) => {
 export const hasDur = (it) => { const d = ITEMS[it.id]; return !!d.armor || (!!d.weapon && !d.noWear); };
 /** 修滿要付的錢；不需要修、不能修、沒有耐久的是 0 */
 export const repairPrice = (it) => (hasDur(it) ? repairCost(it, ITEMS[it.id].value) : 0);
+/** 修理：補滿耐久、扣最大耐久，不收錢 */
+export const repairItem = (it) => repair(it, !!ITEMS[it.id].boss);
 /** 物品本身的價值：依耐久、鑰匙次數與醫療包剩餘耐久折價，不含配件與裡面的東西 */
 export const ownValue = (it) => Math.round(ITEMS[it.id].value * it.qty * usesLeft(it) * (hasDur(it) ? wornValue(it) : 1));
 
