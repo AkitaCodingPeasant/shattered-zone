@@ -81,7 +81,7 @@ export class RaidUI {
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillHud: $('skill-hud'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -258,8 +258,7 @@ export class RaidUI {
     setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
     // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
     const sk = p.skill;
-    el.skillName.textContent = sk.def.name;
-    setMarkup(el.skillBar, Array.from({ length: sk.maxCharges }, (_, i) => {
+    setMarkup(el.skillHud, glyph(sk.id) + Array.from({ length: sk.maxCharges }, (_, i) => {
       const on = i < sk.charges, k = on ? 1 : sk.def.refillAll || i === sk.charges ? 1 - sk.cdK : 0;
       return `<span class="bar"><i class="${on ? 'on' : ''}" style="width:${(k * 100).toFixed(1)}%"></i></span>`;
     }).join(''));

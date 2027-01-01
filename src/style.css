@@ -37,7 +37,7 @@ body.cinema #fps { visibility: hidden; }
 #minimap, #timer, #extracts, #fullmap { transition: opacity .2s; }
 #hud.map-on #minimap { opacity: 0.92; }
 #timer.on, #extracts.on, #fullmap.on { opacity: 1; }
-#sim-hint { position: absolute; left: var(--hud-x); bottom: 172px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
+#sim-hint { position: absolute; left: var(--hud-x); bottom: 150px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
 #fullmap {
   position: absolute; inset: 0; opacity: 0; background: rgba(8,10,8,.6);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -215,12 +215,8 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #status.low #hp-text { color: #ff6a5a; }
 #mana-bar { height: 100%; width: 100%; background: #4a8fe8; }
 #mana-text { font-size: 15px; line-height: 7px; color: #a9c8f0; font-variant-numeric: tabular-nums; }
-#stamina-bar { height: 100%; background: #d8d4c4; }
+#stamina-bar { height: 100%; background: #e6c65a; }
 #stamina-bar.winded { background: #c8574a; }
-#skill-bar { grid-column: 2; display: flex; gap: 4px; }
-#skill-bar .bar { flex: 1; }
-#skill-bar i { display: block; height: 100%; background: #3f7f78; }
-#skill-bar i.on { background: #6fd8c8; }
 .glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #skill-row { --hs: 48px; position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; }
 @media (max-width: 1400px), (min-aspect-ratio: 24/9) and (max-height: 525px) { #skill-row { --hs: 40px; } }
@@ -992,7 +988,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ===== 狀態效果（血條旁）===== */
-#buffs { position: absolute; left: var(--hud-x); bottom: 134px; display: flex; gap: 6px; }
+#buffs { position: absolute; left: var(--hud-x); bottom: 112px; display: flex; gap: 6px; }
 #buffs .buff {
   min-width: 44px; height: 30px; padding: 0 6px; display: flex; align-items: center; gap: 4px;
   background: rgba(20,12,12,.75); border: 1px solid var(--c); border-radius: 4px; font-size: 12px;
@@ -1037,11 +1033,15 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #crosshair.reloading .rl { display: block !important; }
 
 /* ===== 盔甲 ===== */
-#armor-hud { grid-column: 2; display: flex; gap: 14px; height: 18px; color: #c4d0da; }
-#armor-hud .ap { display: flex; align-items: center; gap: 5px; }
-#armor-hud .glyph { width: 17px; height: 17px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
-#armor-hud .ap .bar { width: 60px; height: 5px; }
-#armor-hud .ap .bar i { display: block; height: 100%; background: #8fb0c8; }
+/* 血條下面一行三等分：位移技能、胸甲、頭盔，各是圖示加長條 */
+#gear-row { grid-column: 2; display: flex; gap: 12px; height: 18px; color: #c4d0da; }
+#armor-hud { display: contents; }
+#skill-hud, #armor-hud .ap { flex: 1 1 0; display: flex; align-items: center; gap: 3px; }
+#gear-row .glyph { flex: none; width: 17px; height: 17px; margin-right: 2px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+#gear-row .bar { flex: 1; height: 5px; }
+#gear-row .bar i { display: block; height: 100%; background: #8fb0c8; }
+#skill-hud .bar i { background: #85857c; }
+#skill-hud .bar i.on { background: #f0eee4; }
 #armor-hud .ap.low .bar i { background: #e08a40; }
 #armor-hud .ap.broken { color: #ff6a5a; }
 #armor-hud .ap.none { opacity: .35; }
