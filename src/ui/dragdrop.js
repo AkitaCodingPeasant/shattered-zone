@@ -23,10 +23,12 @@ import { closeSplit, openSplit, splitOpen } from './splitBox.js';
  *
  * hooks：{ canDrag(src, idx), item(src, idx), canDrop(src, idx, dst, didx, opts) → 種類或 false,
  *          canSplit(src, idx) 能不能拆分, key,
+ *          dropNote(src, idx, dst, 數量) 放到放置區之前，標在拖曳物品上方的字（例如賣價），拆分時也寫在選數量的視窗；沒有就回傳空字串,
  *          autoGrid(src) 是不是自動整理、不能自己排位置的格子, drop, dropOutside, discard, click, isOutside(el) }
  */
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
 const DOUBLE_MS = 500; // 雙擊的兩下最多隔多久
+const NOTE_ROOM = 34; // 拖曳的物品離畫面頂端不到這麼多像素，標示改放下方
 const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
 const MARKS = ['drop-ok', 'drop-hover', 'drop-fit', 'drop-bad'];
 // 拖到格子裡的物品上會「互動」的種類（堆疊、放進背包、配件裝上武器），拖曳一開始就標出來
@@ -163,6 +165,16 @@ export class DragDrop {
   placeGhost() {
     const d = this.drag;
     d.ghost.style.transform = `translate(${this.mx - d.ox}px, ${this.my - d.oy}px)`;
+    d.ghost.classList.toggle('note-low', this.my - d.oy < NOTE_ROOM);
+  }
+
+  /** 標在拖曳物品上方的字，空字串就拿掉 */
+  note(text) {
+    const { ghost } = this.drag;
+    let el = ghost.querySelector('.drag-note');
+    if (!text) { el?.remove(); return; }
+    if (!el) { el = document.createElement('span'); el.className = 'drag-note'; ghost.appendChild(el); }
+    el.textContent = text;
   }
 
   rotate() {
@@ -181,13 +193,13 @@ export class DragDrop {
     return this.hooks.canDrop(d.src, d.idx, dst, didx, d.split ? { ...opts, split: 1 } : opts);
   }
 
-  /** 拆分：選好數量後呼叫 go(n)。只有兩個就不用選；選的時候那一疊不見了就算了 */
-  askSplit(d, go) {
+  /** 拆分：選好數量後呼叫 go(n)。只有兩個就不用選；選的時候那一疊不見了就算了。dst：要放去的放置區 */
+  askSplit(d, go, dst = null) {
     const it = this.hooks.item(d.src, d.idx);
     if (!it || it.qty < 2) return;
     const done = (n) => { if (this.hooks.item(d.src, d.idx) === it && it.qty > 1) go(Math.min(n, it.qty - 1)); };
     if (it.qty === 2) { done(1); return; }
-    openSplit({ x: this.mx, y: this.my, name: ITEMS[it.id].name, max: it.qty - 1, start: it.qty >> 1, onOk: done });
+    openSplit({ x: this.mx, y: this.my, name: ITEMS[it.id].name, max: it.qty - 1, start: it.qty >> 1, onOk: done, note: dst && this.hooks.dropNote && ((n) => this.hooks.dropNote(d.src, d.idx, dst, n)) });
   }
 
   /** 游標下的放置目標：{ dst, didx, opts, grid?, cell?, x, y } */
@@ -223,11 +235,14 @@ export class DragDrop {
     if (key === d.key) return;
     d.key = key;
     this.unmark('drop-hover', 'drop-fit', 'drop-bad');
+    this.note('');
     if (!t) return;
     if (!t.grid) {
       if (t.dst === d.src && (t.zone || t.didx === d.idx)) return;
       if (t.zone && !this.canDrop(t.dst, t.didx, t.opts)) return;
       this.mark(t.cell, 'drop-hover');
+      // 拆分的數量放開後才選，到時寫在視窗裡；只有兩個時不用選，直接標一個的
+      if (t.zone && (!d.split || this.hooks.item(d.src, d.idx)?.qty === 2)) this.note(this.hooks.dropNote?.(d.src, d.idx, t.dst, d.split ? 1 : 0));
       return;
     }
     const kind = this.canDrop(t.dst, t.didx, t.opts);
@@ -292,7 +307,7 @@ export class DragDrop {
         const opts = { ...t.opts, r: t.grid ? t.opts.r && rot : undefined };
         const drop = (split) => this.hooks.drop(d.src, d.idx, t.dst, t.didx, split ? { ...opts, split } : opts);
         if (!d.split) drop();
-        else if (this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, { ...opts, split: 1 })) this.askSplit(d, drop);
+        else if (this.hooks.canDrop(d.src, d.idx, t.dst, t.didx, { ...opts, split: 1 })) this.askSplit(d, drop, t.zone ? t.dst : null);
         else if (!t.grid || this.hooks.item(t.dst, t.opts.over) !== this.hooks.item(d.src, d.idx)) drop(1); // 放不進去：由 drop 說明原因
       }
     } else {

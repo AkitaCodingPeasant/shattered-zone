@@ -8,15 +8,15 @@ let box = null; // 開著的視窗 { el, close }
 export const splitOpen = () => !!box;
 export function closeSplit() { box?.close(); }
 
-/** max：最多拆幾個；onOk(n) 確定時呼叫 */
-export function openSplit({ x, y, name, max, start, onOk }) {
+/** max：最多拆幾個；onOk(n) 確定時呼叫；note(n)：數量下面的一行字（例如賣價），可不給 */
+export function openSplit({ x, y, name, max, start, onOk, note }) {
   closeSplit();
   let n = start, sliding = false;
   const el = document.createElement('div');
   el.id = 'split-box';
   el.innerHTML = `<div class="sp-name"></div>
     <div class="sp-row"><button data-step="-1" aria-label="少一個">−</button><b></b><button data-step="1" aria-label="多一個">＋</button></div>
-    <div class="sp-bar"><i></i></div>
+    <div class="sp-bar"><i></i></div>${note ? '<div class="sp-note"></div>' : ''}
     <div class="sp-row"><button data-cancel="1">取消</button><button data-ok="1" class="primary">拆分</button></div>`;
   el.querySelector('.sp-name').textContent = name;
   document.body.appendChild(el);
@@ -27,6 +27,7 @@ export function openSplit({ x, y, name, max, start, onOk }) {
   const set = (v) => {
     n = Math.max(1, Math.min(max, Math.round(v)));
     el.querySelector('b').textContent = `${n} / ${max + 1}`;
+    if (note) el.querySelector('.sp-note').textContent = note(n);
     bar.firstChild.style.width = `${max > 1 ? (n - 1) / (max - 1) * 100 : 100}%`;
   };
   const slide = (e) => {
