@@ -234,7 +234,7 @@ export const ITEMS = {
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   // sections：有分隔的背包，每個隔間 [x, y, 寬, 高]。物品要整件放在同一個隔間，沒被隔間蓋到的格子不能用；省略 = 整塊不分隔
   bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 3] },
-  bag_satchel: { name: '斜背布袋', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [6, 4], sections: [[0, 0, 6, 1], [0, 1, 4, 3]] },
+  bag_satchel: { name: '斜背布袋', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [5, 4], sections: [[0, 0, 5, 2], [0, 2, 5, 2]] },
   bag_vest: { name: '流浪者背心', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [4, 5], sections: [[0, 0, 1, 3], [1, 0, 1, 3], [2, 0, 1, 3], [3, 0, 1, 3], [0, 3, 4, 2]] },
   bag_twin: { name: '雙袋行囊', cat: 'pack', value: 520, stack: 1, rarity: 1, pack: [6, 4], sections: [[0, 0, 3, 2], [3, 0, 3, 2], [0, 2, 6, 2]] },
   bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [5, 5] },
@@ -248,9 +248,9 @@ export const ITEMS = {
   // 陣營招牌（誰會背見 factionPacks.js）：由同陣營的商人販售
   bag_basket: { name: '拾荒背簍', cat: 'pack', value: 650, stack: 1, rarity: 1, noShop: true, pack: [4, 6] },
   bag_plunder: { name: '劫掠皮囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, noShop: true, pack: [6, 5], sections: [[0, 0, 6, 3], [0, 3, 3, 2], [3, 3, 3, 2]] },
-  bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [6, 7], sections: [[0, 0, 6, 5], [0, 5, 1, 2], [1, 5, 1, 2], [2, 5, 1, 2], [3, 5, 1, 2]] },
+  bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [6, 6], sections: [[0, 0, 6, 4], [1, 4, 1, 2], [2, 4, 2, 2], [4, 4, 1, 2]] },
   bag_case: { name: '審判官公事箱', cat: 'pack', value: 1100, stack: 1, rarity: 2, noShop: true, pack: [6, 5], sections: [[0, 0, 3, 3], [3, 0, 3, 3], [0, 3, 6, 2]] },
-  bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [5, 6], sections: [[0, 0, 4, 5], [4, 0, 1, 6]] },
+  bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [5, 6], sections: [[0, 0, 3, 5], [3, 0, 2, 6]] },
   bag_march: { name: '行軍背架', cat: 'pack', value: 3000, stack: 1, rarity: 3, noShop: true, pack: [6, 7], sections: [[0, 0, 1, 7], [1, 0, 4, 7], [5, 0, 1, 7]] },
 
   // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、only1x1 只放 1×1 的、vault 貼身鐵匣）----------
@@ -290,12 +290,13 @@ const SIZES = {
   // 短管的長槍、雙手弩
   carbine: [4, 2], lightrifle: [4, 2], revolverrifle: [4, 2], blunderbuss: [4, 2], boatgun: [4, 2], pipegun: [4, 2], doublebarrel: [4, 2], gildeddouble: [4, 2], founder_cannon: [4, 2],
   crossbow: [4, 2], windlassxbow: [4, 2], heavyxbow: [4, 2], repeater: [4, 2], leon_crossbow: [4, 2], josh_repeater: [4, 2],
-  // 長柄、大劍、長弓
+  // 長柄、大劍
   spear: [5, 1], boarspear: [5, 1], leafspear: [5, 1], pitchfork: [5, 1], poleaxe: [5, 1], heron_spear: [5, 1], greatsword: [5, 1], rapier: [5, 1],
-  longbow: [5, 1], warbow: [5, 1], antlerbow: [5, 1], hornbow: [5, 1], still_bow: [5, 1],
+  // 弓：長弓 5×2、短弓 4×2
+  longbow: [5, 2], warbow: [5, 2], antlerbow: [5, 2], hornbow: [5, 2], still_bow: [5, 2], recurve: [4, 2], birchbow: [4, 2],
   sun_sword: [5, 2], // 聖劍劍身寬，比其他大劍多一列
-  // 單手劍、戰鎚、短弓
-  longsword: [4, 1], saber: [4, 1], warhammer: [4, 1], knightsword: [4, 1], gate_hammer: [4, 1], recurve: [4, 1], birchbow: [4, 1],
+  // 單手劍、戰鎚
+  longsword: [4, 1], saber: [4, 1], warhammer: [4, 1], knightsword: [4, 1], gate_hammer: [4, 1],
   // 短武器：手弩 2×2，沒列的 2×1
   handxbow: [2, 2], twinhandxbow: [2, 2], assassinxbow: [2, 2], collector_xbow: [2, 2],
   hunter_coat: [2, 3], // 抗射 3，但是布料
