@@ -1,7 +1,6 @@
 import { ITEMS } from '../data/items.js';
 import { CALM_WAIT, HINTS, HINT_SEEN, TIP_NUDGE, TIP_REST } from '../data/tutorial.js';
 import { playTone } from '../core/audio.js';
-import { BurningTree } from './burningTree.js';
 
 const DONE_TIME = 0.9; // 完成後打勾停留的秒數
 const isRanged = (it) => !!it && ITEMS[it.id].cat === 'weapon' && ITEMS[it.id].weapon.kind !== 'melee';
@@ -14,21 +13,26 @@ const BALK_TIME = 3;    // 第一次搜刮想用拖曳時，改顯示按鍵幾�
 /** 遺體或地上那堆東西：口袋、拿著的武器、背包 */
 const onBody = ({ grid, overflow, body }) => [...grid.items, ...(overflow?.items ?? []), ...(body?.weapons ?? []), ...(body?.backpack?.contents ?? [])].filter(Boolean);
 
-/** 步驟：ready 現在做得到（不填 = 一直可以）、done 做到了、find(東西, 引導) 要從遺體上找的東西（提示會標在最近那具有這樣東西的遺體上）。
- *  必學的步驟不能把人卡住：要找的東西哪裡都沒有了就算過；補滿血、把布包或槍丟了也算過 */
+/** 步驟：ready 現在做得到（不填 = 一直可以）、done 做到了、own(東西, 引導) 要對自己背包裡的哪件東西操作、find(東西, 引導) 要從遺體上找的東西（提示會標在最近那具有這樣東西的遺體上）。
+ *  做不到的不一直提示：要找的東西哪裡都沒有了就算過；補滿血、把布包或槍丟了也算過 */
 const STEPS = {
   move: { done: (t, s) => t.walked >= s.dist },
   search: { find: () => true, done: (t) => !!t.raid.lootTarget },
   kit: { find: isHeal, done: (t) => t.healed || t.carried(isHeal) },
-  hotkey: { ready: (t) => t.carried(isHeal), done: (t) => t.carried((it) => it.hot) },
+  hotkey: { own: isHeal, ready: (t) => t.carried(isHeal), done: (t) => t.carried((it) => it.hot) },
   heal: { ready: (t) => t.carried(isHeal), done: (t) => t.healed || t.raid.player.hp >= t.raid.player.maxHp || (t.learned.has('kit') && !t.carried(isHeal)) },
   gun: { find: (it) => it.id === 'rifle', done: (t) => t.guns.length > 0 || t.carried((it) => isRanged(it) && it.id !== t.given) },
   ammo: { ready: (t) => t.learned.has('gun'), find: (it, t) => it.id === t.caliber, done: (t) => t.learned.has('gun') && (t.guns.some((w) => w.mag > 0) || t.raid.player.bag.count(t.caliber) > 0) },
-  equip: { ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
+  equip: { own: (it, t) => it === t.gun, ready: (t) => t.carried((it) => isRanged(it) && it.id !== t.given), done: (t) => t.guns.length > 0 },
   reload: { ready: (t) => t.guns.some((w) => t.raid.player.ammoFor(w) > 0), done: (t) => t.guns.some((w) => w.mag > 0) || (t.learned.has('ammo') && (!t.gun || !t.raid.player.bag.count(t.caliber))) },
   switch: { ready: (t) => t.raid.player.weapons.filter(Boolean).length > 1, done: (t) => t.switched },
-  run: { done: (t, s) => t.cur === s && t.ran >= s.dist }, // 從提示出現後才開始算，之前跑過也要教
-  dodge: { done: (t) => t.raid.player.skill.moving },
+  moves: {
+    done(t, s) {
+      if (t.cur === s && t.ran >= s.dist) t.learned.add('run'); // 從提示出現後才開始算，之前跑過也要教
+      if (t.raid.player.skill.moving) t.learned.add('dodge');
+      return s.parts.every(({ id }) => t.learned.has(id));
+    },
+  },
 };
 
 /** 教一個按鍵：按過任何一個就算會了 */
@@ -38,12 +42,13 @@ const teach = (...codes) => ({ when: (t, s) => t.calm && (t.cur === s || t.quiet
 const TIPS = {
   extract: { when: (t) => !!t.raid.extractZone },
   bleed: { when: (t) => t.raid.player.status.has('bleed') && t.carried(isHeal), done: (t) => t.treated },
-  dodge: { when: (t) => hunting(t.raid).length > 0, done: (t) => t.raid.player.skill.moving },
+  dodge: { when: (t) => !t.teachingMoves && hunting(t.raid).length > 0, done: (t) => t.raid.player.skill.moving },
   cover: { when: (t) => hunting(t.raid).some((e) => e.posts) },
   attack: {
-    when: (t, s) => !t.gated && t.raid.enemies.some((e) => !e.dead && e.mesh.visible && e.pos.distanceTo(t.raid.player.pos) < s.range),
+    when: (t, s) => !t.teachingMoves && t.raid.enemies.some((e) => !e.dead && e.mesh.visible && e.pos.distanceTo(t.raid.player.pos) < s.range),
     done: (t) => t.attacked,
   },
+  onward: { when: (t, s) => t.fought && t.peace >= s.wait && !t.raid.invOpen },
   // 同時有好幾件事可以做：滾輪選過一次就會
   wheel: { when: ({ raid }) => raid.interactions.list.length > 1 && !raid.player.ammoPick, done: ({ raid }) => !!raid.interactions.picked },
   jam: { when: ({ raid }) => !!raid.player.weapon?.jammed || raid.player.weapon?.jamSafe > 0 },
@@ -53,10 +58,10 @@ const TIPS = {
   key_top: teach('KeyL'),
 };
 
-/** 新手引導（data/tutorial.js）。看玩家做了什麼；必學的沒做完，燒倒的樹擋著路。raid.ui 讀 view 畫出來 */
+/** 新手引導（data/tutorial.js）。只看玩家做了什麼，不擋路；唯一的限制是第一次搜刮只能用 Shift＋左鍵。raid.ui 讀 view 畫出來 */
 export class Tutorial {
   /** learned：之前學過的 id；ordered：要不要從頭帶步驟（指定位置試玩時不要） */
-  constructor(raid, { steps, tips, gates = [], grab = null }, { learned = [], ordered = true, onHint = null } = {}) {
+  constructor(raid, { steps, tips, grab = null }, { learned = [], ordered = true, onHint = null } = {}) {
     this.raid = raid;
     this.steps = ordered ? steps : [];
     // 劇情地圖、藏身處與模擬器不教按鍵：那裡沒有地圖和撤離點可看
@@ -66,17 +71,19 @@ export class Tutorial {
     this.onHint = onHint;
     this.learned = new Set(learned);
     this.given = raid.player.states.find(holds)?.item.id ?? null; // 一開始就帶著的手弩：教撿槍與裝填時不算
+    this.start = raid.player.pos.clone();
     this.last = raid.player.pos.clone();
-    this.placed = new Set(raid.containers.filter((c) => c.kind === 'pile')); // 本來就擺在地圖上的物品，可能在樹的另一邊，不算找得到
+    this.placed = new Set(raid.containers.filter((c) => c.kind === 'pile')); // 本來就擺在地圖上的物品，離得很遠，不算找得到
     this.walked = this.ran = 0;
     this.healed = this.treated = this.switched = this.attacked = false; // treated：用醫療包止了血
+    this.fought = false; // 打過一場了（被敵人盯上，或偷襲得手）
+    this.peace = 0;      // 沒有敵人追著打幾秒了
     this.cur = null;  // 顯示中的步驟或提示
     this.t = 0;       // 顯示了幾秒
     this.resting = new Map(); // 沒照做而收起的提示 → 還要隔幾秒
     this.doneT = 0;   // 打勾剩餘秒數
     this.grab = ordered && !this.learned.has('grab') ? grab : null; // 還沒學會 Shift＋左鍵：只能這樣拿
     this.balkT = this.balks = 0;  // 剛剛想用拖曳拿：還要顯示幾秒、總共幾次
-    this.gates = ordered ? gates.filter((g) => !g.needs.every((id) => this.learned.has(id))).map((g) => ({ ...g, tree: new BurningTree(raid, g.area) })) : [];
     this.before = { heal: null, slot: raid.player.cur, weapon: null, mag: 0 };
   }
 
@@ -89,12 +96,13 @@ export class Tutorial {
   }
   /** 撿來的槍用哪種彈藥 */
   get caliber() { const { gun } = this; return gun ? ITEMS[gun.id].weapon.ammo : 'long'; }
-  /** 還有樹擋著路 */
-  get gated() { return this.gates.some((g) => g.tree.t < 0); }
+  /** 還沒學完奔跑與翻滾：先不教攻擊 */
+  get teachingMoves() { return this.steps.some((s) => s.id === 'moves') && !this.learned.has('moves'); }
 
   /** 第一次搜刮：不給拖曳，改提示按鍵。回傳有沒有擋下來 */
-  balk() {
+  balk(item) {
     if (!this.grab) return false;
+    this.balkItem = item;
     this.balkT = BALK_TIME;
     this.balks++;
     return true;
@@ -108,17 +116,6 @@ export class Tutorial {
     this.learned.add('grab');
   }
 
-  /** 學完了就燒垮擋路的樹；前面沒學的選修步驟不再教 */
-  updateGates(dt) {
-    for (const { needs, tree } of this.gates) {
-      tree.update(dt);
-      if (tree.t >= 0 || !needs.every((id) => this.learned.has(id))) continue;
-      tree.burn();
-      const last = Math.max(...needs.map((id) => this.steps.findIndex((s) => s.id === id)));
-      for (const s of this.steps.slice(0, last)) if (s.time) this.resting.set(s.id, Infinity);
-    }
-  }
-
   carried(test) { const { bag } = this.raid.player; return [bag.pockets, bag.pack].some((g) => g?.items.some(test)); }
 
   /** 帶著的醫療用品在快捷欄的哪個數字鍵，沒有就是 0 */
@@ -128,8 +125,10 @@ export class Tutorial {
 
   update(dt) {
     this.watch();
+    const fighting = hunting(this.raid).length > 0;
+    if (fighting || this.raid.kills) this.fought = true;
+    this.peace = fighting ? 0 : this.peace + dt;
     this.balkT = Math.max(0, this.balkT - dt);
-    this.updateGates(dt);
     this.quiet = this.calm && !this.cur ? this.quiet + dt : 0;
     if (this.doneT > 0) {
       this.doneT -= dt;
@@ -182,9 +181,11 @@ export class Tutorial {
 
   choose() {
     const open = (s) => !this.learned.has(s.id) && !this.resting.has(s.id);
+    const from = this.raid.player.pos.distanceTo(this.start);
     const showing = this.tips.indexOf(this.cur);
     const next = this.tips.find((s, i) => open(s) && (i === showing || TIPS[s.id].when(this, s)))
-      ?? this.steps.find((s) => open(s) && (STEPS[s.id].ready?.(this) ?? true)) ?? null;
+      ?? this.steps.find((s) => open(s) && (from > s.away || (s.away && s === this.cur)))
+      ?? this.steps.find((s) => open(s) && !(from > s.near) && (STEPS[s.id].ready?.(this) ?? true)) ?? null;
     if (next !== this.cur) {
       this.cur = next;
       this.t = this.ran = 0;
@@ -222,22 +223,30 @@ export class Tutorial {
     return best;
   }
 
-  /** 要顯示的提示 { id, text, done 剛做到, nudge 提醒過幾次, at 標在哪個位置上（null = 角色下方）}；沒有就是 null */
+  /** 同時教的幾個按鍵排成一行，{ } 內是已經做到的 */
+  partsText({ parts }) { return parts.map(({ id, text }) => (this.learned.has(id) && this.doneT <= 0 ? `{${text}}` : text)).join('　'); }
+
+  /** 要顯示的提示 { id, text, done 剛做到, nudge 提醒過幾次, at 標在哪個位置上（null = 角色下方）,
+   *  item 背包開著時標在哪件物品上方 { loot 在搜刮的那一邊, test(東西) }，null = 畫面上方 }；沒有就是 null */
   get view() {
     const { cur, raid } = this, w = raid.player.weapon;
     if (!cur || !raid.player.alive) return null;
-    if (this.grab && this.balkT > 0 && raid.lootTarget) return { id: `${cur.id}|grab`, text: this.grab, done: false, nudge: this.balks, at: null };
-    const [far, near] = (this.caliber === 'small' && cur.small) || [cur.text, cur.loot];
-    let text = cur.hot && this.healKey ? cur.hot.replace('#', this.healKey) : far, at = null;
+    if (this.grab && this.balkT > 0 && raid.lootTarget) return { id: `${cur.id}|grab`, text: this.grab, done: false, nudge: this.balks, at: null, item: { loot: true, test: (it) => it === this.balkItem } };
+    const [far, near] = (this.caliber === 'small' && cur.small) || [cur.text ?? this.partsText(cur), cur.loot];
+    let text = cur.hot && this.healKey ? cur.hot.replace('#', this.healKey) : far, at = null, item = null;
     const done = this.doneT > 0;
     if (this.tips.includes(cur)) {
       if (cur.melee && w?.kind === 'melee') text = w.def.backstab > 1 ? cur.stab : cur.melee;
     } else if (raid.invOpen) {
-      const { lootTarget: open } = raid, find = STEPS[cur.id].find;
+      const { lootTarget: open } = raid, { find, own } = STEPS[cur.id];
       if (open && find && !done && !onBody(open).some((it) => find(it, this))) text = '[Tab] 換一具遺體';
-      else text = (open && near) || cur.inv || text;
+      else {
+        text = (open && near) || cur.inv || text;
+        const test = open && near ? find : own;
+        if (test) item = { loot: !!(open && near), test: (it) => test(it, this) };
+      }
     } else if (cur.draw && !this.guns.includes(w)) text = cur.draw;
     else if (!done) at = this.target?.pos ?? null;
-    return { id: cur.id, text, done, nudge: Math.floor(this.t / TIP_NUDGE), at };
+    return { id: cur.id, text, done, nudge: Math.floor(this.t / TIP_NUDGE), at, item };
   }
 }

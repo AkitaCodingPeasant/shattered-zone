@@ -91,7 +91,7 @@ body.cinema #fps { visibility: hidden; }
 #hud.talking :is(#status, #buffs, #skill-row, #weapon) { visibility: hidden; }
 #hud.talking #actions { left: auto; right: calc(max(24px, 50vw - 640px) + 14px); bottom: 34px; transform: none; min-width: 200px; }
 #hud.talking #prompt { bottom: 196px; }
-/* 提示欄（ui/hintBar.js）：按鍵提示與任務進度。平常在角色下方，.at 標在遺體上，.over 背包開著時移到上方中央 */
+/* 提示欄（ui/hintBar.js）：按鍵提示與任務進度。平常在角色下方，.at 標在遺體上，.over 背包開著時移到上方中央，.item 標在背包裡的物品上方 */
 #tip {
   position: fixed; translate: -50% 0; pointer-events: none; display: flex; align-items: center; gap: 7px; white-space: nowrap;
   font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 0 4px #000, 0 2px 6px #000;
@@ -99,12 +99,17 @@ body.cinema #fps { visibility: hidden; }
 #tip.hidden { display: none; }
 #tip.at { translate: -50% -100%; font-size: 18px; --key: 32px; }
 #tip.over { left: 50%; top: 10px; font-size: 17px; --key: 28px; padding: 6px 16px; background: rgba(0,0,0,.88); border-radius: 4px; }
+#tip.item { translate: -50% -100%; }
+#tip.item::before { content: ''; position: absolute; left: 50%; top: 100%; translate: -50% 0; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(0,0,0,.88); }
 #tip .key { box-sizing: border-box; height: var(--key, 40px); transition: background .12s, color .12s, translate .12s; }
 #tip kbd {
   display: inline-flex; align-items: center; justify-content: center; min-width: var(--key, 40px); padding: 0 10px 3px; font: inherit; font-size: .9em;
   color: #1c1a14; background: #f2e9d2; border-radius: 6px; box-shadow: inset 0 -4px 0 #b9a878, 0 2px 8px rgba(0,0,0,.7); text-shadow: none;
 }
 #tip kbd.on { background: #ffcf5a; translate: 0 2px; box-shadow: inset 0 -2px 0 #b98a2a, 0 0 14px rgba(255,200,80,.8); }
+#tip .ok { display: inline-flex; align-items: center; gap: 7px; color: #8fe6a8; }
+#tip .ok::after { content: '✓'; }
+#tip .ok kbd { background: #8fe6a8; box-shadow: inset 0 -2px 0 #4f9a68; }
 #tip .mouse { filter: drop-shadow(0 2px 4px #000); }
 #tip .mouse .line { fill: none; stroke: #f2e9d2; stroke-width: 2.4; }
 #tip .mouse .hit { fill: #f2e9d2; transition: fill .12s; }

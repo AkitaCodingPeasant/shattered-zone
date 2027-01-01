@@ -24,7 +24,7 @@ export const SCRIPTED_MAPS = {
   opening: {
     startHp: 45,
     squads: [
-      // 林間小路與南側小徑：擋路的樹（tutorial.js 的 gates）燒垮、玩家走過去之前不動。第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
+      // 林間小路與南側小徑：玩家走近之前不動，留時間練習奔跑與翻滾。第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
       { faction: 'raider', style: 'sentry', wake: TRAIL_NEAR, members: [{ type: 'bandit', at: [89, 51], face: 95, weapon: 'dagger', armor: FUR }] },
       { faction: 'raider', style: 'post', wake: TRAIL_NEAR, members: [{ type: 'bandit', at: [99, 51], face: 270, weapon: 'hatchet', armor: FUR_STUD }] },
       // 南側小徑：守在轉彎後

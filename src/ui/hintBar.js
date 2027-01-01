@@ -5,6 +5,8 @@ const LOW = 236;          // 平常離畫面底部多少像素：角色下方、
 const EDGE = { x: 90, top: 70, bottom: 190 }; // 標在遺體上時，離畫面邊緣至少多遠
 const HEAD = 0.9;         // 標在物體上方幾公尺
 const LIFT = 22;          // 再往上抬多少像素，不壓到遺體
+const ITEM_GAP = 8;       // 標在背包物品上方時隔多少像素
+const SIDES = { loot: /^(loot|body)/, own: /^(pocket|pack)$/ }; // 搜刮的那一邊、自己身上
 const _v = new THREE.Vector3();
 
 /** 鍵帽文字 → 有沒有按著 */
@@ -51,7 +53,7 @@ export class HintBar {
     if (n && (n.t -= dt) <= 0) this.notices.shift();
 
     const id = n ? n.id : tip.id;
-    const html = n ? noticeHTML(n) : tip.text.replace(/\[(.+?)\]/g, (_, key) => keyHTML(key));
+    const html = n ? noticeHTML(n) : tip.text.replace(/\{(.+?)\}/g, '<span class="ok">$1</span>').replace(/\[(.+?)\]/g, (_, key) => keyHTML(key));
     if (html !== this.html || this.shown == null) el.innerHTML = this.html = html;
     el.classList.toggle('quest', !!n);
     el.classList.toggle('done', !!tip?.done);
@@ -62,7 +64,7 @@ export class HintBar {
       el.animate([{ opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1.08, offset: 0.6 }, { opacity: 1, scale: 1 }], { duration: 320, easing: 'ease-out' });
     }
     if (tip) this.updateKeys(tip, raid.input);
-    this.place(raid, tip?.at ?? null, actions);
+    this.place(raid, tip, actions);
   }
 
   /** 按著的鍵帽亮起；拖太久還沒做就跳一下 */
@@ -75,8 +77,34 @@ export class HintBar {
     this.nudge = tip.nudge;
   }
 
-  place(raid, at, actions) {
-    const { style } = this.el;
+  /** 背包裡符合的那件物品的格子；還沒搜出來或不在畫面上就是 null */
+  cellOf(raid, { loot, test }) {
+    for (const cell of raid.ui.el.inv.querySelectorAll('.cell[data-src]')) {
+      if (!SIDES[loot ? 'loot' : 'own'].test(cell.dataset.src)) continue;
+      const it = raid.invList(cell.dataset.src)?.get(+cell.dataset.idx);
+      if (it && !it.hidden && test(it)) return cell;
+    }
+    return null;
+  }
+
+  /** 標在物品正上方，不超出畫面。回傳有沒有標；剛做到時物品已經拿走，留在原地打勾 */
+  placeOnItem(raid, tip) {
+    const { el } = this;
+    if (tip?.done && el.classList.contains('item')) return true;
+    const r = tip?.item && this.cellOf(raid, tip.item)?.getBoundingClientRect();
+    if (!r?.width) return false;
+    el.classList.add('item');
+    const half = el.offsetWidth / 2 + ITEM_GAP;
+    el.style.left = `${Math.min(innerWidth - half, Math.max(half, r.left + r.width / 2))}px`;
+    el.style.top = `${Math.max(el.offsetHeight + ITEM_GAP, r.top - ITEM_GAP)}px`;
+    el.style.bottom = 'auto';
+    return true;
+  }
+
+  place(raid, tip, actions) {
+    const { style } = this.el, at = tip?.at ?? null;
+    if (raid.invOpen && this.placeOnItem(raid, tip)) { this.el.classList.remove('at'); return; }
+    this.el.classList.remove('item');
     this.el.classList.toggle('at', !!at);
     if (raid.invOpen) { style.left = style.top = style.bottom = ''; return; }
     if (at) {

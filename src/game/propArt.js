@@ -1327,28 +1327,6 @@ function buildCampfire() {
   return root;
 }
 
-/** 橫在路上燒著的倒木（新手關的路障），沿 x 軸躺著。userData：flames 火焰、glow 地上的火光 */
-export function buildBurningTree(length) {
-  const root = new THREE.Group(), flames = new THREE.Group(), half = length / 2;
-  const flame = (r, h, x, z) => mapTo(new THREE.ConeGeometry(r, h, 6).translate(x, h / 2, z), 'flame');
-  const branch = (x, side, tilt) => mapTo(new THREE.CylinderGeometry(0.06, 0.13, 1.3, 6).translate(0, 0.65, 0).rotateX(side * tilt).translate(x, 0.5, 0), 'bark');
-  const body = new THREE.Mesh(merge([
-    ...lie(trunk(0.46, length), 0, 0.44, 0),
-    ...Array.from({ length: Math.ceil(length / 1.3) }, (_, k) => branch(-half + 0.7 + k * 1.3, k % 2 ? 1 : -1, 0.5 + 0.25 * (k % 3))),
-  ]), propMaterial());
-  body.castShadow = body.receiveShadow = true;
-  const fire = [];
-  for (let x = -half + 0.5, k = 0; x < half; x += 0.75, k++) {
-    fire.push(flame(0.24, 0.75 + 0.3 * (k % 3), x, 0.12 * (k % 2 ? 1 : -1)), flame(0.15, 0.55 + 0.15 * (k % 2), x + 0.3, 0.3 * (k % 2 ? -1 : 1)));
-  }
-  flames.position.y = 0.62;
-  flames.add(new THREE.Mesh(merge(fire), propMaterial()));
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(length + 4, 7).rotateX(-Math.PI / 2).translate(0, 0.05, 0), glowMaterial());
-  root.add(body, flames, glow);
-  Object.assign(root.userData, { flames, glow });
-  return root;
-}
-
 let groundGlow = null;
 function glowMaterial() {
   if (groundGlow) return groundGlow;
