@@ -2,6 +2,7 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/arm
 import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
 import { modEffects, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
+import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, BARTER, barterOf } from '../data/traders.js';
@@ -52,6 +53,7 @@ const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'de
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
 const RESTOCK_AMMO = 80; // 補齊時每種彈藥補到的數量
 const RESTOCK_POTIONS = 3; // 補齊時每種藥水補到的瓶數
+const RESTOCK_KITS = 3; // 補齊時每種醫療包補到的數量，只算沒用過的
 const RESTOCK_MONEY = 10000; // 每按一次補齊軍械庫給的錢
 const PACK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].pack);
 const DEPLOY_DEFAULT_MAP = 'harbor'; // 選地圖畫面預設選的地圖（還沒開放就選清單中最後一張開放的）
@@ -228,7 +230,7 @@ export class StashScreen {
       if (e.data?.type === 'map-ready' && e.data.map === this.viewMap) $('deploy').classList.add('shown');
       if (e.data?.type === 'map-escape' && !$('btn-deploy').disabled) { window.focus(); this.closeDeploy(); }
     });
-    // Dev：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、材料（每種補到製作、擴建或以物易物單次最多要用的數量）、藥水與彈藥，倉庫升到滿級，再給 RESTOCK_MONEY 元
+    // Dev：補齊武器、符文、召喚護符、刻印、配件、盔甲、背包、鑰匙、材料（每種補到製作、擴建或以物易物單次最多要用的數量）、醫療包、藥水與彈藥，倉庫升到滿級，再給 RESTOCK_MONEY 元
     $('btn-restock').addEventListener('click', () => this.mutate((c) => {
       const { stash } = c, { vault } = c.save.loadout;
       const grown = !!nextStash(c.save);
@@ -280,10 +282,11 @@ export class StashScreen {
         if (need > 0) store.box_ammo(makeItem(id, need));
       }
       for (const id of Object.keys(POTIONS)) for (let n = all.filter((it) => it.id === id).length; n < RESTOCK_POTIONS; n++) store.box_potion(makeItem(id));
+      for (const id of Object.keys(MEDKITS)) for (let n = all.filter((it) => it.id === id && !kitOpened(it)).length; n < RESTOCK_KITS; n++) put(makeItem(id));
       c.save.money += RESTOCK_MONEY;
       c.save.devForce = true; // 任務頁多出「強制交付」
       const got = [added && `${added} 把武器`, mods && `${mods} 個配件`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
-      this.flash(`${got ? `補齊了 ${got}、藥水與彈藥` : '武器、配件與鑰匙已齊全，藥水與彈藥已補滿'}，${grown ? '倉庫升到滿級，' : ''}獲得 $${fmt(RESTOCK_MONEY)}`);
+      this.flash(`${got ? `補齊了 ${got}、醫療包、藥水與彈藥` : '武器、配件與鑰匙已齊全，醫療包、藥水與彈藥已補滿'}，${grown ? '倉庫升到滿級，' : ''}獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
     $('btn-trust').addEventListener('click', () => this.mutate((c) => { maxTrust(c.save); this.flash('所有商人的信任已滿'); }));
     $('btn-unlock').addEventListener('click', () => this.mutate((c) => { unlockAll(c.save); this.flash('所有地圖、商人與任務商品已開放'); }));

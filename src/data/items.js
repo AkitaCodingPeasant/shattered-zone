@@ -438,8 +438,8 @@ export const engraveFits = (engId, weaponId) => {
 /** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件，OWN_AMMO 是敵人自己武器的彈藥（ownAmmo）。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
-  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 9, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
-  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 15, 1, 1], ['kit_fine', 3, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 4, 1, 1], ['kit_fine', 2, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 5, 1, 1], ['kit_fine', 5, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
   captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20],
     ['potion_regen', 0.4, 1, 1], ['potion_iron', 0.4, 1, 1], ['potion_haste', 0.4, 1, 1], ['potion_focus', 0.4, 1, 1], ['potion_revive', 0.15, 1, 1]] },
 };
@@ -533,7 +533,7 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
   for (const [id, p] of packs[tableId] || []) {
     if ((r -= p) < 0) {
       const it = makeItem(own(id));
-      it.contents = rollLoot(tableId, swap);
+      it.contents = rollWorn(LOOT[tableId], swap);
       return it;
     }
   }
@@ -685,7 +685,9 @@ export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]
 
 /** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
 export const rollLoot = (tableId, swap) => rollTable(LOOT[tableId], swap);
-/** 骰一張掉落表 { rolls, entries }（格式同 LOOT）。醫療包是用過的 */
+/** 同 rollTable，但醫療包是用過的：敵人身上帶的用這個 */
+export const rollWorn = (t, swap) => rollTable(t, swap).map(wearFoundKit);
+/** 骰一張掉落表 { rolls, entries }（格式同 LOOT） */
 export function rollTable(t, swap = {}) {
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
@@ -694,7 +696,7 @@ export function rollTable(t, swap = {}) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(wearFoundKit(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max)))); break; }
+      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max))); break; }
     }
   }
   return out;

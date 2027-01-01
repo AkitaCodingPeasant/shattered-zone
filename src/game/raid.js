@@ -6,14 +6,14 @@ import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { rollBossSite, simulationStart } from '../data/bossSites.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { ENEMY_AUDIO, MAX_PAN, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
-import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
+import { MERCENARY_EVASION_REACTION_WINDOW, mercKitDrop } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
+import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, LOOT, rollLoot, rollWorn, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
 import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
@@ -700,7 +700,7 @@ export class Raid {
     const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
     const gear = e.spawnGear;
     const swap = ownAmmo(e.weapon?.id);
-    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
+    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollWorn(LOOT[e.t.loot], swap)).flat();
     // haul 指定背什麼、裡面裝什麼 { id, items }（localEventKinds.js）
     e.pack = e.haul ? Object.assign(makeItem(e.haul.id), { contents: e.haul.items }) : gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
     e.bag = new Carry(pockets, () => e.pack);
@@ -2316,6 +2316,7 @@ export class Raid {
     killer?.squad?.onKill(e);
     killer?.reportKill?.(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
+    if (e.spawnGear) items.push(...mercKitDrop([...items, ...(e.pack?.contents ?? [])]));
     let heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];

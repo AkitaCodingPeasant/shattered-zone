@@ -1,7 +1,8 @@
 import { GATE_GUNNER } from './gatekeeper.js';
 import { AMMO_GROUPS, ARMOR_IDS, ITEMS, WEAPON_IDS, makeItem, rarityOf } from './items.js';
 import { MASTER_ARMOR, armorIndex } from './armor.js';
-import { pick, randInt } from '../core/util.js';
+import { wearFoundKit } from './medkits.js';
+import { pick } from '../core/util.js';
 
 // 傭兵出戰裝備。輕裝、一般、全裝的比例依地圖強度（difficulty.js 的 mercenaries）。
 export const MERCENARY_REACTION = 0.6;
@@ -59,7 +60,18 @@ function pickAmmo(group) {
 }
 // 身上帶的備彈總價上限：貴的彈藥帶得少（鉛丸約 36 發穿甲 5、13 發穿甲 6），另外最多一疊
 const AMMO_WORTH = 2400;
-const FULL_KIT_LEFT = [60, 90]; // 全裝帶的精製藥包剩多少耐久
+// 每名傭兵至少帶一個精製藥包；再多帶一個的機率，抽中就再抽一次，最多 MAX_KITS 個
+const EXTRA_KIT = { light: 0.1, regular: 0.3, full: 0.5 };
+const MAX_KITS = 3;
+const MERC_KIT = 'kit_fine';
+const mercKit = () => wearFoundKit(makeItem(MERC_KIT));
+function rollKits(tier) {
+  const kits = [mercKit()];
+  while (kits.length < MAX_KITS && Math.random() < EXTRA_KIT[tier]) kits.push(mercKit());
+  return kits;
+}
+/** 傭兵陣亡時補掉的精製藥包：生前用光了才有，carried 是身上剩的所有物品。沒有就是空陣列 */
+export const mercKitDrop = (carried) => (carried.some((it) => it.id === MERC_KIT) ? [] : [mercKit()]);
 const armor = [0, 1].map((i) => ARMOR_IDS.filter((id) => ordinary(id) && !MASTER_ARMOR.includes(id) && armorIndex(id) === i));
 // 胸甲、頭盔隨機一種，抗射 5 級的權重較低：少數傭兵才穿
 const HEAVY_WEIGHT = 0.25;
@@ -87,7 +99,7 @@ export function rollMercenaryLoadout(weights, { heavy = false, evasions = ['roll
   const ammoGroup = ITEMS[weapon].weapon.ammo;
   const ammo = ammoGroup && (full ? pickAmmo(AMMO_GROUPS[ammoGroup]) : ammoGroup);
   const supplies = ammo ? [makeItem(ammo, Math.min(ITEMS[ammo].stack, Math.round(AMMO_WORTH / ITEMS[ammo].value)))] : [];
-  if (!light) supplies.push(full ? Object.assign(makeItem('kit_fine'), { left: randInt(...FULL_KIT_LEFT) }) : makeItem('kit_basic'));
+  supplies.push(...rollKits(tier));
   if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
   const worn = light ? [null, null] : [pickArmor(armor[0]), pickArmor(full ? armor[1] : [null, ...armor[1]])];
   if (heavy) heavyArmor.forEach((ids, i) => { worn[i] = pick(ids); });

@@ -26,14 +26,14 @@ const masterMod = (key) => ({ id: `mod_${key}`, group: '專屬配件', station: 
 
 export const RECIPES = [
   { id: 'kit_basic', group: '醫療包', station: 'herbs', level: 1, out: ['kit_basic', 2], needs: [['herbs', 3], ['suture', 1]] },
-  { id: 'kit_leather', group: '醫療包', station: 'herbs', level: 1, out: ['kit_leather', 1], needs: [['herbs', 5], ['suture', 2], ['leather', 3]] },
+  { id: 'kit_leather', group: '醫療包', station: 'herbs', level: 2, out: ['kit_leather', 1], needs: [['herbs', 5], ['suture', 2], ['leather', 3]] },
   { id: 'doctor_bag', group: '器具', station: 'herbs', level: 1, out: ['doctor_bag', 1], needs: [['scalpel', 1], ['bonesaw', 1], ['suture', 1], ['distiller', 1]] },
-  { id: 'kit_fine', group: '醫療包', station: 'herbs', level: 2, out: ['kit_fine', 1], needs: [['herbs', 5], ['suture', 2], ['leather', 1]] },
+  { id: 'kit_fine', group: '醫療包', station: 'herbs', level: 1, out: ['kit_fine', 1], needs: [['herbs', 5], ['suture', 2], ['leather', 1]] },
   { id: 'potion_haste', group: '藥水', station: 'herbs', level: 2, out: ['potion_haste', 1], needs: [['herbs', 5], ['salt', 4], ['tobacco', 3], ['spirits', 1], ['distiller', 1]] },
   { id: 'potion_regen', group: '藥水', station: 'herbs', level: 2, out: ['potion_regen', 1], needs: [['herbs', 8], ['distiller', 2], ['spirits', 2], ['copperpot', 1]] },
   { id: 'potion_focus', group: '藥水', station: 'herbs', level: 3, out: ['potion_focus', 1], needs: [['herbs', 6], ['distiller', 2], ['candles', 3], ['rune_ink', 1]] },
   { id: 'potion_iron', group: '藥水', station: 'herbs', level: 3, out: ['potion_iron', 1], needs: [['herbs', 6], ['distiller', 2], ['iron_bar', 2], ['amber', 1]], minutes: 10 },
-  { id: 'kit_chest', group: '醫療包', station: 'herbs', level: 3, out: ['kit_chest', 1], needs: [['doctor_bag', 1], ['herbs', 5], ['suture', 2], ['cloth_bolt', 1]], minutes: 10 },
+  { id: 'kit_chest', group: '醫療包', station: 'herbs', level: 2, out: ['kit_chest', 1], needs: [['doctor_bag', 1], ['herbs', 5], ['suture', 2], ['cloth_bolt', 1]], minutes: 10 },
   { id: 'potion_revive', group: '藥水', station: 'herbs', level: 3, out: ['potion_revive', 1], needs: [['herbs', 10], ['distiller', 2], ['amber', 2], ['ruby', 1]], minutes: 20 },
   { id: 'toolkit', group: '工具', station: 'workbench', level: 1, out: ['toolkit', 1], needs: [['tool_hammer', 1], ['tool_tongs', 1], ['tool_wrench', 1], ['tool_saw', 1]] },
   ...['rune_quake', 'rune_wall', 'rune_brand', 'rune_blink'].map(rune),

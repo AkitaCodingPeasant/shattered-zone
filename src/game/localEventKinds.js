@@ -1,6 +1,6 @@
 import { BOUNTY, BOUNTY_NAMES, COURIER, COURIER_BAG, COURIER_KEYS, EASY_HAUL, HAUL, PRIZE, SCAVENGER, STANDOFF, STRANDED, strandedCargo } from '../data/localEvents.js';
 import { CONVOY } from '../data/raidEvents.js';
-import { makeItem, rollTable } from '../data/items.js';
+import { makeItem, rollTable, rollWorn } from '../data/items.js';
 import { pick, rand, shuffle } from '../core/util.js';
 import { CargoWagon } from './cargoWagon.js';
 import { enemyProfile } from './enemy.js';
@@ -105,7 +105,7 @@ class Standoff extends LocalKind {
 class Scavenger extends LocalKind {
   start() {
     const { raid } = this, table = this.map.easy ? EASY_HAUL : HAUL;
-    const items = table.tables.flatMap((t) => rollTable(t));
+    const items = table.tables.flatMap((t) => rollWorn(t));
     if (Math.random() < (table.gem ?? 0)) items.push(makeItem(pick(table.gems)));
     const e = this.prey = new Grunt(raid, 'bandit', this.site, 'wanderer', { ...enemyProfile('bandit', 'wanderer', raid.difficulty), run: SCAVENGER.run });
     e.haul = { id: table.pack, items };
@@ -292,7 +292,7 @@ class Courier extends LocalKind {
     this.d.squad({ faction: this.faction, size: COURIER.guards + 1, at: this.route[0], captain: false, march: { pace }, prepare: ([courier]) => {
       this.courier = courier;
       courier.name = `${FACTIONS[this.faction].name}・信差`;
-      courier.haul = { id: COURIER_BAG.pack, items: [makeItem(pick(COURIER_KEYS)), ...rollTable(COURIER_BAG.table)] };
+      courier.haul = { id: COURIER_BAG.pack, items: [makeItem(pick(COURIER_KEYS)), ...rollWorn(COURIER_BAG.table)] };
     } }, (g) => { this.group = g; g.follow(this.route.slice(1)); });
   }
 
@@ -335,7 +335,7 @@ class Bounty extends LocalKind {
   start() {
     this.faction = pick(this.map.bounty);
     this.name = pick(BOUNTY_NAMES[this.faction]);
-    this.d.squad({ faction: this.faction, size: BOUNTY.size, at: this.site, leader: BOUNTY.boost, carry: [makeItem('bounty_bag'), ...rollTable(PRIZE)], prepare: ([boss]) => {
+    this.d.squad({ faction: this.faction, size: BOUNTY.size, at: this.site, leader: BOUNTY.boost, carry: [makeItem('bounty_bag'), ...rollWorn(PRIZE)], prepare: ([boss]) => {
       this.boss = boss;
       boss.name = this.name;
     } }, (g) => { this.group = g; });
