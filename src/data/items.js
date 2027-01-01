@@ -53,7 +53,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
  *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復血量、mana 每次回復魔力、every 回復間隔秒數、move 移速倍率、stamina 奔跑不耗體力、freeSkill 位移技能沒有冷卻
- * alt 副攻擊（Q），是 meleeStats.js 的一段招式。長槍類火器預設是 butt 槍托，配件可以改數值或換成別的；近戰依 MELEE_ALT，裝了刻印就沒有
+ * alt 副攻擊（Q），是 meleeStats.js 的一段招式。長槍類火器預設是 butt 槍托，配件可以改數值或換成別的；弩是 shove 推擊；近戰依 MELEE_ALT，裝了刻印就沒有
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
  * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗近戰）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
@@ -324,6 +324,7 @@ for (const d of Object.values(ITEMS)) {
   d.weapon.aimView ??= BASE_VIEW;
   d.weapon.aimPush ??= 6;
   if (d.weapon.kind === 'gun' && d.weapon.slot === 'main') d.weapon.alt ??= MELEE_ATTACKS.butt[0];
+  if (d.weapon.kind === 'xbow' && d.weapon.slot === 'main' && !d.fixedEngrave) d.weapon.alt ??= MELEE_ATTACKS.shove[0];
 }
 for (const [id, d] of Object.entries(ITEMS)) if (d.weapon?.kind === 'melee') d.weapon.alt = meleeAlt(id, d.weapon);
 

@@ -38,7 +38,7 @@ const AIM = [
 const ALT = [
   ['副攻擊（Q）', (d) => d.alt?.damage ?? 0, (v, d) => (d.alt ? `${d.alt.name} ${n1(v)}・穿甲 ${d.alt.pen}・${d.alt.blunt ? '鈍器' : '利器'}` : '—'), 1],
   ['副攻擊前搖', (d) => d.alt?.windup ?? 0, (v) => (v ? `${v.toFixed(2)}s` : '—'), -1],
-  ['副攻擊冷卻', (d) => d.alt?.cooldown ?? 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
+  ['副攻擊冷卻', (d) => d.alt?.cooldown ?? 0, (v, d) => (v ? `${n1(v)}s` : d.alt ? '無' : '—'), -1],
   ['副攻擊擊退', (d) => d.alt?.knock ?? 0, (v) => (v ? `${n1(v)}m` : '—'), 1],
 ];
 const OPTIONAL = new Set(['連發', '拉栓／上弦', ...ALT.map(([name]) => name)]); // 兩邊都沒有就不列
@@ -84,7 +84,7 @@ function statDefs(kind) {
     ['拉栓／上弦', (d) => d.cycle || 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
     ['換彈時間', (d) => d.reload, (v, d) => (d.reloadEach ? `每發 ${v.toFixed(2)}s` : `${n1(v)}s`), -1],
     ['後座', (d) => d.recoilV, (v) => n1(v), -1],
-    noise, move, ...AIM, ...(kind === 'gun' ? ALT : []),
+    noise, move, ...AIM, ...ALT,
   ].filter(Boolean);
 }
 

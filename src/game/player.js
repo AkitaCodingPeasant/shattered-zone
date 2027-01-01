@@ -571,7 +571,7 @@ export class Player {
   updateAlt(dt, input, w) {
     const raid = this.raid, { alt } = w.def;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
-      if (this.heal || this.sprinting || this.altCooldown > ALT_BUFFER) playTone(300, 0.05, 0.05);
+      if (this.heal || this.sprinting || this.altCooldown > ALT_BUFFER) { if (!w.melee?.alt) playTone(300, 0.05, 0.05); } // 連按時，打到一半的不算按錯
       else this.engravePending = ALT_BUFFER;
     }
     if (!(this.engravePending > 0)) return;

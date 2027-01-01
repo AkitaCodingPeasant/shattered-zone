@@ -24,6 +24,7 @@ const PATHS = {
   thrust: 'M3 21L17 7M14 4l7-1-1 7zM3 13l4-4M11 21l4-4',
   smash: 'M6 3h12v7H6zM12 10v8M4 21l3-2M20 21l-3-2M9 21h6',
   // 副攻擊
+  shove: 'M3 12h11M10 8l4 4-4 4M18 4c3 5 3 11 0 16M14 3l4 1M14 21l4-1',
   kick: 'M4 3h6v9l9 3c2 1 2 2 2 4H4zM4 15h5M17 4v5M21 5l-2 5M13 5l2 5',
   sweep: 'M12 20L4 6M3 12C4 4 16 2 21 11M21 11l-5-1M21 11l1-5',
   crush: 'M6 9h12v6H6zM12 15v6M12 1v5M9 4l3 3 3-3M2 21h5M17 21h5',

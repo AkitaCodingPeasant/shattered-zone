@@ -181,6 +181,14 @@ const butt = [{
   followPose: { ...dagger[0].followPose, grip: [-0.10, -0.04, 0.16], blade: [0.06, 2.24, 0.18] },
 }];
 
+/** 推弩：弩收到胸前、弩頭抬高，整把往前推 */
+const shove = [{
+  ...dagger[0], followTime: 0.1,
+  windupPose: { ...dagger[0].windupPose, grip: [-0.02, 0.02, -0.18], blade: [-0.35, 0.3, 0], torso: [-0.06, 0.28, 0.04] },
+  impactPose: { ...dagger[0].impactPose, grip: [-0.12, 0.10, 0.36], blade: [-0.55, 0, 0] },
+  followPose: { ...dagger[0].followPose, grip: [-0.10, 0.08, 0.26], blade: [-0.45, 0, 0], torso: [0.17, -0.06, -0.04] },
+}];
+
 /** 踢擊：武器收在身側，前腳抬起來蹬出去 */
 const kick = [{
   followTime: 0.08, front: 1,
@@ -221,7 +229,7 @@ const POSES = {
   hatchet: [dagger[0], edgeDown(longsword[2])],
   pitchfork: spear,
   kick, sweep, crush: [{}],
-  butt, bayonet: [{ ...spear[0], windupPose: { ...spear[0].windupPose, grip: [0.08, 0.1, -0.25] } }],
+  butt, shove, bayonet: [{ ...spear[0], windupPose: { ...spear[0].windupPose, grip: [0.08, 0.1, -0.25] } }],
 };
 
 /** 武器 id → 連段（數值＋姿勢） */

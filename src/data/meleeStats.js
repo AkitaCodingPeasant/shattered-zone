@@ -28,9 +28,13 @@ export const MELEE_STATS = {
   butt: [
     { name: '槍托', damage: 20, pen: 1, range: 1.5, arc: 1.7, windup: 0.2, recover: 0.35, chainAt: 1, cooldown: 1.5, lunge: 0.25, knock: 1.2, stagger: 0.4, noise: 5, blunt: true, alt: true, glyph: 'butt' },
   ],
+  // 弩的副攻擊：用弩身推開，傷害比槍托低
+  shove: [
+    { name: '推擊', damage: 10, pen: 1, range: 1.5, arc: 1.7, windup: 0.2, recover: 0.35, chainAt: 1, cooldown: 1.5, lunge: 0.25, knock: 1.2, stagger: 0.4, noise: 5, blunt: true, alt: true, glyph: 'shove' },
+  ],
   // 刺刀：裝在槍口，取代槍托
   bayonet: [
-    { name: '刺刀', damage: 30, pen: 3, range: 2.2, width: 0.5, windup: 0.25, recover: 0.35, chainAt: 1, cooldown: 0.5, lunge: 0.5, knock: 0.4, stagger: 0.2, noise: 5, backstab: 1.5, alt: true, glyph: 'bayonet' },
+    { name: '刺刀', damage: 30, pen: 3, range: 2.2, width: 0.5, windup: 0.25, recover: 0.35, chainAt: 1, cooldown: 0, lunge: 0.5, knock: 0.4, stagger: 0.2, noise: 5, backstab: 1.5, alt: true, glyph: 'bayonet' },
   ],
   // 劍類的副攻擊：把人踢開
   kick: [
