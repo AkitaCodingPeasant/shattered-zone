@@ -1402,8 +1402,8 @@ export class Raid {
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw, def.smoke);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
-    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
-    const power = def.damage * (def.pellets || 1);
+    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音。只看槍本身，不算彈藥的傷害倍率
+    const power = def.blast ?? def.damage * (def.pellets || 1);
     const echo = power < 80 ? 0.35 : Math.min(1, 0.4 + (power - 80) / 100);
     const loud = Math.min(1, (def.noise ?? 36) / 36); // 噪音低的槍（刺客長銃）聽起來也小聲
     if (isPlayer) {

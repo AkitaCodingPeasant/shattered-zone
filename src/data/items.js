@@ -401,6 +401,7 @@ const SHOT_CACHE = new Map();
 /**
  * 武器數值 def 裝上彈藥 ammoId 後的射擊數值（傷害、彈丸數、散佈、穿甲 pen）。快取。
  * 密集霰彈：彈丸變多、每顆傷害變小，總傷害不變。
+ * blast：沒算彈藥的整發傷害（所有彈丸加總），決定槍聲的回音，換彈藥不會改變。
  */
 export function shotDef(def, ammoId) {
   const a = ammoOf(ammoId) || ammoOf(def.ammo);
@@ -411,6 +412,7 @@ export function shotDef(def, ammoId) {
   if (d) return d;
   d = { ...def, pen: a.pen, ammoId };
   const dmg = a.dmg ?? 1;
+  if (d.damage != null) d.blast = d.damage * (d.pellets || 1);
   if (d.damage != null) d.damage *= dmg;
   if (d.dmgMin != null) { d.dmgMin *= dmg; d.dmgMax *= dmg; }
   if (a.pellets && d.pellets) {
