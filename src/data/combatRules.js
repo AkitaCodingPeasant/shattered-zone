@@ -30,5 +30,9 @@ export function settleBloom(bloom, idle, dt) {
 // 散佈倍率：腰射（再乘武器的 hipSpread，射擊擴散不乘）、瞄準；散彈另外一組
 export const HIP_MUL = 1.8, AIM_MUL = 0.6;
 export const PELLET_HIP_MUL = 1.3, PELLET_AIM_MUL = 0.8;
+// 玩家腰射火器另外加的固定散佈（弧度）：main 主武器、side 短武器。不受配件影響，進入瞄準時逐漸歸零
+const HIP_ADD = { main: 0.05, side: 0.03 };
+/** 武器腰射時的固定散佈。霰彈、弩弓沒有；hipSpread 小於 1 的是腰射特別準的槍（杭特的獵槍），也沒有 */
+export const hipAdd = (def) => (def.kind === 'gun' && !(def.pellets > 1) && !(def.hipSpread < 1) ? HIP_ADD[def.slot] : 0);
 // 移動中的額外散佈（弧度）
 export const MOVE_SPREAD = 0.025, MOVE_SPREAD_BOW = 0.03;

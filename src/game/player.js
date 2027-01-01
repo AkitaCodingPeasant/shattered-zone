@@ -28,7 +28,7 @@ import { KitUse, missingHp } from './kitUse.js';
 import { PotionUse } from './potionUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
-import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
+import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL, hipAdd } from '../data/combatRules.js';
 import { stepKnock, drawHeight } from '../core/util.js';
 
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
@@ -719,7 +719,7 @@ export class Player {
     return d > 1.5 ? Math.atan2(aim.x - muzzle.x, aim.z - muzzle.z) : this.yaw;
   }
 
-  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
+  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散 + 火器腰射的固定散佈。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
   spreadOf(w) {
     if (!w || w.kind === 'melee') return w?.def.aimShot?.spread ?? 0;
     const pellets = (w.def.pellets || 1) > 1;
@@ -727,7 +727,7 @@ export class Player {
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
     const move = this.moving ? (w.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0;
     const mul = (h) => h + (aim - h) * this.aimK;
-    return (w.spread * wornSpread(w.item) + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip);
+    return (w.spread * wornSpread(w.item) + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip) + hipAdd(w.def) * (1 - this.aimK);
   }
 
   /** 武器磨損 amount 點耐久；藏身處、模擬器與競技場不會磨損 */
