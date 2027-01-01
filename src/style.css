@@ -884,6 +884,13 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #btn-table-return { margin-left: auto; }
 #btn-table-return { margin-left: auto; padding: 2px 10px; font-size: 13px; }
 #btn-table-close { padding: 2px 8px; }
+/* 倉庫的篩選：一排等寬的按鈕，和 12 格一樣寬 */
+#stash-filter { flex-shrink: 0; display: flex; gap: 3px; margin: 0 0 6px 2px; width: calc(var(--cs) * 12 + 22px); max-width: 100%; }
+#stash-filter button { flex: 1 1 0; min-width: 0; height: 25px; padding: 0 0 2px; font-size: 12px; line-height: 16px; white-space: nowrap; background: #1e231e; border: 1px solid #3a403a; color: #9aa39a; }
+#stash-filter button:is(:hover, .vhover):enabled { background: #2a312a; color: #d8d2c0; }
+#stash-filter button.on { border-color: #d9a441; color: #f0e6c8; background: #2f3a2f; }
+#stash-filter button:disabled, #btn-sort:disabled { opacity: .4; cursor: default; }
+#stash.shipping #stash-filter { display: none; }
 #stash-up { flex-shrink: 0; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 12px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-sizing: border-box; width: calc(var(--cs) * 12 + 22px); }
 #stash-up:not(:empty) { display: flex; }
 #stash-up:empty { display: none; }
