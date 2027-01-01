@@ -142,12 +142,12 @@ export const ENGRAVES = {
     range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地
     speed: 45,     // 公尺／秒
   },
-  // 風行長弓內建（game/fanShot.js）：凱隆的幻影站在身後 back 公尺，windup 秒後出手。count 支箭在 sweep 秒內順時針依序射出，鋪滿 arc（弧度），只耗 arrows 支；maxHits 同一個人最多中幾支
+  // 風行長弓內建（game/fanShot.js）：凱隆的幻影站在施放的位置，windup 秒後出手。count 支箭在 sweep 秒內順時針依序射出，鋪滿 arc（弧度），只耗 arrows 支；maxHits 同一個人最多中幾支
   fan: {
     name: '扇射', weapons: ['still_bow'], fixed: true,
-    desc: '召喚凱隆的幻影在你身後現身，0.5 秒後朝施放時的準星方向順時針連射 9 支箭，張開約 90 度，每支傷害 28，只耗 1 支箭。同一個敵人最多中 2 支。',
+    desc: '召喚凱隆的幻影在你的位置現身，0.5 秒後朝施放時的準星方向順時針連射 9 支箭，張開約 90 度，每支傷害 28，只耗 1 支箭。同一個敵人最多中 2 支。',
     mana: 35,
-    arrows: 1, count: 9, arc: Math.PI / 2, windup: 0.5, sweep: 0.2, back: 1.2, maxHits: 2,
+    arrows: 1, count: 9, arc: Math.PI / 2, windup: 0.5, sweep: 0.2, maxHits: 2,
     damage: 28, speed: 45, range: 30,
   },
   // 聖劍．豔陽內建（game/sunfire.js）。gap 每道火柱間隔、fall 從天而降的秒數、damage 無視盔甲，大到任何人都一擊斃命

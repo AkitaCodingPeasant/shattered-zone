@@ -1999,12 +1999,12 @@ export class Raid {
     this.makeNoise(owner.pos, def.noise);
   }
 
-  /** 幻影的站位：施放那一刻排在 owner 身後、瞄準準星，位置 pos、方向 yaw、高低 slope 與目標點 aim 之後都不再改變。身後是牆就貼著牆前 */
+  /** 幻影的站位：施放那一刻排在 owner 身後 def.back 公尺、瞄準準星，位置 pos、方向 yaw、高低 slope 與目標點 aim 之後都不再改變。身後是牆就貼著牆前 */
   phantomSpots(owner, def) {
     const p = owner.pos, aim = new THREE.Vector3().copy(this.aimHeightFor(owner));
     const yaw = Math.atan2(aim.x - p.x, aim.z - p.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
     return Array.from({ length: def.shots }, (_, i) => {
-      const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
+      const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back) || 1e-6; // back 是 0 時站在 owner 的位置
       const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
       const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
       const pos = new THREE.Vector3(p.x + ox * d, p.y, p.z + oz * d);

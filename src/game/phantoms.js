@@ -5,7 +5,7 @@ import { makeBossModel, makeGateGunner } from './bossModels.js';
 import { poseChibi } from './chibi.js';
 
 /**
- * 幻影：守將號角的火槍手、風行長弓召喚的凱隆。施放時在施放者身後浮現，站位與方向當下就固定，出手後消散。
+ * 幻影：守將號角的火槍手、風行長弓召喚的凱隆。施放時浮現（火槍手在施放者身後，凱隆在施放者的位置），站位與方向當下就固定，出手後消散。
  * 只有畫面，傷害由 raid.fireVolleyShot 與 fanShot.js 計算；站位見 raid.phantomSpots。
  * FIGURES：make 建模型，draws 每格動作的拉弓程度（施放中依序播放，出手後回到第一格），count 一次施放幾名，fired 第 i 名出手完了沒。
  */

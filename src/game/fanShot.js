@@ -18,12 +18,12 @@ export function limitFanHits(raid, shooter, arrows, maxHits, from = shooter.pos)
 }
 
 /**
- * 玩家的扇射（runes.js 的 ENGRAVES.fan）：凱隆的幻影在身後浮現，windup 秒後從正上方看順時針在 sweep 秒內依序射完。
+ * 玩家的扇射（runes.js 的 ENGRAVES.fan）：凱隆的幻影在施放的位置浮現，windup 秒後從正上方看順時針在 sweep 秒內依序射完。
  * 站位與方向在施放時固定，穿甲看施放時用的箭。箭由呼叫的人先扣掉
  */
 export function startFan(player, def, weapon) {
   const { raid } = player;
-  const fan = { def, weapon, t: 0, fired: 0, pen: weapon.shot.pen, offsets: fanOffsets(def.count, -def.arc), spots: raid.phantomSpots(player, { shots: 1, gap: 0, back: def.back }) };
+  const fan = { def, weapon, t: 0, fired: 0, pen: weapon.shot.pen, offsets: fanOffsets(def.count, -def.arc), spots: raid.phantomSpots(player, { shots: 1, gap: 0, back: 0 }) };
   raid.phantoms.call('archer', player, fan, () => player.fan === fan);
   return fan;
 }
