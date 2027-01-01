@@ -215,7 +215,7 @@ class Stranded extends LocalKind {
   start() {
     const { easy } = this.map;
     this.faction = pick(this.map.wagon);
-    this.wagon = new CargoWagon(this.raid, this.site, { items: () => rollTable(strandedCargo(this.faction, easy)) });
+    this.wagon = new CargoWagon(this.raid, this.site, { faction: this.faction, items: () => rollTable(strandedCargo(this.faction, easy)) });
     this.d.wagons.push(this.wagon);
     this.d.squad({ faction: this.faction, size: easy ? STRANDED.easyGuards : STRANDED.guards, at: this.site, captain: false, march: { formation: 'convoy' } }, (g) => { this.guards = g; this.wagon.giveTo(g); });
     this.phase = 'broken'; // broken 等人 → fixing 修車 → moving 拉走

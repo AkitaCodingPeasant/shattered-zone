@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { RACK_WALL } from '../data/hideout.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { eventMark } from '../ui/eventMarks.js';
+import { TROOP_COLORS } from './troopBadge.js';
 
 const SIZE = 512;
 // 貼圖分區（像素：x, y, 寬, 高）
@@ -1292,8 +1294,8 @@ function buildLedger() {
   return root;
 }
 
-/** 會動的馬車：車身和四個輪子分開，車頭朝 +z。userData.wheels 由演出轉動，userData.body 用來顛簸 */
-function buildWagon() {
+/** 會動的馬車：車身和四個輪子分開，車頭朝 +z。userData.wheels 由演出轉動，userData.body 用來顛簸。body 是車身的幾何（車頭朝 -z） */
+function buildWagon(body = wagonGeometry(false)) {
   const root = new THREE.Group(), { radius, x, z } = WAGON_WHEEL;
   const part = (geometry) => {
     const mesh = new THREE.Mesh(geometry, propMaterial());
@@ -1306,7 +1308,69 @@ function buildWagon() {
     mesh.position.set(a * x, radius, b * z);
     return mesh;
   }));
-  root.userData = { body: part(wagonGeometry(false).rotateY(Math.PI)), wheels, radius };
+  root.userData = { body: part(body.rotateY(Math.PI)), wheels, radius };
+  return root;
+}
+
+const cloths = new Map();
+/** 陣營布料：旗子的底色、兩側滾邊與中間的徽記（和事件橫幅同一個圖案）。每個陣營一份，貨車之間共用 */
+function clothMaterial(faction) {
+  if (cloths.has(faction)) return cloths.get(faction);
+  const { flag, stripe } = TROOP_COLORS[faction], css = (c) => `#${c.toString(16).padStart(6, '0')}`;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d');
+  c.fillStyle = css(flag);
+  c.fillRect(0, 0, 128, 128);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const edge = () => { c.fillStyle = css(stripe); for (const x of [5, 115]) c.fillRect(x, 0, 8, 128); };
+  edge();
+  const img = new Image();
+  img.onload = () => { c.drawImage(img, 7 * 4, 6 * 4, 34 * 4, 32 * 4, 14, 17, 100, 94); edge(); map.needsUpdate = true; }; // 只取旗面中間的徽記
+  img.src = `data:image/svg+xml,${encodeURIComponent(eventMark('', [faction]).svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"'))}`;
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide });
+  cloths.set(faction, material);
+  return material;
+}
+
+/** 押運貨車的車身：平頂的木箱，外面箍鐵條，車尾一把大鎖，車頭一盞燈。車頭朝 -z，底盤和篷布馬車一樣 */
+function cargoBodyGeometry() {
+  const parts = [
+    ...[-0.5, 0.5].map((z) => box('beam', [1.44, 0.1, 0.1], [0, 0.4, z])), box('beam', [0.5, 0.2, 1.3], [0, 0.5, 0]),
+    box('planks', [1.16, 0.82, 1.72], [0, 0.98, 0]),
+    box('beam', [1.28, 0.08, 1.86], [0, 0.58, 0]), box('beam', [1.3, 0.09, 1.88], [0, 1.43, 0]),
+    // 四角的鐵包角，前後兩道鐵箍繞過車頂
+    ...[-0.58, 0.58].flatMap((x) => [-0.86, 0.86].map((z) => box('iron', [0.11, 0.82, 0.11], [x, 0.98, z]))),
+    ...[-0.72, 0.72].flatMap((z) => [box('iron', [1.34, 0.04, 0.12], [0, 1.49, z]), ...[-0.6, 0.6].map((x) => box('iron', [0.05, 0.84, 0.12], [x, 0.98, z]))]),
+    // 車尾：門縫、橫閂與鎖
+    box('hole', [0.03, 0.72, 0.02], [0, 0.98, 0.87]), box('iron', [1.1, 0.1, 0.05], [0, 1.04, 0.89]), box('gold', [0.2, 0.2, 0.09], [0, 0.94, 0.94]),
+    // 車頭：駕駛座與燈
+    box('planks', [1.1, 0.07, 0.34], [0, 0.82, -1.04]), box('beam', [1.1, 0.06, 0.1], [0, 0.6, -1.16]),
+    box('iron', [0.06, 0.06, 0.24], [0.42, 1.4, -1.02]), box('flame', [0.13, 0.17, 0.13], [0.42, 1.25, -1.1]), ...[1.15, 1.35].map((y) => box('iron', [0.18, 0.04, 0.18], [0.42, y, -1.1])),
+    // 旗桿
+    mapTo(new THREE.CylinderGeometry(0.03, 0.035, 1.9, 6).translate(-0.5, 1.6, 0.98), 'beam'), box('beam', [0.05, 0.05, 0.72], [-0.5, 2.5, 1.26]),
+    ...[-1, 1].map((s) => box('beam', [0.08, 0.08, 0.62], [s * 0.26, 0.33, -1.02], -0.85)), // 車轅
+  ];
+  return merge(parts);
+}
+
+/**
+ * 事件的押運貨車，和地圖上的篷布馬車區別：車頂的披布與車尾的旗子是 faction 的顏色與徽記。
+ * 朝向與 userData 和 buildProp('wagon') 一樣。
+ */
+export function buildCargoWagon(faction) {
+  const root = buildWagon(cargoBodyGeometry()), { body } = root.userData;
+  const plane = (w, h) => new THREE.PlaneGeometry(w, h);
+  const plain = (g) => { const { uv } = g.attributes; for (let k = 0; k < uv.count; k++) uv.setY(k, 0.02); return g; }; // 垂在兩側的只有底色與滾邊
+  const cloth = new THREE.Mesh(merge([
+    plane(1.1, 1.36).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 1.52, 0),
+    ...[-1, 1].map((s) => plain(plane(1.1, 0.5)).rotateY(s * Math.PI / 2).translate(s * 0.68, 1.27, 0)),
+    plane(0.62, 0.8).rotateY(-Math.PI / 2).translate(0.5, 2.08, -1.28),
+  ]), clothMaterial(faction));
+  cloth.castShadow = cloth.receiveShadow = true;
+  body.add(cloth);
   return root;
 }
 
@@ -1420,7 +1484,7 @@ function buildShip() {
   return root;
 }
 
-const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: buildWagon };
+const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: () => buildWagon() };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {

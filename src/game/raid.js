@@ -93,7 +93,7 @@ import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
 import { ENEMY_BLADE } from './meleeTrails.js';
 import { makeWeaponMesh } from './models.js';
-import { buildProp } from './propArt.js';
+import { buildCargoWagon } from './propArt.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
@@ -3258,7 +3258,7 @@ export class Raid {
     this.mergeSample.clip.outline(true);
     mergeChibi(chibi, this.mergeSample.clip);
     samples.add(chibi, ...this.phantoms.samples);
-    samples.add(buildProp('wagon')); // 事件中途才出現的單件道具（貨車）：地圖上的道具是大量複製的畫法，著色器不同
+    samples.add(buildCargoWagon('witch')); // 事件中途才出現的貨車：地圖上的道具是大量複製的畫法，著色器不同
     // 符文、刻印的網格（材質一樣就共用同一組著色器）
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
     samples.position.y = -50;

@@ -43,7 +43,7 @@
 
 柳渡村的車隊都繞開渡口關卡，走溪口渡船或南岸碼頭到北岸小渡（兩個方向都有）。要避開的範圍填在 `MAP_EVENTS` 的 `bypass`。
 
-**貨車**打不壞。護衛都離開 25 公尺外或倒下後，按住 E 8 秒撬開，聲音會引來附近的敵人，受傷會中斷。
+**貨車**是平頂的鐵箍木箱車，車頂披布與車尾的旗子是押運陣營的顏色和徽記，和地圖上米白圓篷的馬車不同。打不壞。護衛都離開 25 公尺外或倒下後，按住 E 8 秒撬開，聲音會引來附近的敵人，受傷會中斷。
 
 貨物依車隊的陣營決定（`CARGO`）。重兵車隊另外必有一個紫色配件和一個高價小物（紅寶石、祕銀錠、金條），再從紫色武器、紫色盔甲、高價小物三類中抽一件（`HEAVY_CARGO`）。
 
@@ -117,7 +117,7 @@
 | 奧托的熟人 | 數值與台詞是 `localEvents.js` 的 `FRIENDS`、`FRIEND_LINES`；選項、進度與搜刮在 `src/game/friends.js`，走位、敵我判斷與共享視野在 `src/game/friendSquad.js`（繼承傭兵小隊） |
 | 某種事件做什麼 | `src/game/raidEventKinds.js`，介面寫在 `Kind` 上方 |
 | 行軍隊伍、隊形 | `src/game/marchGroup.js` |
-| 貨車 | `src/game/cargoWagon.js` |
+| 貨車 | `src/game/cargoWagon.js`，模型是 `propArt.js` 的 `buildCargoWagon(陣營)`（演出與地圖上的篷車是另一個 `wagon`） |
 | 部隊的披風、背旗、羽飾 | `src/game/troopBadge.js`，由 `chibi.js` 的 `setChibiArmor()` 加上 |
 | 駐守的盾兵、躲在盾後推進 | `src/game/squadShield.js`（沿用 `ferryGuard.js` 的盾兵）、`src/game/shelter.js`，數值是 `GARRISON_SHIELD`、`SHELTER` |
 | 橫幅、徽記、地圖標記、鐘聲與號角 | `src/ui/eventBanner.js`（節奏與尺寸在 `PACE`）、`src/ui/eventMarks.js`（旗色取自 `troopBadge.js` 的 `TROOP_COLORS`）、`src/ui/mapInk.js` 的 `event`、`src/core/eventSounds.js` |

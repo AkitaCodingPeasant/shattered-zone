@@ -86,7 +86,7 @@ class Convoy extends Kind {
 
   depart(group) {
     this.guards = this.owner = group;
-    this.wagon = new CargoWagon(this.raid, this.route[0], { items: () => this.cargo() });
+    this.wagon = new CargoWagon(this.raid, this.route[0], { faction: this.faction, items: () => this.cargo() });
     this.wagon.giveTo(group);
     this.d.wagons.push(this.wagon);
     group.follow(this.route.slice(1));
@@ -745,7 +745,7 @@ class Army extends Kind {
 
   /** 中間那一隊看著輜重車，走在隊伍後面一點 */
   addWagon(s) {
-    s.wagon = new CargoWagon(this.raid, s.group.rally, { label: '輜重車', items: () => rollTable(CARGO.army), onPry: () => this.callBack(s.wagon.pos) });
+    s.wagon = new CargoWagon(this.raid, s.group.rally, { faction: this.faction, label: '輜重車', items: () => rollTable(CARGO.army), onPry: () => this.callBack(s.wagon.pos) });
     s.wagon.giveTo(s.group);
     this.d.wagons.push(s.wagon);
   }
