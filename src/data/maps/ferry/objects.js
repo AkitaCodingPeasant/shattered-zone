@@ -164,7 +164,7 @@ export const PROPS = [
   ["barricade",440,129,0], ["stack",428,131,0], ["lamp",476,125,0], ["smokerack",32,233,0], ["barrels",40,231,0], ["bunk",30,238,0],
   ["stove",36,231,0], ["smokerack",57,228,0], ["smokerack",63,228,0], ["smokerack",57,232,0], ["smokerack",63,232,0], ["table",68,235,0],
   ["barrels",71,226,0], ["stack",55,236,0], ["barrels",63,254,0], ["bunk",78,254,0], ["table",66,257,0], ["stove",75,254,0],
-  ["bollard",47,250,0], ["barrels",86,238,0], ["barge",88,255,0], ["shelf",97,252,0], ["barrels",109,252,0], ["stack",96,256,0],
+  ["bollard",46,251,0], ["barrels",86,238,0], ["barge",88,255,0], ["shelf",97,252,0], ["barrels",109,252,0], ["stack",96,256,0],
   ["smokerack",107,256,0], ["wagon",86,152,0], ["log",112,62,0], ["stack",104,150,0], ["log",34,204,0], ["stack",132,238,0],
   ["log",152,238,0], ["wagon",256,232,0], ["log",300,226,0], ["stack",330,240,0], ["tent",382,84,0], ["tent",392,78,0],
   ["fire",387,87,0], ["stack",396,82,0], ["barrels",439,92,0], ["stack",425,92,0], ["wagon",412,240,0], ["barrels",420,268,0],
@@ -289,7 +289,7 @@ export const PROPS = [
   ["tree",428,259,0], ["tree",249,260,0], ["tree",345,260,0], ["tree",350,260,0], ["tree",272,261,0], ["tree",373,261,0],
 ];
 
-// 上鎖的門：欄位說明見 src/data/keys.js
+// 上鎖的門與單向門：欄位說明見 src/data/keys.js
 export const DOORS = [
   {"name":"船屋的門","keys":["key_fisher"],"x":103,"y":251,"w":2,"h":1,"style":"wood"},
 ];
