@@ -6,7 +6,7 @@ import { modEffects, repairItem, ITEMS, makeItem, itemValue, packOf, boxOf, isVa
 import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, BARTER, barterOf } from '../data/traders.js';
+import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilled, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
@@ -790,7 +790,7 @@ export class StashScreen {
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
-    if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
+    if (!canSell(it)) { this.flash(isFilled(it) ? '裡面還有物品，清空後才能賣' : '這件物品無法出售'); return; }
     if (it.safe) { this.flash(LOCKED_TEXT); return; }
     const part = n > 0 && n < it.qty, v = sellPart(it, n);
     c.save.money += v;
@@ -1047,7 +1047,7 @@ export class StashScreen {
     const premium = insuranceOpen(c.save) && !this.trader ? premiumOf(it) : 0;
     if (premium) btns.push({ act: 'insure', label: `投保 $${fmt(premium)}`, cls: c.save.money < premium ? 'dim' : '' });
     if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(it))}` });
-    else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
+    else if (this.trader && isFilled(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
   }
