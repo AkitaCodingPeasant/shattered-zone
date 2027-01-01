@@ -8,6 +8,8 @@ import { outfitBaron } from './baronModel.js';
 import { outfitCollector } from './collectorModel.js';
 import { outfitStagArcher } from './stagArcherModel.js';
 import { applyPose, clipPose } from './bossClips.js';
+import { outfitAir } from './airModel.js';
+import { AIR_CLIPS, airStance, poseAir } from './airMotion.js';
 import { outfitDuelist } from './duelistModel.js';
 import { duelistStance } from './duelistMotion.js';
 import { outfitApothecary } from './apothecaryModel.js';
@@ -46,12 +48,15 @@ export const BOSSES = {
   gatekeeper: { name: BOSS_NAMES.gatekeeper, color: '#e0b060' },
   // 行為在 stagArcher.js；在斷風山驛押送獵團車隊，也在 Boss 模擬與競技場出現
   stagArcher: { name: BOSS_NAMES.stagArcher, weaponId: 'longbow', weaponLook: 'still_bow', color: '#a9cdb0' },
+  // 只有模型與動作，戰鬥還沒做
+  air: { name: BOSS_NAMES.air, color: '#9fdcff' },
 };
 
 const ferryGuard = (kind, skin) => ({ chibi: { tunic: 0x857a60, skin, hair: 0 }, outfit: (char) => outfitFerryGuard(char, kind), stance: ferryGuardStance(kind) });
 
 /** 用影格動作的 Boss 與手下（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢；clips 給演出用（步驟的 act.clip） */
 const CLIP_BOSSES = {
+  air: { chibi: { tunic: 0x54402f, skin: 0, hair: 2, hairStyle: 'tousled' }, outfit: outfitAir, stance: airStance, pose: poseAir, clips: AIR_CLIPS },
   duelist: { chibi: { tunic: 0x25262e, skin: 0, hair: 3, hairStyle: 'tied' }, outfit: outfitDuelist, stance: duelistStance },
   apothecary: { chibi: { tunic: 0x2b3a36, skin: 0, hair: 4, hairStyle: 'sidePart' }, outfit: outfitApothecary, stance: apothecaryStance },
   listener: { chibi: { tunic: 0x6e5340, skin: 2, hair: 4, hairStyle: 'shoulder' }, outfit: outfitListener, stance: listenerStance },
@@ -208,7 +213,7 @@ export function makeBossModel(id, weaponId = BOSSES[id]?.weaponLook) {
     char.userData.ownRun = char.userData.ownOutfit = true;
     // 演出不會呼叫 poseBody，借用模型時靠這個擺姿勢
     char.userData.ownPose = ({ time, moving, running, clip, t }) => (own.pose ?? applyPose)(char,
-      clip ? clipPose(own.clips[clip], t) : own.stance({ moving, running }, char.userData.gait), { time, stepping: moving && !clip });
+      clip ? clipPose(own.clips[clip], t) : own.stance({ moving, running }, char.userData.gait), { time, stepping: moving && !clip, ...(clip && { kind: clip, t }) });
     return char;
   }
   if (id === 'gate_gunner') return makeGateGunner();

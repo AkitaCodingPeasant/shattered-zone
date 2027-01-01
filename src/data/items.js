@@ -475,6 +475,7 @@ export const BOSS_NAMES = {
   duelist: '決鬥者萊卡', apothecary: '藥劑師賀朗特', listener: '聽風者索爾坎', founder: '鑄砲匠巴爾薩',
   ferryKnight: '蒼鷺・艾德蒙', gatekeeper: '鐵閘・奧德溫',
   stagArcher: '風行者・凱隆',
+  air: '艾爾',
   whiteRaven: '白渡鴉',
   raven: '渡鴉', // 精銳部隊，不是 Boss，只借用模擬器與出現點
   josh: '賞金獵人賈許', ironFist: '鐵拳克西桑特', hunter: '狙擊手杭特', leon: '焚風里昂', ronin: '浪人利西昂',
