@@ -44,6 +44,7 @@ class Friend extends Mercenary {
   get trusts() { return !this.squad.betrayed; }
   /** 幫玩家的人不因難度變弱，翻臉後才照難度 */
   get mode() { return this.trusts ? NORMAL_MODE : super.mode; }
+  get hpMul() { return this.squad?.betrayed ? super.hpMul : 1; } // 建構中還沒有 squad
 
   canHit(o) { return !(this.trusts && this.ofPlayer(o)); }
 
@@ -282,6 +283,7 @@ export class FriendSquad extends MercenarySquad {
     this.spotted.clear();
     for (const m of this.alive) {
       m.clip.outline(true);
+      m.fitHp();
       m.skill = m.hardSkill;
       m.pendingEvasion = m.fleeing = null;
       m.rally();

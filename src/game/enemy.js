@@ -206,7 +206,7 @@ export class Enemy {
     this.pos = pos.clone();
     this.home = pos.clone();
     this.yaw = rand(-Math.PI, Math.PI);
-    this.hp = this.maxHp = this.t.hp;
+    this.fitHp();
     this.fromPlayer = 0;      // 玩家總共造成多少傷害
     this.radius = 0.45;
     this.dead = false;
@@ -358,6 +358,16 @@ export class Enemy {
   get breaksCover() { return false; }
   /** 開火前多久亮紅線（秒） */
   get aimLineLead() { return AIM_LINE_LEAD; }
+  /** 近戰前搖倍率 */
+  get windupMul() { return (this.t.windupMul ?? 1) * this.mode.tempo; }
+  /** 難度的血量倍率，Boss 也算；玩家召喚的不變弱 */
+  get hpMul() { return this.summoner && this.summoner === this.raid.player ? 1 : this.raid.mode.hp; }
+  /** 依 hpMul 重設血量上限，保留目前的血量比例。難度或敵我改變時再呼叫一次 */
+  fitHp() {
+    const share = this.maxHp ? this.hp / this.maxHp : 1;
+    this.maxHp = Math.round(this.t.hp * this.hpMul);
+    this.hp = this.maxHp * share;
+  }
   /** 反應時間（秒） */
   get reaction() { return this.t.reaction * this.mode.pace; }
 
@@ -833,7 +843,7 @@ export class Enemy {
 
   meleeAttacking(dt) {
     const w = this.weapon;
-    const pose = w.meleePose(this.t.windupMul);
+    const pose = w.meleePose(this.windupMul);
     // 前搖時慢慢轉向，玩家可以繞開或翻滾
     if (pose?.phase === 'windup') {
       if (this.target) this.face(this.yawTo(this.target.pos), dt, this.windupTurn(pose.windup - w.melee.t));
@@ -841,7 +851,7 @@ export class Enemy {
       this.raid.meleeSwing(this, pose.s, pose.windup - w.melee.t);
     }
     // 敵人收刀要整段做完才接下一段，留給玩家反擊的空檔
-    const ev = w.updateMelee(dt, this.t.windupMul, false);
+    const ev = w.updateMelee(dt, this.windupMul, false);
     if (ev && ev.lunge) this.raid.meleeLunge(this, false, this.yaw, ev.lunge);
     if (ev && ev.strike) {
       this.raid.meleeStrike(this, false, ev.strike, this.yaw, this.t.dmgMul, 1, w.def.noise, ev.step);
@@ -849,7 +859,7 @@ export class Enemy {
       // 有機率接下一段連擊
       if (w.melee && ev.step < w.def.combo.length - 1 && Math.random() < 0.4) w.melee.queued = true;
     }
-    if (!w.melee) this.attackGap = rand(...this.t.attackGap);
+    if (!w.melee) this.attackGap = rand(...this.t.attackGap) * this.mode.tempo;
   }
 
   /** 近戰前搖時的轉速（弧度／秒），left 是離出刀還有幾秒 */
@@ -1150,7 +1160,7 @@ export class Enemy {
     }, this.drawK);
     this.handling.heal(this.field?.healProgress ?? null,
       (layers) => this.raid.enemySound(this, 'heal', this.pos, (vol, pan) => playLayers(layers, vol, pan)));
-    const pose = this.weapon?.meleePose(this.t.windupMul);
+    const pose = this.weapon?.meleePose(this.windupMul);
     const attackMotion = this.attackMotion(pose);
     if (sk?.active) poseChibiFeet(this.mesh, 0, 0, 0, roll);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);

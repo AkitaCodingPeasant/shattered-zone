@@ -412,7 +412,7 @@ export class Grunt extends Enemy {
 
   /** 前搖時跟著往前踏，直線後退拉不開距離 */
   pressIn(dt) {
-    const pose = this.weapon.meleePose(this.t.windupMul);
+    const pose = this.weapon.meleePose(this.windupMul);
     if (pose?.phase !== 'windup' || !this.target?.alive) return;
     const { speed, stop, minGap } = MELEE_PRESS, { x, z } = this.target.pos;
     if (Math.hypot(x - this.pos.x, z - this.pos.z) <= Math.max(minGap, pose.s.range * stop)) return;

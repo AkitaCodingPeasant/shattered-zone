@@ -207,7 +207,7 @@ export class Raid {
      */
     this.event = event;
     this.eventLeft = EVENT_END_TIME;
-    this.mode = gameMode(mode); // 遊戲難度，用到的當下才讀，所以建好之後還能換（開場在選難度時就先載入）
+    this.mode = gameMode(mode); // 遊戲難度，建好之後還能換（開場在選難度時就先載入），見 set mode
     this.hideout = null; // 藏身處（game/hideout.js），下面建立玩家後才有
     const noEnemies = !!event && !event.enemies;
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
@@ -983,6 +983,13 @@ export class Raid {
     }
     this.aimTarget = best;
     if (best && (p.weapon?.kind !== 'melee' || (p.weapon.canAim && p.aimK > 0))) a.copy(_aimBest);
+  }
+
+  get mode() { return this._mode; }
+  /** 換難度：其他倍率用到的當下才讀，只有已經在場的敵人要重算血量 */
+  set mode(mode) {
+    this._mode = mode;
+    for (const e of this.enemies ?? []) e.fitHp();
   }
 
   get parryAim() { return this.aimTarget ? _aimBest : this.aimPoint; }

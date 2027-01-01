@@ -63,6 +63,7 @@ export class BossSummons {
     });
     for (const unit of units) {
       unit.summoner = owner;
+      unit.fitHp();
       unit.faction = owner.faction;
       unit.squadId = owner.squadId;
       unit.arenaSide = owner.arenaSide;
