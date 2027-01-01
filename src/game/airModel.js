@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { brass, cord, cylinder, darkSilver, dome, fabric, fuse, material, mesh, onBody, plate, runeBlue, silver, slab, stud, wrap, y } from './bossGear.js';
-import { lock } from './chibiHair.js';
+import { lock, shapeSwept } from './chibiHair.js';
 
 /**
  * 艾爾：藥水商人、奧薩托流亡後代。依設定集的形象圖：染黑的亂髮留著一綹白髮、藍眼、
@@ -170,7 +170,7 @@ function outfit() {
 }
 
 /** 分線旁的白髮：夾在側分短側的黑髮之間，和 chibiHair.js 的 sweptMessy 同一條分線 */
-const forelock = () => fuse(new THREE.Group().add(mesh(lock([[0.42, 0.42, 0.335], [0.56, 0.7, 0.376], [0.74, 1.0, 0.382], [0.8, 1.26, 0.37], [0.66, 1.5, 0.352]], 0.05, 0.03), hairWhite, 0, 0, 0)));
+const forelock = () => fuse(new THREE.Group().add(mesh(shapeSwept(lock([[0.42, 0.42, 0.335], [0.56, 0.7, 0.376], [0.74, 1.0, 0.382], [0.8, 1.26, 0.37], [0.66, 1.5, 0.352]], 0.05, 0.03)), hairWhite, 0, 0, 0)));
 function brows() {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {

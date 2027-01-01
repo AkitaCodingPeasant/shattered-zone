@@ -148,6 +148,19 @@ const combed = (rim, body, comb, line) => (x, y, z, polar, a) => {
 const SIDE_PART = hairline(1.02, 1.6, 2.02, 0.012), TOUSLED = hairline(1.1, 1.62, 2.02, 0.03);
 const TIED = hairline(1.0, 1.55, 1.98, 0.01), LOW_TIED = hairline(1.0, 1.78, 2.2, 0.01), FRINGE = hairline(1.14, 1.66, 2.05, 0.02);
 
+/** 凌亂側分的輪廓：兩側往外蓬的部分收窄，頭頂拉高。艾爾的白髮（airModel.js）也要套用，才會貼著黑髮 */
+export function shapeSwept(geometry) {
+  const pos = geometry.attributes.position, p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const r = p.length(), side = (p.x / r) ** 2, extra = Math.max(0, r - 0.314);
+    p.multiplyScalar((r - extra * 0.6 * side) / r);
+    p.y *= 1 + 0.17 * smoothstep(p.y, 0.06, 0.3);
+    pos.setXYZ(i, p.x, p.y, p.z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
 const SWEPT = hairline(1.06, 1.68, 2.16, 0.02);
 const ANTLERED = hairline(0.74, 1.62, 2.15, 0.008);
 /** 貼在額頭表面的一點 */
@@ -227,7 +240,7 @@ const BUILD = {
       lock([[s * 2.65, 0.8, 0.32], [s * 2.7, 1.4, 0.352], [s * 2.62, 1.88, 0.346], [s * 2.8, 2.24, 0.366]], 0.07, 0.04),
     ]),
     lock([[Math.PI, 0.8, 0.32], [3.1, 1.4, 0.354], [3.22, 1.9, 0.348], [3.08, 2.3, 0.37]], 0.07, 0.04),
-  ],
+  ].map(shapeSwept),
   // 全部往後梳，在腦後綁成短馬尾，額前落下兩絡
   tied: () => [
     scalp(TIED, 1.03, combed(TIED, 0.012, 0.013, (x, y) => x * 52 * (1 + 0.5 * smoothstep(-y, -0.2, 0.05))), 0.8),
