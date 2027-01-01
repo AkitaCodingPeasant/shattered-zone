@@ -2232,7 +2232,9 @@ export class Raid {
       const [frequency, duration, wave] = def.tone;
       playTone(frequency, duration, vol, wave);
     }
-    if (!watching) this.soundCues.add(source, origin, this.player.pos, strength);
+    // 隊友（含召喚的幫手、同行的熟人）只出聲，不畫方位
+    const mate = sameCombatSide(this.player, source) || !!source.squad?.joined;
+    if (!watching && !mate) this.soundCues.add(source, origin, this.player.pos, strength);
     return vol;
   }
 
