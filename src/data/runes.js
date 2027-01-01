@@ -8,7 +8,7 @@
  *   point  地面落點（回聲、石壁）：按鍵瞄準、左鍵確認，立即生效
  *   target 鎖定敵人（烙印）：按鍵瞄準，滑鼠移到看得到的敵人上，左鍵確認
  *   self   自身（探知、癒合、召喚護符）：按下直接施放
- *   volley 齊射（守將號角）：按鍵瞄準、左鍵確認，吹號後身後的幻影槍手朝準星開火
+ *   volley 齊射（守將號角）：按鍵瞄準、左鍵確認，吹號後身後的幻影槍手朝施放時的準星位置開火
  *   charge 直線衝撞（蠻牛衝撞）：按鍵瞄準方向、左鍵確認，蓄力後衝出，途中朝滑鼠微調方向
  *
  * quake 震地擊：往滑鼠方向起跳，在 range 內落在滑鼠位置，超過就落在 range 處。
@@ -90,7 +90,7 @@ export const RUNES = {
   // Boss 遺物（鐵閘・奧德溫）：他的下令齊射。gap 幻影左右間隔，back 站在身後多遠，ripple 每發晚多久
   volley: {
     name: '守將號角', type: 'volley',
-    desc: '吹號 0.6 秒，四名幻影火槍手在你身後現身，站在原地朝準星齊射，每發 35 傷害、穿甲 3。會被盔甲和掩體擋下，號角聲會驚動 40 公尺內的敵人。',
+    desc: '吹號 0.6 秒，四名幻影火槍手在你身後現身，朝施放時的準星位置齊射，每發 35 傷害、穿甲 3。會被盔甲和掩體擋下，號角聲會驚動 40 公尺內的敵人。',
     mana: 40, cd: 0,
     range: 40,
     windup: 0.6, shots: 4, ripple: 0.05,
@@ -142,12 +142,12 @@ export const ENGRAVES = {
     range: 40,     // 箭最遠飛多遠（公尺），落在準星處、撞牆提早落地
     speed: 45,     // 公尺／秒
   },
-  // 風行長弓內建（game/fanShot.js）。count 支箭鋪滿 arc（弧度），只耗 arrows 支；maxHits 同一個人最多中幾支
+  // 風行長弓內建（game/fanShot.js）：凱隆的幻影站在施放的位置，windup 秒後出手。count 支箭在 sweep 秒內順時針依序射出，鋪滿 arc（弧度），只耗 arrows 支；maxHits 同一個人最多中幾支
   fan: {
     name: '扇射', weapons: ['still_bow'], fixed: true,
-    desc: '不必拉弓，朝準星方向一次射出 9 支箭，張開約 90 度，每支傷害 28，只耗 1 支箭。同一個敵人最多中 2 支。',
+    desc: '召喚凱隆的幻影在你的位置現身，0.5 秒後朝施放時的準星方向順時針連射 9 支箭，張開約 90 度，每支傷害 28，只耗 1 支箭。同一個敵人最多中 2 支。',
     mana: 35,
-    arrows: 1, count: 9, arc: Math.PI / 2, maxHits: 2,
+    arrows: 1, count: 9, arc: Math.PI / 2, windup: 0.5, sweep: 0.2, maxHits: 2,
     damage: 28, speed: 45, range: 30,
   },
   // 聖劍．豔陽內建（game/sunfire.js）。gap 每道火柱間隔、fall 從天而降的秒數、damage 無視盔甲，大到任何人都一擊斃命

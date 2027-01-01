@@ -14,7 +14,7 @@ import { muzzleOf } from './models.js';
 import { makeChibi, setChibiLook, setChibiArmor, setChibiPack, setChibiWeapon, poseChibi, poseChibiFeet, footfall, bladeParryPose, updateChibiProps, tintChibi, tintChibiHex } from './chibi.js';
 import { meleeMotion } from './meleeMotion.js';
 import { Weapon } from './weapon.js';
-import { shootFan } from './fanShot.js';
+import { startFan, updateFan } from './fanShot.js';
 import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
@@ -86,6 +86,7 @@ export class Player {
     this.runes = new RuneBracelet(this, raid, loadout.runes || []);
     this.holdFire = false;   // 符文施放用掉的左鍵：放開前不開火
     this.spell = null;       // 施放中的刻印動作（劍氣）{ def, t, fired, s }
+    this.fan = null;         // 進行中的扇射（fanShot.js）
     this.flow = null;        // 連舞 { def, t 剩餘秒數 }
     this.mend = null;        // 癒合 { left 剩餘回復量, rate 每秒回復 }
     this.engravePending = 0; // 按下 Q 後等動作結束的緩衝秒數
@@ -245,6 +246,7 @@ export class Player {
     this.status.update(dt);
     if (!this.alive) return;
     this.sun.update(dt);
+    if (this.fan && !updateFan(this, this.fan, dt)) this.fan = null;
     if (this.parry && (raid.elapsed - this.parry.start >= BLADE_PARRY.duration || !w?.def.bladeParry)) {
       this.parry = null;
     }
@@ -574,7 +576,7 @@ export class Player {
       this.engravePending -= dt;
       const def = this.engrave;
       if (!def || this.heal) this.engravePending = 0;
-      else if (!(w.melee && !w.meleeCancelable) && !this.skill.active && !this.spell && !this.runes.aiming) {
+      else if (!(w.melee && !w.meleeCancelable) && !this.skill.active && !this.spell && !this.fan && !this.runes.aiming) {
         this.engravePending = 0;
         if (this.runes.mana < def.mana) return;
         this.runes.mana -= def.mana;
@@ -607,11 +609,12 @@ export class Player {
       playTone(880, 0.08, 0.06, 'triangle');
     } else if (def === ENGRAVES.fan) {
       if (this.bag.consume(w.ammoId, def.arrows) !== def.arrows) return;
-      shootFan(this, def, w);
+      this.fan = startFan(this, def, w);
+      this.castT = 0;
+      playTone(660, 0.25, 0.06, 'sine');
       this.wearWeapon(w, shotWear(w.def));
       w.draw = 0;
       w.cool = BOW_COOL;
-      this.recoilAnim = 0.5;
     } else if (def === ENGRAVES.sunfire) {
       if (raid.sunfire.cast(def)) this.castT = 0;
       else {
@@ -757,6 +760,7 @@ export class Player {
       speed: d.speedMin + (d.speedMax - d.speedMin) * k,
       range: d.range, type: 'arrow', power: 0.5 + 0.5 * k, noise: d.noise, crit: this.raid.aimTarget, pen: d.pen,
     });
+    if (w.def.trail) this.raid.effects.arrowTrail(this.raid.projectiles.at(-1), w.def.trail);
     this.raid.kickAim(d);
     this.recoilAnim = 0.5;
     w.cool = BOW_COOL;

@@ -743,7 +743,7 @@ function frame(now) {
 
   if (state === 'raid' && raid) {
     if (input.wasPressed('Escape')) {
-      if (raid.invOpen) raid.closeInv();
+      if (raid.invOpen) { if (!raidUI.help.close()) raid.closeInv(); } // 先關說明，再關背包
       else if (paused && pauseSubpageOpen()) showPausePanel('main');
       else if (!paused && raidUI.map.close()) { /* 先關大地圖 */ }
       else if (!paused && raid.player.runes.cancelAim()) { /* 先取消符文瞄準 */ }

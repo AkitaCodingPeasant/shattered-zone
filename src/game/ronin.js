@@ -74,7 +74,7 @@ export class Ronin extends Enemy {
   get invuln() { return this.act?.kind === 'flank' || this.act?.kind === 'retreat'; }
 
   /** 失去一定生命後強化：刀招更痛，刀光帶黑色。 */
-  get enraged() { return this.maxHp - this.hp >= RONIN_ENRAGE.lost; }
+  get enraged() { return this.maxHp - this.hp >= RONIN_ENRAGE.lost * this.hpMul; }
 
   get aimDuration() { return RONIN_SNIPE.fire; }
 

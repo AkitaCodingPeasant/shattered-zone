@@ -4,7 +4,7 @@ import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
 import { modEffects, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL, SELL_FINE, BARTER, barterOf } from '../data/traders.js';
+import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
@@ -33,6 +33,7 @@ import { fmt } from '../core/util.js';
 import { itemCell, iconHTML, rarityColor, describeItem } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
+import { HelpPanel } from './helpPanel.js';
 import { questToast } from './questToast.js';
 import { killerHTML } from './raidUI.js';
 import { modPanelHTML, reserveStats, statsHTML, clampModSel } from './modPanel.js';
@@ -91,6 +92,7 @@ export class StashScreen {
     this.onHideout = onHideout;
     this.craft = { station: 'herbs', pick: {}, up: false }; // 製作分頁：看哪個設施、各自選了哪個配方、是否在看升級
     this.fw = new FloatWins($('stash-wins'), { onChange: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
+    this.help = new HelpPanel($('btn-stash-help')); // 右上角 i：目前分頁的說明
     this.tab = 'stash';   // 'stash' 倉庫、'quest' 任務、'mail' 信箱、'craft' 製作、'armory' 軍械廳，或商人 id
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     this.sub = 'shop';    // 商人分頁左邊：'shop' 交易 / 'quest' 任務
@@ -401,6 +403,7 @@ export class StashScreen {
   escape() {
     const pop = $('skill-pop'), more = $('more-pop').classList;
     if (this.choosingMap) this.closeDeploy();
+    else if (this.help.close()) { /* 先關說明 */ }
     else if (!more.contains('hidden')) more.add('hidden');
     else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
     else if (!this.shipTo && this.tableEmpty()) this.onHideout();
@@ -455,6 +458,7 @@ export class StashScreen {
   leave() {
     this.dd.cancel();
     this.fw.closeAll();
+    this.help.close();
     $('skill-pop').classList.add('hidden');
     $('more-pop').classList.add('hidden');
     $('map-frame').src = 'about:blank';
@@ -1105,15 +1109,11 @@ export class StashScreen {
       el.innerHTML = [['stash', '我的倉庫'], ['gear', '身上裝備']]
         .map(([k, n]) => `<button data-side="${k}" class="${this.side === k ? 'on' : ''}">${n}</button>`).join('');
     }
-    $('stash-hint').textContent = this.shipTo ? '放在這裡的東西由車夫運回倉庫，之後陣亡也不會遺失；其他的帶著走。背包要清空才能託運 · Shift＋左鍵：搬移 · 雙擊：詳情'
-      : mailing ? '信件附件只能拿出：拖到倉庫或身上 · Shift＋左鍵：領取到倉庫 · 雙擊：詳情'
-      : crafting ? '材料從倉庫扣，也算容器裡的 · 雙擊：詳情 · Shift＋左鍵：搬移 · 右鍵：裝備'
-      : arming ? 'Shift＋左鍵：掛上武器架、穿到假人身上，或收回倉庫 · 雙擊：詳情 · 拖曳中按 R 旋轉'
-      : t ? '把物品拖到左邊貨架上出售 · 雙擊：詳情 · Shift＋左鍵：搬移 · 右鍵：裝備 · Shift＋拖曳：拆分'
-      : '拖曳、Shift＋左鍵：搬移 · 右鍵：裝備或替換 · 雙擊：詳情 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 P：固定位置、L：鎖定、4～9：快捷欄';
+    $('stash-hint').textContent = this.shipTo ? '背包要清空才能託運' : '';
+    this.help.setPage(this.shipTo ? 'ship' : mailing ? 'mail' : crafting ? 'craft' : arming ? 'armory' : t && this.sub === 'shop' ? 'shop' : 'stash');
     this.renderMail(c, m);
     if (logging) this.renderLog(c); else $('log-pane').innerHTML = '';
-    $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
+    this.fillCraft(c, crafting);
     $('armory-pane').innerHTML = arming ? this.armoryHTML(c) : '';
     if (!t) { $('shop-grid').innerHTML = ''; $('quest-pane').innerHTML = ''; return; }
     $('trader-name').textContent = `${t.name}・${t.person}`;
@@ -1129,7 +1129,15 @@ export class StashScreen {
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
-    $('trader-hint').textContent = `雙擊：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`;
+  }
+
+  /** 重畫製作欄。同一個設施的配方清單留在原本的捲動位置 */
+  fillCraft(c, on) {
+    const pane = $('craft-pane'), { station } = this.craft, top = pane.dataset.station === station ? pane.querySelector('.cr-groups')?.scrollTop ?? 0 : 0;
+    pane.innerHTML = on ? this.craftHTML(c) : '';
+    pane.dataset.station = station;
+    const list = pane.querySelector('.cr-groups');
+    if (list) list.scrollTop = top;
   }
 
   /** 製作分頁：上面是兩塊設施牌子，左邊是開放的成品，右邊是選中成品的詳情（或設施的升級） */
@@ -1198,8 +1206,8 @@ export class StashScreen {
       return `<div class="ar-doll"><h5>假人 ${n + 1}</h5><div class="grid">${cells}</div><button data-dollswap="${n}" title="和身上穿的胸甲、頭盔、背包對調">整套對調</button></div>`;
     }).join('');
     const rack = rackGrid(c.save);
-    return `${head('dolls')}<div class="ar-dolls">${dolls || '<p class="dim small">擴建後，每個假人可以放一件胸甲、一頂頭盔和一個背包，背包裡可以有東西</p>'}</div>
-      ${head('rack')}${rack ? gridHTML(rack, 'rack', { active: open }) : '<p class="dim small">擴建後可以把武器掛在牆上，擺法和這裡的格子相同</p>'}`;
+    return `${head('dolls')}<div class="ar-dolls">${dolls}</div>
+      ${head('rack')}${rack ? gridHTML(rack, 'rack', { active: open }) : ''}`;
   }
 
   /** 商人的任務 */

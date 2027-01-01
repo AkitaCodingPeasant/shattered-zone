@@ -12,6 +12,7 @@ import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { compareOf } from './compare.js';
 import { partHTML } from './partWin.js';
 import { FloatWins } from './floatWin.js';
+import { HelpPanel } from './helpPanel.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
 import { eventBanner, updateEventBanner, clearEventBanner } from './eventBanner.js';
@@ -37,6 +38,7 @@ const $ = (id) => document.getElementById(id);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const DRAW_FLASH_TIME = 0.12; // 弓拉滿時準星閃綠光幾秒
 const LOW_HP = 30;       // 生命低於這個百分比，血條轉紅
 const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
 const INFO_TIME = 6;    // 按一下 O，時間、撤離點與任務顯示幾秒
@@ -81,11 +83,13 @@ export class RaidUI {
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillHud: $('skill-hud'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
     this.critFlash = 0; // 爆擊時準星閃金色的剩餘秒數
+    this.drawFlash = 0; // 弓拉滿時準星閃綠光的剩餘秒數
+    this.drawFull = false;
     this.invDirty = false;
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
@@ -95,6 +99,9 @@ export class RaidUI {
     this.map = new RaidMap();
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
+
+    this.help = new HelpPanel($('btn-inv-help'));
+    this.help.setPage('raid');
 
     // 物品格：雙擊、中鍵（詳情）、右鍵（使用或換上）、Shift＋左鍵（搬移，拖曳是拆分）、Alt＋左鍵（只裝備）、
     // 左鍵拖曳（R 旋轉）、Delete 丟在地上、4～9 放進快捷欄
@@ -109,7 +116,7 @@ export class RaidUI {
       discard: (src, idx, n) => live() && this.raid.invDiscard(src, idx, n),
       canSplit: () => true,
       key: (code, src, idx) => live() && this.raid.invKey(code, src, idx),
-      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
+      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-bar, .fwin'),
       click: (kind, src, idx, cell) => {
         if (!live()) return;
         const win = this.fw.winOf(cell);
@@ -258,8 +265,7 @@ export class RaidUI {
     setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
     // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
     const sk = p.skill;
-    el.skillName.textContent = sk.def.name;
-    setMarkup(el.skillBar, Array.from({ length: sk.maxCharges }, (_, i) => {
+    setMarkup(el.skillHud, glyph(sk.id) + Array.from({ length: sk.maxCharges }, (_, i) => {
       const on = i < sk.charges, k = on ? 1 : sk.def.refillAll || i === sk.charges ? 1 - sk.cdK : 0;
       return `<span class="bar"><i class="${on ? 'on' : ''}" style="width:${(k * 100).toFixed(1)}%"></i></span>`;
     }).join(''));
@@ -331,6 +337,7 @@ export class RaidUI {
       el.promptBar.parentElement.style.visibility = prog > 0 ? 'visible' : 'hidden';
       el.promptBar.style.width = `${Math.min(1, prog) * 100}%`;
       el.promptBar.classList.toggle('healing', !r.extractZone && !!p.heal?.opened); // 打開了、開始回血
+      el.promptBar.classList.toggle('full', prompt === '拉滿！');
     }
 
     this.updateActions(!!prompt);
@@ -366,7 +373,12 @@ export class RaidUI {
     el.crosshair.style.setProperty('--g', `${gap.toFixed(1)}px`);
     this.critFlash = Math.max(0, this.critFlash - dt);
     el.crosshair.classList.toggle('crit', this.critFlash > 0);
-    el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0);
+    const drawFull = w?.kind === 'bow' && w.drawK >= 1;
+    this.drawFlash = drawFull && !this.drawFull ? DRAW_FLASH_TIME : Math.max(0, this.drawFlash - dt);
+    this.drawFull = drawFull;
+    const drawn = this.drawFlash > 0 && this.critFlash <= 0;
+    el.crosshair.classList.toggle('drawn', drawn);
+    el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0 && !drawn);
     el.crosshair.classList.toggle('hidden', r.invOpen || !p.alive);
     // 換彈、排除啞火：準心換成環形進度條
     const reloading = !!w && (w.reloading || w.clearing);
@@ -464,7 +476,7 @@ export class RaidUI {
     this.el.inv.classList.remove('hidden');
     this.renderInv();
   }
-  closeInv() { this.dd.cancel(); this.el.inv.classList.add('hidden'); }
+  closeInv() { this.dd.cancel(); this.help.close(); this.el.inv.classList.add('hidden'); }
 
   renderInv() {
     const r = this.raid;

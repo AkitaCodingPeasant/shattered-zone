@@ -67,7 +67,7 @@ import { mergeChibi, unmergeChibi } from './chibiMerge.js';
 import { Falls } from './falls.js';
 import { ScoutField } from './scout.js';
 import { Sunfire } from './sunfire.js';
-import { PhantomGunners } from './phantomGunners.js';
+import { Phantoms } from './phantoms.js';
 import { QuestTracker } from './quests.js';
 import { OPERATION } from '../data/operations.js';
 import { OperationTracker } from './operations.js';
@@ -207,7 +207,7 @@ export class Raid {
      */
     this.event = event;
     this.eventLeft = EVENT_END_TIME;
-    this.mode = gameMode(mode); // 遊戲難度，用到的當下才讀，所以建好之後還能換（開場在選難度時就先載入）
+    this.mode = gameMode(mode); // 遊戲難度，建好之後還能換（開場在選難度時就先載入），見 set mode
     this.hideout = null; // 藏身處（game/hideout.js），下面建立玩家後才有
     const noEnemies = !!event && !event.enemies;
     this.simulationAllies = []; // Boss 模擬中和玩家同隊的陪練角色
@@ -429,7 +429,7 @@ export class Raid {
     this.revealR = 0;
     this.scout = new ScoutField(this); // 探測箭的探測區（焚風的弩）
     this.sunfire = new Sunfire(this);  // 聖陽閃焰的火柱（聖劍．豔陽）
-    this.phantoms = new PhantomGunners(this); // 守將號角的幻影火槍手
+    this.phantoms = new Phantoms(this); // 守將號角的火槍手、風行長弓召喚的凱隆
     this.squadDropMisses = {};         // 小兵專屬掉落的保底計數（SQUAD_DROPS）
     this.makeSpellMeshes();
 
@@ -985,6 +985,13 @@ export class Raid {
     if (best && (p.weapon?.kind !== 'melee' || (p.weapon.canAim && p.aimK > 0))) a.copy(_aimBest);
   }
 
+  get mode() { return this._mode; }
+  /** 換難度：其他倍率用到的當下才讀，只有已經在場的敵人要重算血量 */
+  set mode(mode) {
+    this._mode = mode;
+    for (const e of this.enemies ?? []) e.fitHp();
+  }
+
   get parryAim() { return this.aimTarget ? _aimBest : this.aimPoint; }
 
   /** 沿角色到準星的方向，把準星往外推。 */
@@ -1499,7 +1506,7 @@ export class Raid {
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
     if (isPlayer && this.achievements) this.achievements.fired = true;
-    shooter.exposedUntil = this.elapsed + EXPOSE.time;
+    if (!opt.from) shooter.exposedUntil = this.elapsed + EXPOSE.time; // from：由幻影從那裡射出，施放的人沒有露頭
     this.onAttack(shooter, origin, yaw, { spread, speed: opt.speed });
     const a = yaw + (Math.random() + Math.random() - 1) * spread;
     const aim = opt.aim ?? this.aimHeightFor(shooter);
@@ -1512,7 +1519,7 @@ export class Raid {
     this.projectiles.push({
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, arms: isPlayer ? null : armsName(shooter), crit: opt.crit || null,
-      from: shooter.pos.clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
+      from: (opt.from ?? shooter.pos).clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
       lucky: !opt.strict && Math.random() < EXPOSE.pierce, overFor: null, // 穿得過掩體的箭，與它越過掩體要打的露頭對象
       evasionChecks: new Set(),
     });
@@ -1992,28 +1999,23 @@ export class Raid {
     this.makeNoise(owner.pos, def.noise);
   }
 
-  /** 守將號角的幻影槍手站位：吹號那一刻排在 owner 身後，之後不再移動。身後是牆就貼著牆前 */
-  volleySpots(owner, def) {
-    const p = owner.pos, aim = this.aimHeightFor(owner);
+  /** 幻影的站位：施放那一刻排在 owner 身後 def.back 公尺、瞄準準星，位置 pos、方向 yaw、高低 slope 與目標點 aim 之後都不再改變。身後是牆就貼著牆前 */
+  phantomSpots(owner, def) {
+    const p = owner.pos, aim = new THREE.Vector3().copy(this.aimHeightFor(owner));
     const yaw = Math.atan2(aim.x - p.x, aim.z - p.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
     return Array.from({ length: def.shots }, (_, i) => {
-      const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back);
+      const side = (i - (def.shots - 1) / 2) * def.gap, far = Math.hypot(side, def.back) || 1e-6; // back 是 0 時站在 owner 的位置
       const ox = (cos * side - sin * def.back) / far, oz = (-sin * side - cos * def.back) / far;
       const d = Math.max(0, Math.min(far, this.world.rayDist(p.x, p.z, ox, oz, far + 0.2, p.y) - 0.2));
-      return { pos: new THREE.Vector3(p.x + ox * d, p.y, p.z + oz * d), yaw };
+      const pos = new THREE.Vector3(p.x + ox * d, p.y, p.z + oz * d);
+      if (Math.hypot(aim.x - pos.x, aim.z - pos.z) <= 1) return { pos, yaw, slope: 0, aim }; // 準星就在腳邊：照施放者的方向
+      return { pos, yaw: Math.atan2(aim.x - pos.x, aim.z - pos.z), slope: this.slopeTo({ x: pos.x, y: pos.y + 1.35, z: pos.z }, aim.x, aim.y, aim.z), aim };
     });
   }
 
-  /** 幻影槍手在原地轉向 owner 的準星（準星就在腳邊時維持原本的方向），回傳高低角度 */
-  aimVolley(owner, spot) {
-    const { pos } = spot, aim = this.aimHeightFor(owner), far = Math.hypot(aim.x - pos.x, aim.z - pos.z) > 1;
-    if (far) spot.yaw = Math.atan2(aim.x - pos.x, aim.z - pos.z);
-    return far ? this.slopeTo({ x: pos.x, y: pos.y + 1.35, z: pos.z }, aim.x, aim.y, aim.z) : 0;
-  }
-
   /** 一名幻影槍手開火，從他站的位置射出 */
-  fireVolleyShot(owner, def, spot) {
-    const p = spot.pos, isPlayer = owner === this.player, slope = this.aimVolley(owner, spot), a = spot.yaw;
+  fireVolleyShot(owner, def, { pos: p, yaw: a, slope }) {
+    const isPlayer = owner === this.player;
     const origin = new THREE.Vector3(p.x, p.y + 1.35, p.z);
     const info = { hit: false, crit: false, armor: false, cover: false };
     this.traceBullet({ shooter: owner, origin, from: p, isPlayer, dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,

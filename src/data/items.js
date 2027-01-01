@@ -11,6 +11,7 @@ import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
 import { MEDKITS, kitLeft, wearFoundKit } from './medkits.js';
 import { POTIONS } from './potions.js';
+import { STAG_TRAIL } from './stagArcher.js';
 import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
@@ -133,10 +134,10 @@ export const ITEMS = {
     name: '蒼鷺長矛', base: 'spear', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'ferryKnight', fixedEngrave: 'thrust',
     weapon: { kind: 'melee', slot: 'main', noise: 4, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.heron_spear, cast: MELEE_ATTACKS.heron_dash[0] },
   },
-  // Boss 遺物：風行者・凱隆的弓。長弓數值，內建扇射（Q，見 runes.js 的 ENGRAVES.fan）
+  // Boss 遺物：風行者・凱隆的弓。長弓數值，內建扇射（Q，見 runes.js 的 ENGRAVES.fan）。trail：箭後面的魔法軌跡，和凱隆共用
   still_bow: {
     name: '風行長弓', base: 'longbow', cat: 'weapon', value: 13000, stack: 1, rarity: 6, boss: 'stagArcher', fixedEngrave: 'fan',
-    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, noise: 8, aimView: 42, aimPush: 9 },
+    weapon: { kind: 'bow', slot: 'main', ammo: 'arrow', draw: 0.85, dmgMin: 18, dmgMax: 65, speedMin: 26, speedMax: 55, spreadMin: 0.012, spreadMax: 0.09, range: 45, recoilV: 0.3, noise: 8, aimView: 42, aimPush: 9, trail: STAG_TRAIL },
   },
   // ---------- 開發者武器 ----------
   // 只能從 Dev 的「補齊軍械庫」，或把名字取成 playerName.js 的 SUN_NAME 拿到（core/devGift.js）

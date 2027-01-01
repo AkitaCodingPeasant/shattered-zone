@@ -259,6 +259,7 @@ export class Friends extends LocalKind {
     if (this.phase === 'idle' && !squad.betrayed && squad.alive.length && this.playerGap < FRIENDS.forget * 2) this.d.msg('奧托的熟人先走一步了', 'end');
     this.phase = 'over';
     squad.betrayed = squad.betrayed && this.angryT <= 120; // 找不到玩家太久，就不找了
+    for (const m of squad.alive) m.fitHp();
     if (!squad.betrayed) squad.depart();
   }
 
