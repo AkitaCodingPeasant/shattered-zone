@@ -29,8 +29,13 @@
 export const MAPS = [
   { id: 'ferry', name: '柳渡村', desc: '溪谷兩岸的寧靜村落，過了溪就是獵巫者把守的渡口。', landmarks: ['燒毀伐木場', '西田', '柳渡下村', '柳渡上村', '濕地燻魚場', '南河岸', '渡口關卡・稅務堡', '渡口關卡・裝船碼頭'], enemyCount: 80, difficulty: 1, outside: 'none', factions: { raider: 60, wanderer: 40 },
     garrisons: [
-      { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [9, 10], pass: 'pass_ship' },
+      { name: '渡口關卡', faction: 'witch', area: [318, 118, 128, 69], groups: [5, 6], pass: 'pass_ship' },
       { name: '下村石橋的收稅隊', faction: 'witch', area: [176, 144, 20, 18], groups: [1, 1] }, // 會和劫掠民打起來
+      // 四個角落各一隊獵巫者
+      { name: '西北林地', faction: 'witch', area: [118, 40, 24, 20], groups: [1, 1] },
+      { name: '東北林地', faction: 'witch', area: [408, 34, 26, 26], groups: [1, 1] },
+      { name: '西南溪岸', faction: 'witch', area: [112, 236, 34, 18], groups: [1, 1] },
+      { name: '東南河岸', faction: 'witch', area: [424, 208, 18, 40], groups: [1, 1] },
       { name: '燒毀伐木場', factions: { raider: 80, wanderer: 20 }, area: [262, 40, 100, 45], groups: [2, 3] },
       { name: '西田', factions: { raider: 75, wanderer: 25 }, area: [40, 90, 65, 95], groups: [2, 3] },
       { name: '柳渡下村', factions: { raider: 75, wanderer: 25 }, area: [120, 110, 66, 80], groups: [2, 3] },
