@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { playLayers } from '../core/audio.js';
 import { angleDiff, clamp } from '../core/util.js';
 import {
   AIR_AI, AIR_BLINK, AIR_CHAIN, AIR_DODGE, AIR_DRINK, AIR_HITS, AIR_MANA, AIR_PALM, AIR_PICK, AIR_PIERCE, AIR_PROFILE, AIR_SLASH, AIR_SPENT,
 } from '../data/air.js';
+import { AIR_CUES } from '../data/airSounds.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
+import { hitLayers } from '../data/meleeSounds.js';
 import { Afterimages } from './afterimages.js';
 import { AIR_CLIPS, airStance, poseAir } from './airMotion.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
@@ -12,6 +15,7 @@ import { makeWarning } from './ronin.js';
 const BLUE = 0x6fc4ff;
 const RED = 0xff3a28, YELLOW = 0xffc93a; // 黃色：這一擊會穿過矮掩體
 const BLINK_SPEED = AIR_DODGE.dist / AIR_BLINK.time;
+const SWORD = { kind: 'melee', id: 'greatsword' }; // 砍中的聲音比照大劍
 const SWEEP = { range: 2.8, arc: Math.PI * 1.1 }; // 瞬斬收尾的弧形刀光，只是畫面
 /** 各招從什麼時候起算收招：之後可以多花魔力取消，改成閃避 */
 const RECOVER = {
@@ -137,7 +141,6 @@ export class Air extends ClipBoss {
       a.cut = true;
       this.surge();
       this.raid.effects.slash(a.anchor, this.yaw, { range: a.reach + H.range, width: H.width }, BLUE);
-      this.raid.enemySound(this, 'swing');
     }
     const moved = clamp((a.t - cut.hit) / time, 0, 1) * a.reach;
     this.glide(moved - a.moved);
@@ -168,7 +171,6 @@ export class Air extends ClipBoss {
       a.landed = true;
       this.raid.effects.slash(this.pos, this.yaw, H, BLUE);
       this.raid.effects.dust(this.pos);
-      this.raid.enemySound(this, 'groundHit');
     }
     if (a.t < hit + 0.08) this.hurt(a.hits, H, this.pos);
   }
@@ -184,7 +186,6 @@ export class Air extends ClipBoss {
       const range = far ? this.beamLength() : H.range;
       raid.effects.slash(pos, this.yaw, { ...H, range }, BLUE);
       raid.effects.dust(pos);
-      raid.enemySound(this, far ? 'energy' : 'rush', pos);
       if (far) raid.effects.tracer(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), new THREE.Vector3(pos.x + Math.sin(this.yaw) * range, pos.y + 1.1, pos.z + Math.cos(this.yaw) * range), BLUE);
       this.hurt(a.hits, { ...H, range }, pos, far);
     }
@@ -208,7 +209,10 @@ export class Air extends ClipBoss {
       const hit = raid.hitTarget(t, H.damage, this, from, { kind: H.kind, pen: H.pen, pierce });
       raid.showMeleeHit(t, Math.atan2(dx, dz), H, hit);
       if (!hit) continue;
-      raid.enemySound(this, 'impact', t.pos);
+      if (H.kind === 'melee') {
+        const { pen, piece } = raid.lastHit;
+        raid.playMelee(this, hitLayers(SWORD, {}, { blocked: !pen, pierced: pen && !!piece }), t.pos);
+      } else raid.enemySound(this, 'impact', t.pos);
       // 衝過身邊時位置可能重疊，用面向推開
       raid.knockFrom(t, dx + Math.sin(this.yaw), dz + Math.cos(this.yaw), H.knock);
     }
@@ -229,7 +233,6 @@ export class Air extends ClipBoss {
     this.fx.leave();
     this.ghostT = 0;
     this.raid.effects.dust(this.pos);
-    this.raid.enemySound(this, 'rush');
   }
 
   startBlink(yaw, dist, kind = 'blink', extra = 0) {
@@ -320,8 +323,29 @@ export class Air extends ClipBoss {
     super.doCombat(dt);
   }
 
+  // ---------- 聲音 ----------
+  /** 播放目前動作已經到時間的聲音。換成別的動作時，還在響的聚氣聲跟著停 */
+  sound(a) {
+    if (a !== this.sounding) {
+      this.stopGather?.();
+      this.stopGather = null;
+      this.sounding = a;
+      this.cue = 0;
+    }
+    const cues = a && AIR_CUES[a.kind];
+    while (cues && this.cue < cues.length && a.t >= cues[this.cue][0]) {
+      const [, kind, layers] = cues[this.cue++];
+      const play = layers && ((vol, pan) => {
+        const stop = playLayers(layers, vol, pan);
+        if (kind === 'airGather') this.stopGather = stop;
+      });
+      this.raid.enemySound(this, kind, this.pos, play);
+    }
+  }
+
   // ---------- 畫面 ----------
   updateExtras(dt, a) {
+    this.sound(a);
     for (const w of Object.values(this.warnings)) w.visible = false;
     if (a) this.showWarning(a);
     const fast = a && (a.kind.startsWith('blink') ? a.t < AIR_BLINK.time : a.cut && a.moved < a.reach);
