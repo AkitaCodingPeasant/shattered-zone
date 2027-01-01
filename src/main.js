@@ -18,7 +18,7 @@ import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, o
 import { Enemy } from './game/enemy.js';
 import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
-import { HIDEOUT_MAP } from './data/hideout.js';
+import { HIDEOUT_MAP, STASH_DOOR } from './data/hideout.js';
 import { armoryItems } from './core/armory.js';
 import { START_CLOCK } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
@@ -154,12 +154,13 @@ async function departHideout() {
   return ok;
 }
 
-/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。載入失敗時改開倉庫 */
+/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。倉庫等級變了要重新載入，玩家一律站到倉庫門口，才不會卡進新家具。載入失敗時改開倉庫 */
 async function goHideout(button = document.getElementById('btn-hideout')) {
   if (state === 'raid' || button.disabled) return;
   if (deliverShipment(save)) writeSave(save);
   stash.leave();
-  if (raid?.hideout) {
+  const rebuilt = !!raid?.hideout && raid.hideout.stashLevel !== save.stashLevel;
+  if (raid?.hideout && !rebuilt) {
     raid.hideout.equip(hideoutKit());
     playArrival(raid);
     paused = false;
@@ -169,7 +170,7 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
     syncInputMode();
     return;
   }
-  if (!await deploy(null, { hideout: true, button })) goStash();
+  if (!await deploy(null, { hideout: true, spawnAt: rebuilt ? STASH_DOOR : null, button })) goStash();
 }
 
 /** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度、看戰績牆。藏身處留著，回來時還在原地 */
@@ -374,8 +375,8 @@ function enterRaid(next, watching = false) {
   showScreen(null);
 }
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false } = {}) {
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處，spawnAt 是站的格子（不填 = 出生點）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false, spawnAt = null } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : arena ? 'arena' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
@@ -408,7 +409,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = opening ? makeOpening(save) : new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
-      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
+      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout ? spawnAt : arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
@@ -419,7 +420,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
+      hideout: kit && { ammo: kit.ammo, stashLevel: save.stashLevel, armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
       eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
       mode: modeFor(sim, save),
       clock: event?.clock ?? (sim || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),

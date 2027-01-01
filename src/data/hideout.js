@@ -15,6 +15,10 @@
  *   name；costs 升到 1、2、3 級的費用，付了立即完成
  *   dolls 更衣廳每升一級多一個假人；rack 武器架的 sizes 是 1、2、3 級的牆面格數 [寬, 高]
  * STASH_LEVELS 倉庫 1 級起每一級的 { rows 幾列, cost 升到這一級的費用 }，寬度固定是 config.js 的 STASH_W；目前等級存在 save.stashLevel，由 core/stashSize.js 處理
+ * STASH_ROOMS 倉庫 1 級起每一級的外觀：
+ *   floor 地板字元（terrain.js 的 FLOOR_CHARS）；props 家具 [種類, x, y, 轉向]，格式和地圖的 PROPS 相同，會擋路
+ *   家具只能擺在房間四周：中間（x 11～13、y 7～11）與門口要留空，序章的演出會在那裡走動
+ * STASH_ROOM 倉庫的地板範圍（含門口）；STASH_DOOR 倉庫門口的格子，擴建後玩家站在這裡，任何等級都不能擺東西
  * DOLL_SPOTS 假人站的格子；DOLL_Y 站在底座上的高度（公尺）；DOLL_YAW 轉向（弧度，0＝朝南），側一點才看得到背包
  * TROPHY_WALL 戰績牆：x, y 板面中心（格線座標）；h 離地高度；yaw 面向（弧度，0＝朝南，π/2＝朝東）；cols 一排幾塊牌子；step 牌子間距（公尺）
  * RACK_WALL 武器牆：x, y 中心（格線座標）；cell 一格的寬、高（公尺），做成扁的才填得滿木框；tilt 板面和地面的夾角（弧度）；h 板面中心離地高度（公尺）
@@ -63,6 +67,30 @@ export const STASH_LEVELS = [
   { rows: 30, cost: { money: 8000, items: [['planks', 4], ['iron_bar', 3], ['hinges', 4]] } },
   { rows: 42, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
   { rows: 60, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
+];
+export const STASH_ROOM = [[9, 5, 7, 7], [10, 12, 5, 1]]; // [x, y, 寬, 高]
+export const STASH_DOOR = [12, 12];
+export const STASH_ROOMS = [
+  { floor: 'r', props: [
+    ['oldshelf', 11, 5, 0], ['loosecrates', 9, 7, 0], ['brokencase', 15, 6, 3],
+  ] },
+  { floor: 'r', props: [
+    ['storeshelf', 9, 5, 0], ['storeshelf', 11, 5, 0], ['storeshelf', 13, 5, 0], ['stack', 14, 8, 0], ['barrels', 9, 9, 1],
+  ] },
+  { floor: '_', props: [
+    ['bracedshelf', 9, 5, 0], ['bracedshelf', 11, 5, 0], ['bracedshelf', 13, 5, 0],
+    ['bracedshelf', 9, 7, 1], ['bracedshelf', 9, 9, 1], ['bracedshelf', 15, 7, 3], ['bracedshelf', 15, 9, 3],
+  ] },
+  { floor: '_', props: [
+    ['ironshelf', 9, 5, 0], ['brickpier', 11, 5, 0], ['ironshelf', 12, 5, 0], ['brickpier', 14, 5, 0],
+    ['brickpier', 9, 6, 0], ['ironshelf', 9, 7, 1], ['brickpier', 9, 9, 0], ['ironshelf', 9, 10, 1],
+    ['ironshelf', 15, 5, 3], ['brickpier', 15, 7, 0], ['hoist', 14, 9, 0],
+  ] },
+  { floor: ';', props: [
+    ['ironlocker', 9, 5, 0], ['strongroom', 11, 5, 0], ['ironlocker', 14, 5, 0],
+    ['ironlocker', 9, 6, 1], ['ironlocker', 9, 8, 1], ['ironlocker', 9, 10, 1],
+    ['ironlocker', 15, 6, 3], ['hoist', 14, 9, 0],
+  ] },
 ];
 /** 哪些設施的擴建用得到這樣物品（名稱） */
 export const upgradesUsing = (id) => [['倉庫', STASH_LEVELS.map((l) => l.cost)], ...Object.values(ARMORY).map((a) => [a.name, a.costs])]

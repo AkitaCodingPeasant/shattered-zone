@@ -31,8 +31,9 @@ class TrainingBag extends Carry {
  * onSleep(時刻)：在休息處睡覺，調整存檔的時間。
  */
 export class Hideout {
-  constructor(raid, { ammo, armory, trophies, onUse, craftNote, modeName, onSleep }) {
+  constructor(raid, { ammo, stashLevel, armory, trophies, onUse, craftNote, modeName, onSleep }) {
     this.raid = raid;
+    this.stashLevel = stashLevel; // 場景是照這一級的倉庫建的，擴建後由 main.js 重新載入
     this.onUse = onUse;
     this.craftNote = craftNote;
     this.modeName = modeName;

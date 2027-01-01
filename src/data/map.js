@@ -6,6 +6,7 @@
 import { parseTerrain, updatePassability, TERRAIN } from './terrain.js';
 import { placeObjects, placeDoors, placeSpots } from './footprints.js';
 import { mapInfo, DEFAULT_MAP } from './maps/index.js';
+import { HIDEOUT_MAP, STASH_ROOM, STASH_ROOMS } from './hideout.js';
 
 export { TERRAIN };
 export { FOOTPRINTS, footprintCells, placeObjects, placeDoors } from './footprints.js';
@@ -53,10 +54,21 @@ export function mapTexts(id) {
   return { layout: LAYOUTS[`./maps/${id}/layout.txt`], height: HEIGHTS[`./maps/${id}/height.txt`] };
 }
 
-export function buildMap(id = DEFAULT_MAP) {
-  const info = mapInfo(id);
-  const layout = LAYOUTS[`./maps/${info.id}/layout.txt`], height = HEIGHTS[`./maps/${info.id}/height.txt`];
-  const map = assembleMap(layout, height, mapObjects(info.id), info);
+/** 藏身處的倉庫：換成這一級的地板與家具 */
+function furnishStash(layout, objs, level) {
+  const { floor, props } = STASH_ROOMS[level - 1], rows = layout.replaceAll('\r', '').split('\n');
+  for (const [x, y, w, h] of STASH_ROOM) {
+    for (let r = y; r < y + h; r++) rows[r] = rows[r].slice(0, x) + floor.repeat(w) + rows[r].slice(x + w);
+  }
+  return [rows.join('\n'), { ...objs, PROPS: [...objs.PROPS, ...props] }];
+}
+
+/** stashLevel：藏身處的倉庫等級，其他地圖用不到 */
+export function buildMap(id = DEFAULT_MAP, { stashLevel = 1 } = {}) {
+  const info = mapInfo(id), height = HEIGHTS[`./maps/${info.id}/height.txt`];
+  let layout = LAYOUTS[`./maps/${info.id}/layout.txt`], objs = mapObjects(info.id);
+  if (info.id === HIDEOUT_MAP) [layout, objs] = furnishStash(layout, objs, stashLevel);
+  const map = assembleMap(layout, height, objs, info);
   if (map.errors.length) console.warn(`地圖 ${info.id} 錯誤：\n` + map.errors.join('\n'));
   return map;
 }

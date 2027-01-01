@@ -931,7 +931,134 @@ function dollstandGeometry() {
   ]);
 }
 
+// ---- 藏身處的倉庫（data/hideout.js 的 STASH_ROOMS），正面朝 +z ----
+/** 一個木箱，底部中心在 (x, y, z) */
+const crateAt = ([w, h, d], [x, y, z], yaw = 0, roll = 0) =>
+  mapTo(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0).rotateZ(roll).rotateY(yaw).translate(x, y, z), 'crate');
+const kegAt = (r, h, [x, y, z]) => [
+  mapTo(new THREE.LatheGeometry([[r * 0.8, 0], [r, h * 0.35], [r, h * 0.65], [r * 0.8, h]].map(([a, b]) => new THREE.Vector2(a, b)), 10).translate(x, y, z), 'barrel'),
+  mapTo(new THREE.CircleGeometry(r * 0.8, 10).rotateX(-Math.PI / 2).translate(x, y + h, z), 'planks'),
+];
+/** 布袋：壓扁的球 */
+const sackAt = (r, [x, y, z]) => mapTo(new THREE.SphereGeometry(r, 8, 6).scale(1, 0.8, 0.85).translate(x, y + r * 0.72, z), 'linen');
+
+/** 舊木架：歪掉的層板，幾乎是空的 */
+function oldshelfGeometry() {
+  const plank = (y, tilt) => mapTo(new THREE.BoxGeometry(1.76, 0.07, 0.6).rotateZ(tilt).translate(0, y, 0), 'planks');
+  return merge([
+    ...[-0.88, 0.88].flatMap((x) => [-0.26, 0.26].map((z) => box('beam', [0.1, x < 0 ? 1.75 : 1.55, 0.1], [x, x < 0 ? 0.875 : 0.775, z]))),
+    plank(0.22, 0), plank(0.84, -0.09), plank(1.44, 0.03),
+    crateAt([0.46, 0.34, 0.42], [-0.45, 0.255, 0], 0.15), sackAt(0.18, [0.5, 1.48, 0]),
+  ]);
+}
+
+/** 散落的木箱：一個歪著放、一個側倒、一塊掉下來的木板 */
+function loosecratesGeometry() {
+  return merge([
+    crateAt([0.84, 0.66, 0.84], [-0.4, 0, -0.42], 0.22),
+    crateAt([0.6, 0.48, 0.6], [0.5, 0.16, 0.34], -0.5, 0.42),
+    crateAt([0.5, 0.36, 0.5], [-0.45, 0, 0.58], -0.35),
+    mapTo(new THREE.BoxGeometry(0.95, 0.05, 0.18).rotateY(0.7).translate(0.45, 0.03, -0.5), 'planks'),
+  ]);
+}
+
+/** 架上的貨：三層，每層 [種類, 左右位置]，下重上輕 */
+const shelfGoods = (levels) => [
+  crateAt([0.62, 0.42, 0.5], [-0.46, levels[0], 0]), ...kegAt(0.22, 0.46, [0.16, levels[0], 0]), ...kegAt(0.22, 0.46, [0.62, levels[0], 0]),
+  sackAt(0.22, [-0.58, levels[1], 0]), sackAt(0.2, [-0.16, levels[1], 0.03]), crateAt([0.66, 0.36, 0.46], [0.46, levels[1], 0]),
+  crateAt([0.5, 0.28, 0.42], [-0.5, levels[2], 0]), box('goods', [0.8, 0.34, 0.36], [0.36, levels[2] + 0.17, 0]),
+];
+const SHELF_BOARDS = [0.16, 0.82, 1.46];
+
+/** 儲物架：三層木架，木箱、木桶與布袋分層放好 */
+function storeshelfGeometry() {
+  return merge([
+    ...[-0.9, 0.9].flatMap((x) => [-0.28, 0.28].map((z) => box('beam', [0.1, 1.9, 0.1], [x, 0.95, z]))),
+    ...SHELF_BOARDS.map((y) => box('planks', [1.8, 0.08, 0.64], [0, y, 0])),
+    ...shelfGoods(SHELF_BOARDS.map((y) => y + 0.04)),
+  ]);
+}
+
+/** 包鐵儲物架：多一層頂板，柱腳、層板邊緣包鐵條 */
+function bracedshelfGeometry() {
+  return merge([
+    ...[-0.92, 0.92].flatMap((x) => [
+      ...[-0.3, 0.3].map((z) => box('beam', [0.13, 2.05, 0.13], [x, 1.03, z])),
+      ...[0.1, 1.95].map((y) => box('iron', [0.17, 0.14, 0.78], [x, y, 0])),
+    ]),
+    ...SHELF_BOARDS.flatMap((y) => [box('planks', [1.8, 0.1, 0.68], [0, y, 0]), box('iron', [1.84, 0.07, 0.03], [0, y, 0.36])]),
+    box('planks', [1.96, 0.08, 0.76], [0, 2.06, 0]),
+    ...shelfGoods(SHELF_BOARDS.map((y) => y + 0.05)),
+  ]);
+}
+
+/** 重型鐵架：鐵柱、鐵層板與背後的斜撐，放大木箱與鐵桶 */
+function ironshelfGeometry() {
+  const brace = (s) => mapTo(new THREE.BoxGeometry(2.3, 0.07, 0.04).rotateZ(s * 0.78).translate(0, 1.05, -0.35), 'iron');
+  return merge([
+    ...[-0.92, 0.92].flatMap((x) => [-0.32, 0.32].map((z) => box('iron', [0.12, 2.2, 0.12], [x, 1.1, z]))),
+    ...[0.16, 1.1, 2.04].flatMap((y) => [box('iron', [1.9, 0.08, 0.74], [0, y, 0]), box('steel', [1.9, 0.1, 0.04], [0, y, 0.39])]),
+    brace(1), brace(-1),
+    crateAt([0.86, 0.66, 0.58], [-0.4, 0.2, 0]), ...kegAt(0.27, 0.66, [0.46, 0.2, 0]),
+    crateAt([0.66, 0.5, 0.54], [-0.48, 1.14, 0]), crateAt([0.72, 0.6, 0.54], [0.4, 1.14, 0]),
+    crateAt([0.8, 0.3, 0.54], [0.2, 2.08, 0], 0.06),
+  ]);
+}
+
+/** 磚砌隔柱：把貨架隔成一格一格 */
+function brickpierGeometry() {
+  return merge([masonry([0.96, 2.3, 0.96], [0, 0, 0]), ashlar([1, 0.14, 1], [0, 2.3, 0])]);
+}
+
+/** 吊貨滑輪：木架、滑輪與鐵鏈，吊著一個木箱 */
+function hoistGeometry() {
+  return merge([
+    ...[-0.86, 0.86].flatMap((x) => [box('beam', [0.16, 2.5, 0.16], [x, 1.25, -0.3]), box('beam', [0.18, 0.12, 1.5], [x, 0.06, -0.1])]),
+    box('beam', [2, 0.2, 0.2], [0, 2.5, -0.3]),
+    box('beam', [0.18, 0.18, 1.1], [0, 2.66, 0]),
+    mapTo(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 14).rotateZ(Math.PI / 2).translate(0, 2.36, 0.32), 'iron'),
+    mapTo(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 10).rotateZ(Math.PI / 2).translate(0, 2.36, 0.32), 'steel'),
+    box('iron', [0.05, 0.9, 0.05], [0, 1.75, 0.32]),
+    ...[-1, 1].map((s) => mapTo(new THREE.BoxGeometry(0.04, 0.5, 0.04).rotateZ(s * 0.85).translate(s * 0.18, 1.16, 0.32), 'iron')),
+    crateAt([0.78, 0.6, 0.74], [0, 0.4, 0.32]),
+    ...[-0.3, 0.3].map((x) => box('iron', [0.06, 0.63, 0.77], [x, 0.7, 0.32])),
+  ]);
+}
+
+/** 鐵櫃：兩扇門，淺色鐵框、門把與百葉孔 */
+function ironlockerGeometry() {
+  return merge([
+    box('iron', [1.94, 2.16, 0.72], [0, 1.14, -0.04]),
+    box('steel', [1.98, 0.1, 0.84], [0, 0.05, 0]), box('iron', [1.96, 0.08, 0.8], [0, 2.24, 0]), box('steel', [1.98, 0.08, 0.04], [0, 2.24, 0.41]),
+    ...[-0.47, 0.47].flatMap((x) => [
+      box('iron', [0.86, 1.98, 0.06], [x, 1.14, 0.35]),
+      ...[-0.41, 0.41].map((dx) => box('steel', [0.05, 1.98, 0.03], [x + dx, 1.14, 0.39])),
+      ...[0.17, 2.11].map((y) => box('steel', [0.86, 0.05, 0.03], [x, y, 0.39])),
+      ...[1.66, 1.76, 1.86].map((y) => box('hole', [0.44, 0.04, 0.02], [x, y, 0.385])),
+      box('gold', [0.06, 0.24, 0.07], [x - Math.sign(x) * 0.28, 1.1, 0.41]),
+    ]),
+  ]);
+}
+
+/** 大保險櫃：石座上的鐵櫃，正面一扇圓門，祕銀色的鎖盤與轉輪 */
+function strongroomGeometry() {
+  const disc = (name, r, d, z, sides = 24) => mapTo(new THREE.CylinderGeometry(r, r, d, sides).rotateX(Math.PI / 2).translate(0, 1.3, z), name);
+  const spoke = (a) => mapTo(new THREE.BoxGeometry(0.72, 0.06, 0.06).rotateZ(a).translate(0, 1.3, 0.96), 'gold');
+  return merge([
+    ashlar([2.94, 0.18, 1.9], [0, 0, 0]),
+    box('iron', [2.76, 2.2, 1.5], [0, 1.28, -0.1]),
+    box('iron', [2.84, 0.12, 1.6], [0, 2.42, -0.1]), box('steel', [2.88, 0.12, 0.05], [0, 2.42, 0.71]),
+    ...[-1.34, 1.34].map((x) => box('steel', [0.14, 2.18, 1.6], [x, 1.27, -0.1])),
+    ...[-1.15, 1.15].flatMap((x) => [0.4, 2.16].map((y) => box('gold', [0.14, 0.14, 0.05], [x, y, 0.67]))),
+    disc('steel', 0.96, 0.08, 0.68), disc('iron', 0.86, 0.14, 0.72), disc('glass', 0.4, 0.06, 0.82), disc('steel', 0.16, 0.16, 0.9, 12),
+    ...[0, Math.PI / 3, -Math.PI / 3].map(spoke),
+    ...[0.75, 1.85].map((y) => box('steel', [0.3, 0.2, 0.16], [-0.92, y, 0.72])),
+  ]);
+}
+
 const MODELS = {
+  oldshelf: oldshelfGeometry, loosecrates: loosecratesGeometry, storeshelf: storeshelfGeometry, bracedshelf: bracedshelfGeometry, ironshelf: ironshelfGeometry,
+  brickpier: brickpierGeometry, hoist: hoistGeometry, ironlocker: ironlockerGeometry, strongroom: strongroomGeometry,
   stall: () => stallGeometry(), stallRed: () => stallGeometry('awningRed'), fountain: fountainGeometry, monument: monumentGeometry, banner: bannerGeometry,
   weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
