@@ -27,11 +27,11 @@ body.cinema #fps { visibility: hidden; }
 
 /* ===== HUD ===== */
 #hud { position: fixed; inset: 0; pointer-events: none; }
-/* 左下、右下資訊離螢幕左右邊的距離。畫面比 21:10 寬時，改成置中 16:9 畫面的角落（至少留 1280px 寬，才不會撞到中下的技能） */
+/* 四個角落的資訊離螢幕左右邊的距離。畫面比 21:10 寬時，改成置中 16:9 畫面的角落（至少留 1280px 寬，才不會撞到中下的技能） */
 :root { --hud-x: 16px; }
 @media (min-aspect-ratio: 21/10) { :root { --hud-x: max(16px, calc((100vw - max(100vh * 16 / 9, 1280px)) / 2 + 16px)); } }
 #minimap {
-  position: absolute; left: 16px; top: 16px; width: 280px;
+  position: absolute; left: var(--hud-x); top: 16px; width: 280px;
   border: 1px solid #646b72; opacity: 0;
 }
 /* 小地圖（M）與右上角資訊（O）平常藏起來，按了才短暫顯示 */
@@ -50,7 +50,7 @@ body.cinema #fps { visibility: hidden; }
   font-size: 28px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 2px 4px #000;
 }
 #timer.danger { color: #ff6a6a; }
-#extracts { opacity: 0; position: absolute; top: 16px; right: 16px; text-align: right; text-shadow: 0 1px 3px #000; }
+#extracts { opacity: 0; position: absolute; top: 16px; right: var(--hud-x); text-align: right; text-shadow: 0 1px 3px #000; }
 #extracts .ex { color: #8dffad; margin-bottom: 4px; }
 #extracts .ex.closed { color: #8a8f88; }
 #extracts .op { color: #ffb45a; margin-bottom: 10px; padding-right: 8px; border-right: 3px solid #ff8a3c; }
@@ -60,7 +60,7 @@ body.cinema #fps { visibility: hidden; }
 #extracts .qline { color: #ffd27a; font-size: 13px; margin-top: 6px; max-width: 360px; margin-left: auto; }
 #extracts .qline.done { color: #b8e8a0; }
 #extracts .arrow { display: inline-block; width: 20px; font-weight: 700; }
-#boss-test-status { position: absolute; top: 16px; right: 16px; background: #161a16dd; padding: 7px 12px; border-radius: 4px; }
+#boss-test-status { position: absolute; top: 16px; right: var(--hud-x); background: #161a16dd; padding: 7px 12px; border-radius: 4px; }
 /* 訓練場的傷害數字與假人統計（ui/damageNumbers.js） */
 #damage-numbers :is(b, span) { position: absolute; left: 0; top: 0; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 3px #000; font-variant-numeric: tabular-nums; }
 #damage-numbers b { font-size: 24px; color: #ff7a6a; }
@@ -68,7 +68,7 @@ body.cinema #fps { visibility: hidden; }
 #damage-numbers b.armored { color: #9fc8ea; }
 #damage-numbers b.dot { font-size: 16px; color: #e06a6a; }
 #damage-numbers span { font-size: 13px; color: #e8e2d0; background: #12161299; padding: 2px 8px; border-radius: 4px; }
-#msgs { position: absolute; left: 16px; top: 16px; transition: top .2s; font-size: 14px; text-shadow: 0 1px 3px #000; }
+#msgs { position: absolute; left: var(--hud-x); top: 16px; transition: top .2s; font-size: 14px; text-shadow: 0 1px 3px #000; }
 #hud.map-on #msgs { top: 240px; }
 #msgs .msg { margin-bottom: 4px; }
 #prompt {
@@ -149,7 +149,7 @@ body.in-raid #quest-toast { right: var(--hud-x); bottom: 156px; }
 #event-banner span { white-space: nowrap; line-height: 1; font-weight: 600; color: var(--tone); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000, 0 1px 6px rgba(0,0,0,.8); }
 #event-banner em { font-style: normal; }
 #event-banner .both time { margin-left: .8em; }
-#event-chip { position: absolute; right: 16px; top: 18px; display: flex; align-items: center; gap: 9px; opacity: 0; font-size: 15px; color: var(--tone); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+#event-chip { position: absolute; right: var(--hud-x); top: 18px; display: flex; align-items: center; gap: 9px; opacity: 0; font-size: 15px; color: var(--tone); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
 #event-chip svg { height: 18px; }
 #extracts.on ~ #event-chip { visibility: hidden; } /* 按 O 的清單已經有同一件事 */
 body.cinema :is(#event-banner, #event-chip) { visibility: hidden; }
