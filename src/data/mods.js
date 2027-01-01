@@ -30,6 +30,7 @@ export const WEAPON_SLOTS = {
   rifle: ['barrel', 'muzzle', 'stock', 'sight'],
   blunderbuss: ['muzzle', 'stock'],
   doublebarrel: ['barrel', 'muzzle', 'lock', 'stock', 'sight'],
+  overunder: ['barrel', 'muzzle', 'stock', 'sight'], // 沒有槍機槽：和其他長彈步槍一致，不沿用雙管獵槍的
   longbow: ['string', 'rest', 'sight'],
   crossbow: ['limb', 'magazine', 'sight'],
   repeater: ['burst', 'magazine', 'sight'],
