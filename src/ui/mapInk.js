@@ -1,6 +1,7 @@
 import { TRANSIT_COLOR } from '../config.js';
 import { TERRAIN } from '../data/map.js';
 import { eventMark } from './eventMarks.js';
+import { NAME_SIZE } from './mapDraw.js';
 
 /**
  * 戰局地圖上的手繪標記：像用蠟筆在地圖上圈出來的。任務、特殊行動、撤離點、隨機事件都在這裡畫，底圖與人的位置在 raidMap.js。
@@ -263,7 +264,7 @@ export class MapInk {
 
   avoidDistricts(map) {
     const { c, k } = this;
-    c.font = 'bold 17px system-ui, sans-serif'; // 和 raidMap.js 的底圖一致
+    c.font = `bold ${NAME_SIZE}px system-ui, sans-serif`;
     for (const { name, x, y } of map.districts) {
       const w = c.measureText(name).width / 2;
       this.blocks.push([(x + 0.5) * k - w, (y + 0.5) * k - 16, (x + 0.5) * k + w, (y + 0.5) * k + 5]);

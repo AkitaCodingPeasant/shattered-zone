@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../config.js';
-import { drawMapBase } from './mapDraw.js';
+import { drawDistricts, drawMapBase, NAME_SIZE } from './mapDraw.js';
 import { MapInk } from './mapInk.js';
 
 const SHOW_TIME = 5;      // 按一下 M，小地圖顯示幾秒
@@ -36,7 +36,7 @@ export class RaidMap {
 
   /** 地圖本身變了（例如門打開）：重畫底圖 */
   refresh() {
-    this.miniBase = drawMapBase(this.raid.world.map, MINI_SCALE);
+    this.miniBase = drawMapBase(this.raid.world.map, MINI_SCALE, { names: false });
     this.fullBase = null; // 打開大地圖時才畫
   }
 
@@ -91,7 +91,7 @@ export class RaidMap {
     const scale = Math.max(MINI_SCALE, Math.ceil(Math.min(innerWidth * FULL_FIT[0] / map.W, innerHeight * FULL_FIT[1] / map.H)));
     if (!this.fullBase || this.fullScale !== scale) {
       this.fullScale = scale;
-      this.fullBase = drawMapBase(map, scale, { fontSize: 17 });
+      this.fullBase = drawMapBase(map, scale, { names: false });
     }
     return this.fullBase;
   }
@@ -121,6 +121,7 @@ export class RaidMap {
     // 標記的大小照畫面上看到的算，不受地圖大小影響
     const shown = labels ? Math.min(innerWidth * FULL_FIT[0], innerHeight * FULL_FIT[1] * canvas.width / canvas.height, canvas.width) : MINI_WIDTH;
     this.ink.draw(c, k, canvas.width / shown, r, labels);
+    drawDistricts(c, r.world.map, scale, labels ? NAME_SIZE : undefined);
     if (r.grave) this.tombstone(c, r.grave.pos.x * k, r.grave.pos.z * k);
     // 不畫敵人，只畫看得到的隊友，用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {
