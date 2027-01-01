@@ -916,11 +916,25 @@ export class World {
     return weights;
   }
 
-  buildMeshes(scene) {
-    const before = scene.children.length;
-    const riverTime = buildMapArt(scene, this.map);
-    this.deckMeshes = buildPlatformMeshes(scene, this.decks, this.map);
-    for (const mesh of scene.children.slice(before)) freezeMatrices(mesh);
-    return riverTime;
+  /** 建立地圖的模型，回傳河水的時間。ready：同一張地圖上一場留下的（takeMeshes），直接沿用 */
+  buildMeshes(scene, ready = null) {
+    if (ready) for (const mesh of ready.meshes) scene.add(mesh);
+    else {
+      const before = scene.children.length;
+      const riverTime = buildMapArt(scene, this.map);
+      const deckMeshes = buildPlatformMeshes(scene, this.decks, this.map);
+      ready = { riverTime, deckMeshes, meshes: scene.children.slice(before) };
+      for (const mesh of ready.meshes) freezeMatrices(mesh);
+    }
+    this.built = ready;
+    this.deckMeshes = ready.deckMeshes;
+    return ready.riverTime;
+  }
+
+  /** 把地圖的模型從場景拿出來，恢復成剛建好的樣子，給下一場的 buildMeshes 用 */
+  takeMeshes(scene) {
+    for (const mesh of this.deckMeshes) this.fadeDeck(mesh, false);
+    for (const mesh of this.built.meshes) scene.remove(mesh);
+    return this.built;
   }
 }

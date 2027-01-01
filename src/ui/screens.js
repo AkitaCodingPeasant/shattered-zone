@@ -1488,6 +1488,8 @@ export function renderResult(res, bossTest = false, opening = false, event = nul
   $('btn-result-menu').classList.toggle('hidden', !opening);
   $('btn-result-go').classList.toggle('hidden', !travel);
   $('btn-result-go').textContent = `直接前往${travel}`;
+  $('btn-result-retry').classList.toggle('hidden', !bossTest);
+  $('btn-result-ok').classList.toggle('primary', !bossTest); // Boss 挑戰的主要按鈕是「重新挑戰」
   $('btn-result-ok').textContent = opening ? '從頭再來' : real ? '回到藏身處' : bossTest ? '回到 Boss 挑戰' : '回到模擬設定';
 
   // 標題只有兩種。模擬器沒有撤離點，達成目標（擊敗 Boss、特殊行動成功）就算撤離成功

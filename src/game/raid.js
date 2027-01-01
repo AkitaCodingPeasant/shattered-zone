@@ -193,7 +193,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -261,7 +261,7 @@ export class Raid {
     this.indoorCells = info.indoor ? new Uint8Array(map.W * map.H).fill(1) : indoorCells(map); // 槍聲回音用
     this.falls = new Falls(this.world);
     this.paths = new PathQueue(this.world);
-    this.riverTime = this.world.buildMeshes(scene);
+    this.riverTime = this.world.buildMeshes(scene, mapMeshes); // mapMeshes：重新挑戰時沿用上一場的地圖模型（releaseMap）
     this.vision = new Vision(renderer, this.world, scene);
     this.vision.setLamps(sky.lamps);
     this.updateDaylight();
@@ -3211,8 +3211,9 @@ export class Raid {
    * 預先編譯著色器：戰局中途才會出現的物件（特效、箭矢、撿到的武器）各放一個進場景，
    * 編譯完再收回，避免第一次開火、揮砍時才編譯而卡頓。
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
+   * onCompiled：編譯完、試畫之前呼叫，這時才能釋放上一場（太早放，共用的著色器要重編）。
    */
-  async prewarm() {
+  async prewarm(onCompiled = null) {
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
@@ -3242,6 +3243,7 @@ export class Raid {
     const restore = [];
     try {
       await r.compileAsync(this.scene, this.camera);
+      onCompiled?.();
       // 再真的畫一次：有些顯示卡驅動到第一次拿來畫才真正編譯完，戰鬥中第一次出現時會卡上百毫秒。
       // 暫時關掉視錐剔除、顯示所有隱藏物件（看不到的敵人、預警範圍、瞄準線），陰影與敵人輪廓也一起畫
       this.scene.traverse((o) => {
@@ -3293,9 +3295,21 @@ export class Raid {
     this.vision.resize();
   }
 
-  dispose() {
+  /** 戰局已經結束、先不釋放（重新挑戰）：放開 HUD，之後還是要呼叫 dispose() */
+  park() {
     this.cutscenes.abort();
     this.ui.unbind();
+  }
+
+  /** 交出地圖的模型，給同一張地圖的下一場用。之後這一場不能再畫 */
+  releaseMap() {
+    this.vision.cutaway.select(() => false);
+    return this.world.takeMeshes(this.scene);
+  }
+
+  dispose() {
+    this.cutscenes.abort();
+    if (this.ui.raid === this) this.ui.unbind(); // 下一場可能已經接上 HUD
     this.player.runes.dispose();
     this.ground.dispose();
     for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本

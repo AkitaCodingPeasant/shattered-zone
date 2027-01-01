@@ -97,7 +97,7 @@ function mapTestLoadout(map) {
 let raid = null;
 let state = 'menu';
 let paused = false;
-let resultFromBossTest = false;
+let resultFromBossTest = null; // 剛結束的 Boss 挑戰設定，重新挑戰時沿用
 let resultFromEvent = false;
 let resultTo = null; // 剛從轉移撤離點離開：可以直接接著去的地圖
 let resultFromOpening = false;
@@ -292,8 +292,8 @@ const arenaHud = new ArenaHud({
 const modeFor = (sim, from) => (sim ? DEFAULT_MODE : TEST ? TEST.mode : from.mode);
 
 /** 預先編譯並畫好第一幀，進場才不會卡頓。title 要先關掉：它會釋放和戰局共用的材質，編好的著色器會跟著作廢，戰鬥中第一次用到就卡頓 */
-async function warmRaid(next, bag = true) {
-  await next.prewarm();
+async function warmRaid(next, bag = true, onCompiled = null) {
+  await next.prewarm(onCompiled);
   warmIcons();
   if (bag) { raidUI.renderInv(); await flushIcons(); } // 身上物品的圖示先畫好，第一次打開背包才不會停住
   raidUI.speaker.warm();
@@ -376,8 +376,8 @@ function enterRaid(next, watching = false) {
   showScreen(null);
 }
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處，spawnAt 是站的格子（不填 = 出生點）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false, spawnAt = null } = {}) {
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處，spawnAt 是站的格子（不填 = 出生點）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕；old：重新挑戰時的上一場，沿用它的地圖模型與著色器，用完在這裡釋放 */
+async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false, spawnAt = null, old = null } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : arena ? 'arena' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
@@ -395,7 +395,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
   // 先讓瀏覽器畫出載入狀態，再建立場景並提交第一幀。
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   await preloadDone;
-  let nextRaid;
+  let nextRaid, mapMeshes = null;
   if (raid?.hideout) { raid.dispose(); raid = null; } // 從藏身處出發：先放掉它，HUD 才不會接錯戰局
   try {
     const kit = hideout ? hideoutKit() : null;
@@ -408,8 +408,9 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !hideout && event?.kind !== 'scene' && !loadout.weapons.some(Boolean);
     if (insured) loadout.weapons[2] = makeItem('dagger');
+    mapMeshes = old?.releaseMap() ?? null;
     nextRaid = opening ? makeOpening(save) : new Raid({
-      renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
+      renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena, mapMeshes,
       mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout ? spawnAt : arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
@@ -430,13 +431,15 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
     title.close();
-    await warmRaid(nextRaid, !watching);
+    await warmRaid(nextRaid, !watching, () => { old?.dispose(); old = null; });
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
     enterRaid(nextRaid, watching);
     return true;
   } catch (error) {
     renderer.setRenderTarget(null);
     nextRaid?.dispose();
+    if (!nextRaid) for (const mesh of mapMeshes?.meshes ?? []) old.scene.add(mesh); // 沒交接成功，跟著上一場一起釋放
+    old?.dispose();
     if (arena) arenaHud.unbind();
     console.error('戰局載入失敗', error);
     if (sim) {
@@ -461,6 +464,19 @@ function closeRaid() {
   raid = null;
   input.setMode(false);
   requestAnimationFrame(() => old.dispose());
+}
+
+/** Boss 挑戰結束後先留著，重新挑戰時沿用；離開結算畫面才放掉 */
+let parked = null;
+function parkRaid() {
+  parked = raid;
+  raid = null;
+  input.setMode(false);
+  parked.park();
+}
+function dropParked() {
+  parked?.dispose();
+  parked = null;
 }
 
 const carriedOut = (res) => ({ weapons: res.weapons, runes: res.runes, armor: res.armor, pockets: res.pockets, backpack: res.backpack, vault: res.vault });
@@ -506,7 +522,7 @@ function endScene() {
 function onRaidEnd(res) {
   resultFromOpening = false;
   if (raid.opening) { onOpeningEnd(res); return; }
-  resultFromBossTest = !!raid.bossTest;
+  resultFromBossTest = raid.bossTest;
   if (res.outcome === 'bossDown') res.record = recordBoss(raid.bossTest.bossId, res.elapsed);
   const { event } = raid;
   resultFromEvent = !!event;
@@ -555,9 +571,9 @@ function onRaidEnd(res) {
     writeSave(save);
   }
   if (arrival) { toasts.forEach(questToast); playScene(arrival.scene, goStash); return; }
-  closeRaid();
+  if (resultFromBossTest) parkRaid(); else closeRaid();
   state = 'result';
-  const extracted = renderResult(res, resultFromBossTest, false, event);
+  const extracted = renderResult(res, !!resultFromBossTest, false, event);
   showScreen('result');
   if (extracted) playMusic('extract');
   toasts.forEach(questToast); // 配樂播完才會跳出來
@@ -594,11 +610,16 @@ function setPaused(v) {
 }
 
 /** Boss 挑戰：同一個 Boss、地點與裝備從頭開始 */
-async function retryBoss(button) {
-  const { bossTest } = raid;
+async function retryBoss(bossTest, button) {
+  const back = document.getElementById('btn-result-ok');
   state = 'boss-sim';
-  closeRaid();
-  if (!await deploy(bossTest, { button })) goBossSimulator();
+  if (raid) parkRaid();
+  const old = parked;
+  parked = null;
+  back.disabled = true; // 載入中不能離開結算畫面
+  const ok = await deploy(bossTest, { button, old });
+  back.disabled = false;
+  if (!ok) goBossSimulator();
 }
 
 // ---- 按鈕 ----
@@ -652,14 +673,15 @@ bindEventSimulator((event) => deploy(null, { event }), goMenu);
 document.getElementById('result-btns').addEventListener('click', stopMusic);
 document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   if (resultFromOpening) deploy(null, { opening: true, button: e.currentTarget });
-  else if (resultFromBossTest) goBossSimulator();
+  else if (resultFromBossTest) { dropParked(); goBossSimulator(); }
   else if (resultFromEvent) goEventSimulator();
   else goHideout(e.currentTarget);
 });
 document.getElementById('btn-result-go').addEventListener('click', () => { if (resultTo) goShipping(resultTo); });
 document.getElementById('btn-result-menu').addEventListener('click', goMenu);
 document.getElementById('btn-resume').addEventListener('click', () => setPaused(false));
-document.getElementById('btn-retry').addEventListener('click', (e) => { if (raid?.bossTest) retryBoss(e.currentTarget); });
+document.getElementById('btn-retry').addEventListener('click', (e) => { if (raid?.bossTest) retryBoss(raid.bossTest, e.currentTarget); });
+document.getElementById('btn-result-retry').addEventListener('click', (e) => retryBoss(resultFromBossTest, e.currentTarget));
 document.getElementById('btn-abandon').addEventListener('click', (e) => {
   if (!raid) return;
   // 會失去東西的只有正式戰局；模擬器、競技場、藏身處與新手關照舊按一次
