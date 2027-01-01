@@ -2,7 +2,7 @@
  * 狂怒費里的戰鬥數值。距離為公尺，時間為秒，角度為弧度。
  *
  * WARDEN_PROFILE：Enemy 的兵種設定。run 比玩家的奔跑（config.js 的 PLAYER.sprint）快。
- *   guard 天生護甲：ranged 抗射、melee 抗刃（等級）、magic 抗魔（比例）。規則和盔甲相同，但不分頭部、不會壞、不掉落。
+ *   guard 天生護甲：ranged 抗射、melee 抗近戰（等級）、magic 抗魔（比例）。規則和盔甲相同，但不分頭部、不會壞、不掉落。
  * WARDEN_CHARGE：開火前的蓄力。time 時間、range 多近才停下來蓄力、turn 蓄力時的轉速。
  *   開始後就不會取消，目標躲起來也會蓄滿，再朝最後看到的位置壓制。
  * WARDEN_FIRE：rate 每秒發數。turn [剛開火, 最快] 轉速，目標持續暴露 ramp 秒後達到最快，躲起來就重新計算。

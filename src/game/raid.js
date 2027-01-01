@@ -1724,7 +1724,7 @@ export class Raid {
       struck?.add(t);
       if (t.evadeMelee?.(attacker)) continue;
       let dmg = step.damage * dmgMul;
-      const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
+      const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0, blunt: step.blunt };
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
       if (isPlayer && backstabMul > 1 && !t.noBackstab) {
         const behind = Math.abs(angleDiff(t.yaw, Math.atan2(ax - t.pos.x, az - t.pos.z))) > 1.9;
@@ -2147,7 +2147,7 @@ export class Raid {
   }
 
   /**
-   * 經過盔甲後造成傷害。o：kind 'ranged' / 'melee' / 'magic'、pen 穿甲等級、
+   * 經過盔甲後造成傷害。o：kind 'ranged' / 'melee' / 'magic'、pen 穿甲等級、blunt 鈍器、
    * crit 爆擊（遠程看頭盔）、ignoreArmor 無視盔甲（短刀背刺）。結果記在 this.lastHit = { dmg, pen, piece, broke }
    */
   applyDamage(t, dmg, attacker, o = {}) {
@@ -2160,8 +2160,8 @@ export class Raid {
     }
     const noArmor = this.arena?.setup.noArmor; // 競技場的裝甲無效模式
     const r = o.ignoreArmor || noArmor ? { dmg, pen: true, piece: null, broke: false }
-      : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
-        : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
+      : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0, o.blunt)
+        : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit, o.blunt);
     if (t === this.player && !noArmor) r.dmg *= t.damageTaken;
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）

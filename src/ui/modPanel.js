@@ -47,7 +47,7 @@ function statDefs(kind) {
       ['前搖', (d) => c0(d).windup, (v) => `${v.toFixed(2)}s`, -1],
       ['收招', (d) => c0(d).recover, (v) => `${v.toFixed(2)}s`, -1],
       ['擊退', (d) => c0(d).knock ?? (c0(d).heavy ? 1 : 0.5), (v) => `${n1(v)}m`, 1],
-      ['穿甲', (d) => d.pen ?? 0, (v, d) => `${n0(v)} 級`, 1],
+      ['穿甲', (d) => d.pen ?? 0, (v, d) => `${n0(v)} 級・${c0(d).blunt ? '鈍器' : '利器'}`, 1],
       ['背刺', (d) => d.backstab, (v, d) => `×${n1(v)}${d.backstabPierce ? '（無視盔甲）' : ''}`, 1],
       noise, move,
     ];

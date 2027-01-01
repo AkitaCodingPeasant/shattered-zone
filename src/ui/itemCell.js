@@ -53,7 +53,7 @@ export function durState(item) {
 export function durLines(item) {
   const d = ITEMS[item.id], dur = durOf(item), cost = repairPrice(item), lines = [`耐久 ${Math.ceil(dur)}/${Math.round(maxDurOf(item))}（原始 ${baseDur(item)}）`];
   if (d.armor) {
-    if (dur <= 0) lines.push('已損壞：抗射、抗刃失效（抗魔仍有效）');
+    if (dur <= 0) lines.push('已損壞：抗射、抗近戰失效（抗魔仍有效）');
   } else if (durState(item)) {
     const def = effectiveDef(item), jam = jamChance(def, item);
     if (def.kind === 'melee') lines.push(`鈍了：傷害 ×${wornMelee(item).toFixed(2)}`);
@@ -99,7 +99,7 @@ export function describeItem(item) {
     const dur = durOf(item), max = maxDurOf(item);
     meta = `${a.slot === 'body' ? `射${a.ranged} 刃${a.melee}` : `射${a.ranged}`}${a.magic ? ` 魔${Math.round(a.magic * 100)}%` : ''}`
       + `<span class="dur ${durState(item)}">${dur <= 0 ? '損壞' : `${Math.ceil(dur)}/${Math.round(max)}`}</span>`;
-    const res = [`抗射 ${a.ranged}`, a.slot === 'body' ? `抗刃 ${a.melee}` : null, `抗魔 ${Math.round(a.magic * 100)}%`].filter(Boolean).join('｜');
+    const res = [`抗射 ${a.ranged}`, a.slot === 'body' ? `抗近戰 ${a.melee}` : null, `抗魔 ${Math.round(a.magic * 100)}%`].filter(Boolean).join('｜');
     const extra = [a.move !== 1 ? `移速 ×${a.move}` : null, a.view ? `視野 ${a.view > 0 ? '+' : ''}${a.view}m` : null,
       a.skillCd ? `位移技能冷卻 ×${a.skillCd}` : null,
       a.poise ? `被擊退、踉蹌 ×${a.poise}` : null,

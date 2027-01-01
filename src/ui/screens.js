@@ -1198,7 +1198,8 @@ export class StashScreen {
     const [id, qty] = r.out, d = ITEMS[id], it = makeItem(id), mine = now?.id === r.id, done = mine && now.sec === 0;
     const label = done ? '領取' : mine ? '製作中' : now && r.minutes ? '設施使用中' : r.up ? '升級' : '製作';
     const from = r.up && modEffects(r.needs[0][0]);
-    const info = r.up ? `<table>${modEffects(id).map((e, i) => `<tr><td class="dim">${from[i].text}</td><td>→</td><td class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : ''}">${e.text}</td></tr>`).join('')}</table>`
+    const to = r.up && modEffects(id); // 紫色沒有減益，排在後面的減益會比低一級的少
+    const info = r.up ? `<table>${from.map((e, i) => `<tr><td class="dim">${e.text}</td><td>→</td><td class="${!to[i] || to[i].sign > 0 ? 'up' : to[i].sign < 0 ? 'down' : ''}">${to[i]?.text ?? '無'}</td></tr>`).join('')}</table>`
       : describeItem(it).lines.filter((l) => l !== d.desc && !l.startsWith('常見於')).map((l) => `<div>${l}</div>`).join('');
     return `<div class="cr-head">${iconHTML(it)}<div><b style="color:${rarityColor(d)}">${d.name}${qty > 1 ? ` ×${qty}` : ''}</b>
         <div class="cr-meta"><span>$${fmt(d.value * qty)}</span>${r.minutes && !done ? clockHTML(mine ? Math.ceil(now.sec / 60) : r.minutes) : ''}</div></div></div>

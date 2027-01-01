@@ -27,7 +27,7 @@ export function timeline(def, shot, n) {
     for (let i = 0; i < n; i++) {
       const s = def.combo[i % def.combo.length];
       t += s.windup;
-      out.push({ t, dmg: s.damage, pellets: 1, pen: s.pen ?? def.pen, spread: 0, bleed: !!s.bleed });
+      out.push({ t, dmg: s.damage, pellets: 1, pen: s.pen ?? def.pen, spread: 0, bleed: !!s.bleed, blunt: !!s.blunt });
       t += s.recover * (s.chainAt ?? CHAIN_AT);
     }
     return out;
@@ -99,7 +99,7 @@ function kill(def, events, sit) {
     const crit = sit.crit && def.kind !== 'melee';
     const raw = e.dmg * e.pellets * hitChance(def, e, sit) * (crit ? CRIT_MUL : 1);
     if (raw > 0) {
-      const r = armorHit(armor, raw, def.kind === 'melee' ? 'melee' : 'ranged', e.pen, crit);
+      const r = armorHit(armor, raw, def.kind === 'melee' ? 'melee' : 'ranged', e.pen, crit, e.blunt);
       hp -= r.dmg;
       if (e.bleed && r.pen) {
         if (stacks.length >= bleed.max) stacks.shift();

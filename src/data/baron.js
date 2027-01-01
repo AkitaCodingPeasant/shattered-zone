@@ -1,7 +1,7 @@
 /**
  * 男爵・巴斯蒂安的戰鬥數值。距離為公尺，時間為秒，角度為弧度；招式內的時間都從該招起手算起。
  *
- * PROFILE：Enemy 的兵種設定。guard 天生護甲：ranged 抗射、melee 抗刃（等級）、magic 抗魔（比例），不會壞、不分頭部。
+ * PROFILE：Enemy 的兵種設定。guard 天生護甲：ranged 抗射、melee 抗近戰（等級）、magic 抗魔（比例），不會壞、不分頭部。
  *   npcDealt、npcTaken：和玩家以外的角色交手時，造成與受到的傷害倍率（由 raid.applyDamage 套用）。
  *   attacks 陣營表之外額外主動攻擊的陣營，hatedBy 反過來看到他就會主動攻擊的陣營（和黑商是死敵）。
  * GUN：shot 每發子彈（damage 傷害、pen 穿甲、range 射程），mag 彈匣，low 剩幾發以下就準備換彈，spread 散佈。

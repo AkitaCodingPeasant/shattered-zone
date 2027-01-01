@@ -56,7 +56,7 @@ const level = (it, k) => (isBroken(it) ? 0 : ITEMS[it.id].armor[k]);
 /** [名稱, 取值, 格式, good, 沒有這項效果時的值（兩件都沒有就不列；不填＝一定列出）] */
 const ARMOR_ROWS = [
   ['抗射', (it) => level(it, 'ranged'), String, 1],
-  ['抗刃', (it) => (ITEMS[it.id].armor.slot === 'body' ? level(it, 'melee') : 0), String, 1, 0],
+  ['抗近戰', (it) => (ITEMS[it.id].armor.slot === 'body' ? level(it, 'melee') : 0), String, 1, 0],
   ['抗魔', (it) => Math.round(ITEMS[it.id].armor.magic * 100), (v) => `${v}%`, 1],
   ['耐久', (it) => Math.ceil(durOf(it)), String, 1],
   ...[['移速', 'move', 1], ['技能冷卻', 'skillCd', -1], ['擊退、踉蹌', 'poise', -1], ['換彈時間', 'reload', -1], ['裝填時受傷', 'reloadGuard', -1], ['射擊擴散', 'bloom', -1], ['奔跑體力', 'stamina', 1]]

@@ -68,15 +68,15 @@ const BASE_MODS = {
   },
   heavycharge: {
     name: '重裝藥機構', slot: 'lock', weapons: LOCK_GUNS, value: 1000,
-    mul: { damage: 1.2, recoil: 1.4 }, add: { noise: 10 },
+    mul: { damage: 1.15, recoil: 1.4 }, add: { noise: 10 },
   },
   heavystock: {
     name: '加重槍托', slot: 'stock', weapons: LONG_GUNS, value: 700,
-    mul: { recoil: 0.6, bloom: 0.7, move: 0.92 },
+    mul: { recoil: 0.8, bloom: 0.85, move: 0.92 },
   },
   lightstock: {
     name: '輕木槍托', slot: 'stock', weapons: LONG_GUNS, value: 600,
-    mul: { move: 1.05, bloom: 0.85, recoil: 1.3 },
+    mul: { move: 1.05, bloom: 0.92, recoil: 1.3 },
   },
   flaremuzzle: {
     name: '擴口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
@@ -89,7 +89,7 @@ const BASE_MODS = {
   // ---------- 弓 ----------
   hardstring: {
     name: '硬弦', slot: 'string', weapons: ['longbow'], value: 800,
-    mul: { dmgMax: 1.25, speed: 1.15, draw: 1.3 },
+    mul: { dmgMax: 1.2, speed: 1.15, draw: 1.3 },
   },
   softstring: {
     name: '軟弦', slot: 'string', weapons: ['longbow'], value: 700,
@@ -106,7 +106,7 @@ const BASE_MODS = {
   // ---------- 弩 ----------
   steellimb: {
     name: '鋼弩臂', slot: 'limb', weapons: ['crossbow', 'handxbow'], value: 900,
-    mul: { damage: 1.3, speed: 1.2, reload: 1.25 },
+    mul: { damage: 1.2, speed: 1.2, reload: 1.25 },
   },
   lightlimb: {
     name: '輕弩臂', slot: 'limb', weapons: ['crossbow', 'handxbow'], value: 800,
@@ -123,7 +123,7 @@ const BASE_MODS = {
   // ---------- 瞄具（決定瞄準時的準心樣式 reticle）----------
   peepsight: {
     name: '照門', slot: 'sight', weapons: SIGHTED, value: 700, reticle: 'dot',
-    mul: { spread: 0.6, bloom: 0.5, move: 0.95 }, add: { aimView: 4 },
+    mul: { spread: 0.75, move: 0.95 }, add: { aimView: 4 },
   },
   ringsight: {
     name: '準星環', slot: 'sight', weapons: SIGHTED, value: 800, reticle: 'ring',
@@ -144,7 +144,7 @@ const BASE_MODS = {
   // ---------- 近戰 ----------
   heavypommel: {
     name: '重劍首', slot: 'pommel', weapons: ['longsword'], value: 800,
-    mul: { damage: 1.2, knock: 1.4, windup: 1.25 },
+    mul: { damage: 1.15, knock: 1.4, windup: 1.25 },
   },
   lightgrip: {
     name: '輕柄', slot: 'pommel', weapons: ['longsword'], value: 800,
@@ -213,34 +213,32 @@ export const FLAG_TEXT = {
 //  稀有度：綠、藍、紫（items.js 的 RARITY 2～4）
 // =========================================================
 /**
- * buff 增益幅度的倍率（×1.3 在藍色是 ×1.45，+4 是 +6）；減益三級相同，good 為 0 的中性修正也不變。
- * value 價值倍率。
+ * buff 增益幅度的倍率（×1.2 在藍、紫是 ×1.25，+4 是 +5）、debuff 減益幅度的倍率（紫色沒有減益）；good 為 0 的中性修正三級相同。
+ * value 價值倍率。只出一種稀有度（only）的配件不套用，數值照填的。
  */
 export const MOD_GRADES = {
-  2: { buff: 1, value: 1 },
-  3: { buff: 1.5, value: 2 },
-  4: { buff: 2, value: 4 },
+  2: { buff: 1, debuff: 1, value: 1 },
+  3: { buff: 1.25, debuff: 1, value: 2 },
+  4: { buff: 1.25, debuff: 0, value: 4 },
 };
-/** 「越小越好」的倍率最低到這裡 */
-export const MOD_MUL_MIN = 0.4;
-/** 有增益因為下限而藍、紫相同時，紫色的減益幅度乘上這個 */
-export const CAPPED_DEBUFF = 0.5;
 const INT_STATS = { mag: 1, pellets: 1, burst: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
 
 const tidy = (v) => +v.toFixed(4);
-const gradeMul = (v, k) => Math.max(v < 1 ? Math.min(v, MOD_MUL_MIN) : 0, 1 + (v - 1) * k);
+const gradeMul = (v, k) => 1 + (v - 1) * k;
 const gradeAdd = (key, v, k) => (INT_STATS[key] ? Math.sign(v) * Math.round(Math.abs(v * k)) : v * k);
 
-/** 配件 m 在某個稀有度的 { mul, add } */
+/** 配件 m 在某個稀有度的 { mul, add }；幅度變成 0 的項目拿掉 */
 function gradeStats(m, rarity) {
-  const mulDir = ([k, v]) => Math.sign(v - 1) * STAT_KEYS[k].good;
-  const addDir = ([k, v]) => Math.sign(v) * STAT_KEYS[k].good;
-  const { buff } = MOD_GRADES[rarity];
-  const capped = rarity === 4 && Object.entries(m.mul || {}).some((e) => mulDir(e) > 0 && gradeMul(e[1], MOD_GRADES[3].buff) === gradeMul(e[1], buff));
-  const scale = (dir) => (dir > 0 ? buff : dir < 0 && capped ? CAPPED_DEBUFF : 1);
+  const { buff, debuff } = MOD_GRADES[rarity];
+  const grade = (list, base, apply) => Object.fromEntries(Object.entries(list)
+    .map(([key, v]) => {
+      const dir = Math.sign(v - base) * STAT_KEYS[key].good;
+      return [key, tidy(apply(key, v, dir > 0 ? buff : dir < 0 ? debuff : 1))];
+    })
+    .filter(([, v]) => v !== base));
   const out = {};
-  if (m.mul) out.mul = Object.fromEntries(Object.entries(m.mul).map((e) => [e[0], tidy(gradeMul(e[1], scale(mulDir(e))))]));
-  if (m.add) out.add = Object.fromEntries(Object.entries(m.add).map((e) => [e[0], tidy(gradeAdd(e[0], e[1], scale(addDir(e))))]));
+  if (m.mul) out.mul = grade(m.mul, 1, (_, v, k) => gradeMul(v, k));
+  if (m.add) out.add = grade(m.add, 0, gradeAdd);
   return out;
 }
 
