@@ -118,7 +118,7 @@ export function describeItem(item) {
     lines.push(a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔');
   } else if (d.ammo) {
     meta = `×${item.qty} <span class="dur">穿${d.ammo.pen}</span>`;
-    lines.push(ammoTip(d.ammo), '戰局中按 B 選擇，或在武器詳情的彈匣格更換');
+    lines.push(ammoTip(d.ammo));
   } else if (pack) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     const cells = packCells(item), sects = packSections(item);
