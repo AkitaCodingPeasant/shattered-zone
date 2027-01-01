@@ -439,12 +439,12 @@ export class Effects {
   }
 
   /**
-   * 近戰刀光：橫斬、下劈、突刺各有樣子（見 meleeTrails.js），style 不填就依招式決定。
-   * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。下劈落地再推出一道地面波並揚起塵土。
+   * 近戰出手：地上鋪出攻擊範圍，橫斬與突刺加上刀光（見 meleeTrails.js），style 不填就依招式決定。
+   * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。下劈沒有刀光，落地推出一道地面波並揚起塵土。
    */
   slash(pos, yaw, step, color = BLADE_COLOR, side = 1, style = trailStyle(step)) {
-    this.trail(style, pos, yaw, step, color, side);
-    if (style !== 'chop') return;
+    this.trail('zone', pos, yaw, step, color, side);
+    if (style !== 'chop') { this.trail(style, pos, yaw, step, color, side); return; }
     if (step.arc) this.trail('ground', pos, yaw, step, color, side);
     const reach = step.range * 0.85;
     for (let i = 0; i < 4; i++) {
@@ -476,8 +476,8 @@ export class Effects {
   }
 
   /**
-   * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器是一圈震波，火花往攻擊方向噴。
-   * yaw 是攻擊方向，side 是揮刀方向。沒打穿盔甲（blocked）時火花較多，而且往回彈。
+   * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器是一圈震波，橘色與 color 兩色的火花往攻擊方向噴。
+   * yaw 是攻擊方向，side 是揮刀方向。沒打穿盔甲（blocked）時火花是淡黃與淡藍，而且往回彈。
    */
   meleeHit(pos, yaw, step, color, { side = 1, blocked = false } = {}) {
     const heavy = !!step.heavy, dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -498,7 +498,9 @@ export class Effects {
       fadeCut(e, 1);
     }
     _spray.set(dx, 0.25, dz).multiplyScalar(blocked ? -0.5 : 0.9);
-    this.spray(pos, { count: (blocked ? 12 : 10) + (heavy ? 5 : 0), dir: _spray, spread: blocked ? 0.9 : 0.55, speed: heavy ? 8 : 6, color: blocked ? 0xffc46a : color, width: 0.13, life: 0.28 });
+    const spray = { dir: _spray, spread: blocked ? 0.9 : 0.55, speed: heavy ? 8 : 6, width: 0.13, life: 0.28 }, count = heavy ? 8 : 5;
+    this.spray(pos, { ...spray, count, color: blocked ? 0xffe9a8 : 0xff8a1e });
+    this.spray(pos, { ...spray, count, color });
   }
 
   /** 翻滾／衝刺揚起的塵土 */

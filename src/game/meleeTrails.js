@@ -3,18 +3,19 @@ import * as THREE from 'three';
 /**
  * 近戰刀光的形狀與動態，由 Effects.slash() 使用。只影響畫面，判定範圍看 raid.meleeStrike()。
  *  arc    橫斬：腰部高度的弧形，從起手側掃到另一側
- *  chop   下劈：從頭頂斜劈到身前地面
  *  thrust 突刺：往前射出的尖銳光束
- *  ground 重劈落地：貼地往外推開的弧形波，寬度就是這一招的扇形
+ *  ground 下劈落地：貼地往外推開的弧形波，寬度就是這一招的扇形
+ *  zone   攻擊範圍：每一招都鋪在地上，淡淡一片、邊緣柔和，看得出大致的扇形或直線就好
+ * 下劈（chop）沒有揮動的刀光，只有 zone 和 ground。
  * 刀光的外緣就是招式的距離。每道是一條帶子，每幀重寫頂點，所有招式共用同一組網格。
  *
  * sweep 掃過的秒數、fade 每一處亮起後幾秒淡掉、thick 最寬處占距離的比例、opacity 濃度
  */
 export const TRAILS = {
   arc: { sweep: 0.08, fade: 0.17, thick: 0.42, opacity: 0.95 },
-  chop: { sweep: 0.09, fade: 0.22, thick: 0.4, opacity: 1 },
   thrust: { sweep: 0.06, fade: 0.17, thick: 0, opacity: 1 },
-  ground: { sweep: 0.16, fade: 0.2, thick: 0.28, opacity: 0.7 },
+  ground: { sweep: 0.16, fade: 0.2, thick: 0.28, opacity: 0.9 },
+  zone: { sweep: 0.08, fade: 0.24, thick: 0, opacity: 0.75 },
 };
 const HEAVY_FADE = 1.35;    // 重擊停留久一點
 const CHOP_ARC = 1.25;      // 重擊的扇形比這窄就是往下劈，較寬的是橫掃
@@ -22,6 +23,9 @@ const EDGE_GLOW = 1.5;      // 刃口比白色再亮一點
 const COLS = 33, ROWS = 4;  // 沿著刀光的格數；橫向四排：外緣、亮芯、刀身、內緣
 const ARC_ROWS = [0, 0.1, 0.4, 1], ARC_ALPHA = [0.35, 1, 0.5, 0];
 const LANCE_ROWS = [-1, -0.25, 0.25, 1], LANCE_ALPHA = [0, 1, 1, 0];
+const ZONE_ROWS = [0, 0.22, 0.5, 1], ZONE_ALPHA = [0, 0.55, 0.35, 0]; // 扇形：由外往內
+const LANE_ROWS = [-1.3, -0.5, 0.5, 1.3], LANE_ALPHA = [0, 0.45, 0.45, 0]; // 直線：由左到右
+const ZONE_INNER = 0.3;     // 範圍從離身體多遠開始畫
 const WHITE = new THREE.Color(0xffffff);
 const edge = new THREE.Color(), body = new THREE.Color();
 
@@ -73,13 +77,37 @@ export function startTrail(e, style, step, color, side) {
   Object.assign(e, { style, range: step.range, arc: step.arc ?? 0, width: step.width ?? 0, side, fade: TRAILS[style].fade * (step.heavy ? HEAVY_FADE : 1) });
   body.setHex(color);
   edge.copy(body).lerp(WHITE, 0.8).multiplyScalar(EDGE_GLOW);
+  e.slam = trailStyle(step) === 'chop';
+  e.obj.renderOrder = style === 'zone' ? 4 : 5;
   const { color: tint } = e.obj.geometry.attributes, lance = style === 'thrust';
   for (let i = 0; i < COLS; i++) {
     for (let r = 0; r < ROWS; r++) {
-      const c = (lance ? r === 1 || r === 2 : r < 2) ? edge : body;
+      const c = style !== 'zone' && (lance ? r === 1 || r === 2 : r < 2) ? edge : body;
       tint.setXYZ(i * ROWS + r, c.r, c.g, c.b);
     }
   }
+}
+
+/** 攻擊範圍：橫斬跟著刀光掃開，下劈與突刺從身前往外伸 */
+function updateZone(e, t) {
+  const { range, arc, width, side, fade } = e, { sweep } = TRAILS.zone;
+  const { position, color } = e.obj.geometry.attributes;
+  const head = Math.min(1, t / sweep), sweeping = !width && !e.slam;
+  const reach = sweeping ? range : ZONE_INNER + (range - ZONE_INNER) * head, alphas = width ? LANE_ALPHA : ZONE_ALPHA;
+  const alpha = Math.min(1, Math.max(0, 1 - (t - sweep) / fade) * 1.6); // 先停一下再淡掉
+  for (let i = 0; i < COLS; i++) {
+    const x = i / (COLS - 1), soft = Math.min(1, Math.min(x, 1 - x) * 6); // 頭尾也淡出
+    for (let r = 0; r < ROWS; r++) {
+      const n = i * ROWS + r;
+      if (width) position.setXYZ(n, LANE_ROWS[r] * width / 2, 0.05, ZONE_INNER + (reach - ZONE_INNER) * x);
+      else {
+        const a = side * arc * (0.5 - (sweeping ? x * head : x)), d = reach - (reach - ZONE_INNER) * ZONE_ROWS[r];
+        position.setXYZ(n, Math.sin(a) * d, 0.05, Math.cos(a) * d);
+      }
+      color.setW(n, alpha * soft * alphas[r]);
+    }
+  }
+  position.needsUpdate = color.needsUpdate = true;
 }
 
 /** 每幀依經過時間重寫帶子 */
@@ -89,6 +117,7 @@ export function updateTrail(e, k) {
   const lance = style === 'thrust', ground = style === 'ground';
   const head = Math.min(1, t / sweep), alphas = lance ? LANCE_ALPHA : ARC_ALPHA;
   e.mat.opacity = e.baseOpacity;
+  if (style === 'zone') { updateZone(e, t); return; }
   for (let i = 0; i < COLS; i++) {
     // c 是在整道刀光上的位置，x 是在目前已經掃出的部分上的位置（1 = 刀尖）
     const x = i / (COLS - 1), c = ground ? x : x * head;
@@ -108,10 +137,6 @@ export function updateTrail(e, k) {
           const out = range * (0.35 + 0.65 * (1 - (1 - Math.min(1, t / sweep)) ** 2)), a = (x - 0.5) * e.arc;
           const d = out * (1 - ARC_ROWS[r] * wide);
           position.setXYZ(n, Math.sin(a) * d, 0.08, Math.cos(a) * d);
-        } else if (style === 'chop') {
-          // 往持刀側傾斜，從上方的鏡頭才看得到弧面
-          const a = 1.45 - 1.8 * c, d = range * (1 - ARC_ROWS[r] * wide), up = Math.sin(a) * d;
-          position.setXYZ(n, side * up * 0.6, Math.max(0.1, 0.8 + up * 0.6), Math.cos(a) * d);
         } else {
           const a = side * e.arc * (0.5 - c), d = range * (1 - ARC_ROWS[r] * wide);
           position.setXYZ(n, Math.sin(a) * d, 1.1 - 0.35 * c, Math.cos(a) * d);
