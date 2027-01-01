@@ -12,6 +12,7 @@ import { gridHTML, detailHTML, packInnerHTML, boxHTML } from './gridView.js';
 import { compareOf } from './compare.js';
 import { partHTML } from './partWin.js';
 import { FloatWins } from './floatWin.js';
+import { HelpPanel } from './helpPanel.js';
 import { HintBar } from './hintBar.js';
 import { questToast } from './questToast.js';
 import { eventBanner, updateEventBanner, clearEventBanner } from './eventBanner.js';
@@ -96,6 +97,9 @@ export class RaidUI {
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
+    this.help = new HelpPanel($('btn-inv-help'));
+    this.help.setPage('raid');
+
     // 物品格：雙擊、中鍵（詳情）、右鍵（使用或換上）、Shift＋左鍵（搬移，拖曳是拆分）、Alt＋左鍵（只裝備）、
     // 左鍵拖曳（R 旋轉）、Delete 丟在地上、4～9 放進快捷欄
     const live = () => this.raid && this.raid.invOpen;
@@ -109,7 +113,7 @@ export class RaidUI {
       discard: (src, idx, n) => live() && this.raid.invDiscard(src, idx, n),
       canSplit: () => true,
       key: (code, src, idx) => live() && this.raid.invKey(code, src, idx),
-      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
+      isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-bar, .fwin'),
       click: (kind, src, idx, cell) => {
         if (!live()) return;
         const win = this.fw.winOf(cell);
@@ -463,7 +467,7 @@ export class RaidUI {
     this.el.inv.classList.remove('hidden');
     this.renderInv();
   }
-  closeInv() { this.dd.cancel(); this.el.inv.classList.add('hidden'); }
+  closeInv() { this.dd.cancel(); this.help.close(); this.el.inv.classList.add('hidden'); }
 
   renderInv() {
     const r = this.raid;

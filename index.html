@@ -84,16 +84,21 @@
 
   <!-- ===== 戰局背包 ===== -->
   <div id="inv" class="hidden">
+    <div class="inv-box">
+    <div class="inv-bar">
+      <button id="btn-inv-help" class="help-btn" aria-label="說明" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="5.2" r="1.7"/><path d="M7.2 8.4h4.2v6h1.7v1.9H7v-1.9h1.9v-4.1H7.2z"/></svg></button>
+      <button id="btn-close-inv">關閉</button>
+    </div>
     <div class="inv-panel">
       <div class="inv-col gear-cols">
         <div class="gear-l">
         <h3>武器</h3>
         <div id="inv-weapons" class="grid wslots"></div>
-        <h3 title="胸甲擋一般命中與近戰，頭盔擋爆擊">盔甲・背包</h3>
+        <h3>盔甲・背包</h3>
         <div id="inv-armor" class="grid eslots"></div>
         <h3>符文手環 <span class="dim small">Z／X／C</span></h3>
         <div id="inv-runes" class="grid eslots"></div>
-        <h3 title="陣亡時保留；鐵匣本身在戰局中不能卸下">貼身鐵匣 <span id="inv-vault-info" class="dim"></span></h3>
+        <h3>貼身鐵匣 <span id="inv-vault-info" class="dim"></span></h3>
         <div id="inv-vault" class="vault-grid"></div>
         </div>
         <div class="gear-r">
@@ -122,11 +127,8 @@
         <div id="inv-quest-stats" class="inv-quest-content hidden"></div>
       </section>
     </div>
-    <div id="inv-wins" class="fwin-layer"></div>
-    <div class="inv-hint">
-      <span>拖曳、Shift＋左鍵：搬移 · 右鍵：裝備、和屍體交換或使用醫療用品 · 雙擊：詳情 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 4～9：放進快捷欄 · Delete、拖到外面：丟在地上</span>
-      <button id="btn-close-inv">關閉</button>
     </div>
+    <div id="inv-wins" class="fwin-layer"></div>
   </div>
 
   <!-- 新手引導：排在背包後面，搜刮時也看得到 -->
@@ -255,6 +257,7 @@
       <nav id="stash-tabs"></nav>
       <div class="money" id="stash-money"></div>
       <div class="more">
+        <button id="btn-stash-help" class="help-btn" aria-label="說明" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="5.2" r="1.7"/><path d="M7.2 8.4h4.2v6h1.7v1.9H7v-1.9h1.9v-4.1H7.2z"/></svg></button>
         <button id="btn-more" title="選單">≡</button>
         <div id="more-pop" class="hidden"><button id="btn-menu">主選單</button></div>
       </div>
@@ -266,9 +269,6 @@
         <div id="trader-say" class="trader-say"></div>
         <div id="shop-pane">
           <div id="shop-grid" class="stash-scroll" data-drop-zone="shop"></div>
-          <div class="pane-foot">
-            <p id="trader-hint" class="dim small"></p>
-          </div>
         </div>
         <div id="quest-pane" class="side-pane"></div>
       </section>
@@ -291,7 +291,7 @@
       </section>
       <!-- 軍械廳分頁：假人與武器架 -->
       <section id="sec-armory" class="trade-only">
-        <h3>軍械廳 <span class="dim small">展示中的裝備不會因為陣亡遺失</span></h3>
+        <h3>軍械廳</h3>
         <div id="armory-pane" class="side-pane"></div>
       </section>
       <section id="sec-stash">
@@ -312,11 +312,11 @@
         <div class="gear-l">
         <h3>武器</h3>
         <div id="load-weapons" class="grid wslots"></div>
-        <h3 title="陣亡會失去（鐵匣除外）；盔甲雙擊可修理">盔甲・背包・鐵匣</h3>
+        <h3>盔甲・背包・鐵匣</h3>
         <div id="load-armor" class="grid rslots"></div>
-        <h3 title="符文 Z／X／C、位移技能空白鍵；點技能可切換">符文手環・位移技能</h3>
+        <h3>符文手環・位移技能</h3>
         <div id="load-runes" class="grid rslots"></div>
-        <h3 title="陣亡時，鐵匣和裡面的東西都會保留">貼身鐵匣 <span id="load-vault-count" class="dim"></span> <span class="dim small">陣亡保留</span></h3>
+        <h3>貼身鐵匣 <span id="load-vault-count" class="dim"></span> <span class="dim small">陣亡保留</span></h3>
         <div id="load-vault" class="vault-grid"></div>
         </div>
         <div class="gear-r">
@@ -339,7 +339,7 @@
     <div id="stash-wins" class="fwin-layer">
       <!-- 暫存：整理倉庫時先挪開東西的浮動視窗，清空了才能關閉或離開倉庫 -->
       <div id="stash-table" class="fwin mod-panel boxed box-win hidden">
-        <div class="mp-head"><b>暫存</b><span class="dim small">Shift＋左鍵放進來或放回去</span><button id="btn-table-return">全部放回倉庫</button><button id="btn-table-close" title="清空後才能關閉">✕</button></div>
+        <div class="mp-head"><b>暫存</b><button id="btn-table-return">全部放回倉庫</button><button id="btn-table-close" title="清空後才能關閉">✕</button></div>
         <div id="table-grid"></div>
       </div>
     </div>
