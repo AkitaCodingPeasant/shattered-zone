@@ -86,7 +86,7 @@ export class Player {
     this.runes = new RuneBracelet(this, raid, loadout.runes || []);
     this.holdFire = false;   // 符文施放用掉的左鍵：放開前不開火
     this.spell = null;       // 施放中的刻印動作（劍氣）{ def, t, fired, s }
-    this.fan = null;         // 射到一半的扇射（fanShot.js）
+    this.fan = null;         // 進行中的扇射（fanShot.js）
     this.flow = null;        // 連舞 { def, t 剩餘秒數 }
     this.mend = null;        // 癒合 { left 剩餘回復量, rate 每秒回復 }
     this.engravePending = 0; // 按下 Q 後等動作結束的緩衝秒數
@@ -610,10 +610,11 @@ export class Player {
     } else if (def === ENGRAVES.fan) {
       if (this.bag.consume(w.ammoId, def.arrows) !== def.arrows) return;
       this.fan = startFan(this, def, w);
-      updateFan(this, this.fan, 0);
+      this.castT = 0;
+      playTone(660, 0.25, 0.06, 'sine');
       this.wearWeapon(w, shotWear(w.def));
       w.draw = 0;
-      w.cool = Math.max(BOW_COOL, def.sweep);
+      w.cool = BOW_COOL;
     } else if (def === ENGRAVES.sunfire) {
       if (raid.sunfire.cast(def)) this.castT = 0;
       else {

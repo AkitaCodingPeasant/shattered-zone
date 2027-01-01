@@ -227,11 +227,13 @@ export class RuneBracelet {
       case 'charge':
         this.charge = { def, t: 0, heading: Math.atan2(to.x - o.x, to.z - o.z), dist: 0 };
         break;
-      case 'volley':
-        this.volley = { def, t: 0, fired: 0, spots: this.raid.volleySpots(this.owner, def) };
+      case 'volley': {
+        this.volley = { def, t: 0, fired: 0, spots: this.raid.phantomSpots(this.owner, def) };
         this.raid.soundVolleyHorn(this.owner, def);
-        this.raid.phantoms.call(this.owner, this.volley);
+        const cast = this.volley;
+        this.raid.phantoms.call('gunner', this.owner, cast, () => this.volley === cast);
         break;
+      }
       case 'target':
         this.raid.brand(this.owner, this.target, def);
         break;
