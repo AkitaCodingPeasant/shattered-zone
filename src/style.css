@@ -509,8 +509,13 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 }
 .inv-col { flex: 0 0 auto; }
 .inv-col h3 { margin: 4px 0 8px; font-size: 15px; }
-.inv-box { display: flex; flex-direction: column; max-width: 100%; min-height: 0; }
-.inv-bar { position: relative; flex: none; display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 8px; }
+.inv-box { position: relative; display: flex; flex-direction: column; max-width: 100%; min-height: 0; }
+/* 右上角的 i 與關閉：疊在面板的角落，說明視窗才不會被面板的捲動區裁掉 */
+.inv-bar { position: absolute; z-index: 3; right: 20px; top: 12px; display: flex; gap: 6px; }
+.inv-bar > button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 26px; height: 26px; padding: 0; }
+.inv-bar svg { width: 16px; height: 16px; pointer-events: none; }
+#btn-close-inv path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#inv-loot-title { padding-right: 64px; }
 .inv-quests { width: min(370px, calc(100vw - 66px)); }
 .inv-quest-tabs, .inv-quest-fold { display: flex; gap: 6px; margin-bottom: 8px; }
 .inv-quest-tabs { padding-bottom: 8px; border-bottom: 1px solid #3a403a; }
@@ -711,7 +716,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 /* 右上角 ≡ 選單 */
 .more { position: relative; display: flex; gap: 6px; justify-content: flex-end; }
 /* 右上角 i 說明（ui/helpPanel.js） */
-.help-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+.help-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; }
 .help-btn svg { width: 20px; height: 20px; fill: currentColor; pointer-events: none; }
 .help-btn[aria-expanded="true"] { border-color: #d9a441; color: #ffd27a; }
 .help-btn.fresh { border-color: #d9a441; animation: help-fresh 1.6s ease-in-out infinite alternate; }
