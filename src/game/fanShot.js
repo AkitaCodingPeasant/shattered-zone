@@ -17,13 +17,27 @@ export function limitFanHits(raid, shooter, arrows, maxHits) {
   }
 }
 
-/** 玩家的扇射（runes.js 的 ENGRAVES.fan）：朝準星方向一次射出，穿甲看用的箭。箭由呼叫的人先扣掉 */
-export function shootFan(player, def, weapon) {
-  const { raid } = player, muzzle = muzzleOf(player.pos, player.yaw), yaw = player.aimYaw(muzzle);
-  const arrows = fanOffsets(def.count, def.arc).map((offset, i) => {
-    raid.fireProjectile(player, true, muzzle, yaw + offset, 0,
-      { damage: def.damage, pen: weapon.shot.pen, speed: def.speed, range: def.range, type: 'arrow', power: i ? 0 : 1, noise: weapon.shot.noise }); // 只有第一支出聲
-    return [yaw + offset, raid.projectiles.at(-1)];
-  });
-  limitFanHits(raid, player, arrows, def.maxHits);
+/**
+ * 玩家的扇射（runes.js 的 ENGRAVES.fan）：出手時鎖定準星方向，從正上方看順時針在 sweep 秒內依序射完。
+ * 穿甲看出手時用的箭。箭由呼叫的人先扣掉
+ */
+export function startFan(player, def, weapon) {
+  return { def, weapon, t: 0, shot: 0, yaw: player.aimYaw(muzzleOf(player.pos, player.yaw)), pen: weapon.shot.pen, offsets: fanOffsets(def.count, -def.arc) };
+}
+
+/** 推進扇射，射完或換了武器時回傳 false */
+export function updateFan(player, fan, dt) {
+  const { def, weapon, yaw, offsets } = fan, { raid } = player;
+  if (player.weapon !== weapon) return false;
+  fan.t += dt;
+  while (fan.shot < offsets.length && fan.t >= def.sweep * fan.shot / (offsets.length - 1)) {
+    const n = fan.shot++;
+    raid.fireProjectile(player, true, muzzleOf(player.pos, yaw), yaw + offsets[n], 0,
+      { damage: def.damage, pen: fan.pen, speed: def.speed, range: def.range, type: 'arrow', power: 0.6, noise: weapon.shot.noise });
+    const arrow = raid.projectiles.at(-1);
+    if (weapon.def.trail) raid.effects.arrowTrail(arrow, weapon.def.trail);
+    limitFanHits(raid, player, offsets.map((o, i) => [yaw + o, i === n ? arrow : null]), def.maxHits);
+    player.recoilAnim = 0.5;
+  }
+  return fan.shot < offsets.length;
 }

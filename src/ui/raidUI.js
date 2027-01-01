@@ -334,6 +334,7 @@ export class RaidUI {
       el.promptBar.parentElement.style.visibility = prog > 0 ? 'visible' : 'hidden';
       el.promptBar.style.width = `${Math.min(1, prog) * 100}%`;
       el.promptBar.classList.toggle('healing', !r.extractZone && !!p.heal?.opened); // 打開了、開始回血
+      el.promptBar.classList.toggle('full', prompt === '拉滿！');
     }
 
     this.updateActions(!!prompt);

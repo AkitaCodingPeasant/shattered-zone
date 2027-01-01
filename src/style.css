@@ -76,7 +76,7 @@ body.cinema #fps { visibility: hidden; }
 }
 #prompt .bar { height: 4px; background: #333; margin-top: 6px; }
 #prompt-bar { height: 100%; background: #e0b040; width: 0; }
-#prompt-bar.healing { background: #6fd05a; }
+#prompt-bar.healing, #prompt-bar.full { background: #6fd05a; }
 :is(#actions, #ammo-pick) { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); min-width: 260px; font-size: 14px; white-space: nowrap; }
 :is(#actions, #ammo-pick).raised { bottom: 176px; }
 #speech {
