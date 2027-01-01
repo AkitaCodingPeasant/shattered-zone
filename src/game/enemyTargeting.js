@@ -1,6 +1,7 @@
 import { CHASE } from '../data/enemyAI.js';
 import { handlers } from './enemySquad.js';
 import { sameCombatSide } from './factions.js';
+import { letsGo } from './pursuit.js';
 
 const recent = (e, at) => e.raid.elapsed - at < CHASE.recentHit;
 
@@ -27,7 +28,7 @@ function preference(e, f) {
 }
 
 function allowed(e, f) {
-  if (f.cleared) return false;
+  if (f.cleared || letsGo(e, f)) return false;
   if (!e.leashed) return true;
   // 追過頭了：不再追出去，只還擊眼前的敵人
   const d = f.pos.distanceTo(e.pos);

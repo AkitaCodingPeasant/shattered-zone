@@ -316,8 +316,6 @@ const track = {
   update(e, dt) {
     const f = e.foe;
     const lose = () => { f.lost = true; e.thinkSoon(); };
-    // 已經放棄追擊，對方又離開視線：不去找
-    if (e.easy && e.raid.elapsed < e.quitUntil) { f.cleared = true; e.thinkSoon(); return; }
     // 據點槍手：視線斷了先守在掩體，不急著追
     if (e.posts && !f.blind && e.raid.elapsed - f.infoAt < GUNNER.memory && holdPost(e, dt, f.pos)) return;
     // 盾兵還在推進：繼續跟在他後面

@@ -99,7 +99,8 @@ export class EnemyMemory {
   suspect(kind, pos) {
     const old = this.suspicion;
     if (old?.kind === 'shot' && kind !== 'shot' && this.now - old.at < 1) return;
-    if (old && old.kind === kind && old.pos.distanceTo(pos) < 3) { old.at = this.now; return; }
+    // 同一個地方又有動靜：接著查，不要每響一聲就重新轉頭
+    if (old && old.pos.distanceTo(pos) < 3) { old.at = this.now; if (kind === 'shot') old.kind = kind; return; }
     this.suspicion = { kind, pos: pos.clone(), at: this.now, phase: 'turn', t: 0 };
   }
 
