@@ -113,25 +113,24 @@ hideEntries(RUNES, (r) => r.bossSummon); // 召喚是開發者用的：RUNES[id]
  * weapons：可以刻在哪些武器上
  *
  * wave 劍氣：前搖後朝滑鼠方向揮出一道貫穿的斬波。牆擋得住、掩體擋不住，只打同一高度（差不到兩層）。
- * flow 連舞：一段時間內揮砍加快，第三段重擊的傷害、範圍、擊退加大。
+ * flow 連舞：dur 秒內，每次揮砍打出後隔 delay 秒，自動再補一道相同的藍色斬擊，傷害是原本的 echo 倍，沒有擊退和硬直。
  * fixed：武器內建（物品的 fixedEngrave），沒有對應的銀片，拆不下來也拿不到。
  */
 export const ENGRAVES = {
   wave: {
     name: '劍氣', weapons: ['longsword'],
-    desc: '揮出一道向前飛行 10 公尺的斬波，貫穿路徑上所有敵人（傷害 40、擊退）。牆擋得住，掩體擋不住。',
+    desc: '揮出一道向前飛行 12 公尺、寬 2.2 公尺的斬波，貫穿路徑上所有敵人（傷害 40、擊退）。牆擋得住，掩體擋不住。',
     mana: 30,
-    damage: 40, range: 10, speed: 24, width: 1.4,
+    damage: 40, range: 12, speed: 24, width: 2.2,
     knock: 0.7, stagger: 0.35,
     windup: 0.14, recover: 0.3,
     noise: 8,
   },
   flow: {
     name: '連舞', weapons: ['longsword'],
-    desc: '6 秒內揮砍速度加快 35%，第三段重擊傷害 ×1.5、範圍 +1 公尺、擊退加強。',
+    desc: '6 秒內，每次揮砍後 0.15 秒會再補上一道相同的藍色斬擊，傷害為原本的 35%，沒有擊退和硬直。',
     mana: 40,
-    dur: 6, speed: 1.35,
-    heavyMul: 1.5, heavyRange: 1, heavyKnock: 1.5,
+    dur: 6, delay: 0.15, echo: 0.35,
   },
   // 焚風的弩內建（fixed：沒有對應的銀片，拆不下來也拿不到）
   scout: {

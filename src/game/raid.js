@@ -58,6 +58,7 @@ import { FACTIONS, sameCombatSide } from './factions.js';
 import { planGroups } from './spawnPlan.js';
 import { factionPack } from '../data/factionPacks.js';
 import { Effects } from './effects.js';
+import { makeSwordWave, WAVE_COLOR } from './swordWave.js';
 import { SKILLS } from './skills.js';
 import { SoundCues } from './soundCues.js';
 import { makeVisClip, OUTLINE_LAYER, Vision } from './vision.js';
@@ -158,8 +159,6 @@ const PHANTOM_COLOR = 0x9fd9ff; // 守將號角的幻影槍彈
 const ENEMY_GAP_DAMAGE = true;
 
 // ---- 符文、刻印的共用網格 ----
-const WAVE_ARC = 2.0;     // 劍氣斬波的弧度
-const WAVE_R = 1.1;       // 斬波弧線的半徑（弧的正前方在網格原點）
 const WALL_H = 0.8;       // 石壁高度（和矮掩體一樣）
 const WALL_RISE = 0.25;   // 石壁升起、沉下的秒數
 const BRAND_COLOR = 0xffc94d;
@@ -1720,18 +1719,20 @@ export class Raid {
     this.playMelee(attacker, sound.layers, attacker.pos, 'meleeSwing');
   }
 
-  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向 */
-  showMeleeHit(t, yaw, step, hit, side = 1) {
+  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向，tint 指定火花顏色 */
+  showMeleeHit(t, yaw, step, hit, side = 1, tint = null) {
     const pos = new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z);
-    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, blocked: !!this.lastHit && !this.lastHit.pen });
+    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, tint, blocked: !!this.lastHit && !this.lastHit.pen });
     else this.effects.impact(pos, GAP_COLOR);
   }
 
   /**
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
+   * tint：刀光、斬痕與火花改用這個顏色（連舞補上的斬擊）
+   * step.damageOnly：只造成傷害，沒有擊退和硬直，也不會打斷對方的動作
    */
-  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null) {
+  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null, tint = null) {
     const fresh = !struck?.size;
     struck?.add(attacker);
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
@@ -1739,7 +1740,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : ENEMY_BLADE, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, tint ?? (isPlayer ? wdef?.trail : ENEMY_BLADE), side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
@@ -1769,7 +1770,8 @@ export class Raid {
       let knock = step.knock ?? (step.heavy ? 1.0 : 0.5);
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
-      if (t !== this.player) {
+      if (step.damageOnly) { /* 不推開、不打斷 */ }
+      else if (t !== this.player) {
         if ((step.slam || step.dash) && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
         if (!t.dead && !(step.alt && t.isBoss)) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
         if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };
@@ -1779,11 +1781,11 @@ export class Raid {
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
       if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
       struckPos ??= t.pos;
-      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side);
+      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side, tint);
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
-    if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers, attacker.pos, 'meleeSwing');
+    if (fresh && !tint && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers, attacker.pos, 'meleeSwing');
     const ground = fresh && groundLayers(attacker.weapon, step);
     if (ground) this.playMelee(attacker, ground);
     if (hits) {
@@ -1828,11 +1830,9 @@ export class Raid {
   // =========================================================
   //  符文與刻印
   // =========================================================
-  /** 共用網格：劍氣弧線、石壁、烙印圈 */
+  /** 共用網格：石壁、烙印圈 */
   makeSpellMeshes() {
     const shared = (o) => { o.userData.shared = true; return o; };
-    this.waveGeo = shared(new THREE.RingGeometry(WAVE_R - 0.4, WAVE_R, 20, 1, -Math.PI / 2 - WAVE_ARC / 2, WAVE_ARC)
-      .rotateX(-Math.PI / 2).translate(0, 0, -WAVE_R));
     this.wallGeo = shared(new THREE.BoxGeometry(CELL * 0.98, WALL_H, CELL * 0.98).translate(0, WALL_H / 2, 0));
     this.wallMat = shared(new THREE.MeshStandardMaterial({ color: 0x8b8579, roughness: 0.95 }));
     this.wallCapGeo = shared(new THREE.BoxGeometry(CELL * 1.02, 0.08, CELL * 1.02).translate(0, WALL_H, 0));
@@ -2063,10 +2063,9 @@ export class Raid {
 
   /** 刻印・劍氣：往 yaw 揮出一道斬波 */
   fireWave(owner, def, yaw) {
-    const dx = Math.sin(yaw), dz = Math.cos(yaw);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    this.launchWave(owner, def, yaw, new THREE.Mesh(this.waveGeo, mat), { start: 0.6 });
-    this.effects.slash(owner.pos, yaw, owner.weapon.def.combo[owner.weapon.def.combo.length - 1], 0xcfe8ff, -1);
+    const { mesh, ...look } = makeSwordWave(this.effects, def.width, yaw);
+    this.launchWave(owner, def, yaw, mesh, { start: 0.6, ...look });
+    this.effects.trail('ground', owner.pos, yaw, { range: 2.2, arc: 1.3 }, WAVE_COLOR, 1); // 劈下去的瞬間，腳前推開一圈光
     if (owner === this.player) {
       this.playMelee(owner, swingSound(owner.weapon, { heavy: true }).layers);
       playWhoosh(0.35);
@@ -2076,17 +2075,17 @@ export class Raid {
 
   /**
    * 放出一道沿 yaw 前進的斬波。start 離 owner 多遠出現，hit 可讓多道波共用命中名單，
-   * lift 是網格離地高度，onMove(wv) 每次前進後呼叫。
+   * lift 是網格離地高度，scale 是網格大小，onMove(wv) 每次前進後呼叫，onEnd(wv, 是否撞牆) 在消失時呼叫。
    */
-  launchWave(owner, def, yaw, mesh, { start, hit = new Set(), lift = 0.9, onMove = null }) {
+  launchWave(owner, def, yaw, mesh, { start, hit = new Set(), lift = 0.9, scale = def.width / 1.4, onMove = null, onEnd = null }) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     const x = owner.pos.x + dx * start, z = owner.pos.z + dz * start, y = owner.pos.y;
-    mesh.scale.setScalar(def.width / 1.4);
+    mesh.scale.setScalar(scale);
     mesh.rotation.y = yaw;
     mesh.renderOrder = 7;
     mesh.position.set(x, y + lift, z);
     this.scene.add(mesh);
-    this.waves.push({ owner, def, x, z, y, dx, dz, dist: 0, hit, mesh, lift, onMove });
+    this.waves.push({ owner, def, x, z, y, dx, dz, dist: 0, hit, mesh, lift, onMove, onEnd });
   }
 
   updateWaves(dt) {
@@ -2107,7 +2106,7 @@ export class Raid {
         if (t !== this.player) {
           if (!t.dead) { addKnock(t, wv.dx, wv.dz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
         } else if (t.alive) this.knockPlayer(wv.dx, wv.dz, def.knock, 0.2);
-        this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
+        this.effects.meleeHit(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), Math.atan2(wv.dx, wv.dz), { heavy: true }, 0xd03030);
         if (wv.owner === this.player) playTone(200, 0.1, 0.15, 'square');
         else this.enemySound(wv.owner, 'impact', t.pos, (vol) => playTone(200, 0.1, vol, 'square'));
       }
@@ -2116,7 +2115,8 @@ export class Raid {
       wv.onMove?.(wv);
       wv.mesh.material.opacity = 0.85 * Math.min(1, (def.range - wv.dist) / 3 + 0.2);
       if (wall < step || wv.dist >= def.range - 1e-3) {
-        if (wall < step) this.effects.impact(wv.mesh.position, 0xcfe8ff);
+        if (wv.onEnd) wv.onEnd(wv, wall < step);
+        else if (wall < step) this.effects.impact(wv.mesh.position, 0xcfe8ff);
         this.scene.remove(wv.mesh);
         wv.mesh.material.dispose();
         this.waves.splice(i, 1);
@@ -3260,7 +3260,6 @@ export class Raid {
     samples.add(chibi, ...this.phantoms.samples);
     samples.add(buildProp('wagon')); // 事件中途才出現的單件道具（貨車）：地圖上的道具是大量複製的畫法，著色器不同
     // 符文、刻印的網格（材質一樣就共用同一組著色器）
-    samples.add(new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     samples.add(new THREE.Mesh(this.wallGeo, this.wallMat), new THREE.Mesh(this.wallCapGeo, this.wallCapMat), new THREE.Mesh(this.brandGeo, this.brandMat));
     samples.position.y = -50;
     // 地上的物品：整場保留，著色器才不會在撿走最後一件時被釋放、下次丟下又要重編
@@ -3291,7 +3290,6 @@ export class Raid {
       r.setRenderTarget(null);
       this.scene.remove(samples);
       for (const { root } of this.groundSamples) this.scene.remove(root);
-      samples.children[samples.children.length - 4].material.dispose();
       this.effects.releaseAll();
     }
   }
@@ -3358,7 +3356,7 @@ export class Raid {
     this.soundCues.dispose();
     this.sun.shadow.dispose();
     for (const wv of this.waves) wv.mesh.material.dispose();
-    for (const k of ['waveGeo', 'wallGeo', 'wallMat', 'wallCapGeo', 'wallCapMat', 'brandGeo', 'brandMat']) this[k].dispose();
+    for (const k of ['wallGeo', 'wallMat', 'wallCapGeo', 'wallCapMat', 'brandGeo', 'brandMat']) this[k].dispose();
     this.disposeModel(this.scene);
   }
 

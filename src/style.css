@@ -339,6 +339,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #split-box b { font-size: 18px; font-variant-numeric: tabular-nums; }
 #split-box button { padding: 2px 12px; }
 #split-box .sp-bar { height: 16px; background: #2a2f2a; border: 1px solid #4a4028; border-radius: 3px; cursor: pointer; overflow: hidden; }
+#split-box .sp-note { margin-top: 6px; text-align: center; color: #e8d48a; font-size: 16px; font-weight: bold; font-variant-numeric: tabular-nums; }
 #split-box .sp-bar i { display: block; height: 100%; background: #d9a441; pointer-events: none; }
 .drag-ghost.split::before { content: '拆分'; position: absolute; z-index: 3; right: 2px; top: 2px; padding: 0 4px; font-size: 11px; line-height: 15px; border-radius: 2px; background: #d9a441; color: #1c1a14; }
 
@@ -953,6 +954,13 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
   position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; opacity: 0.85; aspect-ratio: auto; font-size: 11px;
   box-shadow: 0 6px 18px rgba(0,0,0,.6);
 }
+/* 放開前的賣價，標在拖曳物品上方 */
+.drag-ghost:has(.drag-note) { overflow: visible; opacity: 1; }
+.drag-note {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); padding: 2px 9px; white-space: nowrap;
+  font-size: 16px; font-weight: bold; line-height: 1.3; font-variant-numeric: tabular-nums; color: #e8d48a; background: #171b17; border: 1px solid #d9a441; border-radius: 4px;
+}
+.drag-ghost.note-low .drag-note { bottom: auto; top: calc(100% + 5px); }
 body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .cell.dragging { opacity: 0.35; }
 /* 拖曳中能放／能互動的目標：亮綠框＋呼吸光暈；游標指著時填色加亮 */

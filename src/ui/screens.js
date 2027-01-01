@@ -89,6 +89,9 @@ export function showScreen(name) {
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
 }
 
+/** 賣出物品 it 的價錢；n：只賣這個數量，0 是全部 */
+const sellPart = (it, n) => sellValue(n > 0 && n < it.qty ? { ...it, qty: n } : it);
+
 /**
  * 倉庫畫面：整理裝備、改裝、出發；上方分頁切到商人（data/traders.js）買賣。
  * 商人分頁：左邊是子分頁「交易」（貨架）或「任務」（委託列表與內容，game/quests.js），
@@ -192,6 +195,7 @@ export class StashScreen {
       dropOutside: () => {},
       isOutside: () => false,
       canSplit: (src) => src !== 'shop',
+      dropNote: (src, idx, dst, n) => { const it = dst === 'shop' && this.list(this.ctx(), src)?.get(idx); return it ? `$${fmt(sellPart(it, n))}` : ''; },
       key: (code, src, idx) => this.itemKey(code, src, idx),
       click: (kind, src, idx, cell) => {
         const win = this.fw.winOf(cell);
@@ -788,7 +792,7 @@ export class StashScreen {
     if (!it || !this.trader) return;
     if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
     if (it.safe) { this.flash(LOCKED_TEXT); return; }
-    const part = n > 0 && n < it.qty, v = sellValue(part ? { ...it, qty: n } : it);
+    const part = n > 0 && n < it.qty, v = sellPart(it, n);
     c.save.money += v;
     if (part) it.qty -= n;
     else if (l.grid) l.grid.remove(it); else l.set(idx, null);

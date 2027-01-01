@@ -64,8 +64,8 @@
 
 | 刻印 | 武器 | 魔力 | 效果 |
 |---|---|---|---|
-| 劍氣 | 長劍 | 30 | 前搖 0.14 秒後揮出飛行 10m 的貫穿斬波（傷害 40、擊退），牆擋得住、掩體擋不住，只打同一高度 |
-| 連舞 | 長劍 | 40 | 6 秒內揮砍加快 35%，第三段重擊傷害 ×1.5、範圍 +1m、擊退加強 |
+| 劍氣 | 長劍 | 30 | 前搖 0.14 秒後揮出飛行 12m、寬 2.2m 的貫穿斬波（傷害 40、擊退），牆擋得住、掩體擋不住，只打同一高度 |
+| 連舞 | 長劍 | 40 | 6 秒內，每次揮砍打出後 0.15 秒自動再補一道相同的藍色斬擊（同方向、從玩家當下的位置出手），傷害為原本的 35%，範圍相同，沒有擊退和硬直，不多耗武器耐久 |
 
 焚風的弩內建「探測箭」（Q，魔力 75，拆不下來，也沒有單獨的銀片）：朝準星射出一支箭（最遠 40m，撞牆提早落地），落點周圍 20 公尺成為探測區 5 秒。期間區內的敵人會描紅色輪廓，隔著牆和橋面也看得到，走出區域就消失；身體仍依視野顯示。
 
@@ -129,6 +129,7 @@ Q 是這把武器的特殊招式。放在主武器欄的火器預設都有槍托
 | 符文瞄準、魔力、冷卻與確認 | `src/game/runes.js` 的 `RuneBracelet`。效果在 `src/game/raid.js`，Boss 召喚由 `src/game/bossSummons.js` 管理 |
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |
 | 近戰刀光與命中特效 | 刀光的形狀與時間在 `src/game/meleeTrails.js`：每一招都在地上鋪一片柔邊的淡色，看得出大致攻擊範圍（`zone`），橫斬加 `arc`、突刺加 `thrust` 刀光；下劈（窄扇形的重擊）沒有刀光，只加一道 `ground` 地面波。由 `trailStyle()` 依招式決定。入口是 `effects.js` 的 `slash()` 與 `meleeHit()`（利器斬痕、鈍器震波、火花）。武器用 `trail` 欄位換顏色，敵人與 Boss 是紅色（`ENEMY_BLADE`），浪人是銀藍、懲罰招偏紅、強化後是黑色刀光配白刃口。Boss 招式用 `chop`、`bash` 指定下劈與盾擊，命中一律走 `raid.showMeleeHit()` |
+| 劍氣斬波的外觀 | `src/game/swordWave.js`：月牙、劍風、地面光、沿路殘影與撞牆光屑，兩側比判定寬度各多畫 0.25m。寬度與距離在 `src/data/runes.js` 的 `ENGRAVES.wave`，判定在 `raid.updateWaves()`（浪人的衝擊波共用） |
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 

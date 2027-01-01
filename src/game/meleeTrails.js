@@ -19,6 +19,8 @@ export const TRAILS = {
 };
 /** 敵人與 Boss 的刀光顏色 */
 export const ENEMY_BLADE = 0xff6060;
+/** 連舞補上的斬擊：整道都是藍的，一般刀光是淡藍身、白刃口 */
+export const ECHO_BLADE = 0x1f6bff;
 const INK = 0x040404;         // 浪人強化後墊在刀光底下的黑色
 const INK_FADE = 1.7, INK_THICK = 1.9, INK_REACH = 1.1; // 比亮光晚消失、寬一圈
 const INK_DENSE = 2;        // 黑色的濃度倍率，深色地面上才看得出來
@@ -87,7 +89,7 @@ export function startTrail(e, style, step, color, side, ink, rim) {
     thick: TRAILS[style].thick * (ink ? INK_THICK : rim ? RIM : 1), slim: rim ? RIM : ink ? 1.3 : 1, dense: ink ? INK_DENSE : 1, fade: fadeOf(style, step.heavy, ink) });
   body.setHex(ink ? INK : color);
   edge.copy(body);
-  if (!ink) edge.lerp(WHITE, 0.8).multiplyScalar(EDGE_GLOW);
+  if (!ink) edge.lerp(WHITE, color === ECHO_BLADE ? 0.15 : 0.8).multiplyScalar(EDGE_GLOW);
   e.slam = trailStyle(step) === 'chop';
   e.obj.renderOrder = style === 'zone' ? 4 : ink ? 5 : 6;
   const { color: tint, uv } = e.obj.geometry.attributes, lance = style === 'thrust';

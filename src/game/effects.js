@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { waveEcho } from './swordWave.js';
 import { makeTrail, spreadOf, startTrail, trailLife, trailStyle, TRAILS, updateTrail } from './meleeTrails.js';
 
 const impactGeo = new THREE.SphereGeometry(0.12, 6, 4);
@@ -479,8 +480,9 @@ export class Effects {
   /**
    * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器與盾擊、拳頭（bash）是一圈震波，橘色與 color 兩色的火花往攻擊方向噴。
    * yaw 是攻擊方向，side 是揮刀方向。沒打穿盔甲（blocked）時火花是淡黃與淡藍，而且往回彈。
+   * tint 把斬痕和火花都換成這個顏色。
    */
-  meleeHit(pos, yaw, step, color, { side = 1, blocked = false } = {}) {
+  meleeHit(pos, yaw, step, color, { side = 1, blocked = false, tint = null } = {}) {
     const heavy = !!step.heavy, dx = Math.sin(yaw), dz = Math.cos(yaw);
     if (step.blunt || step.bash) {
       const e = this.spawn('hitRing', () => {
@@ -492,12 +494,12 @@ export class Effects {
       growRing(e, 1);
     } else {
       const along = step.width ? new THREE.Vector3(dx, 0, dz) : new THREE.Vector3(-dz * side, heavy ? -1.2 : -0.35, dx * side).normalize();
-      this.gash(pos, along, heavy ? 2.8 : 2, { width: heavy ? 0.18 : 0.12, life: heavy ? 0.2 : 0.15 });
+      this.gash(pos, along, heavy ? 2.8 : 2, { width: heavy ? 0.18 : 0.12, life: heavy ? 0.2 : 0.15, color: tint ?? 0xffffff });
     }
     _spray.set(dx, 0.25, dz).multiplyScalar(blocked ? -0.5 : 0.9);
     const spray = { dir: _spray, spread: blocked ? 0.9 : 0.55, speed: heavy ? 8 : 6, width: 0.13, life: 0.28 }, count = heavy ? 8 : 5;
-    this.spray(pos, { ...spray, count, color: blocked ? 0xffe9a8 : 0xff8a1e });
-    this.spray(pos, { ...spray, count, color });
+    this.spray(pos, { ...spray, count, color: tint ?? (blocked ? 0xffe9a8 : 0xff8a1e) });
+    this.spray(pos, { ...spray, count, color: tint ?? color });
   }
 
   /** 翻滾／衝刺揚起的塵土 */
@@ -550,6 +552,7 @@ export class Effects {
     this.shockwave(p, 1);
     this.firePillar(p, 0.1);
     this.slash(p, 0, step);
+    waveEcho(this, 1, p, 0);
     this.meleeHit(p, 0, { blunt: true }, 0xffffff);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {
