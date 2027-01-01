@@ -244,7 +244,10 @@ export class StashScreen {
         const g = boxGrid(b);
         for (const it of g.items.filter((o) => ITEMS[o.id].cat === 'engrave')) { g.remove(it); store.box_silver(it); }
       }
-      for (const id of MOD_ITEM_IDS) if (!owned.has(id)) store.box_mods(makeItem(id));
+      // 配件：裝在武器上的不算，每種都要有一個沒裝上的
+      const loose = new Set(all.map((it) => it.id));
+      let mods = 0;
+      for (const id of MOD_ITEM_IDS) if (!loose.has(id) && store.box_mods(makeItem(id))) mods++;
       for (const id of [...RUNE_ITEM_IDS, ...DEV_SUMMON_IDS, ...ENGRAVE_ITEM_IDS]) if (!owned.has(id)) store.box_silver(makeItem(id));
       for (const id of ARMOR_IDS) if (!owned.has(id)) store[armorIndex(id) ? 'box_hats' : 'box_wardrobe'](makeItem(id));
       for (const id of PACK_IDS) if (!owned.has(id)) store.box_packs(makeItem(id));
@@ -265,8 +268,8 @@ export class StashScreen {
       for (const id of Object.keys(POTIONS)) for (let n = all.filter((it) => it.id === id).length; n < RESTOCK_POTIONS; n++) store.box_potion(makeItem(id));
       c.save.money += RESTOCK_MONEY;
       c.save.devForce = true; // 任務頁多出「強制交付」
-      const got = [added && `${added} 把武器`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
-      this.flash(`${got ? `補齊了 ${got}、藥水與彈藥` : '武器與鑰匙已齊全，藥水與彈藥已補滿'}，${grown ? '倉庫升到滿級，' : ''}獲得 $${fmt(RESTOCK_MONEY)}`);
+      const got = [added && `${added} 把武器`, mods && `${mods} 個配件`, keys && `${keys} 把鑰匙`].filter(Boolean).join('、');
+      this.flash(`${got ? `補齊了 ${got}、藥水與彈藥` : '武器、配件與鑰匙已齊全，藥水與彈藥已補滿'}，${grown ? '倉庫升到滿級，' : ''}獲得 $${fmt(RESTOCK_MONEY)}`);
     }));
     $('btn-trust').addEventListener('click', () => this.mutate((c) => { maxTrust(c.save); this.flash('所有商人的信任已滿'); }));
     $('btn-unlock').addEventListener('click', () => this.mutate((c) => { unlockAll(c.save); this.flash('所有地圖、商人與任務商品已開放'); }));
