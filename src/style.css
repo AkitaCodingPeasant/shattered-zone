@@ -223,6 +223,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #runes, #runes .arms, #hotbar { display: flex; gap: 4px; }
 #runes { position: relative; }
 #runes .arms { position: absolute; right: calc(100% + 4px); }
+#runes:not(:has(> .rune)):has(+ #hotbar.hidden) .arms { position: static; } /* 沒有符文也沒有快捷欄時，招式自己置中 */
 .rune {
   position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070;
   border-radius: 3px; color: #8f968c; overflow: hidden; text-shadow: 0 1px 2px #000;
