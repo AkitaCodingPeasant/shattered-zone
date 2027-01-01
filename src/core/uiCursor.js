@@ -19,7 +19,8 @@ const TIP_MS = 500;               // 停多久顯示 title 說明
 const HOVERABLE = 'button, .cell, .skill-card, .q-row, .m-row';
 
 export class UiCursor {
-  constructor() {
+  constructor(delta) {
+    this.delta = delta; // MouseDelta：濾過的移動量
     this.active = false;
     this.x = this.y = 0;
     this.target = null;    // 游標下的元素
@@ -126,7 +127,8 @@ export class UiCursor {
 
   onMove(e) {
     this.source = e;
-    this.moveTo(this.x + e.movementX * settings.sensitivity, this.y + e.movementY * settings.sensitivity);
+    const d = this.delta.take(e);
+    this.moveTo(this.x + d.x * settings.sensitivity, this.y + d.y * settings.sensitivity);
     const s = this.scroll;
     if (s) { s.el.scrollTop = s.top + (this.y - s.y) * s.el.scrollHeight / s.el.clientHeight; return; }
     this.update();

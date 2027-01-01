@@ -83,6 +83,8 @@
 
 音量與滑鼠靈敏度存在 `src/core/settings.js`，三個存檔共用。
 
+滑鼠鎖定時，Chrome 會把靠近視窗邊緣的真實游標拉回中央，這段位移偶爾會混進 `movementX`／`movementY`，讓準心飛到角落。`src/core/mouseDelta.js` 負責濾掉，準心與自己畫的游標都用它的 `take(e)` 取移動量，不要直接讀 `movementX`。
+
 ## 陣亡鏡頭
 
 `src/game/killCam.js`：停在自己身上、平移到擊殺者、跟拍，時間都在檔案開頭。平移到一半時 `player.pos` 會換成擊殺者的位置，視野與聲音才會跟過去。武器名稱由 `armsName()` 決定；新 Boss 的武器做在模型裡、又沒有對應遺物時，加進同檔的 `BUILT_IN` 或 `BOSS_ARMS`。
