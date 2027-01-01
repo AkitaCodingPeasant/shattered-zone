@@ -23,7 +23,7 @@ const blade = material(0xdfe6ec, 0.24, 0.22);
 const glass = material(0xb8c8cc, 0.2, 0.1);
 const potion = material(0x3d8fb8, 0.3);
 const bladeEdge = material(0xffffff, 0.14, 0.18);
-const fuller = material(0xa9b5c2, 0.36, 0.28);
+const flatSteel = material(0xcbd4dd, 0.3, 0.22);
 const guardSteel = material(0x56616f, 0.38, 0.4);
 const gripWrap = material(0x232a3a, 0.85);
 const runeGlow = material(0x0f6fe8, 0.3);
@@ -36,58 +36,61 @@ const eyeBlue = material(0x2f86d6, 0.35);
 const MANA = 0x3fa9ff;
 
 /**
- * 劍身的截面，由護手到劍尖 [z, 半寬, 半厚, 血槽深度 0～1]。
+ * 劍身的截面，由護手到劍尖 [z, 半寬, 半厚]。
  * 近護手處收窄，接著往兩側張開成倒鉤，中段微寬，最後收成長尖。
  */
-const BLADE = [[0.13, 0.05, 0.026, 0], [0.27, 0.046, 0.026, 0], [0.3, 0.05, 0.027, 1], [0.335, 0.1, 0.028, 1], [0.43, 0.078, 0.027, 1], [0.8, 0.083, 0.025, 1], [1.14, 0.092, 0.023, 1], [1.24, 0.08, 0.021, 0], [1.52, 0, 0, 0]];
-const GROOVE = 0.4;  // 血槽底的半寬占劍身半寬的比例
-const FLOOR = 0.35;  // 血槽底的厚度占劍身厚度的比例
-/** 稜角分明的劍身：刃口 → 斜刃 → 稜線 → 血槽，兩面對稱 */
+const BLADE = [[0.13, 0.05, 0.03], [0.3, 0.048, 0.03], [0.335, 0.1, 0.031], [0.43, 0.078, 0.031], [0.8, 0.083, 0.029], [1.14, 0.092, 0.026], [1.24, 0.08, 0.023], [1.52, 0, 0]];
+/** 劍面在 z 處的半厚 */
+function bladeThick(z) {
+  const n = BLADE.findIndex((row) => row[0] >= z), [z0, , t0] = BLADE[n - 1], [z1, , t1] = BLADE[n];
+  return t0 + (t1 - t0) * (z - z0) / (z1 - z0);
+}
+/** 稜角分明的劍身：刃口 → 斜刃 → 平坦的劍面，兩面對稱 */
 function bladeBody() {
   // 半邊截面的點 [橫向比例, 厚度]，由刃口到中線
-  const half = ([, w, t, deep]) => [[w, 0], [w * 0.68, t], [w * 0.5, t], [w * GROOVE, t * (1 - (1 - FLOOR) * deep)], [0, t * (1 - (1 - FLOOR) * deep)]];
-  const strips = [[], [], [], []];
+  const half = ([, w, t]) => [[w, 0], [w * 0.74, t * 0.6], [w * 0.46, t], [0, t]];
+  const strips = [[], [], []];
   for (let n = 1; n < BLADE.length; n++) {
     const a = half(BLADE[n - 1]), b = half(BLADE[n]), za = BLADE[n - 1][0], zb = BLADE[n][0];
-    for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
       const at = ([x, h], z) => [x * sx, h * sy, z], quad = [at(a[k], za), at(a[k + 1], za), at(b[k + 1], zb), at(b[k], zb)];
-      for (const t of sx * sy > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) strips[k].push(...quad[t]);
+      // 逆時針朝外
+      for (const t of sx * sy > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) strips[k].push(...quad[t]);
     }
   }
   return strips.map((pos, k) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
-    return mesh(g, [bladeEdge, blade, fuller, fuller][k], 0, 0, 0);
+    return mesh(g, [bladeEdge, blade, flatSteel][k], 0, 0, 0);
   });
 }
 
 /**
- * 新月形的金屬件，躺在劍面上：center 圓心的 z、radius 中線半徑、thick 中央半寬、rise 稜線高、
- * reach 兩角各繞多遠（弧度）、dir 1 是兩角朝劍尖。外側亮、內側暗，中間一道稜線。
+ * 新月形的平板，躺在劍面上：center 圓心的 z、radius 中線半徑、thick 中央半寬、depth 板厚、
+ * reach 兩角各繞多遠（弧度）、dir 1 是兩角朝劍尖。
  */
-function crescent(center, radius, thick, rise, reach, dir = 1, seg = 22) {
-  const outer = [], inner = [];
-  const at = (i, k) => { // k：1 外緣、0 稜線、-1 內緣
-    const u = (i / seg) * 2 - 1, a = u * reach, left = 1 - Math.abs(u) ** 1.8, r = radius + k * thick * left;
-    return [Math.sin(a) * r, k ? 0 : rise * (0.25 + 0.75 * left) * (left > 0 ? 1 : 0), center - dir * Math.cos(a) * r];
+function crescent(center, radius, thick, depth, reach, dir = 1, seg = 28) {
+  const at = (i, k) => {
+    const u = (i / seg) * 2 - 1, r = radius + k * thick * (1 - Math.abs(u) ** 1.8);
+    return [Math.sin(u * reach) * r, center - dir * Math.cos(u * reach) * r];
   };
-  for (let i = 0; i < seg; i++) for (const k of [1, -1]) for (const sy of [-1, 1]) {
-    const flip = ([x, h, z]) => [x, h * sy, z], quad = [at(i, 0), at(i, k), at(i + 1, k), at(i + 1, 0)].map(flip);
-    for (const t of k * sy * dir > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) (k > 0 ? outer : inner).push(...quad[t]);
-  }
-  return [[outer, bladeEdge], [inner, guardSteel]].map(([pos, mat]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.computeVertexNormals();
-    return mesh(g, mat, 0, 0, 0);
-  });
+  const pts = [];
+  for (let i = 0; i <= seg; i++) pts.push(at(i, 1));
+  for (let i = seg - 1; i > 0; i--) pts.push(at(i, -1));
+  const moon = plate(pts, depth, 0.003, blade, 0, 0, 0);
+  moon.geometry.computeBoundingBox();
+  const box = moon.geometry.boundingBox;
+  moon.geometry.translate(0, 0, -(box.min.z + box.max.z) / 2);
+  moon.position.set(0, 0, 0);
+  moon.rotation.x = Math.PI / 2;
+  return moon;
 }
 
-/** 大劍：主手握點在原點，+z 是劍尖。新月護手抱住劍根，藍色符文嵌在兩面的血槽裡 */
+/** 大劍：主手握點在原點，+z 是劍尖。新月護手抱住劍根，藍色符文刻在兩面 */
 function sword() {
   const g = new THREE.Group(), z = (part) => { part.rotation.x = Math.PI / 2; return part; };
-  g.add(...bladeBody(), ...crescent(0.272, 0.172, 0.04, 0.042, 2.2), ...crescent(-0.335, 0.045, 0.02, 0.024, 2.3, -1),
+  g.add(...bladeBody(), crescent(0.272, 0.172, 0.04, 0.05, 2.2), crescent(-0.335, 0.045, 0.02, 0.03, 2.3, -1),
     z(cylinder(0.022, 0.38, gripWrap, 0, 0, -0.08)), z(cylinder(0.034, 0.05, guardSteel, 0, 0, 0.085, 6)), z(cylinder(0.029, 0.03, guardSteel, 0, 0, -0.272, 6)));
   // 握柄的銀線
   for (const at of [-0.235, -0.18, -0.125, -0.07, 0.05]) g.add(z(cylinder(0.0245, 0.007, silver, 0, 0, at)));
@@ -97,9 +100,10 @@ function sword() {
     [[0, 1, 1, 0], [1, 0, 0, -1], [0, -1, -1, 0], [-1, 0, 0, 1]], [[0, -1, 0, 1], [-1, 0.9, 0, 0.1], [1, 0.9, 0, 0.1]], [[-0.8, 1, 0.8, 0.3], [0.8, 0.3, -0.8, -0.3], [-0.8, -0.3, 0.8, -1]],
   ];
   for (const side of [-1, 1]) glyphs.forEach((strokes, i) => {
+    const face = bladeThick(0.44 + i * 0.128);
     for (const [x1, z1, x2, z2] of strokes) {
       const dx = (x2 - x1) * 0.024, dz = (z2 - z1) * 0.045;
-      const line = mesh(new THREE.BoxGeometry(0.0095, 0.005, Math.hypot(dx, dz) + 0.006), runeGlow, side * (x1 + x2) * 0.012, side * 0.0105, 0.44 + i * 0.128 + (z1 + z2) * 0.0225);
+      const line = mesh(new THREE.BoxGeometry(0.0095, 0.005, Math.hypot(dx, dz) + 0.006), runeGlow, side * (x1 + x2) * 0.012, side * face, 0.44 + i * 0.128 + (z1 + z2) * 0.0225);
       line.rotation.y = Math.atan2(side * dx, dz);
       g.add(line);
     }
