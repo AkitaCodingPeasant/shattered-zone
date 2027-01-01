@@ -331,7 +331,9 @@ function swapOldMeds(save) {
 const START_GEAR = [
   ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1],
   ['militiagun', 1], ['dagger', 1],
-  ['ball', 40], ['bolt', 40], ['kit_basic', 5],
+  ['ball', 60], ['bolt', 60], // 開局武器用的兩種多一些，其他口徑各半疊
+  ['small', 20], ['long', 20], ['shot', 20], ['arrow', 20],
+  ['kit_basic', 5],
 ];
 
 const OPENING_KEY = 'grayzone_opening_done';
