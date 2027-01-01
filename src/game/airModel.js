@@ -66,32 +66,11 @@ function bladeBody() {
   });
 }
 
-/**
- * 新月形的平板，躺在劍面上：center 圓心的 z、radius 中線半徑、thick 中央半寬、depth 板厚、
- * reach 兩角各繞多遠（弧度）、dir 1 是兩角朝劍尖。
- */
-function crescent(center, radius, thick, depth, reach, dir = 1, seg = 28) {
-  const at = (i, k) => {
-    const u = (i / seg) * 2 - 1, r = radius + k * thick * (1 - Math.abs(u) ** 1.8);
-    return [Math.sin(u * reach) * r, center - dir * Math.cos(u * reach) * r];
-  };
-  const pts = [];
-  for (let i = 0; i <= seg; i++) pts.push(at(i, 1));
-  for (let i = seg - 1; i > 0; i--) pts.push(at(i, -1));
-  const moon = plate(pts, depth, 0.003, guardSteel, 0, 0, 0);
-  moon.geometry.computeBoundingBox();
-  const box = moon.geometry.boundingBox;
-  moon.geometry.translate(0, 0, -(box.min.z + box.max.z) / 2);
-  moon.position.set(0, 0, 0);
-  moon.rotation.x = Math.PI / 2;
-  return moon;
-}
-
-/** 大劍：主手握點在原點，+z 是劍尖。新月護手抱住劍根，藍色符文刻在兩面 */
+/** 大劍：主手握點在原點，+z 是劍尖。一字形護手與劍身垂直，藍色符文刻在兩面 */
 function sword() {
   const g = new THREE.Group(), z = (part) => { part.rotation.x = Math.PI / 2; return part; };
-  g.add(...bladeBody(), crescent(0.272, 0.172, 0.04, 0.05, 2.2), crescent(-0.335, 0.045, 0.02, 0.03, 2.3, -1),
-    z(cylinder(0.022, 0.38, gripWrap, 0, 0, -0.08)), z(cylinder(0.034, 0.05, guardSteel, 0, 0, 0.085, 6)), z(cylinder(0.029, 0.03, guardSteel, 0, 0, -0.272, 6)));
+  g.add(...bladeBody(), slab(0.44, 0.062, 0.05, 0.006, guardSteel, 0, 0, 0.125), slab(0.12, 0.085, 0.066, 0.008, guardSteel, 0, 0, 0.125),
+    z(cylinder(0.022, 0.38, gripWrap, 0, 0, -0.08)), z(cylinder(0.034, 0.05, guardSteel, 0, 0, 0.085, 6)), z(cylinder(0.038, 0.055, guardSteel, 0, 0, -0.29, 8)));
   // 握柄的銅線
   for (const at of [-0.235, -0.18, -0.125, -0.07, 0.05]) g.add(z(cylinder(0.0245, 0.007, brass, 0, 0, at)));
   // 符文：每個字由幾筆直線組成 [x1, z1, x2, z2]
