@@ -202,6 +202,7 @@ export class Enemy {
     this.watch = null;        // 正在戒備（盯著）的對象，見 FACTIONS 的 wary
     this.warnT = 0;           // 戒備對象待在 WARY_RANGE 內多久了
     this.watching = false;    // 這一格停下來盯人（舉起武器）
+    this.held = false;        // 這一格扣著扳機等對方露頭（holdsFire），還沒要開火，不閃白光
     this.calmT = 0;
     this.pos = pos.clone();
     this.home = pos.clone();
@@ -468,6 +469,7 @@ export class Enemy {
     if (this.dead) return;
     this.running = false;
     this.watching = false;
+    this.held = false;
     this.status.update(dt);
     if (this.dead) return;
     const p = this.raid.player;
@@ -953,6 +955,7 @@ export class Enemy {
   holdsFire(dt) {
     if (!(this.lurkT > 0) || this.raid.isExposed(this.target) || !this.raid.world.lowCoverBetween(this.pos, this.target.pos)) return false;
     this.lurkT -= dt;
+    this.held = true;
     this.aimT = Math.min(this.aimT + dt, Math.max(0, this.aimDuration - AMBUSH.react * this.mode.pace));
     if (this.lurkT <= 0) { this.aimT = null; this.flankT = rand(...AMBUSH.flank); }
     return true;
@@ -1229,7 +1232,7 @@ export class Enemy {
     if (pose && pose.phase === 'windup') {
       total = pose.windup;
       left = (1 - pose.k) * total;
-    } else if (this.aimT != null) {
+    } else if (this.aimT != null && !this.held) {
       total = this.aimDuration;
       left = total - this.aimT;
     }
