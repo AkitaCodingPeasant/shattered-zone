@@ -838,7 +838,8 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .cr-now button { padding: 4px 12px; font-size: 13px; }
 .cr-clock { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: #e8c470; }
 .cr-clock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.cr-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 0; }
+/* 詳情剛好放得下三格材料，其餘寬度都給配方列表 */
+.cr-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 10px; flex: 1; min-height: 0; }
 .cr-body.single { grid-template-columns: 1fr; }
 .cr-list, .cr-detail { display: flex; flex-direction: column; min-height: 0; padding: 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; box-sizing: border-box; }
 .cr-groups { flex: 1; min-height: 0; overflow-y: auto; }
