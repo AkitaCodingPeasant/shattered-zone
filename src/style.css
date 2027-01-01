@@ -534,6 +534,9 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .raid-quest-total { display: flex; justify-content: space-between; }
 .inv-quest-content .q-objs { font-size: 13px; }
 .inv-quest-content .q-objs li { border-top: 1px solid #343b34; }
+.raid-quest-done { color: #8fdf7a; }
+.raid-quest-total span { font-weight: 700; }
+.raid-quest-total .dim { color: inherit; }
 .raid-quest-pending { display: block; font-size: 11px; text-align: right; }
 /* 窄畫面：搜刮欄開著時先收起任務，兩欄裝備才放得下 */
 @media (max-width: 1500px) { #inv-loot-col:not(.hidden) ~ .inv-quests { display: none; } }

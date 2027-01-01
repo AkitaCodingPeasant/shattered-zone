@@ -14,7 +14,11 @@ const TYPES = [
 ];
 
 const completed = ({ o, cur, need }) => cur >= need && o.mode !== 'raid';
-const tally = (objectives) => `${objectives.filter(completed).length}／${objectives.length} 已達成`;
+/** 「1／2 已達成」，全部達成時是綠色 */
+const tally = (objectives) => {
+  const done = objectives.filter(completed).length;
+  return `<span class="${done === objectives.length ? 'raid-quest-done' : 'dim'}">${done}／${objectives.length} 已達成</span>`;
+};
 const EMPTY = '<p class="dim">目前沒有進行中的任務。</p>';
 
 function objectiveRow({ o, cur, need, here, stored, carried }, title) {
@@ -70,7 +74,7 @@ export class RaidQuestPanel {
     const groups = tracker?.inventoryGroups() ?? [];
     const list = groups.map(({ q, objectives }) => `
       <details data-quest-id="${q.id}">
-        <summary>${q.title}${mainTag(q)}<span class="dim">${tally(objectives)}</span></summary>
+        <summary>${q.title}${mainTag(q)}${tally(objectives)}</summary>
         <ul class="q-objs">${objectives.map((o) => objectiveRow(o)).join('')}</ul>
       </details>
     `).join('') || EMPTY;
@@ -83,12 +87,12 @@ export class RaidQuestPanel {
 
     const all = groups.flatMap(({ q, objectives }) => objectives.map((o) => ({ ...o, title: q.title })));
     const stats = all.length ? `
-      <p class="raid-quest-total">全部目標 <b>${tally(all)}</b></p>
+      <p class="raid-quest-total">全部目標 ${tally(all)}</p>
       ${TYPES.map(([type, label]) => {
         const rows = all.filter(({ o }) => o.type === type);
         if (!rows.length) return '';
         return `<section class="raid-quest-category">
-          <h3>${label}<span class="dim">${tally(rows)}</span></h3>
+          <h3>${label}${tally(rows)}</h3>
           <ul class="q-objs">${rows.map((row) => objectiveRow(row, row.title)).join('')}</ul>
         </section>`;
       }).join('')}
