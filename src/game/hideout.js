@@ -74,7 +74,7 @@ export class Hideout {
     this.trophyWall.set(trophies);
     this.setArmory(armory);
     p.runes.dispose();
-    Object.assign(p, { heal: null, spell: null, flow: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
+    Object.assign(p, { heal: null, spell: null, flow: null, echo: null, mend: null, parry: null, engravePending: 0, skillBuffer: 0, aimK: 0 });
     p.runes = new RuneBracelet(p, this.raid, loadout.runes || []);
     p.skill = new Skill(loadout.skill);
     p.states.forEach((_, i) => p.setWeapon(i, loadout.weapons[i] || null));

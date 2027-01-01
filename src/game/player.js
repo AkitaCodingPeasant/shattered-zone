@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
+import { ECHO_BLADE } from './meleeTrails.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem, hasDur } from '../data/items.js';
 import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom, durOf } from '../data/armor.js';
 import { durK, hitWear, jamChance, shotWear, wornMelee, wornSpread } from '../data/durability.js';
@@ -42,7 +43,6 @@ const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
 const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
 const ALT_BUFFER = 0.35; // 翻滾、冷卻快好時按下副攻擊，幾秒內都算數
 const CANCEL_GUARD = 0.3; // 換彈、治療開始後幾秒內再按同一個鍵不算取消，免得連按時誤觸
-const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
   constructor(raid, loadout, skillId, look) {
@@ -91,6 +91,7 @@ export class Player {
     this.spell = null;       // 施放中的刻印動作（劍氣）{ def, t, fired, s }
     this.fan = null;         // 進行中的扇射（fanShot.js）
     this.flow = null;        // 連舞 { def, t 剩餘秒數 }
+    this.echo = null;        // 連舞等著補上的斬擊 { t 剩餘秒數, w 武器, args }
     this.mend = null;        // 癒合 { left 剩餘回復量, rate 每秒回復 }
     this.engravePending = 0; // 按下 Q 後等動作結束的緩衝秒數
     this.status = new StatusEffects(this); // BUFF／DEBUFF（流血等）
@@ -493,21 +494,21 @@ export class Player {
   tickMelee(dt, w) {
     // 收刀後段：移動可取消（沒有預約下一段時）
     if (w.melee && !w.melee.queued && (this.moveX || this.moveZ) && w.meleeCancelable) w.endMelee();
-    // 連舞：揮砍加快
-    const speed = this.flow?.def.speed ?? 1;
     const pose = w.meleePose();
     if (pose?.phase === 'windup') {
-      this.raid.warnOfMelee(this, this.flowStep(pose.s), (pose.windup - w.melee.t) / speed, w.melee);
-      this.raid.meleeSwing(this, pose.s, (pose.windup - w.melee.t) / speed);
+      this.raid.warnOfMelee(this, pose.s, pose.windup - w.melee.t, w.melee);
+      this.raid.meleeSwing(this, pose.s, pose.windup - w.melee.t);
     }
     const dash = w.melee?.dash;
-    const ev = w.updateMelee(dt * speed);
+    const ev = w.updateMelee(dt);
     if (ev) {
       const yaw = dash ? dash.dir : this.yaw;
       if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
       if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
       if (ev.strike) {
-        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), ev.strike.alt ? ev.strike.backstab ?? 1 : w.def.backstab, ev.strike.noise ?? w.def.noise, ev.step, dash?.struck);
+        const args = [ev.strike, yaw, wornMelee(w.item), ev.strike.alt ? ev.strike.backstab ?? 1 : w.def.backstab, ev.strike.noise ?? w.def.noise, ev.step];
+        const hits = this.raid.meleeStrike(this, true, ...args, dash?.struck);
+        if (this.flow && this.engrave === this.flow.def) this.echo = { t: this.flow.def.delay, w, args };
         if (hits) this.wearWeapon(w, hitWear(ev.strike.damage));
         if (dash && hits) dash.landed = true;
       }
@@ -593,9 +594,9 @@ export class Player {
   }
 
   updateEngrave(dt, input, w) {
+    this.updateFlow(dt);
     if (w?.def.alt && !this.engrave) { this.updateAlt(dt, input, w); return; }
     const raid = this.raid;
-    if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
       const def = this.engrave;
       const noArrows = def?.arrows && this.ammoFor(w) < def.arrows;
@@ -666,16 +667,18 @@ export class Player {
     }
   }
 
-  /** 連舞中，重擊加強後的招式資料（每個招式快取一份，揮砍特效的物件池才不會一直變多） */
-  flowStep(s) {
-    if (!this.flow || !s.heavy) return s;
-    const f = this.flow.def;
-    let m = FLOW_STEPS.get(s);
-    if (!m) {
-      m = { ...s, damage: s.damage * f.heavyMul, range: s.range + f.heavyRange, knock: (s.knock ?? 1.0) * f.heavyKnock, stagger: (s.stagger ?? 0.5) * 1.3 };
-      FLOW_STEPS.set(s, m);
+  /** 連舞的剩餘時間，以及補上的斬擊：從現在的位置、照原本的方向再打一次。換了武器就不補 */
+  updateFlow(dt) {
+    const { echo } = this;
+    if (echo && (echo.t -= dt) <= 0) {
+      this.echo = null;
+      if (echo.w === this.weapon) {
+        const [step, yaw, mul, ...rest] = echo.args;
+        playWhoosh(0.22);
+        this.raid.meleeStrike(this, true, step, yaw, mul * ENGRAVES.flow.echo, ...rest, null, ECHO_BLADE);
+      }
     }
-    return m;
+    if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
   }
 
   /**

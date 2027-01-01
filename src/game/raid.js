@@ -1719,18 +1719,19 @@ export class Raid {
     this.playMelee(attacker, sound.layers, attacker.pos, 'meleeSwing');
   }
 
-  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向 */
-  showMeleeHit(t, yaw, step, hit, side = 1) {
+  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向，tint 指定火花顏色 */
+  showMeleeHit(t, yaw, step, hit, side = 1, tint = null) {
     const pos = new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z);
-    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, blocked: !!this.lastHit && !this.lastHit.pen });
+    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, tint, blocked: !!this.lastHit && !this.lastHit.pen });
     else this.effects.impact(pos, GAP_COLOR);
   }
 
   /**
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
+   * tint：刀光、斬痕與火花改用這個顏色（連舞補上的斬擊）
    */
-  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null) {
+  meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null, tint = null) {
     const fresh = !struck?.size;
     struck?.add(attacker);
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
@@ -1738,7 +1739,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : ENEMY_BLADE, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, tint ?? (isPlayer ? wdef?.trail : ENEMY_BLADE), side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
@@ -1778,11 +1779,11 @@ export class Raid {
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
       if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
       struckPos ??= t.pos;
-      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side);
+      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side, tint);
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
-    if (fresh && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers, attacker.pos, 'meleeSwing');
+    if (fresh && !tint && !attacker.weapon?.melee?.swung) this.playMelee(attacker, swingSound(attacker.weapon, step).layers, attacker.pos, 'meleeSwing');
     const ground = fresh && groundLayers(attacker.weapon, step);
     if (ground) this.playMelee(attacker, ground);
     if (hits) {
