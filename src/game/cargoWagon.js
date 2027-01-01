@@ -102,9 +102,15 @@ export class CargoWagon {
   /** 在陰影裡移動的貨車看不到；看過之後沒動過就留在原地 */
   updateVisibility() {
     const { raid } = this, p = raid.player;
-    const seen = !p.alive || raid.bodySeen(this, this.pos.y);
+    const seen = !p.alive || this.inSight();
     if (seen) this.seenPos = this.pos.clone();
     this.mesh.visible = seen || !!(this.seenPos && flat(this.seenPos, this.pos) < 0.2);
+  }
+
+  /** 看得到車身中心或前後左右任何一邊。只看中心的話，車頭已經露出牆角了整台車還是不見 */
+  inSight() {
+    const { raid, pos } = this, seen = raid.groundSight(pos.y, raid.player.sight), sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    return [[0, 0], [0.8, 0], [-0.8, 0], [0, 1.2], [0, -1.2]].some(([side, along]) => seen(pos.x + cos * side + sin * along, pos.z - sin * side + cos * along));
   }
 
   /** 附近還有沒有押車的人 */

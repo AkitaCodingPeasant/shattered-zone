@@ -198,7 +198,7 @@ class Scavenger extends LocalKind {
   }
 
   marks() {
-    if (this.carrier) return [{ type: 'wagon', pos: this.carrier.pos }];
+    if (this.carrier) return [{ type: 'party', pos: this.carrier.pos }];
     return this.prey.dead ? [this.circle(8, this.prey.pos)] : [this.circle(SCAVENGER.r, this.prey.pos)];
   }
   left() { return this.phase === 'free' && this.raid.mapInfo.mercenaries && !this.prey.dead && !this.asked ? SCAVENGER.rob - this.t : null; }
@@ -268,7 +268,7 @@ class Stranded extends LocalKind {
     for (const g of [this.crew, this.guards]) if (alive(g)) this.d.leave(g);
   }
 
-  marks() { return [this.circle(STRANDED.r), { type: 'wagon', pos: this.wagon.pos }]; }
+  marks() { return [this.circle(STRANDED.r), { type: 'wagon', pos: this.wagon.pos, who: this.faction }]; }
   left() { return this.phase === 'fixing' && alive(this.crew) ? STRANDED.fix - this.fixT : this.called ? null : STRANDED.back - this.t; }
   text() {
     if (this.phase === 'fixing') return alive(this.crew) ? '正在修車，修好就會拉走' : '貨車沒有人看守';
@@ -326,7 +326,7 @@ class Courier extends LocalKind {
   }
 
   end() { if (alive(this.group)) this.d.leave(this.group); }
-  marks() { return [{ type: 'route', points: this.route }, { type: 'wagon', pos: this.group?.rally ?? this.site, who: this.faction }]; }
+  marks() { return [{ type: 'route', points: this.route }, { type: 'party', pos: this.group?.rally ?? this.site, who: this.faction }]; }
   text() { return `${FACTIONS[this.faction].name}的信差${this.restT > 0 ? '停下來休息' : '正在趕路'}`; }
 }
 

@@ -320,7 +320,7 @@ export class Friends extends LocalKind {
   shows(e) { return this.squad.joined && e.alive && this.squad.spotted.has(e); }
 
   marks() {
-    const at = { type: 'wagon', pos: this.site };
+    const at = { type: 'party', pos: this.site };
     if (this.phase === 'hunt' && this.boss.alive) return [at, { ...this.circle(20, this.boss.pos), tone: 'danger' }];
     return this.phase === 'idle' ? [this.circle(20), at] : [at];
   }

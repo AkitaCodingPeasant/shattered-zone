@@ -23,6 +23,7 @@ const STRIKE = [[[-17, -14], [17, 13]], [[16, -15], [-16, 14]]];
 const CROSS = [[[-20, -18], [20, 19]], [[19, -20], [-19, 18]]];
 const ARROW = [[0, -17], [8, 9], [0, 6], [-8, 9], [0, -17]]; // 自己：尖端是面對的方向
 const MATE_R = 5.5; // 隊友的圓點
+const CART = [[[-15, -7], [15, -7], [13, 5], [-13, 5], [-15, -7]], [[15, 2], [23, 5]]]; // 馬車：車斗與車轅，輪子另外畫
 const DIAMOND = [[[0, -10], [9, 0], [0, 10], [-9, 0], [0, -10]]];
 
 /** 固定的亂數：同一個 seed 每次都一樣 */
@@ -252,7 +253,12 @@ export class MapInk {
         for (let j = 0; j <= n; j++) { const x = p[0] + (q[0] - p[0]) * j / n, y = p[1] + (q[1] - p[1]) * j / n; this.blocks.push([x - 5 * icon, y - 5 * icon, x + 5 * icon, y + 5 * icon]); }
       }
     }
-    if (m.type === 'wagon' && !this.flag(m.who, ...at)) this.strokes(`wagon ${this.count('wagon')}`, ...at, m.tone, (seed) => this.lines(DIAMOND, color, pen, seed));
+    if (m.type === 'wagon') {
+      this.blocks.push(this.strokes(`wagon ${this.count('wagon')}`, ...at, m.tone, (seed) => [...this.lines(CART, color, pen * 0.8, seed),
+        ...[-8, 8].map((x, i) => ({ points: loop(4.5 * icon, seed + 5 + i, 1.1).map(([px, py]) => [px + x * icon, py + 9 * icon]), color, pen: pen * 0.7 }))]));
+      this.flag(m.who, at[0], at[1] - 6 * icon);
+    }
+    if (m.type === 'party' && !this.flag(m.who, ...at)) this.strokes(`party ${this.count('party')}`, ...at, m.tone, (seed) => this.lines(DIAMOND, color, pen, seed));
     if (m.type === 'band') this.band(m, color);
     c.globalAlpha = 1;
   }
