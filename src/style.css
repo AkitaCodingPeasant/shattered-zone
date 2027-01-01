@@ -706,7 +706,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #stash-tabs > div { display: flex; gap: 4px; }
 .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: 68px; height: 68px; padding: 6px 2px 4px; background: #1a1f1a; border: 1px solid #343a34; color: #9aa39a; }
 .tile .ic { width: 60px; height: 38px; object-fit: contain; filter: brightness(.75); pointer-events: none; }
-.tile .ic.wide { transform: rotate(-25deg); } /* 長武器斜放 */
+.tile .ic.wide { transform: translateX(-4px) rotate(-25deg); } /* 長武器斜放 */
 .tile span:not(.badge-n) { font-size: 13px; font-weight: 700; line-height: 16px; }
 .tile:is(:hover, .vhover):not(:disabled) .ic { filter: brightness(.9); }
 .tile.on { background: #2b2a1c; border-color: #d9a441; color: #ffd27a; }
