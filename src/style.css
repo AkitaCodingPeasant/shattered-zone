@@ -35,7 +35,7 @@ body.cinema #fps { visibility: hidden; }
 #minimap, #timer, #extracts, #fullmap { transition: opacity .2s; }
 #hud.map-on #minimap { opacity: 0.92; }
 #timer.on, #extracts.on, #fullmap.on { opacity: 1; }
-#sim-hint { position: absolute; left: 360px; bottom: 18px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
+#sim-hint { position: absolute; left: 16px; bottom: 150px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
 #fullmap {
   position: absolute; inset: 0; opacity: 0; background: rgba(8,10,8,.6);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -86,7 +86,7 @@ body.cinema #fps { visibility: hidden; }
 /* 說話的人：站在對話框左端，比框高 */
 #speaker { position: absolute; left: max(24px, calc(50vw - 640px)); bottom: 25px; width: 300px; height: 340px; }
 #speech:has(+ #speaker:not(.hidden)) { padding-left: 310px; }
-#hud.talking :is(#status, #buffs, #runes, #hotbar, #weapon, #skill) { visibility: hidden; }
+#hud.talking :is(#status, #buffs, #skill-row, #weapon) { visibility: hidden; }
 #hud.talking #actions { left: auto; right: calc(max(24px, 50vw - 640px) + 14px); bottom: 34px; transform: none; min-width: 200px; }
 #hud.talking #prompt { bottom: 196px; }
 /* 提示欄（ui/hintBar.js）：按鍵提示與任務進度。平常在角色下方，.at 標在遺體上，.over 背包開著時移到上方中央 */
@@ -124,7 +124,7 @@ body.cinema #fps { visibility: hidden; }
   position: fixed; right: 16px; bottom: 28px; z-index: 900; pointer-events: none; box-sizing: border-box; width: 300px; padding: 12px 18px;
   display: flex; flex-direction: column; gap: 3px; background: rgba(14,16,13,.94); border-left: 4px solid #e8c470; text-shadow: 0 1px 3px #000; visibility: hidden;
 }
-body.in-raid #quest-toast { bottom: 184px; }
+body.in-raid #quest-toast { bottom: 156px; }
 #quest-toast small { font-size: 13px; color: #e8c470; }
 #quest-toast b { font-size: 20px; color: #fff; }
 #quest-toast span { font-size: 14px; color: #b9c0b2; }
@@ -201,73 +201,72 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #actions .act.no small { color: #ff8a78; }
 #actions.holding .act.on::before { content: ''; position: absolute; inset: 0; width: calc(var(--k) * 100%); background: rgba(224,176,64,.38); }
 :is(#actions, #ammo-pick) .tip { text-align: center; font-size: 12px; color: #b9bcb2; text-shadow: 0 1px 3px #000; margin-top: 4px; }
-#status {
-  position: absolute; left: 16px; bottom: 16px; display: grid; grid-template-columns: auto 220px auto;
-  align-items: center; gap: 6px 10px; background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 4px;
-}
-#status .bar.mp { height: 7px; }
-#status .label.mp { font-size: 11px; color: #7fa8e0; }
+/* 戰鬥 HUD：左下生存、中下技能與快捷欄、右下武器。不加底框，靠文字陰影與長條自己的底色 */
+#status, #weapon { position: absolute; bottom: 16px; text-shadow: 0 0 3px #000, 0 1px 3px #000; }
+#status { left: 16px; display: grid; grid-template-columns: auto 220px auto; align-items: center; gap: 6px 8px; }
+#status .label { grid-column: 1; font-size: 12px; color: #c8ccc2; }
+#status .bar { grid-column: 2; height: 7px; background: rgba(10,12,10,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+#status .bar.hp { height: 20px; }
+#hp-bar { height: 100%; width: 100%; background: #5fc87a; transition: width .1s; }
+#hp-text { min-width: 40px; font-size: 24px; line-height: 20px; font-variant-numeric: tabular-nums; }
+#status.low #hp-bar { background: #e05050; }
+#status.low #hp-text { color: #ff6a5a; }
 #mana-bar { height: 100%; width: 100%; background: #4a8fe8; }
-#mana-text { text-align: right; font-size: 13px; color: #a9c8f0; font-weight: 600; }
-#runes { position: absolute; left: 16px; bottom: 132px; display: flex; gap: 6px; }
+#stamina-bar { height: 100%; background: #d8d4c4; }
+#stamina-bar.winded { background: #c8574a; }
+.glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#skill-row { --hs: 48px; position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; }
+@media (max-width: 1400px) { #skill-row { --hs: 40px; } }
+#runes, #runes .arms, #hotbar { display: flex; gap: 4px; }
+#runes { position: relative; }
+#runes .arms { position: absolute; right: calc(100% + 4px); }
 .rune {
-  position: relative; width: 92px; height: 44px; background: rgba(0,0,0,.55); border: 1px solid #556070;
-  border-radius: 4px; padding: 3px 6px; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
+  position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070;
+  border-radius: 3px; color: #8f968c; overflow: hidden; text-shadow: 0 1px 2px #000;
 }
-.rune .key { position: absolute; top: 2px; right: 5px; font-size: 10px; color: #aab; }
-.rune .nm { font-size: 13px; color: #dfe6f0; font-weight: 600; }
-.rune .mp { font-size: 11px; color: #7fa8e0; }
+.rune .glyph { position: absolute; left: 24%; top: 26%; width: 52%; height: 52%; }
+.rune .key { position: absolute; left: 3px; top: 1px; font-size: 10px; line-height: 12px; color: #d8d3c0; }
+.rune .mp { position: absolute; right: 3px; bottom: 1px; font-size: 10px; line-height: 12px; color: #9fc4f0; }
+.rune .pips { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 3px; }
+.rune .pips i { width: 8px; height: 3px; background: #4a524a; }
+.rune .pips i.on { background: #e6e6e0; }
 .rune .cd {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.55); font-size: 18px; font-weight: 700; color: #fff;
+  background: rgba(0,0,0,.6); font-size: 17px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums;
 }
-.rune.empty { opacity: .4; }
-.rune.nomana { opacity: .55; }
-.rune.nomana .mp { color: #ff7a6a; }
-.rune.ready { border-color: #b9c6d8; }
-.rune.aiming { border-color: #ffb347; box-shadow: 0 0 8px #ffb34788; }
-.rune.engrave { margin-left: 10px; border-color: #7a5f96; }
+.rune.ready { border-color: #a9b0a4; color: #f0eee4; }
+.rune.nomana { background: rgba(24,34,50,.85); border-color: #3c4c66; color: #5f7698; }
+.rune.aiming { border-color: #ffcf5a; color: #ffcf5a; box-shadow: 0 0 8px #ffb34788; }
 .rune.engrave.ready { border-color: #c9a0e8; }
-.rune.engrave .key { color: #d8c0ee; }
-.rune.active { border-color: #e0c0ff; box-shadow: 0 0 8px #c9a0e888; }
-.rune.buff .cd { background: rgba(60,30,90,.45); color: #f0e0ff; font-size: 15px; }
+.rune.active { border-color: #e0c0ff; color: #f0e0ff; box-shadow: 0 0 8px #c9a0e888; }
+.rune.buff .cd { background: rgba(60,30,90,.45); color: #f0e0ff; }
 #rune-aim {
   position: absolute; left: 50%; bottom: 170px; transform: translateX(-50%);
   background: rgba(0,0,0,.6); color: #ffcf8a; padding: 4px 12px; border-radius: 4px; font-size: 13px;
 }
-#status .label { font-weight: 700; color: #aaa; }
-#status .bar { width: 220px; height: 12px; background: #2a2a2a; }
-#hp-bar { height: 100%; width: 100%; background: #5fc87a; transition: width .1s; }
-#status .label.stamina { font-size: 12px; }
-#status .bar.stamina { height: 6px; }
-#stamina-bar { height: 100%; background: #e6c65a; }
-#stamina-bar.winded { background: #c8574a; }
-#hp-text { width: 34px; text-align: right; font-size: 18px; }
-#weapon {
-  position: absolute; right: 16px; bottom: 16px; text-align: right;
-  background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 4px; min-width: 200px;
-}
-#w-name { color: #d9a441; font-weight: 600; }
-#w-ammo { font-size: 24px; }
+#weapon { right: 16px; text-align: right; }
+#w-name { color: #e6e6e0; font-weight: 600; }
+#w-ammo { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#w-ammo > b { font-size: 36px; }
 #w-ammo b.empty { color: #ff5a5a; }
-#w-ammo .reloading { font-size: 18px; color: #e0b040; }
-#w-ammo .jammed { font-size: 18px; color: #ff8a6a; }
-#w-slots { font-size: 12px; color: #888; display: flex; gap: 10px; justify-content: flex-end; }
-#w-slots .on { color: #fff; }
-#w-slots .low { color: #e0a040; }
-#w-slots .on:is(.low, .bad, .broken) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-#w-slots :is(.bad, .broken) { color: #ff6a5a; }
-#w-ammo .melee { font-size: 18px; color: #c8ccd2; }
-#w-ammo small { font-size: 14px; color: #aaa; }
-#skill {
-  position: absolute; right: 16px; bottom: 132px; display: flex; align-items: center; gap: 8px;
-  background: rgba(0,0,0,.5); padding: 6px 12px; border-radius: 4px; min-width: 200px; opacity: .6;
-}
-#skill.ready { opacity: 1; }
-#skill .key { font-size: 11px; border: 1px solid #888; border-radius: 3px; padding: 0 5px; color: #ccc; }
-#skill .bar { flex: 1; height: 6px; background: #2a2a2a; }
-#skill-bar { height: 100%; background: #6fb3ff; }
-#skill.ready #skill-bar { background: #9fd4ff; }
+#w-ammo .reloading { color: #e6e6e0; }
+#w-ammo .jammed { color: #ff8a6a; }
+#w-ammo .melee { color: #c8ccd2; }
+#w-ammo small { font-size: 18px; color: #c8ccc2; }
+#w-ammo .ammo-name, #w-ammo .ammo-name small { font-size: 12px; line-height: 16px; }
+/* 三把武器的剪影：拿著的亮起、底下一條黃線；耐久過低才把號碼與底線變色 */
+#w-slots { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+#w-slots span { position: relative; width: 76px; height: 34px; border-bottom: 2px solid rgba(0,0,0,.5); }
+#w-slots b { position: absolute; left: 0; top: 0; font-size: 11px; line-height: 12px; color: #b9c0b2; }
+#w-slots .ic { position: absolute; left: 10px; top: 2px; width: 64px; height: 28px; object-fit: contain; filter: brightness(0) invert(1) drop-shadow(0 0 1px #000); opacity: .45; }
+#w-slots .ic[data-icon] { visibility: hidden; }
+#w-slots .on { border-color: #ffcf5a; }
+#w-slots .on .ic { opacity: 1; }
+#w-slots .none { opacity: .4; }
+#w-slots .low b { color: #e08a40; }
+#w-slots .low:not(.on) { border-color: #e08a40; }
+#w-slots :is(.bad, .broken) b { color: #ff6a5a; }
+#w-slots :is(.bad, .broken):not(.on) { border-color: #ff6a5a; }
 #skill-select { display: flex; flex-direction: column; gap: 6px; width: 370px; }
 .skill-card {
   background: #1f241f; border: 1px solid #3a403a; border-radius: 4px; padding: 6px 10px; cursor: pointer;
@@ -320,13 +319,11 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
 
 /* 快捷欄 4～9：戰局畫面下方、背包與倉庫共用 */
-.hot { position: relative; box-sizing: border-box; width: 48px; height: 48px; background: rgba(20,24,20,.85); border: 1px solid #556070; border-radius: 3px; }
+.hot { position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070; border-radius: 3px; }
 .hot .key { position: absolute; left: 1px; top: 1px; padding: 0 2px; border-radius: 2px; background: rgba(0,0,0,.6); z-index: 1; font-size: 10px; line-height: 12px; color: #d8d3c0; text-shadow: 0 1px 2px #000; }
 .hot img { width: 100%; height: 100%; object-fit: contain; }
 .hot .durbar { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; background: rgba(0,0,0,.6); }
 .hot .durbar i { display: block; height: 100%; background: #8fb0c8; }
-.hot.none { opacity: .45; }
-#hotbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; }
 .cell .hot-tag { position: absolute; z-index: 2; right: 0; top: 0; min-width: 12px; font-size: 10px; line-height: 13px; text-align: center; border-radius: 0 0 0 3px; background: #e8c470; color: #1c1a14; font-weight: 700; }
 .cell:has(> .hot-tag) .nm { padding-right: 7px; } /* 剛好讓四個字的名稱完整，不壓到右上角的數字 */
 /* 拆分堆疊的數量視窗（ui/splitBox.js） */
@@ -991,7 +988,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ===== 狀態效果（血條旁）===== */
-#buffs { position: absolute; left: 16px; bottom: 184px; display: flex; gap: 6px; }
+#buffs { position: absolute; left: 16px; bottom: 112px; display: flex; gap: 6px; }
 #buffs .buff {
   min-width: 44px; height: 30px; padding: 0 6px; display: flex; align-items: center; gap: 4px;
   background: rgba(20,12,12,.75); border: 1px solid var(--c); border-radius: 4px; font-size: 12px;
@@ -1036,13 +1033,14 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #crosshair.reloading .rl { display: block !important; }
 
 /* ===== 盔甲 ===== */
-#armor-hud { grid-column: 1 / -1; display: flex; gap: 12px; font-size: 11px; color: #9fb4c8; min-height: 14px; }
+#armor-hud { grid-column: 2; display: flex; gap: 14px; height: 18px; color: #c4d0da; }
 #armor-hud .ap { display: flex; align-items: center; gap: 5px; }
-#armor-hud .ap .bar { width: 60px; height: 5px; background: #2a2a2a; }
+#armor-hud .glyph { width: 17px; height: 17px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+#armor-hud .ap .bar { width: 60px; height: 5px; }
 #armor-hud .ap .bar i { display: block; height: 100%; background: #8fb0c8; }
-#armor-hud .ap.low .bar i { background: #e0a040; }
-#armor-hud .ap.broken { color: #ff7a6a; }
-#armor-hud .ap.none { color: #666; }
+#armor-hud .ap.low .bar i { background: #e08a40; }
+#armor-hud .ap.broken { color: #ff6a5a; }
+#armor-hud .ap.none { opacity: .35; }
 .cell .dur { display: inline-block; margin-left: 4px; font-size: 10px; color: #9fc0dc; }
 .cell .dur.low { color: #e0a040; }
 .cell .dur.broken { color: #ff6a5a; }
