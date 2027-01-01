@@ -24,7 +24,8 @@ const DRAW_TIME = 0.12;      // 彈開的同時抬起左手的槍
 const FADE = 0.06;           // 換動作時銜接的時間
 const BLOOD = 0x7d0d14;
 
-const strike = (id) => ({ pose: (t) => roninStrikeAt(id, t), end: RONIN_MOVES[id].end, move: RONIN_MOVES[id] });
+const strike = (id) => ({ pose: (t) => roninStrikeAt(id, Math.max(0, t - LATE)), end: RONIN_MOVES[id].end + LATE, move: RONIN_MOVES[id] });
+const LATE = 0.05;            // 刀招晚這麼久起手：分鏡的時間點是照命中時刻排的，比戰鬥中慢一點（秒）
 const CLOSE_LINE = 0.3;       // 斬痕與碎光的粗細，鏡頭近所以比戰鬥中細
 const FAINT_TRAIL = 0x2c3850; // 特寫時刀光調暗，才看得到後面的刀和箭
 
@@ -89,7 +90,7 @@ export class RoninStage {
       poseChibi(char, { time, moving: 0 });
       poseChibiFeet(char, 0, 0, 0, 0, null, motion);
       poseRonin(char, false, motion);
-      if (live.move) cutting = this.strike(live, before, t, pos, yaw);
+      if (live.move) cutting = this.strike(live, before - LATE, t - LATE, pos, yaw);
     } else poseRonin(char, moving && running, null);
     if (this.fade) {
       this.fade.t += dt;

@@ -81,18 +81,18 @@ export const RONIN_SNIPE = {
 
 export const RONIN_CHASE = { reach: 2.2, maxTime: 6, gap: 0.2 };
 
-const blade = { damage: 35, pen: 5, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.15, hit: 0.4, end: 1.1 };
+const blade = { damage: 35, pen: 5, active: 0.25, knock: 0.6, turn: 9, ready: 0.1, lock: 0.1, hit: 0.35, end: 1.05 };
 export const RONIN_MOVES = {
   slash: { ...blade, chop: true, inner: 1.2, range: 4.5, arc: Math.PI * 7 / 9, chain: { id: 'double', chance: 0.5, delay: 0.06 } },
-  double: { ...blade, chop: true, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.36, lock: 0, end: 1.05,
+  double: { ...blade, chop: true, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, hit: 0.31, lock: 0, end: 1,
     charge: { dist: 2.5, time: 0.14, gap: 1.5 }, slide: { dist: 1.5, time: 0.12 } },
-  thrust: { ...blade, width: 1, range: 6.5, hit: 0.35, active: 0.15, lock: 0.2, ready: 0.2,
-    hop: { time: 0.2, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 },
+  thrust: { ...blade, width: 1, range: 6.5, hit: 0.3, active: 0.15, lock: 0.15, ready: 0.15,
+    hop: { time: 0.15, dist: 2, height: 0.45 }, rush: { dist: 5, time: 0.15, blade: 1.5, rear: 0.6 },
     punish: { id: 'riposte', front: 5, spread: Math.PI / 3, close: 1.5 } },
   sweep: { ...blade, inner: 0, range: 3, arc: Math.PI * 4 / 3 },
   counter: { ...blade, chop: true, inner: 1.2, range: 3.6, arc: Math.PI * 7 / 9, turn: 24, backTo: 2, penalty: true },
   // 逼近到出刀前一刻，翻滾還在冷卻的玩家跑不出刀圈
-  riposte: { ...blade, inner: 0, range: 3.6, arc: Math.PI * 4 / 3, ready: 0.07, lock: 0.2, hit: 0.22, end: 0.95, turn: 24,
+  riposte: { ...blade, inner: 0, range: 3.6, arc: Math.PI * 4 / 3, ready: 0.05, lock: 0.15, hit: 0.17, end: 0.9, turn: 24,
     backTo: 1.5, approach: 4, penalty: true },
 };
 
