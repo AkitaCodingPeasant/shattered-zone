@@ -314,8 +314,8 @@ export class RaidEvents {
   }
 
   // ---------- 給畫面用 ----------
-  /** 地圖標記：{ type 'circle'|'troops'|'route'|'band'|'wagon', tone, … }，見 ui/raidMap.js */
-  marks() { return [...this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, ...m })) ?? [], ...this.local.marks()]; }
+  /** 地圖標記：{ type 'circle'|'troops'|'route'|'band'|'wagon', tone, who 插哪個陣營的旗, … }，畫法見 ui/mapInk.js */
+  marks() { return [...this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, who: this.run.kind.who?.[0], ...m })) ?? [], ...this.local.marks()]; }
 
   /** 右上角的說明 [{ name, text, left 剩餘秒數, tone }] */
   hud() {
