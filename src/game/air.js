@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { playLayers } from '../core/audio.js';
 import { angleDiff, clamp } from '../core/util.js';
 import {
-  AIR_AI, AIR_BLINK, AIR_CHAIN, AIR_DODGE, AIR_DRINK, AIR_HITS, AIR_MANA, AIR_PALM, AIR_PICK, AIR_PIERCE, AIR_PROFILE, AIR_SLASH, AIR_SPENT,
+  AIR_AI, AIR_BLINK, AIR_CHAIN, AIR_DODGE, AIR_DRINK, AIR_HITS, AIR_MANA, AIR_MOTES, AIR_PALM, AIR_PICK, AIR_PIERCE, AIR_PROFILE, AIR_SLASH, AIR_SPENT,
 } from '../data/air.js';
 import { AIR_CUES } from '../data/airSounds.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
 import { hitLayers } from '../data/meleeSounds.js';
-import { Afterimages } from './afterimages.js';
 import { AIR_CLIPS, airStance, poseAir } from './airMotion.js';
+import { AirMotes } from './airMotes.js';
 import { ClipBoss, flatDist } from './clipBoss.js';
 import { makeWarning } from './ronin.js';
 
@@ -44,8 +44,8 @@ export class Air extends ClipBoss {
       return [id, makeWarning({ range: range + lunge, arc, width })];
     }));
     raid.scene.add(...Object.values(this.warnings));
-    const light = new Set(Object.values(this.mesh.userData.mana));
-    this.fx = new Afterimages(raid.scene, this.mesh, { color: 0x4f9fe8, count: 5, life: 0.26, opacity: 0.4, skip: (o) => light.has(o) });
+    this.fx = new AirMotes(raid.scene, this.mesh);
+    this.fxAt = pos.clone(); // 上一幀的位置，沿路撒光點用
   }
 
   stance(state, gait) { return airStance(state, gait); }
@@ -186,7 +186,9 @@ export class Air extends ClipBoss {
       const range = far ? this.beamLength() : H.range;
       raid.effects.slash(pos, this.yaw, { ...H, range }, BLUE);
       raid.effects.dust(pos);
-      if (far) raid.effects.tracer(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), new THREE.Vector3(pos.x + Math.sin(this.yaw) * range, pos.y + 1.1, pos.z + Math.cos(this.yaw) * range), BLUE);
+      const ahead = new THREE.Vector3(pos.x + Math.sin(this.yaw) * range, pos.y, pos.z + Math.cos(this.yaw) * range);
+      this.fx.trail(pos, ahead, far ? 3 : 7);
+      if (far) raid.effects.tracer(new THREE.Vector3(pos.x, pos.y + 1.1, pos.z), ahead.clone().setY(pos.y + 1.1), BLUE);
       this.hurt(a.hits, { ...H, range }, pos, far);
     }
     if (!this.dead && a.t >= M.end) this.finish();
@@ -230,8 +232,7 @@ export class Air extends ClipBoss {
   }
   /** 魔力從腳下爆發 */
   surge() {
-    this.fx.leave();
-    this.ghostT = 0;
+    this.fx.burst(this.pos);
     this.raid.effects.dust(this.pos);
   }
 
@@ -343,7 +344,9 @@ export class Air extends ClipBoss {
     for (const w of Object.values(this.warnings)) w.visible = false;
     if (a) this.showWarning(a);
     const fast = a && (a.kind.startsWith('blink') ? a.t < AIR_BLINK.time : a.cut && a.moved < a.reach);
-    if (fast && (this.ghostT = (this.ghostT ?? 0) + dt) > 0.035) { this.ghostT = 0; this.fx.leave(); }
+    if (fast) this.fx.trail(this.fxAt, this.pos);
+    this.fxAt.copy(this.pos);
+    if (!this.dead && !a?.exposed) this.fx.blade(a && !a.kind.startsWith('blink') ? AIR_MOTES.glow : AIR_MOTES.idle * this.mana / AIR_MANA.max, dt);
     this.fx.update(dt);
   }
   showWarning(a) {

@@ -164,7 +164,8 @@ const followArrow = (e, k, dt) => {
 const MOTES = 104;
 let moteMap;
 /** 圓形光點的貼圖：中間亮、往外淡出 */
-function moteTexture() {
+export function moteTexture() {
+  if (moteMap) return moteMap;
   const n = 32, data = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {
     const r = Math.hypot((i % n + 0.5) / n * 2 - 1, (Math.floor(i / n) + 0.5) / n * 2 - 1);
@@ -173,7 +174,7 @@ function moteTexture() {
   const map = new THREE.DataTexture(data, n, n);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  return map;
+  return moteMap = map;
 }
 /** 沿著飛行物經過的路徑撒光點，各自飄散、變淡 */
 const driftMotes = (e, k, dt) => {
@@ -292,7 +293,7 @@ export class Effects {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MOTES * 4).fill(1), 4));
-      const mat = new THREE.PointsMaterial({ map: moteMap ??= moteTexture(), transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending });
+      const mat = new THREE.PointsMaterial({ map: moteTexture(), transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending });
       const obj = new THREE.Points(geo, mat);
       obj.frustumCulled = false; // 光點一直在動，不重算包圍球
       return { obj, mat, vel: new Float32Array(MOTES * 3), ages: new Float32Array(MOTES), lives: new Float32Array(MOTES), last: new THREE.Vector3() };

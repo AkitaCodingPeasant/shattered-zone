@@ -9,6 +9,8 @@
  *   lead 飛行物還有多久會到才閃，swing 近戰還有多久會打中才閃，near 比這更近的槍來不及閃，
  *   arc 看得到多寬範圍飛來的東西，lean 太遠時往前斜、太近時往後斜的角度，next 閃完多久可以接下一招。
  * AIR_PICK：出招的選擇。各招的 range 使用距離與 chance 機率，dashTo 前衝一次多遠，rush 比這更遠就先前衝。
+ * AIR_MOTES：身上飄散的魔力光點。max 同時最多幾顆，size 大小，colors 顏色，life 各自飄多久，drift、rise 往四周與往上飄的速度，
+ *   burst 每次爆發散出幾顆、speed 散開的速度，perMeter 高速移動時每公尺幾顆，idle 魔力全滿時劍身每秒飄出幾顆（隨魔力減少），glow 出招時劍身每秒幾顆。
  *
  * 招式時間（動作也讀這些值）：
  * AIR_BLINK：time 爆發位移多久，end 站穩。
@@ -39,6 +41,11 @@ export const AIR_DODGE = { dist: 4.2, short: 2.2, margin: 0.15, lead: 0.16, swin
 export const AIR_PICK = {
   palm: { range: 2.8, chance: 0.45 }, chain: { range: 6.5, chance: 0.4 }, slash: { range: 8 }, pierce: { range: 20, chance: 0.4 },
   dashTo: 5.5, rush: 10,
+};
+
+export const AIR_MOTES = {
+  max: 260, size: 0.55, colors: [0x1f7dff, 0x3f9dff, 0x7cc8ff], life: [0.45, 1.2], drift: 0.5, rise: 0.7,
+  burst: 18, speed: 3.2, perMeter: 7, idle: 12, glow: 40,
 };
 
 export const AIR_BLINK = { time: 0.16, end: 0.42 };

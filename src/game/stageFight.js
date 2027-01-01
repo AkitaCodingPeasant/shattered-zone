@@ -131,7 +131,7 @@ export class RoninStage {
   dispose(scene) {
     for (const root of this.fx.roots) scene.remove(root);
     for (const { mesh } of [this.fx.trail, this.fx.inkTrail]) { mesh.geometry.dispose(); mesh.material.dispose(); }
-    for (const { material } of this.fx.images.ghosts) material.dispose();
+    for (const { material } of this.fx.ghosts) material.dispose();
     this.blood.children[0].material.dispose();
     for (const streak of this.blood.children) streak.geometry.dispose();
   }
