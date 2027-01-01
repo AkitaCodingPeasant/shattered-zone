@@ -137,7 +137,7 @@ function rollWeapon(id, range, grades = 'soldier') {
   for (const slot of slots) {
     if (n <= 0) break;
     const rarity = pickW(ENEMY_MOD_GRADES[grades]);
-    const fits = (ids) => ids.filter((m) => modFits(m, id, slot) && !(NO_DAMAGE_MODS.includes(id) && MODS[ITEMS[m].mod]?.mul?.damage > 1));
+    const fits = (ids) => ids.filter((m) => modFits(m, id, slot) && !MODS[ITEMS[m].mod]?.noEnemy && !(NO_DAMAGE_MODS.includes(id) && MODS[ITEMS[m].mod]?.mul?.damage > 1));
     const opts = slot === 'engrave' ? fits(ENGRAVE_ITEM_IDS) : fits(MODS_BY_RARITY[rarity]);
     if (!opts.length) continue;
     (item.mods ||= {})[slot] = makeItem(pick(opts));

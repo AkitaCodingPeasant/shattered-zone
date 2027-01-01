@@ -7,6 +7,7 @@
  *   weapons  可以裝在哪些武器上（混合制：大部分按類別通用，少數專屬）
  *   mul      倍率，add 加減，flags 特殊效果（見 STAT_KEYS、FLAG_TEXT）
  *   alt      副攻擊（Q）換成哪一段招式（meleeStats.js），altDamage 是各稀有度的傷害
+ *   noEnemy  敵人的武器不會隨機裝上
  *   reticle  瞄具：瞄準時的準心樣式（dot 中心點 / ring 圓環 / scope 望遠鏡框）
  *   value    綠色的價值（藍、紫乘上 MOD_GRADES 的 value）
  *   only     只出這一種稀有度（升級也不會變強的配件）；沒填的出綠、藍、紫三種
@@ -19,7 +20,8 @@ export const MOD_SLOTS = {
   barrel: '槍管', lock: '槍機', stock: '槍托', muzzle: '槍口',
   string: '弓弦', rest: '箭台',
   limb: '弩臂', magazine: '弩匣', sight: '瞄具', burst: '連發機構',
-  pommel: '配重', blade: '刃', head: '槍頭',
+  grip: '握把',
+  pommel: '配重', blade: '刃', head: '槍頭', heel: '槍尾',
 };
 
 /** 每把武器有哪些槽位（依武器而定；變體武器沒列的沿用底版，相容的配件也沿用底版，見 items.js 的 weaponBase） */
@@ -34,11 +36,11 @@ export const WEAPON_SLOTS = {
   josh_repeater: ['magazine', 'sight'], // 三連發是它的招牌，沒有連發機構槽
   longsword: ['engrave', 'pommel', 'blade'],
   sun_sword: [], // 開發者武器，刻印是內建的
-  spear: ['engrave', 'head'],
-  flintpistol: ['lock'],
+  spear: ['engrave', 'head', 'heel'],
+  flintpistol: ['lock', 'grip'],
   dagger: ['engrave', 'blade'],
-  handxbow: ['limb'],
-  sawnoff: ['lock'], // 短管雙管槍是短武器，只留槍機槽
+  handxbow: ['limb', 'grip'],
+  sawnoff: ['lock', 'grip'], // 短管雙管槍是短武器，不沿用底版的槽位
   militiagun: [], gate_musket: [], matchlock: [], pipegun: [], pitchfork: [], // 粗製品，不能改裝
   warhammer: ['engrave', 'pommel'], // 沒有刃
   gate_hammer: [], heron_spear: ['head'], // 刻印是內建的，沒有刻印槽
@@ -50,6 +52,7 @@ export const WEAPON_SLOTS = {
 
 const LOCK_GUNS = ['musket', 'doublebarrel', 'flintpistol']; // 有槍機槽的火器（喇叭槍沒有）
 const LONG_GUNS = ['musket', 'rifle', 'blunderbuss', 'doublebarrel'];
+const SIDEARMS = ['flintpistol', 'sawnoff', 'handxbow'];
 const MAG_XBOWS = ['crossbow', 'repeater', 'josh_repeater'];
 const SIGHTED = ['musket', 'rifle', 'doublebarrel', 'longbow', 'crossbow', 'repeater', 'josh_repeater']; // 有瞄具槽的武器
 
@@ -87,6 +90,10 @@ const BASE_MODS = {
     name: '刺刀', slot: 'muzzle', weapons: LONG_GUNS, value: 800, alt: 'bayonet', altDamage: { 2: 30, 3: 34, 4: 34 },
     mul: { aimTime: 1.25, move: 0.96 },
   },
+  silencer: {
+    name: '悶音筒', slot: 'muzzle', weapons: ['musket', 'rifle', 'doublebarrel'], value: 1000, noEnemy: true, // 敵人槍聲小是刺客長銃的特色
+    mul: { noise: 0.6, damage: 0.9, range: 0.85 },
+  },
   flaremuzzle: {
     name: '擴口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
     add: { pellets: 3 }, mul: { spread: 1.4, range: 0.8 },
@@ -94,6 +101,15 @@ const BASE_MODS = {
   chokemuzzle: {
     name: '收束口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
     mul: { spread: 0.6, range: 1.3 }, add: { pellets: -3 },
+  },
+  // ---------- 短武器（手槍、短管雙管槍、手弩）----------
+  firmgrip: {
+    name: '防滑握把', slot: 'grip', weapons: SIDEARMS, value: 600,
+    mul: { spread: 0.75, recoil: 0.8, reload: 1.1 },
+  },
+  quickgrip: {
+    name: '輕巧握把', slot: 'grip', weapons: SIDEARMS, value: 600,
+    mul: { reload: 0.85, move: 1.04, spread: 1.25 },
   },
   // ---------- 弓 ----------
   hardstring: {
@@ -175,11 +191,15 @@ const BASE_MODS = {
     name: '錐形槍頭', slot: 'head', weapons: ['spear'], value: 800,
     add: { reach: 0.6 }, mul: { width: 0.7 },
   },
+  ferrule: {
+    name: '鐵鐏', slot: 'heel', weapons: ['spear'], value: 700,
+    mul: { sweepDamage: 1.4, move: 0.95 }, add: { sweepPen: 1 },
+  },
 };
 
 /**
  * 可修正的數值。good：數值變大是好事（UI 用來上色）；unit：加減時的單位。
- * 有些 key 會同時改多個武器欄位，見 items.js 的 applyMod。
+ * 有些 key 會同時改多個武器欄位，見 items.js 的 applyMods。
  */
 export const STAT_KEYS = {
   damage:   { name: '傷害', good: 1 },
@@ -209,6 +229,8 @@ export const STAT_KEYS = {
   altCool:    { name: '副攻擊冷卻', good: -1 },
   buttDamage: { name: '槍托傷害', good: 1 },
   buttPen:    { name: '槍托穿甲', good: 1 },
+  sweepDamage: { name: '橫掃傷害', good: 1 },
+  sweepPen:    { name: '橫掃穿甲', good: 1 },
   move:     { name: '持握時移速', good: 1 },
   aimView:  { name: '瞄準視野', good: 1, unit: 'm' },
   aimPush:  { name: '瞄準鏡頭推遠', good: 1, unit: 'm' },
@@ -236,7 +258,7 @@ export const MOD_GRADES = {
   3: { buff: 1.25, debuff: 1, value: 2 },
   4: { buff: 1.25, debuff: 0, value: 4 },
 };
-const INT_STATS = { mag: 1, pellets: 1, burst: 1, buttPen: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
+const INT_STATS = { mag: 1, pellets: 1, burst: 1, buttPen: 1, sweepPen: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
 
 const tidy = (v) => +v.toFixed(4);
 const gradeMul = (v, k) => 1 + (v - 1) * k;

@@ -608,14 +608,15 @@ const FIELDS = {
 };
 // 修正 key → 近戰招式欄位
 const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: 'knock', width: 'width', reach: 'range' };
-// 修正 key → 副攻擊欄位；butt 開頭的只對槍托有效
-const ALT = { altKnock: 'knock', altStagger: 'stagger', altWindup: 'windup', altCool: 'cooldown', buttDamage: 'damage', buttPen: 'pen' };
+// 修正 key → 副攻擊欄位；butt 開頭的只對槍托有效，sweep 開頭的只對橫掃有效
+const ALT = { altKnock: 'knock', altStagger: 'stagger', altWindup: 'windup', altCool: 'cooldown', buttDamage: 'damage', buttPen: 'pen', sweepDamage: 'damage', sweepPen: 'pen' };
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
 /** 近戰武器的所有招式：連段、內建刻印的招式、受配件影響的副攻擊 */
 const stepsOf = (d) => [...d.combo, d.cast, d.alt?.fixed ? null : d.alt].filter(Boolean);
 
-function applyMod(d, m) {
+/** 套用一批配件：先乘完再加，結果才和安裝順序無關 */
+function applyMods(d, mods) {
   const step = (k, fn) => {
     if (!d.combo || !COMBO[k]) return;
     const f = COMBO[k];
@@ -633,13 +634,15 @@ function applyMod(d, m) {
     }
   };
   const alt = (k, fn) => {
-    if (!d.alt || !ALT[k] || (k.startsWith('butt') && !d.alt.blunt)) return;
+    if (!d.alt || !ALT[k] || ['butt', 'sweep'].some((g) => k.startsWith(g) && d.alt.glyph !== g)) return;
     d.alt[ALT[k]] = fn(d.alt[ALT[k]]);
   };
-  for (const [k, v] of Object.entries(m.mul || {})) for (const on of [field, step, alt]) on(k, (x) => x * v);
-  for (const [k, v] of Object.entries(m.add || {})) for (const on of [field, step, alt]) on(k, (x) => x + v);
-  Object.assign(d.flags, m.flags);
-  if (m.reticle) d.reticle = m.reticle;
+  for (const m of mods) for (const [k, v] of Object.entries(m.mul || {})) for (const on of [field, step, alt]) on(k, (x) => x * v);
+  for (const m of mods) for (const [k, v] of Object.entries(m.add || {})) for (const on of [field, step, alt]) on(k, (x) => x + v);
+  for (const m of mods) {
+    Object.assign(d.flags, m.flags);
+    if (m.reticle) d.reticle = m.reticle;
+  }
 }
 
 const DEF_CACHE = new Map();
@@ -665,7 +668,7 @@ export function effectiveDef(item, preview = null) {
     const swap = mods.find((m) => m.alt); // 先換招式，其他配件再改它的數值
     d.alt = swap ? { ...MELEE_ATTACKS[swap.alt][0], damage: swap.altDamage } : { ...base.alt };
   }
-  for (const m of mods) applyMod(d, m);
+  applyMods(d, mods);
   if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) if (s !== d.alt || s.heavy) s.bleed = true; // 踢擊、桿身橫掃不會割傷
   DEF_CACHE.set(key, d);
   return d;

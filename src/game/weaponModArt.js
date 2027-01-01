@@ -9,7 +9,7 @@ import { M, ball, box, group, hoop, lathe, rod, tube, wrap } from './weaponArt.j
  *
  * MOUNTS：各武器的安裝位置，武器座標（+z 朝前、+y 朝上）
  *  sight    iron 照門與準星環、scope 望遠瞄具的底座位置 [x, y, z]；s 大小；tilt 跟著弓身斜放；side 裝在左側，用支架接到弩身
- *  muzzle   y 槍管高度、z0～z1 喇叭口前後、r 槍管半徑、R 喇叭口半徑（只有喇叭槍要填；刺刀會自己找槍口）
+ *  muzzle   y 槍管高度、z0～z1 喇叭口前後、r 槍管半徑、R 喇叭口半徑（只有喇叭槍要填；刺刀、悶音筒會自己找槍口）
  *  pommel   r 劍首半徑、z 位置、grip 握柄半徑
  *  magazine 弩匣的樣式：side 掛在弩身左側、top 放在弩身上方
  */
@@ -65,16 +65,21 @@ function sight(base, { iron, scope, s, tilt = 0, side }) {
   return side ? group(g, box(0.022, 0.13, 0.07, M.blackSteel, at[0] + 0.022, at[1] - 0.055, at[2]), box(0.07, 0.022, 0.07, M.blackSteel, at[0] + 0.04, at[1] - 0.11, at[2])) : g;
 }
 
-/** 武器最前端（槍口）：{ y 槍管下緣, z } */
+/** 武器最前端（槍口）：{ y 槍管下緣, top 上緣, w 半寬, z } */
 function muzzleTip(weapon) {
   weapon.updateMatrixWorld(true);
   const z = new Box3().setFromObject(weapon).max.z, v = new Vector3();
-  let y = Infinity;
+  let y = Infinity, top = -Infinity, w = 0;
   weapon.traverse((o) => {
     const at = o.isMesh && o.geometry.attributes.position;
-    for (let i = 0; at && i < at.count; i++) if (v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).z > z - 0.04) y = Math.min(y, v.y);
+    for (let i = 0; at && i < at.count; i++) {
+      if (v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).z <= z - 0.04) continue;
+      y = Math.min(y, v.y);
+      top = Math.max(top, v.y);
+      w = Math.max(w, Math.abs(v.x));
+    }
   });
-  return { y, z };
+  return { y, top, w, z };
 }
 
 const LOOKS = {
@@ -85,6 +90,15 @@ const LOOKS = {
       box(0.03, 0.04, 0.05, M.gunmetal, 0, at + 0.012, z - 0.05), rod(0.02, 0.15, M.blackSteel, z - 0.06, at),
       tube(0.019, 0.016, z + 0.01, z + 0.3, M.steel, at), tube(0.016, 0.001, z + 0.3, z + 0.42, M.steel, at), rod(0.026, 0.018, M.brass, z + 0.015, at),
     );
+  },
+  // 悶音筒：包皮的粗鋼筒，兩端黃銅箍，套住整個槍口（雙管的做成扁圓）
+  silencer: (_, mount, weapon) => {
+    const { y, top, w, z } = muzzleTip(weapon), h = (top - y) / 2, pad = 0.02;
+    const can = group(rod(1, 0.34, M.leather, 0.07), ...[-0.1, 0.24].map((at) => rod(1.1, 0.03, M.brass, at)),
+      ...[-0.015, 0.07, 0.155].map((at) => rod(1.05, 0.014, M.blackSteel, at)), rod(0.5, 0.006, M.recess, 0.256));
+    can.scale.set(w + pad, h + pad, 1);
+    can.position.set(0, y + h, z);
+    return can;
   },
   peepsight: sight, ringsight: sight, brassscope: sight,
   // 擴口：更大的黃銅喇叭口
@@ -125,7 +139,7 @@ const LOOKS = {
   },
 };
 /** 直接加上去、不拆原廠零件的配件 */
-const ADDED = new Set(['bayonet']);
+const ADDED = new Set(['bayonet', 'silencer']);
 /** 會改變外觀的配件（原本的 key，不分稀有度） */
 export const VISIBLE_MODS = Object.keys(LOOKS);
 
