@@ -1730,6 +1730,7 @@ export class Raid {
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
    * tint：刀光、斬痕與火花改用這個顏色（連舞補上的斬擊）
+   * step.damageOnly：只造成傷害，沒有擊退和硬直，也不會打斷對方的動作
    */
   meleeStrike(attacker, isPlayer, step, yaw, dmgMul, backstabMul, noise, stepIdx = 0, struck = null, tint = null) {
     const fresh = !struck?.size;
@@ -1769,7 +1770,8 @@ export class Raid {
       let knock = step.knock ?? (step.heavy ? 1.0 : 0.5);
       const stag = step.stagger ?? (step.heavy ? 0.5 : 0.22);
       const kx = dx || dirX, kz = dz || dirZ;
-      if (t !== this.player) {
+      if (step.damageOnly) { /* 不推開、不打斷 */ }
+      else if (t !== this.player) {
         if ((step.slam || step.dash) && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
         if (!t.dead && !(step.alt && t.isBoss)) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
         if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };

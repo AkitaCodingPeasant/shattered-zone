@@ -113,7 +113,7 @@ hideEntries(RUNES, (r) => r.bossSummon); // 召喚是開發者用的：RUNES[id]
  * weapons：可以刻在哪些武器上
  *
  * wave 劍氣：前搖後朝滑鼠方向揮出一道貫穿的斬波。牆擋得住、掩體擋不住，只打同一高度（差不到兩層）。
- * flow 連舞：dur 秒內，每次揮砍打出後隔 delay 秒，自動再補一道相同的藍色斬擊，傷害是原本的 echo 倍。
+ * flow 連舞：dur 秒內，每次揮砍打出後隔 delay 秒，自動再補一道相同的藍色斬擊，傷害是原本的 echo 倍，沒有擊退和硬直。
  * fixed：武器內建（物品的 fixedEngrave），沒有對應的銀片，拆不下來也拿不到。
  */
 export const ENGRAVES = {
@@ -128,7 +128,7 @@ export const ENGRAVES = {
   },
   flow: {
     name: '連舞', weapons: ['longsword'],
-    desc: '6 秒內，每次揮砍後 0.15 秒會再補上一道相同的藍色斬擊，傷害為原本的 35%。',
+    desc: '6 秒內，每次揮砍後 0.15 秒會再補上一道相同的藍色斬擊，傷害為原本的 35%，沒有擊退和硬直。',
     mana: 40,
     dur: 6, delay: 0.15, echo: 0.35,
   },

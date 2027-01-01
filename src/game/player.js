@@ -675,7 +675,7 @@ export class Player {
       if (echo.w === this.weapon) {
         const [step, yaw, mul, ...rest] = echo.args;
         playWhoosh(0.22);
-        this.raid.meleeStrike(this, true, step, yaw, mul * ENGRAVES.flow.echo, ...rest, null, ECHO_BLADE);
+        this.raid.meleeStrike(this, true, { ...step, damageOnly: true }, yaw, mul * ENGRAVES.flow.echo, ...rest, null, ECHO_BLADE);
       }
     }
     if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
