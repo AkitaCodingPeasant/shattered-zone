@@ -12,7 +12,8 @@
  *     time   一次最多顯示幾秒；還沒做過的先收起，下次再遇到同樣情況時重新出現
  *     range  敵人在幾公尺內看得到才算（attack）
  *   calm   教按鍵用：周圍平靜時才出現，做過一次才算學會；沒照做就收起，下一局再教
- * HINTS：每張地圖都有的首次提示，格式同 tips，記在存檔的 save.hints。只在第一次遇到時顯示，情況過去就收起
+ * HINTS：每張地圖都有的首次提示，格式同 tips，記在存檔的 save.hints。只在第一次遇到時顯示，情況過去就收起；
+ *   不填 time = 沒做過就不算看過，每次遇到都一直顯示，直到做過一次
  */
 export const TIP_REST = 12;  // 沒照做而收起的提示，至少隔幾秒才會再出現
 export const TIP_NUDGE = 6;  // 每隔幾秒還沒做到，鍵帽跳一下提醒
@@ -21,7 +22,7 @@ export const CALM_WAIT = 10; // 平靜多久才教下一個按鍵（calm），�
 export const HINT_SEEN = 2;  // HINTS 顯示滿幾秒才算看過，太快離開的下次再顯示
 
 export const HINTS = [
-  { id: 'wheel', text: '[滾輪] 選擇', time: 8 },
+  { id: 'wheel', text: '[滾輪] 選擇' },
   { id: 'jam', text: '武器太舊會啞火，回倉庫修理', time: 6 },
   { id: 'key_o', text: '[O] 時間與撤離點', time: 9, calm: true },
   { id: 'key_m', text: '[M] 小地圖　[M] [M] 大地圖', time: 9, calm: true },

@@ -97,9 +97,9 @@ export class Tutorial {
       const { when, done } = TIPS[s.id], rest = this.resting.get(s.id);
       if (done?.(this, s)) this.finish(s);
       else if (HINTS.includes(s)) {
-        if (s !== cur || (this.t < s.time && when(this, s))) continue;
+        if (s !== cur || (!(this.t >= s.time) && when(this, s))) continue; // 沒有 time 的一直顯示
         if (s.calm) { if (this.t >= s.time) this.resting.set(s.id, Infinity); }
-        else if (this.t >= HINT_SEEN) this.learn(s);
+        else if (s.time && this.t >= HINT_SEEN) this.learn(s);
         this.cur = null;
       }
       else if (s === cur && this.t >= s.time) {
