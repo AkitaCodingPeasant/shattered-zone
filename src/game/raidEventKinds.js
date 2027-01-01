@@ -110,8 +110,7 @@ class Convoy extends Kind {
   }
 
   marks() {
-    const end = this.idleT ? this.wagon.pos : this.route.at(-1);
-    return [...(this.idleT ? [] : [{ type: 'route', points: this.route }]), { type: 'circle', pos: end, r: 9 }, ...(this.wagon ? [{ type: 'wagon', pos: this.wagon.pos }] : [])];
+    return [...(this.idleT ? [] : [{ type: 'route', points: this.route }]), ...(this.wagon ? [{ type: 'spot', icon: 'cart', label: this.title.replace(/經過$/, ''), pos: this.wagon.pos }] : [])];
   }
   text() { return this.idleT ? '貨車沒有人看守' : '護送中'; }
 }
@@ -317,7 +316,7 @@ class BossPass extends Kind {
     this.d.msg(`${BOSS_NAMES[this.id]}離開了`, 'end');
     return true;
   }
-  marks() { return [{ type: 'circle', pos: this.pos, r: BOSS_PASS.circle }]; }
+  marks() { return [{ type: 'circle', pos: this.pos, r: BOSS_PASS.circle }, { type: 'spot', icon: 'helm', label: this.title, pos: this.pos }]; }
   text() { return '在這一帶出沒'; }
 }
 
@@ -508,7 +507,7 @@ class ExitShut extends Kind {
   end() { if (this.time != null) this.d.sealed = null; }
   left() { return this.time && this.time - this.t; }
   text() { return this.fresh ? `改由${this.fresh.name}撤離` : this.time ? '重新開放' : '不再開放'; }
-  marks(live) { return [...(live ? [] : [{ type: 'circle', pos: this.exit.pos, r: 8 }]), ...(this.fresh ? [{ type: 'circle', pos: this.fresh.pos, r: 8, tone: 'chance' }] : [])]; }
+  marks(live) { return [...(live ? [] : [{ type: 'circle', pos: this.exit.pos, r: 8, label: '即將封閉' }]), ...(this.fresh ? [{ type: 'circle', pos: this.fresh.pos, r: 8, tone: 'chance' }] : [])]; }
 }
 
 class TempExit extends Kind {
@@ -658,7 +657,7 @@ class Garrison extends Kind {
   }
   left() { return GARRISON.time - this.t; }
   text() { return '撤離點照開，各有守軍'; }
-  marks() { return this.sites.map((pos) => ({ type: 'circle', pos, r: 12 })); }
+  marks() { return this.sites.map((pos) => ({ type: 'circle', pos, r: 12, flagged: true })); }
 }
 
 /**
@@ -832,7 +831,7 @@ class Army extends Kind {
   }
   marks(live) {
     const { W } = this.raid.world.map, x = live ? this.frontX : this.dir > 0 ? 0 : W;
-    return [{ type: 'band', x, dir: this.dir, from: this.mid - this.half - 20, to: this.mid + this.half + 20, end: this.dir > 0 ? W : 0, live }];
+    return [{ type: 'band', x, dir: this.dir, from: this.mid - this.half - 20, to: this.mid + this.half + 20, end: this.dir > 0 ? W : 0, live, label: this.title }];
   }
   text() { return this.sub; }
 }
@@ -964,7 +963,7 @@ class Clash extends Kind {
   }
 
   end() { for (const s of this.sides) for (const g of s.groups) if (alive(g)) this.d.leave(g); }
-  marks() { return [{ type: 'circle', pos: this.center, r: 38 }]; }
+  marks() { return [{ type: 'circle', pos: this.center, r: 38 }, { type: 'spot', icon: 'swords', label: '邊境衝突', pos: this.center, who: this.who }]; }
   text() { return { gather: '兩軍集結中', stare: '兩軍對峙', fight: '交戰中', clean: '戰鬥結束，清理戰場' }[this.phase]; }
 }
 

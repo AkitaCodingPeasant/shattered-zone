@@ -31,7 +31,7 @@ export class LocalEvents {
     this.nextAt = 0;    // 再過幾秒放下一件
     this.last = null;
     this.placed = false;
-    this.tips = [];     // 熟人告訴玩家的地點 { pos, r, tone, over() 什麼時候拿掉 }
+    this.tips = [];     // 熟人告訴玩家的地點 { pos, r, tone, icon, label, over() 什麼時候拿掉 }
     this.squads = [];   // 奧托的熟人的小隊，事件結束後還在離場路上
   }
 
@@ -141,7 +141,7 @@ export class LocalEvents {
   onKill(e, killer) { for (const { kind } of this.active) kind.onKill?.(e, killer); }
 
   // ---------- 給畫面用 ----------
-  marks() { return [...this.active.flatMap(({ def, kind }) => kind.marks().map((m) => ({ tone: def.tone, ...m }))), ...this.tips.map(({ pos, r, tone }) => ({ type: 'circle', pos, r, tone }))]; }
+  marks() { return [...this.active.flatMap(({ def, kind }) => kind.marks().map((m) => ({ tone: def.tone, ...(m.type === 'spot' && { icon: def.icon, label: def.name }), ...m }))), ...this.tips.flatMap(({ pos, r, tone, icon, label }) => [{ type: 'circle', pos, r, tone }, { type: 'spot', pos, tone, icon, label }])]; }
   hud() {
     return this.active.map(({ def, kind }) => {
       const left = kind.left?.();

@@ -1312,6 +1312,35 @@ function buildWagon(body = wagonGeometry(false)) {
   return root;
 }
 
+/** 營火：一圈石頭圍著靠成錐形的木柴。地上的火光是一片疊加的光暈，不用真的燈（燈的數量一變，所有材質都要重新編譯） */
+function buildCampfire() {
+  const root = new THREE.Group(), flame = (r, h, [x, y, z]) => mapTo(new THREE.ConeGeometry(r, h, 6).translate(x, y + h / 2, z), 'flame');
+  const fire = new THREE.Mesh(merge([
+    ...Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5; return mapTo(new THREE.BoxGeometry(0.3, 0.2 + 0.05 * (k % 2), 0.26).rotateY(a).translate(0.74 * Math.sin(a), 0.1, 0.74 * Math.cos(a)), 'stone'); }),
+    mapTo(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 10).translate(0, 0.05, 0), 'coals'),
+    ...Array.from({ length: 5 }, (_, k) => mapTo(new THREE.BoxGeometry(0.13, 0.9, 0.13).rotateX(-0.6).translate(0, 0.38, 0.22).rotateY(k * Math.PI * 0.4), 'bark')),
+    flame(0.26, 0.85, [0, 0.22, 0]), flame(0.15, 0.6, [0.18, 0.2, 0.1]), flame(0.14, 0.52, [-0.14, 0.2, -0.14]),
+  ]), propMaterial());
+  fire.castShadow = true;
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, 0.04, 0), glowMaterial());
+  root.add(glow, fire);
+  return root;
+}
+
+let groundGlow = null;
+function glowMaterial() {
+  if (groundGlow) return groundGlow;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d'), fade = c.createRadialGradient(64, 64, 4, 64, 64, 64);
+  for (const [at, alpha] of [[0, 0.55], [0.4, 0.24], [1, 0]]) fade.addColorStop(at, `rgba(255,150,62,${alpha})`);
+  c.fillStyle = fade;
+  c.fillRect(0, 0, 128, 128);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return (groundGlow = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+}
+
 const cloths = new Map();
 /** 陣營布料：旗子的底色、兩側滾邊與中間的徽記（和事件橫幅同一個圖案）。每個陣營一份，貨車之間共用 */
 function clothMaterial(faction) {
@@ -1484,7 +1513,7 @@ function buildShip() {
   return root;
 }
 
-const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, wagon: () => buildWagon() };
+const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, campfire: buildCampfire, wagon: () => buildWagon() };
 
 /** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
 export function buildProp(kind) {

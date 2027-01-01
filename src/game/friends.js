@@ -313,15 +313,15 @@ export class Friends extends LocalKind {
   shareNews(news) {
     const { l } = this, { target } = news;
     if (news.event) target.t = 0; // 重新算待命時間，不會剛講完就不見
-    l.tips.push({ pos: news.pos, r: news.event ? 30 : 20, tone: news.event ? LOCAL_EVENTS[target.id].tone : 'danger', over: () => (news.event ? !l.waiting.includes(target) : !target.alive) });
+    l.tips.push({ pos: news.pos, r: news.event ? 30 : 20, ...(news.event ? { tone: LOCAL_EVENTS[target.id].tone, icon: LOCAL_EVENTS[target.id].icon, label: LOCAL_EVENTS[target.id].name } : { tone: 'danger', icon: 'helm', label: this.bossName(target) }), over: () => (news.event ? !l.waiting.includes(target) : !target.alive) });
   }
 
   // ---------- 給畫面用 ----------
   shows(e) { return this.squad.joined && e.alive && this.squad.spotted.has(e); }
 
   marks() {
-    const at = { type: 'party', pos: this.site };
-    if (this.phase === 'hunt' && this.boss.alive) return [at, { ...this.circle(20, this.boss.pos), tone: 'danger' }];
+    const at = this.spot();
+    if (this.phase === 'hunt' && this.boss.alive) return [at, { ...this.circle(20, this.boss.pos), tone: 'danger' }, this.spot(this.boss.pos, { tone: 'danger', icon: 'helm', label: this.bossName() })];
     return this.phase === 'idle' ? [this.circle(20), at] : [at];
   }
 

@@ -2,6 +2,7 @@ import { BOUNTY, BOUNTY_NAMES, COURIER, COURIER_BAG, COURIER_KEYS, EASY_HAUL, HA
 import { CONVOY } from '../data/raidEvents.js';
 import { makeItem, rollTable, rollWorn } from '../data/items.js';
 import { pick, rand, shuffle } from '../core/util.js';
+import { Camp } from './camp.js';
 import { CargoWagon } from './cargoWagon.js';
 import { enemyProfile } from './enemy.js';
 import { EnemyGroup } from './enemyGroup.js';
@@ -93,7 +94,7 @@ class Standoff extends LocalKind {
     }
   }
 
-  marks() { return [this.circle(STANDOFF.r)]; }
+  marks() { return [this.circle(STANDOFF.r), this.spot(this.site, { who: this.sides.map((s) => s.faction) })]; }
   left() { return this.phase === 'stare' ? STANDOFF.stare - this.t : null; }
   text() {
     const names = this.sides.map((s) => FACTIONS[s.faction].name);
@@ -198,8 +199,9 @@ class Scavenger extends LocalKind {
   }
 
   marks() {
-    if (this.carrier) return [{ type: 'party', pos: this.carrier.pos }];
-    return this.prey.dead ? [this.circle(8, this.prey.pos)] : [this.circle(SCAVENGER.r, this.prey.pos)];
+    if (this.carrier) return [this.spot(this.carrier.pos, { label: '被搶走的背簍' })];
+    const { dead, pos } = this.prey;
+    return [this.circle(dead ? 8 : SCAVENGER.r, pos), this.spot(pos, dead ? { label: '掉在地上的背簍' } : {})];
   }
   left() { return this.phase === 'free' && this.raid.mapInfo.mercenaries && !this.prey.dead && !this.asked ? SCAVENGER.rob - this.t : null; }
   text() {
@@ -268,7 +270,7 @@ class Stranded extends LocalKind {
     for (const g of [this.crew, this.guards]) if (alive(g)) this.d.leave(g);
   }
 
-  marks() { return [this.circle(STRANDED.r), { type: 'wagon', pos: this.wagon.pos, who: this.faction }]; }
+  marks() { return [this.circle(STRANDED.r), this.spot(this.wagon.pos, { who: this.faction })]; }
   left() { return this.phase === 'fixing' && alive(this.crew) ? STRANDED.fix - this.fixT : this.called ? null : STRANDED.back - this.t; }
   text() {
     if (this.phase === 'fixing') return alive(this.crew) ? '正在修車，修好就會拉走' : '貨車沒有人看守';
@@ -326,7 +328,7 @@ class Courier extends LocalKind {
   }
 
   end() { if (alive(this.group)) this.d.leave(this.group); }
-  marks() { return [{ type: 'route', points: this.route }, { type: 'party', pos: this.group?.rally ?? this.site, who: this.faction }]; }
+  marks() { return [{ type: 'route', points: this.route }, this.spot(this.group?.rally ?? this.site, { who: this.faction, label: `${FACTIONS[this.faction].name}信差` })]; }
   text() { return `${FACTIONS[this.faction].name}的信差${this.restT > 0 ? '停下來休息' : '正在趕路'}`; }
 }
 
@@ -335,10 +337,12 @@ class Bounty extends LocalKind {
   start() {
     this.faction = pick(this.map.bounty);
     this.name = pick(BOUNTY_NAMES[this.faction]);
-    this.d.squad({ faction: this.faction, size: BOUNTY.size, at: this.site, leader: BOUNTY.boost, carry: [makeItem('bounty_bag'), ...rollWorn(PRIZE)], prepare: ([boss]) => {
+    this.camp = new Camp(this.raid, this.site);
+    this.d.camps.push(this.camp);
+    this.d.squad({ faction: this.faction, size: BOUNTY.size, at: this.camp.seats[0]?.pos ?? this.site, leader: BOUNTY.boost, carry: [makeItem('bounty_bag'), ...rollWorn(PRIZE)], prepare: ([boss]) => {
       this.boss = boss;
       boss.name = this.name;
-    } }, (g) => { this.group = g; });
+    } }, (g) => { this.group = g; this.camp.settle(g); });
   }
 
   get title() { return `懸賞要犯：${this.name}`; }
@@ -346,8 +350,11 @@ class Bounty extends LocalKind {
     this.t += dt;
     return !!this.group && (!this.boss.alive || this.t > BOUNTY.time);
   }
-  end() { if (alive(this.group)) this.d.leave(this.group); }
-  marks() { return [this.circle(BOUNTY.r)]; }
+  end() {
+    this.camp.strike(this.group);
+    if (alive(this.group)) this.d.leave(this.group);
+  }
+  marks() { return [this.circle(BOUNTY.r), this.spot(this.camp.pos, { who: this.faction, label: `懸賞要犯 ${this.name}` })]; }
   left() { return BOUNTY.time - this.t; }
   text() { return '帶著手下紮營，之後離開'; }
 }

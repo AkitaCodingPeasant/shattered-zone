@@ -19,4 +19,6 @@ export class LocalKind {
     this.t = 0;
   }
   circle(r, pos = this.site) { return { type: 'circle', pos, r }; }
+  /** 圖示與名稱，沒指定就用 LOCAL_EVENTS 的 */
+  spot(pos = this.site, more = {}) { return { type: 'spot', pos, ...more }; }
 }

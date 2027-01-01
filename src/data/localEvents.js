@@ -15,19 +15,19 @@ import { CARGO } from './raidEvents.js';
  *   hush       大事件發生前這段時間起不再開始新的
  *   clear      開始時中心要離玩家這麼遠而且看不到，否則取消
  *   sim        模擬器把事件放在離玩家多遠的地方 [最近, 最遠]
- * LOCAL_EVENTS 每種事件：name 名稱、tone 地圖標記顏色（'danger' 紅、'chance' 金）、hint 靠近時的那一行字、note 模擬器的說明
+ * LOCAL_EVENTS 每種事件：name 名稱、icon 地圖圖示（ui/mapInk.js 的 ICONS）、tone 地圖標記顏色（'danger' 紅、'chance' 金）、hint 靠近時的那一行字、note 模擬器的說明
  * LOCAL_MAPS 每張地圖：kinds 會發生哪幾種；foes 狹路相逢的兩方；wagon、courier、bounty 可能是哪些陣營（獵團對玩家中立，不當要犯）；
  *   easy 新手圖：人數減半、戰利品降一級、熟人不邀請打 Boss
  */
 export const LOCAL = { every: [240, 480], first: 2, max: 3, wake: 150, wait: 600, far: 150, apart: 120, exit: 60, boss: 60, edge: 12, open: 4, hush: 480, clear: 60, sim: [90, 130] };
 
 export const LOCAL_EVENTS = {
-  standoff: { name: '狹路相逢', tone: 'danger', hint: '附近有兩隊人馬正在對峙', note: '兩個死敵陣營各六人，對峙兩分鐘後開打。先有人倒下就會提早動手，贏家搜刮完離開。' },
-  scavenger: { name: '滿載的拾荒者', tone: 'chance', hint: '附近有個拾荒者背著滿滿一簍東西', note: '他看到你就逃。三分鐘後傭兵會來搶背簍，搶到就往撤離點走。柳渡村沒有傭兵來搶。' },
-  stranded: { name: '拋錨的貨車', tone: 'chance', hint: '附近有輛貨車壞在路上', note: '只有少數人留守。四分鐘後車主帶人回來，修三分鐘後把車拉走。' },
-  courier: { name: '趕路的信差', tone: 'chance', hint: '附近有信差經過', note: '帶著四名護衛，途中休息兩次。身上必有一把藍色鑰匙，不一定是這張地圖的。' },
-  bounty: { name: '懸賞要犯', tone: 'danger', hint: '附近有懸賞要犯紮營', note: '要犯比一般隊長耐打、反應更快，帶著五名手下。身上有賞金袋與一件藍色武器或配件。' },
-  friends: { name: '奧托的熟人', tone: 'chance', hint: '附近有奧托的熟人，帽子上插著藍羽毛', note: '一到三人。要物資、打聽消息、同行（單人才有）、一起打 Boss（有時才有），只能選一項。' },
+  standoff: { name: '狹路相逢', icon: 'swords', tone: 'danger', hint: '附近有兩隊人馬正在對峙', note: '兩個死敵陣營各六人，對峙兩分鐘後開打。先有人倒下就會提早動手，贏家搜刮完離開。' },
+  scavenger: { name: '滿載的拾荒者', icon: 'basket', tone: 'chance', hint: '附近有個拾荒者背著滿滿一簍東西', note: '他看到你就逃。三分鐘後傭兵會來搶背簍，搶到就往撤離點走。柳渡村沒有傭兵來搶。' },
+  stranded: { name: '拋錨的貨車', icon: 'cartBroken', tone: 'chance', hint: '附近有輛貨車壞在路上', note: '只有少數人留守。四分鐘後車主帶人回來，修三分鐘後把車拉走。' },
+  courier: { name: '趕路的信差', icon: 'letter', tone: 'chance', hint: '附近有信差經過', note: '帶著四名護衛，途中休息兩次。身上必有一把藍色鑰匙，不一定是這張地圖的。' },
+  bounty: { name: '懸賞要犯', icon: 'tent', tone: 'danger', hint: '附近有懸賞要犯紮營', note: '要犯比一般隊長耐打、反應更快，帶著五名手下。身上有賞金袋與一件藍色武器或配件。' },
+  friends: { name: '奧托的熟人', icon: 'feather', tone: 'chance', hint: '附近有奧托的熟人，帽子上插著藍羽毛', note: '一到三人。要物資、打聽消息、同行（單人才有）、一起打 Boss（有時才有），只能選一項。' },
 };
 
 export const LOCAL_MAPS = {
