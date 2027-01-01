@@ -96,7 +96,7 @@ export class Hideout {
       const d = Math.hypot(s.x - pos.x, s.y - pos.z);
       if (d > s.reach) return [];
       if (s.use === 'sleep') return SLEEP.map((o) => ({ ref: o, text: o.text, note: `現在是${clockText(this.raid.clock)}`, d, ok: true, hold: 0, run: () => this.onSleep(o.hour) }));
-      return [s.use ? { ref: s, text: this.rooms[s.id] === 0 ? `擴建${s.name}` : s.text, note: this.noteOf(s), d, ok: true, hold: 0, run: () => this.onUse(s.use) }
+      return [s.use ? { ref: s, text: this.rooms[s.id] === 0 ? `擴建${s.name}` : s.text, note: this.noteOf(s), d, ok: true, hold: 0, run: () => this.onUse(s.use, s.id) }
         : { ref: s, text: s.name, note: '尚未擴建', d, ok: false, hold: 0 }];
     });
   }

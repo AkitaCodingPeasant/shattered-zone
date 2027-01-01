@@ -175,7 +175,7 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
 }
 
 /** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度、看戰績牆。藏身處留著，回來時還在原地 */
-function useHideout(use) {
+function useHideout(use, id) {
   if (use === 'mirror') {
     state = 'mirror';
     showScreen('mirror');
@@ -198,7 +198,7 @@ function useHideout(use) {
   if (use === 'stash') stash.openStash();
   if (use === 'deploy') stash.openDeploy(() => goHideout());
   if (use === 'stash-up') stash.openStashUp();
-  if (use === 'craft') stash.openCraft();
+  if (use === 'craft') stash.openCraft(id);
   if (use === 'armory') stash.openArmory();
 }
 
@@ -225,7 +225,7 @@ function craftNote(station) {
   const c = craftAt(save, station);
   if (!c) return '';
   const name = ITEMS[RECIPE[c.id].out[0]].name;
-  return c.left ? `製作${name}中，還要打完 ${c.left} 局` : `${name}做好了，可以領取`;
+  return c.sec ? `${name}，剩 ${Math.ceil(c.sec / 60)} 分` : `${name}做好了`;
 }
 
 /** 離開藏身處，釋放場景 */
@@ -526,7 +526,7 @@ function onRaidEnd(res) {
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
-    res.crafted = tickCrafts(save);
+    res.crafted = tickCrafts(save, res.elapsed);
     res.found = tickClaims(save, res);
     if (res.outcome === 'extracted') {
       st.extracted++;

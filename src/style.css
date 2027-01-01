@@ -805,18 +805,43 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .ar-doll button { width: 100%; font-size: 12px; padding: 3px 0; }
 /* 製作 */
 #sec-craft { display: flex; flex-direction: column; min-height: 0; }
-#craft-pane { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 14px; flex: 1; }
-.cr-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cr-col .ar-head { margin: 0; }
-.cr-col .ar-cost { margin: -4px 0 4px; }
-.cr-card { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 3px 12px; padding: 10px 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; }
-.cr-card.done { border-color: #8fdf7a; }
-.cr-card > img { width: 64px; height: 64px; object-fit: contain; grid-row: span 4; }
-.cr-card > button { justify-self: start; }
-.cr-name { font-size: 16px; font-weight: 700; }
+#craft-pane { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; overflow: hidden; }
+.cr-stations { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; }
+.cr-station { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 58px; padding: 0 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; overflow: hidden; cursor: pointer; box-sizing: border-box; }
+.cr-station:is(:hover, .vhover) { border-color: #6a746a; }
+.cr-station.on { background: #20261f; border-color: #d9a441; }
+.cr-station.done { border-color: #8fdf7a; }
+.cr-station b { display: block; font-size: 16px; color: #e8c470; }
+.cr-station > i { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fdf7a; }
+.cr-now { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.cr-now > img, .cr-now > canvas { width: 34px; height: 34px; object-fit: contain; }
+.cr-now .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cr-now button { padding: 4px 12px; font-size: 13px; }
+.cr-clock { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: #e8c470; }
+.cr-clock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cr-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 0; }
+.cr-body.single { grid-template-columns: 1fr; }
+.cr-list, .cr-detail { display: flex; flex-direction: column; min-height: 0; padding: 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; box-sizing: border-box; }
+.cr-groups { flex: 1; min-height: 0; overflow-y: auto; }
+.cr-body h5 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #9aa39a; }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, 68px); grid-auto-rows: 68px; gap: 4px; margin-bottom: 14px; }
+.cr-grid .cell { width: auto; height: auto; aspect-ratio: auto; padding: 3px; }
+.cr-grid .cell.lack .ic { opacity: .35; }
+.cr-grid .cell.need { cursor: default; }
+.cr-grid .ok, .cr-money.ok { color: #8fdf7a; }
+.cr-grid .no, .cr-money.no { color: #ff8a78; }
+.cr-list > button, .cr-detail > button { flex-shrink: 0; margin-top: auto; width: 100%; }
+.cr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cr-head > img { width: 72px; height: 72px; object-fit: contain; }
+.cr-head b { font-size: 18px; }
+.cr-meta { display: flex; gap: 14px; margin-top: 4px; font-size: 14px; color: #c8ccc0; }
+.cr-info { margin-bottom: 14px; font-size: 13px; line-height: 1.6; color: #c8ccc0; }
+.cr-info td { padding: 0 8px 0 0; vertical-align: top; }
+.cr-info .up { color: #8fdf7a; }
+.cr-info .down { color: #e08a78; }
+.cr-money { margin-bottom: 8px; font-size: 16px; font-weight: 700; }
 .cr-needs { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #c87a6a; }
 .cr-needs .ok { color: #8fdf7a; }
-.cr-state { color: #e8c470; }
 /* 商人名稱（和子分頁同一行，高度和右邊倉庫的標題一樣）與寒暄 */
 #sec-trader > h3 { display: flex; align-items: center; gap: 12px; }
 #trader-name { color: #e8c470; }

@@ -1,7 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/armor.js';
 import { WORN, durK, jamChance, jamName, repair } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
-import { ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
+import { modEffects, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
 import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, SELL, SELL_FINE, BARTER, barterOf } from '../data/traders.js';
@@ -11,7 +11,7 @@ import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, handCount, MODE_HINT } from '../game/quests.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
-import { craftAt, craftDone, recipeOpen, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
+import { craftAt, craftDone, recipeOpen, hasNeeds, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
 import { recordText } from '../core/bossRecords.js';
 import { INSURER } from '../data/insurance.js';
@@ -30,7 +30,7 @@ import { ARMORY, STASH_LEVELS, WORKSHOP } from '../data/hideout.js';
 import { upgradeWorkshop, workshopCost } from '../core/workshop.js';
 import { DOLL_PACK, armoryItems, dollList, rackGrid, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
 import { fmt } from '../core/util.js';
-import { itemCell, iconHTML, rarityColor } from './itemCell.js';
+import { itemCell, iconHTML, rarityColor, describeItem } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { FloatWins } from './floatWin.js';
 import { questToast } from './questToast.js';
@@ -40,6 +40,9 @@ import { AMMO_SLOT, ammoChoices, ammoFits, loadNow, unloadAmmo } from '../core/l
 import { compareOf } from './compare.js';
 import { partHTML } from './partWin.js';
 import { gridHTML, detailHTML, packInnerHTML, packPreviewHTML, boxHTML } from './gridView.js';
+
+/** 要在戰局裡待幾分鐘：時鐘圖示加數字 */
+const clockHTML = (min) => `<span class="cr-clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.2V8l2.6 1.8"/></svg>${min} 分</span>`;
 
 const $ = (id) => document.getElementById(id);
 const LOCK_ICON = '<svg viewBox="0 0 13 15" role="img" aria-label="尚未開放"><path d="M2 6V4.5a4.5 4.5 0 0 1 9 0V6h1v9H1V6zm2 0h5V4.5a2.5 2.5 0 0 0-5 0z"/></svg>';
@@ -67,7 +70,7 @@ export function showScreen(name) {
  * 倉庫畫面：整理裝備、改裝、出發；上方分頁切到商人（data/traders.js）買賣。
  * 商人分頁：左邊是子分頁「交易」（貨架）或「任務」（委託列表與內容，game/quests.js），
  *   右邊只顯示自己的倉庫或身上裝備（side 切換）。信箱分頁同樣左邊信件、右邊倉庫／身上。
- * 製作分頁：左邊是工作室兩組設施的升級與配方（data/recipes.js），材料從倉庫扣，右邊同樣是倉庫／身上。
+ * 製作分頁：上面切換工作室的兩組設施，左邊選成品、右邊看材料與製作（data/recipes.js），材料從倉庫扣，右邊同樣是倉庫／身上。
  * 欄位：stash 倉庫 / pocket 口袋 / pack 背著的背包內容 / packslot 背包槽
  *       vault 裝備中的貼身鐵匣的內容 / vaultslot 鐵匣槽
  *       weapon 出戰武器 / armor 盔甲（0 胸甲、1 頭盔）/ rune 符文手環 / shop 商人貨架（拖進去 = 賣給這個商人）
@@ -86,6 +89,7 @@ export class StashScreen {
     this.setSave = setSave;
     this.onDeploy = onDeploy;
     this.onHideout = onHideout;
+    this.craft = { station: 'herbs', pick: {}, up: false }; // 製作分頁：看哪個設施、各自選了哪個配方、是否在看升級
     this.fw = new FloatWins($('stash-wins'), { onChange: () => this.render() }); // 詳情視窗：win.item 物品、win.modSel 改裝面板選中的槽位
     this.tab = 'stash';   // 'stash' 倉庫、'quest' 任務、'mail' 信箱、'craft' 製作、'armory' 軍械廳，或商人 id
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
@@ -120,6 +124,11 @@ export class StashScreen {
       if (qa) { this.mutate((c) => this.questAction(c, qa.dataset.qact)); return; }
       const cr = e.target.closest('[data-craft]');
       if (cr) { this.mutate((c) => this.craftAction(c, RECIPE[cr.dataset.craft])); return; }
+      const rc = e.target.closest('[data-recipe]');
+      if (rc) { this.craft.pick[this.craft.station] = rc.dataset.recipe; this.craft.up = false; this.render(); return; }
+      const st = e.target.closest('[data-station]');
+      if (st) { this.showStation(st.dataset.station); this.render(); return; }
+      if (e.target.closest('[data-craftup]')) { this.craft.up = !this.craft.up; this.render(); return; }
       if (e.target.closest('#btn-stash-up')) { this.expanding = !this.expanding; this.render(); return; }
       if (e.target.closest('[data-stashup]')) { this.mutate((c) => this.expandStash(c)); return; }
       const care = e.target.closest('[data-care]');
@@ -340,11 +349,20 @@ export class StashScreen {
     }).join('')}</div>`;
   }
 
-  /** 從藏身處的設施打開：直接到製作分頁 */
-  openCraft() {
+  /** 從藏身處的藥草台、工作台打開：直接到製作分頁的那個設施 */
+  openCraft(station = 'herbs') {
     this.tab = 'craft';
     this.side = 'stash';
+    this.showStation(station);
     this.render();
+  }
+
+  /** 製作分頁切到某個設施：有在做的就先選它 */
+  showStation(station) {
+    const now = craftAt(this.getSave(), station);
+    this.craft.station = station;
+    this.craft.up = false;
+    if (now) this.craft.pick[station] = now.id;
   }
 
   /** 從藏身處的武器架、假人打開：直接到軍械廳分頁 */
@@ -361,10 +379,7 @@ export class StashScreen {
   }
 
   /** 升級藥草台（herbs）或工作台（workbench） */
-  upgradeStation(c, id) {
-    const { name } = WORKSHOP[id];
-    this.flash(upgradeWorkshop(c.save, id, c.stash) ? `${name}升到 ${c.save.workshop[id]} 級` : '材料或資金不足');
-  }
+  upgradeStation(c, id) { if (upgradeWorkshop(c.save, id, c.stash)) this.craft.up = false; }
 
   /** 軍械廳分頁打開時按 Shift＋左鍵：武器掛上武器架，盔甲、背包穿到有空位的假人身上。放不下回傳 false，不是這些東西回傳 null */
   toArmory(c, l, idx) {
@@ -376,13 +391,10 @@ export class StashScreen {
     return n >= 0 && moveItem(l, idx, dollList(c.save, n), slot);
   }
 
-  /** 製作按鈕：閒置就開始做，做好了就領取 */
+  /** 製作按鈕：做好了就領取，否則開始做。只有倉庫放不下時要提示 */
   craftAction(c, recipe) {
-    const name = ITEMS[recipe.out[0]].name;
-    if (craftDone(c.save, recipe.station)) {
-      this.flash(collectCraft(c.save, recipe.station, c.stash) ? `領取 ${name}，放進倉庫` : this.fullText);
-    } else if (startCraft(c.save, recipe, c.stash)) this.flash(`開始製作${name}，打完 ${recipe.raids} 局後完成`);
-    else this.flash(craftAt(c.save, recipe.station) ? `還要打完 ${craftAt(c.save, recipe.station).left} 局` : '材料不足');
+    const mine = craftAt(c.save, recipe.station)?.id === recipe.id && craftDone(c.save, recipe.station);
+    if (mine ? !collectCraft(c.save, recipe.station, c.stash) : startCraft(c.save, recipe, c.stash) === 'full') this.flash(this.fullText);
   }
 
   /** Esc：由主迴圈呼叫，滑鼠鎖定時瀏覽器不會送出這個按鍵 */
@@ -1120,29 +1132,55 @@ export class StashScreen {
     $('trader-hint').textContent = `雙擊：詳情（可購買）· 右鍵：直接買進倉庫 · 拖到倉庫或身上 = 買下放在那裡 · 拖到貨架上出售：買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`;
   }
 
-  /** 製作分頁：藥草台與工作台各一欄，上面是升級，下面是開放的配方。升級配件只列倉庫裡有的 */
+  /** 製作分頁：上面是兩塊設施牌子，左邊是開放的成品，右邊是選中成品的詳情（或設施的升級） */
   craftHTML(c) {
-    return Object.entries(WORKSHOP).map(([id, { name }]) => {
-      const level = c.save.workshop[id], cost = workshopCost(c.save, id), now = craftAt(c.save, id);
-      const mine = (r) => now?.id === r.id;
-      const open = RECIPES.filter((r) => r.station === id && (mine(r) || (recipeOpen(c.save, r) && (!r.up || c.stash.count(r.needs[0][0])))));
-      open.sort((a, b) => mine(b) - mine(a)); // 進行中的排最上面
-      return `<section class="cr-col"><div class="ar-head"><b>${name}</b><span class="dim small">${level ? `${level} 級` : '還沒擴建'}</span>
-        ${cost ? `<button data-workup="${id}" class="${canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}</button>` : ''}</div>
-        ${cost ? `<div class="ar-cost">${this.costHTML(c, cost)}</div>` : ''}${open.map((r) => this.recipeHTML(c, r, now)).join('')}</section>`;
-    }).join('');
+    const { station, pick } = this.craft, level = c.save.workshop[station], now = craftAt(c.save, station), cost = workshopCost(c.save, station);
+    // 升級配件只列倉庫裡有的；正在做的一定列出來
+    const open = RECIPES.filter((r) => r.station === station && (now?.id === r.id || (recipeOpen(c.save, r) && (!r.up || c.stash.count(r.needs[0][0])))));
+    const recipe = open.find((r) => r.id === pick[station]) ?? open[0], up = !!cost && (this.craft.up || !recipe);
+    const cells = (r) => `<div class="cell has-ic ${hasNeeds(r, c.stash) || now?.id === r.id ? '' : 'lack'} ${!up && r === recipe ? 'active' : ''}" data-recipe="${r.id}" style="--c:${rarityColor(ITEMS[r.out[0]])}" title="${ITEMS[r.out[0]].name}">${iconHTML(makeItem(r.out[0]))}<div class="nm">${ITEMS[r.out[0]].name}</div>${r.out[1] > 1 ? `<div class="badge">×${r.out[1]}</div>` : ''}</div>`;
+    const groups = [...new Set(open.map((r) => r.group))].map((g) => `<h5>${g}</h5><div class="cr-grid">${open.filter((r) => r.group === g).map(cells).join('')}</div>`).join('');
+    return `<div class="cr-stations">${Object.keys(WORKSHOP).map((id) => this.stationHTML(c, id)).join('')}</div>
+      <div class="cr-body ${recipe ? '' : 'single'}">${recipe ? `<div class="cr-list"><div class="cr-groups">${groups}</div>
+        ${cost ? `<button data-craftup="1" class="${up ? 'on' : ''}">升級${WORKSHOP[station].name}</button>` : ''}</div>` : ''}
+      <div class="cr-detail">${up ? this.stationUpHTML(c, station, level, cost) : recipe ? this.recipeHTML(c, recipe, now) : ''}</div></div>`;
   }
 
-  /** 一張配方卡；now 是這個設施進行中的製作 */
+  /** 設施牌子：等級、正在做的東西與剩餘時間 */
+  stationHTML(c, id) {
+    const level = c.save.workshop[id], now = craftAt(c.save, id), r = now && RECIPE[now.id], done = craftDone(c.save, id);
+    const state = !now ? '' : `${iconHTML(makeItem(r.out[0]))}<span class="nm" style="color:${rarityColor(ITEMS[r.out[0]])}">${ITEMS[r.out[0]].name}</span>${done ? `<button data-craft="${r.id}" class="primary">領取</button>` : clockHTML(Math.ceil(now.sec / 60))}`;
+    return `<div class="cr-station ${this.craft.station === id ? 'on' : ''} ${done ? 'done' : ''}" data-station="${id}">
+      <div><b>${WORKSHOP[id].name}</b><span class="dim small">${level ? `${level} 級` : '還沒擴建'}</span></div><div class="cr-now">${state}</div>
+      ${now ? `<i style="width:${r.minutes ? Math.round((1 - now.sec / (r.minutes * 60)) * 100) : 100}%"></i>` : ''}</div>`;
+  }
+
+  /** 材料格：圖示、名稱與擁有／需要 */
+  needCells(c, needs) {
+    return `<div class="cr-grid">${needs.map(([id, n]) => {
+      const have = c.stash.count(id), d = ITEMS[id];
+      return `<div class="cell has-ic need" style="--c:${rarityColor(d)}" title="${d.name}">${iconHTML(makeItem(id))}<div class="nm">${d.name}</div><div class="badge ${have >= n ? 'ok' : 'no'}">${Math.min(have, n)}/${n}</div></div>`;
+    }).join('')}</div>`;
+  }
+
+  /** 選中的成品：數值、材料與按鈕；now 是這個設施進行中的製作 */
   recipeHTML(c, r, now) {
-    const [id, qty] = r.out, d = ITEMS[id], mine = now?.id === r.id;
-    const done = mine && now.left === 0, ok = canCraft(c.save, r, c.stash);
-    const label = done ? '領取' : mine ? '製作中' : now ? '設施使用中' : r.up ? '升級' : '開始製作';
-    return `<div class="cr-card ${done ? 'done' : ''}">${iconHTML(makeItem(id))}
-      <div class="cr-name" style="color:${rarityColor(d)}">${d.name}${qty > 1 ? ` ×${qty}` : ''}</div>
-      <div class="dim small">價值 $${fmt(d.value * qty)}・打完 ${r.raids} 局</div>
-      ${mine ? `<div class="cr-state">${done ? '做好了' : `還要打完 ${now.left} 局`}</div>` : this.costHTML(c, { items: r.needs })}
-      <button data-craft="${r.id}" class="${done || ok ? 'primary' : 'dim'}">${label}</button></div>`;
+    const [id, qty] = r.out, d = ITEMS[id], it = makeItem(id), mine = now?.id === r.id, done = mine && now.sec === 0;
+    const label = done ? '領取' : mine ? '製作中' : now && r.minutes ? '設施使用中' : r.up ? '升級' : '製作';
+    const from = r.up && modEffects(r.needs[0][0]);
+    const info = r.up ? `<table>${modEffects(id).map((e, i) => `<tr><td class="dim">${from[i].text}</td><td>→</td><td class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : ''}">${e.text}</td></tr>`).join('')}</table>`
+      : describeItem(it).lines.filter((l) => l !== d.desc && !/^(常見於|用途)/.test(l)).map((l) => `<div>${l}</div>`).join('');
+    return `<div class="cr-head">${iconHTML(it)}<div><b style="color:${rarityColor(d)}">${d.name}${qty > 1 ? ` ×${qty}` : ''}</b>
+        <div class="cr-meta"><span>$${fmt(d.value * qty)}</span>${r.minutes && !done ? clockHTML(mine ? Math.ceil(now.sec / 60) : r.minutes) : ''}</div></div></div>
+      <div class="cr-info">${info}</div>${mine ? '' : `<h5>材料</h5>${this.needCells(c, r.needs)}`}
+      <button data-craft="${r.id}" class="${done || canCraft(c.save, r, c.stash) ? 'primary' : 'dim'}">${label}</button>`;
+  }
+
+  /** 設施的升級 */
+  stationUpHTML(c, id, level, cost) {
+    return `<div class="cr-head"><div><b>${WORKSHOP[id].name}</b>${level ? `<div class="cr-meta"><span>${level} 級 → ${level + 1} 級</span></div>` : ''}</div></div>
+      <h5>費用</h5><div class="cr-money ${c.save.money >= cost.money ? 'ok' : 'no'}">$${fmt(cost.money)}</div>${this.needCells(c, cost.items)}
+      <button data-workup="${id}" class="${canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}</button>`;
   }
 
   /** 軍械廳分頁：上面是假人，下面是武器架 */

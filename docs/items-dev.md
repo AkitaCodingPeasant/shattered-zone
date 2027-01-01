@@ -14,7 +14,7 @@
 | 藥水 | 價格、喝的秒數與給的狀態在 `src/data/potions.js`，效果、持續時間與顏色在 `src/data/status.js`，喝的過程在 `src/game/potionUse.js`。外觀都是同一種試管，只差顏色（`miscItemModels.js` 的 `potionTube()`，新藥水照樣加一行）。動作在 `chibi.js` 的 `drink`，聲音是 `bodySounds.js` 的 `DRINK_CUES`。只有玩家會喝。新的數值修正要在實際使用處讀取 `status.mul()` |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
 | 奧托的支援 | 條件、次數、內容與信件在 `src/data/aid.js`，處理在 `src/core/aid.js`，由 `main.js` 的 `onRaidEnd()` 在陣亡時呼叫。用過幾次存在 `save.aid`；支援品的實例帶 `aid: true`，不能賣、不能投保、不和一般物品堆疊 |
-| 藏身處的製作配方 | `src/data/recipes.js`，`level` 是設施要幾級才開放，升級配件的配方由 `mods.js` 自動產生。設施等級存在 `save.workshop`，由 `src/core/workshop.js` 處理。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |
+| 藏身處的製作配方 | `src/data/recipes.js`，`level` 是設施要幾級才開放，升級配件的配方由 `mods.js` 自動產生。設施等級存在 `save.workshop`，由 `src/core/workshop.js` 處理。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，沒有 `minutes` 的配方立即完成；有的存剩餘秒數，`onRaidEnd()` 用戰局時間 `res.elapsed` 推進；介面是 `screens.js` 的 `craftHTML()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
 | 彈藥 | `src/data/ammo.js`。火器彈藥的 id 是口徑（`small`、`ball`、`long`、`shot`）加等級字尾，`gunAmmo('_ap')` 列出四種口徑的同一級。圖示在 `itemModels.js` 的 `AMMO_MODELS`：同口徑只換彈頭顏色 |
 | 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`，要給敵人拿的加進 `factionWeapons.js`。`ammo` 填口徑。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型、握法與配件安裝位置見 [角色模型與動作](animation.md) |

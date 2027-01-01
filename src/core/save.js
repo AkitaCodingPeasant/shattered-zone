@@ -1,5 +1,6 @@
 import { armoryItems, freshArmory, rackGrid } from './armory.js';
 import { freshWorkshop } from './workshop.js';
+import { convertCrafts } from './crafting.js';
 import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
@@ -532,6 +533,7 @@ function parseSave(raw) {
       s.quests ||= {};
       s.mail ||= [];
       s.crafts ||= {};
+      convertCrafts(s);
       s.armory ||= freshArmory();
       s.workshop ||= freshWorkshop();
       s.clock ??= START_CLOCK;
