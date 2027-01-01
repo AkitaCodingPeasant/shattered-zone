@@ -336,7 +336,7 @@ export class Gatekeeper extends watchman(ClipBoss) {
       if (a.hits.has(t) || t.invuln || t.airborne || ahead < -0.4 || ahead > 1.3 || side > C.width / 2 + 0.3 || world.bigGap(this.pos.y, t.pos.y)) continue;
       a.hits.add(t);
       const hit = raid.hitTarget(t, C.damage, this, this.pos, { kind: 'melee', pen: C.pen, blunt: C.blunt });
-      effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
+      raid.showMeleeHit(t, this.yaw, C, hit);
       if (hit) { raid.enemySound(this, 'impact', t.pos); raid.knockFrom(t, dx, dz, C.knock); }
     }
     const blocked = step > 1e-4 && Math.hypot(this.pos.x - x, this.pos.z - z) < step * 0.4;

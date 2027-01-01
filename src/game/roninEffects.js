@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { KATANA_YAW } from './bossGear.js';
 
 const SILVER = 0xffffff;
-const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
+export const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
-const INK = [0.015, 0.01, 0.03];     // 強化後襯在刀光底下的黑色
+const INK = [0.01, 0.01, 0.01];      // 強化後襯在刀光底下的黑色
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
 const GHOSTS = 3, GHOST_LIFE = 0.24;
 const BLADE_BASE = new THREE.Vector3(-0.01, 0, 0.3), BLADE_TIP = new THREE.Vector3(-0.151, 0, 1.405);
@@ -27,13 +27,13 @@ function coloredGeometry(positions, colors, index) {
 }
 
 /** 兩端收尖的弧形刀光。at(角度, 半徑) 決定弧面方向，照揮刀順序排列以便逐步顯示。 */
-function crescent(from, to, radius, thickness, at, edge = EDGE, glow = GLOW) {
+function crescent(from, to, radius, thickness, at) {
   const steps = 32, positions = [], colors = [], index = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, angle = from + (to - from) * t;
     const width = thickness * Math.sin(Math.PI * t) ** 0.7 + 0.01;
     positions.push(...at(angle, radius), ...at(angle, radius - width));
-    colors.push(...edge, 1, ...glow, 0);
+    colors.push(...EDGE, 1, ...GLOW, 0);
     if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   return coloredGeometry(positions, colors, index);
@@ -47,13 +47,6 @@ const SHAPES = {
   vertical: () => crescent(1.95, -0.2, 3, 0.85, verticalAt),
   // 從持刀側掃向另一側
   around: () => crescent(-2.1, 2.1, 3, 0.8, aroundAt),
-  // 強化後的黑色，比同名的亮光寬一圈
-  verticalInk: () => crescent(1.95, -0.2, 3.6, 2, verticalAt, INK, INK),
-  aroundInk: () => crescent(-2.1, 2.1, 3.6, 2, aroundAt, INK, INK),
-  // 沿整條衝刺路徑都有寬度，否則最寬處會被浪人的身體擋住
-  lanceInk: () => coloredGeometry(
-    [0, 0.94, 0, -0.5, 0.94, 0.2, 0.5, 0.94, 0.2, -0.48, 0.94, 0.75, 0.48, 0.94, 0.75, 0, 0.94, 1.06],
-    [...INK, 0, ...INK, 0.8, ...INK, 0.8, ...INK, 1, ...INK, 1, ...INK, 1], [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]),
   // 往前拉長的細刀光
   lance: () => coloredGeometry(
     [0, 0.95, 0, -0.13, 0.95, 0.72, 0.13, 0.95, 0.72, 0, 0.95, 1], [...GLOW, 0, ...GLOW, 0.8, ...GLOW, 0.8, ...EDGE, 1], [0, 1, 2, 1, 3, 2]),
@@ -148,6 +141,11 @@ class BladeTrail {
   }
 }
 
+// 刀光的點綴：rays 下劈在扇形裡劈出幾道放射斬痕，echo 橫掃的第二道刀光（range 是原本的幾倍、late 晚幾秒），
+// sparks 刀光外緣飛出的碎光，wisps 強化後升起的黑煙團數，streaks 突刺兩側的風痕
+const FLOURISH = { rays: 7, echo: { range: 0.68, late: 0.07 }, sparks: 16, wisps: 12, streaks: 3 };
+const SPARK = 0xbfe0ff, DARK = 0x060606;
+
 /** 浪人出手的刀光、塵土、裂痕與殘影。只影響畫面。 */
 export class RoninEffects {
   constructor(raid, model) {
@@ -156,6 +154,7 @@ export class RoninEffects {
     this.trail = new BladeTrail(raid.scene);
     this.inkTrail = new BladeTrail(raid.scene, true);
     this.sources = [];
+    this.echoes = []; // 等一下才出現的第二道刀光
     model.traverse((o) => { if (o.isMesh) this.sources.push(o); });
     // 殘影沿用模型的幾何，每道殘影只有一個材質。
     this.ghosts = Array.from({ length: GHOSTS }, () => {
@@ -185,20 +184,9 @@ export class RoninEffects {
     }, life, opacity, tick);
   }
 
-  arc(shape, pos, yaw, color, swing, ink) {
-    if (ink) this.inkArc(`${shape}Ink`, pos, yaw, swing);
+  /** 演出用的弧形刀光；戰鬥中的刀光在 meleeTrails.js */
+  arc(shape, pos, yaw, swing) {
     const e = this.spawn(shape, 0.26, 0.95, reveal, () => lightMaterial({ vertexColors: true }));
-    e.swing = swing;
-    e.mat.color.setHex(color);
-    e.obj.position.copy(pos);
-    e.obj.rotation.y = yaw;
-    reveal(e, 1);
-  }
-
-  /** 黑色比亮光晚一點消失，留下一抹黑痕。 */
-  inkArc(shape, pos, yaw, swing) {
-    const e = this.spawn(shape, 0.5, 1, reveal, inkMaterial);
-    e.obj.renderOrder = 7;
     e.swing = swing;
     e.obj.position.copy(pos);
     e.obj.rotation.y = yaw;
@@ -227,10 +215,17 @@ export class RoninEffects {
     view.face(e.obj);
   }
 
-  chop(pos, yaw, penalty, ink) {
+  /** 演出的下劈：弧形刀光加落地 */
+  chop(pos, yaw) {
+    if (!this.shown) return;
+    this.arc('vertical', pos, yaw, 0.06);
+    this.land(pos, yaw);
+  }
+
+  /** 下劈落地：裂痕、塵土與鏡頭震動 */
+  land(pos, yaw) {
     if (!this.shown) return;
     const { raid } = this, s = Math.sin(yaw), c = Math.cos(yaw);
-    this.arc('vertical', pos, yaw, penalty ? PENALTY : SILVER, 0.06, ink);
     const x = pos.x + s * 2.2, z = pos.z + c * 2.2;
     // 前方是高台或坡下時不畫裂痕，以免浮在半空。
     const y = raid.world.walkHeightAt(x, z, pos.y);
@@ -265,9 +260,48 @@ export class RoninEffects {
     };
   }
 
-  sweep(pos, yaw, penalty, ink) {
+  /** 戰鬥中刀光之外的點綴。from 是招式原點，move 要有 range 和 arc 或 width */
+  flourish(from, yaw, move, color, ink) {
     if (!this.shown) return;
-    this.arc('around', pos, yaw, penalty ? PENALTY : SILVER, 0.08, ink);
+    const { effects } = this.raid, { range, width, inner = 0 } = move, half = (move.arc ?? 0) / 2;
+    const dir = (a) => new THREE.Vector3(Math.sin(yaw + a), 0, Math.cos(yaw + a));
+    const at = (a, d, y) => dir(a).multiplyScalar(d).add(from).setY(from.y + y);
+    const gash = (center, along, length, wide, life) => {
+      if (ink) effects.gash(center, along, length * 1.15, { width: wide * 2.6, life: life * 1.7, color: DARK, dark: true });
+      effects.gash(center, along, length, { width: wide, life, color: color ?? 0xffffff });
+    };
+    /** 招式範圍邊緣上的一點：扇形在外弧，直線沿著路徑 */
+    const edge = (y) => (width ? at(0, range * Math.random(), y) : at((Math.random() * 2 - 1) * half, range * (0.8 + Math.random() * 0.2), y));
+    if (width) {
+      for (let i = 0; i < FLOURISH.streaks * 2; i++) {
+        const off = dir(Math.PI / 2).multiplyScalar((i % 2 ? 1 : -1) * width * (0.35 + Math.random() * 0.45));
+        gash(at(0, range * (0.35 + Math.random() * 0.4), 0.6 + Math.random() * 0.7).add(off), dir(0), range * (0.3 + Math.random() * 0.25), 0.07, 0.3);
+      }
+    } else if (move.chop) {
+      for (let i = 0; i < FLOURISH.rays; i++) {
+        const a = half * 0.9 * ((i + (Math.random() - 0.5) * 0.7) / (FLOURISH.rays - 1) * 2 - 1), near = Math.max(inner, 0.6) + Math.random() * range * 0.2, far = range * (0.75 + Math.random() * 0.25);
+        gash(at(a, (near + far) / 2, 0.15), dir(a), far - near, i === (FLOURISH.rays - 1) / 2 ? 0.34 : 0.15, 0.34);
+      }
+    } else {
+      this.echoes.push({ t: FLOURISH.echo.late, from: from.clone(), yaw, step: { ...move, range: range * FLOURISH.echo.range }, color, ink });
+      this.afterimage();
+    }
+    for (let i = 0; i < FLOURISH.sparks; i++) {
+      const p = edge(0.3 + Math.random() * 0.8), out = p.clone().sub(from).setY(0).normalize().setY(0.35);
+      effects.spray(p, { count: 1, dir: out, spread: 0.4, speed: 7, color: color ?? (ink ? 0xffffff : SPARK), width: 0.09, life: 0.4 });
+    }
+    if (ink) for (let i = 0; i < FLOURISH.wisps; i++) effects.wisp(edge(0.15), DARK, 0.7, 0.55 + Math.random() * 0.4);
+  }
+
+  /** 演出的橫掃：弧形刀光加塵土 */
+  sweep(pos, yaw) {
+    if (!this.shown) return;
+    this.arc('around', pos, yaw, 0.08);
+    this.sweepDust(pos, yaw);
+  }
+
+  sweepDust(pos, yaw) {
+    if (!this.shown) return;
     for (let i = -4; i <= 4; i++) {
       const a = yaw + i * 0.5;
       this.raid.effects.dust({ x: pos.x + Math.sin(a) * 2.5, y: pos.y, z: pos.z + Math.cos(a) * 2.5 });
@@ -282,17 +316,13 @@ export class RoninEffects {
     }
   }
 
-  /** 前衝路徑上的細長刀光，length 是到刀尖的距離。 */
-  lance(pos, yaw, length, ink) {
+  /** 演出的突刺：前衝路徑上的細長刀光，length 是到刀尖的距離。 */
+  lance(pos, yaw, length) {
     if (!this.shown) return;
-    const place = (e) => {
-      e.obj.position.copy(pos);
-      e.obj.rotation.y = yaw;
-      e.obj.scale.set(1, 1, length);
-      return e;
-    };
-    if (ink) place(this.spawn('lanceInk', 0.5, 1, null, inkMaterial)).obj.renderOrder = 7;
-    place(this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true })));
+    const e = this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true }));
+    e.obj.position.copy(pos);
+    e.obj.rotation.y = yaw;
+    e.obj.scale.set(1, 1, length);
   }
 
   afterimage() {
@@ -315,6 +345,14 @@ export class RoninEffects {
       this.trail.add(this.model);
       if (ink) this.inkTrail.add(this.model);
     }
+    for (const echo of this.echoes) {
+      echo.t -= dt;
+      if (echo.t > 0) continue;
+      const { from, yaw, step, color, ink: dark } = echo;
+      if (dark) this.raid.effects.trail('arc', from, yaw, step, color, -1, true);
+      this.raid.effects.trail('arc', from, yaw, step, color ?? (dark ? 0xffffff : SPARK), -1, false, dark);
+    }
+    this.echoes = this.echoes.filter(({ t }) => t > 0);
     this.trail.update(dt);
     this.inkTrail.update(dt);
     for (const ghost of this.ghosts) {

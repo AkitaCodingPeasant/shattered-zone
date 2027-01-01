@@ -108,7 +108,7 @@ export class RoninStage {
     if (rush) {
       if (passed(hit)) { fx.kick(pos); this.from = pos.clone(); }
       for (const k of [0, 1, 2]) if (passed(hit + rush.time * k / 3)) fx.afterimage();
-      if (passed(hit + rush.time)) fx.lance(this.from ?? pos, yaw, (this.from ?? pos).distanceTo(pos) + rush.blade, false);
+      if (passed(hit + rush.time)) fx.lance(this.from ?? pos, yaw, (this.from ?? pos).distanceTo(pos) + rush.blade);
     } else if (passed(hit) && !bare) (around ? fx.sweep(pos, yaw) : fx.chop(pos, yaw));
     return t > hit - RONIN_SWING && t < hit + (rush ? move.active : 0.04);
   }

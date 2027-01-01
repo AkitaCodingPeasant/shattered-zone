@@ -47,7 +47,7 @@ export const FERRY_GUARDS = {
 };
 
 export const FERRY_SHIELD = { arc: Math.PI * 2 / 3, turn: 1.2, keep: 3.5, far: 14, braceEnd: 2.2, braceOut: 2.5 };
-export const FERRY_SHOVE = { start: 1.8, hit: 0.55, active: 0.1, lock: 0.15, range: 1.9, arc: Math.PI * 2 / 3, lunge: 0.3, damage: 12, pen: 2, knock: 6, end: 1.15, gap: [1.6, 2.4] };
+export const FERRY_SHOVE = { bash: true, start: 1.8, hit: 0.55, active: 0.1, lock: 0.15, range: 1.9, arc: Math.PI * 2 / 3, lunge: 0.3, damage: 12, pen: 2, knock: 6, end: 1.15, gap: [1.6, 2.4] };
 export const FERRY_SPEAR = { breakOut: 7, behind: 1.9, flank: 0.5, round: [1.2, 3.2], dash: 7.2, start: 2.5, ring: [4.5, 6.5], close: 2.5, turn: 7, gap: [1.2, 2] };
 export const FERRY_SPEAR_THRUST = { hit: 0.58, active: 0.08, lock: 0.15, range: 2.7, width: 0.7, lunge: 0.4, damage: 18, pen: 2, knock: 2, end: 1.25 };
 export const FERRY_BOW = { behind: 1, peek: 0.95, out: 0.32, shot: 0.95, lock: 0.15, back: 1.42, end: 2.75, turn: 8, gap: [0.5, 1.2], range: 28, keep: [8, 15] };

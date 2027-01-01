@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { makeTrail, startTrail, trailLife, trailStyle, TRAILS, updateTrail } from './meleeTrails.js';
-import { makeMeleeShape } from './models.js';
+import { makeTrail, spreadOf, startTrail, trailLife, trailStyle, TRAILS, updateTrail } from './meleeTrails.js';
 
 const impactGeo = new THREE.SphereGeometry(0.12, 6, 4);
 const smokeGeo = new THREE.SphereGeometry(0.35, 8, 6);
@@ -8,7 +7,6 @@ const ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2); // �
 impactGeo.userData.shared = smokeGeo.userData.shared = ringGeo.userData.shared = true;
 
 const BLADE_COLOR = 0xa9cdf2; // 沒有指定顏色的刀光：刀身淡藍，刃口偏白
-const SWEEP = 0.07; // 浪人的淺色扇形掃過的秒數
 
 // 子彈路徑：先一道閃光，接著留下淡煙。width 是全寬（公尺），煙從 from 散開到 to，rise 每秒上飄多少公尺，霰彈的每顆彈丸乘上 pellet
 const FLASH = { life: 0.1, width: 0.16, opacity: 1 };
@@ -203,11 +201,6 @@ const driftMotes = (e, k, dt) => {
   position.needsUpdate = color.needsUpdate = true;
 };
 
-/** 扇形依角度順序繪製，隨時間長出 */
-const revealFan = (e, k) => {
-  const f = Math.min(1, ((1 - k) * e.max) / SWEEP), { geometry } = e.mesh;
-  geometry.setDrawRange(0, Math.max(6, Math.ceil((geometry.index.count / 6) * f) * 6));
-};
 /** 命中的斬痕：正對鏡頭的細長亮線，快速拉長再收細 */
 const fadeCut = (e, k) => {
   const half = e.length * (0.25 + 0.25 * (1 - k ** 3));
@@ -439,49 +432,57 @@ export class Effects {
   }
 
   /**
-   * 近戰出手：地上鋪出攻擊範圍，橫斬與突刺加上刀光（見 meleeTrails.js），style 不填就依招式決定。
+   * 近戰出手：地上鋪出攻擊範圍，橫斬與突刺加上刀光（見 meleeTrails.js）。
    * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。下劈沒有刀光，落地推出一道地面波並揚起塵土。
+   * ink：黑色刀光，只剩刃口是白的（浪人強化後）。沒有指定 color 時範圍也是黑的。
    */
-  slash(pos, yaw, step, color = BLADE_COLOR, side = 1, style = trailStyle(step)) {
-    this.trail('zone', pos, yaw, step, color, side);
-    if (style !== 'chop') { this.trail(style, pos, yaw, step, color, side); return; }
-    if (step.arc) this.trail('ground', pos, yaw, step, color, side);
-    const reach = step.range * 0.85;
+  slash(pos, yaw, step, tint = null, side = 1, ink = false) {
+    const color = tint ?? (ink ? 0xffffff : BLADE_COLOR);
+    const chop = trailStyle(step) === 'chop', style = chop ? 'ground' : trailStyle(step);
+    this.trail('zone', pos, yaw, step, color, side, ink && tint === null);
+    if (ink) this.trail(style, pos, yaw, step, color, side, true);
+    this.trail(style, pos, yaw, step, color, side, false, ink);
+    if (!chop) return;
+    const reach = step.range * 0.85, spread = Math.min(0.7, spreadOf(step));
     for (let i = 0; i < 4; i++) {
-      const p = this.puff(0x9a8f78, 0.4, 0.4 + Math.random() * 0.2, growDust), a = yaw + (Math.random() - 0.5) * 0.7;
+      const p = this.puff(0x9a8f78, 0.4, 0.4 + Math.random() * 0.2, growDust), a = yaw + (Math.random() - 0.5) * spread;
       p.obj.position.set(pos.x + Math.sin(a) * reach, (pos.y || 0) + 0.15, pos.z + Math.cos(a) * reach);
       p.obj.scale.setScalar(0.4);
     }
   }
 
-  trail(style, pos, yaw, step, color, side) {
-    const e = this.spawn('trail', makeTrail, trailLife(style, step.heavy), TRAILS[style].opacity, updateTrail);
-    startTrail(e, style, step, color, side);
+  /** 一層刀光或範圍。ink 畫成黑色，rim 只留刃口 */
+  trail(style, pos, yaw, step, color, side, ink = false, rim = false) {
+    const e = this.spawn('trail', makeTrail, trailLife(style, step.heavy, ink), TRAILS[style].opacity, updateTrail);
+    startTrail(e, style, step, color, side, ink, rim);
     e.obj.position.set(pos.x, pos.y || 0, pos.z);
     e.obj.rotation.y = yaw;
     updateTrail(e, 1);
   }
 
-  /** 浪人刀招底下的淺色扇形，他的刀光另外畫在 roninEffects.js。side 1 = 從 +x 掃向 -x */
-  fan(pos, yaw, step, color, side) {
-    const e = this.spawn(step, () => {
-      const mesh = makeMeleeShape(step, 0xffffff, 1);
-      return { obj: new THREE.Group().add(mesh), mesh, mat: mesh.material };
-    }, 0.22, 0.38, revealFan);
+  /** 一道斬痕：中心在 at、沿 along（單位向量）拉長到 length。dark 畫成不發光的深色 */
+  gash(at, along, length, { width, life, color = 0xffffff, dark = false }) {
+    const e = this.streak(dark ? 'smoke' : 'flash', at, at, life, 1, fadeFlash);
+    Object.assign(e, { at: at.clone(), along, length, width, tick: fadeCut });
     e.mat.color.setHex(color);
-    e.obj.position.set(pos.x, pos.y || 0, pos.z);
-    e.obj.rotation.y = yaw;
-    e.obj.scale.set(side === 1 ? -1 : 1, 1, 1);
-    revealFan(e, 1);
+    fadeCut(e, 1);
+  }
+
+  /** 從 pos 緩緩升起、散開的一團煙 */
+  wisp(pos, color, opacity, life) {
+    const e = this.puff(color, opacity, life, driftSmoke);
+    e.obj.position.copy(pos);
+    e.obj.scale.setScalar(0.5);
+    e.vel.set((Math.random() - 0.5) * 0.8, 0.9 + Math.random() * 0.9, (Math.random() - 0.5) * 0.8);
   }
 
   /**
-   * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器是一圈震波，橘色與 color 兩色的火花往攻擊方向噴。
+   * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器與盾擊、拳頭（bash）是一圈震波，橘色與 color 兩色的火花往攻擊方向噴。
    * yaw 是攻擊方向，side 是揮刀方向。沒打穿盔甲（blocked）時火花是淡黃與淡藍，而且往回彈。
    */
   meleeHit(pos, yaw, step, color, { side = 1, blocked = false } = {}) {
     const heavy = !!step.heavy, dx = Math.sin(yaw), dz = Math.cos(yaw);
-    if (step.blunt) {
+    if (step.blunt || step.bash) {
       const e = this.spawn('hitRing', () => {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, depthWrite: false, side: THREE.DoubleSide });
         return { obj: new THREE.Mesh(ringGeo, mat), mat };
@@ -490,12 +491,8 @@ export class Effects {
       e.obj.position.copy(pos);
       growRing(e, 1);
     } else {
-      const e = this.streak('flash', pos, pos, heavy ? 0.2 : 0.15, 1, fadeFlash);
-      e.at = pos.clone();
-      e.along = step.width ? new THREE.Vector3(dx, 0, dz) : new THREE.Vector3(-dz * side, heavy ? -1.2 : -0.35, dx * side).normalize();
-      Object.assign(e, { length: heavy ? 2.8 : 2, width: heavy ? 0.18 : 0.12, tick: fadeCut });
-      e.mat.color.setHex(0xffffff);
-      fadeCut(e, 1);
+      const along = step.width ? new THREE.Vector3(dx, 0, dz) : new THREE.Vector3(-dz * side, heavy ? -1.2 : -0.35, dx * side).normalize();
+      this.gash(pos, along, heavy ? 2.8 : 2, { width: heavy ? 0.18 : 0.12, life: heavy ? 0.2 : 0.15 });
     }
     _spray.set(dx, 0.25, dz).multiplyScalar(blocked ? -0.5 : 0.9);
     const spray = { dir: _spray, spread: blocked ? 0.9 : 0.55, speed: heavy ? 8 : 6, width: 0.13, life: 0.28 }, count = heavy ? 8 : 5;
@@ -553,7 +550,6 @@ export class Effects {
     this.shockwave(p, 1);
     this.firePillar(p, 0.1);
     this.slash(p, 0, step);
-    this.fan(p, 0, step, 0xffffff, 1);
     this.meleeHit(p, 0, { blunt: true }, 0xffffff);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {

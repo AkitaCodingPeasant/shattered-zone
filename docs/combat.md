@@ -128,7 +128,7 @@ Q 是這把武器的特殊招式。放在主武器欄的火器預設都有槍托
 | 符文、刻印和魔力數值 | `src/data/runes.js`。物品由 `src/data/items.js` 的 `rune` 或 `engrave` 欄位連結資料 |
 | 符文瞄準、魔力、冷卻與確認 | `src/game/runes.js` 的 `RuneBracelet`。效果在 `src/game/raid.js`，Boss 召喚由 `src/game/bossSummons.js` 管理 |
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |
-| 近戰刀光與命中特效 | 刀光的形狀與時間在 `src/game/meleeTrails.js`：每一招都在地上鋪一片柔邊的淡色，看得出大致攻擊範圍（`zone`），橫斬加 `arc`、突刺加 `thrust` 刀光；下劈（窄扇形的重擊）沒有刀光，只加一道 `ground` 地面波。由 `trailStyle()` 依招式決定。入口是 `effects.js` 的 `slash()` 與 `meleeHit()`（利器斬痕、鈍器震波、火花）。武器用 `trail` 欄位換顏色，敵人是紅色；浪人另外畫在 `roninEffects.js` |
+| 近戰刀光與命中特效 | 刀光的形狀與時間在 `src/game/meleeTrails.js`：每一招都在地上鋪一片柔邊的淡色，看得出大致攻擊範圍（`zone`），橫斬加 `arc`、突刺加 `thrust` 刀光；下劈（窄扇形的重擊）沒有刀光，只加一道 `ground` 地面波。由 `trailStyle()` 依招式決定。入口是 `effects.js` 的 `slash()` 與 `meleeHit()`（利器斬痕、鈍器震波、火花）。武器用 `trail` 欄位換顏色，敵人與 Boss 是紅色（`ENEMY_BLADE`），浪人是銀藍、懲罰招偏紅、強化後是黑色刀光配白刃口。Boss 招式用 `chop`、`bash` 指定下劈與盾擊，命中一律走 `raid.showMeleeHit()` |
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |
 

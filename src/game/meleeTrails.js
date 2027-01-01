@@ -17,6 +17,12 @@ export const TRAILS = {
   ground: { sweep: 0.16, fade: 0.2, thick: 0.28, opacity: 0.9 },
   zone: { sweep: 0.08, fade: 0.24, thick: 0, opacity: 0.75 },
 };
+/** 敵人與 Boss 的刀光顏色 */
+export const ENEMY_BLADE = 0xff6060;
+const INK = 0x040404;         // 浪人強化後墊在刀光底下的黑色
+const INK_FADE = 1.7, INK_THICK = 1.9, INK_REACH = 1.1; // 比亮光晚消失、寬一圈
+const INK_DENSE = 2;        // 黑色的濃度倍率，深色地面上才看得出來
+const RIM = 0.4;            // 墊了黑色時，亮光只剩這麼寬的刃口，露出黑色刀身
 const HEAVY_FADE = 1.35;    // 重擊停留久一點
 const CHOP_ARC = 1.25;      // 重擊的扇形比這窄就是往下劈，較寬的是橫掃
 const EDGE_GLOW = 1.5;      // 刃口比白色再亮一點
@@ -25,12 +31,14 @@ const ARC_ROWS = [0, 0.1, 0.4, 1], ARC_ALPHA = [0.35, 1, 0.5, 0];
 const LANCE_ROWS = [-1, -0.25, 0.25, 1], LANCE_ALPHA = [0, 1, 1, 0];
 const ZONE_ROWS = [0, 0.22, 0.5, 1], ZONE_ALPHA = [0, 0.55, 0.35, 0]; // 扇形：由外往內
 const LANE_ROWS = [-1.3, -0.5, 0.5, 1.3], LANE_ALPHA = [0, 0.45, 0.45, 0]; // 直線：由左到右
-const ZONE_INNER = 0.3;     // 範圍從離身體多遠開始畫
+const ZONE_INNER = 0.3;     // 範圍從離身體多遠開始畫；招式有 inner（貼身打不到）就從那裡開始
 const WHITE = new THREE.Color(0xffffff);
 const edge = new THREE.Color(), body = new THREE.Color();
 
-/** 招式用哪一種刀光 */
-export const trailStyle = (step) => (step.width ? 'thrust' : step.heavy && step.arc < CHOP_ARC ? 'chop' : 'arc');
+/** 招式用哪一種刀光。招式資料的 chop 指定為下劈；bash 是盾擊與拳頭，直線的也當成下劈，往前推出一道波 */
+export const trailStyle = (step) => (step.chop || (step.bash && step.width) ? 'chop' : step.width ? 'thrust' : step.heavy && step.arc < CHOP_ARC ? 'chop' : 'arc');
+/** 招式張開的角度；直線招式換算成末端寬度相同的角度 */
+export const spreadOf = (step) => step.arc || 2 * Math.atan(step.width / 2 / step.range);
 
 let windMap;
 /** 沿著刀光的細長風痕：橫向濃淡不均，順著揮動方向拉長 */
@@ -70,41 +78,46 @@ export function makeTrail() {
   return { obj, mat };
 }
 
-export const trailLife = (style, heavy) => TRAILS[style].sweep + TRAILS[style].fade * (heavy ? HEAVY_FADE : 1);
+const fadeOf = (style, heavy, ink) => TRAILS[style].fade * (heavy ? HEAVY_FADE : 1) * (ink ? INK_FADE : 1);
+export const trailLife = (style, heavy, ink) => TRAILS[style].sweep + fadeOf(style, heavy, ink);
 
-/** 刀光出現時設定一次：顏色與招式大小。side 1 = 從 +x 掃向 -x */
-export function startTrail(e, style, step, color, side) {
-  Object.assign(e, { style, range: step.range, arc: step.arc ?? 0, width: step.width ?? 0, side, fade: TRAILS[style].fade * (step.heavy ? HEAVY_FADE : 1) });
-  body.setHex(color);
-  edge.copy(body).lerp(WHITE, 0.8).multiplyScalar(EDGE_GLOW);
+/** 刀光出現時設定一次：顏色與招式大小。side 1 = 從 +x 掃向 -x，ink 畫成黑色，rim 只留細細的刃口（疊在黑色上面） */
+export function startTrail(e, style, step, color, side, ink, rim) {
+  Object.assign(e, { style, range: step.range * (ink && style !== 'zone' ? INK_REACH : 1), inner: Math.max(ZONE_INNER, step.inner ?? 0), arc: style === 'ground' ? spreadOf(step) : step.arc ?? 0, width: step.width ?? 0, side,
+    thick: TRAILS[style].thick * (ink ? INK_THICK : rim ? RIM : 1), slim: rim ? RIM : ink ? 1.3 : 1, dense: ink ? INK_DENSE : 1, fade: fadeOf(style, step.heavy, ink) });
+  body.setHex(ink ? INK : color);
+  edge.copy(body);
+  if (!ink) edge.lerp(WHITE, 0.8).multiplyScalar(EDGE_GLOW);
   e.slam = trailStyle(step) === 'chop';
-  e.obj.renderOrder = style === 'zone' ? 4 : 5;
-  const { color: tint } = e.obj.geometry.attributes, lance = style === 'thrust';
+  e.obj.renderOrder = style === 'zone' ? 4 : ink ? 5 : 6;
+  const { color: tint, uv } = e.obj.geometry.attributes, lance = style === 'thrust';
   for (let i = 0; i < COLS; i++) {
     for (let r = 0; r < ROWS; r++) {
       const c = style !== 'zone' && (lance ? r === 1 || r === 2 : r < 2) ? edge : body;
       tint.setXYZ(i * ROWS + r, c.r, c.g, c.b);
+      uv.setY(i * ROWS + r, ink ? 0 : r / (ROWS - 1)); // 黑色不要風痕，否則會被削淡
     }
   }
+  uv.needsUpdate = true;
 }
 
 /** 攻擊範圍：橫斬跟著刀光掃開，下劈與突刺從身前往外伸 */
 function updateZone(e, t) {
-  const { range, arc, width, side, fade } = e, { sweep } = TRAILS.zone;
+  const { range, inner, arc, width, side, fade } = e, { sweep } = TRAILS.zone;
   const { position, color } = e.obj.geometry.attributes;
   const head = Math.min(1, t / sweep), sweeping = !width && !e.slam;
-  const reach = sweeping ? range : ZONE_INNER + (range - ZONE_INNER) * head, alphas = width ? LANE_ALPHA : ZONE_ALPHA;
+  const reach = sweeping ? range : inner + (range - inner) * head, alphas = width ? LANE_ALPHA : ZONE_ALPHA;
   const alpha = Math.min(1, Math.max(0, 1 - (t - sweep) / fade) * 1.6); // 先停一下再淡掉
   for (let i = 0; i < COLS; i++) {
     const x = i / (COLS - 1), soft = Math.min(1, Math.min(x, 1 - x) * 6); // 頭尾也淡出
     for (let r = 0; r < ROWS; r++) {
       const n = i * ROWS + r;
-      if (width) position.setXYZ(n, LANE_ROWS[r] * width / 2, 0.05, ZONE_INNER + (reach - ZONE_INNER) * x);
+      if (width) position.setXYZ(n, LANE_ROWS[r] * width / 2, 0.05, inner + (reach - inner) * x);
       else {
-        const a = side * arc * (0.5 - (sweeping ? x * head : x)), d = reach - (reach - ZONE_INNER) * ZONE_ROWS[r];
+        const a = side * arc * (0.5 - (sweeping ? x * head : x)), d = reach - (reach - inner) * ZONE_ROWS[r];
         position.setXYZ(n, Math.sin(a) * d, 0.05, Math.cos(a) * d);
       }
-      color.setW(n, alpha * soft * alphas[r]);
+      color.setW(n, alpha * soft * Math.min(1, alphas[r] * e.dense));
     }
   }
   position.needsUpdate = color.needsUpdate = true;
@@ -112,7 +125,7 @@ function updateZone(e, t) {
 
 /** 每幀依經過時間重寫帶子 */
 export function updateTrail(e, k) {
-  const { style, range, side, fade } = e, { sweep, thick } = TRAILS[style], t = (1 - k) * e.max;
+  const { style, range, side, fade, thick } = e, { sweep } = TRAILS[style], t = (1 - k) * e.max;
   const { position, color } = e.obj.geometry.attributes;
   const lance = style === 'thrust', ground = style === 'ground';
   const head = Math.min(1, t / sweep), alphas = lance ? LANCE_ALPHA : ARC_ALPHA;
@@ -129,7 +142,7 @@ export function updateTrail(e, k) {
     for (let r = 0; r < ROWS; r++) {
       const n = i * ROWS + r;
       if (lance) {
-        const half = e.width * 0.6 * shape * (0.25 + 0.75 * left);
+        const half = e.width * 0.6 * e.slim * shape * (0.25 + 0.75 * left);
         position.setXYZ(n, LANCE_ROWS[r] * half, 0.95, 0.35 + (range - 0.35) * c);
       } else {
         const wide = thick * shape * (0.3 + 0.7 * left);
@@ -142,7 +155,7 @@ export function updateTrail(e, k) {
           position.setXYZ(n, Math.sin(a) * d, 1.1 - 0.35 * c, Math.cos(a) * d);
         }
       }
-      color.setW(n, alpha * alphas[r]);
+      color.setW(n, alpha * Math.min(1, alphas[r] * e.dense));
     }
   }
   position.needsUpdate = color.needsUpdate = true;

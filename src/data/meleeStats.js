@@ -11,6 +11,7 @@
  *    ofFirst 傷害是第一段的幾倍、ofHeavy 以最後一段為底而且傷害是它的幾倍、penAdd 武器穿甲再加多少
  *  dash 突進：lunge 這段路在幾秒內衝完，貫穿路上的敵人，每人只中一次；
  *    missRecover 整段都沒打中時的收招秒數。Boss 的擊退同樣以 BOSS_KNOCK 為限
+ *  chop、bash 只影響特效，Boss 的招式資料也用：chop 是下劈（沒有揮動的刀光），bash 是盾擊或拳頭（命中是震波，沒有斬痕）
  *  slam 被這一擊打退時撞上牆、柱子或掩體，暈眩幾秒（Boss 不受影響，擊退也以 raid.js 的 BOSS_KNOCK 為限）
  */
 export const MELEE_STATS = {

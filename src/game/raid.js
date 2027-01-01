@@ -90,6 +90,7 @@ import { makeTruce } from './truce.js';
 import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
+import { ENEMY_BLADE } from './meleeTrails.js';
 import { makeWeaponMesh } from './models.js';
 import { buildProp } from './propArt.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
@@ -1701,6 +1702,13 @@ export class Raid {
     this.playMelee(attacker, sound.layers, attacker.pos, 'meleeSwing');
   }
 
+  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向 */
+  showMeleeHit(t, yaw, step, hit, side = 1) {
+    const pos = new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z);
+    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, blocked: !!this.lastHit && !this.lastHit.pen });
+    else this.effects.impact(pos, GAP_COLOR);
+  }
+
   /**
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
@@ -1713,7 +1721,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : 0xff6060, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : ENEMY_BLADE, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
@@ -1735,7 +1743,7 @@ export class Raid {
       }
       if (!this.hitTarget(t, dmg, attacker, attacker.pos, o)) {
         // 隔著掩體砍不痛（攻擊者離掩體超過一格才會發生，例如長槍隔著掩體刺）
-        this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), GAP_COLOR);
+        this.showMeleeHit(t, yaw, step, false);
         if (isPlayer) this.onGapBlocked();
         continue;
       }
@@ -1753,7 +1761,7 @@ export class Raid {
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
       if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
       struckPos ??= t.pos;
-      this.effects.meleeHit(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), Math.atan2(kx, kz), step, this.hitColor(false), { side, blocked: !pen });
+      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side);
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲

@@ -60,7 +60,7 @@ export const BARON_VOLLEY = {
 
 const AXE = { pen: 4, turn: 6 };
 const SWEEP = { ...AXE, damage: 40, range: 3.2, arc: Math.PI * 0.9, knock: 6 };
-const CLEAVE = { ...AXE, damage: 55, range: 3.8, width: 1.3, knock: 7 };
+const CLEAVE = { ...AXE, chop: true, damage: 55, range: 3.8, width: 1.3, knock: 7 };
 export const BARON_SWEEP = { ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, end: 0.83 };
 export const BARON_HOP_SWEEP = {
   ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, jump: [0.25, 0.61], dist: 4, height: 0.4, lean: 0.6, end: 0.73,
