@@ -38,7 +38,7 @@ const $ = (id) => document.getElementById(id);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
-const DRAW_FLASH_TIME = 0.18; // 弓拉滿時準星閃綠光幾秒
+const DRAW_FLASH_TIME = 0.12; // 弓拉滿時準星閃綠光幾秒
 const LOW_HP = 30;       // 生命低於這個百分比，血條轉紅
 const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
 const INFO_TIME = 6;    // 按一下 O，時間、撤離點與任務顯示幾秒
