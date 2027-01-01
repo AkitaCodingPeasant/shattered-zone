@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brass, cord, cylinder, darkSilver, dome, fabric, fuse, material, mesh, onBody, plate, runeBlue, silver, slab, stud, wrap, y } from './bossGear.js';
+import { brass, cord, cylinder, dome, fabric, fuse, material, mesh, onBody, plate, silver, slab, stud, wrap, y } from './bossGear.js';
 import { lock, shapeSwept } from './chibiHair.js';
 
 /**
@@ -19,29 +19,78 @@ const linen = material(0xe4dac6, 0.96);
 const linenShade = material(0xc9bda6, 0.96);
 const trousers = material(0x29262a, 0.96);
 const leather = material(0x4a3024, 0.88);
-const blade = material(0xdbe5ec, 0.24, 0.55);
+const blade = material(0xdfe6ec, 0.24, 0.22);
 const glass = material(0xb8c8cc, 0.2, 0.1);
 const potion = material(0x3d8fb8, 0.3);
-const spineSteel = material(0x7f8c99, 0.4, 0.5);
+const bladeEdge = material(0xffffff, 0.14, 0.18);
+const fuller = material(0xa9b5c2, 0.36, 0.28);
+const guardSteel = material(0x56616f, 0.38, 0.4);
+const gripWrap = material(0x232a3a, 0.85);
+const runeGlow = material(0x0f6fe8, 0.3);
+runeGlow.emissive.setHex(0x0a5cff);
+runeGlow.emissiveIntensity = 0.9;
 const cork = material(0xb08a5a, 0.95);
 const hairBlack = material(0x242026, 0.84);
 const hairWhite = material(0xf0eee8, 0.84);
 const eyeBlue = material(0x2f86d6, 0.35);
 const MANA = 0x3fa9ff;
 
-/** 大劍：主手握點在原點，+z 是劍尖。劍身兩面刻著藍色符文 */
+/**
+ * 劍身的截面，由護手到劍尖 [z, 半寬, 半厚, 血槽深度 0～1]。
+ * 近護手處收窄，接著往兩側張開成倒鉤，中段微寬，最後收成長尖。
+ */
+const BLADE = [[0.13, 0.05, 0.026, 0], [0.27, 0.046, 0.026, 0], [0.3, 0.05, 0.027, 1], [0.335, 0.1, 0.028, 1], [0.43, 0.078, 0.027, 1], [0.8, 0.083, 0.025, 1], [1.14, 0.092, 0.023, 1], [1.24, 0.08, 0.021, 0], [1.52, 0, 0, 0]];
+const GROOVE = 0.4;  // 血槽底的半寬占劍身半寬的比例
+const FLOOR = 0.35;  // 血槽底的厚度占劍身厚度的比例
+/** 稜角分明的劍身：刃口 → 斜刃 → 稜線 → 血槽，兩面對稱 */
+function bladeBody() {
+  // 半邊截面的點 [橫向比例, 厚度]，由刃口到中線
+  const half = ([, w, t, deep]) => [[w, 0], [w * 0.68, t], [w * 0.5, t], [w * GROOVE, t * (1 - (1 - FLOOR) * deep)], [0, t * (1 - (1 - FLOOR) * deep)]];
+  const strips = [[], [], [], []];
+  for (let n = 1; n < BLADE.length; n++) {
+    const a = half(BLADE[n - 1]), b = half(BLADE[n]), za = BLADE[n - 1][0], zb = BLADE[n][0];
+    for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const at = ([x, h], z) => [x * sx, h * sy, z], quad = [at(a[k], za), at(a[k + 1], za), at(b[k + 1], zb), at(b[k], zb)];
+      for (const t of sx * sy > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) strips[k].push(...quad[t]);
+    }
+  }
+  return strips.map((pos, k) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return mesh(g, [bladeEdge, blade, fuller, fuller][k], 0, 0, 0);
+  });
+}
+
+/**
+ * 新月形的金屬件，躺在劍面上：center 圓心的 z、radius 中線半徑、thick 中央半寬、rise 稜線高、
+ * reach 兩角各繞多遠（弧度）、dir 1 是兩角朝劍尖。外側亮、內側暗，中間一道稜線。
+ */
+function crescent(center, radius, thick, rise, reach, dir = 1, seg = 22) {
+  const outer = [], inner = [];
+  const at = (i, k) => { // k：1 外緣、0 稜線、-1 內緣
+    const u = (i / seg) * 2 - 1, a = u * reach, left = 1 - Math.abs(u) ** 1.8, r = radius + k * thick * left;
+    return [Math.sin(a) * r, k ? 0 : rise * (0.25 + 0.75 * left) * (left > 0 ? 1 : 0), center - dir * Math.cos(a) * r];
+  };
+  for (let i = 0; i < seg; i++) for (const k of [1, -1]) for (const sy of [-1, 1]) {
+    const flip = ([x, h, z]) => [x, h * sy, z], quad = [at(i, 0), at(i, k), at(i + 1, k), at(i + 1, 0)].map(flip);
+    for (const t of k * sy * dir > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) (k > 0 ? outer : inner).push(...quad[t]);
+  }
+  return [[outer, bladeEdge], [inner, guardSteel]].map(([pos, mat]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return mesh(g, mat, 0, 0, 0);
+  });
+}
+
+/** 大劍：主手握點在原點，+z 是劍尖。新月護手抱住劍根，藍色符文嵌在兩面的血槽裡 */
 function sword() {
   const g = new THREE.Group(), z = (part) => { part.rotation.x = Math.PI / 2; return part; };
-  const edge = plate([[-0.066, 0], [0.066, 0], [0.058, 1.08], [0, 1.28], [-0.058, 1.08]], 0.014, 0.007, blade, 0, 0, 0);
-  edge.rotation.x = Math.PI / 2;
-  edge.position.set(0, 0, 0.14);
-  const spine = plate([[-0.03, 0], [0.03, 0], [0.024, 0.98], [0, 1.06], [-0.024, 0.98]], 0.026, 0.003, spineSteel, 0, 0, 0);
-  spine.rotation.x = Math.PI / 2;
-  spine.position.set(0, 0, 0.16);
-  g.add(edge, spine, z(cylinder(0.022, 0.38, leather, 0, 0, -0.08)), stud(0.044, silver, 0, 0, -0.29),
-    // 兩端往劍尖彎的護手
-    cord([[-0.21, 0, 0.19], [-0.14, 0, 0.14], [0, 0, 0.122], [0.14, 0, 0.14], [0.21, 0, 0.19]], 0.022, silver), stud(0.028, silver, -0.21, 0, 0.19), stud(0.028, silver, 0.21, 0, 0.19));
-  for (const at of [-0.22, -0.12, -0.02, 0.07]) g.add(z(cylinder(0.026, 0.012, lapel, 0, 0, at)));
+  g.add(...bladeBody(), ...crescent(0.272, 0.172, 0.04, 0.042, 2.2), ...crescent(-0.335, 0.045, 0.02, 0.024, 2.3, -1),
+    z(cylinder(0.022, 0.38, gripWrap, 0, 0, -0.08)), z(cylinder(0.034, 0.05, guardSteel, 0, 0, 0.085, 6)), z(cylinder(0.029, 0.03, guardSteel, 0, 0, -0.272, 6)));
+  // 握柄的銀線
+  for (const at of [-0.235, -0.18, -0.125, -0.07, 0.05]) g.add(z(cylinder(0.0245, 0.007, silver, 0, 0, at)));
   // 符文：每個字由幾筆直線組成 [x1, z1, x2, z2]
   const glyphs = [
     [[0, -1, 0, 1], [0, 0.2, 1, 1], [0, -0.3, -1, 0.5]], [[-1, -0.6, 0, 1], [0, 1, 1, -0.6], [-0.6, 0, 0.6, 0]], [[-0.7, -1, -0.7, 1], [-0.7, 1, 0.8, 0], [0.8, 0, -0.7, -0.5]],
@@ -49,8 +98,8 @@ function sword() {
   ];
   for (const side of [-1, 1]) glyphs.forEach((strokes, i) => {
     for (const [x1, z1, x2, z2] of strokes) {
-      const dx = (x2 - x1) * 0.027, dz = (z2 - z1) * 0.05;
-      const line = mesh(new THREE.BoxGeometry(0.0095, 0.004, Math.hypot(dx, dz) + 0.006), runeBlue, side * (x1 + x2) * 0.0135, side * 0.0185, 0.27 + i * 0.145 + (z1 + z2) * 0.025);
+      const dx = (x2 - x1) * 0.024, dz = (z2 - z1) * 0.045;
+      const line = mesh(new THREE.BoxGeometry(0.0095, 0.005, Math.hypot(dx, dz) + 0.006), runeGlow, side * (x1 + x2) * 0.012, side * 0.0105, 0.44 + i * 0.128 + (z1 + z2) * 0.0225);
       line.rotation.y = Math.atan2(side * dx, dz);
       g.add(line);
     }
@@ -191,7 +240,7 @@ export function outfitAir(char) {
     cuff: fuse(new THREE.Group().add(mesh(new THREE.CylinderGeometry(0.082, 0.102, 0.085, 14).rotateX(Math.PI / 2), linen, 0, 0, -0.1), mesh(new THREE.TorusGeometry(0.087, 0.019, 7, 18), linen, 0, 0, -0.062))),
     boot: fuse(new THREE.Group().add(cylinder(0.088, 0.17, leather, 0, 0.115, -0.02, 12), cylinder(0.097, 0.034, fray, 0, 0.195, -0.02, 12))),
     orb: shared(new THREE.SphereGeometry(0.1, 14, 10)), halo: shared(new THREE.SphereGeometry(0.19, 14, 10)),
-    edge: shared(new THREE.ShapeGeometry(new THREE.Shape([[-0.082, 0.14], [0.082, 0.14], [0.08, 1.2], [0, 1.5], [-0.08, 1.2]].map((p) => new THREE.Vector2(...p)))).rotateX(Math.PI / 2)),
+    edge: shared(new THREE.ShapeGeometry(new THREE.Shape([[-0.065, 0.16], [0.065, 0.16], [0.118, 0.335], [0.098, 0.43], [0.11, 1.15], [0, 1.6], [-0.11, 1.15], [-0.098, 0.43], [-0.118, 0.335]].map((p) => new THREE.Vector2(...p)))).rotateX(Math.PI / 2)),
     ring: shared(new THREE.RingGeometry(0.84, 1, 48).rotateX(-Math.PI / 2)),
   };
   const u = char.userData;
