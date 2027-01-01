@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Afterimages } from './afterimages.js';
 import { KATANA_YAW } from './bossGear.js';
 
 const SILVER = 0xffffff;
@@ -6,7 +7,6 @@ const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
 const INK = [0.01, 0.01, 0.01];      // 強化後襯在刀光底下的黑色
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
-const GHOSTS = 3, GHOST_LIFE = 0.24;
 const BLADE_BASE = new THREE.Vector3(-0.01, 0, 0.3), BLADE_TIP = new THREE.Vector3(-0.151, 0, 1.405);
 const INK_TIP = BLADE_TIP.clone().multiplyScalar(1.3); // 黑色比刀尖多伸出一截，才會在亮光外露出黑邊
 const UP = new THREE.Vector3(0, 1, 0);
@@ -140,26 +140,12 @@ export class RoninEffects {
     this.model = model;
     this.trail = new BladeTrail(raid.scene);
     this.inkTrail = new BladeTrail(raid.scene, true);
-    this.sources = [];
     this.echoes = []; // 等一下才出現的第二道刀光
-    model.traverse((o) => { if (o.isMesh) this.sources.push(o); });
-    // 殘影沿用模型的幾何，每道殘影只有一個材質。
-    this.ghosts = Array.from({ length: GHOSTS }, () => {
-      const group = new THREE.Group();
-      const material = lightMaterial({ color: 0x86b8ff, opacity: 0, depthWrite: true, side: THREE.FrontSide });
-      for (const source of this.sources) {
-        const mesh = new THREE.Mesh(source.geometry, material);
-        mesh.matrixAutoUpdate = false;
-        group.add(mesh);
-      }
-      group.visible = false;
-      raid.scene.add(group);
-      return { group, material, t: 0 };
-    });
+    this.images = new Afterimages(raid.scene, model, { color: 0x86b8ff });
   }
 
   /** 直接放在場景上的物件，角色離場時要一起移除。 */
-  get roots() { return [this.trail.mesh, this.inkTrail.mesh, ...this.ghosts.map(({ group }) => group)]; }
+  get roots() { return [this.trail.mesh, this.inkTrail.mesh, ...this.images.roots]; }
 
   get shown() { return this.model.visible; }
 
@@ -295,19 +281,7 @@ export class RoninEffects {
     }
   }
 
-  afterimage() {
-    if (!this.shown) return;
-    const ghost = this.ghosts.reduce((a, b) => (b.t < a.t ? b : a));
-    this.model.updateWorldMatrix(true, true);
-    this.sources.forEach((source, i) => {
-      const mesh = ghost.group.children[i];
-      let visible = true;
-      for (let o = source; o && o !== this.model; o = o.parent) visible &&= o.visible;
-      mesh.visible = visible;
-      mesh.matrix.copy(source.matrixWorld);
-    });
-    ghost.t = GHOST_LIFE;
-  }
+  afterimage() { this.images.leave(); }
 
   update(dt, cutting, penalty, ink) {
     if (cutting && this.shown) {
@@ -325,10 +299,6 @@ export class RoninEffects {
     this.echoes = this.echoes.filter(({ t }) => t > 0);
     this.trail.update(dt);
     this.inkTrail.update(dt);
-    for (const ghost of this.ghosts) {
-      ghost.t = Math.max(0, ghost.t - dt);
-      ghost.group.visible = ghost.t > 0;
-      ghost.material.opacity = 0.42 * ghost.t / GHOST_LIFE;
-    }
+    this.images.update(dt);
   }
 }
