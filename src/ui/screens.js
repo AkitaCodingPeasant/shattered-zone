@@ -61,10 +61,24 @@ const SHOP_MIN_ROWS = 12; // 貨架至少顯示幾列（看起來像倉庫）
 /** 貨架上的物品實例 → 貨架項目 { id, qty }（貨架物品只拿來顯示，買的時候另外建新的） */
 const STOCK_OF = new WeakMap();
 const WHERE = { stash: '倉庫', table: '暫存', pocket: '口袋', pack: '背包', packslot: '背著', vault: '貼身鐵匣', vaultslot: '裝備中', armor: '穿著', rune: '符文手環', mail: '信箱', doll: '假人', rack: '武器架', craft: '製作' };
-/** 倉庫的篩選：[名稱, 物品的 cat 或 holdAs]，「全部」沒有條件 */
-const FILTERS = { all: ['全部'], weapon: ['武器', 'weapon'], ammo: ['彈藥', 'ammo'], mod: ['配件', 'mod'], head: ['頭盔', 'head'], body: ['衣服', 'body'], pack: ['背包', 'pack'],
-  rune: ['符文', 'rune', 'engrave'], med: ['醫療', 'med'], loot: ['雜物', 'loot'], key: ['鑰匙', 'key', 'token', 'keyring'], box: ['容器', 'box'], quest: ['任務', 'quest'] };
-const inFilter = (id) => (it) => { const { cat, holdAs } = ITEMS[it.id], [, ...cats] = FILTERS[id]; return cats.includes(cat) || cats.includes(holdAs); };
+/** 倉庫的篩選：{ name 滑鼠移上去的名稱, icon 代表物品, cats 物品的 cat 或 holdAs }，「全部」沒有條件 */
+const FILTERS = {
+  all: { name: '全部' },
+  weapon: { name: '武器', icon: 'musket', cats: ['weapon'] },
+  ammo: { name: '彈藥', icon: 'ball', cats: ['ammo'] },
+  mod: { name: '配件', icon: 'mod_peepsight', cats: ['mod'] },
+  head: { name: '頭盔', icon: 'helm_iron', cats: ['head'] },
+  body: { name: '衣服', icon: 'armor_leather', cats: ['body'] },
+  pack: { name: '背包', icon: 'bag_mid', cats: ['pack'] },
+  rune: { name: '符文與刻印', icon: 'rune_quake', cats: ['rune', 'engrave'] },
+  med: { name: '醫療', icon: 'kit_leather', cats: ['med'] },
+  loot: { name: '雜物', icon: 'gears', cats: ['loot'] },
+  key: { name: '鑰匙', icon: 'key_castle', cats: ['key', 'token', 'keyring'] },
+  box: { name: '容器', icon: 'box_junk', cats: ['box'] },
+  quest: { name: '任務物品', icon: 'q_ledger', cats: ['quest'] },
+};
+const ALL_ICON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor"><path d="M2 2h7v7H2zM11 2h7v7h-7zM2 11h7v7H2zM11 11h7v7h-7z"/></svg>';
+const inFilter = (id) => (it) => { const { cat, holdAs } = ITEMS[it.id], { cats } = FILTERS[id]; return cats.includes(cat) || cats.includes(holdAs); };
 const FILTER_TEXT = '篩選中只能拿出，不能放入倉庫';
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
@@ -1426,7 +1440,7 @@ export class StashScreen {
     $('stash-money').textContent = `$${fmt(save.money)}`;
     const filter = this.shipTo ? 'all' : this.filter;
     $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true, view: filter === 'all' ? null : c.stash.compact(inFilter(filter), SHOP_MIN_ROWS) });
-    $('stash-filter').innerHTML = Object.entries(FILTERS).map(([id, [name]]) => `<button data-filter="${id}" class="${id === filter ? 'on' : ''}"${id === 'all' || id === filter || c.stash.items.some(inFilter(id)) ? '' : ' disabled'}>${name}</button>`).join('');
+    $('stash-filter').innerHTML = Object.entries(FILTERS).map(([id, { name, icon }]) => `<button data-filter="${id}" title="${name}" aria-label="${name}" class="${id === filter ? 'on' : ''}"${id === 'all' || id === filter || c.stash.items.some(inFilter(id)) ? '' : ' disabled'}>${icon ? iconHTML({ id: icon }, { cls: id === 'weapon' ? 'ic wide' : 'ic' }) : ALL_ICON}</button>`).join('');
     $('btn-sort').disabled = filter !== 'all';
     $('btn-table').hidden = !!this.shipTo;
     $('btn-table').classList.toggle('on', this.tabling);
