@@ -7,6 +7,7 @@ import { loadSave, defaultSave, openSlot, peekSlot, slotInfo, currentSlot, stash
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { fileClaim, tickClaims } from './core/insurance.js';
+import { sendAid } from './core/aid.js';
 import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
@@ -17,9 +18,10 @@ import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, o
 import { Enemy } from './game/enemy.js';
 import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
-import { HIDEOUT_MAP } from './data/hideout.js';
+import { HIDEOUT_MAP, ROOMS } from './data/hideout.js';
+import { roomLevels } from './core/workshop.js';
 import { armoryItems } from './core/armory.js';
-import { START_CLOCK, clockText } from './data/dayCycle.js';
+import { START_CLOCK } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
 import { questToast } from './ui/questToast.js';
 import { addCounts, onAchieved } from './core/achievements.js';
@@ -88,7 +90,7 @@ function mapTestLoadout(map) {
     ...keys,
     weapons: ['musket', 'crossbow', 'dagger'].map((id) => makeItem(id)),
     armor: ['armor_studded', 'helm_iron'].map((id) => makeItem(id)),
-    pockets: [['ball', 20], ['bolt', 20], ['bandage', 3]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
+    pockets: [['ball', 20], ['bolt', 20], ['kit_basic', 1]].map(([id, qty], x) => ({ ...makeItem(id, qty), x, y: 0 })),
     skill: 'dash',
   };
 }
@@ -153,12 +155,13 @@ async function departHideout() {
   return ok;
 }
 
-/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。載入失敗時改開倉庫 */
+/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。倉庫或工作室的等級變了要重新載入，玩家一律站到那間的門口，才不會卡進新家具。載入失敗時改開倉庫 */
 async function goHideout(button = document.getElementById('btn-hideout')) {
   if (state === 'raid' || button.disabled) return;
   if (deliverShipment(save)) writeSave(save);
   stash.leave();
-  if (raid?.hideout) {
+  const levels = roomLevels(save), rebuilt = raid?.hideout && Object.keys(ROOMS).find((id) => raid.hideout.rooms[id] !== levels[id]);
+  if (raid?.hideout && !rebuilt) {
     raid.hideout.equip(hideoutKit());
     playArrival(raid);
     paused = false;
@@ -168,11 +171,11 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
     syncInputMode();
     return;
   }
-  if (!await deploy(null, { hideout: true, button })) goStash();
+  if (!await deploy(null, { hideout: true, spawnAt: rebuilt ? ROOMS[rebuilt].door : null, button })) goStash();
 }
 
 /** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度、看戰績牆。藏身處留著，回來時還在原地 */
-function useHideout(use) {
+function useHideout(use, id) {
   if (use === 'mirror') {
     state = 'mirror';
     showScreen('mirror');
@@ -195,7 +198,7 @@ function useHideout(use) {
   if (use === 'stash') stash.openStash();
   if (use === 'deploy') stash.openDeploy(() => goHideout());
   if (use === 'stash-up') stash.openStashUp();
-  if (use === 'craft') stash.openCraft();
+  if (use === 'craft') stash.openCraft(id);
   if (use === 'armory') stash.openArmory();
 }
 
@@ -214,7 +217,6 @@ function sleepUntil(hour) {
     raidUI.cinema.release();
     if (raid !== bed) return;
     bed.clock = hour;
-    raidUI.message(`你睡醒了，現在是${clockText(hour)}`, '#9fc8ff');
   }, 900);
 }
 
@@ -223,7 +225,7 @@ function craftNote(station) {
   const c = craftAt(save, station);
   if (!c) return '';
   const name = ITEMS[RECIPE[c.id].out[0]].name;
-  return c.left ? `製作${name}中，還要打完 ${c.left} 局` : `${name}做好了，可以領取`;
+  return c.sec ? `${name}，剩 ${Math.ceil(c.sec / 60)} 分` : `${name}做好了`;
 }
 
 /** 離開藏身處，釋放場景 */
@@ -374,8 +376,8 @@ function enterRaid(next, watching = false) {
   showScreen(null);
 }
 
-/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
-async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false } = {}) {
+/** 進入戰局。opening：新存檔的新手關；event：特殊事件模擬器的設定（見 Raid）；arena：Boss 競技場的設定（data/arena.js）；hideout：進藏身處，spawnAt 是站的格子（不填 = 出生點）；to：搭轉移撤離點過去的地圖（不填 = 倉庫選的地圖）；button 是按下的按鈕 */
+async function deploy(bossTest = null, { opening = false, event = null, arena = null, button = null, to = null, hideout = false, spawnAt = null } = {}) {
   const sim = bossTest ? 'boss-sim' : event ? 'event-sim' : arena ? 'arena' : null; // 從哪個模擬器進來
   button ??= document.getElementById(sim ? `${sim}-start` : 'btn-deploy');
   if (button.disabled) return;
@@ -408,7 +410,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (insured) loadout.weapons[2] = makeItem('dagger');
     nextRaid = opening ? makeOpening(save) : new Raid({
       renderer, loadout, input, ui: raidUI, onEnd: onRaidEnd, bossTest, event, arena,
-      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout || arena ? null : event ? event.spawn : TEST?.spawn,
+      mapId: hideout ? HIDEOUT_MAP : bossTest?.site.map ?? event?.map ?? arena?.field ?? (TEST ? TEST.map : to ?? save.map), spawnAt: hideout ? spawnAt : arena ? null : event ? event.spawn : TEST?.spawn,
       quests: practice ? null : deepClone(save.quests || {}),
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
@@ -419,7 +421,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
+      hideout: kit && { ammo: kit.ammo, rooms: roomLevels(save), armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
       eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
       mode: modeFor(sim, save),
       clock: event?.clock ?? (sim || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),
@@ -520,12 +522,11 @@ function onRaidEnd(res) {
     const ready = () => QUESTS.filter((q) => canComplete(save, q, stashGrid(save)));
     const known = new Set([...ready().map((q) => q.id), ...(raid.quests?.announced ?? [])]);
     applyQuestResult(save, res.quests);
-    for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q));
     save.seenScenes = [...new Set([...save.seenScenes, ...res.scenes])];
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
-    res.crafted = tickCrafts(save);
+    res.crafted = tickCrafts(save, res.elapsed);
     res.found = tickClaims(save, res);
     if (res.outcome === 'extracted') {
       st.extracted++;
@@ -548,7 +549,9 @@ function onRaidEnd(res) {
       res.kept = recoverKept(save, res);
       res.claimed = fileClaim(save, res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
+      res.aid = sendAid(save); // 要等身上的東西清掉才判斷
     }
+    for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q)); // 帶出來的任務道具也算，要等身上的東西更新完
     writeSave(save);
   }
   if (arrival) { toasts.forEach(questToast); playScene(arrival.scene, goStash); return; }
@@ -637,6 +640,7 @@ bindSaveSlots({
 });
 document.getElementById('btn-menu').addEventListener('click', () => {
   const shipping = !!stash.shipTo;
+  if (!stash.tableEmpty()) return;
   stash.reset();
   if (shipping) goStash(); else { leaveHideout(); goMenu(); }
 });
@@ -760,7 +764,7 @@ function frame(now) {
     if (state === 'stash') {
       // 倉庫開著時再按一次 Tab 就回藏身處
       if (input.wasPressed('Escape')) stash.escape();
-      else if (input.wasPressed('Tab') && !stash.shipTo && !stash.choosingMap) goHideout();
+      else if (input.wasPressed('Tab') && !stash.shipTo && !stash.choosingMap && stash.tableEmpty()) goHideout();
       syncInputMode();
       input.uiCursor.update();
     }

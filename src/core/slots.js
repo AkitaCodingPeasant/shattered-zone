@@ -1,9 +1,10 @@
 import { ITEMS, modFits, modSlotOf, weaponSlots, packOf, boxOf, isVault, itemSize } from '../data/items.js';
+import { kitsMerge, mergeKits } from '../data/medkits.js';
 import { innerGrid, boxGrid } from './grid.js';
 import { AMMO_SLOT, loadedAmmo } from './loadedAmmo.js';
 
 /**
- * 物品欄位的共用介面，拖曳、右鍵快速移動都用這套：
+ * 物品欄位的共用介面，拖曳、搬移、裝備都用這套：
  *
  * 格子欄位（倉庫、口袋、背包內部、容器）：{ grid, readonly?, takeOnly?, swapFallback? }
  *   序號 i = 格子序號（y * 寬 + x）；get(i) 是蓋住那一格的物品
@@ -57,9 +58,9 @@ export function roomFor(store, it) {
   return grids.some((g) => g.findSpot(it));
 }
 
-const stackable = (a, b) => b && b !== a && b.id === a.id && ITEMS[a.id].stack > 1;
+const stackable = (a, b) => b && b !== a && !b.safe && b.id === a.id && !a.aid === !b.aid && ITEMS[a.id].stack > 1;
 
-/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
+/** 規劃結果：執行用的函式，kind 說明是哪一種（merge 堆疊或合併醫療包／into 放進背包或容器／place 放到格子／slot 放進槽位／swap 交換／swapPos 格子裡和大小相同的物品換位置／auto 放進去自動整理） */
 const plan = (kind, fn) => Object.assign(fn, { kind });
 
 /** 堆疊 a 到 b 上 */
@@ -74,6 +75,12 @@ function mergePlan(from, fi, a, b) {
   });
 }
 
+/** 醫療包 a 拖到同種的 b 上：耐久倒過去。busy 是正在使用的那一包，不參與 */
+function kitPlan(from, fi, a, b, busy) {
+  if (!b || b === a || b.safe || a === busy || b === busy || !kitsMerge(a, b)) return null;
+  return plan('merge', () => { if (mergeKits(a, b)) takeOut(from, fi, a); });
+}
+
 /** 物品 it 用哪個方向剛好是 [w, h]（都不行回傳 null） */
 const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = itemSize(it, r); return iw === w && ih === h; }) ?? null;
 
@@ -82,7 +89,7 @@ const orientFor = (it, [w, h]) => [false, true].find((r) => { const [iw, ih] = i
  * （a 原本在槽位的話，b 要能放進那個槽位）
  */
 function swapGridPlan(from, fi, a, to, b) {
-  if (boxOf(b)) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
+  if (boxOf(b) || b.safe) return null; // 拖到容器上是要收進去，裝不下就拒絕，不把容器換走
   const same = from.grid?.items === to.grid.items && to.grid.opts.count; // 算件數的容器裡互換：不看大小
   const ra = same ? false : orientFor(a, itemSize(b));
   if (ra == null || !to.grid.accepts(a) || from.takeOnly) return null;
@@ -111,18 +118,20 @@ function swapGridPlan(from, fi, a, to, b) {
 /**
  * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
  * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
- * （指著同種可堆疊的物品就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
+ * （指著同種可堆疊的物品或用過的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
-export function planMove(from, fi, to, ti, { r, over } = {}) {
+export function planMove(from, fi, to, ti, { r, over, busy } = {}) {
   if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;
   const a = from.get(fi);
-  if (!a) return null;
+  if (!a || a.safe) return null;
 
   if (to.grid) {
     const g = to.grid;
     if (a.contents && g.items === a.contents) return null; // 背包、容器不能放進自己裡面
     const b = over != null ? to.get(over) : null;
     if (!to.auto && stackable(a, b)) return mergePlan(from, fi, a, b);
+    const kits = !to.auto && !(b && g.isHidden(b)) && kitPlan(from, fi, a, b, busy);
+    if (kits) return kits;
     // 指著背包或容器：放進裡面找得到的空位（收在背包裡的空背包不能再往裡面放東西）
     const pg = b && b !== a && !g.opts.emptyPacksOnly ? innerGrid(b) : null;
     if (pg) {
@@ -171,11 +180,36 @@ export function moveItem(from, fi, to, ti, opts) {
   return !!plan;
 }
 
+/**
+ * 規劃從 from 第 fi 格的堆疊拆出 n 個，放到 to 第 ti 格（參數同 planMove）。不行回傳 null。
+ * 執行後原本那一疊只扣掉真的放進去的數量，目的地塞不下的留在原處。
+ */
+export function planSplit(from, fi, to, ti, opts, n) {
+  const a = from?.get(fi);
+  if (!a || a.safe || from.readonly || n < 1 || n >= a.qty) return null;
+  if (to?.grid && opts?.over != null && to.get(opts.over) === a) return null; // 放回自己身上
+  const { x, y, r, lock, ...rest } = a;
+  let held = { ...rest, qty: n };
+  if (r) held.r = true;
+  // 拆出來的那一份當成單獨的來源，不接受交換回來的東西
+  const move = planMove({ get: () => held, set: (i, it) => { held = it; }, accepts: () => false }, 0, to, ti, opts);
+  return move && plan(move.kind, () => { move(); a.qty -= n - (held?.qty ?? 0); });
+}
+
+/** 拆出 n 個放進收納（Grid 或 Carry）；全部放得下回傳 true，放不下的留在原處 */
+export function transferSplit(from, fi, store, n) {
+  const a = from?.get(fi);
+  if (!a || a.safe || from.readonly || n < 1 || n >= a.qty) return false;
+  const { x, y, r, lock, ...rest } = a, left = store.add({ ...rest, qty: n });
+  a.qty -= n - left;
+  return left <= 0;
+}
+
 /** 把 from 第 fi 格放進收納（Grid 或 Carry，自動堆疊、找空位）；全部放得下回傳 true，放不下的留在原處 */
 export function transfer(from, fi, store) {
   if (!from || from.readonly) return false;
   const it = from.get(fi);
-  if (!it) return false;
+  if (!it || it.safe) return false;
   if (!from.grid) {
     if (store.add(it) > 0) return false;
     takeOut(from, fi, it);
@@ -188,6 +222,9 @@ export function transfer(from, fi, store) {
   items.splice(at, 0, it); // 放不下：位置沒變，放回原處
   return false;
 }
+
+/** 能不能換到身上：武器、盔甲、背包、鐵匣、符文，以及裝得上武器的配件與刻印。右鍵只對這些（和醫療包）有作用 */
+export const canWear = (it) => ['weapon', 'armor', 'rune'].includes(ITEMS[it.id].cat) || !!packOf(it) || isVault(it) || !!modSlotOf(it.id);
 
 /** 物品在槽位欄位的第幾格（找不到 -1） */
 export function slotIndexOf(list, it, n) {

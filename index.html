@@ -39,6 +39,7 @@
     </div>
     <div id="buffs"></div>
     <div id="runes"></div>
+    <div id="hotbar" class="hotbar hidden"></div>
     <div id="rune-aim" class="hidden">左鍵確認 · 右鍵取消</div>
     <div id="weapon">
       <div id="w-name"></div>
@@ -124,7 +125,7 @@
     </div>
     <div id="inv-wins" class="fwin-layer"></div>
     <div class="inv-hint">
-      <span>左鍵：詳情 · 右鍵、Alt＋左鍵：快速移動 · 拖曳中按 R 旋轉 · 配件拖到武器可安裝或替換 · Delete、拖到外面：丟在地上</span>
+      <span>拖曳、Shift＋左鍵：搬移 · 右鍵：裝備、和屍體交換或使用醫療用品 · 雙擊：詳情 · Shift＋拖曳：拆分 · 拖曳中按 R 旋轉 · 指著物品按 4～9：放進快捷欄 · Delete、拖到外面：丟在地上</span>
       <button id="btn-close-inv">關閉</button>
     </div>
   </div>
@@ -286,7 +287,7 @@
       </section>
       <!-- 製作分頁：藏身處設施的配方與進度 -->
       <section id="sec-craft" class="trade-only">
-        <h3>製作 <span class="dim small">雜物換雜物，打完幾局後完成</span></h3>
+        <h3>製作</h3>
         <div id="craft-pane" class="side-pane"></div>
       </section>
       <!-- 軍械廳分頁：假人與武器架 -->
@@ -295,11 +296,10 @@
         <div id="armory-pane" class="side-pane"></div>
       </section>
       <section id="sec-stash">
-        <h3><span id="stash-title">倉庫</span> <span id="stash-count" class="dim"></span><button id="btn-stash-up" class="stash-only">擴建</button><span class="side-tabs trade-only"></span></h3>
+        <h3><span id="stash-title">倉庫</span> <span id="stash-count" class="dim"></span><button id="btn-stash-up" class="stash-only">擴建</button><button id="btn-table">暫存</button><button id="btn-sort" class="stash-only">整理</button><span class="side-tabs trade-only"></span></h3>
         <div id="stash-up" class="stash-only"></div>
         <div id="stash-grid" class="stash-scroll"></div>
-        <div class="btns stash-only">
-          <button id="btn-sort">整理</button>
+        <div id="stash-dev" class="btns stash-only">
           <button id="btn-restock" class="dev">Dev：補齊軍械庫</button>
           <button id="btn-trust" class="dev">Dev：商人信任全滿</button>
           <button id="btn-unlock" class="dev">Dev：全部解鎖</button>
@@ -313,7 +313,7 @@
         <div class="gear-l">
         <h3>武器</h3>
         <div id="load-weapons" class="grid wslots"></div>
-        <h3 title="陣亡會失去（鐵匣除外）；盔甲左鍵可修理">盔甲・背包・鐵匣</h3>
+        <h3 title="陣亡會失去（鐵匣除外）；盔甲雙擊可修理">盔甲・背包・鐵匣</h3>
         <div id="load-armor" class="grid rslots"></div>
         <h3 title="符文 Z／X／C、位移技能空白鍵；點技能可切換">符文手環・位移技能</h3>
         <div id="load-runes" class="grid rslots"></div>
@@ -321,9 +321,9 @@
         <div id="load-vault" class="vault-grid"></div>
         </div>
         <div class="gear-r">
-        <h3>口袋 <button id="btn-pockets-to-stash" class="h3-btn">口袋存入倉庫</button></h3>
+        <h3>口袋</h3>
         <div id="load-pockets"></div>
-        <h3>背包 <span id="load-count" class="dim"></span> <button id="btn-pack-to-stash" class="h3-btn">背包存入倉庫</button></h3>
+        <h3>背包 <span id="load-count" class="dim"></span></h3>
         <div id="load-bag"></div>
         <div class="stash-only">
           <p id="load-value" class="dim small"></p>
@@ -337,7 +337,13 @@
     <div id="skill-pop" class="boxed hidden"><div id="skill-select"></div></div>
     <!-- 準備：選地圖 → 預覽 → 進入戰局 -->
     <button id="btn-ready" class="primary">準備</button>
-    <div id="stash-wins" class="fwin-layer"></div>
+    <div id="stash-wins" class="fwin-layer">
+      <!-- 暫存：整理倉庫時先挪開東西的浮動視窗，清空了才能關閉或離開倉庫 -->
+      <div id="stash-table" class="fwin mod-panel boxed box-win hidden">
+        <div class="mp-head"><b>暫存</b><span class="dim small">Shift＋左鍵放進來或放回去</span><button id="btn-table-return">全部放回倉庫</button><button id="btn-table-close" title="清空後才能關閉">✕</button></div>
+        <div id="table-grid"></div>
+      </div>
+    </div>
     <div id="stash-toast"></div>
   </div>
 
@@ -401,6 +407,7 @@
         <div><dt><kbd>Q</kbd></dt><dd>刻印</dd></div>
         <div><dt><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></dt><dd>符文</dd></div>
         <div><dt><kbd>H</kbd></dt><dd>治療</dd></div>
+        <div><dt><kbd>4</kbd>～<kbd>9</kbd></dt><dd>快捷欄</dd></div>
         <div><dt><kbd>E</kbd></dt><dd>互動</dd></div>
         <div><dt><kbd>Tab</kbd></dt><dd>背包</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>地圖</dd></div>

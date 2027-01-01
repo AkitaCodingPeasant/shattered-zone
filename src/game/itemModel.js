@@ -34,7 +34,7 @@ const POSE = {
  * 涵蓋物品模型所有材質種類（單雙面、貼圖、透明、平面著色、發光）的幾件物品，用來預先編譯著色器。
  * 新增的物品模型用了這裡沒有的材質組合時，要補一件進來，否則第一次出現會卡頓。
  */
-export const MATERIAL_SAMPLES = ['arrow', 'helm_leather', 'longbow', 'rune_quake', 'eng_wave', 'bandage', 'medkit', 'leather', 'ruby', 'sun_sword'];
+export const MATERIAL_SAMPLES = ['arrow', 'helm_leather', 'longbow', 'rune_quake', 'eng_wave', 'kit_basic', 'box_potion', 'leather', 'ruby', 'sun_sword'];
 
 /** 這件物品用哪個模型：{ key 快取鍵, kind 視角, make() } 或 null（沒有圖示）。ref 是物品（武器的配件會改外觀）、物品 id，或 { fixedEngrave }（武器內建刻印，沒有對應的物品） */
 export function modelOf(ref) {

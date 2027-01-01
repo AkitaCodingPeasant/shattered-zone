@@ -1,11 +1,14 @@
-import { armoryItems, freshArmory } from './armory.js';
-import { START_MONEY, STASH_W, POCKETS } from '../config.js';
+import { armoryItems, freshArmory, rackGrid } from './armory.js';
+import { freshWorkshop } from './workshop.js';
+import { convertCrafts } from './crafting.js';
+import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
+import { OLD_MEDS, OLD_MEDS_LETTER, oldMedsWorth } from '../data/medkits.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
 import { START_CLOCK } from '../data/dayCycle.js';
@@ -99,7 +102,7 @@ const cleanText = (key, v) => {
 };
 
 /** 物品（連同容器裡的）是不是這個版本都認得 */
-const knownItems = (list) => (list ?? []).flat().every((it) => !it || (Object.hasOwn(ITEMS, it.id) && knownItems(it.contents)));
+const knownItems = (list) => (list ?? []).flat().every((it) => !it || ((Object.hasOwn(ITEMS, it.id) || OLD_MEDS.includes(it.id)) && knownItems(it.contents)));
 
 /** 讀匯入的檔案，回傳 { save } 或 { error 給玩家看的原因 }。只檢查，不寫入 */
 export function readSaveFile(text) {
@@ -107,8 +110,8 @@ export function readSaveFile(text) {
   try { file = JSON.parse(text, cleanText); } catch { return { error: '檔案損壞，或不是破碎邊境的存檔。' }; }
   if (file?.type !== FILE_MARK) return { error: '這不是破碎邊境的存檔檔案。' };
   try {
-    const { stash, loadout: lo, armory, mail, progress } = file.save;
-    const items = [stash, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
+    const { stash, table, loadout: lo, armory, mail, progress } = file.save;
+    const items = [stash, table, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
       ...(armory?.dolls ?? []).map((d) => [...d.armor, d.backpack]), ...(mail ?? []).map((m) => m.items)];
     if (!items.every(knownItems) || !(progress?.maps ?? []).every((id) => MAPS.some((m) => m.id === id))) return { error: '存檔裡有這個版本沒有的內容，可能來自較新的版本。請重新整理網頁再試一次。' };
     if (!Number.isFinite(file.save.money)) return { error: '存檔內容損壞，無法匯入。' };
@@ -184,21 +187,41 @@ export function stashOrMail(save, items, letter) {
   if (rest.length) sendMail(save, { ...letter, items: rest });
 }
 
+/**
+ * 倉庫的暫存：整理時先把東西挪開用，存在 save.table，只在倉庫畫面開著時有東西。
+ * 列數跟著內容增減，沒有上限；放進去用 addGrow。離開倉庫前要清空；中途關掉遊戲的話，下次讀檔送回倉庫（settleTable）。
+ */
+export function tableGrid(save) {
+  const grid = new Grid(TABLE_GRID.w, TABLE_GRID.minH, save.table ||= []);
+  const used = Math.max(0, ...grid.items.map((it) => it.y + grid.size(it)[1]));
+  if (used) grid.h = Math.max(TABLE_GRID.minH, used + TABLE_GRID.spare);
+  return grid;
+}
+
+/** 暫存的東西全部放回倉庫；回傳放不下、還留在暫存的件數 */
+export function returnTable(save) {
+  const table = tableGrid(save), g = stashGrid(save);
+  for (const it of [...table.items]) if (g.add(it) <= 0) table.items.splice(table.items.indexOf(it), 1);
+  return table.items.length;
+}
+
+/** 讀檔時：上次來不及收的送回倉庫，倉庫滿了寄到信箱 */
+function settleTable(save) {
+  if (save.table?.length && returnTable(save)) stashOrMail(save, save.table, { title: '暫存的東西放不下', text: '倉庫滿了，上次暫存的東西先放在這裡。' });
+  delete save.table;
+}
+
 /** 口袋格子（直接包住 loadout.pockets） */
 export const pocketGrid = (items) => new Grid(POCKETS, 1, items, { only1x1: true });
 
-/** 頭部裝備（尺寸都改過） */
-const isHelm = (it) => ITEMS[it.id].armor?.slot === 'head';
-
 /**
- * 格子或物品的尺寸改過時：超出邊界或互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
- * 頭盔最後才放，讓其他物品留在原位。
+ * 格子或物品的尺寸改過時：超出邊界、互相重疊的重新擺放，還是放不下的回傳（呼叫端放進倉庫）。
+ * 固定、鎖定的先放，盡量留在原位。
  */
 function refitGrid(g) {
   if (!g) return [];
-  const all = g.items.splice(0);
-  const bad = [];
-  for (const it of [...all.filter((o) => !isHelm(o)), ...all.filter(isHelm)]) {
+  const all = g.items.splice(0), kept = (it) => it.lock || it.safe, bad = [];
+  for (const it of [...all.filter(kept), ...all.filter((o) => !kept(o))]) {
     if (it.x != null && g.fits(it, it.x, it.y, !!it.r, it)) g.place(it, it.x, it.y, !!it.r);
     else bad.push(it);
   }
@@ -212,42 +235,32 @@ function stashAll(save, items) {
   g.sort();
 }
 
-/** 頭盔從 1×1 改成 2×2、面具 1×2、皮帽與頭環 2×1（resized 挑出這次改過尺寸的）：原位放不下的先找同一個格子的空位，再不行移到倉庫（信件附件留在信裡往下長） */
-function refitHelms(save, resized) {
-  const rest = [];
-  const refit = (g) => {
-    if (!g.items.some(resized)) return [];
-    for (const it of g.items) if (resized(it)) delete it.r;
-    return refitGrid(g);
-  };
-  const visit = (items) => {
+/**
+ * 物品、背包、容器或武器架的尺寸改過後，把存檔裡所有格子重排一次。背包、容器、武器架放不下的移到倉庫；
+ * 倉庫也放不下就先整理，再不行往下長（超出等級的留著，可以拿走）。信件附件留在信裡往下長。
+ * 以後再改尺寸時，把 SIZE_VERSION 加 1 就會對舊存檔再做一次。
+ */
+const SIZE_VERSION = 3;
+function refitAll(save) {
+  const lo = save.loadout, rest = [];
+  const inside = (items) => {
     for (const g of items.filter(Boolean).map(innerGrid).filter(Boolean)) {
-      rest.push(...refit(g));
-      visit(g.items);
+      rest.push(...refitGrid(g));
+      inside(g.items);
     }
   };
-  const lo = save.loadout;
-  rest.push(...refit(pocketGrid(lo.pockets)));
-  visit([lo.backpack, lo.vault, ...save.stash]);
-  for (const m of save.mail || []) {
+  rest.push(...refitGrid(pocketGrid(lo.pockets)), ...refitGrid(rackGrid(save)));
+  inside([lo.backpack, lo.vault, ...armoryItems(save), ...save.stash, ...(save.table ?? [])]);
+  for (const m of save.mail) {
     const g = mailGrid(m);
-    for (const it of refit(g)) g.addGrow(it, 9999);
-    visit(m.items);
+    for (const it of refitGrid(g)) g.addGrow(it, 9999);
+    inside(m.items);
   }
-  rest.push(...refit(stashGrid(save)));
-  const g = stashGrid(save); // 不整理倉庫，只找空位補進去
-  for (const it of rest) g.addGrow(it, 9999);
-}
-
-/** 武器箱內部從 12×6 縮成 10×4：落在箱外的武器重新擺放，裝不下的移到倉庫空位 */
-function refitWeaponBoxes(save) {
-  const rest = [];
-  for (const it of save.stash) {
-    const g = it.id === 'box_weapons' ? boxGrid(it) : null;
-    if (g?.items.some((o) => !g.fits(o, o.x, o.y))) rest.push(...refitGrid(g));
-  }
-  const g = stashGrid(save);
-  for (const it of rest) g.addGrow(it, 9999);
+  const stash = stashGrid(save);
+  rest.push(...refitGrid(stash));
+  let full = false;
+  for (const it of rest) if (stash.add(it) > 0) { stash.addGrow(it, 9999); full = true; }
+  if (full) stash.sort();
 }
 
 /** 武器改成內建刻印後沒有刻印槽：裝著的銀片退回倉庫 */
@@ -296,13 +309,29 @@ function dropRemovedItems(save) {
   for (const list of [save.stash, lo.pockets, lo.bag, lo.backpack?.contents, lo.vault?.contents, ...(save.mail || []).map((m) => m.items)]) clean(list);
 }
 
+/** 繃帶與治療藥劑改成醫療包：全部收回，用一封系統信寄等值的醫療包。舊物品已經沒有定義，要在其他轉換之前做 */
+function swapOldMeds(save) {
+  const had = { bandage: 0, medkit: 0 };
+  const take = (list) => {
+    for (let i = (list?.length ?? 0) - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it && Object.hasOwn(had, it.id)) { had[it.id] += it.qty; list.splice(i, 1); }
+      else take(it?.contents);
+    }
+  };
+  const lo = save.loadout;
+  for (const list of [save.stash, save.table, save.shipment, lo.pockets, lo.bag, [lo.backpack, lo.vault], save.armory && armoryItems(save), ...(save.mail || []).map((m) => m.items)]) take(list);
+  const items = oldMedsWorth(had);
+  if (!items.length) return;
+  const list = [had.bandage && `繃帶 ×${had.bandage}`, had.medkit && `治療藥劑 ×${had.medkit}`].filter(Boolean).join('、');
+  sendMail(save, { title: OLD_MEDS_LETTER.title, text: OLD_MEDS_LETTER.text.replace('{清單}', list), items: items.map(([id, n]) => makeItem(id, n)) });
+}
+
 /** 起始物資：[物品 id, 數量]。離開新手關後由奧托給玩家（演出 hideout_arrival），前四件直接穿上 */
 const START_GEAR = [
-  ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_small', 1],
-  ['musket', 1], ['militiagun', 2], ['handxbow', 2],
-  ['longsword', 2], ['spear', 2],
-  ['ball', 200], ['bolt', 200], ['bandage', 25],
-  ['armor_studded', 1], ['helm_iron', 1], ['bag_pouch', 2],
+  ['crossbow', 1], ['armor_leather', 1], ['helm_leather', 1], ['bag_pouch', 1],
+  ['militiagun', 1], ['dagger', 1],
+  ['ball', 40], ['bolt', 40], ['kit_basic', 5],
 ];
 
 const OPENING_KEY = 'grayzone_opening_done';
@@ -310,7 +339,7 @@ const OPENING_KEY = 'grayzone_opening_done';
 export const openingSeen = () => !!localStorage.getItem(OPENING_KEY);
 export const markOpeningSeen = () => localStorage.setItem(OPENING_KEY, '1');
 
-/** 起始裝備穿到空的欄位，弩矢和繃帶各帶一疊。回傳 [穿上的部位（演出步驟 wear 的名稱）, 放不下的] */
+/** 起始裝備穿到空的欄位，弩矢帶一疊、布包帶兩個。回傳 [穿上的部位（演出步驟 wear 的名稱）, 放不下的] */
 function wearStartGear(lo, items) {
   const worn = [], left = [];
   const slots = { crossbow: [lo.weapons, slotsFor('crossbow')], armor_leather: [lo.armor, [0], 'armor'], helm_leather: [lo.armor, [1], 'helm'] };
@@ -318,14 +347,14 @@ function wearStartGear(lo, items) {
     const [list, places, part] = slots[it.id] ?? [];
     delete slots[it.id]; // 同一種只穿一件，其他進倉庫
     const at = places?.find((i) => !list[i]);
-    if (it.id === 'bag_small' && !lo.backpack) { lo.backpack = it; worn.push('pack'); }
+    if (it.id === 'bag_pouch' && !lo.backpack) { lo.backpack = it; worn.push('pack'); }
     else if (at != null) {
       list[at] = it;
       if (part) worn.push(part);
     } else left.push(it);
   }
-  for (const id of ['bolt', 'bandage']) {
-    const supply = left.find((it) => it.id === id), n = Math.min(supply.qty, ITEMS[id].stack);
+  for (const id of ['bolt', 'kit_basic', 'kit_basic']) {
+    const supply = left.find((it) => it.id === id && it.qty > 0), n = Math.min(supply.qty, ITEMS[id].stack);
     supply.qty -= n - [pocketGrid(lo.pockets), packGrid(lo.backpack)].filter(Boolean).reduce((rest, g) => (rest ? g.add(makeItem(id, rest)) : 0), n);
   }
   return [worn, left.filter((it) => it.qty !== 0)];
@@ -372,9 +401,8 @@ export function defaultSave() {
     gotRifleV1: true,
     gotBossRelicsV1: true, // 補發只給舊存檔，新存檔要自己打 Boss 拿
     gridV1: true,          // 格子背包
-    packSizeV2: true,      // 遠征背包 5×7、拾荒者腰包
-    helmSizeV1: true,      // 頭盔 2×2、面具 1×2
-    helmSizeV2: true,      // 皮帽、頭環 2×1
+    packSizeV2: true,      // 送過拾荒者腰包
+    sizeV: SIZE_VERSION,   // 格子與物品尺寸的版本（refitAll）
     gotVaultV1: true,      // 貼身鐵匣
     stats: { raids: 0, extracted: 0, deaths: 0, kills: 0, earned: 0 },
     quests: {},  // 任務進度（game/quests.js）
@@ -385,6 +413,7 @@ export function defaultSave() {
     mode: DEFAULT_MODE, // 難度（data/gameModes.js）
     clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
+    workshop: freshWorkshop(), // 藏身處的工作室（core/workshop.js）
     // raidEvents 隨機事件累積的時間，第一次進戰局時建立（game/raidEvents.js 的 freshEventClock）
     achievements: freshAchievements(), // 成就（core/achievements.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
@@ -407,6 +436,7 @@ function parseSave(raw) {
   try {
     const s = JSON.parse(raw);
     if (s && s.stash && s.loadout) {
+      swapOldMeds(s);
       // 商人重做：舊商人的任務紀錄清空，信任與解鎖從頭開始
       if (!s.progress) {
         s.progress = freshProgress();
@@ -488,35 +518,37 @@ function parseSave(raw) {
         s.loadout.pockets = [];
         s.loadout.backpack = backpack;
       }
-      // 背包尺寸調整（遠征背包 6×6 → 5×7）：放不下的內容物移到倉庫；拾荒者腰包送一個
+      // 拾荒者腰包：舊存檔送一個
       if (!s.packSizeV2) {
         s.packSizeV2 = true;
-        const rest = [s.loadout.backpack, ...s.stash].filter(Boolean).flatMap((it) => refitGrid(packGrid(it)));
-        const g = stashGrid(s); // 不整理倉庫，只找空位補進去
-        for (const it of [...rest, makeItem('bag_pouch')]) g.addGrow(it, 9999);
+        stashGrid(s).addGrow(makeItem('bag_pouch'), 9999);
       }
       // 貼身鐵匣：舊存檔直接裝上一個熟鐵匣（只送一次）
       if (!s.gotVaultV1) {
         s.gotVaultV1 = true;
         s.loadout.vault ||= makeItem('vault_iron');
       }
-      if (!s.helmSizeV2) {
-        const all = !s.helmSizeV1;
-        s.helmSizeV1 = s.helmSizeV2 = true;
-        refitHelms(s, all ? isHelm : (it) => it.id === 'helm_leather' || it.id === 'helm_circlet');
-      }
       splitCalibers(s);
       returnEngraves(s);
-      refitWeaponBoxes(s);
       s.quests ||= {};
       s.mail ||= [];
       s.crafts ||= {};
+      convertCrafts(s);
       s.armory ||= freshArmory();
+      s.workshop ||= freshWorkshop();
       s.clock ??= START_CLOCK;
       s.mode = gameMode(s.mode).id;
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
+      if (s.sizeV !== SIZE_VERSION) {
+        s.sizeV = SIZE_VERSION;
+        delete s.helmSizeV1;
+        delete s.helmSizeV2;
+        refitAll(s);
+      }
       delete s.keep; // 以前的「標記保留」
       s.seenScenes ||= [];
+      delete s.hotbar; // 以前的快捷欄記物品種類，現在記在物品上（it.hot）
+      settleTable(s);
       loadAchievements(s);
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;

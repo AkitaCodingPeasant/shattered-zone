@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RACK_WALL } from '../data/hideout.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const SIZE = 256;
+const SIZE = 512;
 // 貼圖分區（像素：x, y, 寬, 高）
 const AREA = {
   planks: [0, 0, 64, 64],  // 車斗：三片橫向木板
@@ -20,7 +20,6 @@ const AREA = {
   rings: [64, 128, 64, 64], // 鋸面：樹皮圈與年輪
   iron: [128, 128, 64, 64], // 鐵件
   goods: [192, 128, 64, 64], // 貨架正面：兩層書冊與瓶罐
-  ember: [0, 192, 32, 32], // 爐火
   linen: [32, 192, 32, 32], // 床單
   crimson: [64, 192, 32, 32], // 腥紅符文（自發光）
   steel: [96, 192, 32, 32], // 還沒刻印的空白刀身
@@ -30,6 +29,19 @@ const AREA = {
   gold: [224, 192, 32, 32], // 金色滾邊
   stone: [192, 64, 64, 64], // 切好的石材：淺色石面、磨鈍的邊、上緣的鑿孔
   glass: [0, 224, 32, 32], // 鏡面：淺藍底加兩道斜的反光
+  masonry: [0, 256, 128, 160], // 爐灶的砌石：交錯的石塊與灰縫，每公尺 64 像素（見 masonry()）
+  soot: [128, 256, 32, 64], // 爐膛內壁：越往上燻得越黑
+  coals: [160, 256, 32, 32], // 炭火（自發光）
+  flame: [192, 256, 32, 64], // 火焰：根部亮黃、尖端橘紅（自發光）
+  melt: [224, 256, 32, 32], // 熔爐裡的鐵水：橘黃液面浮著暗色的渣（自發光）
+  drum: [256, 0, 64, 64], // 圓柱石段：上下各一道接縫
+  awningTeal: [320, 0, 64, 64], // 攤位棚布：青綠與赭黃直條
+  awningRed: [384, 0, 64, 64],
+  water: [448, 0, 64, 64], // 池水：幾圈淡淡的水紋
+  flag: [384, 64, 64, 96], // 紅旗：赭黃滾邊與菱形徽記
+  quilt: [448, 64, 64, 64], // 毛毯：橄欖綠底加淺色橫條
+  meat: [448, 128, 32, 32], // 燻肉
+  fruit: [480, 128, 32, 32], // 攤位上的蔬果
 };
 const BAYS = 3; // 車篷分幾段（段與段之間是篷架）
 
@@ -41,7 +53,7 @@ function propMaterial() {
   }));
 }
 
-/** 自發光貼圖：只有腥紅符文與鐵水兩區會亮，其餘全黑 */
+/** 自發光貼圖：只有腥紅符文、鐵水與各種爐火會亮，其餘全黑 */
 function glowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -52,9 +64,95 @@ function glowTexture() {
     c.fillStyle = color;
     c.fillRect(...AREA[name]);
   }
+  paintFire(c);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/** 炭火與火焰，顏色貼圖和自發光貼圖畫同樣的圖 */
+function paintFire(c) {
+  const [x, y, w, h] = AREA.coals, [fx, fy, fw, fh] = AREA.flame;
+  c.fillStyle = '#7a2412';
+  c.fillRect(x, y, w, h);
+  for (const [cx, cy, r, color] of [ // 大小不一的炭塊
+    [7, 7, 6, '#c94f1e'], [20, 6, 5, '#e8702a'], [28, 14, 4, '#b8401a'], [13, 17, 6, '#ee8a34'], [24, 23, 6, '#d25a22'], [6, 26, 5, '#e8702a'], [16, 28, 3.5, '#b8401a'],
+  ]) {
+    c.fillStyle = color;
+    c.beginPath(); c.arc(x + cx, y + cy, r, 0, Math.PI * 2, false); c.fill();
+  }
+  const [mx, my, mw, mh] = AREA.melt;
+  c.fillStyle = '#ef8a35';
+  c.fillRect(mx, my, mw, mh);
+  c.fillStyle = '#f2993f';
+  c.fillRect(mx + 5, my + 5, 22, 22);
+  c.fillStyle = '#c25a22';
+  for (const [x1, y1, w1, h1] of [[4, 7, 9, 3], [17, 12, 10, 3], [8, 20, 8, 3], [20, 24, 7, 2]]) c.fillRect(mx + x1, my + y1, w1, h1);
+  const heat = c.createLinearGradient(0, fy, 0, fy + fh);
+  for (const [at, color] of [[0, '#d9481c'], [0.45, '#f0802c'], [1, '#ffd070']]) heat.addColorStop(at, color);
+  c.fillStyle = heat;
+  c.fillRect(fx, fy, fw, fh);
+}
+
+/** 砌石：每層高 20 像素，石塊寬窄交錯，明暗差距小；上緣一道淺邊表示受光 */
+function paintMasonry(c) {
+  const [x0, y0, w, h] = AREA.masonry, tones = ['#7f786d', '#867e72', '#7a736a', '#837a6d', '#7c766d'];
+  const widths = [[46, 34, 48], [28, 52, 48], [52, 44, 32], [36, 40, 52]];
+  c.fillStyle = '#676057';
+  c.fillRect(x0, y0, w, h);
+  for (let row = 0; row < h / 20; row++) {
+    let x = 0;
+    widths[row % 4].forEach((width, k) => {
+      const left = x0 + x + 1, top = y0 + row * 20 + 1;
+      c.fillStyle = tones[(row * 2 + k * 3) % tones.length];
+      c.fillRect(left, top, width - 2, 18);
+      c.fillStyle = 'rgba(255,240,215,.13)';
+      c.fillRect(left, top, width - 2, 3);
+      x += width;
+    });
+  }
+}
+
+/** 棚布、旗幟、毛毯，以及石柱、池水與食物 */
+function paintCloths(c) {
+  const at = (name, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(AREA[name][0] + x, AREA[name][1] + y, w, h); };
+  const diamond = (name, color, x, y, rx, ry) => {
+    const [x0, y0] = AREA[name];
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x0 + x, y0 + y - ry); c.lineTo(x0 + x + rx, y0 + y); c.lineTo(x0 + x, y0 + y + ry); c.lineTo(x0 + x - rx, y0 + y);
+    c.fill();
+  };
+  at('drum', '#7b756b', 0, 0, 64, 64);
+  for (let k = 0; k < 8; k++) at('drum', k % 2 ? '#817b70' : '#777167', k * 8, 0, 8, 64);
+  at('drum', 'rgba(255,240,215,.16)', 0, 3, 64, 4);
+  for (const y of [0, 61]) at('drum', '#5d574f', 0, y, 64, 3);
+  for (const [name, color, dark] of [['awningTeal', '#427371', '#386462'], ['awningRed', '#8c5348', '#7a473e']]) {
+    at(name, color, 0, 0, 64, 64);
+    for (let k = 0; k < 3; k++) { at(name, '#b99a63', 9 + k * 19, 0, 9, 64); at(name, dark, 18 + k * 19, 0, 2, 64); }
+    at(name, 'rgba(0,0,0,.18)', 0, 58, 64, 6);
+  }
+  at('water', '#477681', 0, 0, 64, 64);
+  for (const [radius, alpha] of [[25, 0.12], [16, 0.16], [8, 0.2]]) {
+    c.strokeStyle = `rgba(200,232,236,${alpha})`;
+    c.lineWidth = 2.5;
+    c.beginPath(); c.arc(AREA.water[0] + 32, AREA.water[1] + 32, radius, 0, Math.PI * 2); c.stroke();
+  }
+  at('flag', '#8c4a40', 0, 0, 64, 96);
+  for (const x of [0, 59]) at('flag', '#b58a50', x, 0, 5, 96);
+  at('flag', '#b58a50', 0, 0, 64, 5);
+  diamond('flag', '#c49a5c', 32, 40, 17, 24);
+  diamond('flag', '#8c4a40', 32, 40, 9, 13);
+  at('quilt', '#747050', 0, 0, 64, 64);
+  at('quilt', '#a59b7c', 0, 0, 64, 9); // 翻摺的被頭
+  for (const y of [22, 44]) { at('quilt', '#8d8765', 0, y, 64, 7); at('quilt', '#666245', 0, y + 7, 64, 2); }
+  at('meat', '#7d4433', 0, 0, 32, 32);
+  at('meat', '#93583f', 6, 4, 8, 22);
+  at('fruit', '#4b3526', 0, 0, 32, 32);
+  for (let k = 0; k < 9; k++) {
+    c.fillStyle = ['#a8503a', '#b98a3e', '#6f7f45'][(k + (k / 3 | 0)) % 3];
+    c.beginPath(); c.arc(AREA.fruit[0] + 6 + (k % 3) * 10, AREA.fruit[1] + 6 + (k / 3 | 0) * 10, 4.6, 0, Math.PI * 2); c.fill();
+  }
 }
 
 function propTexture() {
@@ -64,6 +162,9 @@ function propTexture() {
   const fill = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
   ['#8d6446', '#7f583c', '#956b4b'].forEach((color, r) => {
     fill(color, 0, r * 21.4, 64, 21.4);
+    // 木紋：幾道低對比的長紋，上緣一道受光的淺邊
+    fill('rgba(255,225,185,.10)', 0, r * 21.4, 64, 2);
+    for (const [x, y, w] of [[0, 6, 26], [34, 8, 30], [12, 13, 34], [52, 15, 12]]) fill('rgba(60,34,20,.13)', (x + r * 19) % 64, r * 21.4 + y, Math.min(w, 64 - ((x + r * 19) % 64)), 1.5);
     fill('#4c3324', 0, (r + 1) * 21.4 - 2, 64, 2);
   });
   fill('#5f412e', 64, 0, 32, 32);
@@ -100,9 +201,6 @@ function propTexture() {
     fill(color, 196 + k * 7, 134 + (k % 3) * 2, 5, 24 - (k % 3) * 2);
     fill(color, 196 + ((k * 3) % 8) * 7, 166 + (k % 2) * 4, 5, 22 - (k % 2) * 4);
   });
-  fill('#7c2f16', 0, 192, 32, 32);
-  fill('#e2742a', 4, 200, 24, 24);
-  fill('#f6bd55', 9, 208, 14, 16);
   fill('#a39a86', 32, 192, 32, 32);
   fill('#c21a2e', 64, 192, 32, 32);
   fill('#a9b0b4', 96, 192, 32, 32);
@@ -117,6 +215,14 @@ function propTexture() {
     c.moveTo(x + 9, 224); c.lineTo(x + 9 + w, 224); c.lineTo(x + w, 256); c.lineTo(x, 256);
     c.fill();
   }
+  paintMasonry(c);
+  paintFire(c);
+  paintCloths(c);
+  const soot = c.createLinearGradient(0, 256, 0, 320);
+  soot.addColorStop(0, '#1d1916');
+  soot.addColorStop(1, '#4d3a2e');
+  c.fillStyle = soot;
+  c.fillRect(...AREA.soot);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -329,7 +435,7 @@ function bunkGeometry() {
     box('beam', [0.94, 0.46, 0.08], [0, 0.23, 0.93]),
     box('linen', [0.8, 0.14, 1.72], [0, 0.46, 0]),
     box('linen', [0.56, 0.1, 0.34], [0, 0.57, -0.66]),
-    box('canvas', [0.84, 0.08, 0.86], [0, 0.55, 0.42]),
+    box('quilt', [0.88, 0.2, 1.14], [0, 0.49, 0.32]),
   ]);
 }
 
@@ -371,14 +477,45 @@ function barrelsGeometry() {
   ]));
 }
 
-/** 爐灶：石砌爐身、朝南的爐口與煙囪（鍛造和烹煮共用） */
+/** 砌石方塊：依實際位置貼圖（2 公尺寬、2.5 公尺高一張），相鄰的方塊石縫會接上。底面在 y；span 把石塊放大幾倍 */
+function masonry([w, h, d], [x, y, z], span = 1) {
+  const geometry = new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+  const { position, normal, uv } = geometry.attributes;
+  for (let k = 0; k < uv.count; k++) {
+    const px = position.getX(k) / span, py = position.getY(k) / span, pz = position.getZ(k) / span;
+    const side = Math.abs(normal.getX(k)) > 0.5, flat = Math.abs(normal.getY(k)) > 0.5;
+    uv.setXY(k, ((side ? pz : px) + 1) / 2, (flat ? 1 - pz : py) / 2.5);
+  }
+  return mapTo(geometry, 'masonry');
+}
+
+/** 爐灶：石砌爐身、朝南的爐膛（柴火會發光）、鐵灶面與煙囪（鍛造和烹煮共用） */
 function stoveGeometry() {
+  const flame = (radius, height, x, z) => mapTo(new THREE.ConeGeometry(radius, height, 5).translate(x, 0.2 + height / 2, z), 'flame');
+  const log = (x, y, z, yaw) => [
+    mapTo(new THREE.CylinderGeometry(0.065, 0.065, 0.62, 6, 1, true).rotateZ(Math.PI / 2).rotateY(yaw).translate(x, y, z), 'bark'),
+    ...[-1, 1].map((s) => mapTo(new THREE.CircleGeometry(0.065, 6).rotateY(s * Math.PI / 2 + yaw).translate(x + s * 0.31 * Math.cos(yaw), y, z - s * 0.31 * Math.sin(yaw)), 'rings')),
+  ];
   return merge([
-    ashlar([1.8, 0.95, 1.5], [0, 0, -0.1]),
-    ashlar([1.0, 1.3, 0.8], [0, 0.95, -0.42]),
-    box('ember', [0.9, 0.5, 0.04], [0, 0.42, 0.66]),
-    box('iron', [1.1, 0.1, 0.14], [0, 0.74, 0.68]),
-    box('iron', [1.3, 0.06, 0.5], [0, 0.98, 0.32]),
+    // 爐身：左右兩墩、後牆與過梁圍出爐膛，前面鋪一塊爐床石
+    masonry([1.9, 0.1, 1.8], [0, 0, 0]),
+    ...[-0.69, 0.69].map((x) => masonry([0.42, 0.85, 1.5], [x, 0.1, -0.1])),
+    masonry([0.96, 0.85, 0.9], [0, 0.1, -0.4]),
+    masonry([0.96, 0.17, 0.5], [0, 0.78, 0.4]),
+    // 爐膛：燻黑的內壁、炭火、兩根柴與火焰
+    box('soot', [0.96, 0.68, 0.02], [0, 0.44, 0.06]),
+    ...[-0.475, 0.475].map((x) => box('soot', [0.02, 0.68, 0.56], [x, 0.44, 0.34])),
+    box('coals', [0.84, 0.06, 0.52], [0, 0.13, 0.4]),
+    ...log(-0.02, 0.22, 0.54, 0.12), ...log(0.03, 0.24, 0.32, -0.16),
+    flame(0.14, 0.5, 0.02, 0.43), flame(0.11, 0.34, -0.22, 0.45), flame(0.11, 0.3, 0.24, 0.42),
+    // 鐵件：爐口上緣與灶面
+    box('iron', [1.14, 0.08, 0.1], [0, 0.8, 0.68]),
+    box('iron', [1.3, 0.05, 0.46], [0, 0.975, 0.36]),
+    // 煙囪：肩部收窄，頂端一圈壓頂石和黑色煙道
+    masonry([1.2, 0.2, 0.96], [0, 0.95, -0.36]),
+    masonry([0.96, 0.96, 0.76], [0, 1.15, -0.42]),
+    masonry([1.1, 0.14, 0.9], [0, 2.11, -0.42]),
+    box('soot', [0.62, 0.02, 0.42], [0, 2.25, -0.42]),
   ]);
 }
 
@@ -407,15 +544,15 @@ function blanksGeometry() {
 /** 大熔爐：四公尺見方的石砌爐身、收窄的爐頂，南北兩面都有爐口 */
 function furnaceGeometry() {
   const parts = [
-    ashlar([3.9, 0.5, 3.9], [0, 0, 0]),
-    ashlar([3.3, 1.5, 3.3], [0, 0.5, 0]),
-    ashlar([2.3, 0.9, 2.3], [0, 2, 0]),
+    masonry([3.9, 0.5, 3.9], [0, 0, 0], 2),
+    masonry([3.3, 1.5, 3.3], [0, 0.5, 0], 2),
+    masonry([2.3, 0.9, 2.3], [0, 2, 0], 2),
     box('iron', [3.42, 0.16, 3.42], [0, 1.62, 0]),
     box('iron', [2.42, 0.14, 2.42], [0, 2.8, 0]),
-    box('molten', [1.6, 0.05, 1.6], [0, 2.89, 0]),
+    box('melt', [1.6, 0.05, 1.6], [0, 2.89, 0]),
   ];
   for (const s of [-1, 1]) {
-    parts.push(box('molten', [1.3, 0.8, 0.05], [0, 1.02, s * 1.66]), box('iron', [1.56, 0.12, 0.16], [0, 1.48, s * 1.68]));
+    parts.push(box('flame', [1.3, 0.8, 0.05], [0, 1.02, s * 1.66]), box('iron', [1.56, 0.12, 0.16], [0, 1.48, s * 1.68]));
     for (const x of [-0.4, 0, 0.4]) parts.push(box('iron', [0.07, 0.84, 0.07], [x, 1.02, s * 1.71]));
     parts.push(box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, 0.9]), box('iron', [0.16, 1.5, 0.16], [s * 1.7, 1.25, -0.9]));
   }
@@ -445,13 +582,17 @@ function engraverGeometry() {
   return merge(parts);
 }
 
-/** 石柱：方形柱基、八角柱身與柱頭 */
+/** 大石柱：方座、三段石鼓砌成的八角柱身、上下柱箍與方頂 */
 function pillarGeometry() {
+  const drum = (r0, r1, h, y) => mapTo(new THREE.CylinderGeometry(r0, r1, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0), 'drum');
   return merge([
-    ashlar([1.9, 0.4, 1.9], [0, 0, 0]),
-    mapTo(new THREE.CylinderGeometry(0.66, 0.74, 2.1, 8).rotateY(Math.PI / 8).translate(0, 1.45, 0), 'stone'),
+    masonry([1.9, 0.3, 1.9], [0, 0, 0]),
+    ashlar([1.64, 0.12, 1.64], [0, 0.3, 0]),
+    drum(0.8, 0.84, 0.16, 0.42),
+    drum(0.7, 0.74, 0.62, 0.58), drum(0.68, 0.7, 0.62, 1.2), drum(0.64, 0.68, 0.5, 1.82),
+    drum(0.8, 0.68, 0.14, 2.32),
+    box('gold', [1.56, 0.07, 1.56], [0, 2.47, 0]),
     ashlar([1.7, 0.3, 1.7], [0, 2.5, 0]),
-    box('gold', [1.56, 0.07, 1.56], [0, 2.46, 0]),
   ]);
 }
 
@@ -481,7 +622,7 @@ function throneGeometry() {
   ]);
 }
 
-/** 長地毯：4×3 公尺一段，兩側金邊，沿東西向接起來 */
+/** 地毯：深藍織毯、兩道金邊，薄薄一層貼在地上（使用者偏好素面，不加花紋） */
 function carpetGeometry() {
   return merge([
     box('rug', [4, 0.024, 2.6], [0, 0.012, 0]),
@@ -578,11 +719,75 @@ function clothGeometry() {
 
 /** 燻魚架：低矮的木架上掛著一排魚 */
 function smokerackGeometry() {
+  const meat = (x, z) => mapTo(new THREE.CylinderGeometry(0.05, 0.11, 0.4, 6).translate(x, 0.72, z), 'meat');
   return merge([
     ...[-1.3, 1.3].map((x) => box('beam', [0.12, 1.05, 0.5], [x, 0.52, 0])),
     box('beam', [2.8, 0.08, 0.08], [0, 1.02, -0.16]), box('beam', [2.8, 0.08, 0.08], [0, 1.02, 0.16]),
-    ...Array.from({ length: 6 }, (_, k) => box('iron', [0.16, 0.46, 0.1], [-1 + k * 0.4, 0.74, k % 2 ? 0.16 : -0.16])),
-    box('ember', [1.6, 0.08, 0.5], [0, 0.06, 0]),
+    ...Array.from({ length: 6 }, (_, k) => [meat(-1 + k * 0.4, k % 2 ? 0.16 : -0.16), box('iron', [0.03, 0.1, 0.03], [-1 + k * 0.4, 0.95, k % 2 ? 0.16 : -0.16])]).flat(),
+    // 石頭圍起來的炭火
+    ...[-0.4, 0, 0.4].map((x) => box('coals', [0.4, 0.08, 0.4], [x, 0.06, 0])),
+    ...[-0.27, 0.27].map((z) => ashlar([1.4, 0.13, 0.14], [0, 0, z])), ...[-0.68, 0.68].map((x) => ashlar([0.14, 0.13, 0.42], [x, 0, 0])),
+  ]);
+}
+
+/** 攤位：木櫃台、四根柱子、往前斜的條紋棚布與垂邊，前面斜放兩箱蔬果 */
+function stallGeometry(cloth = 'awningTeal') {
+  const parts = [
+    box('planks', [1.58, 0.72, 0.8], [0, 0.36, 0.1]), box('beam', [1.68, 0.1, 0.9], [0, 0.77, 0.1]),
+    ...[-0.8, 0.8].flatMap((x) => [box('beam', [0.1, 1.86, 0.1], [x, 0.93, -0.55]), box('beam', [0.1, 1.5, 0.1], [x, 0.75, 0.55])]),
+    box(cloth, [1.86, 0.07, 1.4], [0, 1.72, 0], 0.27),
+    ...[-0.42, 0.42].flatMap((x) => [box('crate', [0.72, 0.2, 0.44], [x, 0.46, 0.74], 0.5), box('fruit', [0.6, 0.06, 0.34], [x, 0.56, 0.79], 0.5)]),
+  ];
+  for (let k = 0; k < 6; k++) { // 棚布前緣的三角垂邊
+    const flap = new THREE.BoxGeometry(0.31, 0.24, 0.04, 2, 1, 1), { position } = flap.attributes;
+    for (let i = 0; i < position.count; i++) if (position.getY(i) < 0 && Math.abs(position.getX(i)) > 0.01) position.setY(i, -0.02);
+    flap.computeVertexNormals();
+    if (k % 2 === 0) for (let i = 0, { uv } = flap.attributes; i < uv.count; i++) uv.setXY(i, 0.04, 0.5); // 取棚布的底色
+    parts.push(mapTo(flap.translate(-0.775 + k * 0.31, 1.42, 0.68), k % 2 ? 'gold' : cloth));
+  }
+  return merge(parts);
+}
+
+/** 噴泉：八角石階與水池，中央石柱托著小水盤 */
+function fountainGeometry() {
+  const lathe = (points, name) => mapTo(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), 8), name);
+  const pool = (radius, y) => mapTo(new THREE.CircleGeometry(radius, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8).translate(0, y, 0), 'water');
+  return merge([
+    lathe([[0.98, 0], [0.98, 0.14], [0.86, 0.14]], 'drum'),
+    lathe([[0.84, 0.14], [0.84, 0.44], [0.9, 0.46], [0.9, 0.54], [0.72, 0.54], [0.72, 0.3]], 'drum'),
+    pool(0.74, 0.44).rotateY(Math.PI / 8),
+    lathe([[0.2, 0.4], [0.13, 0.55], [0.13, 0.82], [0.42, 0.92], [0.42, 0.99], [0.34, 0.99], [0.34, 0.92]], 'drum'),
+    pool(0.36, 0.955).rotateY(Math.PI / 8),
+    lathe([[0.07, 0.94], [0.05, 1.08], [0, 1.12]], 'drum'),
+  ]);
+}
+
+/** 紀念碑：兩階石座、嵌著銅牌的碑座與收尖的方碑 */
+function monumentGeometry() {
+  const taper = (top, bottom, h, y) => mapTo(new THREE.CylinderGeometry(top * Math.SQRT1_2, bottom * Math.SQRT1_2, h, 4).rotateY(Math.PI / 4).translate(0, y + h / 2, 0), 'drum');
+  return merge([
+    masonry([1.8, 0.22, 1.8], [0, 0, 0]), masonry([1.4, 0.2, 1.4], [0, 0.22, 0]),
+    ashlar([0.96, 0.5, 0.96], [0, 0.42, 0]), ashlar([1.08, 0.1, 1.08], [0, 0.92, 0]),
+    ...[-1, 1].map((s) => box('gold', [0.52, 0.26, 0.03], [0, 0.67, s * 0.49])),
+    taper(0.46, 0.7, 1.1, 1.02), taper(0, 0.46, 0.26, 2.12),
+  ]);
+}
+
+/** 旗幟：石座上的旗桿，掛著燕尾紅旗 */
+function bannerGeometry() {
+  const flag = new THREE.BoxGeometry(0.76, 1.16, 0.05, 2, 1, 1), { position, uv } = flag.attributes;
+  for (let k = 0; k < position.count; k++) {
+    if (position.getY(k) > 0 || Math.abs(position.getX(k)) > 0.01) continue;
+    position.setY(k, -0.36); // 下緣中間往上收成燕尾
+    if (Math.abs(position.getZ(k)) > 0.02) uv.setY(k, 0.19);
+  }
+  flag.computeVertexNormals();
+  return merge([
+    ashlar([0.34, 0.16, 0.34], [-0.66, 0, 0.72]),
+    mapTo(new THREE.CylinderGeometry(0.045, 0.055, 2.7, 6).translate(-0.66, 1.45, 0.72), 'beam'),
+    mapTo(new THREE.ConeGeometry(0.08, 0.2, 6).translate(-0.66, 2.88, 0.72), 'gold'),
+    box('beam', [1.0, 0.07, 0.08], [-0.2, 2.56, 0.72]), box('gold', [0.07, 0.11, 0.11], [0.3, 2.56, 0.72]),
+    mapTo(flag.translate(-0.2, 1.95, 0.72), 'flag'),
   ]);
 }
 
@@ -726,7 +931,250 @@ function dollstandGeometry() {
   ]);
 }
 
+// ---- 藏身處的倉庫（data/hideout.js 的 ROOMS），正面朝 +z ----
+/** 一個木箱，底部中心在 (x, y, z) */
+const crateAt = ([w, h, d], [x, y, z], yaw = 0, roll = 0) =>
+  mapTo(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0).rotateZ(roll).rotateY(yaw).translate(x, y, z), 'crate');
+const kegAt = (r, h, [x, y, z]) => [
+  mapTo(new THREE.LatheGeometry([[r * 0.8, 0], [r, h * 0.35], [r, h * 0.65], [r * 0.8, h]].map(([a, b]) => new THREE.Vector2(a, b)), 10).translate(x, y, z), 'barrel'),
+  mapTo(new THREE.CircleGeometry(r * 0.8, 10).rotateX(-Math.PI / 2).translate(x, y + h, z), 'planks'),
+];
+/** 布袋：壓扁的球 */
+const sackAt = (r, [x, y, z]) => mapTo(new THREE.SphereGeometry(r, 8, 6).scale(1, 0.8, 0.85).translate(x, y + r * 0.72, z), 'linen');
+
+/** 舊木架：歪掉的層板，幾乎是空的 */
+function oldshelfGeometry() {
+  const plank = (y, tilt) => mapTo(new THREE.BoxGeometry(1.76, 0.07, 0.6).rotateZ(tilt).translate(0, y, 0), 'planks');
+  return merge([
+    ...[-0.88, 0.88].flatMap((x) => [-0.26, 0.26].map((z) => box('beam', [0.1, x < 0 ? 1.75 : 1.55, 0.1], [x, x < 0 ? 0.875 : 0.775, z]))),
+    plank(0.22, 0), plank(0.84, -0.09), plank(1.44, 0.03),
+    crateAt([0.46, 0.34, 0.42], [-0.45, 0.255, 0], 0.15), sackAt(0.18, [0.5, 1.48, 0]),
+  ]);
+}
+
+/** 散落的木箱：一個歪著放、一個側倒、一塊掉下來的木板 */
+function loosecratesGeometry() {
+  return merge([
+    crateAt([0.84, 0.66, 0.84], [-0.4, 0, -0.42], 0.22),
+    crateAt([0.6, 0.48, 0.6], [0.5, 0.16, 0.34], -0.5, 0.42),
+    crateAt([0.5, 0.36, 0.5], [-0.45, 0, 0.58], -0.35),
+    mapTo(new THREE.BoxGeometry(0.95, 0.05, 0.18).rotateY(0.7).translate(0.45, 0.03, -0.5), 'planks'),
+  ]);
+}
+
+/** 架上的貨：三層，每層 [種類, 左右位置]，下重上輕 */
+const shelfGoods = (levels) => [
+  crateAt([0.62, 0.42, 0.5], [-0.46, levels[0], 0]), ...kegAt(0.22, 0.46, [0.16, levels[0], 0]), ...kegAt(0.22, 0.46, [0.62, levels[0], 0]),
+  sackAt(0.22, [-0.58, levels[1], 0]), sackAt(0.2, [-0.16, levels[1], 0.03]), crateAt([0.66, 0.36, 0.46], [0.46, levels[1], 0]),
+  crateAt([0.5, 0.28, 0.42], [-0.5, levels[2], 0]), box('goods', [0.8, 0.34, 0.36], [0.36, levels[2] + 0.17, 0]),
+];
+const SHELF_BOARDS = [0.16, 0.82, 1.46];
+
+/** 儲物架：三層木架，木箱、木桶與布袋分層放好 */
+function storeshelfGeometry() {
+  return merge([
+    ...[-0.9, 0.9].flatMap((x) => [-0.28, 0.28].map((z) => box('beam', [0.1, 1.9, 0.1], [x, 0.95, z]))),
+    ...SHELF_BOARDS.map((y) => box('planks', [1.8, 0.08, 0.64], [0, y, 0])),
+    ...shelfGoods(SHELF_BOARDS.map((y) => y + 0.04)),
+  ]);
+}
+
+/** 包鐵儲物架：多一層頂板，柱腳、層板邊緣包鐵條 */
+function bracedshelfGeometry() {
+  return merge([
+    ...[-0.92, 0.92].flatMap((x) => [
+      ...[-0.3, 0.3].map((z) => box('beam', [0.13, 2.05, 0.13], [x, 1.03, z])),
+      ...[0.1, 1.95].map((y) => box('iron', [0.17, 0.14, 0.78], [x, y, 0])),
+    ]),
+    ...SHELF_BOARDS.flatMap((y) => [box('planks', [1.8, 0.1, 0.68], [0, y, 0]), box('iron', [1.84, 0.07, 0.03], [0, y, 0.36])]),
+    box('planks', [1.96, 0.08, 0.76], [0, 2.06, 0]),
+    ...shelfGoods(SHELF_BOARDS.map((y) => y + 0.05)),
+  ]);
+}
+
+/** 重型鐵架：鐵柱、鐵層板與背後的斜撐，放大木箱與鐵桶 */
+function ironshelfGeometry() {
+  const brace = (s) => mapTo(new THREE.BoxGeometry(2.3, 0.07, 0.04).rotateZ(s * 0.78).translate(0, 1.05, -0.35), 'iron');
+  return merge([
+    ...[-0.92, 0.92].flatMap((x) => [-0.32, 0.32].map((z) => box('iron', [0.12, 2.2, 0.12], [x, 1.1, z]))),
+    ...[0.16, 1.1, 2.04].flatMap((y) => [box('iron', [1.9, 0.08, 0.74], [0, y, 0]), box('steel', [1.9, 0.1, 0.04], [0, y, 0.39])]),
+    brace(1), brace(-1),
+    crateAt([0.86, 0.66, 0.58], [-0.4, 0.2, 0]), ...kegAt(0.27, 0.66, [0.46, 0.2, 0]),
+    crateAt([0.66, 0.5, 0.54], [-0.48, 1.14, 0]), crateAt([0.72, 0.6, 0.54], [0.4, 1.14, 0]),
+    crateAt([0.8, 0.3, 0.54], [0.2, 2.08, 0], 0.06),
+  ]);
+}
+
+/** 磚砌隔柱：把貨架隔成一格一格 */
+function brickpierGeometry() {
+  return merge([masonry([0.96, 2.3, 0.96], [0, 0, 0]), ashlar([1, 0.14, 1], [0, 2.3, 0])]);
+}
+
+/** 吊貨滑輪：木架、滑輪與鐵鏈，吊著一個木箱 */
+function hoistGeometry() {
+  return merge([
+    ...[-0.86, 0.86].flatMap((x) => [box('beam', [0.16, 2.5, 0.16], [x, 1.25, -0.3]), box('beam', [0.18, 0.12, 1.5], [x, 0.06, -0.1])]),
+    box('beam', [2, 0.2, 0.2], [0, 2.5, -0.3]),
+    box('beam', [0.18, 0.18, 1.1], [0, 2.66, 0]),
+    mapTo(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 14).rotateZ(Math.PI / 2).translate(0, 2.36, 0.32), 'iron'),
+    mapTo(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 10).rotateZ(Math.PI / 2).translate(0, 2.36, 0.32), 'steel'),
+    box('iron', [0.05, 0.9, 0.05], [0, 1.75, 0.32]),
+    ...[-1, 1].map((s) => mapTo(new THREE.BoxGeometry(0.04, 0.5, 0.04).rotateZ(s * 0.85).translate(s * 0.18, 1.16, 0.32), 'iron')),
+    crateAt([0.78, 0.6, 0.74], [0, 0.4, 0.32]),
+    ...[-0.3, 0.3].map((x) => box('iron', [0.06, 0.63, 0.77], [x, 0.7, 0.32])),
+  ]);
+}
+
+/** 包鐵橡木櫃：兩扇木門、鐵箍與黃銅門把，櫃頂放著木箱 */
+function oakcabinetGeometry() {
+  return merge([
+    box('beam', [1.94, 0.14, 0.8], [0, 0.07, 0]),
+    box('beam', [1.88, 1.86, 0.68], [0, 1.05, -0.04]),
+    box('planks', [1.98, 0.1, 0.82], [0, 2.03, 0]),
+    ...[-0.46, 0.46].flatMap((x) => [
+      box('planks', [0.84, 1.7, 0.07], [x, 1.05, 0.33]),
+      ...[0.46, 1.64].map((y) => box('iron', [0.86, 0.11, 0.03], [x, y, 0.375])),
+      box('gold', [0.07, 0.2, 0.06], [x - Math.sign(x) * 0.33, 1.05, 0.39]),
+    ]),
+    crateAt([0.72, 0.34, 0.52], [-0.38, 2.08, 0], 0.06), crateAt([0.5, 0.26, 0.44], [0.48, 2.08, 0], -0.1),
+  ]);
+}
+
+/** 石砌金庫：砌石框裡一扇包鐵的厚木門，中央是祕銀鎖盤 */
+function strongroomGeometry() {
+  const disc = (name, r, d, z) => mapTo(new THREE.CylinderGeometry(r, r, d, 16).rotateX(Math.PI / 2).translate(0, 1.16, z), name);
+  return merge([
+    masonry([2.94, 2.3, 1.4], [0, 0, -0.26], 1.5),
+    ...[-1.18, 1.18].map((x) => masonry([0.56, 2.3, 0.36], [x, 0, 0.6], 1.5)),
+    ashlar([3, 0.18, 1.84], [0, 2.3, -0.04]),
+    ashlar([1.8, 0.1, 0.4], [0, 0, 0.64]),
+    box('planks', [1.8, 2.1, 0.12], [0, 1.15, 0.5]),
+    ...[0.42, 1.16, 1.9].map((y) => box('iron', [1.8, 0.15, 0.05], [0, y, 0.58])),
+    ...[-0.83, 0.83].map((x) => box('iron', [0.12, 2.1, 0.05], [x, 1.15, 0.58])),
+    disc('iron', 0.4, 0.08, 0.62), disc('gold', 0.33, 0.08, 0.65), disc('steel', 0.26, 0.08, 0.68),
+    box('hole', [0.07, 0.2, 0.02], [0, 1.16, 0.725]),
+    crateAt([0.8, 0.36, 0.62], [-0.75, 2.48, -0.1], 0.08), ...kegAt(0.24, 0.42, [0.7, 2.48, -0.1]),
+  ]);
+}
+
+// ---- 藏身處的工作室（data/hideout.js 的 ROOMS），正面朝 +z ----
+const tube = (name, r0, r1, h, [x, y, z], sides = 10) => mapTo(new THREE.CylinderGeometry(r0, r1, h, sides).translate(x, y + h / 2, z), name);
+/** 桌子：桌面高 0.86；heavy 是厚桌面加下層板 */
+const benchParts = (heavy) => [
+  box('planks', [2.86, heavy ? 0.14 : 0.1, 0.9], [0, 0.8, 0]),
+  ...[-1.26, 1.26].flatMap((x) => [-0.32, 0.32].map((z) => box('beam', [heavy ? 0.18 : 0.12, 0.75, heavy ? 0.18 : 0.12], [x, 0.375, z]))),
+  ...(heavy ? [box('planks', [2.5, 0.08, 0.7], [0, 0.24, 0])] : [box('beam', [2.5, 0.1, 0.08], [0, 0.26, 0])]),
+];
+const BENCH_TOP = 0.87;
+/** 藥瓶：瓶身、細瓶頸與木塞，底部在 y */
+const bottle = (name, r, [x, y, z]) => [tube(name, r * 0.8, r, r * 2, [x, y, z], 8), tube(name, r * 0.35, r * 0.35, r * 0.9, [x, y + r * 2, z], 6), tube('beam', r * 0.4, r * 0.4, r * 0.4, [x, y + r * 2.8, z], 6)];
+/** 倒吊的藥草束，頂端在 y */
+const bundle = ([x, y, z], h = 0.34) => [mapTo(new THREE.ConeGeometry(0.13, h, 6).translate(x, y - h / 2, z), 'quilt'), box('beam', [0.1, 0.05, 0.1], [x, y - h * 0.3, z])];
+/** 研缽與杵 */
+const mortar = ([x, y, z]) => [tube('stone', 0.17, 0.11, 0.18, [x, y, z]), tube('quilt', 0.13, 0.13, 0.02, [x, y + 0.17, z]), mapTo(new THREE.CylinderGeometry(0.025, 0.035, 0.3, 6).rotateZ(-0.5).translate(x + 0.08, y + 0.25, z), 'beam')];
+
+/** 藥草桌：研缽、幾把藥草、兩瓶藥 */
+function herbbenchGeometry() {
+  return merge([
+    ...benchParts(false), ...mortar([0.1, BENCH_TOP, 0.05]),
+    ...[-1.05, -0.78, -0.5].map((x, k) => mapTo(new THREE.ConeGeometry(0.11, 0.42, 6).rotateX(Math.PI / 2).rotateY(k * 0.25 - 0.2).translate(x, BENCH_TOP + 0.08, 0.02), 'quilt')),
+    ...bottle('glass', 0.1, [0.72, BENCH_TOP, -0.1]), ...bottle('fruit', 0.09, [1, BENCH_TOP, 0.12]),
+  ]);
+}
+
+/** 蒸餾桌：黃銅小蒸餾器接著收集瓶，後面一排藥瓶架 */
+function stillbenchGeometry() {
+  return merge([
+    ...benchParts(true), ...mortar([0.95, BENCH_TOP, 0.22]),
+    // 蒸餾器：鐵架、圓肚壺、彎管
+    tube('iron', 0.2, 0.24, 0.12, [-0.85, BENCH_TOP, 0.1]), mapTo(new THREE.SphereGeometry(0.24, 12, 8).translate(-0.85, BENCH_TOP + 0.33, 0.1), 'gold'),
+    tube('gold', 0.06, 0.1, 0.24, [-0.85, BENCH_TOP + 0.52, 0.1]),
+    mapTo(new THREE.BoxGeometry(0.6, 0.06, 0.06).rotateZ(-0.5).translate(-0.58, BENCH_TOP + 0.62, 0.1), 'gold'),
+    ...bottle('glass', 0.14, [-0.28, BENCH_TOP, 0.1]),
+    // 藥瓶架
+    box('beam', [1.5, 0.05, 0.24], [0.5, BENCH_TOP + 0.34, -0.28]), ...[-0.22, 1.22].map((x) => box('beam', [0.06, 0.62, 0.24], [x, BENCH_TOP + 0.31, -0.28])),
+    ...[0, 0.28, 0.56, 0.84, 1.08].flatMap((x, k) => bottle(['glass', 'fruit', 'rug', 'glass', 'gold'][k], 0.085, [x, BENCH_TOP + 0.365, -0.28])),
+    ...[0.1, 0.42, 0.74].flatMap((x, k) => bottle(['rug', 'glass', 'fruit'][k], 0.085, [x, BENCH_TOP, -0.28])),
+  ]);
+}
+
+/** 藥草架：上面一根橫木掛滿藥草束，下面兩層放罐子 */
+function herbrackGeometry() {
+  return merge([
+    ...[-0.9, 0.9].flatMap((x) => [-0.26, 0.26].map((z) => box('beam', [0.1, 2, 0.1], [x, 1, z]))),
+    ...[-0.26, 0.26].map((z) => box('beam', [1.9, 0.09, 0.09], [0, 1.96, z])),
+    ...[0.16, 0.82].map((y) => box('planks', [1.8, 0.08, 0.6], [0, y, 0])),
+    ...[-0.66, -0.33, 0, 0.33, 0.66].flatMap((x, k) => [...bundle([x, 1.93, 0.26], 0.4 + (k % 2) * 0.1), ...bundle([x + 0.14, 1.93, -0.26], 0.44)]),
+    ...[-0.62, -0.2, 0.24, 0.64].flatMap((x, k) => [tube(['stone', 'barrel', 'stone', 'barrel'][k], 0.14, 0.17, 0.3, [x, 0.86, 0]), tube('linen', 0.15, 0.15, 0.05, [x, 1.16, 0])]),
+    ...kegAt(0.24, 0.5, [-0.5, 0.2, 0]), crateAt([0.66, 0.4, 0.5], [0.36, 0.2, 0]),
+  ]);
+}
+
+/** 大蒸餾爐：磚砌爐座與爐火，上面一口黃銅大壺，彎管接到木桶 */
+function copperstillGeometry() {
+  return merge([
+    masonry([1.16, 0.78, 1.3], [-0.34, 0, -0.1]),
+    box('soot', [0.54, 0.44, 0.02], [-0.34, 0.34, 0.56]), box('coals', [0.5, 0.08, 0.03], [-0.34, 0.17, 0.57]),
+    ...[-0.14, 0.04, 0.2].map((x, k) => mapTo(new THREE.ConeGeometry(0.07, 0.24 + (k % 2) * 0.08, 5).translate(x - 0.38, 0.32, 0.59), 'flame')),
+    tube('iron', 0.52, 0.52, 0.08, [-0.34, 0.78, -0.1], 14),
+    mapTo(new THREE.SphereGeometry(0.5, 14, 10).scale(1, 0.95, 1).translate(-0.34, 1.26, -0.1), 'gold'),
+    tube('iron', 0.51, 0.51, 0.05, [-0.34, 1.24, -0.1], 14), tube('gold', 0.12, 0.2, 0.36, [-0.34, 1.68, -0.1]),
+    mapTo(new THREE.BoxGeometry(0.96, 0.1, 0.1).rotateZ(-0.32).translate(0.12, 1.9, -0.1), 'gold'), box('gold', [0.1, 0.9, 0.1], [0.58, 1.3, -0.1]),
+    ...kegAt(0.34, 0.86, [0.58, 0, -0.1]),
+  ]);
+}
+
+/** 虎鉗：夾在桌子前緣 */
+const vise = ([x, y, z]) => [box('iron', [0.26, 0.16, 0.2], [x, y + 0.08, z]), box('iron', [0.26, 0.2, 0.07], [x, y + 0.14, z + 0.2]), mapTo(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6).rotateX(Math.PI / 2).translate(x, y + 0.08, z + 0.24), 'steel'), box('steel', [0.28, 0.035, 0.035], [x, y + 0.08, z + 0.42])];
+const hammer = ([x, y, z], yaw) => [box('beam', [0.44, 0.05, 0.05], [0, 0, 0]), box('iron', [0.11, 0.1, 0.22], [0.22, 0.01, 0])].map((g) => g.rotateY(yaw).translate(x, y + 0.05, z));
+
+/** 工作桌：虎鉗、槌子、木料與一把釘子 */
+function toolbenchGeometry() {
+  return merge([
+    ...benchParts(false), ...vise([-1, BENCH_TOP - 0.02, 0.18]), ...hammer([-0.3, BENCH_TOP, 0.08], 0.5),
+    box('planks', [0.9, 0.07, 0.2], [0.72, BENCH_TOP + 0.02, -0.18]), crateAt([0.34, 0.16, 0.28], [0.9, BENCH_TOP - 0.02, 0.2], 0.2),
+  ]);
+}
+
+/** 掛滿工具的工作桌：厚桌面、虎鉗，背後一整面工具板 */
+function toolboardGeometry() {
+  const hang = (x, y, h, head) => [box('beam', [0.06, h, 0.05], [x, y, -0.3]), box('iron', head, [x, y + h / 2, -0.28])];
+  return merge([
+    ...benchParts(true), ...vise([-1.05, BENCH_TOP, 0.18]), ...hammer([0.1, BENCH_TOP, 0.16], -0.4),
+    box('planks', [2.8, 1.2, 0.07], [0, 1.52, -0.38]), ...[0.94, 2.14].map((y) => box('beam', [2.9, 0.1, 0.11], [0, y, -0.38])), ...[-1.4, 1.4].map((x) => box('beam', [0.1, 2.16, 0.11], [x, 1.08, -0.38])),
+    ...hang(-1.1, 1.5, 0.5, [0.24, 0.12, 0.1]), ...hang(-0.74, 1.5, 0.6, [0.14, 0.2, 0.08]), ...hang(-0.42, 1.52, 0.44, [0.18, 0.1, 0.1]),
+    // 手鋸、兩支鐵鉗與一組銼刀
+    box('steel', [0.66, 0.16, 0.03], [0.14, 1.72, -0.31]), box('beam', [0.16, 0.2, 0.06], [0.52, 1.72, -0.31]),
+    ...[-0.06, 0.34].map((x) => box('iron', [0.05, 0.4, 0.04], [x, 1.34, -0.31])),
+    ...[0.84, 0.98, 1.12, 1.26].map((x, k) => box(k % 2 ? 'iron' : 'steel', [0.05, 0.4 + k * 0.06, 0.04], [x, 1.55, -0.31])),
+    box('iron', [0.3, 0.05, 0.3], [0.62, BENCH_TOP + 0.02, 0.1]), tube('gold', 0.1, 0.1, 0.05, [0.62, BENCH_TOP + 0.04, 0.1], 12), crateAt([0.42, 0.2, 0.32], [1.08, BENCH_TOP, 0.12]),
+  ]);
+}
+
+/** 鐵砧：木樁上的鐵砧，旁邊靠著大槌 */
+function anvilGeometry() {
+  return merge([
+    tube('bark', 0.3, 0.34, 0.46, [0, 0, 0], 9), tube('iron', 0.31, 0.31, 0.06, [0, 0.34, 0], 9),
+    box('iron', [0.34, 0.1, 0.26], [0, 0.51, 0]), box('iron', [0.2, 0.12, 0.18], [0, 0.61, 0]), box('iron', [0.56, 0.16, 0.26], [-0.02, 0.74, 0]),
+    mapTo(new THREE.ConeGeometry(0.12, 0.34, 8).rotateZ(-Math.PI / 2).translate(0.42, 0.75, 0), 'iron'), box('steel', [0.54, 0.015, 0.24], [-0.02, 0.825, 0]),
+  ]);
+}
+
+/** 木料堆：幾片疊放的木板 */
+function planksheapGeometry() {
+  return merge([
+    ...[-0.6, 0.6].map((x) => box('beam', [0.1, 0.1, 0.8], [x, 0.05, 0])),
+    ...[[0, 0.14, -0.2, 0.02], [0.04, 0.14, 0.2, -0.03], [-0.05, 0.23, -0.12, -0.05], [0.05, 0.23, 0.24, 0.04], [0, 0.32, 0.04, 0.12]]
+      .map(([x, y, z, yaw]) => mapTo(new THREE.BoxGeometry(1.86, 0.08, 0.34).rotateY(yaw).translate(x, y, z), 'planks')),
+  ]);
+}
+
 const MODELS = {
+  oldshelf: oldshelfGeometry, loosecrates: loosecratesGeometry, storeshelf: storeshelfGeometry, bracedshelf: bracedshelfGeometry, ironshelf: ironshelfGeometry,
+  herbbench: herbbenchGeometry, stillbench: stillbenchGeometry, herbrack: herbrackGeometry, copperstill: copperstillGeometry,
+  toolbench: toolbenchGeometry, toolboard: toolboardGeometry, anvil: anvilGeometry, planksheap: planksheapGeometry,
+  brickpier: brickpierGeometry, hoist: hoistGeometry, oakcabinet: oakcabinetGeometry, strongroom: strongroomGeometry,
+  stall: () => stallGeometry(), stallRed: () => stallGeometry('awningRed'), fountain: fountainGeometry, monument: monumentGeometry, banner: bannerGeometry,
   weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,
   slabs: slabsGeometry, slab: slabGeometry,

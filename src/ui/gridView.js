@@ -15,7 +15,8 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   price       (物品) => 價格：格子上顯示價格而不是數量（商人貨架）
  *   swap        (物品) => 是不是以物易物：是的話價格改成交換圖示（商人貨架）
  *   offer       (物品) => { ok, tag, why }：不能買的變暗，tag 標在左上角（商人貨架，見 core/progress.js）
- *   lock        true：鎖定的物品底色變淺（倉庫）
+ *   lock        true：標出固定（it.lock）與鎖定（it.safe）的物品（倉庫）
+ *   hot         true：標出快捷欄的數字鍵 it.hot（口袋、背包）
  */
 export function gridHTML(grid, src, opts = {}) {
   const { w, h } = grid;
@@ -40,8 +41,8 @@ export function gridHTML(grid, src, opts = {}) {
       continue;
     }
     const offer = opts.offer?.(it);
-    const cls = [isActive(it) ? 'active' : '', opts.lock && it.lock ? 'pinned' : '', it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why });
+    const cls = [isActive(it) ? 'active' : '', opts.lock && (it.safe ? 'pinned safe' : it.lock ? 'pinned' : ''), it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
+    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why, hot: opts.hot && it.hot });
   }
   return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }
@@ -69,12 +70,12 @@ export function detailHTML(item, { where, buttons, inner = '', flip = false, vs 
 
 const flipButton = (label) => `<button class="mp-flip" data-act="flip">${label}</button>`;
 
-/** 打開的容器：只有標題列和格子，標題列的按鈕切換到詳情頁 */
+/** 打開的容器：只有標題列和格子，標題列的按鈕整理內容物、切換到詳情頁 */
 export function boxHTML(item, grid, src, opts) {
   return `
     <div class="mp-head">
       <b style="color:${rarityColor(ITEMS[item.id])}">${ITEMS[item.id].name}</b>
-      ${flipButton('詳情')}<button class="mp-x" data-act="close">✕</button>
+      <button class="mp-flip" data-act="tidy">整理</button>${flipButton('詳情')}<button class="mp-x" data-act="close">✕</button>
     </div>
     ${gridHTML(grid, src, opts)}`;
 }

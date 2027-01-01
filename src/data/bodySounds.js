@@ -3,8 +3,10 @@
  *
  * stepSound(奔跑, 踩在草地或泥土)：走路或奔跑的一步。奔跑的摩擦聲在草地與泥土上較大（RUN_STEP_SOFT），其他地面較小（RUN_STEP_HARD），踏步聲一樣。
  *   每一步一段柔和的摩擦聲（前後步重疊成連續的），加上一下輕輕的踏步聲。只有踏步聲太吵，只有摩擦聲太沙。
- * HEAL_CUES：治療物品 id → [使用進度 0～1, 聲音]，依進度由小到大排；沒列到的用 bandage。
- *   繃帶的三次纏繞對著 game/chibi.js 治療動作左手繞的三圈。
+ * KIT_POSE：使用醫療包的動作進度，HEAL_CUES 是對應的聲音 [進度, 聲音]，依進度由小到大排。
+ *   raise 前幾秒把手抬起來 → 慢慢打開到 open → 回血時在 open～loop 之間循環，每 turn 秒一圈 → 剩 close 秒時跳到 end 收尾到 1。
+ *   loop、end 和 open 都差 1/3 的倍數，剛好是 game/chibi.js 治療動作左手繞一整圈，接起來才不會跳。
+ * DRINK_CUES：喝藥水的聲音，格式和 HEAL_CUES 相同：拔瓶塞，再吞三口。
  * openSound、rummageSound：打開與翻找容器，依材質不同，每次隨機組合。
  */
 export const PLAYER_STEP_VOLUME = 0.1; // 走路與奔跑共用，走路的聲音本身就比較輕
@@ -32,18 +34,17 @@ const wrap = (hz, vol) => [
   { from: hz * 0.2, to: hz * 0.3, rise: 0.1, dur: 0.26, vol: vol * 0.7, at: 0, q: 0.6, type: 'bandpass' },
   grit(hz * 1.1, hz * 0.8, 0.3, vol * 1.3, 0.05),
 ];
-/** 吞一口：音高往上滑的悶聲 */
-const gulp = (hz, vol) => [tone(hz, hz * 1.9, 0.11, vol), noise(hz * 1.6, hz * 2.4, 0.09, vol * 1.1, 0.01, 2), tone(hz * 0.6, hz * 0.4, 0.09, vol * 0.7, 0.09)];
-
 const TEAR = [grit(5200, 6800, 0.42, 1.9), noise(3800, 6000, 0.2, 0.35, 0, 0.7)];
 const KNOT = [...wrap(3000, 0.4), noise(700, 260, 0.1, 1, 0.16, 0.7, 'lowpass'), tone(150, 80, 0.1, 0.4, 0.16, 'triangle')];
-const CORK = [tone(330, 760, 0.05, 0.8), noise(1200, 700, 0.05, 1, 0, 1.2), grit(5200, 3600, 0.2, 0.5, 0.04)];
-const FLASK = [{ metal: 2600, hits: [[0, 0], [70, -8]], decay: 14, sing: 3100, vol: 0.32, at: 0 }, noise(500, 240, 0.08, 0.7, 0, 0.7, 'lowpass')];
+const BUCKLE = [{ metal: 2600, hits: [[0, 0], [70, -8]], decay: 14, sing: 3100, vol: 0.2, at: 0 }, ...wrap(2600, 0.4)];
 
-export const HEAL_CUES = {
-  bandage: [[0.02, TEAR], [0.2, wrap(3400, 0.5)], [0.44, wrap(3900, 0.55)], [0.66, wrap(3500, 0.5)], [0.86, KNOT]],
-  medkit: [[0.05, CORK], [0.24, gulp(250, 0.62)], [0.39, gulp(275, 0.66)], [0.53, gulp(245, 0.62)], [0.68, gulp(290, 0.6)], [0.88, FLASK]],
-};
+export const KIT_POSE = { raise: { k: 0.15, sec: 0.3 }, open: 0.2, loop: 0.2 + 1 / 3, end: 0.2 + 2 / 3, turn: 0.8, close: 0.25 };
+export const HEAL_CUES = [[0.02, BUCKLE], [0.175, TEAR], [0.21, wrap(3400, 0.45)], [0.377, wrap(3800, 0.45)], [0.88, KNOT]];
+
+const CORK = [tone(420, 900, 0.05, 0.7), noise(1500, 700, 0.06, 0.7, 0, 1.2)];
+/** 吞一口：短短一聲往上滑的低音 */
+const gulp = (hz) => [tone(hz, hz * 1.9, 0.09, 0.55), noise(hz * 3, hz * 1.6, 0.1, 0.5, 0.02, 1.4, 'lowpass')];
+export const DRINK_CUES = [[0.12, CORK], [0.38, gulp(170)], [0.56, gulp(155)], [0.74, gulp(180)]];
 
 // ---------- 搜索容器 ----------
 export const PLAYER_SEARCH_VOLUME = 0.2;

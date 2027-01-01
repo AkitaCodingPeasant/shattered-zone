@@ -88,13 +88,13 @@ export class RuneBracelet {
   get aiming() { return this.aim >= 0; }
   get aimDef() { return this.aiming ? this.defOf(this.aim) : null; }
 
-  /** 可不可以施放第 i 格：回傳 null 或不行的原因 */
+  /** 可不可以施放第 i 格：回傳 null，或空字串＝不能施放（原因看手環與血條就知道，不提示） */
   blocker(i) {
     const def = this.defOf(i);
-    if (!def) return '這格沒有符文';
-    if (this.cd[i] > 0) return `${def.name}冷卻中`;
-    if (this.mana < def.mana) return '魔力不足';
-    if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '生命值已滿';
+    if (!def) return '';
+    if (this.cd[i] > 0) return '';
+    if (this.mana < def.mana) return '';
+    if (def.type === 'self' && def.heal && this.owner.hp >= this.owner.maxHp) return '';
     return null;
   }
 
@@ -102,7 +102,7 @@ export class RuneBracelet {
   toggleAim(i) {
     if (this.aim === i) { this.cancelAim(); return null; }
     const why = this.blocker(i);
-    if (why) return why;
+    if (why != null) return why;
     this.aim = i;
     this.target = null;
     return null;
@@ -127,7 +127,7 @@ export class RuneBracelet {
   /** 自身型：按下直接施放。回傳不行的原因 */
   castSelf(i) {
     const why = this.blocker(i);
-    if (why) return why;
+    if (why != null) return why;
     const fail = this.raid.castSelfRune(this.owner, this.defOf(i));
     if (fail) return fail;
     this.pay(i);
@@ -208,7 +208,7 @@ export class RuneBracelet {
   confirm() {
     const i = this.aim;
     const why = this.blocker(i);
-    if (why) { this.cancelAim(); return why; }
+    if (why != null) { this.cancelAim(); return why; }
     const def = this.defOf(i);
     // 鎖定型沒有目標、石壁沒有可用的格子：保持瞄準
     if (def.type === 'target' && !this.target) return '沒有可以鎖定的目標';
@@ -245,7 +245,7 @@ export class RuneBracelet {
 
   /** 每幀：魔力回復、冷卻、跳躍、衝撞。回傳跳躍中的畫面高度（沒在跳回傳 null） */
   update(dt) {
-    this.mana = Math.min(this.maxMana, this.mana + MANA.regen * dt);
+    this.mana = Math.min(this.maxMana, this.mana + MANA.regen * this.owner.status.mul('mana') * dt);
     for (let i = 0; i < RUNE_SLOTS; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     if (this.charge) this.updateCharge(dt);
     const V = this.volley;

@@ -19,8 +19,13 @@ import { turnFlat } from './cameraRig.js';
 import { Skill } from './skills.js';
 import { RuneBracelet } from './runes.js';
 import { StatusEffects } from './status.js';
+import { STATUS } from '../data/status.js';
 import { SunSword } from './sunSword.js';
 import { ammoFits } from '../core/loadedAmmo.js';
+import { hotKey } from '../core/hotbar.js';
+import { pickKit } from '../data/medkits.js';
+import { KitUse, missingHp } from './kitUse.js';
+import { PotionUse } from './potionUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
@@ -55,7 +60,7 @@ export class Player {
     this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
     this.moveZ = 0;
-    this.heal = null;        // { id, t, dur }
+    this.heal = null;        // 正在用的醫療包（KitUse）或藥水（PotionUse）
     this.triggerReady = true;
     this.hurtT = 0;
     this.stunT = 0;          // 蠻牛衝撞撞牆的暈眩秒數
@@ -114,7 +119,7 @@ export class Player {
   get invuln() { return this.skill.invuln; }
   get airborne() { return this.runes.airborne; }
   /** 體力全滿能跑幾秒、從零回滿要幾秒；之後的升級從這裡加 */
-  get runTime() { return PLAYER.stamina.run * armorStamina(this.armor); }
+  get runTime() { return PLAYER.stamina.run * armorStamina(this.armor) / this.status.mul('stamina'); }
   get restTime() { return PLAYER.stamina.rest; }
   ammoFor(w) { return w && w.def.ammo ? this.bag.count(w.ammoId) : 0; }
   /** 盔甲的移速倍率（只影響走路、奔跑） */
@@ -132,9 +137,11 @@ export class Player {
 
   /** 奔跑與體力。can：這一幀的狀態允許奔跑 */
   updateSprint(dt, can) {
-    const held = this.raid.input.isDown('ShiftLeft');
+    const { raid } = this;
+    // 開著背包、指著物品按下的 Shift 是要搬東西，不觸發奔跑；原本就在跑的不中斷
+    const held = raid.input.isDown('ShiftLeft') && !(raid.invOpen && raid.ui.dd.shiftOnItem);
     if (this.winded && !held && this.stamina >= PLAYER.stamina.restart) this.winded = false;
-    const endless = this.sun.endless || this.raid.event?.fastRun;
+    const endless = this.sun.endless || raid.event?.fastRun;
     if (endless) { this.stamina = 1; this.winded = false; }
     this.sprinting = can && held && !this.winded;
     if (this.sprinting && !endless) {
@@ -168,7 +175,6 @@ export class Player {
 
   ammoSwapped(w, id) {
     w.ammoId = id;
-    this.raid.ui.message(`換成 ${ITEMS[id].name}`, '#d8d0a0');
     playTone(380, 0.05, 0.06);
   }
 
@@ -191,7 +197,7 @@ export class Player {
     const pick = this.ammoPick;
     if (!pick) {
       if (this.raid.invOpen || !input.wasPressed('KeyB')) return;
-      if (!w.def.ammo) { this.raid.ui.message('這把武器不用彈藥', '#ff8a6a'); return; }
+      if (!w.def.ammo) return;
       this.ammoPick = { w, id: w.swapping ? w.swapTo : w.ammoId, t: AMMO_PICK_TIME, held: true, scrolled: false };
       playTone(900, 0.04, 0.04, 'sine');
       return;
@@ -286,7 +292,7 @@ export class Player {
       this.skillBuffer = 0;
     }
 
-    if (input.wasPressed('Mouse2') && !raid.invOpen) this.cancelAction(w);
+    if (input.wasPressed('Mouse0') && !raid.invOpen) this.cancelAction(w);
 
     // ---- 位移技能（空白鍵）----
     if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
@@ -349,18 +355,11 @@ export class Player {
 
     // ---- 治療 ----
     if (input.wasPressed('KeyH')) this.quickHeal();
-    if (this.heal) {
-      this.heal.t += dt;
-      if (this.heal.t >= this.heal.dur) {
-        const def = ITEMS[this.heal.id];
-        if (this.bag.consume(this.heal.id, 1) === 1) {
-          this.hp = Math.min(this.maxHp, this.hp + def.heal);
-          for (const id of def.cures || []) this.status.remove(id);
-          playTone(880, 0.12, 0.08, 'sine');
-        }
-        this.heal = null;
-        raid.ui.invDirty = true;
-      }
+    if (!raid.invOpen) for (const code of input.pressed) if (hotKey(code)) this.useHot(hotKey(code)); // 開著背包時 4～9 是指定物品
+    if (this.heal && !this.heal.update(dt)) {
+      if (this.heal.opened) playTone(880, 0.12, 0.08, 'sine');
+      this.heal = null;
+      raid.ui.invDirty = true;
     }
 
     // ---- 癒合：持續回血 ----
@@ -435,8 +434,6 @@ export class Player {
           break;
         }
         if (!down || !can) break;
-        // 逐發裝填：已經有子彈就能停下來開槍
-        if (w.def.reloadEach && w.reloading && w.mag > 0 && this.triggerReady) w.cancel();
         if (w.mag <= 0 && !w.reloading) {
           if (this.triggerReady) { playTone(1400, 0.03, 0.05); this.triggerReady = false; }
           this.reload();
@@ -509,33 +506,29 @@ export class Player {
 
   /** 符文施放：哪些狀態不能開始瞄準 */
   runeBlocked(w) {
-    if (this.raid.invOpen) return '';
-    if (this.heal) return '治療中不能施放符文';
-    return null;
+    return this.raid.invOpen || !!this.heal;
   }
 
   updateRunes(input, w) {
     const r = this.runes, raid = this.raid;
-    const fail = (why) => { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); };
+    const fail = (why) => { if (why) raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); };
     RUNE_KEYS.forEach((code, i) => {
       if (!input.wasPressed(code)) return;
       if (r.aim === i) { r.cancelAim(); return; }
-      const blocked = this.runeBlocked(w);
-      if (blocked === '') return;
-      if (blocked) { fail(blocked); return; }
+      if (this.runeBlocked(w)) return;
       // 自身型：按下直接施放（不影響其他符文的瞄準）
       if (r.defOf(i)?.type === 'self') {
         const why = r.castSelf(i);
-        if (why) fail(why);
+        if (why != null) fail(why);
         return;
       }
       const why = r.toggleAim(i);
-      if (why) fail(why);
+      if (why != null) fail(why);
       else playTone(900, 0.04, 0.04, 'sine');
     });
     if (!r.aiming) { this.castPending = false; return; }
     // 瞄準中變成不能施放的狀態（被打開背包、開始治療等）就取消
-    if (this.runeBlocked(w) != null || input.wasPressed('Mouse2')) { r.cancelAim(); return; }
+    if (this.runeBlocked(w) || input.wasPressed('Mouse2')) { r.cancelAim(); return; }
     this.aiming = false;
     r.updateAim(raid.rawAim.x, raid.rawAim.z);
     if (input.wasPressed('Mouse0')) { this.holdFire = true; this.castPending = true; }
@@ -544,7 +537,7 @@ export class Player {
     if (this.castPending && (!moves || (!(w && w.melee) && !this.skill.active && !this.spell))) {
       this.castPending = false;
       const why = r.confirm();
-      if (why) { fail(why); return; }
+      if (why != null) { fail(why); return; }
       if (moves) {
         // 起跳：打斷換彈、拉弓、點射
         w?.cancel();
@@ -571,14 +564,11 @@ export class Player {
     if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
       const def = this.engrave;
-      let why = null;
-      if (!w || (w.kind !== 'melee' && !def)) why = '只有近戰武器有刻印槽';
-      else if (!def) why = '這把武器沒有刻印';
-      else if (this.heal) why = '治療中不能施放刻印';
-      else if (this.runes.mana < def.mana) why = '魔力不足';
-      else if (def.arrows && this.ammoFor(w) < def.arrows) why = `沒有${ITEMS[w.ammoId].name}！`;
-      if (why) { raid.ui.message(why, '#ff8a6a'); playTone(300, 0.05, 0.05); }
-      else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
+      const noArrows = def?.arrows && this.ammoFor(w) < def.arrows;
+      if (!def || this.heal || this.runes.mana < def.mana || noArrows) {
+        if (noArrows && !this.heal && this.runes.mana >= def.mana) raid.ui.message(`沒有${ITEMS[w.ammoId].name}！`, '#ff8a6a');
+        playTone(300, 0.05, 0.05);
+      } else this.engravePending = 0.35; // 揮砍、翻滾中按下：動作結束後施放（緩衝）
     }
     if (this.engravePending > 0) {
       this.engravePending -= dt;
@@ -806,13 +796,15 @@ export class Player {
     else this.reload();
   }
 
-  /** 右鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的取消時不算 */
+  /** 左鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的確認時不算 */
   cancelAction(w) {
     if (this.ammoPick || this.runes.aiming) return;
-    if (this.heal) this.heal = null;
-    else if (w?.reloading) w.cancel();
-    else return;
-    this.holdFire = true; // 還按著左鍵的話先放開，免得空槍馬上又開始換彈
+    if (this.heal) { this.heal = null; this.raid.ui.invDirty = true; }
+    else if (w?.reloading) {
+      w.cancel();
+      if (w.def.reloadEach && w.mag > 0) return; // 逐發裝填：已經有子彈，同一下直接開槍
+    } else return;
+    this.holdFire = true; // 這一下只取消，不攻擊，也免得空槍馬上又開始換彈
   }
 
   reload() {
@@ -842,20 +834,25 @@ export class Player {
   }
 
   quickHeal() {
-    const missing = this.maxHp - this.hp;
-    const order = missing > 40 ? ['medkit', 'bandage'] : ['bandage', 'medkit'];
-    const id = order.find((i) => this.bag.count(i) > 0);
-    if (!id) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
-    this.startHeal(id);
+    const kit = pickKit(this.bag.items(), missingHp(this));
+    if (!kit) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
+    this.useItem(kit);
   }
 
-  startHeal(id) {
+  /** 使用登記在數字鍵 key 的那一件（core/hotbar.js） */
+  useHot(key) {
+    const it = this.bag.items().find((o) => o.hot === key);
+    if (it) this.useItem(it);
+  }
+
+  /** 使用身上的醫療包或藥水 item */
+  useItem(item) {
     if (this.heal || this.skill.active) return;
-    const cures = (ITEMS[id].cures || []).some((s) => this.status.has(s));
-    if (this.hp >= this.maxHp && !cures) { this.raid.ui.message('生命值已滿'); return; }
+    const { potion } = ITEMS[item.id];
+    if ((potion ? potion.heals : !this.status.has('bleed')) && !missingHp(this)) return;
     if (this.weapon) this.weapon.cancel();
     this.spell = null;
-    this.heal = { id, t: 0, dur: ITEMS[id].useTime };
+    this.heal = potion ? new PotionUse(item, this) : new KitUse(item, this);
   }
 
   /** 拿到一把武器：有空的對應欄位就直接裝上 */
@@ -879,7 +876,7 @@ export class Player {
   /** opts.dot：持續傷害（流血等），翻滾無敵擋不掉、不打斷治療與癒合 */
   damage(amount, attacker = null, opts = {}) {
     if (!this.alive || (this.invuln && !opts.dot) || this.raid.event?.invincible || this.raid.hideout) return;
-    amount *= this.raid.mode.damage;
+    amount *= this.raid.mode.damage * this.status.mul('taken');
     this.hp -= amount;
     this.hurtT = opts.dot ? 0.06 : 0.12;
     this.raid.onPlayerHit(amount, opts);
@@ -925,7 +922,9 @@ export class Player {
       attackMotion,
       parry: parry && bladeParryPose(this.raid.elapsed - parry.start,
         parry.contact == null ? null : parry.contact - parry.start),
-      heal: this.heal ? Math.min(1, this.heal.t / this.heal.dur) : null,
+      heal: this.heal?.pose ?? null,
+      drink: this.heal instanceof PotionUse ? this.heal.progress : null,
+      flask: this.heal && STATUS[ITEMS[this.heal.id].potion?.status]?.color,
       // 符文：瞄準中左手往前伸住，施放後再伸一下
       cast: this.runes.aiming ? 0.5 : this.castT,
     };
@@ -933,7 +932,8 @@ export class Player {
     if (this.skill.moving) poseChibiFeet(this.mesh);
     else poseChibiFeet(this.mesh, dt, stepX, stepZ, 0, null, attackMotion);
     if (footfall(this.mesh)) playLayers(stepSound(this.sprinting, this.raid.world.softGround(this.pos)), PLAYER_STEP_VOLUME);
-    this.handling.heal(this.heal?.id, st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
+    this.handling.heal(st.heal, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
+    this.handling.drink(st.drink, (layers) => playLayers(layers, PLAYER_HEAL_VOLUME));
     poseChibi(this.mesh, st);
     updateChibiProps(this.mesh, st);
     // 翻滾時身體沿移動方向翻一圈（面向不變，所以翻轉軸要換算到角色自己的座標）

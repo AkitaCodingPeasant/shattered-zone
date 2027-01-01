@@ -21,6 +21,7 @@ import { Speaker } from './speaker.js';
 import { RaidQuestPanel } from './raidQuests.js';
 import { RaidMap } from './raidMap.js';
 import { packGrid, boxGrid, holds } from '../core/grid.js';
+import { hotbarHTML } from './hotbarView.js';
 import { keyNames } from '../game/keyUse.js';
 import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
@@ -74,7 +75,7 @@ export class RaidUI {
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
       skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -89,7 +90,8 @@ export class RaidUI {
     this.infoT = 0; // 右上角資訊還要顯示幾秒
     this.fw = new FloatWins(this.el.invWins, { onChange: () => this.renderInv() }); // 詳情視窗：win.item、win.modSel 改裝面板選中的槽位
 
-    // 物品格：左鍵點擊（詳情）、右鍵或 Alt＋左鍵快速移動、左鍵拖曳（R 旋轉）、Delete 丟在地上
+    // 物品格：雙擊、中鍵（詳情）、右鍵（使用或換上）、Shift＋左鍵（搬移，拖曳是拆分）、Alt＋左鍵（只裝備）、
+    // 左鍵拖曳（R 旋轉）、Delete 丟在地上、4～9 放進快捷欄
     const live = () => this.raid && this.raid.invOpen;
     this.dd = new DragDrop(this.el.inv, {
       canDrag: (src, idx) => live() && this.raid.canDrag(src, idx),
@@ -97,15 +99,18 @@ export class RaidUI {
       canDrop: (src, idx, dst, didx, o) => live() && this.raid.canDrop(src, idx, dst, didx, o),
       autoGrid: (src) => live() && !!this.raid.invList(src)?.auto,
       drop: (src, idx, dst, didx, o) => live() && this.raid.invDrop(src, idx, dst, didx, o),
-      dropOutside: (src, idx) => live() && this.raid.invDropOutside(src, idx),
-      discard: (src, idx) => live() && this.raid.invDiscard(src, idx),
+      dropOutside: (src, idx, n) => live() && this.raid.invDropOutside(src, idx, n),
+      discard: (src, idx, n) => live() && this.raid.invDiscard(src, idx, n),
+      canSplit: () => true,
+      key: (code, src, idx) => live() && this.raid.invKey(code, src, idx),
       isOutside: (el) => !!el && !el.closest('.inv-panel, .inv-hint, .fwin'),
       click: (kind, src, idx, cell) => {
-        if (!live() || kind === 'middle') return; // 鎖定只用在倉庫
+        if (!live()) return;
         const win = this.fw.winOf(cell);
-        if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win);
+        if (kind === 'middle') { if (win && /^(mod|ammo)\./.test(src)) this.fw.openPart(win.item, src.startsWith('mod.') ? idx : AMMO_SLOT); else this.raid.invAction('detail', src, idx); }
+        else if (kind === 'primary' && cell.dataset.install != null) this.raid.invAction('install', src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win);
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.renderInv(); }
-        else this.raid.invAction(kind, src, idx);
+        else if (kind !== 'primary' || src.startsWith(`${AMMO_SLOT}.`)) this.raid.invAction(kind, src, idx);
       },
     });
     // 詳情視窗的按鈕
@@ -257,6 +262,10 @@ export class RaidUI {
     el.runeAim.classList.toggle('hidden', !rb.aiming);
     if (rb.aiming) el.runeAim.textContent = AIM_HINT[rb.aimDef?.type] || '左鍵確認 · 右鍵取消';
 
+    // 快捷欄：都還沒指定就不顯示
+    el.hotbar.classList.toggle('hidden', !p.bag.items().some((it) => it.hot));
+    setMarkup(el.hotbar, hotbarHTML(p.bag.items()));
+
     // 盔甲耐久
     setMarkup(el.armorHud, p.armor.map((it, i) => {
       const label = ARMOR_SLOT_NAME[ARMOR_SLOTS[i]];
@@ -314,7 +323,7 @@ export class RaidUI {
     let prompt = null, prog = 0;
     if (!p.alive) prompt = null;
     else if (r.extractZone) { prompt = `撤離中… ${Math.max(0, EXTRACT_TIME - r.extractT).toFixed(1)}s`; prog = r.extractT / EXTRACT_TIME; }
-    else if (p.heal) { prompt = `使用 ${ITEMS[p.heal.id].name}…`; prog = p.heal.t / p.heal.dur; }
+    else if (p.heal) { prompt = ITEMS[p.heal.id].name; prog = p.heal.progress; }
     else if (w?.clearing) { prompt = `排除${jamName(w.def)}…`; prog = w.clearProgress; }
     else if (w && w.reloading) { prompt = w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : '裝填中…'; prog = w.reloadProgress; }
     else if (w && w.kind === 'bow' && w.draw > 0) { prompt = w.drawK >= 1 ? '拉滿！' : '拉弓…'; prog = w.drawK; }
@@ -323,6 +332,7 @@ export class RaidUI {
       el.promptText.textContent = prompt;
       el.promptBar.parentElement.style.visibility = prog > 0 ? 'visible' : 'hidden';
       el.promptBar.style.width = `${Math.min(1, prog) * 100}%`;
+      el.promptBar.classList.toggle('healing', !r.extractZone && !!p.heal?.opened); // 打開了、開始回血
     }
 
     this.updateActions(!!prompt);
@@ -465,13 +475,14 @@ export class RaidUI {
     const el = this.el;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
+    r.tidyHot();
     el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
     el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
-    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open });
+    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open, hot: true });
     const pack = p.bag.pack;
     const worn = r.wornSearch(); // 身上沒搜完的背包：眼前的容器搜完才輪到
-    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}${worn ? '（搜索中…）' : ''}` : '';
     const vault = boxGrid(p.vault);
     el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';

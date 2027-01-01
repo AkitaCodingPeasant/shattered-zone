@@ -641,7 +641,7 @@ export function bladeParryPose(time, contact = null) {
  *  attackMotion 每個部位相對於待機姿勢的局部位移與轉角
  *  reload 換彈進度 0～1（null = 沒在換）、draw 拉弓 0～1
  *  cycle 拉栓／上弦進度 0～1（null = 沒在做）
- *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、cast 施放 0～1
+ *  melee Weapon.meleePose() 的結果、heal 治療進度 0～1、drink 喝藥水進度 0～1（flask 是藥水的顏色）、cast 施放 0～1
  *  crouch 單膝蹲下 0～1（雙腳另外用 crouchFeet）、signal 舉起左拳示意停下 0～1，只有演出會用
  *  guard 近戰武器舉在身前戒備的程度 0～1（guardPose）、rest 沒有防備時垂下或扛著武器的程度 0～1（restPose、restStyle）
  *  parry 刀返的架刀程度 guard 或甩刀進度 sweep（0～1）
@@ -724,8 +724,9 @@ export function poseChibi(char, st = {}) {
   }
   // 治療：右手把武器往上抬（槍口朝上），左手在身體前面繞圈
   let healW = 0;
-  if (st.heal != null) {
-    healW = smooth(seg(st.heal, 0, 0.15)) * (1 - smooth(seg(st.heal, 0.88, 1)));
+  const drinkW = st.drink == null ? 0 : smooth(seg(st.drink, 0, 0.2)) * (1 - smooth(seg(st.drink, 0.85, 1)));
+  if (st.heal != null || drinkW) {
+    healW = drinkW || smooth(seg(st.heal, 0, 0.15)) * (1 - smooth(seg(st.heal, 0.88, 1)));
     pos.lerp(_v.set(0.3, Y(0.98), 0.12), healW);
     rx += (-1.25 - rx) * healW;
     ry += (0 - ry) * healW;
@@ -812,7 +813,13 @@ export function poseChibi(char, st = {}) {
   if (bow) {
     hands.r = { p: poseBow(u, bow, W), w: 1, onWeapon: true };
   }
-  if (healW > 0) {
+  if (drinkW) { // 左手把試管舉到嘴邊，頭往後仰
+    const tip = smooth(seg(st.drink, 0.2, 0.45));
+    hands.l = { p: new THREE.Vector3(-0.1, HEAD_Y - 0.12 + 0.07 * tip, HEAD_R + 0.17), w: drinkW };
+    u.head.quaternion.multiply(_q.setFromEuler(_e.set(-0.32 * tip * drinkW, 0, 0, 'YXZ')));
+    showFlask(u, st.flask, tip);
+  } else if (u.flask) u.flask.visible = false;
+  if (healW > 0 && !drinkW) {
     const a = st.heal * Math.PI * 6;
     hands.l = { p: new THREE.Vector3(-0.02 + Math.cos(a) * 0.1, Y(0.68) + Math.sin(a) * 0.08, 0.34), w: healW };
   }
@@ -871,6 +878,20 @@ export function poseChibi(char, st = {}) {
       hand.quaternion.slerp(held ? u.pivot.quaternion : _qId, k);
     }
   }
+}
+
+/** 左手的藥水試管，第一次喝才建。tip 是往嘴邊傾斜的程度 0～1 */
+function showFlask(u, color, tip) {
+  if (!u.flask) {
+    u.flask = new THREE.Group();
+    u.flask.add(part(geo('flaskTube', () => new THREE.CapsuleGeometry(0.036, 0.2, 6, 14)), new THREE.MeshStandardMaterial({ roughness: 0.3 }), 0, 0, 0),
+      part(geo('flaskNeck', () => new THREE.CylinderGeometry(0.04, 0.04, 0.07, 14)), mat('flaskNeck', 0xdfe8ea, { r: 0.2 }), 0, 0.135, 0));
+    u.flask.position.set(0.05, 0.05, 0.02);
+    u.hands.l.add(u.flask);
+  }
+  u.flask.visible = true;
+  u.flask.children[0].material.color.set(color);
+  u.flask.rotation.x = -1.9 * tip;
 }
 
 /** 近戰揮砍（與舊版 poseWeapon 相同的節奏）：回傳 pivot 的增量 */

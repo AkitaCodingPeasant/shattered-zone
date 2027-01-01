@@ -16,9 +16,10 @@ export const CUT_LAYER = 3;
  * near：從玩家往鏡頭多少公尺開始挖。樹冠會伸到玩家頭上，所以從身後一點就開始
  */
 const SOLID = { low: 0.1, near: 0.1 }, FOREST = { low: 0.1, near: -0.8 };
+const TRUNK = { low: 0.5, near: -0.8 }; // 樹幹留下半公尺，樹淡掉時靠它看出哪裡擋路
 const TARGETS = {
   walls: SOLID, wallCaps: SOLID, cliffs: SOLID, rockCliffs: SOLID, mountains: SOLID, mountainTops: SOLID,
-  ground: { low: 1, near: 0.1 }, forest: FOREST, forestTrunks: FOREST,
+  ground: { low: 1, near: 0.1 }, forest: FOREST, forestTrunks: TRUNK,
 };
 const CROWN_RADIUS = 0.83; // 樹冠是多面體，判定遮擋用的球取內切與外接之間（乘上樹冠大小）
 const CROWN_BUCKET = 6;    // 樹冠依位置分區，每區幾公尺；只檢查玩家周圍兩區

@@ -1,8 +1,9 @@
-import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, packSections, packCells, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesText, hasDur, repairPrice } from '../data/items.js';
+import { ITEMS, BOSS_NAMES, RARITY, rarityOf, CAT_COLOR, CAT_NAME, KIND_NAME, SLOT_NAME, itemValue, itemSize, packOf, packSections, packCells, boxOf, engraveOf, fixedEngraveOf, effectiveDef, modSlotOf, modEffects, modCount, usesLeft, usesText, hasDur, repairPrice } from '../data/items.js';
 import { mapInfo } from '../data/map.js';
 import { RUNES } from '../data/runes.js';
 import { MODS, MOD_SLOTS } from '../data/mods.js';
 import { STATUS } from '../data/status.js';
+import { BLEED_COST } from '../data/medkits.js';
 import { fmt } from '../core/util.js';
 import { iconAttrs } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
@@ -114,10 +115,9 @@ export function describeItem(item) {
     lines.push(res);
     if (extra) lines.push(extra);
     lines.push(...durLines(item));
-    lines.push(a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔');
   } else if (d.ammo) {
     meta = `×${item.qty} <span class="dur">穿${d.ammo.pen}</span>`;
-    lines.push(ammoTip(d.ammo), '戰局中按 B 選擇，或在武器詳情的彈匣格更換');
+    lines.push(ammoTip(d.ammo));
   } else if (pack) {
     const used = (item.contents || []).reduce((s, c) => { const [cw, ch] = itemSize(c); return s + cw * ch; }, 0);
     const cells = packCells(item), sects = packSections(item);
@@ -127,21 +127,26 @@ export function describeItem(item) {
     const n = item.contents?.length || 0;
     meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
     lines.push(...(box.count ? [`可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）`] : []), ...(box.vault
-      ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
-      : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
+      ? ['陣亡時，匣子和裡面的東西都會保留']
+      : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}${box.only1x1 ? '（1×1 的）' : ''}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
     const uses = usesText(item);
     meta = uses || '不限次數';
-    lines.push(uses ? `剩餘次數 ${uses}，用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
+    lines.push(uses ? `剩餘次數 ${uses}` : '不限使用次數');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
-  if (d.heal) lines.push(`回復 ${d.heal} HP${d.cures ? `，可以${d.cures.map((id) => STATUS[id].cured).join('、')}` : ''}`);
+  if (d.kit) {
+    meta = usesText(item);
+    lines.push(`耐久 ${usesText(item)}`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST} 耐久）`);
+  }
+  if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完`);
   if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
+  if (item.aid) lines.push('公會支援品：不能賣、不能投保');
   if (d.desc) lines.push(d.desc);
   if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP、${d.blessing.mana} 魔力｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}${d.blessing.freeSkill ? '｜位移技能沒有冷卻' : ''}`);
   if (d.weapon && d.devOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
     const from = sourcesOf(item.id), ups = upgradesUsing(item.id);
-    const uses = [...recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`),
+    const uses = [...new Set(recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}${r.up ? '升級配件' : `製作${ITEMS[r.out[0]].name}`}`)),
       ...(ups.length ? [`擴建${ups.join('、')}`] : []), ...(usedInBarter(item.id) ? ['和商人交換'] : [])];
     if (from.length) lines.push(`常見於：${from.join('、')}`);
     if (uses.length) lines.push(`用途：${uses.join('；')}`);
@@ -158,7 +163,7 @@ export function describeItem(item) {
 /** 物品的稀有度顏色（沒有分級的回傳 null）；彈藥的顏色表示穿甲等級 */
 export const rarityColor = (d) => RARITY[rarityOf(d)]?.color ?? null;
 
-/** 物品的格子邊框顏色：稀有度；沒有分級的（任務物品）依種類 */
+/** 物品格的名稱顏色：稀有度；沒有分級的（任務物品）依種類 */
 export const itemColor = (d) => rarityColor(d) ?? CAT_COLOR[d.cat];
 
 /** 名稱前的稀有度標示，例如「名匠・」；彈藥的顏色只表示穿甲，不標 */
@@ -181,9 +186,9 @@ export function iconHTML(item, { rot = false, cls = 'ic' } = {}) {
 const SWAP_ICON = '<svg viewBox="0 0 20 16" width="20" height="16"><path d="M2 5h13M11.5 1.5 15 5l-3.5 3.5M18 11H5M8.5 7.5 5 11l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /**
- * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊在左鍵的詳情面板）。
+ * 產生一格物品的 HTML：圖示、名稱、數量（詳細資訊雙擊看詳情面板）。
  * opts：emptyLabel 空格文字、cls 額外 class、price 顯示價格（商店）、swap 改顯示交換圖示（以物易物）、attrs 額外屬性字串
- *       noBadge 不顯示右下角的數量
+ *       noBadge 不顯示右下角的數量、hot 快捷欄的數字鍵（標在右上角）
  *       grid { x, y, w, h }：放在格子欄位裡（.igrid），佔的格子範圍
  */
 export function itemCell(item, src, idx, opts = {}) {
@@ -195,16 +200,18 @@ export function itemCell(item, src, idx, opts = {}) {
   const icon = iconHTML(item, { rot: !!(g && item.r) });
   const worn = hasDur(item) ? durState(item) : '', broken = worn === 'broken' ? worn : '';
   const small = g && g.w * g.h === 1 && !ITEMS[item.id].pack;
-  // 右下角：商店價格、可堆疊物品的數量
-  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : usesText(item);
-  // 底部一條耐久，全長是原始耐久；全新的武器不畫
-  const k = hasDur(item) ? durK(item) : 1, dur = d.armor || k < 1 ? k : null;
-  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
+  const big = g && Math.min(g.w, g.h) >= 2 && g.w * g.h > 4; // 比 2×2 大的
+  // 右下角：商店價格、可堆疊物品的數量、鑰匙剩餘次數（醫療包的耐久看底部那一條，數字在詳情）
+  const badge = opts.noBadge ? '' : opts.swap ? SWAP_ICON : opts.price != null ? `$${fmt(opts.price)}` : d.stack > 1 || item.qty > 1 ? `×${item.qty}` : d.kit ? '' : usesText(item);
+  // 底部一條耐久，全長是原始耐久；全新的武器、貨架上的醫療包不畫
+  const k = hasDur(item) ? durK(item) : d.kit ? usesLeft(item) : 1, dur = d.armor || k < 1 || (d.kit && opts.price == null) ? k : null;
+  const cls = ['cell', g ? 'gi' : '', small ? 's1' : '', big ? 'big' : '', icon ? 'has-ic' : 'no-ic', broken, d.boss ? 'relic' : '', opts.cls || ''].join(' ');
   return `<div class="${cls}" ${data} style="--c:${itemColor(d)};${place}" title="${esc(opts.note ? `${d.name}：${opts.note}` : d.name)}">
     ${icon}
     ${item.ins ? '<div class="ins-tag" title="已投保">保</div>' : ''}
     ${opts.tag ? `<div class="offer-tag">${opts.tag}</div>` : ''}
-    <div class="nm"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</div>
+    ${opts.hot ? `<div class="hot-tag">${opts.hot}</div>` : ''}
+    <div class="nm">${d.name}</div>
     ${badge ? `<div class="badge${opts.swap ? ' swap' : ''}">${badge}</div>` : ''}
     ${dur != null ? `<div class="durbar ${worn}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
   </div>`;

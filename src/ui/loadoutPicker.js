@@ -49,7 +49,7 @@ export function simulatorLoadout(id, save) {
     return item;
   });
   const bag = [];
-  for (let left = set.medkits; left > 0; left -= 3) bag.push(makeItem('medkit', Math.min(left, 3)));
+  for (let i = 0; i < set.medkits; i++) bag.push(makeItem('kit_fine'));
   for (const ammo of set.ammo) {
     for (const w of weapons) if (ammoFits(w, ammo)) w.ammo = ammo;
     bag.push(makeItem(ammo, 40), makeItem(ammo, 30));

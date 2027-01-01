@@ -84,7 +84,7 @@ const ARMOR_GROUPS = [...Object.entries(FACTION_ARMOR).map(([id, sets]) => [id, 
   .map(([id, name, sets]) => ({ id, name, bodies: [null, ...sets.map((s) => s[0]).filter(Boolean)], heads: [null, ...sets.map((s) => s[1]).filter(Boolean)] }));
 const ARMOR_ROW_WIDTH = 24; // 一列最寬幾公尺，超過就換行
 const MODES = { falls: '倒下動作', armor: '盔甲組合', faction: '陣營', weapons: '武器', packs: '背包', compare: '新舊對照', merge: '合併樣本', single: '單一角色', boss: 'Boss', hair: '髮型比較' };
-const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下', give: '遞出證件' };
+const ACTIONS = { idle: '待機', walk: '走路', calm: '巡邏', run: '跑步', aim: '瞄準', attack: '攻擊', parry: '刀返', reload: '裝填', heal: '治療', drink: '喝藥水', searchCrate: '搜尋寶箱', searchBody: '搜尋屍體', cast: '施放符文', roll: '翻滾', fall: '倒下', give: '遞出證件' };
 // 商人不拿武器，只有這些動作
 const TRADER_ACTIONS = new Set(['idle', 'walk', 'calm', 'run', 'give']);
 // 倒下方式選單：直接指定動作，或模擬受擊情況（game/fallMotion.js 的 pickFall 參數）
@@ -719,6 +719,7 @@ function stateFor(a, t, dt) {
     const p = t % 1.6;
     st.draw = p < 0.85 ? p / 0.85 : 0;
   }
+  if (act === 'drink') { const p = t % 1.6; st.drink = p < 1 ? p : null; st.flask = '#ff6a5a'; }
   if (act === 'heal') { const p = t % 2.2; st.heal = p < 1.6 ? p / 1.6 : null; }
   if (act === 'cast') { const p = t % 1.6; st.cast = p < 1.0 ? p : null; }
   return st;

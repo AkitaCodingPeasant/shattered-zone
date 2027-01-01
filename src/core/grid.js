@@ -1,15 +1,18 @@
 import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, packSections, boxOf, isVault } from '../data/items.js';
+import { kitOpened } from '../data/medkits.js';
 
 const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
 
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
  *   it.x, it.y  左上角的格子；it.r = true 表示轉了 90°
- *   it.lock     鎖定（倉庫）：整理時留在原位，也不和其他份合併
+ *   it.lock     固定（倉庫，P 鍵）：整理時留在原位，也不和其他份合併
+ *   it.safe     鎖定（倉庫，L 鍵）：同固定，而且不能移動、出售、使用，也不算進數量與消耗。解鎖前拿不走（見 slots.js）
+ *   it.hot      快捷欄的數字鍵 4～9（只有口袋、背包裡的，見 hotbar.js）
  * items 直接使用傳入的陣列（不複製），存檔裡的陣列可以直接包起來操作。
  *
  * opts：
- *   only1x1  只放得下 1×1 的物品，不能放容器（口袋）
+ *   only1x1  只放得下 1×1 的物品，不能放容器（口袋、藥水盒）
  *   emptyPacksOnly  只能放空的背包、不能放容器（背包內部：空背包可以收在背包裡，裝了東西的不行）
  *   cats     只放得下這些種類的物品（容器內部）
  *   vault    貼身鐵匣內部：不能放武器、盔甲、背包、其他鐵匣，以及標了 noVault 的（要帶出來的任務道具、開發版的帽子架與衣櫃），可以放一般容器
@@ -113,7 +116,7 @@ export class Grid {
     if (def.stack <= 1) return it.qty;
     for (const s of this.items) {
       if (it.qty <= 0) break;
-      if (s === it || s.id !== it.id || this.isHidden(s) || s.qty >= def.stack) continue;
+      if (s === it || s.id !== it.id || !s.aid !== !it.aid || this.isHidden(s) || s.qty >= def.stack) continue;
       const n = Math.min(it.qty, def.stack - s.qty);
       s.qty += n;
       it.qty -= n;
@@ -147,9 +150,10 @@ export class Grid {
   }
 
   /** 整份放不放得下（先堆疊再找空位）；只試算，不會動到格子與物品 */
-  canAdd(it) {
+  canAdd(it) { return this.canAddAll([it]); }
+  canAddAll(items) {
     const trial = Object.assign(Object.create(Object.getPrototypeOf(this)), this, { items: this.items.map((o) => ({ ...o })) });
-    return trial.add({ ...it }) === 0;
+    return items.every((it) => trial.add({ ...it }) === 0);
   }
 
   /** 放得下就放進去，放不下就增加列數（容器、地面用）；回傳放不下的數量 */
@@ -159,14 +163,15 @@ export class Grid {
     return left;
   }
 
-  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !this.isHidden(it) ? it.qty : 0), 0); }
+  /** 有幾個能拿去用、交付或交換；用過的醫療包不算 */
+  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !it.safe && !kitOpened(it) && !this.isHidden(it) ? it.qty : 0), 0); }
 
-  /** 消耗指定數量，回傳實際消耗量 */
+  /** 消耗指定數量（哪些能用同 count），回傳實際消耗量 */
   consume(id, n) {
     let left = n;
     for (const s of [...this.items].reverse()) {
       if (left <= 0) break;
-      if (s.id !== id || this.isHidden(s)) continue;
+      if (s.id !== id || s.safe || kitOpened(s) || this.isHidden(s)) continue;
       const take = Math.min(left, s.qty);
       s.qty -= take;
       left -= take;
@@ -181,10 +186,10 @@ export class Grid {
   usedCells() { return this.items.reduce((s, it) => { const [w, h] = this.size(it); return s + w * h; }, 0); }
   totalValue() { return this.items.reduce((s, it) => s + itemValue(it), 0); }
 
-  /** 整理：大的先放，同類放一起；鎖定的物品留在原位 */
+  /** 整理：大的先放，同類放一起；固定、鎖定的物品留在原位 */
   sort() {
     const all = this.items.splice(0);
-    const locked = all.filter((it) => it.lock), list = all.filter((it) => !it.lock);
+    const locked = all.filter((it) => it.lock || it.safe), list = all.filter((it) => !it.lock && !it.safe);
     list.sort((a, b) => {
       const [aw, ah] = itemSize(a, false), [bw, bh] = itemSize(b, false);
       const da = ITEMS[a.id], db = ITEMS[b.id];
@@ -201,6 +206,15 @@ export class Grid {
       delete it.r;
       while (this.placeNew(it) > 0) this.h++; // 長到放得下為止，高的物品一次可能要多好幾列
     }
+  }
+
+  /** 整理大小固定的格子（容器）：太滿、重排反而放不下時維持原樣 */
+  tidy() {
+    const { h } = this, before = this.items.map((it) => [it, { ...it }]);
+    this.sort();
+    if (this.h <= h) return;
+    this.h = h;
+    this.items.splice(0, Infinity, ...before.map(([it, old]) => { delete it.r; return Object.assign(it, old); }));
   }
 }
 
@@ -220,7 +234,7 @@ export function boxGrid(item) {
   const b = boxOf(item);
   if (!b) return null;
   item.contents ||= [];
-  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, vault: b.vault, count: b.count, emptyPacksOnly: b.cats?.includes('pack') });
+  return new Grid(b.size[0], b.size[1], item.contents, { cats: b.cats, only1x1: b.only1x1, vault: b.vault, count: b.count, emptyPacksOnly: b.cats?.includes('pack') });
 }
 
 /** it 有沒有在 root 的內容物裡，包含一層層容器裡面的（例如鐵匣裡的手提箱裡的鑰匙串） */

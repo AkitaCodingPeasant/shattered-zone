@@ -28,6 +28,7 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.key === 'Alt') e.preventDefault(); // Alt 會跳到瀏覽器選單
+      if (e.altKey && !e.ctrlKey && /^(Key|Digit)/.test(e.code)) e.preventDefault(); // 按著 Alt 點物品時走動：Alt＋D 會跳到網址列
       if (!e.repeat) { if (e.code === 'Escape') this.escape('key'); else this.pressed.add(e.code); }
       this.keys.add(e.code);
       if (!e.repeat && e.code !== 'Escape') this.lock();

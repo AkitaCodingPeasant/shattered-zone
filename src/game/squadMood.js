@@ -75,7 +75,7 @@ export class SquadMood {
       squad.goal = this.rumor.pos;
       this.rumor = null;
     }
-    if (temper.leaves && squad.leaveAt > now && !roomFor(lead.bag, { id: 'bandage', qty: 1 })) squad.goHome();
+    if (temper.leaves && squad.leaveAt > now && !roomFor(lead.bag, { id: 'kit_basic', qty: 1 })) squad.goHome();
   }
 
   /** 看得到、還不敵對的人，同一夥的算一組：[{ kind, actors, near 最近的離隊長多遠, power }] */

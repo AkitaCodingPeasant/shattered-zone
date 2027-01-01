@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mats, add, HALF, cyl, ball, ring, rbox, lathe, slab, rope, tilt } from './modelKit.js';
+import { STATUS } from '../data/status.js';
 import { JUNK_BUILDERS } from './junkItemModels.js';
 
 /**
@@ -196,28 +197,119 @@ function arrowPiece(g, M, y, z) {
   add(g, cyl(0.065, 0.16, 0, 4), M.steel, [0.48, y, z], [0, 0, -HALF]);
 }
 
+/** 醫療用品的紅十字，s 是邊長 */
+function redCross(g, M, s, at) {
+  for (const [w, h] of [[s, s / 3], [s / 3, s]]) add(g, rbox(w, h, 0.03, 0.01), M.red, at);
+}
+
+const liquids = {};
+/** 藥水的顏色：和喝下去的狀態同色相，壓深一點，隔著玻璃才看得清楚 */
+function liquid(status) {
+  if (!liquids[status]) {
+    const color = new THREE.Color(STATUS[status].color);
+    color.lerp(color.clone().multiply(color), 0.9);
+    liquids[status] = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.15 });
+    liquids[status].userData.shared = true;
+  }
+  return liquids[status];
+}
+/** 試管：細長的圓底玻璃管，裝著藥水、塞著軟木塞。直立，中心在管身中間；r 管身半徑、h 管身長 */
+function testTube(g, M, fill, r = 0.125, h = 1.2) {
+  const round = (w, top) => { // 圓底直筒的輪廓
+    const pts = [];
+    for (let i = 0; i <= 8; i++) { const a = HALF * i / 8; pts.push([w * Math.sin(a), r - h / 2 - w * Math.cos(a)]); }
+    return [...pts, [w, top]];
+  };
+  const level = h * 0.28;
+  add(g, lathe([...round(r * 0.84, level), [0, level]]), fill);
+  add(g, lathe(round(r, h / 2)), M.glass);
+  add(g, ring(r, r * 0.2), M.edge, [0, h / 2, 0], [HALF]);
+  add(g, cyl(r * 0.8, r * 1.5, r), M.oak, [0, h / 2 + r * 0.55, 0]);
+}
+/** 藥水圖示：斜放的試管，每種只差顏色 */
+const potionTube = (status) => (g, M) => {
+  const t = new THREE.Group();
+  testTube(t, M, liquid(status));
+  t.rotation.z = -0.6;
+  g.add(t);
+};
+
 const BUILDERS = {
   ...JUNK_BUILDERS,
   // ---------- 醫療 ----------
-  // 繃帶：一捲亞麻布，尾端拉出一段，邊緣有紅線
-  bandage: (g, M) => {
-    add(g, cyl(0.3, 0.36, 0.3, 32), M.linen, [], [HALF]);
-    for (const z of [-0.18, 0.18]) {
-      for (const r of [0.07, 0.14, 0.21, 0.27]) add(g, ring(r, 0.011), M.linenShade, [0, 0, z]);
-      add(g, cyl(0.04, 0.02), M.hole, [0, 0, z], [HALF]);
+  // 簡易布包：打結的亞麻小包，露出一捲繃帶
+  kit_basic: (g, M) => {
+    add(g, cyl(0.17, 0.62, 0.17, 28), M.linenShade, [0, 0.3, -0.05], [0, 0, HALF]);
+    add(g, rbox(0.9, 0.66, 0.42, 0.16), M.linen, [0, -0.06, 0]);
+    add(g, rbox(0.94, 0.07, 0.46, 0.03), M.twine, [0, 0.12, 0]);
+    add(g, rbox(0.07, 0.7, 0.46, 0.03), M.twine, [-0.3, -0.06, 0]);
+    add(g, ball(0.06), M.twine, [-0.3, 0.12, 0.24]);
+    redCross(g, M, 0.3, [0.12, -0.16, 0.22]);
+  },
+  // 精製藥包：酒紅色翻蓋小皮包，黃銅滾邊與圓扣，側邊露出繃帶捲和剪刀
+  kit_fine: (g, M) => {
+    add(g, rbox(1.08, 0.76, 0.42, 0.17), M.leather, [0, -0.12, 0]);
+    // 翻蓋：上緣藏在包頂裡，下緣是圓弧；後面大一圈的黃銅片就是滾邊
+    const flap = (w, top, side, dip) => {
+      const pts = [[-w, top]];
+      for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; pts.push([-w * Math.cos(a), side - dip * Math.sin(a)]); }
+      return [...pts, [w, top]];
+    };
+    add(g, rbox(1.18, 0.3, 0.64, 0.14), M.wineLeather, [0, 0.21, 0]);
+    add(g, slab(flap(0.55, 0.2, 0.03, 0.31), 0.04), M.brass, [0, 0, 0.235]);
+    add(g, slab(flap(0.505, 0.2, 0.045, 0.275), 0.06), M.wineLeather, [0, 0, 0.255]);
+    add(g, cyl(0.225, 0.06, 0.225, 32), M.brass, [0, -0.06, 0.3], [HALF]);
+    add(g, cyl(0.18, 0.04, 0.18, 32), M.linen, [0, -0.06, 0.33], [HALF]);
+    redCross(g, M, 0.25, [0, -0.06, 0.355]);
+    // 從包口露出來的東西
+    add(g, cyl(0.13, 0.34, 0.13, 28), M.linen, [-0.27, 0.42, -0.04], [0, 0, HALF]);
+    add(g, cyl(0.05, 0.36, 0.05, 20), M.linenShade, [-0.27, 0.42, -0.04], [0, 0, HALF]);
+    for (const x of [0.17, 0.37]) add(g, ring(0.085, 0.028), M.steel, [x, 0.52, -0.02]);
+    for (const s of [-1, 1]) add(g, rbox(0.045, 0.2, 0.04, 0.01), M.steel, [0.27 + s * 0.05, 0.38, -0.02], [0, 0, s * 0.35]);
+  },
+  // 皮革藥包：橫長的翻蓋皮包，兩條扣帶
+  kit_leather: (g, M) => {
+    add(g, rbox(1.8, 0.78, 0.46, 0.12), M.leather, [0, -0.05, 0]);
+    add(g, rbox(1.84, 0.44, 0.52, 0.1), M.darkLeather, [0, 0.17, 0]);
+    for (const x of [-0.6, 0.6]) {
+      add(g, rbox(0.14, 0.62, 0.05, 0.02), M.leather, [x, 0.04, 0.27]);
+      add(g, rbox(0.2, 0.16, 0.05, 0.02), M.brass, [x, -0.1, 0.3]);
     }
-    add(g, rbox(0.5, 0.04, 0.36, 0.015), M.linen, [0.26, -0.285, 0], [0, 0, -0.03]);
-    for (const z of [-0.13, 0.13]) add(g, new THREE.BoxGeometry(0.5, 0.01, 0.025), M.red, [0.26, -0.262, z], [0, 0, -0.03]);
+    add(g, cyl(0.24, 0.04, 0.24, 32), M.linen, [0, 0.06, 0.27], [HALF]);
+    redCross(g, M, 0.3, [0, 0.06, 0.295]);
   },
-  // 治療藥劑：圓肚玻璃瓶、紅色藥水、軟木塞
-  medkit: (g, M) => {
-    add(g, lathe([[0, -0.33], [0.2, -0.33], [0.29, -0.24], [0.32, -0.1], [0.28, 0.04], [0, 0.04]]), M.potion);
-    add(g, lathe([[0, -0.36], [0.22, -0.36], [0.32, -0.25], [0.35, -0.1], [0.3, 0.07], [0.12, 0.2], [0.1, 0.38], [0.14, 0.4]]), M.glass);
-    add(g, ring(0.125, 0.025), M.glass, [0, 0.39], [HALF]);
-    add(g, cyl(0.09, 0.2, 0.11), M.oak, [0, 0.44]);
-    add(g, ring(0.115, 0.02), M.twine, [0, 0.25], [HALF]);
-    add(g, ball(0.03), M.edge, [-0.17, 0.0, 0.25]);
+  // 戰地捲包：捲起來的長布包，三條皮帶，兩端露出一圈圈布
+  kit_roll: (g, M) => {
+    add(g, cyl(0.36, 2.7, 0.36, 36), M.linen, [], [0, 0, HALF]);
+    for (const s of [-1, 1]) {
+      add(g, cyl(0.3, 0.06, 0.3, 32), M.linenShade, [s * 1.36, 0, 0], [0, 0, HALF]);
+      for (const r of [0.1, 0.2]) add(g, ring(r, 0.02), M.twine, [s * 1.4, 0, 0], [0, HALF]);
+    }
+    for (const x of [-0.95, 0.95]) {
+      add(g, cyl(0.385, 0.18, 0.385, 36), M.leather, [x, 0, 0], [0, 0, HALF]);
+      add(g, rbox(0.24, 0.2, 0.05, 0.02), M.brass, [x, 0, 0.39]);
+    }
+    add(g, rbox(0.62, 0.5, 0.06, 0.05), M.leather, [0, 0, 0.35]);
+    redCross(g, M, 0.34, [0, 0, 0.39]);
   },
+  // 軍醫藥箱：鐵角木箱，提把與鎖扣
+  kit_chest: (g, M) => {
+    add(g, rbox(1.4, 0.8, 0.7, 0.04), M.oak, [0, -0.2, 0]);
+    add(g, rbox(1.44, 0.34, 0.74, 0.06), M.walnut, [0, 0.38, 0]);
+    add(g, rbox(1.42, 0.05, 0.72, 0.01), M.hole, [0, 0.2, 0]);
+    for (const x of [-0.65, 0.65]) for (const y of [-0.54, 0.48]) add(g, rbox(0.2, 0.2, 0.78, 0.03), M.iron, [x, y, 0]);
+    for (const x of [-0.42, 0.42]) add(g, rbox(0.12, 0.26, 0.05, 0.02), M.brass, [x, 0.2, 0.37]);
+    add(g, new THREE.TorusGeometry(0.24, 0.045, 10, 28, Math.PI), M.leather, [0, 0.54, 0]);
+    add(g, rbox(0.54, 0.54, 0.03, 0.02), M.linen, [0, -0.2, 0.355]);
+    redCross(g, M, 0.4, [0, -0.2, 0.375]);
+  },
+
+  // ---------- 藥水（同一種試管，只有顏色不同） ----------
+  potion_revive: potionTube('revive'),
+  potion_regen: potionTube('regen'),
+  potion_iron: potionTube('ironskin'),
+  potion_haste: potionTube('haste'),
+  potion_focus: potionTube('focus'),
 
   // ---------- 容器 ----------
   // 雜物箱：釘鐵邊的敞口木箱，裡面露出布捲、油燈和木料
@@ -235,16 +327,17 @@ const BUILDERS = {
     add(g, rbox(0.1, 0.7, 0.1, 0.01), M.pale, [0.42, 0.34, -0.15], [0.2, 0, -0.35]);
   },
 
-  // 藥水盒：掀蓋小木盒，露出三瓶藥水
+  // 藥水盒：掀蓋小木盒，露出三管藥水
   box_potion: (g, M) => {
     add(g, rbox(1, 0.42, 0.6, 0.04), M.walnut, [0, -0.25, 0]);
     add(g, rbox(0.9, 0.03, 0.5, 0.01), M.linen, [0, -0.03, 0]);
     add(g, rbox(1, 0.56, 0.1, 0.04), M.walnut, [0, 0.22, -0.32], [-0.2]);
     add(g, rbox(0.86, 0.42, 0.03, 0.01), M.linen, [0, 0.22, -0.26], [-0.2]);
     [-0.28, 0, 0.28].forEach((x, i) => {
-      add(g, cyl(0.11, 0.26, 0.1), i === 1 ? M.lens : M.potion, [x, 0.08, 0.02]);
-      add(g, cyl(0.045, 0.1), M.edge, [x, 0.25, 0.02]);
-      add(g, cyl(0.055, 0.07), M.oak, [x, 0.32, 0.02]);
+      const t = new THREE.Group();
+      testTube(t, M, liquid(['revive', 'focus', 'regen'][i]), 0.075, 0.5);
+      t.position.set(x, 0.14, 0.02);
+      g.add(t);
     });
     for (const x of [-0.45, 0.45]) add(g, rbox(0.12, 0.12, 0.64, 0.02), M.brass, [x, -0.42, 0]);
     add(g, rbox(0.16, 0.16, 0.04, 0.02), M.brass, [0, -0.16, 0.31]);

@@ -66,7 +66,7 @@ export class FloatWins {
       eat = false;
       const last = first;
       first = null;
-      if (e.button !== 0 || e.altKey) return;
+      if (e.button !== 0 || e.altKey || e.shiftKey) return;
       if (last && last.win.el.isConnected && performance.now() - last.t < DBL_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DBL_DIST) {
         eat = true;
         e.preventDefault();

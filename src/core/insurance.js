@@ -8,7 +8,7 @@ import { pick, randInt } from './util.js';
  *   [{ left 還要打完幾局, items 找回的東西, place 地點, by 擊倒你的人（沒有就是 null）}]
  */
 const CATS = ['weapon', 'armor', 'pack', 'rune', 'engrave', 'mod'];
-const insurable = (it) => CATS.includes(ITEMS[it.id].cat) && !ITEMS[it.id].devOnly;
+const insurable = (it) => CATS.includes(ITEMS[it.id].cat) && !ITEMS[it.id].devOnly && !it.aid;
 /** 物品本身和裝在上面的配件 */
 const parts = (it) => [it, ...Object.values(it.mods ?? {})].filter(Boolean);
 const uninsured = (it) => parts(it).filter((p) => insurable(p) && !p.ins);

@@ -28,7 +28,7 @@ export const TEMPERS = {
   },
   opportunist: {
     name: '投機者', weight: 20, nerve: 1, brave: 0.55, noise: 'wait', avoid: { others: 14 },
-    fights: { player: { when: 'weak', crowd: 3 }, grunt: { when: 'weak', odds: 1 }, wanderer: { when: 'laden', cells: 12 }, squad: { when: 'weak', odds: 1 } },
+    fights: { player: { when: 'weak', crowd: 3 }, grunt: { when: 'weak', odds: 1 }, wanderer: { when: 'laden', cells: 18 }, squad: { when: 'weak', odds: 1 } },
     drill: {},
   },
   veteran: {

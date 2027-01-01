@@ -10,8 +10,11 @@
 | 雜物 | 名稱、單價、尺寸在 `src/data/junk.js`，模型在 `src/game/junkItemModels.js`，再到 `containers.js` 填從哪幾種箱子開出來（最多三種，玩家才猜得到去哪裡找）。只從[隨機事件](random-events.md)來的（軍餉袋、賞金袋）寫在 `src/data/raidEvents.js` 的 `CARGO` 與 `src/data/localEvents.js` |
 | 箱子的種類、內容、搜索速度與佔地 | `src/data/containers.js`，外觀在 `src/game/containerArt.js`。遊戲、地圖預覽和編輯器都讀這一份。位置在各地圖 `objects.js` 的 `CRATES`。調掉落表時比較各種箱子的平均價值，避免整張地圖的收入跑掉 |
 | 耐久、修理、啞火 | 數值與算式在 `src/data/durability.js`，盔甲扣耐久在 `src/data/armor.js` 的 `armorHit()`。`dur`、`maxDur` 存在物品實例上，武器全新時沒有這兩個欄位。不會壞的武器填 `noWear`。玩家的磨損與啞火在 `player.js` 的 `wearWeapon()`、`misfire()`，排除的狀態在 `weapon.js`，動作在 `reloadMotion.js` 的 `cyclePose()` |
+| 醫療包 | 耐久、速度、價格、掉落時剩幾成與舊存檔補償在 `src/data/medkits.js`，使用過程在 `src/game/kitUse.js`（玩家與敵人共用），動作與聲音的進度在 `src/data/bodySounds.js` 的 `KIT_POSE`。剩餘耐久存在物品實例的 `left`，全新的沒有這個欄位；合併（`kitsMerge()`、`mergeKits()`，由 `planMove()` 呼叫）補滿的有，仍算用過。`Grid` 的 `count()`、`consume()` 不算用過的，交付任務只收沒用過的 |
+| 藥水 | 價格、喝的秒數與給的狀態在 `src/data/potions.js`，效果、持續時間與顏色在 `src/data/status.js`，喝的過程在 `src/game/potionUse.js`。外觀都是同一種試管，只差顏色（`miscItemModels.js` 的 `potionTube()`，新藥水照樣加一行）。動作在 `chibi.js` 的 `drink`，聲音是 `bodySounds.js` 的 `DRINK_CUES`。只有玩家會喝。新的數值修正要在實際使用處讀取 `status.mul()` |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
-| 藏身處的製作配方 | `src/data/recipes.js`。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，`onRaidEnd()` 每打完一局推進一次；介面是 `screens.js` 的 `craftHTML()` |
+| 奧托的支援 | 條件、次數、內容與信件在 `src/data/aid.js`，處理在 `src/core/aid.js`，由 `main.js` 的 `onRaidEnd()` 在陣亡時呼叫。用過幾次存在 `save.aid`；支援品的實例帶 `aid: true`，不能賣、不能投保、不和一般物品堆疊 |
+| 藏身處的製作配方 | `src/data/recipes.js`，`level` 是設施要幾級才開放，升級配件的配方由 `mods.js` 自動產生。設施等級存在 `save.workshop`，由 `src/core/workshop.js` 處理。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，沒有 `minutes` 的配方立即完成；有的存剩餘秒數，`onRaidEnd()` 用戰局時間 `res.elapsed` 推進；介面是 `screens.js` 的 `craftHTML()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |
 | 彈藥 | `src/data/ammo.js`。火器彈藥的 id 是口徑（`small`、`ball`、`long`、`shot`）加等級字尾，`gunAmmo('_ap')` 列出四種口徑的同一級。圖示在 `itemModels.js` 的 `AMMO_MODELS`：同口徑只換彈頭顏色 |
 | 新武器 | `items.js` 加上 `weapon` 定義，變體加在 `weaponVariants.js`，要給敵人拿的加進 `factionWeapons.js`。`ammo` 填口徑。近戰另外在 `meleeStats.js` 加連段數值、在 `meleeAttacks.js` 的 `POSES` 指定姿勢。逐發裝填的槍加 `reloadEach: true`，`reload` 填每一發的秒數。槽位在 `src/data/mods.js` 的 `WEAPON_SLOTS`。模型、握法與配件安裝位置見 [角色模型與動作](animation.md) |
@@ -19,9 +22,9 @@
 | 新配件 | 加在 `src/data/mods.js` 的 `BASE_MODS`，會依 `MOD_GRADES` 展開成綠 `mod_xxx`、藍 `mod_xxx_3`、紫 `mod_xxx_4`；升級也不會變強的填 `only`。新的特殊效果在實際使用處讀取 `def.flags`。圖示模型以 `mod_xxx` 加在 `src/game/miscItemModels.js` |
 | 商人的信任門檻、貨品等級、限量、任務開放的貨 | `src/data/traders.js` 的 `TRUST_STEPS`、`GOODS_LEVEL`、`SHELF_LEVEL`（依商人延後開放）、`stockLimit()`、`QUEST_GOODS`，基本備品是 `GUILD_SUPPLIES` |
 | 商人與地圖的解鎖 | 由任務報酬 `rewards` 的 `trust`、`goods`、`meets`、`maps` 給予（欄位見 `src/data/quests.js` 檔頭）。進度存在 `save.progress`，讀寫都經過 `src/core/progress.js` |
-| 商人貨架、買價、非自家類別收購折扣 | `src/data/traders.js` 的 `homeTrader()`、`BUY_MUL`、`SELL_OFF`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
+| 商人貨架、買價、收購價 | `src/data/traders.js` 的 `homeTrader()`（只決定貨架）、`BUY_MUL`、`SELL`、`SELL_FINE`、`SELL_BOX`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
 | 以物易物 | `src/data/traders.js` 的 `BARTER`：商人、商品、信任等級與材料。材料總價要略高於商品價值，不然換來轉賣會賺錢 |
-| 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`，費用寫成 `{ money, items }`，付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
+| 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`、`WORKSHOP`，費用寫成 `{ money, items }`，付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
 | 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。要上架就加進 `traders.js` 的 `SHOP_BOXES`（試玩版只有雜物箱、錫匣、黃銅匣）。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js`。新模型用了沒出現過的材質組合（雙面、透明、貼圖、平面著色等）時，要在同檔的 `MATERIAL_SAMPLES` 補一件，否則第一次丟到地上會因編譯著色器而卡頓 |
@@ -39,10 +42,12 @@
 - `makeItem()` 建立物品實例。武器持久化欄位包括 `id`、`qty`、`mag`、`mods`、`ammo`。戰鬥數值用 `effectiveDef(item)` 合併配件，再用 `shotDef()` 套上彈藥。兩者都有快取。
 - 倉庫、口袋、背包內部與搜刮容器都使用 `src/core/grid.js` 的 `Grid`。物品的 `x`、`y` 記錄格子位置，`r` 記錄轉 90°，大小用 `itemSize(it)` 讀取；要算物品在某個格子裡佔多少，用 `grid.size(it)`（算件數的容器一律 1×1）。改既有物品的尺寸時，舊存檔要重新擺放，參考 `save.js` 的 `refitHelms()` 與旗標 `helmSizeV1`、`helmSizeV2`。口袋與背包由 `Carry` 包起來，`player.bag` 負責彈藥和醫療物品的查找與消耗。
 - 有分隔的背包在 `items.js` 填 `sections`（每個隔間 `[x, y, 寬, 高]`，`pack` 是外框），`Grid.fits()` 只讓物品放在單一隔間內，沒蓋到的格子不能用。模型加在 `itemModels.js` 的 `PACK_BUILDERS`，哪些陣營會背填在 `factionPacks.js`，掛在身上的高度在 `chibi.js` 的 `PACK_MOUNT`。敵人背的背包是 `ENEMY_PACKS`，前期地圖用 `difficulty.js` 的 `packs` 另外指定。
-- 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。
+- 倉庫、戰局背包與信箱附件共享 `src/core/slots.js` 的欄位介面。拖放與快速移動都沿用 `planMove()` 和 `moveItem()`。信箱附件標為 `takeOnly`，只能領出。拆分堆疊用 `planSplit()`，選數量的視窗是 `src/ui/splitBox.js`。物品的 `lock` 是固定、`safe` 是鎖定；鎖定的檢查在 `planMove()`、`transfer()` 和 `Grid` 的數量與消耗，新增會動到倉庫物品的功能時沿用這些函式就不會漏掉。
+- 倉庫的暫存欄位是 `save.table`（`save.js` 的 `tableGrid()`），只在倉庫畫面開著時有東西：離開前要通過 `StashScreen.tableEmpty()`，中途關掉遊戲則在讀檔時送回倉庫。快捷欄的數字鍵記在物品上（`it.hot`），規則在 `src/core/hotbar.js`；新的可使用物品要讓 `canHotkey()` 認得，並在 `Player.useHot()` 接上使用動作。
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取；介面一律用 `iconHTML()`，沒畫過的會排隊、每幀畫一點再補上，不要在介面裡直接呼叫會停住畫面的 `iconURL()`。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
 
 - 倉庫的列數固定，滿了就放不下。玩家的操作用 `stash.add()`，整份放不放得下先問 `canAdd()`；非玩家操作送回來的東西用 `save.js` 的 `stashOrMail()`，放不下會寄到信箱。倉庫的 `addGrow()` 會無視等級，只給舊存檔轉換與 Dev 按鈕用。
+- 改了物品、背包、容器或武器架的尺寸，要把 `save.js` 的 `SIZE_VERSION` 加 1，舊存檔才會重排（`refitAll()`）。背包格數改變時，`factionPacks.js` 的 `STEPS` 與 `mercenaryTempers.js` 的 `cells` 也要一起看。背包最寬 6 格，介面的欄寬照這個留。
 
 ## 存檔、死亡掉落與任務
 

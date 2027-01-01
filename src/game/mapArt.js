@@ -19,7 +19,7 @@ const DECK_DEPTH = 0.45;   // 深淵上的橋面厚度
 const PALETTE = {
   wood: 0x694d39, dark: 0x453833, plank: 0x957255, stone: 0x8c8580,
   stoneLight: 0xb1a89a, iron: 0x454953, brass: 0xab7b45, flame: 0xffb367, ember: 0xe2561c,
-  water: 0x4b7580, teal: 0x427371, ochre: 0xb58a50, red: 0x8c5348, leaf: 0x53674d,
+  teal: 0x427371, ochre: 0xb58a50, red: 0x8c5348, leaf: 0x53674d,
 };
 
 function canvasTexture(canvas, anisotropy = 4) {
@@ -544,16 +544,33 @@ function addMountains(scene, map, cliff, stone) {
   }
 }
 
-/** 密林：每格一團樹冠，地圖外也延伸出去 */
+/**
+ * 密林：地圖外也延伸出去。整格都擋路，所以看得到的範圍要對得上：
+ *   邊緣（周圍八格有任何一格不是密林）每格必種，樹幹靠近格子中央、樹冠較小
+ *   往內第二圈樹冠也收一點，才不會越過邊緣蓋到走得到的地面
+ *   內部走不到，隨機跳過一些格子，看起來比較自然
+ * 樹幹底部半公尺不會變透明（cutaway.js 的 TRUNK）：樹冠淡成半透明時，仍看得出哪裡擋路
+ */
 function addForest(scene, map) {
-  const { wallStyle, wallType } = map;
+  const { wallStyle, wallType, W, H } = map;
   const crowns = [], trunks = [];
+  const isForest = (x, y) => {
+    const i = Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x));
+    return wallType[i] > 0 && wallStyle[i] === WALL_STYLE.forest;
+  };
+  /** 周圍 r 格內有沒有不是密林的格子 */
+  const nearOpen = (x, y, r) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!isForest(x + dx, y + dy)) return true;
+    return false;
+  };
   forPadded(map, (x, y, i) => {
     if (!wallType[i] || wallStyle[i] !== WALL_STYLE.forest) return;
-    if (noise(x + 3, y + 7) < 0.35) return; // 不要每格都種，看起來比較自然
-    const g = cellHeight(map, i % map.W, (i / map.W) | 0);
-    const s = 1.7 + noise(x, y + 1) * 1.1;
-    const ox = (noise(x + 5, y) - 0.5) * 0.6, oz = (noise(x, y + 5) - 0.5) * 0.6;
+    const edge = nearOpen(x, y, 1);
+    if (!edge && noise(x + 3, y + 7) < 0.35) return;
+    const g = cellHeight(map, i % W, (i / W) | 0);
+    const size = noise(x, y + 1), jitter = edge ? 0.2 : 0.6;
+    const s = edge ? 1.15 + size * 0.45 : nearOpen(x, y, 2) ? 1.7 + size * 0.5 : 1.7 + size * 1.1;
+    const ox = (noise(x + 5, y) - 0.5) * jitter, oz = (noise(x, y + 5) - 0.5) * jitter;
     crowns.push([x + 0.5 + ox, g + 1.6 + s * 0.6, y + 0.5 + oz, s, noise(x + 9, y + 9)]);
     trunks.push([x + 0.5 + ox, g, y + 0.5 + oz]);
   });
@@ -627,40 +644,12 @@ const LEAVES = 'leaves';
 const GLOW = 'glow';
 const ROOF = 'roof'; // 四角錐
 
-// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。馬車、貨堆有貼圖，在 propArt.js。
+// 格式為 [形狀, 色票, 寬高深, 局部位置, 前後傾角, 左右傾角]。攤位、馬車、貨堆等有貼圖的在 propArt.js。
 const MODELS = {
   tree: [
     [POST, 'wood', [0.29, 1.54, 0.29], [0, 0.77, 0]],
     [LEAVES, 'leaf', [1.24, 1.17, 1.15], [0, 1.88, 0]],
     [LEAVES, 'leaf', [0.88, 0.82, 0.86], [-0.36, 1.68, 0.19]],
-  ],
-  stall: [
-    [BOX, 'wood', [1.58, 0.74, 0.8], [0, 0.38, 0.28]],
-    [BOX, 'dark', [1.65, 0.12, 0.88], [0, 0.78, 0.28]],
-    [BOX, 'wood', [0.1, 1.83, 0.1], [-0.68, 0.91, -0.51]],
-    [BOX, 'wood', [0.1, 1.83, 0.1], [0.68, 0.91, -0.51]],
-    [BOX, 'teal', [1.77, 0.12, 1.45], [0, 1.66, 0], -0.23],
-    [BOX, 'ochre', [0.21, 0.02, 1.45], [-0.53, 1.73, 0], -0.23],
-    [BOX, 'ochre', [0.21, 0.02, 1.45], [0.53, 1.73, 0], -0.23],
-    [BOX, 'ochre', [1.77, 0.22, 0.10], [0, 1.41, 0.73]],
-  ],
-  fountain: [
-    [POST, 'stoneLight', [1.88, 0.26, 1.88], [0, 0.13, 0]],
-    [POST, 'stone', [1.65, 0.24, 1.65], [0, 0.34, 0]],
-    [POST, 'water', [1.39, 0.035, 1.39], [0, 0.47, 0]],
-    [POST, 'stoneLight', [0.28, 0.75, 0.28], [0, 0.59, 0]],
-  ],
-  monument: [
-    [BOX, 'stone', [1.57, 0.27, 1.5], [0, 0.135, 0]],
-    [BOX, 'stoneLight', [1.15, 0.23, 1.13], [0, 0.38, 0]],
-    [POST, 'stone', [0.61, 1.08, 0.61], [0, 1.02, 0]],
-    [BOX, 'stoneLight', [0.77, 0.18, 0.77], [0, 1.63, 0]],
-  ],
-  banner: [
-    [POST, 'dark', [0.105, 2.8, 0.105], [-0.66, 1.4, 0.72]],
-    [BOX, 'ochre', [0.94, 0.085, 0.1], [-0.2, 2.54, 0.72]],
-    [BOX, 'red', [0.74, 0.95, 0.08], [-0.2, 2.03, 0.72]],
-    [BOX, 'ochre', [0.18, 0.36, 0.085], [-0.2, 2.05, 0.72]],
   ],
   // 路燈：石座木柱，頂端是有小屋頂的提燈；柱子在正中央，才會和照亮的範圍對齊
   lamp: [
@@ -745,10 +734,10 @@ function addScenery(scene, map) {
     const { kind, turn } = prop, [cx, cz] = lampSpot(map, prop);
     const yaw = turn * Math.PI / 2, cos = Math.cos(yaw), sin = Math.sin(yaw);
     const ground = cellHeight(map, Math.floor(cx), Math.floor(cz));
-    if (textured.has(kind)) { textured.get(kind).push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
+    const skin = kind === 'stall' && turn ? 'stallRed' : kind; // 轉過方向的攤位用紅棚布
+    if (textured.has(skin)) { textured.get(skin).push({ x: cx * CELL, y: ground, z: cz * CELL, yaw }); continue; }
     for (const [shape, color, [w, h, d], [dx, height, dz], pitch = 0, roll = 0] of MODELS[kind]) {
       let ink = PALETTE[color];
-      if (kind === 'stall' && color === 'teal' && turn !== 0) ink = PALETTE.red;
       if (kind === 'awning' && color === 'teal') ink = AWNING_COLORS[Math.floor(noise(Math.floor(cx) * 3, Math.floor(cz) + 11) * 0.999 * AWNING_COLORS.length)];
       add(shape, ink, cx * CELL + dx * cos + dz * sin, ground + height,
         cz * CELL + dz * cos - dx * sin, w, h, d, yaw, pitch, roll);

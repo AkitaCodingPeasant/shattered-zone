@@ -495,6 +495,30 @@ export function makeAimLine() {
   return m;
 }
 
+const AIM_FAN_STEPS = 24; // 預警扇形分幾格，每條邊各自量到牆
+
+/** 霰彈槍瞄準時的紅色預警扇形：原點在槍口、+z 朝前，形狀由 layAimFan 更新 */
+export function makeAimFan() {
+  const geo = new THREE.BufferGeometry(), index = [];
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((AIM_FAN_STEPS + 2) * 3), 3));
+  for (let i = 1; i <= AIM_FAN_STEPS; i++) index.push(0, i, i + 1);
+  geo.setIndex(index);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+  m.frustumCulled = false; // 頂點每幀都變，不另外算外框
+  m.visible = false;
+  return m;
+}
+
+/** 把扇形攤成左右各 spread 弧度，slope 是彈道的高低斜率，reach(角度) 回傳那個方向的水平距離 */
+export function layAimFan(fan, spread, slope, reach) {
+  const { position } = fan.geometry.attributes;
+  for (let i = 0; i <= AIM_FAN_STEPS; i++) {
+    const a = spread * (i / AIM_FAN_STEPS * 2 - 1), d = reach(a);
+    position.setXYZ(i + 1, Math.sin(a) * d, slope * d, Math.cos(a) * d);
+  }
+  position.needsUpdate = true;
+}
+
 const indicatorTex = {};
 function textTexture(ch, color) {
   const key = ch + color;

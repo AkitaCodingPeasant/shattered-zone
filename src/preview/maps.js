@@ -40,7 +40,7 @@ const PROP_NAMES = {
   fountain: '噴泉', stall: '攤位', wagon: '馬車', wreck: '翻倒的馬車', brokencase: '破掉的空箱', fire: '火堆', monument: '紀念碑', stack: '貨堆',
   tree: '樹', banner: '旗幟', lamp: '路燈', torch: '立式火把', walltorch: '壁掛火把', campfire: '營火', bollard: '繫纜樁', awning: '遮陽棚', lanterns: '燈串',
   logs: '原木堆', log: '倒木', stump: '樹樁', tent: '帳篷', slabs: '石材堆', slab: '石材',
-  bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶', mirror: '立鏡', weaponwall: '武器牆', dollstand: '假人底座',
+  bunk: '床鋪', table: '長桌', rack: '武器架', shelf: '貨架', barrels: '木桶', stove: '爐灶', mirror: '立鏡', weaponwall: '武器牆', dollstand: '假人底座', oldshelf: '舊木架', loosecrates: '散落的木箱', storeshelf: '儲物架', bracedshelf: '包鐵儲物架', ironshelf: '重型鐵架', brickpier: '磚砌隔柱', hoist: '吊貨滑輪', oakcabinet: '包鐵橡木櫃', strongroom: '石砌金庫', herbbench: '藥草桌', stillbench: '蒸餾桌', herbrack: '藥草架', copperstill: '大蒸餾爐', toolbench: '工作桌', toolboard: '掛滿工具的工作桌', anvil: '鐵砧', planksheap: '木料堆',
   stake: '刑柱', blanks: '空白武器架', furnace: '大熔爐', mold: '鑄模台', engraver: '腥紅刻印台',
   pillar: '石柱', desk: '大辦公桌', throne: '高背座椅', carpet: '長地毯', bell: '鐘架',
   waterwheel: '水車', barge: '貨船', vat: '染池', cloth: '晾布架', smokerack: '燻魚架', crane: '吊臂', mast: '桅杆', cannon: '岸防大砲',

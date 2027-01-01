@@ -9,6 +9,8 @@ import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
 import { CONTAINERS } from './containers.js';
+import { MEDKITS, kitLeft, wearFoundKit } from './medkits.js';
+import { POTIONS } from './potions.js';
 import { AMMO, CALIBER_IDS, OWN_AMMO, PEN_RARITY } from './ammo.js';
 
 export const CAT_COLOR = { quest: '#e8c470', pack: '#b58a5a', box: '#a08a6a', weapon: '#d9a441', rune: '#b9c6d8', engrave: '#c9a0e8', mod: '#d98a5a', armor: '#8fb0c8', ammo: '#a3a86b', med: '#5fb37a', loot: '#6fa8dc', key: '#c8b070', token: '#b9c6d8' };
@@ -198,8 +200,9 @@ export const ITEMS = {
   eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
 
   // ---------- 醫療 ----------
-  bandage: { name: '繃帶',     cat: 'med', value: 60,  stack: 5, rarity: 1, heal: 25, useTime: 1.6, cures: ['bleed'] },
-  medkit:  { name: '治療藥劑', cat: 'med', value: 280, stack: 3, rarity: 2, heal: 65, useTime: 3.2, cures: ['bleed'] },
+  // （醫療包的耐久、速度與大小在 medkits.js，藥水在 potions.js）
+  ...Object.fromEntries(Object.entries(MEDKITS).map(([id, d]) => [id, { cat: 'med', stack: 1, ...d }])),
+  ...Object.fromEntries(Object.entries(POTIONS).map(([id, d]) => [id, { cat: 'med', stack: 1, ...d }])),
 
   // ---------- 雜物 ----------
   // （雜物的清單、大小與說明在 junk.js）
@@ -230,40 +233,40 @@ export const ITEMS = {
 
   // ---------- 背包（pack：內部格子 [寬, 高]；背包裡只能放空的背包）----------
   // sections：有分隔的背包，每個隔間 [x, y, 寬, 高]。物品要整件放在同一個隔間，沒被隔間蓋到的格子不能用；省略 = 整塊不分隔
-  bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 2] },
-  bag_satchel: { name: '斜背布袋', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [3, 4], sections: [[0, 0, 3, 1], [0, 1, 3, 3]] },
-  bag_vest: { name: '流浪者背心', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [4, 4], sections: [[0, 0, 1, 2], [1, 0, 1, 2], [2, 0, 1, 2], [3, 0, 1, 2], [1, 2, 2, 2]] },
-  bag_twin: { name: '雙袋行囊', cat: 'pack', value: 520, stack: 1, rarity: 1, pack: [4, 4], sections: [[0, 0, 2, 2], [2, 0, 2, 2], [0, 2, 4, 2]] },
-  bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [4, 4] },
-  // 柳渡村最強的兩個：完整的 4×4，或右邊直放一把長槍
-  bag_courier: { name: '郵差背包', cat: 'pack', value: 1100, stack: 1, rarity: 2, pack: [4, 5], sections: [[0, 0, 4, 1], [0, 1, 4, 4]] },
-  bag_hunter: { name: '獵人行囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, pack: [4, 5], sections: [[0, 0, 3, 2], [0, 2, 3, 3], [3, 0, 1, 5]] },
-  bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [5, 5] },
-  bag_hauler: { name: '獵團馱包', cat: 'pack', value: 2900, stack: 1, rarity: 3, pack: [5, 6], sections: [[0, 0, 5, 2], [0, 2, 5, 4]] },
-  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [5, 7] },
+  bag_pouch: { name: '拾荒者腰包', cat: 'pack', value: 300, stack: 1, rarity: 1, pack: [4, 3] },
+  bag_satchel: { name: '斜背布袋', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [5, 4], sections: [[0, 0, 5, 2], [0, 2, 5, 2]] },
+  bag_vest: { name: '流浪者背心', cat: 'pack', value: 450, stack: 1, rarity: 1, pack: [4, 5], sections: [[0, 0, 1, 3], [1, 0, 1, 3], [2, 0, 1, 3], [3, 0, 1, 3], [0, 3, 4, 2]] },
+  bag_twin: { name: '雙袋行囊', cat: 'pack', value: 520, stack: 1, rarity: 1, pack: [6, 4], sections: [[0, 0, 3, 2], [3, 0, 3, 2], [0, 2, 6, 2]] },
+  bag_small: { name: '小行囊',   cat: 'pack', value: 600,  stack: 1, rarity: 2, pack: [5, 5] },
+  // 柳渡村最強的兩個：完整的 5×5，或右邊直放一把長槍
+  bag_courier: { name: '郵差背包', cat: 'pack', value: 1100, stack: 1, rarity: 2, pack: [5, 6], sections: [[0, 0, 5, 1], [0, 1, 5, 5]] },
+  bag_hunter: { name: '獵人行囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, pack: [6, 5], sections: [[0, 0, 4, 2], [0, 2, 4, 3], [4, 0, 2, 5]] },
+  bag_mid:   { name: '旅行背包', cat: 'pack', value: 1800, stack: 1, rarity: 3, pack: [6, 6] },
+  bag_hauler: { name: '獵團馱包', cat: 'pack', value: 2900, stack: 1, rarity: 3, pack: [6, 7], sections: [[0, 0, 6, 2], [0, 2, 6, 5]] },
+  bag_large: { name: '遠征背包', cat: 'pack', value: 4200, stack: 1, rarity: 4, pack: [6, 8] },
 
   // 陣營招牌（誰會背見 factionPacks.js）：由同陣營的商人販售
-  bag_basket: { name: '拾荒背簍', cat: 'pack', value: 650, stack: 1, rarity: 1, noShop: true, pack: [3, 6] },
-  bag_plunder: { name: '劫掠皮囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, noShop: true, pack: [4, 5], sections: [[0, 0, 4, 3], [0, 3, 2, 2], [2, 3, 2, 2]] },
-  bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [5, 5], sections: [[0, 0, 5, 4], [0, 4, 2, 1], [2, 4, 1, 1], [3, 4, 2, 1]] },
-  bag_case: { name: '審判官公事箱', cat: 'pack', value: 1100, stack: 1, rarity: 2, noShop: true, pack: [4, 5], sections: [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 4, 2]] },
-  bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [4, 4], sections: [[0, 0, 3, 4], [3, 0, 1, 4]] },
-  bag_march: { name: '行軍背架', cat: 'pack', value: 3000, stack: 1, rarity: 3, noShop: true, pack: [6, 5], sections: [[0, 0, 1, 5], [1, 0, 4, 5], [5, 0, 1, 5]] },
+  bag_basket: { name: '拾荒背簍', cat: 'pack', value: 650, stack: 1, rarity: 1, noShop: true, pack: [4, 6] },
+  bag_plunder: { name: '劫掠皮囊', cat: 'pack', value: 1200, stack: 1, rarity: 2, noShop: true, pack: [6, 5], sections: [[0, 0, 6, 3], [0, 3, 3, 2], [3, 3, 3, 2]] },
+  bag_smuggler: { name: '走私夾層包', cat: 'pack', value: 1900, stack: 1, rarity: 3, noShop: true, pack: [6, 6], sections: [[0, 0, 6, 4], [1, 4, 1, 2], [2, 4, 2, 2], [4, 4, 1, 2]] },
+  bag_case: { name: '審判官公事箱', cat: 'pack', value: 1100, stack: 1, rarity: 2, noShop: true, pack: [6, 5], sections: [[0, 0, 3, 3], [3, 0, 3, 3], [0, 3, 6, 2]] },
+  bag_bow: { name: '樺皮弓袋', cat: 'pack', value: 750, stack: 1, rarity: 2, pack: [5, 6], sections: [[0, 0, 3, 5], [3, 0, 2, 6]] },
+  bag_march: { name: '行軍背架', cat: 'pack', value: 3000, stack: 1, rarity: 3, noShop: true, pack: [6, 7], sections: [[0, 0, 1, 7], [1, 0, 4, 7], [5, 0, 1, 7]] },
 
-  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、vault 貼身鐵匣）----------
+  // ---------- 容器（box：size 內部格子 [寬, 高]、cats 裝得下的物品種類、only1x1 只放 1×1 的、vault 貼身鐵匣）----------
   // count：算件數的容器（行囊箱、帽子架、衣櫃），每件不論大小只佔一個位子，size 是位子的排法；背包要空的才放得進去
-  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱、行囊箱、銀片包、帽子架、衣櫃例外，補齊的東西裝在裡面）
+  // 只能放在倉庫或貼身鐵匣裡，不能放進口袋、背包；目前只有商人販售，不列入掉落表與軍械庫補齊（鑰匙手提箱、改裝配件箱、彈藥箱、武器箱、行囊箱、銀片包、藥水盒、帽子架、衣櫃例外，補齊的東西裝在裡面）
   box_junk: { name: '雜物箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [12, 12], cats: ['loot'] }, desc: '釘了鐵邊的大木箱，專門收納雜物。' },
   // 小容器：放得進貼身鐵匣。cats 比對物品的 cat 或 holdAs（密函是雜物，但也算文件 doc；鑰匙串是容器，也算 keyring；盔甲依部位算 head、body）；key 鑰匙、token 銀片憑證見 keys.js
-  box_potion: { name: '藥水盒', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'] }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
+  box_potion: { name: '藥水盒', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 2], cats: ['med'], only1x1: true }, desc: '襯了絨布的小木盒，藥瓶放在裡面不會碰碎。' },
   box_silver: { name: '銀片包', cat: 'box', value: 30000, stack: 1, rarity: 3, box: { size: [3, 3], cats: ['rune', 'engrave', 'token'] }, desc: '一格一格縫好的皮包，專門收納銀片。' },
   box_folder: { name: '檔案夾', cat: 'box', value: 12000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['doc'] }, desc: '硬皮封面的文件夾，用皮繩綁緊。' },
   box_keys:   { name: '鑰匙串', cat: 'box', holdAs: 'keyring', value: 15000, stack: 1, rarity: 2, box: { size: [3, 3], cats: ['key'] }, desc: '一只大鐵環，可以掛上許多鑰匙。' },
   box_case:   { name: '手提箱', cat: 'box', value: 80000, stack: 1, rarity: 4, box: { size: [5, 3], cats: ['key', 'doc', 'rune', 'engrave', 'token'] }, desc: '黃銅包角的皮箱，鑰匙、文件和銀片都有專屬的夾層。' },
   box_keycase: { name: '鑰匙手提箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['key', 'token', 'keyring'] }, desc: '內襯縫滿掛環的硬殼箱，一整串鑰匙也能直接掛進去。' },
   box_mods:   { name: '改裝配件箱', cat: 'box', value: 60000, stack: 1, rarity: 3, box: { size: [8, 5], cats: ['mod', 'engrave'] }, desc: '分成許多小格的工具箱，瞄具、槍管和握把各有各的位置。' },
-  box_ammo:   { name: '彈藥箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [6, 5], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
-  box_weapons: { name: '武器箱', cat: 'box', value: 90000, stack: 1, rarity: 3, box: { size: [10, 4], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
+  box_ammo:   { name: '彈藥箱', cat: 'box', value: 40000, stack: 1, rarity: 2, box: { size: [8, 6], cats: ['ammo'] }, desc: '包了鐵條的厚木箱，各種口徑的子彈、箭和弩矢分格放好。' },
+  box_weapons: { name: '武器箱', cat: 'box', value: 90000, stack: 1, rarity: 3, box: { size: [10, 8], cats: ['weapon'] }, desc: '加長的鐵角木箱，長槍短劍都能架在襯墊上。' },
   box_packs:  { name: '行囊箱', cat: 'box', value: 30000, stack: 1, rarity: 2, box: { size: [4, 1], cats: ['pack'], count: true }, desc: '寬大的皮面衣箱，不論大小，剛好掛得下四個空背包。' },
   // 開發版限定（devOnly）：只有「補齊軍械庫」會發，拿來裝全部的頭盔與胸甲
   box_hats:     { name: '帽子架', cat: 'box', value: 0, stack: 1, rarity: 2, devOnly: true, noShop: true, noVault: true, box: { size: [5, 4], cats: ['head'], count: true }, desc: '高高的木製立架，一層一層掛滿帽子和頭盔。' },
@@ -278,28 +281,31 @@ export const ITEMS = {
 };
 
 /**
- * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。雜物的大小寫在 junk.js。沒列的：胸甲與頭部裝備 2×2，其他 1×1。
+ * 物品佔幾格 [寬, 高]（放在格子裡時；拖曳時按 R 轉 90°，物品上記 r: true）。雜物的大小寫在 junk.js。沒列的看 defaultSize()。
  */
 const SIZES = {
-  musket: [4, 1], rifle: [4, 1], longbow: [4, 1], spear: [4, 1],
-  blunderbuss: [3, 1], doublebarrel: [3, 1], longsword: [3, 1],
-  crossbow: [2, 1], repeater: [2, 1], josh_repeater: [2, 1], leon_crossbow: [2, 1], collector_xbow: [2, 1], handxbow: [2, 1], // 弩類一律 2 格
-  hunter_musket: [4, 1], founder_cannon: [3, 1], gate_hammer: [3, 1], heron_spear: [4, 1], still_bow: [4, 1],
-  // 變體武器
-  sun_sword: [4, 1], greatsword: [4, 1], saber: [3, 1], poleaxe: [4, 1], boarspear: [4, 1],
-  carbine: [3, 1], deerrifle: [4, 1], lightrifle: [3, 1], boatgun: [3, 1], sawnoff: [2, 1], duelpistol: [2, 1], officerpistol: [2, 1],
-  recurve: [3, 1], warbow: [4, 1], heavyxbow: [2, 1], twinhandxbow: [2, 1],
-  birchbow: [3, 1], antlerbow: [4, 1], windlassxbow: [2, 1], birchgun: [4, 1], leafspear: [4, 1],
-  matchlock: [4, 1], pipegun: [3, 1], silentgun: [4, 1],
-  militiagun: [4, 1], gate_musket: [4, 1], fowler: [4, 1], volleygun: [4, 1], wallgun: [4, 1], pitchfork: [4, 1], rapier: [4, 1], warhammer: [3, 1], assassinxbow: [2, 1],
-  revolverrifle: [3, 1], tuberifle: [4, 1], overunder: [4, 1],
-  knightsword: [3, 1], gildeddouble: [3, 1], hornbow: [4, 1], royalrifle: [4, 1], royalpistol: [2, 1],
+  // 長槍械
+  musket: [5, 2], militiagun: [5, 2], gate_musket: [5, 2], matchlock: [5, 2], birchgun: [5, 2], silentgun: [5, 2], volleygun: [5, 2], wallgun: [5, 2],
+  fowler: [5, 2], rifle: [5, 2], deerrifle: [5, 2], tuberifle: [5, 2], overunder: [5, 2], royalrifle: [5, 2], hunter_musket: [5, 2],
+  // 短管的長槍、雙手弩
+  carbine: [4, 2], lightrifle: [4, 2], revolverrifle: [4, 2], blunderbuss: [4, 2], boatgun: [4, 2], pipegun: [4, 2], doublebarrel: [4, 2], gildeddouble: [4, 2], founder_cannon: [4, 2],
+  crossbow: [4, 2], windlassxbow: [4, 2], heavyxbow: [4, 2], repeater: [4, 2], leon_crossbow: [4, 2], josh_repeater: [4, 2],
+  // 長柄、大劍
+  spear: [5, 1], boarspear: [5, 1], leafspear: [5, 1], pitchfork: [5, 1], poleaxe: [5, 1], heron_spear: [5, 1], greatsword: [5, 1], rapier: [5, 1],
+  // 弓：長弓 5×2、短弓 4×2
+  longbow: [5, 2], warbow: [5, 2], antlerbow: [5, 2], hornbow: [5, 2], still_bow: [5, 2], recurve: [4, 2], birchbow: [4, 2],
+  sun_sword: [5, 2], // 聖劍劍身寬，比其他大劍多一列
+  // 單手劍、戰鎚
+  longsword: [4, 1], saber: [4, 1], warhammer: [4, 1], knightsword: [4, 1], gate_hammer: [4, 1],
+  // 短武器：手弩 2×2，沒列的 2×1
+  handxbow: [2, 2], twinhandxbow: [2, 2], assassinxbow: [2, 2], collector_xbow: [2, 2],
+  hunter_coat: [2, 3], // 抗射 3，但是布料
   helm_leather: [2, 1], raider_furcap: [2, 1], merchant_hat: [2, 1], witch_tricorn: [2, 1], tribe_hat: [2, 1], // 帽子一律 2×1，頭盔一律 2×2
   helm_circlet: [2, 1], helm_halfmask: [2, 1], flame_mask: [1, 2], leon_mask: [1, 2],       // 頭環扁平，面具窄長
   bag_pouch: [2, 1], bag_satchel: [2, 2], bag_vest: [2, 2], bag_twin: [2, 2], bag_small: [2, 2],
   bag_courier: [2, 3], bag_hunter: [2, 3], bag_mid: [2, 3], bag_hauler: [3, 3], bag_large: [3, 3],
   bag_basket: [2, 3], bag_plunder: [2, 3], bag_smuggler: [2, 3], bag_case: [2, 3], bag_bow: [2, 2], bag_march: [3, 3],
-  box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], box_weapons: [6, 2], box_packs: [4, 3], box_hats: [2, 4], box_wardrobe: [2, 4], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
+  box_junk: [4, 4], box_case: [2, 1], box_keycase: [2, 2], box_mods: [3, 2], box_ammo: [2, 2], box_weapons: [6, 3], box_packs: [4, 3], box_hats: [2, 4], box_wardrobe: [2, 4], vault_brass: [2, 1], vault_iron: [2, 2], vault_steel: [2, 2], vault_silver: [2, 2],
 };
 
 // ---------- 變體武器（見 weaponVariants.js；base = 底版，配件槽與相容配件沿用底版）----------
@@ -335,7 +341,15 @@ for (const id of DEV_SUMMON_IDS) {
 }
 
 // ---------- 尺寸 ----------
-for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || (d.armor ? [2, 2] : [1, 1]);
+const HEAVY_CLASS = 3; // 抗射或抗刃到這一級的胸甲佔 3×3，其他胸甲與衣服 2×3
+/** 沒列在 SIZES、也沒自己寫 size 的 */
+function defaultSize(d) {
+  if (d.weapon) return [2, 1];
+  if (!d.armor) return [1, 1];
+  if (d.armor.slot === 'head') return [2, 2];
+  return Math.max(d.armor.ranged, d.armor.melee) >= HEAVY_CLASS ? [3, 3] : [2, 3];
+}
+for (const [id, d] of Object.entries(ITEMS)) d.size = SIZES[id] || d.size || defaultSize(d);
 
 // ---------- 開發者物品 ----------
 /**
@@ -423,10 +437,14 @@ export const engraveFits = (engId, weaponId) => {
 /** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件，OWN_AMMO 是敵人自己武器的彈藥（ownAmmo）。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
-  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['bandage', 18, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
-  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['bandage', 15, 1, 2], ['medkit', 8, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
-  captain: { rolls: [2, 4], entries: [['medkit', 18, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20]] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 9, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 15, 1, 1], ['kit_fine', 3, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20],
+    ['potion_regen', 0.4, 1, 1], ['potion_iron', 0.4, 1, 1], ['potion_haste', 0.4, 1, 1], ['potion_focus', 0.4, 1, 1], ['potion_revive', 0.15, 1, 1]] },
 };
+
+/** 能不能直接使用（醫療包、藥水） */
+export const canUse = (id) => !!(ITEMS[id]?.kit || ITEMS[id]?.potion);
 
 export function makeItem(id, qty = 1) {
   const d = ITEMS[id];
@@ -521,13 +539,15 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
   return null;
 }
 
-/** 有使用次數的鑰匙剩下幾成（其他物品是 1） */
-export const usesLeft = (it) => (ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
+/** 有使用次數的鑰匙、醫療包剩下幾成（其他物品是 1） */
+export const usesLeft = (it) => (ITEMS[it.id].kit ? kitLeft(it) / ITEMS[it.id].kit.dur : ITEMS[it.id].key?.uses ? (it.uses ?? ITEMS[it.id].key.uses) / ITEMS[it.id].key.uses : 1);
 
 /** 正式的鑰匙與銀片憑證（不含試驗用的） */
 export const KEY_ITEM_IDS = Object.keys(KEYS);
-/** 鑰匙的次數文字「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
+/** 鑰匙的次數、醫療包的耐久「剩餘 / 最高」，例如 10 / 10；不限次數的回傳空字串 */
 export const usesText = (it) => {
+  const { kit } = ITEMS[it.id];
+  if (kit) return `${Math.ceil(kitLeft(it))}/${kit.dur}`;
   const max = ITEMS[it.id].key?.uses;
   return max ? `${it.uses ?? max} / ${max}` : '';
 };
@@ -536,7 +556,7 @@ export const usesText = (it) => {
 export const hasDur = (it) => { const d = ITEMS[it.id]; return !!d.armor || (!!d.weapon && !d.noWear); };
 /** 修滿要付的錢；不需要修、不能修、沒有耐久的是 0 */
 export const repairPrice = (it) => (hasDur(it) ? repairCost(it, ITEMS[it.id].value) : 0);
-/** 物品本身的價值：依耐久、鑰匙次數折價，不含配件與裡面的東西 */
+/** 物品本身的價值：依耐久、鑰匙次數與醫療包剩餘耐久折價，不含配件與裡面的東西 */
 export const ownValue = (it) => Math.round(ITEMS[it.id].value * it.qty * usesLeft(it) * (hasDur(it) ? wornValue(it) : 1));
 
 /** 物品價值；武器含裝在上面的配件與刻印 */
@@ -664,7 +684,7 @@ export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]
 
 /** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
 export const rollLoot = (tableId, swap) => rollTable(LOOT[tableId], swap);
-/** 骰一張掉落表 { rolls, entries }（格式同 LOOT） */
+/** 骰一張掉落表 { rolls, entries }（格式同 LOOT）。醫療包是用過的 */
 export function rollTable(t, swap = {}) {
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
@@ -673,7 +693,7 @@ export function rollTable(t, swap = {}) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max))); break; }
+      if (r <= 0) { out.push(wearFoundKit(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max)))); break; }
     }
   }
   return out;

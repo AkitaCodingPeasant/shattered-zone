@@ -64,14 +64,14 @@ export class ArmoryView {
   }
 
   hang(grid) {
-    const { cell } = RACK_WALL, W = grid.w * cell, H = grid.h * cell;
+    const [cw, ch] = RACK_WALL.cell, W = grid.w * cw, H = grid.h * ch;
     this.board = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, H), this.boardMat);
     this.board.receiveShadow = true;
     this.wall.add(this.board);
     for (const it of grid.items) {
-      const [w, h] = itemSize(it), [w0, h0] = itemSize(it, false);
-      const part = layFlat(it, (size) => FILL * cell * Math.min(w0 / size.x, h0 / size.z));
-      part.holder.position.set((it.x + w / 2) * cell - W / 2, 0.05, (it.y + h / 2) * cell - H / 2);
+      const [w, h] = itemSize(it), [along, across] = it.r ? [h * ch, w * cw] : [w * cw, h * ch]; // 佔的範圍：沿著武器、垂直武器
+      const part = layFlat(it, (size) => FILL * Math.min(along / size.x, across / size.z));
+      part.holder.position.set((it.x + w / 2) * cw - W / 2, 0.05, (it.y + h / 2) * ch - H / 2);
       if (it.r) part.holder.rotation.y = -Math.PI / 2; // 和物品格圖示轉的方向相同
       this.wall.add(part.holder);
       this.parts.push(part);

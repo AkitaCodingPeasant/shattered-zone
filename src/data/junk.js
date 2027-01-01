@@ -1,7 +1,7 @@
 /**
  * 雜物：賣錢、交任務、在藏身處換成別的東西（recipes.js）、擴建設施（hideout.js）、和商人交換（traders.js 的 BARTER）。由 items.js 併進 ITEMS，cat 一律是 'loot'。
  *   name、value 單價、stack 最多疊幾個、rarity 稀有度（只影響顏色）
- *   size   佔幾格 [寬, 高]，沒填 = 1×1。大件總價高，但每格價值通常比小件低；最大 3×2，其他不超過 2×2 或 3×1
+ *   size   佔幾格 [寬, 高]，沒填 = 1×1。大件總價高，但每格價值通常比小件低；最大 4×3，其他不超過 2×3 或 4×1
  *   holdAs 另外算成哪一種收納類別（密函可以放進檔案夾）
  *   desc   詳情裡的說明
  * 從哪種箱子開出來在 containers.js。每種雜物最多給三種箱子，讓玩家看到箱子就猜得到裡面有什麼。
@@ -11,7 +11,7 @@ export const JUNK = {
   nails:        { name: '鐵釘', value: 45, stack: 10, rarity: 1 },
   iron_bar:     { name: '鐵錠', value: 260, stack: 1, rarity: 1, size: [2, 1], desc: '打鐵用的鐵料，兩端敲了鑄造場的戳記。' },
   gears:        { name: '齒輪組', value: 340, stack: 2, rarity: 2, desc: '大小不一的黃銅齒輪，用鐵絲串成一串。' },
-  planks:       { name: '木板', value: 210, stack: 1, rarity: 1, size: [3, 1], desc: '刨平的松木板，補門板、釘架子都用得上。' },
+  planks:       { name: '木板', value: 210, stack: 1, rarity: 1, size: [4, 1], desc: '刨平的松木板，補門板、釘架子都用得上。' },
 
   hinges:       { name: '鐵鉸鏈', value: 150, stack: 4, rarity: 1, desc: '門板、箱蓋、櫃子都少不了它。' },
   rope:         { name: '麻繩', value: 130, stack: 3, rarity: 1, desc: '一捆浸過焦油的粗麻繩，碼頭上到處用得到。' },
@@ -52,7 +52,7 @@ export const JUNK = {
   sulfur:       { name: '硫磺', value: 120, stack: 5, rarity: 1 },
   saltpeter:    { name: '硝石', value: 140, stack: 5, rarity: 1 },
   lamp_oil:     { name: '燈油', value: 190, stack: 1, rarity: 1, size: [1, 2] },
-  powder_keg:   { name: '火藥桶', value: 1100, stack: 1, rarity: 2, size: [2, 2], desc: '封得很緊的小桶，桶身烙著「勿近火」。' },
+  powder_keg:   { name: '火藥桶', value: 1100, stack: 1, rarity: 2, size: [2, 3], desc: '封得很緊的小桶，桶身烙著「勿近火」。' },
 
   // ---------- 符文材料 ----------
   blank_silver: { name: '空白銀片', value: 480, stack: 3, rarity: 2, desc: '還沒刻上符文的銀片，兩面都磨得很平。' },
@@ -73,5 +73,5 @@ export const JUNK = {
   candlestick:  { name: '銀燭台', value: 1300, stack: 1, rarity: 3, size: [1, 2] },
   ruby:         { name: '紅寶石', value: 3200, stack: 1, rarity: 4 },
   gold:         { name: '金條', value: 5000, stack: 1, rarity: 4 },
-  painting:     { name: '油畫', value: 9000, stack: 1, rarity: 4, size: [3, 2], desc: '海崖莊園的舊藏，畫的是還沒崩毀的城牆。' },
+  painting:     { name: '油畫', value: 9000, stack: 1, rarity: 4, size: [4, 3], desc: '海崖莊園的舊藏，畫的是還沒崩毀的城牆。' },
 };

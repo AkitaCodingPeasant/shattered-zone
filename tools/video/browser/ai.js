@@ -508,7 +508,7 @@ export default (shot) => {
           runes: ['rune_quake'],
           pockets: [
             [cal, 40],
-            ['bandage', 3],
+            ['kit_basic', 1],
           ],
         }),
       });

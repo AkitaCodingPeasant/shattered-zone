@@ -1,8 +1,10 @@
 import { armorDef, durOf, maxDurOf } from '../data/armor.js';
 import { LOOT_SCAN_INTERVAL } from '../data/enemyField.js';
-import { ITEMS, effectiveDef, fitsSlot, itemValue, slotsFor } from '../data/items.js';
+import { effectiveDef, fitsSlot, itemValue, slotsFor } from '../data/items.js';
 import { packGrid } from '../core/grid.js';
 import { gridList, transfer } from '../core/slots.js';
+import { pickKit } from '../data/medkits.js';
+import { KitUse, missingHp } from './kitUse.js';
 
 function armorScore(item) {
   const def = armorDef(item);
@@ -43,7 +45,7 @@ export class EnemyFieldActions {
     this.checked = new WeakSet();
   }
 
-  get healProgress() { return this.heal ? this.heal.t / this.heal.def.useTime : null; }
+  get healProgress() { return this.heal?.pose ?? null; }
 
   stop() {
     if (this.target) {
@@ -127,36 +129,14 @@ export class EnemyFieldActions {
   updateHeal(dt) {
     const e = this.enemy;
     if (!this.heal) {
-      const missing = e.maxHp - e.hp;
-      let id = null;
-      for (const grid of e.bag.grids()) {
-        for (const item of grid.items) {
-          const def = ITEMS[item.id];
-          if (!def.heal) continue;
-          if (def.cures?.some((s) => e.status.has(s))) {
-            id = item.id;
-            break;
-          }
-          const best = ITEMS[id]?.heal ?? 0;
-          if (missing > 0 && (Math.min(missing, def.heal) > Math.min(missing, best) ||
-            (def.heal >= missing && def.heal < best))) id = item.id;
-        }
-        if (id && ITEMS[id].cures?.some((s) => e.status.has(s))) break;
-      }
-      if (!id) return false;
+      const missing = missingHp(e);
+      const kit = missing || e.status.has('bleed') ? pickKit(e.bag.items(), missing) : null;
+      if (!kit) return false;
       this.stop();
       e.weapon?.cancel();
-      this.heal = { id, def: ITEMS[id], t: 0 };
+      this.heal = new KitUse(kit, e);
     }
-    this.heal.t += dt;
-    if (this.heal.t >= this.heal.def.useTime) {
-      const { id, def } = this.heal;
-      if (e.bag.consume(id, 1) === 1) {
-        e.hp = Math.min(e.maxHp, e.hp + def.heal);
-        for (const s of def.cures || []) e.status.remove(s);
-      }
-      this.heal = null;
-    }
+    if (!this.heal.update(dt)) this.heal = null;
     return true;
   }
 

@@ -8,6 +8,7 @@
  * 瀏覽器只對真正的游標做的事由這裡補上：
  *   滑過的樣式 → 按鈕與物品格加 .vhover（CSS 寫 :is(:hover, .vhover)）
  *   title 說明、滾輪捲動、拖曳垂直捲軸
+ *   浮在最上層、要自己處理滾輪的視窗，聽 uiwheel（事件的 detail 是垂直捲動量），preventDefault() 就不再捲動底下
  * 不支援：下拉選單、文字輸入框、水平捲軸拖曳。戰局中的介面不要用。
  */
 import { settings } from './settings.js';
@@ -170,6 +171,7 @@ export class UiCursor {
     if (e.ctrlKey) return;
     const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1;
     let dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (!this.target?.dispatchEvent(new CustomEvent('uiwheel', { bubbles: true, cancelable: true, detail: dy }))) return;
     if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
     // 從游標下往外找第一個還能往這個方向捲的容器
     for (let el = this.target; el && el !== document.body; el = el.parentElement) {
