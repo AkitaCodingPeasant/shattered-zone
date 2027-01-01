@@ -19,7 +19,7 @@ const tally = (objectives) => {
   const done = objectives.filter(completed).length;
   return `<span class="${done === objectives.length ? 'raid-quest-done' : 'dim'}">${done}／${objectives.length} 已達成</span>`;
 };
-const EMPTY = '<p class="dim">目前沒有進行中的任務。</p>';
+const EMPTY = '<p class="dim">這張地圖沒有進行中的任務。</p>';
 
 function objectiveRow({ o, cur, need, here, stored, carried }, title) {
   const pending = cur >= need && o.mode === 'raid';

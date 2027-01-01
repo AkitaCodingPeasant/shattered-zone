@@ -407,9 +407,12 @@ export class QuestTracker {
       .map((t) => ({ title: t.q.title, text: objText(t.o), cur: t.cur, need: t.need, done: t.done })).concat(finds);
   }
 
-  /** 背包任務頁包含所有已接任務的目標，上交與帶出道具的進度以倉庫為準 */
+  /** 背包任務頁：要去這張地圖或不限地圖的已接任務，上交與帶出道具的進度以倉庫為準 */
   inventoryGroups() {
-    return this.active.map(({ q, objectives }) => ({
+    return this.active.filter(({ q }) => {
+      const maps = questMaps(q);
+      return !maps.length || maps.includes(this.mapId);
+    }).map(({ q, objectives }) => ({
       q,
       objectives: objectives.map(({ o, cur, need, here }) => {
         if (!fromStash(o)) return { o, cur, need, here };
