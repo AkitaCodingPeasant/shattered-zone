@@ -212,19 +212,21 @@ export class Grid {
   }
 
   /**
-   * 只看符合 test 的物品時的排法：緊密排列、不旋轉，只供顯示，不改物品真正的位置。
-   * 回傳 { h 列數（至少 minH）, spots: Map(物品 → [x, y]) }，給 gridHTML 的 view 用
+   * 只看某些物品時的排法：緊密排列、不旋轉，只供顯示，不改物品真正的位置。
+   * sources 是 [[欄位名稱, Grid, 所在的背包或容器]]（slots.js 的 nestedSources），所以也能列出容器裡面的。
+   * 回傳 { h 列數（至少 minH）, spots: Map(物品 → { x, y, src 所在欄位, idx 在那個欄位的格子序號, holder }) }，給 gridHTML 的 view 用
    */
-  compact(test, minH = 1) {
+  compact(sources, test, minH = 1) {
     const used = new Set(), spots = new Map();
+    const found = sources.flatMap(([src, g, holder]) => g.items.filter((it) => !g.isHidden(it) && test(it)).map((it) => ({ it, src, idx: g.indexOf(it), holder })));
     let rows = minH;
-    for (const it of this.items.filter(test).sort(sortOrder)) {
+    for (const { it, ...from } of found.sort((a, b) => sortOrder(a.it, b.it))) {
       const [w, h] = this.size(it), cells = (i) => Array.from({ length: w * h }, (_, n) => i + (n % w) + Math.floor(n / w) * this.w);
       let i = 0;
-      while ((i % this.w) + w > this.w || cells(i).some((n) => used.has(n))) i++;
+      while (used.has(i) || (i % this.w) + w > this.w || cells(i).some((n) => used.has(n))) i++;
       for (const n of cells(i)) used.add(n);
       const y = Math.floor(i / this.w);
-      spots.set(it, [i % this.w, y]);
+      spots.set(it, { x: i % this.w, y, ...from });
       rows = Math.max(rows, y + h);
     }
     return { h: rows, spots };

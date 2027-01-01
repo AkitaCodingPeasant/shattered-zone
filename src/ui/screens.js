@@ -99,7 +99,7 @@ export function showScreen(name) {
  *       table 暫存（core/save.js 的 tableGrid）：整理時先挪開用的浮動視窗，離開倉庫前要清空（tableEmpty）
  *       mail 選中信件的附件（只能拿出，core/mail.js）
  *       詳情視窗裡的：open.<視窗 id> 倉庫裡背包或容器的內容、mod.<視窗 id> 武器的配件槽
- * 篩選（filter）：倉庫只列出一種物品並重新排緊，只能拿走、不能放進來；格子的欄位名稱是 filter，list() 找不到，拖放因此都被拒絕
+ * 篩選（filter）：倉庫只列出一種物品並重新排緊，連同裡面的容器與背包收著的（欄位名稱 in.stash/…），只能拿走、不能放進來；格子的欄位名稱是 filter，list() 找不到，拖放因此都被拒絕
  * 託運（從轉移撤離點直接前往下一張地圖）：openShipping() 之後同一個畫面改成「託運格＋身上」，
  *   ctx().stash 和欄位 stash 換成託運格（core/shipment.js），倉庫、商人、信箱都碰不到
  * 雙擊：詳情浮動視窗（武器是改裝面板，最多三個）；倉庫裡的容器直接打開格子，win.info 切換到詳情頁；右鍵：換上裝備，不搬移；
@@ -600,7 +600,7 @@ export class StashScreen {
       case 'vault': return c.save.loadout.vault ? gridList(boxGrid(c.save.loadout.vault), { swapFallback: c.stash }) : null;
       case 'doll': return dollList(c.save, +wid);
       case 'rack': { const g = rackGrid(c.save); return g && gridList(g, { swapFallback: c.stash }); }
-      case 'in': return nestedList(src, (s) => this.list(c, s));
+      case 'in': { const l = nestedList(src, (s) => this.list(c, s)); return l && { ...l, swapFallback: l.swapFallback ?? c.stash }; }
       case 'vaultslot': return vaultSlotList(() => c.save.loadout.vault, (it) => { c.save.loadout.vault = it; });
       case 'open': return win && innerGrid(win.item) && this.canOpen(c, win.item) ? gridList(innerGrid(win.item), { swapFallback: c.stash }) : null;
       case 'weapon': return {
@@ -743,7 +743,7 @@ export class StashScreen {
 
   canDrop(src, idx, dst, didx, opts = {}) {
     const c = this.ctx();
-    if (dst === 'stash' && this.filtering) return false; // 篩選中：不能堆疊、裝上或放進倉庫裡的物品
+    if ((dst === 'stash' || dst.startsWith('in.')) && this.filtering) return false; // 篩選中：不能堆疊、裝上或放進倉庫裡的物品
     if (src === 'shop') {
       if (dst === 'shop') return false;
       const b = this.buyTarget(c, idx, dst, didx, opts);
@@ -761,7 +761,7 @@ export class StashScreen {
 
   /** 放下；opts.split：只拆出這個數量 */
   drop(c, src, idx, dst, didx, opts = {}) {
-    if (dst === 'filter') { if (src !== 'stash') this.flash(FILTER_TEXT); return; } // 從篩選結果拿起又放回：沒事
+    if (dst === 'filter') { if (src !== 'stash' && !src.startsWith('in.stash/')) this.flash(FILTER_TEXT); return; } // 從篩選結果拿起又放回：沒事
     if (src === 'shop') {
       const b = this.buyTarget(c, idx, dst, didx, opts);
       if (!b || !canMoveItem(b.from, 0, b.to, b.ti, b.o)) { this.flash('放不進這裡'); return; }
@@ -886,14 +886,15 @@ export class StashScreen {
     }
     const inBox = src.startsWith('open.') || src.startsWith('in.'), box = inBox ? null : this.openBox(it);
     if (box && transfer(l, idx, box)) return;
-    if (this.tab === 'armory' && ['stash', 'pocket', 'pack', 'open'].includes(src.split('.')[0])) {
+    const picked = this.filtering && src.startsWith('in.stash/'); // 篩選結果裡、收在容器中的：和倉庫裡的一樣，拿到身上
+    if (this.tab === 'armory' && (picked || ['stash', 'pocket', 'pack', 'open'].includes(src.split('.')[0]))) {
       const ok = this.toArmory(c, l, idx);
       if (ok === false) this.flash('軍械廳沒有空位');
       if (ok !== null) return;
     }
     if (src === 'mail') { if (!transfer(l, idx, c.stash)) this.flash(this.fullText); return; }
     const packed = src.startsWith('open.') && packOf(this.fw.get(src.slice(5)).item); // 倉庫裡打開的背包
-    if (src !== 'stash' && !packed) { this.putStash(c, l, idx); return; }
+    if (src !== 'stash' && !packed && !picked) { this.putStash(c, l, idx); return; }
     if (this.freeSlot(c, it)) this.equipGear(c, src, idx);
     else if (isVault(it)) this.flash('貼身鐵匣只能裝備或放在倉庫');
     else if (boxOf(it)) { if (!this.toVault(c, l, idx)) this.flash('這個容器只能放在倉庫，雙擊打開'); }
@@ -1439,8 +1440,9 @@ export class StashScreen {
     const act = (it) => (it && open(it) ? 'active' : '');
     $('stash-money').textContent = `$${fmt(save.money)}`;
     const filter = this.shipTo ? 'all' : this.filter;
-    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true, view: filter === 'all' ? null : c.stash.compact(inFilter(filter), SHOP_MIN_ROWS) });
-    $('stash-filter').innerHTML = Object.entries(FILTERS).map(([id, { name, icon }]) => `<button data-filter="${id}" title="${name}" aria-label="${name}" class="${id === filter ? 'on' : ''}"${id === 'all' || id === filter || c.stash.items.some(inFilter(id)) ? '' : ' disabled'}>${icon ? iconHTML({ id: icon }, { cls: id === 'weapon' ? 'ic wide' : 'ic' }) : ALL_ICON}</button>`).join('');
+    const sources = this.shipTo ? [] : nestedSources([['stash', c.stash]]);
+    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true, view: filter === 'all' ? null : c.stash.compact(sources, inFilter(filter), SHOP_MIN_ROWS) });
+    $('stash-filter').innerHTML = Object.entries(FILTERS).map(([id, { name, icon }]) => `<button data-filter="${id}" title="${name}" aria-label="${name}" class="${id === filter ? 'on' : ''}"${id === 'all' || id === filter || sources.some(([, g]) => g.items.some(inFilter(id))) ? '' : ' disabled'}>${icon ? iconHTML({ id: icon }, { cls: id === 'weapon' ? 'ic wide' : 'ic' }) : ALL_ICON}</button>`).join('');
     $('btn-sort').disabled = filter !== 'all';
     $('btn-table').hidden = !!this.shipTo;
     $('btn-table').classList.toggle('on', this.tabling);
