@@ -27,9 +27,8 @@ body.cinema #fps { visibility: hidden; }
 
 /* ===== HUD ===== */
 #hud { position: fixed; inset: 0; pointer-events: none; }
-/* 四個角落的資訊離螢幕左右邊的距離。畫面比 21:10 寬時，改成置中 16:9 畫面的角落（至少留 1280px 寬，才不會撞到中下的技能） */
-:root { --hud-x: 16px; }
-@media (min-aspect-ratio: 21/10) { :root { --hud-x: max(16px, calc((100vw - max(100vh * 16 / 9, 1280px)) / 2 + 16px)); } }
+/* 四個角落的資訊離螢幕左右邊的距離。畫面比 24:9 寬時，停在置中 24:9 範圍的角落（至少留 1280px 寬，才不會撞到中下的技能） */
+:root { --hud-x: max(16px, calc((100vw - max(100vh * 24 / 9, 1280px)) / 2 + 16px)); }
 #minimap {
   position: absolute; left: var(--hud-x); top: 16px; width: 280px;
   border: 1px solid #646b72; opacity: 0;
@@ -224,7 +223,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #skill-bar i.on { background: #6fd8c8; }
 .glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #skill-row { --hs: 48px; position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; }
-@media (max-width: 1400px), (min-aspect-ratio: 21/10) and (max-height: 787px) { #skill-row { --hs: 40px; } }
+@media (max-width: 1400px), (min-aspect-ratio: 24/9) and (max-height: 525px) { #skill-row { --hs: 40px; } }
 #runes, #runes .arms, #hotbar { display: flex; gap: 4px; }
 #runes { position: relative; }
 #runes .arms { position: absolute; right: calc(100% + 4px); }
