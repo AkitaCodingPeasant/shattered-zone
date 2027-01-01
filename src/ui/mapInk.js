@@ -164,7 +164,7 @@ export class MapInk {
     ex.byWater ??= nearWater(map, ex.pos);
     this.blocks.push(this.strokes(`exit ${ex.name}`, x, y, '', (seed) => this.lines(ex.byWater ? BOAT : ARCH, color, pen * 0.72, seed)));
     if (ex.closed) this.strokes(`closed ${ex.name}`, x, y, '', (seed) => this.lines(STRIKE, COLOR.closed, pen, seed));
-    else if (this.full) this.notes.unshift({ text: ex.name, x, y, color, spots: [[0, 23 * icon], [0, -23 * icon]], size: 16 * u });
+    else if (this.full) this.notes.unshift({ text: ex.name, x, y, color, spots: [[0, 23 * icon], [0, -23 * icon], [18 * icon, 0, 1], [-18 * icon, 0, -1]], size: 16 * u });
   }
 
   /** 任務地點畫圈，特殊行動打叉 */
@@ -249,6 +249,7 @@ export class MapInk {
     c.lineCap = 'round';
     c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - s * 1.25); c.stroke();
     c.drawImage(img, x - s / 2, y - s * 1.3, s, s);
+    this.blocks.push([x - s / 2, y - s * 1.3, x + s / 2, y]);
     return true;
   }
 
