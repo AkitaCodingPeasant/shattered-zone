@@ -12,7 +12,7 @@ import { makeAimLine } from './models.js';
 import {
   attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, poseRoninGuard, RONIN_SWING, roninSnipeAt, roninStrikeAt, roninVolleyAt,
 } from './roninMotion.js';
-import { PENALTY as RONIN_PENALTY, RoninEffects } from './roninEffects.js';
+import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
 const SWEEP_TIME = 0.3;    // 甩刀動作長度，和玩家的刀返一致
@@ -569,16 +569,7 @@ export class Ronin extends Enemy {
   showStrike(a, move) {
     const { fx, pos, yaw } = this;
     if (a.id === 'thrust') { fx.kick(pos); return; }
-    this.showBlade(pos, move);
-    if (move.chop) fx.land(pos, yaw);
-    else fx.sweepDust(pos, yaw);
-  }
-
-  /** 攻擊範圍與刀光；懲罰招偏紅；強化後是黑色刀光配白刃口。他的刀光比別人多一層點綴。 */
-  showBlade(from, move) {
-    const color = move.penalty ? RONIN_PENALTY : null;
-    this.raid.effects.slash(from, this.yaw, { ...move, heavy: true }, color, 1, this.enraged);
-    this.fx.flourish(from, this.yaw, move, color, this.enraged);
+    fx.cut(pos, yaw, move, this.enraged);
   }
 
   /** 三道衝擊波與刀共用命中名單，同一次下劈只會傷到每個目標一次。 */
@@ -617,7 +608,7 @@ export class Ronin extends Enemy {
     this.strike(a, { ...move, range: rear + moved + blade }, tail, from);
     if ((a.t >= move.hit + time || a.blocked) && !a.lanced) {
       a.lanced = true;
-      this.showBlade(a.anchor, { range: Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade, width: move.width });
+      this.fx.blade(a.anchor, this.yaw, { range: Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade, width: move.width }, this.enraged);
     }
   }
 

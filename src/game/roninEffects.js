@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { KATANA_YAW } from './bossGear.js';
 
 const SILVER = 0xffffff;
-export const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
+const PENALTY = 0xff6d5c;            // 懲罰招的刀光偏紅
 const EDGE = [1, 1, 1], GLOW = [0.42, 0.7, 1]; // 刀光外緣銀白、內側淡藍
 const INK = [0.01, 0.01, 0.01];      // 強化後襯在刀光底下的黑色
 const TRAIL_POINTS = 12, TRAIL_STEPS = 5, TRAIL_LIFE = 0.16;
@@ -39,17 +39,7 @@ function crescent(from, to, radius, thickness, at) {
   return coloredGeometry(positions, colors, index);
 }
 
-const verticalAt = (a, r) => [0, 0.75 + Math.sin(a) * r * 0.86, Math.cos(a) * r];
-const aroundAt = (a, r) => [-Math.sin(a) * r, 0.85, Math.cos(a) * r];
-
 const SHAPES = {
-  // 從頭頂後方劈到身前地面
-  vertical: () => crescent(1.95, -0.2, 3, 0.85, verticalAt),
-  // 從持刀側掃向另一側
-  around: () => crescent(-2.1, 2.1, 3, 0.8, aroundAt),
-  // 往前拉長的細刀光
-  lance: () => coloredGeometry(
-    [0, 0.95, 0, -0.13, 0.95, 0.72, 0.13, 0.95, 0.72, 0, 0.95, 1], [...GLOW, 0, ...GLOW, 0.8, ...GLOW, 0.8, ...EDGE, 1], [0, 1, 2, 1, 3, 2]),
   // 四角星芒
   glint: () => {
     const p = [], n = 8;
@@ -79,11 +69,6 @@ const waveFront = crescent(-1.15, 1.15, 1, 0.5, (a, r) => [Math.sin(a) * r * 0.8
 const waveFin = crescent(-0.1, 1.9, 1.15, 0.6, (a, r) => [0, Math.max(0, Math.sin(a) * r), Math.cos(a) * r - 1.15]);
 waveFront.userData.shared = waveFin.userData.shared = true;
 
-const reveal = (e, k) => {
-  const total = e.obj.geometry.index.count;
-  const shown = Math.min(1, (1 - k) * e.max / e.swing);
-  e.obj.geometry.setDrawRange(0, Math.max(6, Math.ceil(total / 6 * shown) * 6));
-};
 const twinkle = (e, k) => {
   e.obj.scale.setScalar((0.5 + Math.sin(Math.PI * k) * 0.8) * e.size);
   e.obj.rotation.z += 0.05;
@@ -148,7 +133,9 @@ const SPARK = 0xbfe0ff, DARK = 0x060606;
 
 /** 浪人出手的刀光、塵土、裂痕與殘影。只影響畫面。 */
 export class RoninEffects {
-  constructor(raid, model) {
+  /** line：斬痕與碎光的粗細倍率，演出的鏡頭很近，要細一點 */
+  constructor(raid, model, line = 1) {
+    this.line = line;
     this.raid = raid;
     this.model = model;
     this.trail = new BladeTrail(raid.scene);
@@ -184,15 +171,6 @@ export class RoninEffects {
     }, life, opacity, tick);
   }
 
-  /** 演出用的弧形刀光；戰鬥中的刀光在 meleeTrails.js */
-  arc(shape, pos, yaw, swing) {
-    const e = this.spawn(shape, 0.26, 0.95, reveal, () => lightMaterial({ vertexColors: true }));
-    e.swing = swing;
-    e.obj.position.copy(pos);
-    e.obj.rotation.y = yaw;
-    reveal(e, 1);
-  }
-
   /** 蓄力到位：刀身中段閃一下。 */
   glint(penalty) {
     if (!this.shown) return;
@@ -215,11 +193,18 @@ export class RoninEffects {
     view.face(e.obj);
   }
 
-  /** 演出的下劈：弧形刀光加落地 */
-  chop(pos, yaw) {
-    if (!this.shown) return;
-    this.arc('vertical', pos, yaw, 0.06);
-    this.land(pos, yaw);
+  /** 攻擊範圍與刀光；懲罰招偏紅，強化後（ink）是黑色刀光配白刃口。他的刀光比別人多一層點綴。 */
+  blade(from, yaw, move, ink = false) {
+    const color = move.penalty ? PENALTY : null;
+    this.raid.effects.slash(from, yaw, { ...move, heavy: true }, color, 1, ink);
+    this.flourish(from, yaw, move, color, ink);
+  }
+
+  /** 下劈與橫掃出手：刀光加地面的效果。戰鬥與演出共用。 */
+  cut(pos, yaw, move, ink = false) {
+    this.blade(pos, yaw, move, ink);
+    if (move.chop) this.land(pos, yaw);
+    else this.sweepDust(pos, yaw);
   }
 
   /** 下劈落地：裂痕、塵土與鏡頭震動 */
@@ -260,13 +245,14 @@ export class RoninEffects {
     };
   }
 
-  /** 戰鬥中刀光之外的點綴。from 是招式原點，move 要有 range 和 arc 或 width */
+  /** 刀光之外的點綴。from 是招式原點，move 要有 range 和 arc 或 width */
   flourish(from, yaw, move, color, ink) {
     if (!this.shown) return;
     const { effects } = this.raid, { range, width, inner = 0 } = move, half = (move.arc ?? 0) / 2;
     const dir = (a) => new THREE.Vector3(Math.sin(yaw + a), 0, Math.cos(yaw + a));
     const at = (a, d, y) => dir(a).multiplyScalar(d).add(from).setY(from.y + y);
-    const gash = (center, along, length, wide, life) => {
+    const gash = (center, along, length, thick, life) => {
+      const wide = thick * this.line;
       if (ink) effects.gash(center, along, length * 1.15, { width: wide * 2.6, life: life * 1.7, color: DARK, dark: true });
       effects.gash(center, along, length, { width: wide, life, color: color ?? 0xffffff });
     };
@@ -288,16 +274,9 @@ export class RoninEffects {
     }
     for (let i = 0; i < FLOURISH.sparks; i++) {
       const p = edge(0.3 + Math.random() * 0.8), out = p.clone().sub(from).setY(0).normalize().setY(0.35);
-      effects.spray(p, { count: 1, dir: out, spread: 0.4, speed: 7, color: color ?? (ink ? 0xffffff : SPARK), width: 0.09, life: 0.4 });
+      effects.spray(p, { count: 1, dir: out, spread: 0.4, speed: 7, color: color ?? (ink ? 0xffffff : SPARK), width: 0.09 * this.line, life: 0.4 });
     }
     if (ink) for (let i = 0; i < FLOURISH.wisps; i++) effects.wisp(edge(0.15), DARK, 0.7, 0.55 + Math.random() * 0.4);
-  }
-
-  /** 演出的橫掃：弧形刀光加塵土 */
-  sweep(pos, yaw) {
-    if (!this.shown) return;
-    this.arc('around', pos, yaw, 0.08);
-    this.sweepDust(pos, yaw);
   }
 
   sweepDust(pos, yaw) {
@@ -314,15 +293,6 @@ export class RoninEffects {
     for (let i = 0; i < 4; i++) {
       this.raid.effects.dust({ x: pos.x + (Math.random() - 0.5) * 0.8, y: pos.y, z: pos.z + (Math.random() - 0.5) * 0.8 });
     }
-  }
-
-  /** 演出的突刺：前衝路徑上的細長刀光，length 是到刀尖的距離。 */
-  lance(pos, yaw, length) {
-    if (!this.shown) return;
-    const e = this.spawn('lance', 0.24, 0.95, null, () => lightMaterial({ vertexColors: true }));
-    e.obj.position.copy(pos);
-    e.obj.rotation.y = yaw;
-    e.obj.scale.set(1, 1, length);
   }
 
   afterimage() {
