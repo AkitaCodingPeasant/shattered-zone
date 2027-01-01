@@ -747,6 +747,22 @@ export class World {
     return best;
   }
 
+  /** 離 pos 最近、從 from 走得到的位置；pos 本身走得到就是原地 */
+  reachableNear(from, pos) {
+    const at = pos.clone(), layer = this.nearestLayer(pos.x, pos.z, pos.y);
+    if (layer >= 0) at.y = layer < this.solid.length ? this.heightAt(pos.x, pos.z) : this.navPoint(layer).y;
+    if (this.connected(from, at)) return at;
+    const { regions } = this, region = regions[this.navNode(from.x, from.z, from.y)];
+    let best = -1, gap = Infinity;
+    for (let n = 0; n < regions.length; n++) {
+      if (regions[n] !== region) continue;
+      const cell = this.navCell(n), dx = (cell % this.W + 0.5) * CELL - pos.x, dz = (((cell / this.W) | 0) + 0.5) * CELL - pos.z;
+      const d = dx * dx + dz * dz;
+      if (d < gap) { gap = d; best = n; }
+    }
+    return best < 0 ? from.clone() : this.navPoint(best);
+  }
+
   /**
    * 滑鼠射線打在地形上的點：地面往上 lift 公尺的高度面（角色胸口），找第一個交點。
    * 找不到時退回 fallbackY 的水平面。

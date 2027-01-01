@@ -50,7 +50,7 @@ export const DRINK_CUES = [[0.12, CORK], [0.38, gulp(170)], [0.56, gulp(155)], [
 export const PLAYER_SEARCH_VOLUME = 0.2;
 export const RUMMAGE_GAP = [0.26, 0.5]; // 每翻一下隔幾秒，間隔要不規則
 /** 容器種類 → 材質，沒列到的是木頭 */
-const MATERIALS = { sack: 'cloth', wardrobe: 'cloth', body: 'cloth', pile: 'cloth', toolbox: 'metal', medical: 'metal', ammo: 'metal', weapon: 'metal', safe: 'metal' };
+const MATERIALS = { sack: 'cloth', wardrobe: 'cloth', body: 'cloth', pile: 'cloth', grave: 'cloth', toolbox: 'metal', medical: 'metal', ammo: 'metal', weapon: 'metal', safe: 'metal' };
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const KNOCKS = {

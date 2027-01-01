@@ -6,8 +6,9 @@ import { initAudio, playMusic, stopMusic } from './core/audio.js';
 import { loadSave, defaultSave, openSlot, peekSlot, slotInfo, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
-import { fileClaim, tickClaims } from './core/insurance.js';
+import { fileClaim, settleGrave, tickClaims } from './core/insurance.js';
 import { sendAid } from './core/aid.js';
+import { graveCount, makeGrave } from './core/grave.js';
 import { RECIPE } from './data/recipes.js';
 import { deliverShipment } from './core/shipment.js';
 import { makeItem, ITEMS } from './data/items.js';
@@ -415,7 +416,8 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       quests: practice ? null : deepClone(save.quests || {}),
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
-      questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id)),
+      questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id) + graveCount(save.grave, to ?? save.map, id)),
+      grave: practice ? null : deepClone(save.grave),
       testContent: !!TEST || !!event,
       seenScenes: event ? event.seen ?? [] : TEST?.spawn ? ['opening'] : bossTest || arena || TEST ? [] : save.seenScenes, // 指定位置試玩時不播開場
       hints: save.hints,
@@ -543,6 +545,8 @@ function onRaidEnd(res) {
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
     res.crafted = tickCrafts(save, res.elapsed);
+    settleGrave(save, res.graveLeft);
+    delete save.grave; // 只留一場
     res.found = tickClaims(save, res);
     if (res.outcome === 'extracted') {
       st.extracted++;
@@ -564,6 +568,7 @@ function onRaidEnd(res) {
       // 陣亡：只留下貼身鐵匣和裡面的東西，通行證一類的道具回到倉庫
       res.kept = recoverKept(save, res);
       res.claimed = fileClaim(save, res);
+      save.grave = makeGrave(res);
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
       res.aid = sendAid(save); // 要等身上的東西清掉才判斷
     }

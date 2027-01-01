@@ -102,6 +102,21 @@ export class RaidMap {
     c.stroke();
   }
 
+  /** 玩家的墓碑：圓頂的石碑 */
+  tombstone(c, x, y) {
+    c.fillStyle = '#e8e6dc';
+    c.strokeStyle = '#20242a';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x - 6, y + 8);
+    c.lineTo(x - 6, y - 2);
+    c.arc(x, y - 2, 6, Math.PI, 0);
+    c.lineTo(x + 6, y + 8);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+
   /** 隨機事件：紅色＝危險，金色＝機會 */
   drawEvent(c, k) {
     for (const m of this.raid.events?.marks() ?? []) {
@@ -183,6 +198,7 @@ export class RaidMap {
       }
     }
     c.setLineDash([]);
+    if (r.grave) this.tombstone(c, r.grave.pos.x * k, r.grave.pos.z * k);
     // 不畫敵人，只畫看得到的隊友，用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {
       if (e.dead || !e.mesh.visible || !r.isMate(e)) continue;

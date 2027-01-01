@@ -8,6 +8,7 @@ import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
 import { freshProgress } from './progress.js';
 import { freshAchievements, loadAchievements, settleAchievements } from './achievements.js';
 import { mailGrid, sendMail } from './mail.js';
+import { graveItems } from './grave.js';
 import { OLD_MEDS, OLD_MEDS_LETTER, oldMedsWorth } from '../data/medkits.js';
 import { stashRows } from './stashSize.js';
 import { DEFAULT_NAME, cleanName } from '../data/playerName.js';
@@ -110,11 +111,11 @@ export function readSaveFile(text) {
   try { file = JSON.parse(text, cleanText); } catch { return { error: '檔案損壞，或不是破碎邊境的存檔。' }; }
   if (file?.type !== FILE_MARK) return { error: '這不是破碎邊境的存檔檔案。' };
   try {
-    const { stash, table, loadout: lo, armory, mail, progress } = file.save;
+    const { stash, table, loadout: lo, armory, mail, progress, grave } = file.save;
     const items = [stash, table, lo.weapons, lo.runes, lo.armor, lo.pockets, lo.bag, [lo.backpack, lo.vault], armory?.rack,
-      ...(armory?.dolls ?? []).map((d) => [...d.armor, d.backpack]), ...(mail ?? []).map((m) => m.items)];
-    if (!items.every(knownItems) || !(progress?.maps ?? []).every((id) => MAPS.some((m) => m.id === id))) return { error: '存檔裡有這個版本沒有的內容，可能來自較新的版本。請重新整理網頁再試一次。' };
-    if (!Number.isFinite(file.save.money)) return { error: '存檔內容損壞，無法匯入。' };
+      ...(armory?.dolls ?? []).map((d) => [...d.armor, d.backpack]), ...(mail ?? []).map((m) => m.items), graveItems(grave)];
+    if (!items.every(knownItems) || ![...(progress?.maps ?? []), ...(grave ? [grave.map] : [])].every((id) => MAPS.some((m) => m.id === id))) return { error: '存檔裡有這個版本沒有的內容，可能來自較新的版本。請重新整理網頁再試一次。' };
+    if (!Number.isFinite(file.save.money) || (grave && !(grave.pos?.length === 3 && grave.pos.every(Number.isFinite)))) return { error: '存檔內容損壞，無法匯入。' };
   } catch { return { error: '存檔內容損壞，無法匯入。' }; }
   const save = parseSave(JSON.stringify(file.save));
   if (!save) return { error: '存檔內容損壞，無法匯入。' };
@@ -250,7 +251,7 @@ function refitAll(save) {
     }
   };
   rest.push(...refitGrid(pocketGrid(lo.pockets)), ...refitGrid(rackGrid(save)));
-  inside([lo.backpack, lo.vault, ...armoryItems(save), ...save.stash, ...(save.table ?? [])]);
+  inside([lo.backpack, lo.vault, save.grave?.backpack, ...armoryItems(save), ...save.stash, ...(save.table ?? [])]);
   for (const m of save.mail) {
     const g = mailGrid(m);
     for (const it of refitGrid(g)) g.addGrow(it, 9999);
@@ -278,7 +279,7 @@ function returnMods(save) {
     }
   };
   const lo = save.loadout;
-  for (const list of [save.stash, save.table, save.shipment, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), ...[...save.mail || [], ...save.claims || []].map((m) => m.items)]) visit(list);
+  for (const list of [save.stash, save.table, save.shipment, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), graveItems(save.grave), ...[...save.mail || [], ...save.claims || []].map((m) => m.items)]) visit(list);
   if (!out.length) return;
   const g = stashGrid(save); // 不整理倉庫，只找空位補進去
   for (const it of out) g.addGrow(it, 9999);

@@ -583,7 +583,7 @@ export class RaidUI {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
-          : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
+          : base === 'bodyPackSlot' ? `<p class="dim small">內容物在${loot.kind === 'grave' ? '墓碑' : '屍體'}的「背包」欄</p>`
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, flip: box }));
       }
