@@ -115,7 +115,6 @@ export function describeItem(item) {
     lines.push(res);
     if (extra) lines.push(extra);
     lines.push(...durLines(item));
-    lines.push(a.slot === 'body' ? '一般命中、近戰看胸甲' : '被爆擊時看頭盔');
   } else if (d.ammo) {
     meta = `×${item.qty} <span class="dur">穿${d.ammo.pen}</span>`;
     lines.push(ammoTip(d.ammo));
@@ -128,18 +127,18 @@ export function describeItem(item) {
     const n = item.contents?.length || 0;
     meta = box.count ? `${n}/${bw * bh}` : `${bw}×${bh}`;
     lines.push(...(box.count ? [`可以放 ${bw * bh} 件，已放 ${n} 件（不論大小）`] : []), ...(box.vault
-      ? ['裝在身上的鐵匣欄。陣亡時，匣子和裡面的東西都會保留', '放不下武器、盔甲、背包和其他鐵匣，可以放容器', '戰局中隨時可以放入、取出；裡面的彈藥和醫療用品要先拿出來才能用']
+      ? ['陣亡時，匣子和裡面的東西都會保留']
       : [`只能放：${box.cats.map((c) => (BOX_CAT_NAME[c] ?? CAT_NAME[c])).join('、')}${box.only1x1 ? '（1×1 的）' : ''}`, d.noVault ? '只能放在倉庫裡，不能賣給商人' : '只能放在倉庫或貼身鐵匣裡，不能放進背包']));
   } else if (d.key) {
     const uses = usesText(item);
     meta = uses || '不限次數';
-    lines.push(uses ? `剩餘次數 ${uses}，用完就會消失` : '不限使用次數', '帶在身上就能開鎖；放在貼身鐵匣，或收在鐵匣裡的容器也可以');
+    lines.push(uses ? `剩餘次數 ${uses}` : '不限使用次數');
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.kit) {
     meta = usesText(item);
     lines.push(`耐久 ${usesText(item)}`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST} 耐久）`);
   }
-  if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完，效果不會被打斷，再喝一瓶只重設時間`);
+  if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完`);
   if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
   if (item.aid) lines.push('公會支援品：不能賣、不能投保');
   if (d.desc) lines.push(d.desc);
