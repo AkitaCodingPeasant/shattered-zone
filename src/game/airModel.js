@@ -24,7 +24,7 @@ const glass = material(0xb8c8cc, 0.2, 0.1);
 const potion = material(0x3d8fb8, 0.3);
 const bladeEdge = material(0xffffff, 0.14, 0.18);
 const flatSteel = material(0xcbd4dd, 0.3, 0.22);
-const guardSteel = material(0x56616f, 0.38, 0.4);
+const guardSteel = material(0x4c5563, 0.42, 0.3);
 const gripWrap = material(0x232a3a, 0.85);
 const runeGlow = material(0x0f6fe8, 0.3);
 runeGlow.emissive.setHex(0x0a5cff);
@@ -78,7 +78,7 @@ function crescent(center, radius, thick, depth, reach, dir = 1, seg = 28) {
   const pts = [];
   for (let i = 0; i <= seg; i++) pts.push(at(i, 1));
   for (let i = seg - 1; i > 0; i--) pts.push(at(i, -1));
-  const moon = plate(pts, depth, 0.003, blade, 0, 0, 0);
+  const moon = plate(pts, depth, 0.003, guardSteel, 0, 0, 0);
   moon.geometry.computeBoundingBox();
   const box = moon.geometry.boundingBox;
   moon.geometry.translate(0, 0, -(box.min.z + box.max.z) / 2);
@@ -92,8 +92,8 @@ function sword() {
   const g = new THREE.Group(), z = (part) => { part.rotation.x = Math.PI / 2; return part; };
   g.add(...bladeBody(), crescent(0.272, 0.172, 0.04, 0.05, 2.2), crescent(-0.335, 0.045, 0.02, 0.03, 2.3, -1),
     z(cylinder(0.022, 0.38, gripWrap, 0, 0, -0.08)), z(cylinder(0.034, 0.05, guardSteel, 0, 0, 0.085, 6)), z(cylinder(0.029, 0.03, guardSteel, 0, 0, -0.272, 6)));
-  // 握柄的銀線
-  for (const at of [-0.235, -0.18, -0.125, -0.07, 0.05]) g.add(z(cylinder(0.0245, 0.007, silver, 0, 0, at)));
+  // 握柄的銅線
+  for (const at of [-0.235, -0.18, -0.125, -0.07, 0.05]) g.add(z(cylinder(0.0245, 0.007, brass, 0, 0, at)));
   // 符文：每個字由幾筆直線組成 [x1, z1, x2, z2]
   const glyphs = [
     [[0, -1, 0, 1], [0, 0.2, 1, 1], [0, -0.3, -1, 0.5]], [[-1, -0.6, 0, 1], [0, 1, 1, -0.6], [-0.6, 0, 0.6, 0]], [[-0.7, -1, -0.7, 1], [-0.7, 1, 0.8, 0], [0.8, 0, -0.7, -0.5]],
