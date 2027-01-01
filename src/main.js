@@ -554,6 +554,7 @@ function onRaidEnd(res) {
       st.earned += gain;
       addCounts(save, { extract: 1, earned: gain });
       save.loadout = carriedOut(res);
+      res.claimed = fileClaim(save, res); // 留在戰局裡的投保裝備
       if (res.to) {
         const known = openQuests(save);
         res.opened = !mapOpen(save, res.to);

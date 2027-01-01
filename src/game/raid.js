@@ -3181,7 +3181,7 @@ export class Raid {
   /** 武器會不會磨損：藏身處、模擬器與競技場不會 */
   get wearsGear() { return !this.hideout && !this.arena && !this.bossTest && !this.event; }
 
-  /** 地上、箱子裡和屍體上的東西：陣亡時從這裡找出玩家留下的投保裝備 */
+  /** 地上、箱子裡和屍體上的東西：戰局結束時從這裡找出玩家留下的投保裝備 */
   get leftBehind() { return this.containers.flatMap((c) => this.itemsIn(c)); }
 
   /** 容器、屍體或墓碑裡最外層的東西 */
@@ -3221,7 +3221,7 @@ export class Raid {
       vault: deepClone(p.vault), // 貼身鐵匣：陣亡也保留
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
-      dropped: outcome === 'extracted' ? [] : deepClone(this.leftBehind),
+      dropped: deepClone(this.leftBehind),
       spot: { map: this.mapInfo.id, pos: p.pos.toArray() }, // 結束時的位置，陣亡就是墓碑的位置
       graveLeft: this.grave && deepClone(this.itemsIn(this.grave)), // 墓碑剩下的東西，這局沒有墓碑是 null
       startValue: this.startValue,

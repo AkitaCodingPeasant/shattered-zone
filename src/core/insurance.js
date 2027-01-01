@@ -1,10 +1,11 @@
 import { ITEMS, ownValue } from '../data/items.js';
+import { mapInfo } from '../data/maps/index.js';
 import { FOUND_LETTERS, INSURER, INTRO_LETTER, MIN_RAID, PREMIUM, RETURN_RAIDS } from '../data/insurance.js';
 import { sendMail } from './mail.js';
 import { pick, randInt } from './util.js';
 
 /**
- * 投保。投保過的物品（含武器上的每個配件）帶 ins: true，跟著物品走；陣亡時由 fileClaim() 收進 save.claims：
+ * 投保。投保過的物品（含武器上的每個配件）帶 ins: true，跟著物品走；弄丟時（陣亡，或撤離時留在戰局裡）由 fileClaim() 收進 save.claims：
  *   [{ left 還要打完幾局, items 找回的東西, place 地點, by 擊倒你的人（沒有就是 null）, loose 前幾件不在墓碑裡（墓碑還在時才有）}]
  */
 const CATS = ['weapon', 'armor', 'pack', 'rune', 'engrave', 'mod'];
@@ -47,12 +48,13 @@ function takeInsured(list, mark = true) {
   });
 }
 
-/** 陣亡：res 是戰局結果，res.dropped 是留在地上、屍體上的東西。回傳之後會寄回的物品；第一次陣亡時寄信介紹 */
+/** 打完一局：res 是戰局結果，res.dropped 是留在地上、箱子裡、屍體上的東西，陣亡時再加上身上的。回傳之後會寄回的物品；第一次陣亡時寄信介紹 */
 export function fileClaim(save, res) {
-  if (save.stats.deaths === 1) sendMail(save, { from: INSURER, ...INTRO_LETTER });
+  const died = res.outcome !== 'extracted';
+  if (died && save.stats.deaths === 1) sendMail(save, { from: INSURER, ...INTRO_LETTER });
   const loose = takeInsured(res.dropped);
-  const items = [...loose, ...takeInsured([...res.weapons, ...res.armor, ...res.runes, ...res.pockets, res.backpack])];
-  if (items.length) (save.claims ||= []).push({ left: randInt(...RETURN_RAIDS), items, place: res.place, by: res.killedBy?.name ?? null, loose: loose.length });
+  const items = [...loose, ...(died ? takeInsured([...res.weapons, ...res.armor, ...res.runes, ...res.pockets, res.backpack]) : [])];
+  if (items.length) (save.claims ||= []).push({ left: randInt(...RETURN_RAIDS), items, place: mapInfo(res.spot.map).name, by: res.killedBy?.name ?? null, loose: loose.length });
   return items;
 }
 
