@@ -40,6 +40,7 @@ export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 // 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
 const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
+const ALT_BUFFER = 0.35; // 翻滾、冷卻快好時按下副攻擊，幾秒內都算數
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
@@ -56,6 +57,7 @@ export class Player {
     this.alive = true;
     this.moving = false;
     this.sprinting = false;
+    this.altReadyAt = 0;     // 副攻擊冷卻到什麼時候（raid.elapsed），換武器也沿用
     this.stamina = 1;        // 奔跑的體力 0～1
     this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
@@ -319,7 +321,7 @@ export class Player {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
     this.moving = len > 0 && !this.skill.moving;
-    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
+    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast && !w?.melee?.alt);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
       const steady = armorSteady(this.armor); // 風行者的披肩：瞄準、拉弓不減速
@@ -413,7 +415,7 @@ export class Player {
     }
     this.resumeReload(input, w);
     // 排除啞火被翻滾、換武器或治療打斷：動作結束後從頭再來
-    if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell) w.clearJam();
+    if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell && !w.melee) w.clearJam();
     if (input.wasPressed('KeyR')) this.reload();
     this.updateAmmoPick(dt, input, w);
 
@@ -421,6 +423,7 @@ export class Player {
     if (!down) { this.triggerReady = true; this.noAmmoWarned = false; }
     const free = !raid.invOpen && !this.heal && !this.skill.active && !this.spell;
     const can = free && !this.sprinting;
+    if (w.melee?.alt) { this.tickMelee(dt, w); return; } // 副攻擊中不能開火
 
     switch (w.kind) {
       case 'gun':
@@ -499,7 +502,7 @@ export class Player {
       if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
       if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
       if (ev.strike) {
-        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), w.def.backstab, w.def.noise, ev.step, dash?.struck);
+        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), w.def.combo ? w.def.backstab : ev.strike.backstab ?? 1, ev.strike.noise ?? w.def.noise, ev.step, dash?.struck);
         if (hits) this.wearWeapon(w, hitWear(ev.strike.damage));
         if (dash && hits) dash.landed = true;
       }
@@ -561,7 +564,30 @@ export class Player {
     return e ? engraveOf(e.id) : null;
   }
 
+  /** 遠程武器的副攻擊還要冷卻幾秒 */
+  get altCooldown() { return Math.max(0, this.altReadyAt - this.raid.elapsed); }
+
+  updateAlt(dt, input, w) {
+    const raid = this.raid, { alt } = w.def;
+    if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
+      if (this.heal || this.sprinting || this.altCooldown > ALT_BUFFER) playTone(300, 0.05, 0.05);
+      else this.engravePending = ALT_BUFFER;
+    }
+    if (!(this.engravePending > 0)) return;
+    this.engravePending -= dt;
+    if (this.heal || this.sprinting) { this.engravePending = 0; return; }
+    if (w.melee || w.burstLeft > 0 || this.altCooldown || this.skill.active || this.spell || this.runes.aiming) return;
+    this.engravePending = 0;
+    const resume = w.reloading ? { swapTo: w.swapTo } : w.resume; // 打斷換彈，打完從頭再裝
+    w.cancel();
+    w.resume = resume;
+    w.startAlt();
+    this.altReadyAt = raid.elapsed + alt.windup + alt.recover + alt.cooldown;
+    raid.onPlayerAttack(this.pos, this.yaw);
+  }
+
   updateEngrave(dt, input, w) {
+    if (w?.def.alt && !this.engrave) { this.updateAlt(dt, input, w); return; }
     const raid = this.raid;
     if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
@@ -792,7 +818,7 @@ export class Player {
 
   /** 位移技能打斷的換彈，動作結束後從頭再裝。這時按著攻擊而且還有子彈，就先開槍、不裝了 */
   resumeReload(input, w) {
-    if (!w.resume || this.skill.active) return;
+    if (!w.resume || this.skill.active || w.melee) return;
     const { swapTo } = w.resume;
     w.resume = null;
     if (input.mouse.down && !this.holdFire && this.triggerReady && w.mag > 0 && !this.raid.invOpen) return;
@@ -813,7 +839,7 @@ export class Player {
 
   reload() {
     const w = this.weapon;
-    if (!w || !w.usesMag || w.reloading || this.heal || (this.skill.active && !w.def.flags?.reloadMobile)) return;
+    if (!w || !w.usesMag || w.reloading || w.melee || this.heal || (this.skill.active && !w.def.flags?.reloadMobile)) return;
     if (w.mag >= w.def.mag) return;
     if (this.ammoFor(w) <= 0) {
       // 這種彈藥用完、彈匣也空了：自動換成背包裡的其他彈藥

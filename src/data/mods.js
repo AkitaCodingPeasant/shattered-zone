@@ -72,11 +72,11 @@ const BASE_MODS = {
   },
   heavystock: {
     name: '加重槍托', slot: 'stock', weapons: LONG_GUNS, value: 700,
-    mul: { recoil: 0.8, bloom: 0.85, move: 0.92 },
+    mul: { recoil: 0.8, bloom: 0.85, altKnock: 1.25, altStagger: 1.25, altCool: 1.25, move: 0.92 },
   },
   lightstock: {
     name: '輕木槍托', slot: 'stock', weapons: LONG_GUNS, value: 600,
-    mul: { move: 1.05, bloom: 0.92, recoil: 1.3 },
+    mul: { move: 1.05, bloom: 0.92, altWindup: 0.8, altCool: 0.8, altKnock: 0.8, recoil: 1.3 },
   },
   flaremuzzle: {
     name: '擴口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
@@ -194,6 +194,12 @@ export const STAT_KEYS = {
   width:    { name: '判定寬度', good: 1 },
   reach:    { name: '攻擊距離', good: 1, unit: 'm' },
   backstab: { name: '背刺倍率', good: 1 },
+  altKnock:   { name: '副攻擊擊退', good: 1 },
+  altStagger: { name: '副攻擊硬直', good: 1 },
+  altWindup:  { name: '副攻擊前搖', good: -1 },
+  altCool:    { name: '副攻擊冷卻', good: -1 },
+  buttDamage: { name: '槍托傷害', good: 1 },
+  buttPen:    { name: '槍托穿甲', good: 1 },
   move:     { name: '持握時移速', good: 1 },
   aimView:  { name: '瞄準視野', good: 1, unit: 'm' },
   aimPush:  { name: '瞄準鏡頭推遠', good: 1, unit: 'm' },
@@ -221,7 +227,7 @@ export const MOD_GRADES = {
   3: { buff: 1.25, debuff: 1, value: 2 },
   4: { buff: 1.25, debuff: 0, value: 4 },
 };
-const INT_STATS = { mag: 1, pellets: 1, burst: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
+const INT_STATS = { mag: 1, pellets: 1, burst: 1, buttPen: 1 }; // 加減值要是整數（四捨五入，.5 往幅度大的方向）
 
 const tidy = (v) => +v.toFixed(4);
 const gradeMul = (v, k) => 1 + (v - 1) * k;

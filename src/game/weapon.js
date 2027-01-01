@@ -26,7 +26,7 @@ export class Weapon {
     this.bloom = 0;     // 射擊擴散目前累積多少（弧度）
     this.idle = 0;      // 距離上一次開火幾秒
     this.draw = 0;      // 弓的拉弓秒數
-    this.melee = null;  // { step, t, hit, queued, windupBonus, cast, dash }，cast 是內建刻印的招式，dash 是其中的突進，額外前搖在起手時固定
+    this.melee = null;  // { step, t, hit, queued, windupBonus, cast, alt, dash }，cast 是內建刻印的招式，alt 是遠程武器的副攻擊，dash 是其中的突進，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
@@ -124,7 +124,7 @@ export class Weapon {
 
   /** swapTo：換成另一種彈藥（彈匣還是滿的也能換） */
   startReload(timeMul = 1, swapTo = null) {
-    if (!this.usesMag || this.jammed || this.reloadT > 0 || (!swapTo && this.mag >= this.def.mag)) return false;
+    if (!this.usesMag || this.jammed || this.melee || this.reloadT > 0 || (!swapTo && this.mag >= this.def.mag)) return false;
     this.swapTo = swapTo;
     this.reloadDur = this.reloadT = this.def.reload * timeMul;
     this.fed = 0;
@@ -190,8 +190,13 @@ export class Weapon {
     };
   }
 
+  /** 遠程武器的副攻擊（def.alt）：只有一段。冷卻由 Player 計時 */
+  startAlt() {
+    this.melee = { step: 0, t: 0, hit: false, queued: false, windupBonus: 0, alt: true };
+  }
+
   /** 目前這一段的招式 */
-  get meleeStep() { return this.melee.cast ? this.def.cast : this.def.combo[this.melee.step]; }
+  get meleeStep() { return this.melee.alt ? this.def.alt : this.melee.cast ? this.def.cast : this.def.combo[this.melee.step]; }
   /** 這一段從起手到開始收招的秒數（突進要等衝完） */
   _strikeEnd(s) { return this._windup(s) + (s.dash ?? 0); }
   _recover(s) { return this.melee.dash && !this.melee.dash.landed ? s.missRecover : s.recover; }
@@ -202,6 +207,7 @@ export class Weapon {
   endMelee() {
     const m = this.melee;
     if (!m) return;
+    if (m.alt) { this.melee = null; return; } // 不動開火的冷卻
     this.comboNext = (m.step + 1) % this.def.combo.length;
     this.comboT = COMBO_WINDOW;
     this.melee = null;

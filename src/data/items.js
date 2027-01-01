@@ -53,6 +53,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
  *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復血量、mana 每次回復魔力、every 回復間隔秒數、move 移速倍率、stamina 奔跑不耗體力、freeSkill 位移技能沒有冷卻
+ * 長槍類火器：alt 副攻擊（Q），是 meleeStats.js 的一段招式，預設是 butt 槍托，配件可以改數值或換成別的
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
  * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗近戰）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
@@ -322,6 +323,7 @@ for (const d of Object.values(ITEMS)) {
   for (const [k, v] of Object.entries(WEAPON_DEFAULTS)) d.weapon[k] ??= v;
   d.weapon.aimView ??= BASE_VIEW;
   d.weapon.aimPush ??= 6;
+  if (d.weapon.kind === 'gun' && d.weapon.slot === 'main') d.weapon.alt ??= MELEE_ATTACKS.butt[0];
 }
 
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
@@ -604,6 +606,8 @@ const FIELDS = {
 };
 // 修正 key → 近戰招式欄位
 const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: 'knock', width: 'width', reach: 'range' };
+// 修正 key → 副攻擊欄位；butt 開頭的只對槍托有效
+const ALT = { altKnock: 'knock', altStagger: 'stagger', altWindup: 'windup', altCool: 'cooldown', buttDamage: 'damage', buttPen: 'pen' };
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
 /** 近戰武器的所有招式：連段，加上奔跑中的突進 */
@@ -626,8 +630,12 @@ function applyMod(d, m) {
       if (INT_FIELDS[f]) d[f] = Math.max(1, Math.round(d[f]));
     }
   };
-  for (const [k, v] of Object.entries(m.mul || {})) { field(k, (x) => x * v); step(k, (x) => x * v); }
-  for (const [k, v] of Object.entries(m.add || {})) { field(k, (x) => x + v); step(k, (x) => x + v); }
+  const alt = (k, fn) => {
+    if (!d.alt || !ALT[k] || (k.startsWith('butt') && !d.alt.blunt)) return;
+    d.alt[ALT[k]] = fn(d.alt[ALT[k]]);
+  };
+  for (const [k, v] of Object.entries(m.mul || {})) for (const on of [field, step, alt]) on(k, (x) => x * v);
+  for (const [k, v] of Object.entries(m.add || {})) for (const on of [field, step, alt]) on(k, (x) => x + v);
   Object.assign(d.flags, m.flags);
   if (m.reticle) d.reticle = m.reticle;
 }
@@ -649,6 +657,7 @@ export function effectiveDef(item, preview = null) {
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
   if (base.cast) d.cast = { ...base.cast };
+  if (base.alt) d.alt = { ...base.alt };
   for (const m of mods) applyMod(d, m);
   if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
   DEF_CACHE.set(key, d);

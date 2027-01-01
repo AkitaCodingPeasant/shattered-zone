@@ -173,6 +173,14 @@ const poleaxe = [
 const edgeDown = (s) => ({ ...s, ...Object.fromEntries(['windupPose', 'impactPose', 'followPose']
   .map((k) => [k, { ...s[k], blade: [s[k].blade[0], s[k].blade[1], 1.5] }])) });
 
+/** 掄槍托：把槍甩到身側，托底朝前砸出去 */
+const butt = [{
+  ...dagger[0], followTime: 0.1,
+  windupPose: { ...dagger[0].windupPose, grip: [0.04, -0.07, -0.12], blade: [0.11, 1.93, -0.08] },
+  impactPose: { ...dagger[0].impactPose, grip: [-0.035, -0.06, 0.25], blade: [0.02, 2.65, 0.13] },
+  followPose: { ...dagger[0].followPose, grip: [-0.10, -0.04, 0.16], blade: [0.06, 2.24, 0.18] },
+}];
+
 const POSES = {
   longsword, spear, dagger, poleaxe,
   greatsword: longsword, saber: longsword, knightsword: longsword, sun_sword: longsword,
@@ -184,6 +192,7 @@ const POSES = {
   rapier: [longsword[1], longsword[1], longsword[1]],
   hatchet: [dagger[0], edgeDown(longsword[2])],
   pitchfork: spear,
+  butt,
 };
 
 /** 武器 id → 連段（數值＋姿勢） */

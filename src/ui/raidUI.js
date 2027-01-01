@@ -272,6 +272,11 @@ export class RaidUI {
       const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
       arms.push(skillCell('Q', idOf(ENGRAVES, eng), eng.name, `engrave ${cls}`, { mana: eng.mana, left: flow }));
     }
+    const alt = !eng && cw?.def.alt;
+    if (alt) {
+      const cd = cw.melee?.alt ? 0 : p.altCooldown;
+      arms.push(skillCell('Q', alt.blunt ? 'butt' : 'bayonet', alt.name, cw.melee?.alt ? 'active buff' : cd > 0 ? 'cooling' : 'ready', { left: cd }));
+    }
     setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
     // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
     const sk = p.skill;

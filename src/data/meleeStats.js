@@ -5,6 +5,8 @@
  *  damage 傷害、range 距離（公尺）、arc 扇形角度（弧度）或 width 直線寬度（公尺）、pierce 貫穿
  *  windup 前搖秒數、recover 收招秒數、chainAt 收招進行到多少比例可以接下一段（不填用 combatRules.js 的 CHAIN_AT）
  *  lunge 突進距離、knock 擊退距離、stagger 硬直秒數、heavy 重擊、bleed 命中流血、blunt 鈍器（打不穿盔甲時傷害扣得比較少，見 armor.js 的 penMul；沒填就是利器）
+ *  alt 副攻擊（遠程武器按 Q，見 items.js 的 alt）：對 Boss 只有傷害，不擊退也不硬直。另外有自己的 pen 穿甲、
+ *    cooldown 收招後多久才能再用、noise 聲音距離、backstab 背刺倍率（沒填就沒有背刺）
  *  dash 突進：lunge 這段路在幾秒內衝完，貫穿路上的敵人，每人只中一次；
  *    missRecover 整段都沒打中時的收招秒數。Boss 的擊退同樣以 BOSS_KNOCK 為限
  *  slam 被這一擊打退時撞上牆、柱子或掩體，暈眩幾秒（Boss 不受影響，擊退也以 raid.js 的 BOSS_KNOCK 為限）
@@ -19,6 +21,10 @@ export const MELEE_STATS = {
   // 長槍
   spear: [
     { name: '踏步貫刺', damage: 52, range: 3.4, width: 0.55, pierce: true, windup: 0.28, recover: 0.45, chainAt: 0.58, lunge: 0.68, knock: 0.8, stagger: 0.3 },
+  ],
+  // 長槍類火器的副攻擊：槍托
+  butt: [
+    { name: '槍托', damage: 20, pen: 1, range: 1.5, arc: 1.7, windup: 0.2, recover: 0.35, chainAt: 1, cooldown: 1.5, lunge: 0.25, knock: 1.2, stagger: 0.4, noise: 5, blunt: true, alt: true },
   ],
   // 短刀（第一段也是杭特槍托推擊的底）
   dagger: [

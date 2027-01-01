@@ -34,6 +34,15 @@ const AIM = [
   ['腰射散佈', (d) => d.hipSpread * 100, (v) => `${n0(v)}%`, -1],
 ];
 
+// 副攻擊（長槍類火器）。沒有的武器是 0，整列不顯示
+const ALT = [
+  ['副攻擊（Q）', (d) => d.alt?.damage ?? 0, (v, d) => (d.alt ? `${d.alt.name} ${n1(v)}・穿甲 ${d.alt.pen}・${d.alt.blunt ? '鈍器' : '利器'}` : '—'), 1],
+  ['副攻擊前搖', (d) => d.alt?.windup ?? 0, (v) => (v ? `${v.toFixed(2)}s` : '—'), -1],
+  ['副攻擊冷卻', (d) => d.alt?.cooldown ?? 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
+  ['副攻擊擊退', (d) => d.alt?.knock ?? 0, (v) => (v ? `${n1(v)}m` : '—'), 1],
+];
+const OPTIONAL = new Set(['連發', '拉栓／上弦', ...ALT.map(([name]) => name)]); // 兩邊都沒有就不列
+
 /** 依武器種類列出要顯示的數值：[名稱, 取值, 格式, good(1 越大越好 / -1 越小越好 / 0 中性)] */
 function statDefs(kind) {
   const move = ['持握移速', (d) => (d.move ?? 1) * 100, (v) => `${n0(v)}%`, 1];
@@ -75,7 +84,7 @@ function statDefs(kind) {
     ['拉栓／上弦', (d) => d.cycle || 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
     ['換彈時間', (d) => d.reload, (v, d) => (d.reloadEach ? `每發 ${v.toFixed(2)}s` : `${n1(v)}s`), -1],
     ['後座', (d) => d.recoilV, (v) => n1(v), -1],
-    noise, move, ...AIM,
+    noise, move, ...AIM, ...(kind === 'gun' ? ALT : []),
   ].filter(Boolean);
 }
 
@@ -88,9 +97,9 @@ function compareRows(cur, base) {
   return statDefs(cur.kind).map(([name, get, text, good]) => {
     const from = other.get(name);
     const b = get(cur), a = from ? from[1](base) : b;
-    if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
+    if (OPTIONAL.has(name) && !a && !b) return '';
     const to = text(b, cur), was = from ? from[2](a, base) : to;
-    const unlike = (name === '拉栓／上弦' && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
+    const unlike = (name !== '連發' && OPTIONAL.has(name) && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
     return compareRow(name, a, b, was, to, unlike ? 0 : good);
   }).join('');
 }
@@ -101,7 +110,7 @@ export function statsHTML(item, preview = null, vs = null) {
   const next = preview ? effectiveDef(item, preview) : cur;
   const rows = vs && !preview ? compareRows(cur, effectiveDef(vs)) : statDefs(cur.kind).map(([name, get, fmt, good]) => {
     const a = get(cur), b = get(next);
-    if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
+    if (OPTIONAL.has(name) && !a && !b) return '';
     const diff = Math.abs(b - a) > 1e-6;
     const cls = !diff ? '' : good === 0 ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down';
     return `<div class="st"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;

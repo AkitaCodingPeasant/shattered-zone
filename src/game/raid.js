@@ -1745,7 +1745,7 @@ export class Raid {
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
         if ((step.slam || step.dash) && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
-        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
+        if (!t.dead && !(step.alt && t.isBoss)) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
         if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
