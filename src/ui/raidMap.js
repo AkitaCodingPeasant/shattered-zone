@@ -116,7 +116,6 @@ export class RaidMap {
     if (canvas.width !== base.width || canvas.height !== base.height) { canvas.width = base.width; canvas.height = base.height; }
     const c = canvas.getContext('2d');
     const k = scale / CELL;
-    const dot = (pos, radius) => { c.beginPath(); c.arc(pos.x * k, pos.z * k, radius, 0, Math.PI * 2); c.fill(); };
     c.drawImage(base, 0, 0);
     // 標記的大小照畫面上看到的算，不受地圖大小影響
     const shown = labels ? Math.min(innerWidth * FULL_FIT[0], innerHeight * FULL_FIT[1] * canvas.width / canvas.height, canvas.width) : MINI_WIDTH;
@@ -126,8 +125,7 @@ export class RaidMap {
     // 不畫敵人，只畫看得到的隊友，用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {
       if (e.dead || !e.mesh.visible || !r.isMate(e)) continue;
-      c.fillStyle = e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString();
-      dot(e.pos, 4);
+      this.ink.mate(e.pos.x * k, e.pos.z * k, e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString());
     }
     // 模擬器：游標指到的順移落點
     const spot = labels && r.travel?.spot;
@@ -138,12 +136,6 @@ export class RaidMap {
       c.beginPath(); c.arc(spot.x * k, spot.z * k, 12, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     const p = r.player;
-    c.fillStyle = c.strokeStyle = '#5fb0ff';
-    dot(p.pos, 5);
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(p.pos.x * k, p.pos.z * k);
-    c.lineTo((p.pos.x + Math.sin(p.yaw) * 6) * k, (p.pos.z + Math.cos(p.yaw) * 6) * k);
-    c.stroke();
+    this.ink.self(p.pos.x * k, p.pos.z * k, p.yaw);
   }
 }

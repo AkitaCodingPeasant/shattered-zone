@@ -4,23 +4,25 @@ import { eventMark } from './eventMarks.js';
 import { NAME_SIZE } from './mapDraw.js';
 
 /**
- * 戰局地圖上的手繪標記：像用蠟筆在地圖上圈出來的。任務、特殊行動、撤離點、隨機事件都在這裡畫，底圖與人的位置在 raidMap.js。
+ * 戰局地圖上的手繪標記：像用蠟筆在地圖上圈出來的。任務、特殊行動、撤離點、隨機事件、自己與隊友都在這裡畫，底圖在 raidMap.js。
  * 筆跡有顆粒與粗細變化，每次重算太慢，所以每個標記畫好一次就存成圖；同一個標記的筆跡固定，不會抖動。
  *   DRAW_TIME   新標記出現時，幾秒畫完（進戰局就有的直接畫好）
- *   SIZE        full 大地圖、mini 小地圖：pen 筆的粗細、icon 圖示縮放、ring 任務圈的最小半徑，單位是螢幕像素
+ *   SIZE        full 大地圖、mini 小地圖：pen 筆的粗細、icon 圖示縮放、ring 任務圈的最小半徑、who 自己與隊友的縮放，單位是螢幕像素
  *   WATER       離水幾公尺內的撤離點畫成小船，其餘畫成拱門
  */
 const DRAW_TIME = 0.4;
-const SIZE = { full: { pen: 4, icon: 1, ring: 25 }, mini: { pen: 1.6, icon: 0.42, ring: 7.5 } };
+const SIZE = { full: { pen: 4, icon: 1, ring: 25, who: 1 }, mini: { pen: 1.6, icon: 0.42, ring: 7.5, who: 0.6 } };
 const WATER = 5;
 const INK = '#14110d';
-const COLOR = { quest: '#ffd05a', operation: '#ff7a2c', exit: '#6df08f', closed: '#ff4a3a', danger: '#e8604c', chance: '#f0c04e' };
+const COLOR = { quest: '#ffd05a', operation: '#ff7a2c', exit: '#6df08f', closed: '#ff4a3a', danger: '#e8604c', chance: '#f0c04e', self: '#5fb0ff' };
 
 // 圖示的筆畫，原點在中心，單位是大地圖上的像素
 const BOAT = [[[-13, 4], [13, 4], [8, 11], [-8, 11], [-13, 4]], [[0, 3], [0, -14], [10, 0], [1, 0]]];
 const ARCH = [[[-10, 11], [-10, -4], [-6, -11], [0, -13], [6, -11], [10, -4], [10, 11]], [[0, 10], [0, -4]], [[-4, 0], [0, -5], [4, 0]]];
 const STRIKE = [[[-17, -14], [17, 13]], [[16, -15], [-16, 14]]];
 const CROSS = [[[-20, -18], [20, 19]], [[19, -20], [-19, 18]]];
+const ARROW = [[0, -17], [8, 9], [0, 6], [-8, 9], [0, -17]]; // 自己：尖端是面對的方向
+const MATE_R = 5.5; // 隊友的圓點
 const DIAMOND = [[[0, -10], [9, 0], [0, 10], [-9, 0], [0, -10]]];
 
 /** 固定的亂數：同一個 seed 每次都一樣 */
@@ -76,6 +78,21 @@ function crayon(c, points, color, pen, seed) {
   const grain = pen * 0.3;
   for (const [x, y] of points) if (R() < 0.35) c.fillRect(x + (R() - 0.5) * pen, y + (R() - 0.5) * pen, grain, grain);
   c.globalAlpha = 1;
+}
+
+/** 塗滿的形狀：一筆輪廓，裡面塗實，留幾道沒塗滿的筆痕 */
+function filled(c, points, color, pen, seed) {
+  crayon(c, points, color, pen, seed);
+  c.save();
+  c.fillStyle = color;
+  c.beginPath(); points.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...p)); c.fill();
+  c.clip();
+  c.globalAlpha = 0.28;
+  c.strokeStyle = INK;
+  c.lineWidth = pen * 0.35;
+  const R = rng(seed + 1), size = Math.max(...points.map((p) => Math.hypot(...p)));
+  for (let d = -size; d < size; d += pen * 1.5) { const q = d + (R() - 0.5) * pen; c.beginPath(); c.moveTo(q - size * 0.6, size); c.lineTo(q + size * 0.6, -size); c.stroke(); }
+  c.restore();
 }
 
 const flags = new Map();
@@ -153,6 +170,35 @@ export class MapInk {
       c.drawImage(s.img, Math.round(x) + s.x0, Math.round(y) + s.y0);
     }
     return [x + s.x0, y + s.y0, x + s.x1, y + s.y1];
+  }
+
+  /** 自己：塗滿的箭頭，yaw 是面對的方向 */
+  self(x, y, yaw) {
+    this.stamp('self', x, y, Math.PI - yaw, (g, s, pen) => filled(g, rough(ARROW.map(([px, py]) => [px * s, py * s]), 3, pen * 0.3, pen * 1.5), COLOR.self, pen * 0.7, 3));
+  }
+
+  /** 隊友：塗滿的圓點，color 是陣營顏色 */
+  mate(x, y, color) {
+    this.stamp(`mate ${color}`, x, y, 0, (g, s, pen) => filled(g, loop(MATE_R * s, 8, 1.1), color, pen * 0.7, 8));
+  }
+
+  /** 人的記號：會一直移動、轉向，畫好一次存成圖再轉。看到、看不到時直接出現或消失，不播動畫。要在 draw() 之後呼叫 */
+  stamp(id, x, y, turn, make) {
+    const { c, u, full } = this, { who, pen } = full ? SIZE.full : SIZE.mini, s = who * u, key = `${id}|${full}|${u.toFixed(2)}`;
+    let img = this.sprites.get(key);
+    if (!img) {
+      const half = Math.ceil(24 * s);
+      this.sprites.set(key, img = document.createElement('canvas'));
+      img.width = img.height = half * 2;
+      const g = img.getContext('2d');
+      g.translate(half, half);
+      make(g, s, pen * 0.8 * u);
+    }
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    c.drawImage(img, -img.width / 2, -img.height / 2);
+    c.restore();
   }
 
   /** 圖示的幾筆 */
