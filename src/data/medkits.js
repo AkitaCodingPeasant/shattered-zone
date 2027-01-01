@@ -6,11 +6,11 @@
  * 剩餘耐久存在物品實例的 left，全新的沒有這個欄位（合併補滿的有，仍算用過）。
  */
 export const MEDKITS = {
-  kit_basic:   { name: '簡易布包', value: 200, rarity: 1, size: [1, 1], kit: { dur: 50, open: 1, rate: 25 }, desc: '粗布裹著一捲繃帶和一小罐藥膏。' },
-  kit_leather: { name: '皮革藥包', value: 1200, rarity: 2, size: [2, 1], kit: { dur: 450, open: 2.5, rate: 15 }, desc: '傭兵出遠門常帶的藥包，便宜又耐用。' },
-  kit_fine:    { name: '精製藥包', value: 900, rarity: 3, size: [1, 1], kit: { dur: 200, open: 2, rate: 15 }, desc: '塞得下口袋的小皮包，每一格都裝滿了。' },
-  kit_roll:    { name: '戰地捲包', value: 3000, rarity: 3, size: [3, 1], kit: { dur: 500, open: 1.2, rate: 25 }, desc: '軍醫用的長捲包，一扯就開，伸手就拿得到。' },
-  kit_chest:   { name: '軍醫藥箱', value: 4000, rarity: 4, size: [2, 2], kit: { dur: 1200, open: 3.5, rate: 15 }, desc: '釘了鐵角的藥箱，夠一整個小隊用上一天。' },
+  kit_basic:   { name: '簡易布包', value: 200, rarity: 1, size: [1, 1], kit: { dur: 50, open: 1, rate: 25 } },
+  kit_leather: { name: '皮革藥包', value: 1200, rarity: 2, size: [2, 1], kit: { dur: 450, open: 2.5, rate: 15 } },
+  kit_fine:    { name: '精製藥包', value: 900, rarity: 3, size: [1, 1], kit: { dur: 200, open: 2, rate: 15 } },
+  kit_roll:    { name: '戰地捲包', value: 3000, rarity: 3, size: [3, 1], kit: { dur: 500, open: 1.2, rate: 25 } },
+  kit_chest:   { name: '軍醫藥箱', value: 4000, rarity: 4, size: [2, 2], kit: { dur: 1200, open: 3.5, rate: 15 } },
 };
 
 /** 止一次血扣的耐久 */

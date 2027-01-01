@@ -137,7 +137,7 @@ export function describeItem(item) {
   } else if (d.stack > 1 || item.qty > 1) meta = `×${item.qty}`;
   if (d.kit) {
     meta = usesText(item);
-    lines.push(`耐久 ${usesText(item)}，回復 1 HP 扣 1`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST}）｜隨時可以中斷，用完就會消失`);
+    lines.push(`耐久 ${usesText(item)}`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST} 耐久）`);
   }
   if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完，效果不會被打斷，再喝一瓶只重設時間`);
   if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
