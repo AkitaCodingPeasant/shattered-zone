@@ -38,6 +38,7 @@ const $ = (id) => document.getElementById(id);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const DRAW_FLASH_TIME = 0.18; // 弓拉滿時準星閃綠光幾秒
 const LOW_HP = 30;       // 生命低於這個百分比，血條轉紅
 const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
 const INFO_TIME = 6;    // 按一下 O，時間、撤離點與任務顯示幾秒
@@ -87,6 +88,8 @@ export class RaidUI {
     this.raid = null;
     this.dmgFlash = 0;
     this.critFlash = 0; // 爆擊時準星閃金色的剩餘秒數
+    this.drawFlash = 0; // 弓拉滿時準星閃綠光的剩餘秒數
+    this.drawFull = false;
     this.invDirty = false;
     this.msgList = [];
     this.quests = new RaidQuestPanel($('inv-quests'));
@@ -370,7 +373,12 @@ export class RaidUI {
     el.crosshair.style.setProperty('--g', `${gap.toFixed(1)}px`);
     this.critFlash = Math.max(0, this.critFlash - dt);
     el.crosshair.classList.toggle('crit', this.critFlash > 0);
-    el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0);
+    const drawFull = w?.kind === 'bow' && w.drawK >= 1;
+    this.drawFlash = drawFull && !this.drawFull ? DRAW_FLASH_TIME : Math.max(0, this.drawFlash - dt);
+    this.drawFull = drawFull;
+    const drawn = this.drawFlash > 0 && this.critFlash <= 0;
+    el.crosshair.classList.toggle('drawn', drawn);
+    el.crosshair.classList.toggle('target', (ranged || !!w?.def.bladeParry) && !!r.aimTarget && this.critFlash <= 0 && !drawn);
     el.crosshair.classList.toggle('hidden', r.invOpen || !p.alive);
     // 換彈、排除啞火：準心換成環形進度條
     const reloading = !!w && (w.reloading || w.clearing);

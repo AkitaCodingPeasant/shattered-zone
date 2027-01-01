@@ -317,6 +317,8 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #crosshair .r { left: var(--g); }
 #crosshair.target i { background: #ff5a4a; }   /* 準星在敵人上方：此時開火打中會爆擊 */
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
+#crosshair.drawn i { background: #7dff6a; }    /* 弓剛拉滿 */
+#crosshair.drawn { filter: drop-shadow(0 0 4px #6fe05a); }
 
 /* 快捷欄 4～9：戰局畫面下方、背包與倉庫共用 */
 .hot { position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070; border-radius: 3px; }
@@ -1016,6 +1018,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #crosshair { --cc: rgba(255,255,255,.92); }
 #crosshair.target { --cc: #ff5a4a; }
 #crosshair.crit { --cc: #ffd34d; }
+#crosshair.drawn { --cc: #7dff6a; }
 #crosshair b { position: absolute; display: none; box-sizing: border-box; }
 #crosshair .dot {
   width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%;
