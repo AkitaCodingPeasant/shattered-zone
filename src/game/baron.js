@@ -460,7 +460,7 @@ export class Baron extends Enemy {
     else {
       if (!a.struck) {
         a.struck = true;
-        raid.effects.slash(a.anchor, this.yaw, move, 0xff6a5a, 1);
+        raid.effects.slash(a.anchor, this.yaw, move, 0xff6a5a, 1, move.width ? 'chop' : 'arc'); // 直線招式是斧槍下劈
         raid.enemySound(this, 'swing');
         if (a.kind === 'cleave' || a.kind === 'comboCleave') raid.enemySound(this, 'groundHit');
         this.strike(a, move);

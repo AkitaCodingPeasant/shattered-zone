@@ -1713,7 +1713,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail ?? 0xffffff : 0xff6060, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : 0xff6060, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
@@ -1753,7 +1753,7 @@ export class Raid {
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
       if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
       struckPos ??= t.pos;
-      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
+      this.effects.meleeHit(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), Math.atan2(kx, kz), step, this.hitColor(false), { side, blocked: !pen });
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
@@ -3209,7 +3209,7 @@ export class Raid {
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = [...WEAPON_IDS, ...DEV_WEAPON_IDS];
-    this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.cast ?? []].flat()));
+    this.effects.prewarm(ITEMS.longsword.weapon.combo[0]);
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
     for (const id of weaponIds) samples.add(makeWeaponMesh(id));
