@@ -150,9 +150,10 @@ export class Grid {
   }
 
   /** 整份放不放得下（先堆疊再找空位）；只試算，不會動到格子與物品 */
-  canAdd(it) {
+  canAdd(it) { return this.canAddAll([it]); }
+  canAddAll(items) {
     const trial = Object.assign(Object.create(Object.getPrototypeOf(this)), this, { items: this.items.map((o) => ({ ...o })) });
-    return trial.add({ ...it }) === 0;
+    return items.every((it) => trial.add({ ...it }) === 0);
   }
 
   /** 放得下就放進去，放不下就增加列數（容器、地面用）；回傳放不下的數量 */

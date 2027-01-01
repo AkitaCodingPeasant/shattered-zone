@@ -146,7 +146,7 @@ export function describeItem(item) {
   if (d.weapon && d.devOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
     const from = sourcesOf(item.id), ups = upgradesUsing(item.id);
-    const uses = [...recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}製作${ITEMS[r.out[0]].name}`),
+    const uses = [...new Set(recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}${r.up ? '升級配件' : `製作${ITEMS[r.out[0]].name}`}`)),
       ...(ups.length ? [`擴建${ups.join('、')}`] : []), ...(usedInBarter(item.id) ? ['和商人交換'] : [])];
     if (from.length) lines.push(`常見於：${from.join('、')}`);
     if (uses.length) lines.push(`用途：${uses.join('；')}`);

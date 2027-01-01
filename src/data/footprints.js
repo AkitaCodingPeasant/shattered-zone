@@ -50,7 +50,7 @@ export const FOOTPRINTS = {
   mirror: ['o'],
   weaponwall: ['ooooo', 'ooooo'],
   dollstand: ['o'],
-  // 藏身處的倉庫，依等級更換（hideout.js 的 STASH_ROOMS）
+  // 藏身處的倉庫，依等級更換（hideout.js 的 ROOMS）
   oldshelf: ['oo'],
   loosecrates: ['oo', 'oo'],
   storeshelf: ['oo'],
@@ -60,6 +60,15 @@ export const FOOTPRINTS = {
   hoist: ['oo', 'oo'],
   oakcabinet: ['oo'],
   strongroom: ['ooo', 'ooo'],
+  // 藏身處的工作室
+  herbbench: ['ooo'],
+  stillbench: ['ooo'],
+  herbrack: ['oo'],
+  copperstill: ['oo', 'oo'],
+  toolbench: ['ooo'],
+  toolboard: ['ooo'],
+  anvil: ['o'],
+  planksheap: ['oo'],
   // 黑礁監獄島：行刑場與腥紅工坊
   stake: ['o'],
   blanks: ['oo'],

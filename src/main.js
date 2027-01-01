@@ -18,7 +18,8 @@ import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, o
 import { Enemy } from './game/enemy.js';
 import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
-import { HIDEOUT_MAP, STASH_DOOR } from './data/hideout.js';
+import { HIDEOUT_MAP, ROOMS } from './data/hideout.js';
+import { roomLevels } from './core/workshop.js';
 import { armoryItems } from './core/armory.js';
 import { START_CLOCK } from './data/dayCycle.js';
 import { RaidUI } from './ui/raidUI.js';
@@ -154,12 +155,12 @@ async function departHideout() {
   return ok;
 }
 
-/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。倉庫等級變了要重新載入，玩家一律站到倉庫門口，才不會卡進新家具。載入失敗時改開倉庫 */
+/** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。倉庫或工作室的等級變了要重新載入，玩家一律站到那間的門口，才不會卡進新家具。載入失敗時改開倉庫 */
 async function goHideout(button = document.getElementById('btn-hideout')) {
   if (state === 'raid' || button.disabled) return;
   if (deliverShipment(save)) writeSave(save);
   stash.leave();
-  const rebuilt = !!raid?.hideout && raid.hideout.stashLevel !== save.stashLevel;
+  const levels = roomLevels(save), rebuilt = raid?.hideout && Object.keys(ROOMS).find((id) => raid.hideout.rooms[id] !== levels[id]);
   if (raid?.hideout && !rebuilt) {
     raid.hideout.equip(hideoutKit());
     playArrival(raid);
@@ -170,7 +171,7 @@ async function goHideout(button = document.getElementById('btn-hideout')) {
     syncInputMode();
     return;
   }
-  if (!await deploy(null, { hideout: true, spawnAt: rebuilt ? STASH_DOOR : null, button })) goStash();
+  if (!await deploy(null, { hideout: true, spawnAt: rebuilt ? ROOMS[rebuilt].door : null, button })) goStash();
 }
 
 /** 藏身處裡按 E 或 Tab：開倉庫、選地圖、製作、照鏡子、換難度、看戰績牆。藏身處留著，回來時還在原地 */
@@ -420,7 +421,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       onHint: TEST || event || bossTest ? null : (id) => { save.hints = [...save.hints ?? [], id]; writeSave(save); },
       tips: TEST || event ? [] : save.tips, // 新手引導裡學過的步驟，陣亡重來不再提示
       look: save.look,
-      hideout: kit && { ammo: kit.ammo, stashLevel: save.stashLevel, armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
+      hideout: kit && { ammo: kit.ammo, rooms: roomLevels(save), armory: kit.armory, trophies: kit.trophies, onUse: useHideout, craftNote, modeName: () => gameMode(save.mode).name, onSleep: sleepUntil },
       eventClock: practice ? null : save.raidEvents ?? freshEventClock(),
       mode: modeFor(sim, save),
       clock: event?.clock ?? (sim || TEST?.map === OPENING_MAP ? null : hideout || !TEST ? save.clock : TEST.clock),

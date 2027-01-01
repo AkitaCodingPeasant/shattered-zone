@@ -255,7 +255,7 @@ export class Raid {
     scene.add(sun, sun.target);
 
     // ---- 地圖 ----
-    const map = buildMap(info.id, { stashLevel: hideout?.stashLevel });
+    const map = buildMap(info.id, { rooms: hideout?.rooms });
     this.world = new World(map);
     this.indoorCells = info.indoor ? new Uint8Array(map.W * map.H).fill(1) : indoorCells(map); // 槍聲回音用
     this.falls = new Falls(this.world);

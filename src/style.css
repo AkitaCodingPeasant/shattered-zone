@@ -805,12 +805,15 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .ar-doll button { width: 100%; font-size: 12px; padding: 3px 0; }
 /* 製作 */
 #sec-craft { display: flex; flex-direction: column; min-height: 0; }
-#craft-pane { display: flex; flex-direction: column; gap: 14px; flex: 1; }
-.cr-card { display: grid; grid-template-columns: 96px 1fr; gap: 4px 14px; padding: 12px 14px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; }
-.cr-card h4 { grid-column: 1 / -1; margin: 0 0 6px; font-size: 14px; color: #9aa39a; }
+#craft-pane { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 14px; flex: 1; }
+.cr-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cr-col .ar-head { margin: 0; }
+.cr-col .ar-cost { margin: -4px 0 4px; }
+.cr-card { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 3px 12px; padding: 10px 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; }
 .cr-card.done { border-color: #8fdf7a; }
-.cr-card > img { width: 96px; height: 96px; object-fit: contain; grid-row: span 3; }
-.cr-name { font-size: 18px; font-weight: 700; }
+.cr-card > img { width: 64px; height: 64px; object-fit: contain; grid-row: span 4; }
+.cr-card > button { justify-self: start; }
+.cr-name { font-size: 16px; font-weight: 700; }
 .cr-needs { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #c87a6a; }
 .cr-needs .ok { color: #8fdf7a; }
 .cr-state { color: #e8c470; }

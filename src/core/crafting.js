@@ -1,4 +1,4 @@
-import { makeItem } from '../data/items.js';
+import { ITEMS, makeItem } from '../data/items.js';
 import { RECIPE } from '../data/recipes.js';
 
 /**
@@ -9,7 +9,10 @@ export const craftDone = (save, station) => craftAt(save, station)?.left === 0;
 /** 已經完成、還沒領取的製作（配方） */
 export const finishedCrafts = (save) => Object.values(save.crafts).filter((c) => c.left === 0).map((c) => RECIPE[c.id]);
 
-export const canCraft = (save, recipe, stash) => !craftAt(save, recipe.station) && recipe.needs.every(([id, n]) => stash.count(id) >= n);
+/** 設施的等級夠不夠做這個配方 */
+export const recipeOpen = (save, recipe) => save.workshop[recipe.station] >= recipe.level;
+
+export const canCraft = (save, recipe, stash) => recipeOpen(save, recipe) && !craftAt(save, recipe.station) && recipe.needs.every(([id, n]) => stash.count(id) >= n);
 
 /** 開始製作：從倉庫扣掉材料 */
 export function startCraft(save, recipe, stash) {
@@ -23,9 +26,10 @@ export function startCraft(save, recipe, stash) {
 export function collectCraft(save, station, stash) {
   if (!craftDone(save, station)) return null;
   const recipe = RECIPE[craftAt(save, station).id];
-  const it = makeItem(...recipe.out);
-  if (!stash.canAdd(it)) return null;
-  stash.add(it);
+  // 不能疊的成品一件一件放；先在複製品上試，全部放得下才領
+  const [id, qty] = recipe.out, each = Math.min(qty, ITEMS[id].stack), items = Array.from({ length: Math.ceil(qty / each) }, () => makeItem(id, each));
+  if (!stash.canAddAll(items)) return null;
+  for (const it of items) stash.add(it);
   delete save.crafts[station];
   return recipe;
 }

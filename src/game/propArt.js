@@ -931,7 +931,7 @@ function dollstandGeometry() {
   ]);
 }
 
-// ---- 藏身處的倉庫（data/hideout.js 的 STASH_ROOMS），正面朝 +z ----
+// ---- 藏身處的倉庫（data/hideout.js 的 ROOMS），正面朝 +z ----
 /** 一個木箱，底部中心在 (x, y, z) */
 const crateAt = ([w, h, d], [x, y, z], yaw = 0, roll = 0) =>
   mapTo(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0).rotateZ(roll).rotateY(yaw).translate(x, y, z), 'crate');
@@ -1057,8 +1057,122 @@ function strongroomGeometry() {
   ]);
 }
 
+// ---- 藏身處的工作室（data/hideout.js 的 ROOMS），正面朝 +z ----
+const tube = (name, r0, r1, h, [x, y, z], sides = 10) => mapTo(new THREE.CylinderGeometry(r0, r1, h, sides).translate(x, y + h / 2, z), name);
+/** 桌子：桌面高 0.86；heavy 是厚桌面加下層板 */
+const benchParts = (heavy) => [
+  box('planks', [2.86, heavy ? 0.14 : 0.1, 0.9], [0, 0.8, 0]),
+  ...[-1.26, 1.26].flatMap((x) => [-0.32, 0.32].map((z) => box('beam', [heavy ? 0.18 : 0.12, 0.75, heavy ? 0.18 : 0.12], [x, 0.375, z]))),
+  ...(heavy ? [box('planks', [2.5, 0.08, 0.7], [0, 0.24, 0])] : [box('beam', [2.5, 0.1, 0.08], [0, 0.26, 0])]),
+];
+const BENCH_TOP = 0.87;
+/** 藥瓶：瓶身、細瓶頸與木塞，底部在 y */
+const bottle = (name, r, [x, y, z]) => [tube(name, r * 0.8, r, r * 2, [x, y, z], 8), tube(name, r * 0.35, r * 0.35, r * 0.9, [x, y + r * 2, z], 6), tube('beam', r * 0.4, r * 0.4, r * 0.4, [x, y + r * 2.8, z], 6)];
+/** 倒吊的藥草束，頂端在 y */
+const bundle = ([x, y, z], h = 0.34) => [mapTo(new THREE.ConeGeometry(0.13, h, 6).translate(x, y - h / 2, z), 'quilt'), box('beam', [0.1, 0.05, 0.1], [x, y - h * 0.3, z])];
+/** 研缽與杵 */
+const mortar = ([x, y, z]) => [tube('stone', 0.17, 0.11, 0.18, [x, y, z]), tube('quilt', 0.13, 0.13, 0.02, [x, y + 0.17, z]), mapTo(new THREE.CylinderGeometry(0.025, 0.035, 0.3, 6).rotateZ(-0.5).translate(x + 0.08, y + 0.25, z), 'beam')];
+
+/** 藥草桌：研缽、幾把藥草、兩瓶藥 */
+function herbbenchGeometry() {
+  return merge([
+    ...benchParts(false), ...mortar([0.1, BENCH_TOP, 0.05]),
+    ...[-1.05, -0.78, -0.5].map((x, k) => mapTo(new THREE.ConeGeometry(0.11, 0.42, 6).rotateX(Math.PI / 2).rotateY(k * 0.25 - 0.2).translate(x, BENCH_TOP + 0.08, 0.02), 'quilt')),
+    ...bottle('glass', 0.1, [0.72, BENCH_TOP, -0.1]), ...bottle('fruit', 0.09, [1, BENCH_TOP, 0.12]),
+  ]);
+}
+
+/** 蒸餾桌：黃銅小蒸餾器接著收集瓶，後面一排藥瓶架 */
+function stillbenchGeometry() {
+  return merge([
+    ...benchParts(true), ...mortar([0.95, BENCH_TOP, 0.22]),
+    // 蒸餾器：鐵架、圓肚壺、彎管
+    tube('iron', 0.2, 0.24, 0.12, [-0.85, BENCH_TOP, 0.1]), mapTo(new THREE.SphereGeometry(0.24, 12, 8).translate(-0.85, BENCH_TOP + 0.33, 0.1), 'gold'),
+    tube('gold', 0.06, 0.1, 0.24, [-0.85, BENCH_TOP + 0.52, 0.1]),
+    mapTo(new THREE.BoxGeometry(0.6, 0.06, 0.06).rotateZ(-0.5).translate(-0.58, BENCH_TOP + 0.62, 0.1), 'gold'),
+    ...bottle('glass', 0.14, [-0.28, BENCH_TOP, 0.1]),
+    // 藥瓶架
+    box('beam', [1.5, 0.05, 0.24], [0.5, BENCH_TOP + 0.34, -0.28]), ...[-0.22, 1.22].map((x) => box('beam', [0.06, 0.62, 0.24], [x, BENCH_TOP + 0.31, -0.28])),
+    ...[0, 0.28, 0.56, 0.84, 1.08].flatMap((x, k) => bottle(['glass', 'fruit', 'rug', 'glass', 'gold'][k], 0.085, [x, BENCH_TOP + 0.365, -0.28])),
+    ...[0.1, 0.42, 0.74].flatMap((x, k) => bottle(['rug', 'glass', 'fruit'][k], 0.085, [x, BENCH_TOP, -0.28])),
+  ]);
+}
+
+/** 藥草架：上面一根橫木掛滿藥草束，下面兩層放罐子 */
+function herbrackGeometry() {
+  return merge([
+    ...[-0.9, 0.9].flatMap((x) => [-0.26, 0.26].map((z) => box('beam', [0.1, 2, 0.1], [x, 1, z]))),
+    ...[-0.26, 0.26].map((z) => box('beam', [1.9, 0.09, 0.09], [0, 1.96, z])),
+    ...[0.16, 0.82].map((y) => box('planks', [1.8, 0.08, 0.6], [0, y, 0])),
+    ...[-0.66, -0.33, 0, 0.33, 0.66].flatMap((x, k) => [...bundle([x, 1.93, 0.26], 0.4 + (k % 2) * 0.1), ...bundle([x + 0.14, 1.93, -0.26], 0.44)]),
+    ...[-0.62, -0.2, 0.24, 0.64].flatMap((x, k) => [tube(['stone', 'barrel', 'stone', 'barrel'][k], 0.14, 0.17, 0.3, [x, 0.86, 0]), tube('linen', 0.15, 0.15, 0.05, [x, 1.16, 0])]),
+    ...kegAt(0.24, 0.5, [-0.5, 0.2, 0]), crateAt([0.66, 0.4, 0.5], [0.36, 0.2, 0]),
+  ]);
+}
+
+/** 大蒸餾爐：磚砌爐座與爐火，上面一口黃銅大壺，彎管接到木桶 */
+function copperstillGeometry() {
+  return merge([
+    masonry([1.16, 0.78, 1.3], [-0.34, 0, -0.1]),
+    box('soot', [0.54, 0.44, 0.02], [-0.34, 0.34, 0.56]), box('coals', [0.5, 0.08, 0.03], [-0.34, 0.17, 0.57]),
+    ...[-0.14, 0.04, 0.2].map((x, k) => mapTo(new THREE.ConeGeometry(0.07, 0.24 + (k % 2) * 0.08, 5).translate(x - 0.38, 0.32, 0.59), 'flame')),
+    tube('iron', 0.52, 0.52, 0.08, [-0.34, 0.78, -0.1], 14),
+    mapTo(new THREE.SphereGeometry(0.5, 14, 10).scale(1, 0.95, 1).translate(-0.34, 1.26, -0.1), 'gold'),
+    tube('iron', 0.51, 0.51, 0.05, [-0.34, 1.24, -0.1], 14), tube('gold', 0.12, 0.2, 0.36, [-0.34, 1.68, -0.1]),
+    mapTo(new THREE.BoxGeometry(0.96, 0.1, 0.1).rotateZ(-0.32).translate(0.12, 1.9, -0.1), 'gold'), box('gold', [0.1, 0.9, 0.1], [0.58, 1.3, -0.1]),
+    ...kegAt(0.34, 0.86, [0.58, 0, -0.1]),
+  ]);
+}
+
+/** 虎鉗：夾在桌子前緣 */
+const vise = ([x, y, z]) => [box('iron', [0.26, 0.16, 0.2], [x, y + 0.08, z]), box('iron', [0.26, 0.2, 0.07], [x, y + 0.14, z + 0.2]), mapTo(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6).rotateX(Math.PI / 2).translate(x, y + 0.08, z + 0.24), 'steel'), box('steel', [0.28, 0.035, 0.035], [x, y + 0.08, z + 0.42])];
+const hammer = ([x, y, z], yaw) => [box('beam', [0.44, 0.05, 0.05], [0, 0, 0]), box('iron', [0.11, 0.1, 0.22], [0.22, 0.01, 0])].map((g) => g.rotateY(yaw).translate(x, y + 0.05, z));
+
+/** 工作桌：虎鉗、槌子、木料與一把釘子 */
+function toolbenchGeometry() {
+  return merge([
+    ...benchParts(false), ...vise([-1, BENCH_TOP - 0.02, 0.18]), ...hammer([-0.3, BENCH_TOP, 0.08], 0.5),
+    box('planks', [0.9, 0.07, 0.2], [0.72, BENCH_TOP + 0.02, -0.18]), crateAt([0.34, 0.16, 0.28], [0.9, BENCH_TOP - 0.02, 0.2], 0.2),
+  ]);
+}
+
+/** 掛滿工具的工作桌：厚桌面、虎鉗，背後一整面工具板 */
+function toolboardGeometry() {
+  const hang = (x, y, h, head) => [box('beam', [0.06, h, 0.05], [x, y, -0.3]), box('iron', head, [x, y + h / 2, -0.28])];
+  return merge([
+    ...benchParts(true), ...vise([-1.05, BENCH_TOP, 0.18]), ...hammer([0.1, BENCH_TOP, 0.16], -0.4),
+    box('planks', [2.8, 1.2, 0.07], [0, 1.52, -0.38]), ...[0.94, 2.14].map((y) => box('beam', [2.9, 0.1, 0.11], [0, y, -0.38])), ...[-1.4, 1.4].map((x) => box('beam', [0.1, 2.16, 0.11], [x, 1.08, -0.38])),
+    ...hang(-1.1, 1.5, 0.5, [0.24, 0.12, 0.1]), ...hang(-0.74, 1.5, 0.6, [0.14, 0.2, 0.08]), ...hang(-0.42, 1.52, 0.44, [0.18, 0.1, 0.1]),
+    // 手鋸、兩支鐵鉗與一組銼刀
+    box('steel', [0.66, 0.16, 0.03], [0.14, 1.72, -0.31]), box('beam', [0.16, 0.2, 0.06], [0.52, 1.72, -0.31]),
+    ...[-0.06, 0.34].map((x) => box('iron', [0.05, 0.4, 0.04], [x, 1.34, -0.31])),
+    ...[0.84, 0.98, 1.12, 1.26].map((x, k) => box(k % 2 ? 'iron' : 'steel', [0.05, 0.4 + k * 0.06, 0.04], [x, 1.55, -0.31])),
+    box('iron', [0.3, 0.05, 0.3], [0.62, BENCH_TOP + 0.02, 0.1]), tube('gold', 0.1, 0.1, 0.05, [0.62, BENCH_TOP + 0.04, 0.1], 12), crateAt([0.42, 0.2, 0.32], [1.08, BENCH_TOP, 0.12]),
+  ]);
+}
+
+/** 鐵砧：木樁上的鐵砧，旁邊靠著大槌 */
+function anvilGeometry() {
+  return merge([
+    tube('bark', 0.3, 0.34, 0.46, [0, 0, 0], 9), tube('iron', 0.31, 0.31, 0.06, [0, 0.34, 0], 9),
+    box('iron', [0.34, 0.1, 0.26], [0, 0.51, 0]), box('iron', [0.2, 0.12, 0.18], [0, 0.61, 0]), box('iron', [0.56, 0.16, 0.26], [-0.02, 0.74, 0]),
+    mapTo(new THREE.ConeGeometry(0.12, 0.34, 8).rotateZ(-Math.PI / 2).translate(0.42, 0.75, 0), 'iron'), box('steel', [0.54, 0.015, 0.24], [-0.02, 0.825, 0]),
+  ]);
+}
+
+/** 木料堆：幾片疊放的木板 */
+function planksheapGeometry() {
+  return merge([
+    ...[-0.6, 0.6].map((x) => box('beam', [0.1, 0.1, 0.8], [x, 0.05, 0])),
+    ...[[0, 0.14, -0.2, 0.02], [0.04, 0.14, 0.2, -0.03], [-0.05, 0.23, -0.12, -0.05], [0.05, 0.23, 0.24, 0.04], [0, 0.32, 0.04, 0.12]]
+      .map(([x, y, z, yaw]) => mapTo(new THREE.BoxGeometry(1.86, 0.08, 0.34).rotateY(yaw).translate(x, y, z), 'planks')),
+  ]);
+}
+
 const MODELS = {
   oldshelf: oldshelfGeometry, loosecrates: loosecratesGeometry, storeshelf: storeshelfGeometry, bracedshelf: bracedshelfGeometry, ironshelf: ironshelfGeometry,
+  herbbench: herbbenchGeometry, stillbench: stillbenchGeometry, herbrack: herbrackGeometry, copperstill: copperstillGeometry,
+  toolbench: toolbenchGeometry, toolboard: toolboardGeometry, anvil: anvilGeometry, planksheap: planksheapGeometry,
   brickpier: brickpierGeometry, hoist: hoistGeometry, oakcabinet: oakcabinetGeometry, strongroom: strongroomGeometry,
   stall: () => stallGeometry(), stallRed: () => stallGeometry('awningRed'), fountain: fountainGeometry, monument: monumentGeometry, banner: bannerGeometry,
   weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,

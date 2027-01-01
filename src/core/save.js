@@ -1,4 +1,5 @@
 import { armoryItems, freshArmory, rackGrid } from './armory.js';
+import { freshWorkshop } from './workshop.js';
 import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
@@ -411,6 +412,7 @@ export function defaultSave() {
     mode: DEFAULT_MODE, // 難度（data/gameModes.js）
     clock: START_CLOCK, // 現在幾點，0～24（data/dayCycle.js）
     armory: freshArmory(), // 藏身處的軍械廳（core/armory.js）
+    workshop: freshWorkshop(), // 藏身處的工作室（core/workshop.js）
     // raidEvents 隨機事件累積的時間，第一次進戰局時建立（game/raidEvents.js 的 freshEventClock）
     achievements: freshAchievements(), // 成就（core/achievements.js）
     seenScenes: [], // 看過的一次性演出（data/cutscenes.js 的 once）
@@ -531,6 +533,7 @@ function parseSave(raw) {
       s.mail ||= [];
       s.crafts ||= {};
       s.armory ||= freshArmory();
+      s.workshop ||= freshWorkshop();
       s.clock ??= START_CLOCK;
       s.mode = gameMode(s.mode).id;
       s.stashLevel ||= 1; // 以前的倉庫固定 12×40：超出 1 級的東西留在原地
