@@ -2216,6 +2216,9 @@ export class Raid {
     return MAX_PAN * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(Math.hypot(dx, dz), 4);
   }
 
+  /** 玩家的隊友：同隊、召喚的幫手、同行的熟人 */
+  isMate(actor) { return sameCombatSide(this.player, actor) || !!actor.squad?.joined; }
+
   /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。play 收到音量與左右方向 */
   enemySound(source, kind, origin = source.pos, play = null) {
     const watching = !!this.arena && !this.arena.active; // 競技場觀戰：player.pos 是鏡頭看的地方
@@ -2232,9 +2235,8 @@ export class Raid {
       const [frequency, duration, wave] = def.tone;
       playTone(frequency, duration, vol, wave);
     }
-    // 隊友（含召喚的幫手、同行的熟人）只出聲，不畫方位
-    const mate = sameCombatSide(this.player, source) || !!source.squad?.joined;
-    if (!watching && !mate) this.soundCues.add(source, origin, this.player.pos, strength);
+    // 隊友只出聲，不畫方位
+    if (!watching && !this.isMate(source)) this.soundCues.add(source, origin, this.player.pos, strength);
     return vol;
   }
 

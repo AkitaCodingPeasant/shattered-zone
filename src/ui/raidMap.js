@@ -183,9 +183,9 @@ export class RaidMap {
       }
     }
     c.setLineDash([]);
-    // 敵人用陣營顏色（調亮一點，在暗色地圖上看得清楚）
+    // 不畫敵人，只畫看得到的隊友，用陣營顏色（調亮一點，在暗色地圖上看得清楚）
     for (const e of r.enemies) {
-      if (e.dead || !e.mesh.visible) continue;
+      if (e.dead || !e.mesh.visible || !r.isMate(e)) continue;
       c.fillStyle = e.mapColor ??= '#' + new THREE.Color(e.f.color).lerp(_white, 0.35).getHexString();
       dot(e.pos, 4);
     }
