@@ -36,7 +36,9 @@ export const M = {
   bluedDark: () => mat('aBluedDark', 0x475a80, { r: 0.48, m: 0.3, side: D }),
   gold: () => mat('aGold', 0xe6b550, { r: 0.32, m: 0.42, side: D }),
   ruby: () => mat('aRuby', 0xe0454f, { r: 0.22, m: 0.2, e: 0x70101a }),
-  buff: () => mat('aBuff', 0xb8935c, { r: 0.92, side: D }),
+  buff: () => mat('aBuff', 0x80674a, { r: 0.95, side: D }),
+  buffDark: () => mat('aBuffDark', 0x4f3d2c, { r: 0.95, side: D }),
+  gunSteel: () => mat('aGunSteel', 0x8f9aa8, { r: 0.36, m: 0.4, side: D }),
   sash: () => mat('aSash', 0xe4ddc8, { r: 0.95, side: D }),
   black: () => mat('visor', 0x111216, { r: 0.9 }),
 };
@@ -160,6 +162,8 @@ export const STUDDED = [[0.295, 0.36], [0.308, 0.44], [0.313, 0.6], [0.298, 0.76
 const MAIL = [[0.338, 0.2], [0.325, 0.28], [0.304, 0.4], [0.308, 0.6], [0.293, 0.77], [0.245, 0.87], [0.19, 0.92]];
 const MAIL_COLLAR = [[0.325, 0.755], [0.285, 0.83], [0.215, 0.92]];
 export const CUIRASS = [[0.305, 0.42], [0.318, 0.48], [0.338, 0.62], [0.325, 0.74], [0.275, 0.84], [0.2, 0.91]];
+/** 胸甲騎兵甲裡面的鞣皮長衣 */
+const BUFF_COAT = [[0.4, 0.13], [0.372, 0.26], [0.33, 0.4], [0.3, 0.5]];
 export const CAVALRY = [[0.32, 0.43], [0.336, 0.49], [0.353, 0.62], [0.337, 0.75], [0.285, 0.85], [0.205, 0.91]];
 const GOWN = [[0.4, 0.03], [0.38, 0.12], [0.35, 0.3], [0.32, 0.45], [0.305, 0.62], [0.29, 0.78], [0.24, 0.88], [0.17, 0.93]];
 const MANTLE = [[0.375, 0.64], [0.36, 0.73], [0.305, 0.84], [0.2, 0.93]];
@@ -354,14 +358,24 @@ export const ARMOR_BODY_LOOKS = {
       ];
     },
   },
-  // 名匠：厚實的黑鋼胸甲穿在鞣皮長衣外，銀邊、白色斜肩帶
+  // 名匠：厚實的槍灰鋼胸甲穿在絎縫鞣皮長衣外，腰間兩層甲片、疊片肩甲，銀邊、白色斜肩帶
   cuirass: {
     glove: 'leather',
     build: () => [
-      shell('buffCoat', [[0.4, 0.13], [0.372, 0.26], [0.33, 0.4], [0.3, 0.5]], M.buff(), 0.34),
-      worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), M.steelDark()),
+      shell('buffCoat', BUFF_COAT, M.buff(), 0.34),
+      // 長衣的絎縫線、下襬與前襟包邊
+      worn(merged('buffSeams', () => [
+        ...row(9, 0.62, TAU - 0.62).map((a) => rib(BUFF_COAT.map(([r, y]) => [r + 0.001, y]), a, 0.007)),
+        ...[0.17, TAU - 0.17].map((a) => rib(BUFF_COAT, a, 0.014)),
+        sector([[0.406, 0.126], [0.398, 0.172]], Math.PI, TAU - 0.34, 24),
+      ]), M.buffDark()),
+      worn(geo('armor:cavalryChest', () => ridgedChest(CAVALRY, 0.58, 0.085)), M.gunSteel()),
+      // 腰間往外展開的兩層甲片
+      worn(merged('cavalryFaulds', () => [sector([[0.372, 0.3], [0.364, 0.34], [0.345, 0.385]], 0, TAU, 28)]), M.gunSteel()),
+      worn(merged('cavalryFauldsDark', () => [sector([[0.356, 0.365], [0.349, 0.4], [0.326, 0.445]], 0, TAU, 28)]), M.steelDark()),
       worn(merged('cavalryTrim', () => [
-        flatRing(0.33, 0.016, 0.44, 28), flatRing(0.222, 0.024, 0.905),
+        flatRing(0.33, 0.014, 0.44, 28), flatRing(0.222, 0.024, 0.905),
+        flatRing(0.373, 0.009, 0.3, 32), flatRing(0.357, 0.007, 0.365, 32),
         // 肩帶上的銀鱗片
         ...[-1, 1].flatMap((s) => row(5, -0.75, 0.75).map((t) =>
           new THREE.BoxGeometry(0.1, 0.018, 0.062).rotateX(t * 0.9).translate(s * 0.205, 0.915 - Math.abs(t) ** 2 * 0.1, t * 0.2))),
@@ -371,7 +385,7 @@ export const ARMOR_BODY_LOOKS = {
       worn(geo('armor:cavalrySash', () => {
         const n = 60, pos = [], uv = [], index = [];
         for (let i = 0; i <= n; i++) {
-          const a = i / n * TAU, h = 0.67 + 0.17 * Math.sin(a);
+          const a = i / n * TAU - Math.PI, h = 0.67 + 0.17 * Math.sin(a); // 角度用 -π～π，中稜才會左右對稱
           for (const dy of [-0.035, 0.035]) {
             // 貼著胸甲表面，再往外一點
             const at = h + dy, j = Math.min(CAVALRY.length - 1, Math.max(1, CAVALRY.findIndex(([, y]) => y >= at)));
@@ -389,7 +403,11 @@ export const ARMOR_BODY_LOOKS = {
         g.computeVertexNormals();
         return g;
       }), M.sash()),
-      ...both((s) => pauldron(s, [{ r: 0.14, x: 0.355, y: 0.75, m: M.buff(), rim: M.silver(), rimT: 0.01 }], 0.6)),
+      ...both((s) => pauldron(s, [
+        { r: 0.14, x: 0.4, y: 0.69, m: M.buff(), rim: M.buffDark(), rimT: 0.012 },
+        { r: 0.155, x: 0.375, y: 0.745, m: M.steelDark(), rim: M.silver(), rimT: 0.008 },
+        { r: 0.17, x: 0.335, y: 0.79, m: M.gunSteel(), rim: M.silver(), rimT: 0.012 },
+      ], 0.5)),
     ],
   },
   // 名匠：細密的亮銀鎖甲，藍色前襟與符文寶石
