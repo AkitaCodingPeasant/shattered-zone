@@ -274,7 +274,9 @@ export class RaidUI {
     }
     const alt = !eng && cw?.def.alt;
     if (alt) {
-      const cd = cw.melee?.alt ? 0 : p.altCooldown;
+      // 沒有冷卻的（刺刀）只剩打完這一下的零頭，不顯示；別把槍留下的冷卻還是要顯示
+      const rest = alt.cooldown ? 0 : alt.windup + alt.recover;
+      const cd = cw.melee?.alt || p.altCooldown <= rest ? 0 : p.altCooldown;
       arms.push(skillCell('Q', alt.glyph, alt.name, cw.melee?.alt ? 'active buff' : cd > 0 ? 'cooling' : 'ready', { left: cd }));
     }
     setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
