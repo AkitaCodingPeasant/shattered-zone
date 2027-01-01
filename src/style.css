@@ -1147,7 +1147,6 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 
 /* ===== 選擇難度 ===== */
 #mode .card { width: min(1080px, 94vw); box-sizing: border-box; }
-.mode-normal b { color: #e8c470; }
 #mode-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
 #mode-list button { display: flex; flex-direction: column; gap: 8px; margin: 0; width: auto; padding: 18px 16px; text-align: left; background: #1f241f; border: 1px solid #3a403a; }
 #mode-list button:is(:hover, .vhover) { border-color: #b9c0b2; }

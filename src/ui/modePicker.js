@@ -28,7 +28,7 @@ export class ModePicker {
   choose(id) {
     this.id = id;
     $('mode-list').innerHTML = GAME_MODES.map((m) => `<button data-mode="${m.id}" class="${m.id === id ? 'on' : ''}" ${m.locked ? 'disabled' : ''} aria-pressed="${m.id === id}">
-      <em>${m.tag}</em><b>${m.name}</b><span>${m.text}</span></button>`).join('');
+      <em>${m.pick}</em><b>${m.name}</b><span>${m.text}</span></button>`).join('');
   }
 
   back() { if (!this.busy) this.job.onBack(); }
