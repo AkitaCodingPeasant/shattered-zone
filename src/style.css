@@ -27,6 +27,9 @@ body.cinema #fps { visibility: hidden; }
 
 /* ===== HUD ===== */
 #hud { position: fixed; inset: 0; pointer-events: none; }
+/* 左下、右下資訊離螢幕左右邊的距離。畫面比 21:10 寬時，改成置中 16:9 畫面的角落（至少留 1280px 寬，才不會撞到中下的技能） */
+:root { --hud-x: 16px; }
+@media (min-aspect-ratio: 21/10) { :root { --hud-x: max(16px, calc((100vw - max(100vh * 16 / 9, 1280px)) / 2 + 16px)); } }
 #minimap {
   position: absolute; left: 16px; top: 16px; width: 280px;
   border: 1px solid #646b72; opacity: 0;
@@ -35,7 +38,7 @@ body.cinema #fps { visibility: hidden; }
 #minimap, #timer, #extracts, #fullmap { transition: opacity .2s; }
 #hud.map-on #minimap { opacity: 0.92; }
 #timer.on, #extracts.on, #fullmap.on { opacity: 1; }
-#sim-hint { position: absolute; left: 16px; bottom: 172px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
+#sim-hint { position: absolute; left: var(--hud-x); bottom: 172px; font-size: 12px; color: #b9c0b2; text-shadow: 0 1px 2px #000; }
 #fullmap {
   position: absolute; inset: 0; opacity: 0; background: rgba(8,10,8,.6);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -124,7 +127,7 @@ body.cinema #fps { visibility: hidden; }
   position: fixed; right: 16px; bottom: 28px; z-index: 900; pointer-events: none; box-sizing: border-box; width: 300px; padding: 12px 18px;
   display: flex; flex-direction: column; gap: 3px; background: rgba(14,16,13,.94); border-left: 4px solid #e8c470; text-shadow: 0 1px 3px #000; visibility: hidden;
 }
-body.in-raid #quest-toast { bottom: 156px; }
+body.in-raid #quest-toast { right: var(--hud-x); bottom: 156px; }
 #quest-toast small { font-size: 13px; color: #e8c470; }
 #quest-toast b { font-size: 20px; color: #fff; }
 #quest-toast span { font-size: 14px; color: #b9c0b2; }
@@ -203,7 +206,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 :is(#actions, #ammo-pick) .tip { text-align: center; font-size: 12px; color: #b9bcb2; text-shadow: 0 1px 3px #000; margin-top: 4px; }
 /* 戰鬥 HUD：左下生存、中下技能與快捷欄、右下武器。不加底框，靠文字陰影與長條自己的底色 */
 #status, #weapon { position: absolute; bottom: 16px; text-shadow: 0 0 3px #000, 0 1px 3px #000; }
-#status { left: 16px; display: grid; grid-template-columns: auto 220px auto; align-items: center; gap: 6px 8px; }
+#status { left: var(--hud-x); display: grid; grid-template-columns: auto 220px auto; align-items: center; gap: 6px 8px; }
 #status .label { grid-column: 1; font-size: 12px; color: #c8ccc2; }
 #status .bar { grid-column: 2; height: 7px; background: rgba(10,12,10,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
 #status .bar.hp { height: 20px; }
@@ -221,7 +224,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #skill-bar i.on { background: #6fd8c8; }
 .glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #skill-row { --hs: 48px; position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; }
-@media (max-width: 1400px) { #skill-row { --hs: 40px; } }
+@media (max-width: 1400px), (min-aspect-ratio: 21/10) and (max-height: 787px) { #skill-row { --hs: 40px; } }
 #runes, #runes .arms, #hotbar { display: flex; gap: 4px; }
 #runes { position: relative; }
 #runes .arms { position: absolute; right: calc(100% + 4px); }
@@ -246,7 +249,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
   position: absolute; left: 50%; bottom: 170px; transform: translateX(-50%);
   background: rgba(0,0,0,.6); color: #ffcf8a; padding: 4px 12px; border-radius: 4px; font-size: 13px;
 }
-#weapon { right: 16px; text-align: right; }
+#weapon { right: var(--hud-x); text-align: right; }
 #w-name { color: #e6e6e0; font-weight: 600; }
 #w-ammo { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 #w-ammo > b { font-size: 36px; }
@@ -990,7 +993,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ===== 狀態效果（血條旁）===== */
-#buffs { position: absolute; left: 16px; bottom: 134px; display: flex; gap: 6px; }
+#buffs { position: absolute; left: var(--hud-x); bottom: 134px; display: flex; gap: 6px; }
 #buffs .buff {
   min-width: 44px; height: 30px; padding: 0 6px; display: flex; align-items: center; gap: 4px;
   background: rgba(20,12,12,.75); border: 1px solid var(--c); border-radius: 4px; font-size: 12px;
