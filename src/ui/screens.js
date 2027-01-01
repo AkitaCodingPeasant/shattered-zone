@@ -1177,7 +1177,7 @@ export class StashScreen {
     const label = done ? '領取' : mine ? '製作中' : now && r.minutes ? '設施使用中' : r.up ? '升級' : '製作';
     const from = r.up && modEffects(r.needs[0][0]);
     const info = r.up ? `<table>${modEffects(id).map((e, i) => `<tr><td class="dim">${from[i].text}</td><td>→</td><td class="${e.sign > 0 ? 'up' : e.sign < 0 ? 'down' : ''}">${e.text}</td></tr>`).join('')}</table>`
-      : describeItem(it).lines.filter((l) => l !== d.desc && !/^(常見於|用途)/.test(l)).map((l) => `<div>${l}</div>`).join('');
+      : describeItem(it).lines.filter((l) => l !== d.desc && !l.startsWith('常見於')).map((l) => `<div>${l}</div>`).join('');
     return `<div class="cr-head">${iconHTML(it)}<div><b style="color:${rarityColor(d)}">${d.name}${qty > 1 ? ` ×${qty}` : ''}</b>
         <div class="cr-meta"><span>$${fmt(d.value * qty)}</span>${r.minutes && !done ? clockHTML(mine ? Math.ceil(now.sec / 60) : r.minutes) : ''}</div></div></div>
       <div class="cr-info">${info}</div>${mine ? '' : `<h5>材料</h5>${this.needCells(c, r.needs)}`}

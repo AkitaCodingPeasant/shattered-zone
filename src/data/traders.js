@@ -109,8 +109,6 @@ export const BARTER = {
 };
 /** 商人 traderId 的 id 要用什麼換：[[物品 id, 數量]]；用錢買的回傳 null */
 export const barterOf = (traderId, id) => BARTER[traderId]?.[id]?.items ?? null;
-/** 這樣物品能不能拿去和某位商人交換 */
-export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object.values(goods).some((g) => g.items.some(([need]) => need === id)));
 
 /** 彈藥依穿甲 0～6 需要的信任等級；1 級只賣普通彈 */
 const AMMO_LEVEL = [2, 2, 1, 2, 3, 4, 4];

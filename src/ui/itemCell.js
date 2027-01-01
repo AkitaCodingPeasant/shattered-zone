@@ -7,9 +7,6 @@ import { BLEED_COST } from '../data/medkits.js';
 import { fmt } from '../core/util.js';
 import { iconAttrs } from './itemIcons.js';
 import { sourcesOf } from '../data/containers.js';
-import { CRAFT_STATIONS, recipesUsing } from '../data/recipes.js';
-import { upgradesUsing } from '../data/hideout.js';
-import { usedInBarter } from '../data/traders.js';
 import { ARMOR_SLOT_NAME, baseDur, durOf, maxDurOf } from '../data/armor.js';
 import { WORN, WORN_BAD, durK, isScrap, jamChance, jamName, wornMelee, wornSpread } from '../data/durability.js';
 
@@ -145,11 +142,8 @@ export function describeItem(item) {
   if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP、${d.blessing.mana} 魔力｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}${d.blessing.freeSkill ? '｜位移技能沒有冷卻' : ''}`);
   if (d.weapon && d.devOnly) lines.push('開發者武器：不能賣給商人');
   if (d.cat === 'loot') {
-    const from = sourcesOf(item.id), ups = upgradesUsing(item.id);
-    const uses = [...new Set(recipesUsing(item.id).map((r) => `在${CRAFT_STATIONS[r.station]}${r.up ? '升級配件' : `製作${ITEMS[r.out[0]].name}`}`)),
-      ...(ups.length ? [`擴建${ups.join('、')}`] : []), ...(usedInBarter(item.id) ? ['和商人交換'] : [])];
+    const from = sourcesOf(item.id);
     if (from.length) lines.push(`常見於：${from.join('、')}`);
-    if (uses.length) lines.push(`用途：${uses.join('；')}`);
   }
   if (d.pass) lines.push(`帶在身上時，${d.pass.place}的守軍不會攻擊你；你先動手就失效`, `抵達${mapInfo(d.pass.to).name}時收回`);
   if (d.keepOnDeath) lines.push('陣亡時會回到倉庫');

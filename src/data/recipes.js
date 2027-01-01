@@ -41,6 +41,3 @@ export const RECIPES = [
   ...modUpgrades,
 ];
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
-
-/** 用得到這樣物品的配方 */
-export const recipesUsing = (id) => RECIPES.filter((r) => r.needs.some(([need]) => need === id));
