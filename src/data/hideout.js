@@ -41,7 +41,7 @@ export const STATIONS = [
   { id: 'rack', name: '武器架', x: 19.5, y: 7.5, reach: 3, use: 'armory', text: '整理武器架' },
   { id: 'dolls', name: '更衣廳', x: 26.5, y: 7.5, reach: 3.6, use: 'armory', text: '整理假人的裝備' },
   { id: 'rest', name: '休息處', x: 8, y: 30.5, reach: 3, use: 'sleep' },
-  { id: 'herbs', name: '藥草台', x: 26.5, y: 30.5, reach: 2.8, use: 'craft', text: '使用藥草台' },
+  { id: 'herbs', name: '藥草台', x: 28.5, y: 30.5, reach: 2.8, use: 'craft', text: '使用藥草台' },
   { id: 'workbench', name: '工作台', x: 18, y: 29.5, reach: 3.4, use: 'craft', text: '使用工作台' },
 ];
 
@@ -106,11 +106,11 @@ const STASH_ROOMS = [
   ] },
 ];
 const HERB_ROOMS = [
-  { floor: 'r', props: [['loosecrates', 26, 28, 0], ['brokencase', 26, 31, 0]] },
-  { floor: 'r', props: [['oldshelf', 26, 28, 0], ['herbbench', 25, 30, 0], ['barrels', 26, 32, 0]] },
-  { floor: '_', props: [['herbrack', 26, 28, 0], ['stillbench', 25, 30, 0], ['barrels', 26, 32, 0], ['brickpier', 25, 28, 0]] },
+  { floor: 'r', props: [['loosecrates', 28, 28, 0], ['brokencase', 28, 31, 0]] },
+  { floor: 'r', props: [['oldshelf', 28, 28, 0], ['herbbench', 27, 30, 0], ['barrels', 28, 32, 0]] },
+  { floor: '_', props: [['storeshelf', 25, 28, 0], ['brickpier', 27, 28, 0], ['herbrack', 28, 28, 0], ['stillbench', 27, 30, 0], ['barrels', 28, 32, 0]] },
   { floor: '_', props: [
-    ['copperstill', 26, 28, 0], ['brickpier', 25, 28, 0], ['stillbench', 25, 31, 0], ['herbrack', 21, 29, 1], ['brickpier', 21, 28, 0], ['carpet', 22, 29, 3],
+    ['brickpier', 21, 28, 0], ['herbrack', 25, 28, 0], ['brickpier', 27, 28, 0], ['copperstill', 28, 28, 0], ['stillbench', 27, 31, 0], ['carpet', 22, 29, 3],
   ] },
 ];
 const BENCH_ROOMS = [
@@ -124,7 +124,7 @@ const BENCH_ROOMS = [
 ];
 export const ROOMS = {
   stash: { from: 1, area: [[9, 5, 7, 7], [10, 12, 5, 1]], door: [12, 12], levels: STASH_ROOMS },
-  herbs: { from: 0, area: [[21, 28, 7, 6], [22, 27, 3, 1]], door: [23, 27], levels: HERB_ROOMS },
+  herbs: { from: 0, area: [[21, 28, 9, 6], [22, 27, 3, 1]], door: [23, 27], levels: HERB_ROOMS },
   workbench: { from: 0, area: [[13, 28, 8, 6]], door: [23, 27], levels: BENCH_ROOMS },
 };
 /** 哪些設施的擴建用得到這樣物品（名稱） */

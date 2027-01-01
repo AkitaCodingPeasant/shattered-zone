@@ -4,7 +4,7 @@ export const DISTRICTS = [
   {"name":"大廳","x":17,"y":20},
   {"name":"訓練場","x":41,"y":19},
   {"name":"軍械廳","x":23,"y":9},
-  {"name":"工作室","x":20,"y":31},
+  {"name":"工作室","x":21,"y":31},
 ];
 
 export const PLAYER_SPAWNS = [[17,23]];
@@ -24,7 +24,7 @@ export const BOSS_SPAWNS = [];
 export const PROPS = [
   ["carpet",15,18,0], ["desk",15,18,0], ["stove",4,21,1], ["carpet",7,20,1], ["table",11,20,1], ["table",7,24,0],
   ["barrels",4,25,0], ["banner",16,13,0], ["stack",28,13,0], ["barrels",28,25,0], ["bunk",4,29,0], ["bunk",11,29,0],
-  ["mirror",10,28,0], ["slab",8,32,0], ["brokencase",4,32,0], 
+  ["mirror",10,28,0], ["slab",8,32,0], ["brokencase",4,32,0],
   ["weaponwall",17,5,0], ["dollstand",24,6,0], ["dollstand",26,6,0], ["dollstand",28,6,0], ["carpet",18,8,0], ["rack",33,12,0],
   ["rack",36,12,0], ["banner",40,12,0], ["banner",46,12,0], ["stack",49,12,0], ["barrels",31,26,0], ["log",38,26,0],
   ["stack",49,25,0], ["barrels",4,15,0],
