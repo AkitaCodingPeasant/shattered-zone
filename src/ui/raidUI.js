@@ -81,7 +81,7 @@ export class RaidUI {
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -231,6 +231,7 @@ export class RaidUI {
     // 魔力與符文
     const rb = p.runes;
     el.manaBar.style.width = `${(rb.mana / rb.maxMana) * 100}%`;
+    el.manaText.textContent = Math.floor(rb.mana);
     // 持續中的效果剩餘秒數顯示在對應的格子上
     const buffLeft = (def) => (def.bossSummon ? r.summons.remaining(def.bossSummon) : def === RUNES.reveal ? r.revealT
       : def === RUNES.mend && p.mend ? p.mend.left / p.mend.rate : 0);

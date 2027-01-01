@@ -212,13 +212,13 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #status.low #hp-bar { background: #e05050; }
 #status.low #hp-text { color: #ff6a5a; }
 #mana-bar { height: 100%; width: 100%; background: #4a8fe8; }
+#mana-text { font-size: 15px; line-height: 7px; color: #a9c8f0; font-variant-numeric: tabular-nums; }
 #stamina-bar { height: 100%; background: #d8d4c4; }
 #stamina-bar.winded { background: #c8574a; }
 #skill-bar { grid-column: 2; display: flex; gap: 4px; }
 #skill-bar .bar { flex: 1; }
 #skill-bar i { display: block; height: 100%; background: #3f7f78; }
 #skill-bar i.on { background: #6fd8c8; }
-#status .key { font-size: 11px; line-height: 7px; color: #c8ccc2; }
 .glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #skill-row { --hs: 48px; position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 16px; }
 @media (max-width: 1400px) { #skill-row { --hs: 40px; } }
