@@ -56,9 +56,9 @@ function armorCells(armor, backpack, armorSrc, packSrc, active) {
     + itemCell(backpack, packSrc, 0, { emptyLabel: '背包', cls: active(backpack) });
 }
 
-/** 戰鬥 HUD 的技能格：圖示、按鍵、魔力、倒數秒數（left）、剩餘次數（pips） */
-const skillCell = (key, icon, name, cls, { mana, left = 0, pips = '' } = {}) => `<div class="rune ${cls}" title="${name}">${glyph(icon)}<span class="key">${key}</span>`
-  + `${mana ? `<span class="mp">${mana}</span>` : ''}${pips && `<span class="pips">${pips}</span>`}${left > 0 ? `<span class="cd">${left.toFixed(1)}</span>` : ''}</div>`;
+/** 戰鬥 HUD 的技能格：圖示、按鍵、魔力、倒數秒數（left） */
+const skillCell = (key, icon, name, cls, { mana, left = 0 } = {}) => `<div class="rune ${cls}" title="${name}">${glyph(icon)}<span class="key">${key}</span>`
+  + `${mana ? `<span class="mp">${mana}</span>` : ''}${left > 0 ? `<span class="cd">${left.toFixed(1)}</span>` : ''}</div>`;
 const idOf = (table, def) => Object.keys(table).find((k) => table[k] === def);
 
 function setMarkup(el, html) {
@@ -81,7 +81,7 @@ export class RaidUI {
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -254,11 +254,14 @@ export class RaidUI {
       const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
       arms.push(skillCell('Q', idOf(ENGRAVES, eng), eng.name, `engrave ${cls}`, { mana: eng.mana, left: flow }));
     }
-    const sk = p.skill, out = sk.charges === 0;
-    const move = skillCell('Space', sk.id, sk.def.name, out ? 'cooling' : 'ready', {
-      left: out ? sk.cd : 0, pips: sk.maxCharges > 1 ? Array.from({ length: sk.maxCharges }, (_, i) => `<i class="${i < sk.charges ? 'on' : ''}"></i>`).join('') : '',
-    });
-    setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${move}${runes.join('')}`);
+    setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
+    // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
+    const sk = p.skill;
+    el.skillName.textContent = sk.def.name;
+    setMarkup(el.skillBar, Array.from({ length: sk.maxCharges }, (_, i) => {
+      const on = i < sk.charges, k = on ? 1 : sk.def.refillAll || i === sk.charges ? 1 - sk.cdK : 0;
+      return `<span class="bar"><i class="${on ? 'on' : ''}" style="width:${(k * 100).toFixed(1)}%"></i></span>`;
+    }).join(''));
     // BUFF／DEBUFF
     setMarkup(el.buffs, p.status.summary().map((e) => `<div class="buff ${e.def.type}" style="--c:${e.def.color}" title="${e.def.name}：${e.def.desc}">`
       + `<b>${e.def.icon}</b>${e.stacks > 1 ? `<span>×${e.stacks}</span>` : ''}<i>${e.left.toFixed(1)}</i></div>`).join(''));

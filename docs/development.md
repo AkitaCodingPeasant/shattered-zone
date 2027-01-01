@@ -54,7 +54,7 @@
 - 滑過的樣式寫 `:is(:hover, .vhover)`。目前只有 `button`、`.cell`、`.skill-card`、`.q-row`、`.m-row` 會加 `.vhover`，其他元素要加進 `HOVERABLE`。
 - 不要用下拉選單、輸入框，這些需要真正的游標。
 
-戰鬥畫面的技能圖示在 `src/ui/skillGlyphs.js`，用位移技能、符文、刻印的 id 對應。新增這三類時要補一張，沒補會顯示菱形。
+戰鬥畫面的技能圖示在 `src/ui/skillGlyphs.js`，用符文、刻印的 id 對應。新增這兩類時要補一張，沒補會顯示菱形。
 
 ## 指令與開發頁面
 
