@@ -1025,40 +1025,41 @@ function hoistGeometry() {
   ]);
 }
 
-/** 鐵櫃：兩扇門，淺色鐵框、門把與百葉孔 */
-function ironlockerGeometry() {
+/** 包鐵橡木櫃：兩扇木門、鐵箍與黃銅門把，櫃頂放著木箱 */
+function oakcabinetGeometry() {
   return merge([
-    box('iron', [1.94, 2.16, 0.72], [0, 1.14, -0.04]),
-    box('steel', [1.98, 0.1, 0.84], [0, 0.05, 0]), box('iron', [1.96, 0.08, 0.8], [0, 2.24, 0]), box('steel', [1.98, 0.08, 0.04], [0, 2.24, 0.41]),
-    ...[-0.47, 0.47].flatMap((x) => [
-      box('iron', [0.86, 1.98, 0.06], [x, 1.14, 0.35]),
-      ...[-0.41, 0.41].map((dx) => box('steel', [0.05, 1.98, 0.03], [x + dx, 1.14, 0.39])),
-      ...[0.17, 2.11].map((y) => box('steel', [0.86, 0.05, 0.03], [x, y, 0.39])),
-      ...[1.66, 1.76, 1.86].map((y) => box('hole', [0.44, 0.04, 0.02], [x, y, 0.385])),
-      box('gold', [0.06, 0.24, 0.07], [x - Math.sign(x) * 0.28, 1.1, 0.41]),
+    box('beam', [1.94, 0.14, 0.8], [0, 0.07, 0]),
+    box('beam', [1.88, 1.86, 0.68], [0, 1.05, -0.04]),
+    box('planks', [1.98, 0.1, 0.82], [0, 2.03, 0]),
+    ...[-0.46, 0.46].flatMap((x) => [
+      box('planks', [0.84, 1.7, 0.07], [x, 1.05, 0.33]),
+      ...[0.46, 1.64].map((y) => box('iron', [0.86, 0.11, 0.03], [x, y, 0.375])),
+      box('gold', [0.07, 0.2, 0.06], [x - Math.sign(x) * 0.33, 1.05, 0.39]),
     ]),
+    crateAt([0.72, 0.34, 0.52], [-0.38, 2.08, 0], 0.06), crateAt([0.5, 0.26, 0.44], [0.48, 2.08, 0], -0.1),
   ]);
 }
 
-/** 大保險櫃：石座上的鐵櫃，正面一扇圓門，祕銀色的鎖盤與轉輪 */
+/** 石砌金庫：砌石框裡一扇包鐵的厚木門，中央是祕銀鎖盤 */
 function strongroomGeometry() {
-  const disc = (name, r, d, z, sides = 24) => mapTo(new THREE.CylinderGeometry(r, r, d, sides).rotateX(Math.PI / 2).translate(0, 1.3, z), name);
-  const spoke = (a) => mapTo(new THREE.BoxGeometry(0.72, 0.06, 0.06).rotateZ(a).translate(0, 1.3, 0.96), 'gold');
+  const disc = (name, r, d, z) => mapTo(new THREE.CylinderGeometry(r, r, d, 16).rotateX(Math.PI / 2).translate(0, 1.16, z), name);
   return merge([
-    ashlar([2.94, 0.18, 1.9], [0, 0, 0]),
-    box('iron', [2.76, 2.2, 1.5], [0, 1.28, -0.1]),
-    box('iron', [2.84, 0.12, 1.6], [0, 2.42, -0.1]), box('steel', [2.88, 0.12, 0.05], [0, 2.42, 0.71]),
-    ...[-1.34, 1.34].map((x) => box('steel', [0.14, 2.18, 1.6], [x, 1.27, -0.1])),
-    ...[-1.15, 1.15].flatMap((x) => [0.4, 2.16].map((y) => box('gold', [0.14, 0.14, 0.05], [x, y, 0.67]))),
-    disc('steel', 0.96, 0.08, 0.68), disc('iron', 0.86, 0.14, 0.72), disc('glass', 0.4, 0.06, 0.82), disc('steel', 0.16, 0.16, 0.9, 12),
-    ...[0, Math.PI / 3, -Math.PI / 3].map(spoke),
-    ...[0.75, 1.85].map((y) => box('steel', [0.3, 0.2, 0.16], [-0.92, y, 0.72])),
+    masonry([2.94, 2.3, 1.4], [0, 0, -0.26], 1.5),
+    ...[-1.18, 1.18].map((x) => masonry([0.56, 2.3, 0.36], [x, 0, 0.6], 1.5)),
+    ashlar([3, 0.18, 1.84], [0, 2.3, -0.04]),
+    ashlar([1.8, 0.1, 0.4], [0, 0, 0.64]),
+    box('planks', [1.8, 2.1, 0.12], [0, 1.15, 0.5]),
+    ...[0.42, 1.16, 1.9].map((y) => box('iron', [1.8, 0.15, 0.05], [0, y, 0.58])),
+    ...[-0.83, 0.83].map((x) => box('iron', [0.12, 2.1, 0.05], [x, 1.15, 0.58])),
+    disc('iron', 0.4, 0.08, 0.62), disc('gold', 0.33, 0.08, 0.65), disc('steel', 0.26, 0.08, 0.68),
+    box('hole', [0.07, 0.2, 0.02], [0, 1.16, 0.725]),
+    crateAt([0.8, 0.36, 0.62], [-0.75, 2.48, -0.1], 0.08), ...kegAt(0.24, 0.42, [0.7, 2.48, -0.1]),
   ]);
 }
 
 const MODELS = {
   oldshelf: oldshelfGeometry, loosecrates: loosecratesGeometry, storeshelf: storeshelfGeometry, bracedshelf: bracedshelfGeometry, ironshelf: ironshelfGeometry,
-  brickpier: brickpierGeometry, hoist: hoistGeometry, ironlocker: ironlockerGeometry, strongroom: strongroomGeometry,
+  brickpier: brickpierGeometry, hoist: hoistGeometry, oakcabinet: oakcabinetGeometry, strongroom: strongroomGeometry,
   stall: () => stallGeometry(), stallRed: () => stallGeometry('awningRed'), fountain: fountainGeometry, monument: monumentGeometry, banner: bannerGeometry,
   weaponwall: weaponwallGeometry, dollstand: dollstandGeometry,
   wagon: wagonGeometry, wreck: wreckGeometry, brokencase: brokencaseGeometry, stack: stackGeometry, logs: logsGeometry, log: logGeometry, stump: stumpGeometry, tent: tentGeometry,

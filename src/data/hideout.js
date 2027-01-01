@@ -86,10 +86,10 @@ export const STASH_ROOMS = [
     ['brickpier', 9, 6, 0], ['ironshelf', 9, 7, 1], ['brickpier', 9, 9, 0], ['ironshelf', 9, 10, 1],
     ['ironshelf', 15, 5, 3], ['brickpier', 15, 7, 0], ['hoist', 14, 9, 0],
   ] },
-  { floor: ';', props: [
-    ['ironlocker', 9, 5, 0], ['strongroom', 11, 5, 0], ['ironlocker', 14, 5, 0],
-    ['ironlocker', 9, 6, 1], ['ironlocker', 9, 8, 1], ['ironlocker', 9, 10, 1],
-    ['ironlocker', 15, 6, 3], ['hoist', 14, 9, 0],
+  { floor: '_', props: [
+    ['oakcabinet', 9, 5, 0], ['strongroom', 11, 5, 0], ['oakcabinet', 14, 5, 0],
+    ['brickpier', 9, 6, 0], ['oakcabinet', 9, 7, 1], ['brickpier', 9, 9, 0], ['oakcabinet', 9, 10, 1],
+    ['oakcabinet', 15, 6, 3], ['brickpier', 15, 8, 0], ['hoist', 14, 9, 0], ['carpet', 11, 8, 1],
   ] },
 ];
 /** 哪些設施的擴建用得到這樣物品（名稱） */

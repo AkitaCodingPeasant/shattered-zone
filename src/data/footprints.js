@@ -58,7 +58,7 @@ export const FOOTPRINTS = {
   ironshelf: ['oo'],
   brickpier: ['o'],
   hoist: ['oo', 'oo'],
-  ironlocker: ['oo'],
+  oakcabinet: ['oo'],
   strongroom: ['ooo', 'ooo'],
   // 黑礁監獄島：行刑場與腥紅工坊
   stake: ['o'],
