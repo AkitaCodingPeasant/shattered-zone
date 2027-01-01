@@ -25,7 +25,7 @@ const applies = (e, f) => f.actor === e.raid.player && e.rushes && e.t.standard 
  * 每格更新追擊意願：
  *  easy       對手是沒還手的玩家：跑得比較慢，追不上會放棄。一被打就取消
  *  charging   已經衝出去了；false = 還在遠處用走的逼近
- *  quitUntil  放棄追擊到什麼時候
+ *  quitUntil  放棄追擊到什麼時候；dropped 是看不到人才收手的（dropChase）
  */
 export function updatePursuit(e, dt) {
   const f = e.foe, now = e.raid.elapsed;
@@ -43,6 +43,24 @@ export function updatePursuit(e, dt) {
   tickChase(e, dt, flat(e.pos, f.actor.pos));
 }
 
+/**
+ * 沒還手的玩家離開視線時，已經離崗位太遠、正在往回退的人就收手回崗位（每次思考、選目標之前呼叫）。
+ * 不收手的話，會走回去找、看到人又往回退，在視野邊緣或掩體旁來回不停。衝刺中的人照常去查消失點。
+ */
+export function dropChase(e) {
+  const f = e.foe;
+  if (!f || f.visible || !e.easy || e.station || e.charging || letsGo(e, f) || e.memory.provokedBy(f) || flat(e.pos, e.origin) < PURSUIT.stray) return;
+  quit(e, flat(e.pos, f.pos));
+  e.quitNear = PURSUIT.charge;
+  e.dropped = true;
+}
+
+/** 放棄追擊期間不理這個對手：看不到的一律不找；收手回崗位的人，遠遠看到也不理，靠近或動手才算 */
+export function letsGo(e, f) {
+  return e.raid.elapsed < e.quitUntil && applies(e, f) && !e.memory.provokedBy(f) &&
+    (!f.visible || (e.dropped && flat(e.pos, f.actor.pos) > e.quitNear));
+}
+
 /** 對手看得到、沒還手，離自己 d 公尺：決定要不要衝、追不上時放棄 */
 function tickChase(e, dt, d, patience = PURSUIT.patience) {
   const now = e.raid.elapsed;
@@ -57,7 +75,7 @@ function tickChase(e, dt, d, patience = PURSUIT.patience) {
 
 function quit(e, d) {
   const now = e.raid.elapsed;
-  e.charging = false;
+  e.charging = e.dropped = false;
   e.chaseT = 0;
   e.quitAt = now;
   e.quitUntil = now + PURSUIT.rest;

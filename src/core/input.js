@@ -1,3 +1,4 @@
+import { MouseDelta } from './mouseDelta.js';
 import { UiCursor } from './uiCursor.js';
 import { settings } from './settings.js';
 
@@ -17,7 +18,8 @@ export class Input {
     this.canvas = canvas;
     this.aimActive = false;
     this.uiActive = false;  // 戰局中開著背包：保持鎖定，改用自己畫的游標
-    this.uiCursor = new UiCursor(); // 要在下面的監聽之前建立，才能先攔到滑鼠事件
+    this.delta = new MouseDelta(); // 要比 UiCursor 先建立
+    this.uiCursor = new UiCursor(this.delta); // 要在下面的監聽之前建立，才能先攔到滑鼠事件
     this.capturing = false; // 戰局載入中：先鎖住游標，進場就能直接操控
     this.locked = false;
     this.lockRetry = 0;
@@ -41,7 +43,8 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.aim = false; });
     addEventListener('mousemove', (e) => {
       if (this.locked) {
-        this.moveAim(e.movementX * settings.sensitivity, e.movementY * settings.sensitivity);
+        const d = this.delta.take(e);
+        this.moveAim(d.x * settings.sensitivity, d.y * settings.sensitivity);
         return;
       }
       // 游標尚未鎖定時也以移動量瞄準，保留已經產生的後座偏移。
@@ -61,6 +64,7 @@ export class Input {
       if (next && !this.locked) this.lockedAt = performance.now();
       this.locked = next;
       client = null;
+      this.delta.reset();
       if (next && !this.wantsLock) document.exitPointerLock();
       this.syncCursor(this.lastClient);
     });

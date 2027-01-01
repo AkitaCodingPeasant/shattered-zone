@@ -8,7 +8,7 @@ import { EnemyGroup } from './enemyGroup.js';
 import { holdStation, nextState, STATES } from './enemyStates.js';
 import { chooseFoe } from './enemyTargeting.js';
 import { organize } from './enemySquad.js';
-import { updatePursuit } from './pursuit.js';
+import { dropChase, updatePursuit } from './pursuit.js';
 import { followShield } from './shelter.js';
 import { sameCombatSide, STRAY_PROVOKE, WARY_WATCH } from './factions.js';
 
@@ -61,6 +61,7 @@ export class Grunt extends Enemy {
     this.recovering = false;      // 力竭又追不上，先退到掩體
     this.easy = false;            // 對手是沒還手的玩家，追得比較鬆（pursuit.js）
     this.charging = false;        // 已經衝出去了
+    this.dropped = false;         // 退回崗位時看不到人，收手了
     this.chaseT = 0;              // 連續追了多久都沒進到出手距離
     this.quitAt = this.quitUntil = this.quitNear = 0; // 放棄追擊的時間、到什麼時候、靠多近會再追
     this.zoneOpen = false;        // 守點時：對手在範圍內（station.js）
@@ -238,6 +239,7 @@ export class Grunt extends Enemy {
     this.neighbors = this.raid.enemies.filter((o) => o !== this && o.alive && sameCombatSide(this, o) && o.pos.distanceTo(this.pos) < 6);
     this.memory.update(!!this.foe);
     this.updateLeash();
+    dropChase(this);
     const foe = chooseFoe(this);
     if (foe !== this.foe) {
       this.foe = foe;
@@ -391,7 +393,9 @@ export class Grunt extends Enemy {
     const n = Math.hypot(sx, sz);
     if (n < 0.05) return;
     const step = this.t.speed * 0.5 * this.moveMul * dt * Math.min(1, n / 0.3) / n;
-    this.raid.world.move(this.pos, sx * step, sz * step, this.radius);
+    // 正在對峙的槍手：不會為了讓位退進牆角後面，看不到人又走回來
+    if (this.state === 'combat' && this.sees && !this.rushes) this.sidle(Math.atan2(sx, sz), step * n);
+    else this.raid.world.move(this.pos, sx * step, sz * step, this.radius);
   }
 
   // ---------- 近戰出手與閃避 ----------

@@ -54,6 +54,8 @@
 - 滑過的樣式寫 `:is(:hover, .vhover)`。目前只有 `button`、`.cell`、`.skill-card`、`.q-row`、`.m-row` 會加 `.vhover`，其他元素要加進 `HOVERABLE`。
 - 不要用下拉選單、輸入框，這些需要真正的游標。
 
+戰鬥畫面的技能圖示在 `src/ui/skillGlyphs.js`，用符文、刻印的 id 對應。新增這兩類時要補一張，沒補會顯示菱形。
+
 ## 指令與開發頁面
 
 | 指令或頁面 | 用途 |
@@ -82,6 +84,8 @@
 ## 聲音與滑鼠設定
 
 音量與滑鼠靈敏度存在 `src/core/settings.js`，三個存檔共用。
+
+滑鼠鎖定時，Chrome 會把靠近視窗邊緣的真實游標拉回中央，這段位移偶爾會混進 `movementX`／`movementY`，讓準心飛到角落。`src/core/mouseDelta.js` 負責濾掉，準心與自己畫的游標都用它的 `take(e)` 取移動量，不要直接讀 `movementX`。
 
 ## 陣亡鏡頭
 

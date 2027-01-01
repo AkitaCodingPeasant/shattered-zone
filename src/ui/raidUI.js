@@ -3,7 +3,7 @@ import { ITEMS, weaponSlots, packOf, boxOf, hasDur } from '../data/items.js';
 import { jamName } from '../data/durability.js';
 import { EXTRACT_TIME, TRANSIT_COLOR } from '../config.js';
 import { mapInfo } from '../data/map.js';
-import { itemCell, ammoTip, durState } from './itemCell.js';
+import { itemCell, iconHTML, ammoTip, durState } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, reserveStats, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
@@ -22,8 +22,9 @@ import { RaidQuestPanel } from './raidQuests.js';
 import { RaidMap } from './raidMap.js';
 import { packGrid, boxGrid, holds } from '../core/grid.js';
 import { hotbarHTML } from './hotbarView.js';
+import { glyph } from './skillGlyphs.js';
 import { keyNames } from '../game/keyUse.js';
-import { RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
+import { ENGRAVES, RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
 import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
 
 /** 瞄準中的提示文字（依施放方式） */
@@ -36,6 +37,7 @@ const $ = (id) => document.getElementById(id);
 const _warningStart = new THREE.Vector3(), _warningEnd = new THREE.Vector3();
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const GUN_FLASH_TIME = 0.13;
+const LOW_HP = 30;       // 生命低於這個百分比，血條轉紅
 const WARM_FRAMES = 4; // 開場前幾幀先畫過受傷暗角等平常隱藏的元素（style.css 的 #hud.warm）
 const INFO_TIME = 6;    // 按一下 O，時間、撤離點與任務顯示幾秒
 const LAST_CALL = 60;   // Boss 戰模擬：剩餘時間在這個秒數內一律顯示倒數
@@ -53,6 +55,11 @@ function armorCells(armor, backpack, armorSrc, packSrc, active) {
   return armor.map((it, i) => itemCell(it, armorSrc, i, { emptyLabel: ARMOR_SLOT_NAME[ARMOR_SLOTS[i]], cls: active(it) })).join('')
     + itemCell(backpack, packSrc, 0, { emptyLabel: '背包', cls: active(backpack) });
 }
+
+/** 戰鬥 HUD 的技能格：圖示、按鍵、魔力、倒數秒數（left） */
+const skillCell = (key, icon, name, cls, { mana, left = 0 } = {}) => `<div class="rune ${cls}" title="${name}">${glyph(icon)}<span class="key">${key}</span>`
+  + `${mana ? `<span class="mp">${mana}</span>` : ''}${left > 0 ? `<span class="cd">${left.toFixed(1)}</span>` : ''}</div>`;
+const idOf = (table, def) => Object.keys(table).find((k) => table[k] === def);
 
 function setMarkup(el, html) {
   if (renderedMarkup.get(el) === html) return;
@@ -74,8 +81,7 @@ export class RaidUI {
       invWeapons: $('inv-weapons'), invWins: $('inv-wins'), buffs: $('buffs'), invBag: $('inv-bag'), invBagInfo: $('inv-bag-info'), invPockets: $('inv-pockets'),
       invLootCol: $('inv-loot-col'), invLoot: $('inv-loot'), invLootTitle: $('inv-loot-title'),
       invValue: $('inv-value'), invVault: $('inv-vault'), invVaultInfo: $('inv-vault-info'),
-      skillName: $('skill-name'), skillBar: $('skill-bar'), skill: $('skill'),
-      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
+      manaBar: $('mana-bar'), staminaBar: $('stamina-bar'), manaText: $('mana-text'), skillName: $('skill-name'), skillBar: $('skill-bar'), runes: $('runes'), hotbar: $('hotbar'), runeAim: $('rune-aim'), invRunes: $('inv-runes'), invArmor: $('inv-armor'), armorHud: $('armor-hud'),
     };
     this.raid = null;
     this.dmgFlash = 0;
@@ -141,6 +147,7 @@ export class RaidUI {
     this.gunFlashT = 0;
     this.warmFrames = WARM_FRAMES;
     this.el.killer.classList.add('hidden');
+    $('btn-take-all').classList.toggle('hidden', raid.mapInfo.id === 'opening'); // 新手關要學著自己挑
     this.el.hud.classList.add('warm');
     this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
@@ -214,7 +221,7 @@ export class RaidUI {
     // 生命值
     const hpPct = (p.hp / p.maxHp) * 100;
     el.hpBar.style.width = `${hpPct}%`;
-    el.hpBar.style.background = hpPct > 50 ? '#5fc87a' : hpPct > 25 ? '#e0b040' : '#e05050';
+    el.hpBar.parentElement.parentElement.classList.toggle('low', hpPct <= LOW_HP);
     el.hpText.textContent = Math.ceil(p.hp);
 
     // 體力：力竭時變紅，回復到能再跑才恢復
@@ -228,34 +235,34 @@ export class RaidUI {
     // 持續中的效果剩餘秒數顯示在對應的格子上
     const buffLeft = (def) => (def.bossSummon ? r.summons.remaining(def.bossSummon) : def === RUNES.reveal ? r.revealT
       : def === RUNES.mend && p.mend ? p.mend.left / p.mend.rate : 0);
-    const slots = rb.slots.map((it, i) => {
+    const runes = rb.slots.map((it, i) => {
       const def = rb.defOf(i);
-      if (!def) return `<div class="rune empty"><span class="key">${RUNE_KEY_NAMES[i]}</span><span class="nm">—</span></div>`;
+      if (!def) return '';
       const cd = rb.cd[i], buff = buffLeft(def);
       const cls = rb.aim === i ? 'aiming' : buff > 0 ? 'active buff' : cd > 0 ? 'cooling' : rb.mana < def.mana ? 'nomana' : 'ready';
-      return `<div class="rune ${cls}"><span class="key">${RUNE_KEY_NAMES[i]}</span><span class="nm">${def.name}</span>`
-        + `<span class="mp">${def.mana}</span>${cd > 0 ? `<span class="cd">${cd.toFixed(1)}</span>` : buff > 0 ? `<span class="cd">${buff.toFixed(1)}</span>` : ''}</div>`;
+      return skillCell(RUNE_KEY_NAMES[i], def.bossSummon ? 'summon' : idOf(RUNES, def), def.name, cls, { mana: def.mana, left: cd > 0 ? cd : buff });
     });
-    // Q：目前近戰武器的刻印
-    const cw = p.weapon;
-    if (cw && cw.kind === 'melee') {
-      const eng = p.engrave;
-      if (!eng) slots.push('<div class="rune engrave empty"><span class="key">Q</span><span class="nm">無刻印</span></div>');
-      else {
-        const flow = p.flow && p.flow.def === eng ? p.flow.t : 0;
-        const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
-        slots.push(`<div class="rune engrave ${cls}"><span class="key">Q</span><span class="nm">${eng.name}</span>`
-          + `<span class="mp">${eng.mana}</span>${flow > 0 ? `<span class="cd">${flow.toFixed(1)}</span>` : ''}</div>`);
-      }
-    }
+    // 跟著武器變的招式往左長，換武器時其他格子不會移動
+    const cw = p.weapon, arms = [];
     if (cw?.def.bladeParry) {
       const cd = p.parryCooldown;
-      const cls = p.parry ? 'active buff' : cd > 0 ? 'cooling' : 'ready';
-      slots.push(`<div class="rune ${cls}"><span class="key">右鍵</span><span class="nm">刀返</span>`
-        + `${cd > 0 ? `<span class="cd">${cd.toFixed(1)}</span>` : ''}</div>`);
+      arms.push(skillCell('右鍵', 'parry', '刀返', p.parry ? 'active buff' : cd > 0 ? 'cooling' : 'ready', { left: cd }));
     }
-    if (cw?.def.aimShot) slots.push(`<div class="rune ${p.aiming ? 'active buff' : 'ready'}"><span class="key">右鍵</span><span class="nm">瞄準射擊</span></div>`);
-    setMarkup(el.runes, slots.join(''));
+    if (cw?.def.aimShot) arms.push(skillCell('右鍵', 'aim', '瞄準射擊', p.aiming ? 'active buff' : 'ready'));
+    const eng = p.engrave;
+    if (eng) {
+      const flow = p.flow && p.flow.def === eng ? p.flow.t : 0;
+      const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
+      arms.push(skillCell('Q', idOf(ENGRAVES, eng), eng.name, `engrave ${cls}`, { mana: eng.mana, left: flow }));
+    }
+    setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
+    // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
+    const sk = p.skill;
+    el.skillName.textContent = sk.def.name;
+    setMarkup(el.skillBar, Array.from({ length: sk.maxCharges }, (_, i) => {
+      const on = i < sk.charges, k = on ? 1 : sk.def.refillAll || i === sk.charges ? 1 - sk.cdK : 0;
+      return `<span class="bar"><i class="${on ? 'on' : ''}" style="width:${(k * 100).toFixed(1)}%"></i></span>`;
+    }).join(''));
     // BUFF／DEBUFF
     setMarkup(el.buffs, p.status.summary().map((e) => `<div class="buff ${e.def.type}" style="--c:${e.def.color}" title="${e.def.name}：${e.def.desc}">`
       + `<b>${e.def.icon}</b>${e.stacks > 1 ? `<span>×${e.stacks}</span>` : ''}<i>${e.left.toFixed(1)}</i></div>`).join(''));
@@ -268,10 +275,9 @@ export class RaidUI {
 
     // 盔甲耐久
     setMarkup(el.armorHud, p.armor.map((it, i) => {
-      const label = ARMOR_SLOT_NAME[ARMOR_SLOTS[i]];
-      if (!it) return `<span class="ap none">${label} —</span>`;
-      const dur = durOf(it), cls = durState(it);
-      return `<span class="ap ${cls}" title="${ARMOR[it.id].name}">${label}<span class="bar"><i style="width:${Math.round(dur / maxDurOf(it) * 100)}%"></i></span>${dur <= 0 ? '損壞' : Math.ceil(dur)}</span>`;
+      const slot = ARMOR_SLOTS[i];
+      if (!it) return `<span class="ap none">${glyph(slot)}</span>`;
+      return `<span class="ap ${durState(it)}" title="${ARMOR[it.id].name}">${glyph(slot)}<span class="bar"><i style="width:${Math.round(durOf(it) / maxDurOf(it) * 100)}%"></i></span></span>`;
     }).join(''));
 
     // 武器
@@ -284,22 +290,14 @@ export class RaidUI {
       else if (w.jammed) setMarkup(el.wAmmo, `<span class="jammed">${jamName(w.def)}</span>${ammoName}`);
       else if (w.reloading) setMarkup(el.wAmmo, `<span class="reloading">${w.swapping ? `換成 ${ITEMS[w.swapTo].name}…` : `裝填中…${w.def.reloadEach ? ` ${w.mag}/${w.def.mag}` : ''}`}</span>${ammoName}`);
       else if (w.kind === 'bow') setMarkup(el.wAmmo, `<b class="${reserve === 0 ? 'empty' : ''}">${reserve}</b> <small>支</small>${ammoName}`);
-      else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> / ${reserve}${ammoName}`);
+      else setMarkup(el.wAmmo, `<b class="${w.mag === 0 ? 'empty' : ''}">${w.mag}</b> <small>/ ${reserve}</small>${ammoName}`);
     } else {
       el.wName.textContent = '空手';
       setMarkup(el.wAmmo, '—');
     }
     setMarkup(el.wSlots, p.weapons
-      .map((it, i) => `<span class="${i === p.cur ? 'on' : ''} ${it && hasDur(it) ? durState(it) : ''}">${i + 1} ${it ? ITEMS[it.id].name : '—'}</span>`)
+      .map((it, i) => `<span class="${i === p.cur ? 'on' : ''} ${it ? hasDur(it) ? durState(it) : '' : 'none'}"${it ? ` title="${ITEMS[it.id].name}"` : ''}><b>${i + 1}</b>${it ? iconHTML(it) : ''}</span>`)
       .join(''));
-
-    // 位移技能冷卻
-    const sk = p.skill;
-    el.skillName.textContent = sk.maxCharges > 1
-      ? `${sk.def.name} ${'●'.repeat(sk.charges)}${'○'.repeat(sk.maxCharges - sk.charges)}`
-      : sk.def.name;
-    el.skillBar.style.width = `${(1 - sk.cdK) * 100}%`;
-    el.skill.classList.toggle('ready', sk.ready);
 
     // 上方中間：戰局是現在幾點，Boss 戰模擬是剩餘時間
     const t = Math.max(0, Math.ceil(r.time)), timed = t < Infinity;

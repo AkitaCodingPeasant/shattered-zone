@@ -100,7 +100,7 @@ export async function load(name, opt) {
   if (s.hud !== true)
     css('#hud,#hud *,#crosshair,.hud{visibility:hidden!important} #fps{display:none!important} #cinema-skip,#cinema-line{display:none!important}');
   await s.setup(D);
-  if (opt.lift) css(`#speech,#speaker,#status,#weapon,#skill,#runes,#buffs,#prompt{translate:0 -${opt.lift}px!important}`);
+  if (opt.lift) css(`#speech,#speaker,#status,#weapon,#skill-row,#buffs,#prompt{translate:0 -${opt.lift}px!important}`);
   __vc.seed(s.seed ?? 7);
   __vc.take();
   if (s.begin) s.begin(D);
