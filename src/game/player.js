@@ -476,6 +476,7 @@ export class Player {
           if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
           else if (!w.melee) w.startMelee();                                     // 按住：自動繼續
           else if (w.melee.hit) w.melee.queued = true;
+          if (w.melee && this.engravePending > 0) w.melee.queued = false; // 按住攻擊時也讓 Q 插得進來
           if (fresh && w.melee) raid.onPlayerAttack(this.pos, this.yaw);        // 會翻滾的敵人可能閃開
         }
         this.tickMelee(dt, w);
@@ -502,7 +503,7 @@ export class Player {
       if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
       if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
       if (ev.strike) {
-        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), w.def.combo ? w.def.backstab : ev.strike.backstab ?? 1, ev.strike.noise ?? w.def.noise, ev.step, dash?.struck);
+        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), ev.strike.alt ? ev.strike.backstab ?? 1 : w.def.backstab, ev.strike.noise ?? w.def.noise, ev.step, dash?.struck);
         if (hits) this.wearWeapon(w, hitWear(ev.strike.damage));
         if (dash && hits) dash.landed = true;
       }
@@ -564,7 +565,7 @@ export class Player {
     return e ? engraveOf(e.id) : null;
   }
 
-  /** 遠程武器的副攻擊還要冷卻幾秒 */
+  /** 副攻擊還要冷卻幾秒 */
   get altCooldown() { return Math.max(0, this.altReadyAt - this.raid.elapsed); }
 
   updateAlt(dt, input, w) {
@@ -576,8 +577,9 @@ export class Player {
     if (!(this.engravePending > 0)) return;
     this.engravePending -= dt;
     if (this.heal || this.sprinting) { this.engravePending = 0; return; }
-    if (w.melee || w.burstLeft > 0 || this.altCooldown || this.skill.active || this.spell || this.runes.aiming) return;
+    if ((w.melee && !w.meleeCancelable) || w.burstLeft > 0 || this.altCooldown || this.skill.active || this.spell || this.runes.aiming) return;
     this.engravePending = 0;
+    w.endMelee();
     const resume = w.reloading ? { swapTo: w.swapTo } : w.resume; // 打斷換彈，打完從頭再裝
     w.cancel();
     w.resume = resume;

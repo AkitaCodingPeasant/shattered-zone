@@ -34,7 +34,7 @@ const AIM = [
   ['腰射散佈', (d) => d.hipSpread * 100, (v) => `${n0(v)}%`, -1],
 ];
 
-// 副攻擊（長槍類火器）。沒有的武器是 0，整列不顯示
+// 副攻擊。沒有的武器是 0，整列不顯示
 const ALT = [
   ['副攻擊（Q）', (d) => d.alt?.damage ?? 0, (v, d) => (d.alt ? `${d.alt.name} ${n1(v)}・穿甲 ${d.alt.pen}・${d.alt.blunt ? '鈍器' : '利器'}` : '—'), 1],
   ['副攻擊前搖', (d) => d.alt?.windup ?? 0, (v) => (v ? `${v.toFixed(2)}s` : '—'), -1],
@@ -58,7 +58,7 @@ function statDefs(kind) {
       ['擊退', (d) => c0(d).knock ?? (c0(d).heavy ? 1 : 0.5), (v) => `${n1(v)}m`, 1],
       ['穿甲', (d) => d.pen ?? 0, (v, d) => `${n0(v)} 級・${c0(d).blunt ? '鈍器' : '利器'}`, 1],
       ['背刺', (d) => d.backstab, (v, d) => `×${n1(v)}${d.backstabPierce ? '（無視盔甲）' : ''}`, 1],
-      noise, move,
+      noise, move, ...ALT,
     ];
   }
   if (kind === 'bow') {

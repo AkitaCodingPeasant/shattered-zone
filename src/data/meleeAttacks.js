@@ -1,4 +1,4 @@
-import { MELEE_STATS } from './meleeStats.js';
+import { MELEE_ALT, MELEE_STATS } from './meleeStats.js';
 
 // 近戰招式的姿勢（關鍵影格），一段一組；傷害、距離、時間等數值在 meleeStats.js。
 // followTime 是出刀後的跟隨動作秒數，front 是前腳（0 左 1 右）。
@@ -181,6 +181,34 @@ const butt = [{
   followPose: { ...dagger[0].followPose, grip: [-0.10, -0.04, 0.16], blade: [0.06, 2.24, 0.18] },
 }];
 
+/** 踢擊：武器收在身側，前腳抬起來蹬出去 */
+const kick = [{
+  followTime: 0.08, front: 1,
+  windupPose: {
+    grip: [0.05, 0.04, -0.10], blade: [-0.12, 0.25, 0.05],
+    body: [-0.03, -0.03, -0.12], torso: [-0.12, 0.12, 0],
+    frontFoot: [-0.02, 0.26, 0.10], backFoot: [-0.04, 0, -0.12],
+  },
+  impactPose: {
+    grip: [0.08, 0.05, -0.12], blade: [-0.16, 0.32, 0.05],
+    body: [-0.04, -0.04, 0.02], torso: [-0.34, -0.10, 0],
+    frontFoot: [-0.06, 0.42, 0.92], backFoot: [-0.04, 0, -0.14],
+  },
+  followPose: {
+    grip: [0.06, 0.04, -0.08], blade: [-0.10, 0.22, 0.03],
+    body: [-0.02, -0.04, 0.08], torso: [-0.12, -0.05, 0],
+    frontFoot: [-0.04, 0.26, 0.62], backFoot: [-0.04, 0, -0.14],
+  },
+}];
+
+/** 橫掃：把長柄甩到身側，繞身前掃半圈 */
+const sweep = [{
+  ...longsword[0], followTime: 0.14,
+  windupPose: { ...longsword[0].windupPose, grip: [0.14, 0.06, -0.16], blade: [0.06, 1.45, 0] },
+  impactPose: { ...longsword[0].impactPose, grip: [-0.06, 0.06, 0.18], blade: [0.06, 0, 0] },
+  followPose: { ...longsword[0].followPose, grip: [-0.30, 0.03, 0.12], blade: [0.06, -1.40, 0] },
+}];
+
 const POSES = {
   longsword, spear, dagger, poleaxe,
   greatsword: longsword, saber: longsword, knightsword: longsword, sun_sword: longsword,
@@ -192,9 +220,21 @@ const POSES = {
   rapier: [longsword[1], longsword[1], longsword[1]],
   hatchet: [dagger[0], edgeDown(longsword[2])],
   pitchfork: spear,
+  kick, sweep, crush: [{}],
   butt, bayonet: [{ ...spear[0], windupPose: { ...spear[0].windupPose, grip: [0.08, 0.1, -0.25] } }],
 };
 
 /** 武器 id → 連段（數值＋姿勢） */
 export const MELEE_ATTACKS = Object.fromEntries(Object.entries(MELEE_STATS)
   .map(([id, steps]) => [id, steps.map((s, i) => ({ ...s, ...POSES[id][i] }))]));
+
+/** 近戰武器的副攻擊：把 MELEE_ALT 那一段依武器的連段 combo、穿甲 pen 算成實際數值。沒有就是 undefined */
+export function meleeAlt(id, { combo, pen }) {
+  const kind = MELEE_ALT[id];
+  if (!kind) return undefined;
+  const { ofFirst, ofHeavy, penAdd, ...s } = MELEE_ATTACKS[kind][0];
+  if (ofFirst) return { ...s, damage: Math.round(combo[0].damage * ofFirst) };
+  if (!ofHeavy) return s;
+  const heavy = combo[combo.length - 1];
+  return { ...heavy, ...s, damage: Math.round(heavy.damage * ofHeavy), pen: pen + penAdd };
+}

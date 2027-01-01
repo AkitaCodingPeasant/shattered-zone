@@ -23,7 +23,10 @@ const PATHS = {
   sunfire: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   thrust: 'M3 21L17 7M14 4l7-1-1 7zM3 13l4-4M11 21l4-4',
   smash: 'M6 3h12v7H6zM12 10v8M4 21l3-2M20 21l-3-2M9 21h6',
-  // 遠程武器的副攻擊
+  // 副攻擊
+  kick: 'M4 3h6v9l9 3c2 1 2 2 2 4H4zM4 15h5M17 4v5M21 5l-2 5M13 5l2 5',
+  sweep: 'M12 20L4 6M3 12C4 4 16 2 21 11M21 11l-5-1M21 11l1-5',
+  crush: 'M6 9h12v6H6zM12 15v6M12 1v5M9 4l3 3 3-3M2 21h5M17 21h5',
   butt: 'M3 5v9l6-1 4-4h8V6h-9L9 5zM15 14l2 6M19 13l3 4M11 15l-1 5',
   bayonet: 'M21 3L10 11l3 3zM10 11l3 3M8 10l6 6M11 13l-8 8',
   // 右鍵的招式

@@ -7,7 +7,7 @@
  *   中頻（1kHz 附近）刻意留空，那裡太多就會變成「咻咻」聲。
  *   rise 幾秒到最響（出刀前這麼早開始播，最響時剛好打中）、dur 長度、edge 破空聲 [頻率, 音量]、
  *   body 低頻與高頻的主體 [[頻率, 音量], …]、punch 最響時的低音 [頻率, 音量]、ring 刀身餘音 [頻率下緣, 音量]（拳頭沒有）
- * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist；槍上的刺刀和長槍一樣
+ * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist。ALT_STYLES：副攻擊的圖示 id（glyph）→ 同樣的兩種，沒列到的照武器
  */
 export const PLAYER_MELEE_VOLUME = 0.6;
 const SWING_LEVEL = 1; // 整體揮砍聲的大小，命中聲不受影響
@@ -25,7 +25,8 @@ const STYLES = {
   hatchet: ['sword', 'chop'], poleaxe: ['heavy', 'chop'], greatsword: ['heavy', 'chop'], sun_sword: ['heavy', 'chop'],
   warhammer: ['heavy', 'blunt'], gate_hammer: ['heavy', 'blunt'],
 };
-const styleOf = (weapon, step) => (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : step?.alt && !step.blunt ? STYLES.spear : ['fist', 'blunt']);
+const ALT_STYLES = { bayonet: STYLES.spear, kick: ['fist', 'blunt'], sweep: ['heavy', 'blunt'] };
+const styleOf = (weapon, step) => ALT_STYLES[step?.glyph] ?? (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : ['fist', 'blunt']);
 
 function swing({ rise, dur, edge, body, punch, ring }, { stab, heavy }) {
   // 刺擊比較短、比較尖；重擊比較慢、比較低，低頻更大、拖得更久

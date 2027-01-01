@@ -26,7 +26,7 @@ export class Weapon {
     this.bloom = 0;     // 射擊擴散目前累積多少（弧度）
     this.idle = 0;      // 距離上一次開火幾秒
     this.draw = 0;      // 弓的拉弓秒數
-    this.melee = null;  // { step, t, hit, queued, windupBonus, cast, alt, dash }，cast 是內建刻印的招式，alt 是遠程武器的副攻擊，dash 是其中的突進，額外前搖在起手時固定
+    this.melee = null;  // { step, t, hit, queued, windupBonus, cast, alt, dash }，cast 是內建刻印的招式，alt 是副攻擊，dash 是其中的突進，額外前搖在起手時固定
     this.comboT = 0;    // 連段記憶剩餘秒數
     this.comboNext = 0;
     this.burstLeft = 0; // 點射剩餘發數
@@ -190,7 +190,7 @@ export class Weapon {
     };
   }
 
-  /** 遠程武器的副攻擊（def.alt）：只有一段。冷卻由 Player 計時 */
+  /** 副攻擊（def.alt）：只有一段。冷卻由 Player 計時 */
   startAlt() {
     this.melee = { step: 0, t: 0, hit: false, queued: false, windupBonus: 0, alt: true };
   }

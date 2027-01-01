@@ -4,7 +4,7 @@ import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
 import { repairCost, wornValue } from './durability.js';
-import { MELEE_ATTACKS } from './meleeAttacks.js';
+import { MELEE_ATTACKS, meleeAlt } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
@@ -53,7 +53,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
  *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復血量、mana 每次回復魔力、every 回復間隔秒數、move 移速倍率、stamina 奔跑不耗體力、freeSkill 位移技能沒有冷卻
- * 長槍類火器：alt 副攻擊（Q），是 meleeStats.js 的一段招式，預設是 butt 槍托，配件可以改數值或換成別的
+ * alt 副攻擊（Q），是 meleeStats.js 的一段招式。長槍類火器預設是 butt 槍托，配件可以改數值或換成別的；近戰依 MELEE_ALT，裝了刻印就沒有
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
  * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗近戰）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
@@ -325,6 +325,7 @@ for (const d of Object.values(ITEMS)) {
   d.weapon.aimPush ??= 6;
   if (d.weapon.kind === 'gun' && d.weapon.slot === 'main') d.weapon.alt ??= MELEE_ATTACKS.butt[0];
 }
+for (const [id, d] of Object.entries(ITEMS)) if (d.weapon?.kind === 'melee') d.weapon.alt = meleeAlt(id, d.weapon);
 
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, rarity: m.rarity, mod: k };
@@ -610,8 +611,8 @@ const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: '
 const ALT = { altKnock: 'knock', altStagger: 'stagger', altWindup: 'windup', altCool: 'cooldown', buttDamage: 'damage', buttPen: 'pen' };
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
-/** 近戰武器的所有招式：連段，加上奔跑中的突進 */
-const stepsOf = (d) => (d.cast ? [...d.combo, d.cast] : d.combo);
+/** 近戰武器的所有招式：連段、內建刻印的招式、受配件影響的副攻擊 */
+const stepsOf = (d) => [...d.combo, d.cast, d.alt?.fixed ? null : d.alt].filter(Boolean);
 
 function applyMod(d, m) {
   const step = (k, fn) => {
@@ -651,18 +652,20 @@ export function effectiveDef(item, preview = null) {
   if (item.mods) for (const [k, m] of Object.entries(item.mods)) if (m) ids[k] = m.id;
   if (preview) { if (preview.id) ids[preview.slot] = preview.id; else delete ids[preview.slot]; }
   const mods = Object.values(ids).map((id) => ITEMS[id].mod).filter(Boolean).map((k) => MODS[k]);
-  if (!mods.length) return base;
+  const engraved = !!ids.engrave && base.kind === 'melee' && !!base.alt; // 刻印取代副攻擊
+  if (!mods.length && !engraved) return base;
   const key = `${item.id}|${Object.keys(ids).sort().map((k) => ids[k]).join(',')}`;
   let d = DEF_CACHE.get(key);
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
   if (base.cast) d.cast = { ...base.cast };
-  if (base.alt) {
+  if (engraved) d.alt = undefined;
+  else if (base.alt) {
     const swap = mods.find((m) => m.alt); // 先換招式，其他配件再改它的數值
     d.alt = swap ? { ...MELEE_ATTACKS[swap.alt][0], damage: swap.altDamage } : { ...base.alt };
   }
   for (const m of mods) applyMod(d, m);
-  if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
+  if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) if (s !== d.alt || s.heavy) s.bleed = true; // 踢擊、桿身橫掃不會割傷
   DEF_CACHE.set(key, d);
   return d;
 }

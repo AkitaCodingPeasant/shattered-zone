@@ -84,7 +84,7 @@ const BASE_MODS = {
     mul: { buttDamage: 1.5, move: 0.95 }, add: { buttPen: 1 },
   },
   bayonet: {
-    name: '刺刀', slot: 'muzzle', weapons: LONG_GUNS, value: 800, alt: 'bayonet', altDamage: { 2: 45, 3: 50, 4: 50 },
+    name: '刺刀', slot: 'muzzle', weapons: LONG_GUNS, value: 800, alt: 'bayonet', altDamage: { 2: 30, 3: 34, 4: 34 },
     mul: { aimTime: 1.25, move: 0.96 },
   },
   flaremuzzle: {
