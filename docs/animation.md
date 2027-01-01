@@ -41,7 +41,7 @@
 
 - 徵收官歐德的外觀與大盾在 `src/game/collectorModel.js`，招式影格在 `collectorMotion.js`，數值在 `src/data/collector.js`，戰鬥行為在 `collector.js`。在 Boss 合覽選「攻擊」或「裝填」可播放。演出借用有專屬姿勢的 Boss 時，會呼叫模型的 `userData.ownPose`。
 - 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。賀朗特不在本作當 Boss，模型與動作留給劇情過場。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
-- 艾爾（程式代號 `air`）目前只有模型與動作，還沒有戰鬥行為，不會出現在戰局、Boss 挑戰與競技場。外觀在 `src/game/airModel.js`，`setAirMana()` 控制掌心、劍身與腳下衝擊環的藍光；影格在 `airMotion.js`，披風、魔力的光與藥水瓶由同檔的 `poseAir()` 依動作和時間決定，時間讀 `src/data/air.js`。招式有瞬斬、折光連斬、掌前衝擊、貫穿衝擊、三個方向的踏空閃避、喝藥水與魔力見底。Boss 陣容選「艾爾」可看三個角度，按「攻擊」播放全部或單一招式；預覽裡不會真的位移。
+- 艾爾（程式代號 `air`）目前只有模型與動作，還沒有戰鬥行為，不會出現在戰局、Boss 挑戰與競技場。外觀在 `src/game/airModel.js`，`setAirMana()` 控制掌心、劍身與腳下衝擊環的藍光；影格在 `airMotion.js`，凌亂側分是 `chibiHair.js` 的 `sweptMessy`，白髮另外在 `forelock()`，兩邊要用同一條分線。披風、魔力的光與小管藥水由同檔的 `poseAir()` 依動作和時間決定，時間讀 `src/data/air.js`。招式有瞬斬、折光連斬、掌前衝擊、貫穿衝擊、三個方向的踏空閃避、喝藥水與魔力見底。Boss 陣容選「艾爾」可看三個角度，按「攻擊」播放全部或單一招式；預覽裡不會真的位移。
 - 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。在 Boss 合覽查看。
 - 城堡守將鐵閘・奧德溫（程式代號 `gatekeeper`）的模型在 `src/game/gatekeeperModel.js`，`setGatekeeperRage()` 控制追擊時眼縫的紅光。招式影格在 `gatekeeperMotion.js`，時間讀 `src/data/gatekeeper.js`；`stand` 是只給入場演出用的站姿。火槍手的模型在 `gateGunnerModel.js`，和他共用材質與鐵閘紋章，動作沿用一般小人；半身甲與寬簷盔就是真的盔甲物品（`gate_coat`、`gate_helm`），護腕與護脛用胸甲外觀的 `cuff`、`greave` 掛在手腳上。Boss 陣容選「鐵閘・奧德溫與火槍手」查看外觀。
 - 風行者・凱隆（獵團弓手）在 `src/game/stagArcherModel.js`。鹿角從額頭長出，根部位置是 `ANTLER_ROOT`；專屬長髮是 `chibiHair.js` 的 `antlered`，在角根分成內外兩道繞過去，移動鹿角時兩邊要一起改。他的弓是 `weaponArt.js` 的 `still_bow`，和遺物「風行長弓」是同一個模型；短披肩由 `mantle()` 建立，遺物「風行者的披肩」共用。箭後面的綠色軌跡是 `effects.js` 的 `arrowTrail()`。

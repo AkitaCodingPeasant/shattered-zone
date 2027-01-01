@@ -56,7 +56,7 @@ const ferryGuard = (kind, skin) => ({ chibi: { tunic: 0x857a60, skin, hair: 0 },
 
 /** 用影格動作的 Boss 與手下（bossClips.js）：小人的選項、衣甲與沒出招時的姿勢；clips 給演出用（步驟的 act.clip） */
 const CLIP_BOSSES = {
-  air: { chibi: { tunic: 0x54402f, skin: 0, hair: 2, hairStyle: 'tousled' }, outfit: outfitAir, stance: airStance, pose: poseAir, clips: AIR_CLIPS },
+  air: { chibi: { tunic: 0x54402f, skin: 0, hair: 2, hairStyle: 'sweptMessy' }, outfit: outfitAir, stance: airStance, pose: poseAir, clips: AIR_CLIPS },
   duelist: { chibi: { tunic: 0x25262e, skin: 0, hair: 3, hairStyle: 'tied' }, outfit: outfitDuelist, stance: duelistStance },
   apothecary: { chibi: { tunic: 0x2b3a36, skin: 0, hair: 4, hairStyle: 'sidePart' }, outfit: outfitApothecary, stance: apothecaryStance },
   listener: { chibi: { tunic: 0x6e5340, skin: 2, hair: 4, hairStyle: 'shoulder' }, outfit: outfitListener, stance: listenerStance },

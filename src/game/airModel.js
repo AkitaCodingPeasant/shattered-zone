@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { brass, cord, cylinder, darkSilver, dome, fabric, fuse, material, mesh, onBody, plate, silver, slab, stud, wrap, y } from './bossGear.js';
-import { strand } from './chibiHair.js';
+import { brass, cord, cylinder, darkSilver, dome, fabric, fuse, material, mesh, onBody, plate, runeBlue, silver, slab, stud, wrap, y } from './bossGear.js';
+import { lock } from './chibiHair.js';
 
 /**
  * 艾爾：藥水商人、奧薩托流亡後代。依設定集的形象圖：染黑的亂髮留著一綹白髮、藍眼、
- * 破爛的灰黑披風（兜帽堆在頸後）、棕色雙層背心、白襯衫與領巾，腰間掛劍鞘和藥水瓶。
+ * 破爛的灰黑披風（兜帽堆在頸後）、棕色雙層背心、白襯衫與領巾，腰帶上插著三管藥水，
+ * 拿一把刻著藍色符文的大劍。形象圖是 AI 生成的，髮型、武器與藥水依作者的更正。
  * 魔力的光用藍白色，紅光只屬於腥紅符文。
  */
 const TAU = Math.PI * 2;
@@ -20,31 +21,48 @@ const trousers = material(0x29262a, 0.96);
 const leather = material(0x4a3024, 0.88);
 const blade = material(0xdbe5ec, 0.24, 0.55);
 const glass = material(0xb8c8cc, 0.2, 0.1);
-const potion = material(0x8e2f28, 0.3);
+const potion = material(0x3d8fb8, 0.3);
+const spineSteel = material(0x7f8c99, 0.4, 0.5);
 const cork = material(0xb08a5a, 0.95);
 const hairBlack = material(0x242026, 0.84);
 const hairWhite = material(0xf0eee8, 0.84);
 const eyeBlue = material(0x2f86d6, 0.35);
 const MANA = 0x3fa9ff;
 
-/** 長劍：握點在原點，+z 是劍尖 */
+/** 大劍：主手握點在原點，+z 是劍尖。劍身兩面刻著藍色符文 */
 function sword() {
   const g = new THREE.Group(), z = (part) => { part.rotation.x = Math.PI / 2; return part; };
-  const edge = plate([[-0.032, 0], [0.032, 0], [0.026, 0.86], [0, 0.99], [-0.026, 0.86]], 0.008, 0.005, blade, 0, 0, 0);
+  const edge = plate([[-0.066, 0], [0.066, 0], [0.058, 1.08], [0, 1.28], [-0.058, 1.08]], 0.014, 0.007, blade, 0, 0, 0);
   edge.rotation.x = Math.PI / 2;
-  edge.position.set(0, 0, 0.13);
-  g.add(edge, slab(0.012, 0.022, 0.6, 0.002, darkSilver, 0, 0, 0.45), z(cylinder(0.02, 0.2, leather, 0, 0, 0)), stud(0.036, silver, 0, 0, -0.125),
+  edge.position.set(0, 0, 0.14);
+  const spine = plate([[-0.03, 0], [0.03, 0], [0.024, 0.98], [0, 1.06], [-0.024, 0.98]], 0.026, 0.003, spineSteel, 0, 0, 0);
+  spine.rotation.x = Math.PI / 2;
+  spine.position.set(0, 0, 0.16);
+  g.add(edge, spine, z(cylinder(0.022, 0.38, leather, 0, 0, -0.08)), stud(0.044, silver, 0, 0, -0.29),
     // 兩端往劍尖彎的護手
-    cord([[-0.15, 0, 0.16], [-0.1, 0, 0.125], [0, 0, 0.112], [0.1, 0, 0.125], [0.15, 0, 0.16]], 0.017, silver), stud(0.022, silver, -0.15, 0, 0.16), stud(0.022, silver, 0.15, 0, 0.16));
-  for (const at of [-0.06, 0, 0.06]) g.add(z(cylinder(0.023, 0.01, lapel, 0, 0, at)));
+    cord([[-0.21, 0, 0.19], [-0.14, 0, 0.14], [0, 0, 0.122], [0.14, 0, 0.14], [0.21, 0, 0.19]], 0.022, silver), stud(0.028, silver, -0.21, 0, 0.19), stud(0.028, silver, 0.21, 0, 0.19));
+  for (const at of [-0.22, -0.12, -0.02, 0.07]) g.add(z(cylinder(0.026, 0.012, lapel, 0, 0, at)));
+  // 符文：每個字由幾筆直線組成 [x1, z1, x2, z2]
+  const glyphs = [
+    [[0, -1, 0, 1], [0, 0.2, 1, 1], [0, -0.3, -1, 0.5]], [[-1, -0.6, 0, 1], [0, 1, 1, -0.6], [-0.6, 0, 0.6, 0]], [[-0.7, -1, -0.7, 1], [-0.7, 1, 0.8, 0], [0.8, 0, -0.7, -0.5]],
+    [[0, 1, 1, 0], [1, 0, 0, -1], [0, -1, -1, 0], [-1, 0, 0, 1]], [[0, -1, 0, 1], [-1, 0.9, 0, 0.1], [1, 0.9, 0, 0.1]], [[-0.8, 1, 0.8, 0.3], [0.8, 0.3, -0.8, -0.3], [-0.8, -0.3, 0.8, -1]],
+  ];
+  for (const side of [-1, 1]) glyphs.forEach((strokes, i) => {
+    for (const [x1, z1, x2, z2] of strokes) {
+      const dx = (x2 - x1) * 0.027, dz = (z2 - z1) * 0.05;
+      const line = mesh(new THREE.BoxGeometry(0.0095, 0.004, Math.hypot(dx, dz) + 0.006), runeBlue, side * (x1 + x2) * 0.0135, side * 0.0185, 0.27 + i * 0.145 + (z1 + z2) * 0.025);
+      line.rotation.y = Math.atan2(side * dx, dz);
+      g.add(line);
+    }
+  });
   return fuse(g);
 }
 
-/** 藥水瓶：瓶底在原點下方，瓶口朝 +y */
+/** 小管藥水：管底在下，木塞朝 +y */
 function vial() {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.SphereGeometry(0.056, 12, 9).scale(1, 0.95, 1), potion, 0, 0, 0), mesh(new THREE.SphereGeometry(0.0585, 12, 5, 0, TAU, 0, Math.PI * 0.36), glass, 0, 0, 0),
-    cylinder(0.021, 0.05, glass, 0, 0.07, 0), mesh(new THREE.TorusGeometry(0.023, 0.006, 5, 12).rotateX(Math.PI / 2), brass, 0, 0.078, 0), cylinder(0.018, 0.03, cork, 0, 0.106, 0));
+  g.add(cylinder(0.02, 0.085, potion, 0, -0.02, 0, 10), mesh(new THREE.SphereGeometry(0.02, 10, 6), potion, 0, -0.0625, 0), cylinder(0.0205, 0.04, glass, 0, 0.042, 0, 10),
+    mesh(new THREE.TorusGeometry(0.0215, 0.005, 5, 12).rotateX(Math.PI / 2), brass, 0, 0.06, 0), cylinder(0.016, 0.03, cork, 0, 0.076, 0, 8));
   return fuse(g);
 }
 
@@ -53,6 +71,8 @@ const tatter = (u, n, depth) => {
   const i = Math.floor(u * n), k = u * n - i, rnd = (j) => { const s = Math.sin((j + 1) * 78.233) * 43758.5453; return s - Math.floor(s); };
   return depth * THREE.MathUtils.lerp(rnd(i), rnd(i + 1), k);
 };
+/** 三管藥水在腰帶上的方位 */
+const VIAL_AT = [0.82, 1.06, 1.3];
 const ROWS = Array.from({ length: 11 }, (_, i) => i / 10);
 /** 布片加上磨損的棕色邊 */
 function rag(point, seg, mat, hem = 0.07) {
@@ -132,24 +152,25 @@ function outfit() {
   // 方形帶扣
   const f = 0.314;
   for (const [w, h, x, d] of [[0.1, 0.014, 0, 0.036], [0.1, 0.014, 0, -0.036], [0.014, 0.086, 0.045, 0], [0.014, 0.086, -0.045, 0]]) g.add(slab(w, h, 0.014, 0.004, silver, x, y(0.442) + d, f));
-  // 副手側的劍鞘，鞘口空著
-  const sheath = new THREE.Group();
-  sheath.position.set(-0.36, y(0.43), 0.02);
-  sheath.rotation.set(0.7, 0, -0.12);
-  sheath.add(slab(0.05, 0.62, 0.085, 0.012, leather, 0, -0.26, 0), slab(0.058, 0.05, 0.095, 0.012, lapel, 0, 0.03, 0), slab(0.056, 0.07, 0.09, 0.012, darkSilver, 0, -0.55, 0));
-  g.add(sheath);
-  // 掛藥水的皮環
-  const hook = onBody(0.95, 0.335, 0.44);
-  g.add(slab(0.04, 0.09, 0.03, 0.008, leather, hook.x, hook.y, hook.z));
+  // 主手側腰帶上的藥水皮套，三格；最前面那管可以拿下來，由 outfitAir() 放
+  for (const a of VIAL_AT) {
+    const at = onBody(a, 0.345, 0.415), loop = slab(0.062, 0.05, 0.05, 0.01, leather, at.x, at.y, at.z);
+    loop.rotation.y = a;
+    g.add(loop);
+    if (a === VIAL_AT[0]) continue;
+    const tube = vial();
+    tube.position.copy(onBody(a, 0.35, 0.425));
+    g.add(tube);
+  }
+  // 副手側的腰包
+  const at = onBody(-1.0, 0.35, 0.4), bag = slab(0.13, 0.11, 0.07, 0.016, leather, at.x, at.y, at.z), flap = slab(0.136, 0.05, 0.08, 0.012, lapel, at.x, at.y + 0.036, at.z);
+  bag.rotation.y = flap.rotation.y = -1.0;
+  g.add(bag, flap);
   return fuse(g);
 }
 
-/** 額前的白髮：從頭頂分線往主手側彎下來 */
-function forelock() {
-  const on = (a, polar, r) => [r * Math.sin(polar) * Math.sin(a), r * Math.cos(polar), r * Math.sin(polar) * Math.cos(a)];
-  const lock = (points, w, d) => mesh(strand(points.map((p) => on(...p)), w, d), hairWhite, 0, 0, 0);
-  return fuse(new THREE.Group().add(lock([[0.2, 0.5, 0.345], [0.24, 0.8, 0.373], [0.42, 1.04, 0.376], [0.6, 1.24, 0.358], [0.53, 1.42, 0.335]], 0.05, 0.02)));
-}
+/** 分線旁的白髮：夾在側分短側的黑髮之間，和 chibiHair.js 的 sweptMessy 同一條分線 */
+const forelock = () => fuse(new THREE.Group().add(mesh(lock([[0.42, 0.42, 0.335], [0.56, 0.7, 0.376], [0.74, 1.0, 0.382], [0.8, 1.26, 0.37], [0.66, 1.5, 0.352]], 0.05, 0.03), hairWhite, 0, 0, 0)));
 function brows() {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
@@ -170,7 +191,7 @@ export function outfitAir(char) {
     cuff: fuse(new THREE.Group().add(mesh(new THREE.CylinderGeometry(0.082, 0.102, 0.085, 14).rotateX(Math.PI / 2), linen, 0, 0, -0.1), mesh(new THREE.TorusGeometry(0.087, 0.019, 7, 18), linen, 0, 0, -0.062))),
     boot: fuse(new THREE.Group().add(cylinder(0.088, 0.17, leather, 0, 0.115, -0.02, 12), cylinder(0.097, 0.034, fray, 0, 0.195, -0.02, 12))),
     orb: shared(new THREE.SphereGeometry(0.1, 14, 10)), halo: shared(new THREE.SphereGeometry(0.19, 14, 10)),
-    edge: shared(new THREE.ShapeGeometry(new THREE.Shape([[-0.045, 0.12], [0.045, 0.12], [0.052, 0.8], [0, 1.24], [-0.052, 0.8]].map((p) => new THREE.Vector2(...p)))).rotateX(Math.PI / 2)),
+    edge: shared(new THREE.ShapeGeometry(new THREE.Shape([[-0.082, 0.14], [0.082, 0.14], [0.08, 1.2], [0, 1.5], [-0.08, 1.2]].map((p) => new THREE.Vector2(...p)))).rotateX(Math.PI / 2)),
     ring: shared(new THREE.RingGeometry(0.84, 1, 48).rotateX(-Math.PI / 2)),
   };
   const u = char.userData;
@@ -187,14 +208,15 @@ export function outfitAir(char) {
   u.inner.add(u.cape);
   u.blade = parts.sword.clone();
   u.pivot.add(u.blade);
+  u.leftGrip = [0, 0, -0.17];
   for (const hand of Object.values(u.hands)) hand.add(parts.cuff.clone());
   for (const boot of u.boots) boot.add(parts.boot.clone());
   // 腰間的藥水，喝的時候換到副手上
   u.vial = parts.vial.clone();
-  u.vial.position.copy(onBody(0.95, 0.375, 0.345));
+  u.vial.position.copy(onBody(VIAL_AT[0], 0.35, 0.425));
   u.inner.add(u.vial);
   u.flask = parts.vial.clone();
-  u.flask.position.set(0, 0.115, 0.01);
+  u.flask.position.set(0, 0.1, 0.03);
   u.flask.visible = false;
   u.hands.l.add(u.flask);
   // 魔力的光：掌心、劍身、腳下的衝擊環
