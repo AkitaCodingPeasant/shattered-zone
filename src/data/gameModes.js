@@ -14,8 +14,8 @@
 export const GAME_MODES = [
   { id: 'ballad', name: '吟遊詩篇', tag: '劇情', pick: '劇情玩家推薦', text: '想輕鬆看故事。受到的傷害很低，敵人血量較少、動作很慢。', damage: 0.25, pace: 2, tempo: 1.4, hp: 0.6, error: 1.6, evasion: 0.5, hunted: false },
   { id: 'ferry', name: '動盪渡口', tag: '簡單', pick: '普通玩家推薦', text: '第一次玩搜打撤就選這個。受到的傷害較低，敵人反應較慢，仍然有挑戰。', damage: 0.6, pace: 1.3, tempo: 1.2, hp: 1, error: 1.3, evasion: 0.75 },
-  { id: 'frontier', name: '破碎邊境', tag: '一般', pick: '塔科夫玩家推薦', text: '給熟悉搜打撤的玩家。敵人反應快、槍法準，幾槍就能要你的命。', damage: 1, pace: 1, tempo: 1, hp: 1, error: 1, evasion: 1 },
-  { id: 'crimson', name: '腥紅之夜', tag: '困難', pick: '硬派玩家推薦', text: '尚未開放', locked: true },
+  { id: 'frontier', name: '破碎邊境', tag: '一般', pick: '硬核玩家推薦', text: '給熟悉搜打撤的玩家。敵人反應快、槍法準，幾槍致命。', damage: 1, pace: 1, tempo: 1, hp: 1, error: 1, evasion: 1 },
+  { id: 'crimson', name: '腥紅之夜', tag: '困難', pick: '逃離塔科夫', text: '尚未開放', locked: true },
 ];
 export const DEFAULT_MODE = 'frontier';
 /** 沒有這個難度（舊存檔）或還沒開放時用預設 */
