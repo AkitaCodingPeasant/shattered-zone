@@ -2864,6 +2864,7 @@ export class Raid {
   /** 能不能從這格開始拖曳 */
   canDrag(src, idx) {
     const l = this.invList(src);
+    if (isLootSource(src) && l?.get(idx) && this.tutorial?.balk()) return false; // 新手關第一次搜刮只能用 Shift＋左鍵
     return !!l && !l.readonly && !!l.get(idx) && this.player.alive;
   }
 
@@ -3058,6 +3059,7 @@ export class Raid {
     } else if (kind === 'detail') {
       this.openDetail(it);
     } else if (kind === 'move') {
+      if (isLootSource(src)) this.tutorial?.grabbed();
       this.moveOnly(src, idx);
     } else if (kind === 'equip') {
       this.equipOnly(src, idx);

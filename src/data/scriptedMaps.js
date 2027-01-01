@@ -8,6 +8,7 @@
  *   startHp 玩家醒來時的血量（不填 = 滿血；指定位置試玩時不套用）
  *   bodies  [{ name, at, face, look 外觀（chibi.js 的 makeChibi）, armor: [胸甲, 頭盔], weapon, spent: true 武器已打空, pack 背包 id, items: [[物品 id, 數量]] }]
  */
+const TRAIL_NEAR = { x: 89, y: 51, r: 6 };
 // 城牆外兩隊人馬：玩家靠近時才同時醒來，交火才不會在玩家到之前就結束
 const CLASH = { x: 142, y: 41, r: 27 };
 // 城外貨場的貨堆（objects.js 的 stack），兩名槍手輪流換位；前兩處在玩家側面，正面打不到人時會繞過去
@@ -23,11 +24,11 @@ export const SCRIPTED_MAPS = {
   opening: {
     startHp: 45,
     squads: [
-      // 林間小路：第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
-      { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [89, 51], face: 95, weapon: 'dagger', armor: FUR }] },
-      { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [99, 51], face: 270, weapon: 'hatchet', armor: FUR_STUD }] },
+      // 林間小路與南側小徑：擋路的樹（tutorial.js 的 gates）燒垮、玩家走過去之前不動。第一個背對玩家，可以偷襲；第二個在前方，聽到動靜會過來
+      { faction: 'raider', style: 'sentry', wake: TRAIL_NEAR, members: [{ type: 'bandit', at: [89, 51], face: 95, weapon: 'dagger', armor: FUR }] },
+      { faction: 'raider', style: 'post', wake: TRAIL_NEAR, members: [{ type: 'bandit', at: [99, 51], face: 270, weapon: 'hatchet', armor: FUR_STUD }] },
       // 南側小徑：守在轉彎後
-      { faction: 'raider', style: 'sentry', members: [{ type: 'bandit', at: [87, 74], face: 270, weapon: 'dagger', armor: FUR_STUD }] },
+      { faction: 'raider', style: 'sentry', wake: { x: 87, y: 74, r: 12 }, members: [{ type: 'bandit', at: [87, 74], face: 270, weapon: 'dagger', armor: FUR_STUD }] },
       // 農舍：院子、倉房門口各一人，劍士在屋內
       { faction: 'raider', style: 'post', members: [{ type: 'bandit', at: [112, 69], face: 180, weapon: 'dagger', armor: FUR_STUD }, { type: 'crossbowman', at: [114, 63], face: 200, weapon: 'crossbow', armor: FUR_STUD }] },
       { faction: 'raider', style: 'post', members: [{ type: 'swordsman', at: [104, 65], face: 270, weapon: 'longsword', armor: CHAIN }] },
