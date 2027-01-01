@@ -26,7 +26,6 @@ export const ENEMY_AUDIO = {
   // 艾爾，聲音在 airSounds.js
   airBlink: { range: 48, volume: 0.42 },
   airStep: { range: 20, volume: 0.25 },
-  airGather: { range: 40, volume: 0.4 },
   airBurst: { range: 55, volume: 0.5 },
   airPierce: { range: 90, volume: 0.55 },
   airDrink: { range: 30, volume: 0.45 },

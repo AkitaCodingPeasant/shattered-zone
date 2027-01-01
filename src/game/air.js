@@ -324,22 +324,16 @@ export class Air extends ClipBoss {
   }
 
   // ---------- 聲音 ----------
-  /** 播放目前動作已經到時間的聲音。換成別的動作時，還在響的聚氣聲跟著停 */
+  /** 播放目前動作已經到時間的聲音 */
   sound(a) {
     if (a !== this.sounding) {
-      this.stopGather?.();
-      this.stopGather = null;
       this.sounding = a;
       this.cue = 0;
     }
     const cues = a && AIR_CUES[a.kind];
     while (cues && this.cue < cues.length && a.t >= cues[this.cue][0]) {
       const [, kind, layers] = cues[this.cue++];
-      const play = layers && ((vol, pan) => {
-        const stop = playLayers(layers, vol, pan);
-        if (kind === 'airGather') this.stopGather = stop;
-      });
-      this.raid.enemySound(this, kind, this.pos, play);
+      this.raid.enemySound(this, kind, this.pos, layers && ((vol, pan) => playLayers(layers, vol, pan)));
     }
   }
 
