@@ -119,9 +119,9 @@ hideEntries(RUNES, (r) => r.bossSummon); // 召喚是開發者用的：RUNES[id]
 export const ENGRAVES = {
   wave: {
     name: '劍氣', weapons: ['longsword'],
-    desc: '揮出一道向前飛行 10 公尺的斬波，貫穿路徑上所有敵人（傷害 40、擊退）。牆擋得住，掩體擋不住。',
+    desc: '揮出一道向前飛行 12 公尺、寬 2.2 公尺的斬波，貫穿路徑上所有敵人（傷害 40、擊退）。牆擋得住，掩體擋不住。',
     mana: 30,
-    damage: 40, range: 10, speed: 24, width: 1.4,
+    damage: 40, range: 12, speed: 24, width: 2.2,
     knock: 0.7, stagger: 0.35,
     windup: 0.14, recover: 0.3,
     noise: 8,

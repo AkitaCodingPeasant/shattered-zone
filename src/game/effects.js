@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { waveEcho } from './swordWave.js';
 import { makeTrail, spreadOf, startTrail, trailLife, trailStyle, TRAILS, updateTrail } from './meleeTrails.js';
 
 const impactGeo = new THREE.SphereGeometry(0.12, 6, 4);
@@ -550,6 +551,7 @@ export class Effects {
     this.shockwave(p, 1);
     this.firePillar(p, 0.1);
     this.slash(p, 0, step);
+    waveEcho(this, 1, p, 0);
     this.meleeHit(p, 0, { blunt: true }, 0xffffff);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {
