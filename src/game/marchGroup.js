@@ -112,13 +112,14 @@ export class MarchGroup extends EnemyGroup {
 /** 走到自己的位置；落後越多走越快 */
 function march(e, dt) {
   const { group } = e, to = group.slotOf(e), d = flat(e.pos, to);
-  if (d > (e.marching ? 0.9 : 2)) {
+  const [start, stop] = e.slotAt?.look == null ? [2, 0.9] : [0.7, 0.3]; // 有指定座位的要站準一點
+  if (d > (e.marching ? stop : start)) {
     e.marching = true;
     e.chase(dt, to, d > 14 ? e.t.run : e.t.speed * (d > 6 ? 1 : d > 3 ? 0.75 : 0.5));
     return true;
   }
   if (e.marching) { e.marching = false; e.stopMoving(); }
-  const n = group.alive.indexOf(e), look = group.heading + (n % 2 ? 0.5 : -0.5) * Math.ceil(n / 2) * 0.8 + Math.sin(e.raid.elapsed * 0.5 + n) * 0.3;
+  const n = group.alive.indexOf(e), look = e.slotAt?.look ?? group.heading + (n % 2 ? 0.5 : -0.5) * Math.ceil(n / 2) * 0.8 + Math.sin(e.raid.elapsed * 0.5 + n) * 0.3;
   if (Math.abs(angleDiff(e.yaw, look)) > 0.05) e.face(look, dt, 2);
   return true;
 }

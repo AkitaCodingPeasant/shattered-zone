@@ -43,6 +43,7 @@ export class RaidEvents {
     this.jobs = [];         // 分幀建立的工作 { left, add, done }
     this.leavers = [];      // 正在離場的隊伍 { group, t }
     this.wagons = [];
+    this.camps = [];        // 紮營的帳篷與營火（camp.js）
     this.sealed = null;     // 傭兵也不能用的撤離點：(名稱) => 真假
     this.portals = null;
     this.visitors = [];     // 事件的人，走近時會喚醒附近休眠的敵人
@@ -75,6 +76,7 @@ export class RaidEvents {
     this.build();
     for (const w of this.wagons) w.update(dt);
     this.wagons = this.wagons.filter((w) => !w.gone);
+    this.camps = this.camps.filter((c) => !c.update((pos, far) => this.clear(pos, far)));
     this.updateLeavers(dt);
     if (this.sim) {
       const { id, variant } = this.sim;
@@ -314,7 +316,7 @@ export class RaidEvents {
   }
 
   // ---------- 給畫面用 ----------
-  /** 地圖標記：{ type 'circle'|'troops'|'route'|'band'|'wagon', tone, who 插哪個陣營的旗, … }，畫法見 ui/mapInk.js */
+  /** 地圖標記：{ type 'circle' 範圍|'route' 要走的路|'spot' 事件的圖示|'troops'|'band', tone, who 插哪個陣營的旗（可以是清單）, icon, label, … }，畫法見 ui/mapInk.js */
   marks() { return [...this.run?.kind.marks?.(this.run.live).map((m) => ({ tone: this.run.def.tone, who: this.run.kind.who?.[0], ...m })) ?? [], ...this.local.marks()]; }
 
   /** 右上角的說明 [{ name, text, left 剩餘秒數, tone }] */

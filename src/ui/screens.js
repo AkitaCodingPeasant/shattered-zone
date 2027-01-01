@@ -6,12 +6,12 @@ import { modEffects, repairItem, ITEMS, makeItem, itemValue, packOf, boxOf, isVa
 import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
 import { RUNE_KEY_NAMES } from '../data/runes.js';
-import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilledBox, BARTER, barterOf } from '../data/traders.js';
+import { TRADERS, TRADER, HIDDEN_TRADER, traderStock, buyPrice, buyItem, sellValue, canSell, isFilled, BARTER, barterOf } from '../data/traders.js';
 import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf, recordSale, unlockAll, maxTrust } from '../core/progress.js';
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, handCount, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, handCount, MODE_HINT } from '../game/quests.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, recipeOpen, hasNeeds, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -19,7 +19,7 @@ import { recordText } from '../core/bossRecords.js';
 import { INSURER } from '../data/insurance.js';
 import { STASH_W, DEV_TOOLS } from '../config.js';
 import { SKILLS, SKILL_IDS } from '../game/skills.js';
-import { DEPLOY_MAPS, mapInfo } from '../data/map.js';
+import { DEPLOY_MAPS, MAPS, mapInfo } from '../data/map.js';
 import { Grid, Carry, packGrid, boxGrid, innerGrid, holds } from '../core/grid.js';
 import { canMoveItem, canWear, moveItem, planSplit, transfer, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, vaultSlotList, nestedSources, nestedList, locateNested, modCandidates } from '../core/slots.js';
 import { clockText } from '../data/dayCycle.js';
@@ -49,6 +49,14 @@ const clockHTML = (min) => `<span class="cr-clock"><svg viewBox="0 0 16 16"><cir
 
 const $ = (id) => document.getElementById(id);
 const LOCK_ICON = '<svg viewBox="0 0 13 15" role="img" aria-label="尚未開放"><path d="M2 6V4.5a4.5 4.5 0 0 1 9 0V6h1v9H1V6zm2 0h5V4.5a2.5 2.5 0 0 0-5 0z"/></svg>';
+/** 任務分頁的排序：[代號, 名稱, 排序值（小的在前，同值維持預設順序：進行中、可接）] */
+const QUEST_SORTS = [
+  ['default', '預設', () => 0],
+  ['trader', '商人', (q) => TRADERS.indexOf(TRADER[q.trader])],
+  ['map', '地圖', (q) => { const maps = questMaps(q); return maps.length === 1 ? MAPS.indexOf(mapInfo(maps[0])) : MAPS.length + (maps.length ? 0 : 1); }], // 混合、不限地圖的排最後
+];
+/** 任務列表的地圖欄：不限地圖的留白 */
+const questMapText = (q) => { const maps = questMaps(q); return maps.length > 1 ? '混合' : maps.length ? mapInfo(maps[0]).name : ''; };
 const LOCKED_TEXT = '已鎖定，指著它按 L 解鎖';
 const SCREENS = ['menu', 'saves', 'boss-sim', 'event-sim', 'arena', 'stash', 'deploy', 'result', 'pause', 'mirror', 'mode', 'achievements'];
 const SLOT_LABELS = ['主武器 1', '主武器 2', '短武器'];
@@ -124,6 +132,7 @@ export class StashScreen {
     this.side = 'stash';  // 商人、信箱分頁右邊顯示：'stash' 倉庫 / 'gear' 身上
     this.sub = 'shop';    // 商人分頁左邊：'shop' 交易 / 'quest' 任務
     this.log = 'open';    // 任務分頁：'open' 進行中（含可接的）/ 'done' 已完成
+    this.logSort = 'default'; // 任務分頁的排序（QUEST_SORTS）
     this.qsel = {};       // 各任務列表（qkey）選中的任務 id
     this.mailSel = null;  // 選中的信件 id
     this.expanding = false; // 倉庫的擴建面板開著
@@ -148,6 +157,8 @@ export class StashScreen {
       if (sub) { this.sub = sub.dataset.sub; this.render(); return; }
       const lg = e.target.closest('[data-log]');
       if (lg) { this.log = lg.dataset.log; this.greetFor = null; this.render(); return; }
+      const ls = e.target.closest('[data-logsort]');
+      if (ls) { this.logSort = ls.dataset.logsort; this.render(); return; }
       const qr = e.target.closest('[data-quest]');
       if (qr) { this.qsel[this.qkey] = qr.dataset.quest; if (this.tab === 'quest') this.greetFor = null; this.render(); return; }
       const qa = e.target.closest('[data-qact]');
@@ -525,6 +536,7 @@ export class StashScreen {
     this.side = 'stash';
     this.sub = 'shop';
     this.log = 'open';
+    this.logSort = 'default';
     this.qsel = {};
     this.mailSel = this.greetFor = null;
     $('skill-pop').classList.add('hidden');
@@ -790,7 +802,7 @@ export class StashScreen {
     const l = this.list(c, src);
     const it = l && l.get(idx);
     if (!it || !this.trader) return;
-    if (!canSell(it)) { this.flash(isFilledBox(it) ? '容器裡還有物品，清空後才能賣' : '這件物品無法出售'); return; }
+    if (!canSell(it)) { this.flash(isFilled(it) ? '裡面還有物品，清空後才能賣' : '這件物品無法出售'); return; }
     if (it.safe) { this.flash(LOCKED_TEXT); return; }
     const part = n > 0 && n < it.qty, v = sellPart(it, n);
     c.save.money += v;
@@ -1047,7 +1059,7 @@ export class StashScreen {
     const premium = insuranceOpen(c.save) && !this.trader ? premiumOf(it) : 0;
     if (premium) btns.push({ act: 'insure', label: `投保 $${fmt(premium)}`, cls: c.save.money < premium ? 'dim' : '' });
     if (this.trader && canSell(it)) btns.push({ act: 'sell', label: `賣給${this.trader.person} $${fmt(sellValue(it))}` });
-    else if (this.trader && isFilledBox(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
+    else if (this.trader && isFilled(it)) btns.push({ act: 'sell', label: '清空後才能賣', cls: 'dim' });
     btns.push({ act: 'close', label: '關閉' });
     return btns;
   }
@@ -1305,7 +1317,10 @@ export class StashScreen {
     const ready = list.filter((x) => canComplete(c.save, x.q, c.stash)).length;
     $('log-sub').innerHTML = [['open', '進行中', ready], ['done', '已完成', 0]]
       .map(([k, n, r]) => `<button data-log="${k}" class="${this.log === k ? 'on' : ''}">${n}${r ? `<span class="badge-n">${r}</span>` : ''}</button>`).join('');
-    this.fillQuests($('log-pane'), () => this.questsHTML(c, list.filter((x) => (x.status === 'done') === done), { from: true, recap: done }));
+    $('log-sort').innerHTML = `<span>排序</span>${QUEST_SORTS.map(([k, n]) => `<button data-logsort="${k}" class="${this.logSort === k ? 'on' : ''}">${n}</button>`).join('')}`;
+    const rank = QUEST_SORTS.find(([k]) => k === this.logSort)[2];
+    const shown = list.filter((x) => (x.status === 'done') === done).sort((a, b) => rank(a.q) - rank(b.q));
+    this.fillQuests($('log-pane'), () => this.questsHTML(c, shown, { from: true, recap: done }));
   }
 
   /** 已完成任務的劇情回顧：委託內容、接受時的話、和 NPC 的對話、交付時的話 */
@@ -1320,7 +1335,7 @@ export class StashScreen {
       ${talk(person, said(q.complete))}</div>`;
   }
 
-  /** 任務列表與選中任務的委託內容。from 列表標出委託的商人，recap 下面改成劇情回顧 */
+  /** 任務列表與選中任務的委託內容。from 列表標出委託的商人與要去的地圖，recap 下面改成劇情回顧 */
   questsHTML(c, list, { from = false, recap = false } = {}) {
     const { save, stash } = c;
     const sel = list.find((x) => x.q.id === this.qsel[this.qkey]) || list[0];
@@ -1330,7 +1345,7 @@ export class StashScreen {
       <div class="q-row ${status} ${q === sel.q ? 'on' : ''}" data-quest="${q.id}">
         ${recap ? '' : `<span class="q-st">${QUEST_STATE[status]}</span>`}<span>${q.title}${mainTag(q)}</span>
         ${status === 'active' && canComplete(save, q, stash) ? '<span class="q-ready">可交付</span>' : ''}
-        ${from ? `<span class="q-from">${TRADER[q.trader].person}</span>` : ''}
+        ${from ? `<span class="q-from">${TRADER[q.trader].person}</span><span class="q-map">${questMapText(q)}</span>` : ''}
       </div>`).join('');
     if (recap) return `<div class="q-list">${rows}</div>${this.recapHTML(save, sel.q)}`;
     const { q, status } = sel;

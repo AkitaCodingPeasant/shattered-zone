@@ -106,6 +106,9 @@ export function allQuests(save) {
     .sort((a, b) => order[a.status] - order[b.status]);
 }
 
+/** 任務要去的地圖 id（不重複）；不限地圖的是空的。轉移撤離點算出發的那張 */
+export const questMaps = (q) => [...new Set(q.objectives.map((o) => (o.type === 'operation' ? OPERATION[o.op].map : o.map)).filter(Boolean))];
+
 /** 一位商人的任務列表 */
 export const traderQuests = (save, traderId) => allQuests(save).filter((x) => x.q.trader === traderId);
 

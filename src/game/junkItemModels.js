@@ -3,7 +3,7 @@ import { add, HALF, cyl, ball, ring, rbox, lathe, slab, rope, tilt } from './mod
 
 /**
  * 雜物的模型（資料在 data/junk.js），由 miscItemModels.js 併進 BUILDERS。
- * 1×2 的直立、2×1 與 4×1 的橫放，占滿自己的格子；1×1 的長條形東西斜放。
+ * 1×2 的直立、2×1 與 3×1 的橫放，占滿自己的格子；1×1 的長條形東西斜放。
  */
 /** 槌子、銼刀一類的木柄 */
 const handle = (g, mt, r, h, y) => add(g, lathe([[0, -h / 2], [r, -h / 2], [r * 1.15, -h * 0.2], [r * 0.8, h * 0.2], [r * 0.85, h / 2], [0, h / 2]]), mt, [0, y]);

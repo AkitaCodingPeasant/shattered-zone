@@ -494,10 +494,11 @@ export class World {
    * 臨時掩體（石壁）：把 cells 設成矮掩體，回傳還原用的資料。
    * 掩體擋路、擋子彈、不擋視線，跟地圖上的矮掩體同一套規則。
    */
-  addTempCover(cells) {
+  /** cover = false：只擋路，看得過也射得過（營火） */
+  addTempCover(cells, cover = true) {
     const m = this.map;
     const saved = cells.map((i) => [i, m.solid[i], m.cover[i], m.wallType[i]]);
-    for (const i of cells) { m.solid[i] = 1; m.cover[i] = 1; m.wallType[i] = WALL_TYPE.cover; }
+    for (const i of cells) { m.solid[i] = 1; if (cover) { m.cover[i] = 1; m.wallType[i] = WALL_TYPE.cover; } }
     updatePassability(m);
     this.pathRevision++;
     return saved;

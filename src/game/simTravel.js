@@ -58,7 +58,7 @@ export class SimTravel {
     const { events, operations } = this.raid, out = [];
     const add = (pos) => { if (pos && !out.some((o) => flat(o, pos) < T.apart)) out.push({ x: pos.x, z: pos.z }); };
     const spots = (marks) => {
-      const exact = marks.filter((m) => m.type === 'wagon' || m.type === 'troops');
+      const exact = marks.filter((m) => m.type === 'spot' || m.type === 'troops');
       for (const m of exact.length ? exact : marks) add(m.type === 'band' ? { x: m.x, z: (m.from + m.to) / 2 } : m.pos ?? m.points?.[0]);
       return marks.length > 0;
     };

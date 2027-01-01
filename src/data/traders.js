@@ -185,21 +185,20 @@ export function homeTrader(id) {
   return 'otto'; // 醫療、容器、雜物、鑰匙
 }
 
-/** 裝著東西的容器：要先清空才能賣 */
-export const isFilledBox = (it) => !!ITEMS[it.id].box && !!it.contents?.length;
+/** 裝著東西的背包或容器：要先清空才能賣 */
+export const isFilled = (it) => !!it.contents?.length;
 
-/** 任務物品、Dev 護符與奧托的支援品（aid）不能賣，裝有這些物品的背包亦同；容器要清空才能賣。 */
-export const canSell = (it) => !isFilledBox(it) && !it.aid && !ITEMS[it.id].quest && !ITEMS[it.id].devOnly && !(it.contents || []).some((c) => !canSell(c));
+/** 任務物品、Dev 護符與奧托的支援品（aid）不能賣；背包與容器要清空才能賣。 */
+export const canSell = (it) => !isFilled(it) && !it.aid && !ITEMS[it.id].quest && !ITEMS[it.id].devOnly;
 
 /** 收購 id 的倍率（乘在物品價值上） */
 const sellRate = (id) => BUY_MUL * (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : SELL);
 
-/** 賣給商人的價格（武器配件、背包內容物各自算） */
+/** 賣給商人的價格（武器配件各自算） */
 export function sellValue(it) {
   if (!it) return 0;
   let v = ownValue(it) * sellRate(it.id);
   if (it.mods) for (const m of Object.values(it.mods)) if (m) v += ITEMS[m.id].value * sellRate(m.id);
-  if (it.contents) for (const c of it.contents) v += sellValue(c);
   return Math.round(v);
 }
 

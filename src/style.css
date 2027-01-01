@@ -774,7 +774,11 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .q-row.available .q-st { background: #23402a; color: #8fdf7a; }
 .q-row.done { opacity: 0.55; }
 .q-row .q-ready { margin-left: auto; color: #8fdf7a; font-size: 12px; }
-.q-row .q-from { margin-left: auto; color: #9aa39a; font-size: 12px; }
+.q-row :is(.q-from, .q-map) { flex-shrink: 0; color: #9aa39a; font-size: 12px; white-space: nowrap; } /* 固定寬度：每一列的商人與地圖上下對齊 */
+.q-row .q-from { margin-left: auto; width: 3em; }
+.q-row .q-map { width: 4em; }
+#log-sort { margin-left: auto; align-items: center; }
+#log-sort span { color: #9aa39a; font-size: 12px; font-weight: 400; }
 .q-row .q-ready + .q-from { margin-left: 0; }
 #log-pane .q-row.done { opacity: 1; }
 /* 任務內容固定在欄底，列表用上面剩下的空間；內容長時列表縮到三列多，各自捲動 */

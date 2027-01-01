@@ -4,24 +4,39 @@ import { eventMark } from './eventMarks.js';
 import { NAME_SIZE } from './mapDraw.js';
 
 /**
- * 戰局地圖上的手繪標記：像用蠟筆在地圖上圈出來的。任務、特殊行動、撤離點、隨機事件都在這裡畫，底圖與人的位置在 raidMap.js。
+ * 戰局地圖上的手繪標記：像用蠟筆在地圖上圈出來的。任務、特殊行動、撤離點、隨機事件、自己與隊友都在這裡畫，底圖在 raidMap.js。
  * 筆跡有顆粒與粗細變化，每次重算太慢，所以每個標記畫好一次就存成圖；同一個標記的筆跡固定，不會抖動。
  *   DRAW_TIME   新標記出現時，幾秒畫完（進戰局就有的直接畫好）
- *   SIZE        full 大地圖、mini 小地圖：pen 筆的粗細、icon 圖示縮放、ring 任務圈的最小半徑，單位是螢幕像素
+ *   SIZE        full 大地圖、mini 小地圖：pen 筆的粗細、icon 圖示縮放、ring 任務圈的最小半徑、who 自己與隊友的縮放，單位是螢幕像素
  *   WATER       離水幾公尺內的撤離點畫成小船，其餘畫成拱門
  */
 const DRAW_TIME = 0.4;
-const SIZE = { full: { pen: 4, icon: 1, ring: 25 }, mini: { pen: 1.6, icon: 0.42, ring: 7.5 } };
+const SIZE = { full: { pen: 4, icon: 1, ring: 25, who: 1 }, mini: { pen: 1.6, icon: 0.42, ring: 7.5, who: 0.6 } };
 const WATER = 5;
 const INK = '#14110d';
-const COLOR = { quest: '#ffd05a', operation: '#ff7a2c', exit: '#6df08f', closed: '#ff4a3a', danger: '#e8604c', chance: '#f0c04e' };
+const COLOR = { quest: '#ffd05a', operation: '#ff7a2c', exit: '#6df08f', closed: '#ff4a3a', danger: '#e8604c', chance: '#f0c04e', self: '#5fb0ff' };
 
 // 圖示的筆畫，原點在中心，單位是大地圖上的像素
 const BOAT = [[[-13, 4], [13, 4], [8, 11], [-8, 11], [-13, 4]], [[0, 3], [0, -14], [10, 0], [1, 0]]];
 const ARCH = [[[-10, 11], [-10, -4], [-6, -11], [0, -13], [6, -11], [10, -4], [10, 11]], [[0, 10], [0, -4]], [[-4, 0], [0, -5], [4, 0]]];
 const STRIKE = [[[-17, -14], [17, 13]], [[16, -15], [-16, 14]]];
 const CROSS = [[[-20, -18], [20, 19]], [[19, -20], [-19, 18]]];
-const DIAMOND = [[[0, -10], [9, 0], [0, 10], [-9, 0], [0, -10]]];
+const ARROW = [[0, -17], [8, 9], [0, 6], [-8, 9], [0, -17]]; // 自己：尖端是面對的方向
+const MATE_R = 5.5; // 隊友的圓點
+/** 每種事件的圖示：lines 筆畫、rings 小圈 [x, y, 半徑]，color 省略＝依危險或機會 */
+const ICONS = {
+  cart: { lines: [[[-15, -9], [15, -9], [13, 4], [-13, 4], [-15, -9]], [[15, 1], [23, 4]]], rings: [[-8, 8, 4.5], [8, 8, 4.5]] },
+  cartBroken: { lines: [[[-16, -12], [13, -5], [10, 8], [-16, 2], [-16, -12]], [[13, 3], [20, 11]]], rings: [[-9, 8, 4.5], [23, 1, 5]] }, // 車頭垮下來，一個輪子掉在前面
+  letter: { lines: [[[-14, -9], [14, -9], [14, 9], [-14, 9], [-14, -9]], [[-14, -9], [0, 2], [14, -9]]] },
+  tent: { lines: [[[-2, -15], [15, 11], [-15, 11], [2, -15]], [[-5, 11], [0, -3], [5, 11]]] },
+  swords: { lines: [[[-13, -14], [11, 11]], [[13, -14], [-11, 11]], [[4, 11], [11, 4]], [[-4, 11], [-11, 4]]] },
+  basket: { lines: [[[-11, -4], [11, -4], [8, 13], [-8, 13], [-11, -4]], [[-8, -4], [-6, -13], [6, -13], [8, -4]], [[-9, 4], [9, 4]]] },
+  feather: { lines: [[[-12, 14], [10, -11]], [[-7, 7], [-9, -2], [0, -12], [12, -14], [10, -2], [2, 7], [-7, 7]]], color: '#8fc8ff' },
+  helm: { lines: [[[-9, 12], [-9, -2], [-5, -9], [5, -9], [9, -2], [9, 12], [-9, 12]], [[-9, -3], [-16, -7], [-17, -15]], [[9, -3], [16, -7], [17, -15]], [[-5, 2], [5, 2]], [[0, 2], [0, 9]]] },
+};
+const LABEL = { danger: '#ffb3a4', chance: '#ffe09a' }; // 事件名稱的顏色
+
+const SMALL_FLAG = 19; // 插在圖示旁邊的旗子多大
 
 /** 固定的亂數：同一個 seed 每次都一樣 */
 function rng(seed) {
@@ -78,6 +93,21 @@ function crayon(c, points, color, pen, seed) {
   c.globalAlpha = 1;
 }
 
+/** 塗滿的形狀：一筆輪廓，裡面塗實，留幾道沒塗滿的筆痕 */
+function filled(c, points, color, pen, seed) {
+  crayon(c, points, color, pen, seed);
+  c.save();
+  c.fillStyle = color;
+  c.beginPath(); points.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...p)); c.fill();
+  c.clip();
+  c.globalAlpha = 0.28;
+  c.strokeStyle = INK;
+  c.lineWidth = pen * 0.35;
+  const R = rng(seed + 1), size = Math.max(...points.map((p) => Math.hypot(...p)));
+  for (let d = -size; d < size; d += pen * 1.5) { const q = d + (R() - 0.5) * pen; c.beginPath(); c.moveTo(q - size * 0.6, size); c.lineTo(q + size * 0.6, -size); c.stroke(); }
+  c.restore();
+}
+
 const flags = new Map();
 /** 陣營旗的圖，還沒載入好回傳 null */
 function flagImage(faction) {
@@ -106,7 +136,9 @@ export class MapInk {
     this.seen = new Set();
     this.blocks = [];  // 文字要避開的範圍 [左, 上, 右, 下]
     this.notes = [];   // 最後才寫的字
+    this.ringed = null; // 最近畫的圈 { at, ring }，讓同一個位置的圖示知道自己在圈裡
     if (full) this.avoidDistricts(raid.world.map);
+    this.places = [...this.blocks]; // 地名的範圍
     for (const m of raid.events?.marks() ?? []) this.event(m);
     for (const ex of raid.extracts) this.exit(ex, raid.world.map);
     for (const z of raid.quests?.zones() ?? []) this.zone(z, z.q.title, 'quest');
@@ -155,6 +187,35 @@ export class MapInk {
     return [x + s.x0, y + s.y0, x + s.x1, y + s.y1];
   }
 
+  /** 自己：塗滿的箭頭，yaw 是面對的方向 */
+  self(x, y, yaw) {
+    this.stamp('self', x, y, Math.PI - yaw, (g, s, pen) => filled(g, rough(ARROW.map(([px, py]) => [px * s, py * s]), 3, pen * 0.3, pen * 1.5), COLOR.self, pen * 0.7, 3));
+  }
+
+  /** 隊友：塗滿的圓點，color 是陣營顏色 */
+  mate(x, y, color) {
+    this.stamp(`mate ${color}`, x, y, 0, (g, s, pen) => filled(g, loop(MATE_R * s, 8, 1.1), color, pen * 0.7, 8));
+  }
+
+  /** 人的記號：會一直移動、轉向，畫好一次存成圖再轉。看到、看不到時直接出現或消失，不播動畫。要在 draw() 之後呼叫 */
+  stamp(id, x, y, turn, make) {
+    const { c, u, full } = this, { who, pen } = full ? SIZE.full : SIZE.mini, s = who * u, key = `${id}|${full}|${u.toFixed(2)}`;
+    let img = this.sprites.get(key);
+    if (!img) {
+      const half = Math.ceil(24 * s);
+      this.sprites.set(key, img = document.createElement('canvas'));
+      img.width = img.height = half * 2;
+      const g = img.getContext('2d');
+      g.translate(half, half);
+      make(g, s, pen * 0.8 * u);
+    }
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    c.drawImage(img, -img.width / 2, -img.height / 2);
+    c.restore();
+  }
+
   /** 圖示的幾筆 */
   lines(shape, color, pen, seed) {
     return shape.map((points, i) => ({ points: rough(points.map(([x, y]) => [x * this.icon, y * this.icon]), seed + i, this.pen * 0.3, this.pen * 1.5), color, pen }));
@@ -170,7 +231,7 @@ export class MapInk {
 
   /** 任務地點畫圈，特殊行動打叉 */
   zone(z, name, kind) {
-    const { k, u, pen, icon } = this, x = z.pos.x * k, y = z.pos.z * k, r = Math.max(this.ring, (z.r || 0) * k * 2), cross = kind === 'operation';
+    const { k, pen } = this, x = z.pos.x * k, y = z.pos.z * k, r = Math.max(this.ring, (z.r || 0) * k * 2), cross = kind === 'operation';
     const id = `${kind} ${name ?? ''} ${Math.round(z.pos.x)},${Math.round(z.pos.z)}`;
     const box = this.strokes(id, x, y, Math.round(r), (seed) => [
       // 行動有指定範圍時，叉的外面再圈出範圍
@@ -178,9 +239,14 @@ export class MapInk {
       ...(cross ? this.lines(CROSS, COLOR.operation, pen * 1.2, seed + 9) : [{ points: loop(r, seed, 1.85), color: COLOR.quest, pen }]),
     ]);
     this.blocks.push(box);
-    if (!this.full || !name) return;
-    const up = y - box[1] + 10 * icon, down = box[3] - y + 10 * icon, side = (box[2] - box[0]) / 2 + 8 * icon;
-    this.notes.push({ text: name, x, y, color: cross ? '#ffb07a' : '#ffe09a', spots: [[0, -up], [0, down], [side, 0, 1], [-side, 0, -1], [0, -up - 20 * icon], [0, down + 20 * icon]], size: 16 * u, tilt: -0.05 });
+    this.name(name, x, y, box, cross ? '#ffb07a' : '#ffe09a');
+  }
+
+  /** 在標記的範圍 box 旁邊寫名稱，只有大地圖會寫 */
+  name(text, x, y, box, color) {
+    if (!this.full || !text) return;
+    const { u, icon } = this, up = y - box[1] + 10 * icon, down = box[3] - y + 10 * icon, left = x - box[0] + 8 * icon, right = box[2] - x + 8 * icon;
+    this.notes.push({ text, x, y, color, spots: [[0, -up], [0, down], [right, 0, 1], [-left, 0, -1], [0, -up - 20 * icon], [0, down + 20 * icon]], size: 16 * u, tilt: -0.05 });
   }
 
   /** 隨機事件：紅色＝危險，金色＝機會。格式見 raidEvents.js 的 marks() */
@@ -190,8 +256,11 @@ export class MapInk {
       const troops = m.type === 'troops', r = Math.max(9 * icon, m.r * k);
       // 會移動的目標，筆跡不跟著位置變
       const id = troops ? `troops ${this.count('troops')}` : `circle ${m.tone} ${this.count('circle')}`;
-      this.strokes(id, ...at, `${m.tone} ${Math.round(r)}`, (seed) => [...(troops ? this.hatch(r, seed) : []), { points: loop(r, seed, 1.2), color, pen: pen * 0.8 }]);
+      const ring = this.strokes(id, ...at, `${m.tone} ${Math.round(r)}`, (seed) => [...(troops ? this.hatch(r, seed) : []), { points: loop(r, seed, 1.2), color, pen: pen * 0.8 }]);
       if (troops) this.flag(m.who, at[0], at[1] + 12 * icon);
+      if (m.flagged) this.flag(m.who, at[0], ring[1] + 4 * icon, SMALL_FLAG);
+      this.ringed = { at, ring };
+      this.name(m.label, ...at, ring, LABEL[m.tone]);
     }
     if (m.type === 'route') {
       const pts = m.points.map((p) => [p.x * k, p.z * k]), [ax, ay] = pts.at(-2), [bx, by] = pts.at(-1), a = Math.atan2(by - ay, bx - ax), s = 13 * icon;
@@ -206,9 +275,28 @@ export class MapInk {
         for (let j = 0; j <= n; j++) { const x = p[0] + (q[0] - p[0]) * j / n, y = p[1] + (q[1] - p[1]) * j / n; this.blocks.push([x - 5 * icon, y - 5 * icon, x + 5 * icon, y + 5 * icon]); }
       }
     }
-    if (m.type === 'wagon' && !this.flag(m.who, ...at)) this.strokes(`wagon ${this.count('wagon')}`, ...at, m.tone, (seed) => this.lines(DIAMOND, color, pen, seed));
+    if (m.type === 'spot') this.spot(m, at, color);
     if (m.type === 'band') this.band(m, color);
     c.globalAlpha = 1;
+  }
+
+  /** 事件的圖示，右邊插小旗，旁邊寫名稱 */
+  spot(m, [x0, y0], color) {
+    const { pen, icon, ringed } = this, { lines, rings = [], color: own = color } = ICONS[m.icon];
+    // 圖示在圈裡時位置只是大概，被地名蓋住就上下挪一點，仍在圈內；名稱寫在圈外，不橫跨線
+    const inside = !!ringed && Math.hypot(ringed.at[0] - x0, ringed.at[1] - y0) < 5 * icon, room = inside ? (ringed.ring[3] - ringed.ring[1]) / 2 - 18 * icon : 0;
+    const covered = (dy) => this.places.reduce((n, b) => n + hits([x0 - 17 * icon, y0 + dy - 15 * icon, x0 + (20 + 2 * SMALL_FLAG) * icon, y0 + dy + 14 * icon], b), 0);
+    const at = [x0, y0 + [0, -28, 28, -44, 44].map((d) => d * icon).filter((d) => !d || Math.abs(d) < room).reduce((a, b) => (covered(b) < covered(a) ? b : a))];
+    const box = this.strokes(`${m.icon} ${this.count(m.icon)}`, ...at, m.tone, (seed) => [...this.lines(lines, own, pen * 0.75, seed),
+      ...rings.map(([x, y, r], i) => ({ points: loop(r * icon, seed + 9 + i, 1.1).map(([px, py]) => [px + x * icon, py + y * icon]), color: own, pen: pen * 0.65 }))]);
+    this.blocks.push(box);
+    const all = [...box];
+    for (const who of [m.who ?? []].flat()) {
+      if (!this.flag(who, all[2] + SMALL_FLAG / 2 * icon, at[1] + 10 * icon, SMALL_FLAG)) continue;
+      all[2] += SMALL_FLAG * icon;
+      all[1] = Math.min(all[1], at[1] + (10 - SMALL_FLAG * 1.3) * icon);
+    }
+    this.name(m.label, x0, y0, inside ? ringed.ring : all, LABEL[m.tone]);
   }
 
   /** 大軍：還沒掃過的範圍上一層淡色，前線畫一條線與推進的箭頭 */
@@ -227,7 +315,9 @@ export class MapInk {
           .map((points, j) => ({ points: rough(points, seed + i * 10 + j, pen * 0.3, pen * 1.5), color, pen }));
       }),
     ]);
-    this.flag(m.who, front + m.dir * s * 1.2, from + tall / 2 + 15 * icon);
+    const fx = front + m.dir * s * 1.2, fy = from + tall / 2 + 15 * icon;
+    this.flag(m.who, fx, fy);
+    this.name(m.label, fx, fy, [fx - 15 * icon, fy - 39 * icon, fx + 15 * icon, fy], LABEL[m.tone]);
   }
 
   /** 圈裡的斜線 */
@@ -241,10 +331,10 @@ export class MapInk {
   }
 
   /** 插一面陣營旗，旗桿底在 (x, y)。沒有陣營或圖還沒好回傳 false */
-  flag(faction, x, y) {
+  flag(faction, x, y, size = 30) {
     const img = faction && flagImage(faction);
     if (!img) return false;
-    const { c } = this, s = 30 * this.icon;
+    const { c } = this, s = size * this.icon;
     c.strokeStyle = INK;
     c.lineWidth = s / 10;
     c.lineCap = 'round';
