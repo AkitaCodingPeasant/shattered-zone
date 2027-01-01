@@ -59,6 +59,8 @@ export class Weapon {
   /** 正在換成另一種彈藥，而且還沒換成 */
   get swapping() { return this.reloading && !!this.swapTo; }
   get reloadProgress() { return this.reloadDur ? 1 - this.reloadT / this.reloadDur : 0; }
+  /** 這次換彈已經過了幾秒；逐發裝填裝好第一發後一律算很久 */
+  get reloadElapsed() { return this.fed > 0 ? Infinity : this.reloadDur - this.reloadT; }
   get drawK() { return this.def.draw ? Math.min(1, this.draw / this.def.draw) : 0; }
   get cycling() { return this.cycleT > 0; }
   get cycleProgress() { return this.def.cycle ? 1 - this.cycleT / this.def.cycle : 0; }

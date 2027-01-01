@@ -41,6 +41,7 @@ export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
 const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
 const ALT_BUFFER = 0.35; // 翻滾、冷卻快好時按下副攻擊，幾秒內都算數
+const CANCEL_GUARD = 0.3; // 換彈、治療開始後幾秒內再按同一個鍵不算取消，免得連按時誤觸
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
@@ -296,7 +297,7 @@ export class Player {
       this.skillBuffer = 0;
     }
 
-    if (input.wasPressed('Mouse0') && !raid.invOpen) this.cancelAction(w);
+    if (input.wasPressed('Mouse0') && !raid.invOpen) this.stopFeeding(w);
 
     // ---- 位移技能（空白鍵）----
     if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
@@ -416,7 +417,10 @@ export class Player {
     this.resumeReload(input, w);
     // 排除啞火被翻滾、換武器或治療打斷：動作結束後從頭再來
     if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell && !w.melee) w.clearJam();
-    if (input.wasPressed('KeyR')) this.reload();
+    if (input.wasPressed('KeyR')) {
+      if (!w.reloading) this.reload();
+      else if (!raid.invOpen) this.cancelReload(input, w); // 背包開著時 R 是旋轉物品
+    }
     this.updateAmmoPick(dt, input, w);
 
     const down = input.mouse.down && !this.holdFire;
@@ -828,15 +832,24 @@ export class Player {
     else this.reload();
   }
 
-  /** 左鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的確認時不算 */
-  cancelAction(w) {
+  /** 左鍵：逐發裝填的槍已經有子彈，就停止裝填，同一下直接開槍。這一下要留給彈藥清單、符文瞄準的確認時不算 */
+  stopFeeding(w) {
     if (this.ammoPick || this.runes.aiming) return;
-    if (this.heal) { this.heal = null; this.raid.ui.invDirty = true; }
-    else if (w?.reloading) {
-      w.cancel();
-      if (w.def.reloadEach && w.mag > 0) return; // 逐發裝填：已經有子彈，同一下直接開槍
-    } else return;
-    this.holdFire = true; // 這一下只取消，不攻擊，也免得空槍馬上又開始換彈
+    if (w?.reloading && w.def.reloadEach && w.mag > 0) w.cancel();
+  }
+
+  /** 換彈中再按一次 R：取消 */
+  cancelReload(input, w) {
+    if (w.reloadElapsed < CANCEL_GUARD) return;
+    w.cancel();
+    if (input.mouse.down) this.holdFire = true; // 左鍵還按著的話，免得空槍馬上又開始換彈
+  }
+
+  /** 治療、喝藥中再按一次 H 或那件物品的快捷鍵：取消 */
+  cancelHeal() {
+    if (this.heal.t < CANCEL_GUARD) return;
+    this.heal = null;
+    this.raid.ui.invDirty = true;
   }
 
   reload() {
@@ -866,6 +879,7 @@ export class Player {
   }
 
   quickHeal() {
+    if (this.heal) { this.cancelHeal(); return; }
     const kit = pickKit(this.bag.items(), missingHp(this));
     if (!kit) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
     this.useItem(kit);
@@ -874,7 +888,8 @@ export class Player {
   /** 使用登記在數字鍵 key 的那一件（core/hotbar.js） */
   useHot(key) {
     const it = this.bag.items().find((o) => o.hot === key);
-    if (it) this.useItem(it);
+    if (it && this.heal?.item === it) this.cancelHeal();
+    else if (it) this.useItem(it);
   }
 
   /** 使用身上的醫療包或藥水 item */
