@@ -1,4 +1,5 @@
-import { ITEMS } from '../data/items.js';
+import { Box3, Vector3 } from 'three';
+import { ITEMS, weaponSlots } from '../data/items.js';
 import { MODS } from '../data/mods.js';
 import { M, ball, box, group, hoop, lathe, rod, tube, wrap } from './weaponArt.js';
 
@@ -8,7 +9,7 @@ import { M, ball, box, group, hoop, lathe, rod, tube, wrap } from './weaponArt.j
  *
  * MOUNTS：各武器的安裝位置，武器座標（+z 朝前、+y 朝上）
  *  sight    iron 照門與準星環、scope 望遠瞄具的底座位置 [x, y, z]；s 大小；tilt 跟著弓身斜放；side 裝在左側，用支架接到弩身
- *  muzzle   y 槍管高度、z0～z1 喇叭口前後、r 槍管半徑、R 喇叭口半徑
+ *  muzzle   y 槍管高度、z0～z1 喇叭口前後、r 槍管半徑、R 喇叭口半徑（只有喇叭槍要填；刺刀會自己找槍口）
  *  pommel   r 劍首半徑、z 位置、grip 握柄半徑
  *  magazine 弩匣的樣式：side 掛在弩身左側、top 放在弩身上方
  */
@@ -32,6 +33,8 @@ export const MOUNTS = {
   longsword: pommel(0.038, -0.13, 0.026), knightsword: pommel(0.042, -0.14, 0.026), greatsword: pommel(0.048, -0.31, 0.03),
   saber: pommel(0.032, -0.115, 0.026), rapier: pommel(0.032, -0.135, 0.023), warhammer: pommel(0.04, -0.165, 0.033),
 };
+
+for (const id of Object.keys(MOUNTS)) if (weaponSlots(id).includes('muzzle')) MOUNTS[id].muzzle ??= {};
 
 /** 瞄具都以底座中心為原點 */
 const SIGHTS = {
@@ -62,7 +65,27 @@ function sight(base, { iron, scope, s, tilt = 0, side }) {
   return side ? group(g, box(0.022, 0.13, 0.07, M.blackSteel, at[0] + 0.022, at[1] - 0.055, at[2]), box(0.07, 0.022, 0.07, M.blackSteel, at[0] + 0.04, at[1] - 0.11, at[2])) : g;
 }
 
+/** 武器最前端（槍口）：{ y 槍管下緣, z } */
+function muzzleTip(weapon) {
+  weapon.updateMatrixWorld(true);
+  const z = new Box3().setFromObject(weapon).max.z, v = new Vector3();
+  let y = Infinity;
+  weapon.traverse((o) => {
+    const at = o.isMesh && o.geometry.attributes.position;
+    for (let i = 0; at && i < at.count; i++) if (v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).z > z - 0.04) y = Math.min(y, v.y);
+  });
+  return { y, z };
+}
+
 const LOOKS = {
+  // 刺刀：套筒扣在槍口下面，三角長刃往前伸
+  bayonet: (_, mount, weapon) => {
+    const { y, z } = muzzleTip(weapon), at = y - 0.022;
+    return group(
+      box(0.03, 0.04, 0.05, M.gunmetal, 0, at + 0.012, z - 0.05), rod(0.02, 0.15, M.blackSteel, z - 0.06, at),
+      tube(0.019, 0.016, z + 0.01, z + 0.3, M.steel, at), tube(0.016, 0.001, z + 0.3, z + 0.42, M.steel, at), rod(0.026, 0.018, M.brass, z + 0.015, at),
+    );
+  },
   peepsight: sight, ringsight: sight, brassscope: sight,
   // 擴口：更大的黃銅喇叭口
   flaremuzzle: (_, { y, z0, z1, r, R }) => {
@@ -101,6 +124,8 @@ const LOOKS = {
       box(0.02, 0.02, 0.09, M.leather, x - 0.025, y + 0.02, z - 0.14), box(0.02, 0.02, 0.09, M.leather, x + 0.025, y + 0.02, z - 0.14), box(0.07, 0.02, 0.02, M.leather, x, y + 0.02, z - 0.185));
   },
 };
+/** 直接加上去、不拆原廠零件的配件 */
+const ADDED = new Set(['bayonet']);
 /** 會改變外觀的配件（原本的 key，不分稀有度） */
 export const VISIBLE_MODS = Object.keys(LOOKS);
 
@@ -125,11 +150,11 @@ export function weaponLook(ref) {
 export function applyModLooks(weapon, { id, mods }) {
   for (const [slot, base] of Object.entries(mods)) {
     const old = [];
-    weapon.traverse((o) => { if (o.name === `mod:${slot}`) old.push(o); });
+    if (!ADDED.has(base)) weapon.traverse((o) => { if (o.name === `mod:${slot}`) old.push(o); });
     // 原廠零件在活動零件裡（弩匣）就裝在同一個零件上；折開式的瞄具跟著槍管走
-    const holder = old[0]?.parent ?? (slot === 'sight' ? weapon.getObjectByName('joint:barrel')?.children[0] : null) ?? weapon;
+    const holder = old[0]?.parent ?? (slot === 'sight' || slot === 'muzzle' ? weapon.getObjectByName('joint:barrel')?.children[0] : null) ?? weapon;
     for (const o of old) o.removeFromParent();
-    holder.add(LOOKS[base](base, MOUNTS[id][slot]));
+    holder.add(LOOKS[base](base, MOUNTS[id][slot], weapon));
   }
   return weapon;
 }

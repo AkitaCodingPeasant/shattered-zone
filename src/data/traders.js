@@ -68,7 +68,7 @@ const SHELF_LEVEL = {
   },
   sai: {
     2: ['twinpistol', 'sawnoff', 'twinhandxbow', 'rune_reveal', 'bag_courier', 'merchant_scale',
-      'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
+      'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_ironbutt', 'mod_bayonet', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
       'mod_lightlimb', 'mod_bigmag', 'mod_brassscope', 'mod_twinburst', 'mod_honed', 'mod_broadhead', 'mod_needlehead'],
     3: ['musket', 'carbine', 'doublebarrel', 'flintpistol', 'crossbow', 'handxbow', 'longsword', 'dagger'],
   },

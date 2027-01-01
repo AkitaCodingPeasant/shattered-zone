@@ -26,6 +26,10 @@ export const MELEE_STATS = {
   butt: [
     { name: '槍托', damage: 20, pen: 1, range: 1.5, arc: 1.7, windup: 0.2, recover: 0.35, chainAt: 1, cooldown: 1.5, lunge: 0.25, knock: 1.2, stagger: 0.4, noise: 5, blunt: true, alt: true },
   ],
+  // 刺刀：裝在槍口，取代槍托
+  bayonet: [
+    { name: '刺刀', damage: 45, pen: 3, range: 2.2, width: 0.5, windup: 0.25, recover: 0.35, chainAt: 1, cooldown: 1.2, lunge: 0.5, knock: 0.4, stagger: 0.2, noise: 5, backstab: 1.5, alt: true },
+  ],
   // 短刀（第一段也是杭特槍托推擊的底）
   dagger: [
     { name: '低身切入', damage: 22, range: 1.6, arc: 1.3, windup: 0.1, recover: 0.17, lunge: 0.27, knock: 0.25, stagger: 0.15 },

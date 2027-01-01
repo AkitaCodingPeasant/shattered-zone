@@ -192,7 +192,7 @@ const POSES = {
   rapier: [longsword[1], longsword[1], longsword[1]],
   hatchet: [dagger[0], edgeDown(longsword[2])],
   pitchfork: spear,
-  butt,
+  butt, bayonet: [{ ...spear[0], windupPose: { ...spear[0].windupPose, grip: [0.08, 0.1, -0.25] } }],
 };
 
 /** 武器 id → 連段（數值＋姿勢） */

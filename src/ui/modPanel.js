@@ -2,7 +2,7 @@ import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weapo
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
-import { afterText, compareHead, compareRow } from './compare.js';
+import { afterText, compareHead, compareRow, rowClass } from './compare.js';
 import { FIXED } from '../core/slots.js';
 import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from './itemCell.js';
 
@@ -113,7 +113,7 @@ export function statsHTML(item, preview = null, vs = null) {
     if (OPTIONAL.has(name) && !a && !b) return '';
     const diff = Math.abs(b - a) > 1e-6;
     const cls = !diff ? '' : good === 0 ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down';
-    return `<div class="st"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;
+    return `<div class="${rowClass(name)}"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;
   }).join('');
   const flags = Object.keys(next.flags || {}).map((f) => {
     const isNew = !(cur.flags && cur.flags[f]);

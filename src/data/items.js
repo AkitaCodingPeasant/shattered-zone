@@ -657,7 +657,10 @@ export function effectiveDef(item, preview = null) {
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
   if (base.cast) d.cast = { ...base.cast };
-  if (base.alt) d.alt = { ...base.alt };
+  if (base.alt) {
+    const swap = mods.find((m) => m.alt); // 先換招式，其他配件再改它的數值
+    d.alt = swap ? { ...MELEE_ATTACKS[swap.alt][0], damage: swap.altDamage } : { ...base.alt };
+  }
   for (const m of mods) applyMod(d, m);
   if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
   DEF_CACHE.set(key, d);
@@ -678,6 +681,10 @@ export function modEffects(id) {
   for (const [k, v] of Object.entries(m.add || {})) {
     const s = STAT_KEYS[k];
     out.push({ text: `${s.name} ${v > 0 ? '+' : ''}${v}${s.unit || ''}`, sign: Math.sign(v) * s.good });
+  }
+  if (m.alt) {
+    const s = MELEE_ATTACKS[m.alt][0];
+    out.push({ text: `Q 改為${s.name}：傷害 ${m.altDamage}、穿甲 ${s.pen}`, sign: 1 });
   }
   for (const f of Object.keys(m.flags || {})) out.push({ text: FLAG_TEXT[f], sign: 1, flag: true });
   // 好的排前面

@@ -6,6 +6,7 @@
  *   slot     槽位（MOD_SLOTS 的 key）
  *   weapons  可以裝在哪些武器上（混合制：大部分按類別通用，少數專屬）
  *   mul      倍率，add 加減，flags 特殊效果（見 STAT_KEYS、FLAG_TEXT）
+ *   alt      副攻擊（Q）換成哪一段招式（meleeStats.js），altDamage 是各稀有度的傷害
  *   reticle  瞄具：瞄準時的準心樣式（dot 中心點 / ring 圓環 / scope 望遠鏡框）
  *   value    綠色的價值（藍、紫乘上 MOD_GRADES 的 value）
  *   only     只出這一種稀有度（升級也不會變強的配件）；沒填的出綠、藍、紫三種
@@ -23,10 +24,10 @@ export const MOD_SLOTS = {
 
 /** 每把武器有哪些槽位（依武器而定；變體武器沒列的沿用底版，相容的配件也沿用底版，見 items.js 的 weaponBase） */
 export const WEAPON_SLOTS = {
-  musket: ['barrel', 'lock', 'stock', 'sight'],
-  rifle: ['barrel', 'stock', 'sight'],
+  musket: ['barrel', 'muzzle', 'lock', 'stock', 'sight'],
+  rifle: ['barrel', 'muzzle', 'stock', 'sight'],
   blunderbuss: ['muzzle', 'stock'],
-  doublebarrel: ['barrel', 'lock', 'stock', 'sight'],
+  doublebarrel: ['barrel', 'muzzle', 'lock', 'stock', 'sight'],
   longbow: ['string', 'rest', 'sight'],
   crossbow: ['limb', 'magazine', 'sight'],
   repeater: ['burst', 'magazine', 'sight'],
@@ -77,6 +78,14 @@ const BASE_MODS = {
   lightstock: {
     name: '輕木槍托', slot: 'stock', weapons: LONG_GUNS, value: 600,
     mul: { move: 1.05, bloom: 0.92, altWindup: 0.8, altCool: 0.8, altKnock: 0.8, recoil: 1.3 },
+  },
+  ironbutt: {
+    name: '鐵托底', slot: 'stock', weapons: LONG_GUNS, value: 700,
+    mul: { buttDamage: 1.5, move: 0.95 }, add: { buttPen: 1 },
+  },
+  bayonet: {
+    name: '刺刀', slot: 'muzzle', weapons: LONG_GUNS, value: 800, alt: 'bayonet', altDamage: { 2: 45, 3: 50, 4: 50 },
+    mul: { aimTime: 1.25, move: 0.96 },
   },
   flaremuzzle: {
     name: '擴口', slot: 'muzzle', weapons: ['blunderbuss'], value: 800,
@@ -243,6 +252,7 @@ function gradeStats(m, rarity) {
     })
     .filter(([, v]) => v !== base));
   const out = {};
+  if (m.altDamage) out.altDamage = m.altDamage[rarity];
   if (m.mul) out.mul = grade(m.mul, 1, (_, v, k) => gradeMul(v, k));
   if (m.add) out.add = grade(m.add, 0, gradeAdd);
   return out;

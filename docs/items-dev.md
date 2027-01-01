@@ -30,7 +30,7 @@
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js`。新模型用了沒出現過的材質組合（雙面、透明、貼圖、平面著色等）時，要在同檔的 `MATERIAL_SAMPLES` 補一件，否則第一次丟到地上會因編譯著色器而卡頓 |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
 | 開發者物品 | 定義填 `devOnly: true`（召喚護符、聖劍、試驗鑰匙、帽子架與衣櫃）。`ITEMS[id]` 拿得到，但 `Object.keys(ITEMS)` 和所有 `*_IDS` 清單都列不出來，抽裝備、掉落與上架不用自己排除；開發工具要用就指名 `DEV_ITEM_IDS`、`DEV_WEAPON_IDS`、`DEV_SUMMON_IDS`、`DEV_KEY_IDS`。`npm run build` 會先跑 `tools/check-dev-items.mjs`，這些物品寫在名單以外的檔案（掉落表、地圖等）就停止建置，發布也會跟著失敗 |
-| 稀有度 | 物品定義的 `rarity`（1～6，任務物品不填；5 神工是最強，6 傳世只代表特殊）。武器價值的基準寫在 `items.js` 的 `RARITY`。配件倍率與下限在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
+| 稀有度 | 物品定義的 `rarity`（1～6，任務物品不填；5 神工是最強，6 傳世只代表特殊）。武器價值的基準寫在 `items.js` 的 `RARITY`。配件倍率在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
 | 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，`give` 給任務物品會附重寄，給一般武器則送給玩家、不重寄，順序與報酬用 `/quests.html` 檢查。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
 | 特殊行動 | `src/data/operations.js`，見 [特殊行動設計](special-operations.md#開發入口) |
 | 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve` 列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
