@@ -305,4 +305,10 @@ export const DOORS = [
 ];
 
 // 直接擺在地上或桌上的物品：欄位說明見 src/data/groundLoot.js
-export const ITEM_SPOTS = [];
+export const ITEM_SPOTS = [
+  {"x":269,"y":33,"loot":"planks","chance":20},
+  {"x":297,"y":40,"loot":"planks","chance":20},
+  {"x":91,"y":96,"loot":"planks","chance":20},
+  {"x":171,"y":204,"loot":"planks","chance":20},
+  {"x":288,"y":240,"loot":"planks","chance":20},
+];

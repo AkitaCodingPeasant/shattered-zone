@@ -54,32 +54,32 @@ export const DUMMIES = [
 
 export const ARMORY = {
   dolls: { name: '更衣廳', costs: [
-    { money: 2000, items: [['cloth_bolt', 2], ['planks', 1]] },
+    { money: 2000, items: [['cloth_bolt', 2], ['rope', 2]] },
     { money: 12000, items: [['cloth_bolt', 4], ['rope', 4], ['lamp', 2]] },
     { money: 60000 },
   ] },
   rack: { name: '武器架', sizes: [[10, 8], [10, 10], [10, 12]], costs: [
-    { money: 4000, items: [['planks', 2], ['nails', 8]] },
+    { money: 4000, items: [['hinges', 2], ['leather', 3], ['nails', 5]] },
     { money: 18000, items: [['iron_bar', 3], ['hinges', 4], ['tool_drill', 1]] },
     { money: 50000, items: [['chain', 4], ['gears', 2], ['toolkit', 1]] },
   ] },
 };
 export const WORKSHOP = {
   herbs: { name: '藥草台', costs: [
-    { money: 3000, items: [['planks', 2], ['cloth_bolt', 1]] },
+    { money: 3000, items: [['herbs', 5], ['candles', 1], ['cloth_bolt', 1]] },
     { money: 12000, items: [['distiller', 3], ['copperpot', 1], ['lamp', 2]] },
     { money: 45000, items: [['doctor_bag', 1], ['distiller', 4], ['amber', 2]] },
   ] },
   workbench: { name: '工作台', costs: [
-    { money: 4000, items: [['planks', 2], ['nails', 10]] },
+    { money: 4000, items: [['planks', 2], ['nails', 5], ['tool_hammer', 1]] },
     { money: 18000, items: [['iron_bar', 3], ['hinges', 4], ['tool_drill', 1]] },
     { money: 55000, items: [['toolkit', 2], ['gears', 3], ['tool_caliper', 2]] },
   ] },
 };
 export const STASH_LEVELS = [
   { rows: 16 },
-  { rows: 22, cost: { items: [['planks', 2], ['nails', 10]] } },
-  { rows: 30, cost: { money: 8000, items: [['planks', 4], ['iron_bar', 3], ['hinges', 4]] } },
+  { rows: 22, cost: { items: [['planks', 1], ['nails', 8], ['rope', 2]] } },
+  { rows: 30, cost: { money: 8000, items: [['planks', 2], ['iron_bar', 3], ['hinges', 4], ['rope', 3]] } },
   { rows: 42, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
   { rows: 60, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
 ];
