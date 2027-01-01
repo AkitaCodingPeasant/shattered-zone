@@ -141,6 +141,7 @@ export class RaidUI {
     this.gunFlashT = 0;
     this.warmFrames = WARM_FRAMES;
     this.el.killer.classList.add('hidden');
+    $('btn-take-all').classList.toggle('hidden', raid.mapInfo.id === 'opening'); // 新手關要學著自己挑
     this.el.hud.classList.add('warm');
     this.el.gunFlash.style.opacity = 0;
     this.el.sniperWarning.classList.add('hidden');
