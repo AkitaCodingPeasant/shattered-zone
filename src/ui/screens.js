@@ -1113,7 +1113,7 @@ export class StashScreen {
     this.help.setPage(this.shipTo ? 'ship' : mailing ? 'mail' : crafting ? 'craft' : arming ? 'armory' : t && this.sub === 'shop' ? 'shop' : 'stash');
     this.renderMail(c, m);
     if (logging) this.renderLog(c); else $('log-pane').innerHTML = '';
-    $('craft-pane').innerHTML = crafting ? this.craftHTML(c) : '';
+    this.fillCraft(c, crafting);
     $('armory-pane').innerHTML = arming ? this.armoryHTML(c) : '';
     if (!t) { $('shop-grid').innerHTML = ''; $('quest-pane').innerHTML = ''; return; }
     $('trader-name').textContent = `${t.name}・${t.person}`;
@@ -1129,6 +1129,15 @@ export class StashScreen {
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
     $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
+  }
+
+  /** 重畫製作欄。同一個設施的配方清單留在原本的捲動位置 */
+  fillCraft(c, on) {
+    const pane = $('craft-pane'), { station } = this.craft, top = pane.dataset.station === station ? pane.querySelector('.cr-groups')?.scrollTop ?? 0 : 0;
+    pane.innerHTML = on ? this.craftHTML(c) : '';
+    pane.dataset.station = station;
+    const list = pane.querySelector('.cr-groups');
+    if (list) list.scrollTop = top;
   }
 
   /** 製作分頁：上面是兩塊設施牌子，左邊是開放的成品，右邊是選中成品的詳情（或設施的升級） */
