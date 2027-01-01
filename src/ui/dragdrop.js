@@ -118,7 +118,14 @@ export class DragDrop {
     const p = this.press;
     if (p && !this.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_DIST) {
       if (this.hooks.canDrag(p.src, p.idx)) this.start(p, e);
-      else this.press = null;
+      else {
+        this.press = null;
+        // 拖不動的物品晃一下；按著 Shift 手滑了一點的還是當成搬移
+        if (this.hooks.item(p.src, p.idx)) {
+          if (p.shift) this.hooks.click('move', p.src, p.idx, p.cell);
+          else p.cell.animate([{ translate: '0' }, { translate: '6px' }, { translate: '-5px' }, { translate: '3px' }, { translate: '0' }], { duration: 260 });
+        }
+      }
     }
     if (!this.drag) return;
     this.mx = e.clientX;
