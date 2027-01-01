@@ -118,7 +118,7 @@ function swapGridPlan(from, fi, a, to, b) {
 /**
  * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
  * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
- * （指著同種可堆疊的物品或用過的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
+ * （指著同種可堆疊的物品或沒滿的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
 export function planMove(from, fi, to, ti, { r, over, busy } = {}) {
   if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;

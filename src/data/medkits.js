@@ -24,8 +24,8 @@ export const kitLeft = (it) => it.left ?? MEDKITS[it.id].kit.dur;
 export const kitOpened = (it) => !!MEDKITS[it.id] && it.left != null;
 
 const kitFull = (it) => kitLeft(it) >= MEDKITS[it.id].kit.dur;
-/** a 的耐久能不能倒進 b：同一種、兩包都不是滿的 */
-export const kitsMerge = (a, b) => !!MEDKITS[a.id] && a.id === b.id && !kitFull(a) && !kitFull(b);
+/** a 的耐久能不能倒進 b：同一種，b 不是滿的（a 可以是全新的） */
+export const kitsMerge = (a, b) => !!MEDKITS[a.id] && a.id === b.id && !kitFull(b);
 /** 把 a 的耐久倒進 b，補到滿為止。a 用光了回傳 true，由呼叫的人拿掉；登記的數字鍵在 b 沒有登記時移過去 */
 export function mergeKits(a, b) {
   const all = kitLeft(a) + kitLeft(b), dur = MEDKITS[b.id].kit.dur;
