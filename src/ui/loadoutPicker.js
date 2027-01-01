@@ -1,7 +1,8 @@
-import { LOADOUT_GROUPS, LOADOUT_SETS } from '../data/loadoutSets.js';
+import { LOADOUT_GROUPS, LOADOUT_SETS, SIM_KIT } from '../data/loadoutSets.js';
 import { ITEMS, makeItem } from '../data/items.js';
 import { ammoFits } from '../core/loadedAmmo.js';
 import { packGrid, packItems } from '../core/grid.js';
+import { assignHot } from '../core/hotbar.js';
 import { currentSlot, pocketGrid, slotInfo } from '../core/save.js';
 import { deepClone } from '../core/util.js';
 import { describeItem, iconHTML, itemColor } from './itemCell.js';
@@ -19,6 +20,21 @@ function addSecondWeapon(weapons) {
   if (!melee) return null;
   weapons[free].ammo = EXTRA_AMMO;
   return makeItem(EXTRA_AMMO, 40);
+}
+
+/**
+ * 附上模擬用的醫療包（SIM_KIT）並登記快捷鍵，直接改傳入的 loadout。沒有背包就給一個；
+ * 背包太滿時重新排過，先放彈藥與醫療用品，還是放不下的就不帶（裝備是複製品，不影響存檔）
+ */
+function addSimKit(loadout) {
+  const kit = makeItem(SIM_KIT.id), pack = packGrid(loadout.backpack ||= makeItem('bag_mid')), pockets = pocketGrid(loadout.pockets ||= []);
+  if (pack.add(kit) > 0) {
+    const old = pack.items.splice(0), needed = (it) => ['ammo', 'med'].includes(ITEMS[it.id].cat);
+    pack.add(kit);
+    for (const list of [old.filter(needed), old.filter((it) => !needed(it))]) packItems(pockets, packItems(pack, list));
+  }
+  assignHot([...pockets.items, ...pack.items], SIM_KIT.key, kit);
+  return loadout;
 }
 
 /** 目前的存檔已經離開新手關，才能用自己的裝備 */
@@ -40,7 +56,7 @@ export function simulatorLoadout(id, save) {
       const rest = loadout.backpack ? packItems(packGrid(loadout.backpack), [ammo]) : [ammo];
       packItems(pocketGrid(loadout.pockets ||= []), rest);
     }
-    return loadout;
+    return addSimKit(loadout);
   }
   const items = (ids, n) => Array.from({ length: n }, (_, i) => (ids[i] ? makeItem(ids[i]) : null));
   const weapons = set.weapons.map((entry) => {
@@ -56,7 +72,7 @@ export function simulatorLoadout(id, save) {
   }
   const backpack = makeItem(set.pack);
   packItems(packGrid(backpack), bag);
-  return { weapons, pockets: [], backpack, armor: items(set.armor, 2), runes: items(set.runes, 3), skill: set.skill };
+  return addSimKit({ weapons, pockets: [], backpack, armor: items(set.armor, 2), runes: items(set.runes, 3), skill: set.skill });
 }
 
 const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/"/g, '&quot;');
