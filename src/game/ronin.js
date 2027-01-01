@@ -569,11 +569,7 @@ export class Ronin extends Enemy {
   showStrike(a, move) {
     const { fx, pos, yaw } = this;
     if (a.id === 'thrust') { fx.kick(pos); return; }
-    const around = a.id === 'sweep' || a.id === 'riposte';
-    // 強化後不畫淺色扇形，否則會把黑色刀光洗掉
-    if (!this.enraged) this.raid.effects.slash(pos, yaw, move, move.penalty ? 0xff8d7d : 0xcfe5ff, around ? 1 : -1);
-    if (around) fx.sweep(pos, yaw, move.penalty, this.enraged);
-    else fx.chop(pos, yaw, move.penalty, this.enraged);
+    fx.cut(pos, yaw, move, this.enraged);
   }
 
   /** 三道衝擊波與刀共用命中名單，同一次下劈只會傷到每個目標一次。 */
@@ -612,7 +608,7 @@ export class Ronin extends Enemy {
     this.strike(a, { ...move, range: rear + moved + blade }, tail, from);
     if ((a.t >= move.hit + time || a.blocked) && !a.lanced) {
       a.lanced = true;
-      this.fx.lance(a.anchor, this.yaw, Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade, this.enraged);
+      this.fx.blade(a.anchor, this.yaw, { range: Math.hypot(this.pos.x - a.anchor.x, this.pos.z - a.anchor.z) + blade, width: move.width }, this.enraged);
     }
   }
 
@@ -663,7 +659,7 @@ export class Ronin extends Enemy {
         !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
       a.hits.add(t);
       const hit = raid.hitTarget(t, damage, this, from, { kind: 'melee', pen: move.pen });
-      raid.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
+      raid.showMeleeHit(t, Math.atan2(t.pos.x - from.x, t.pos.z - from.z), move, hit);
       if (!hit) continue;
       raid.enemySound(this, 'impact', t.pos);
       raid.knockFrom(t, t.pos.x - from.x, t.pos.z - from.z, move.knock);
@@ -720,7 +716,8 @@ export class Ronin extends Enemy {
     super.update(dt);
     this.updateWarnings();
     const a = this.act?.kind === 'attack' ? this.act : null, move = a && RONIN_MOVES[a.id];
-    const cutting = !this.dead && !!a && a.t > move.hit - RONIN_SWING && a.t < move.hit + (move.rush ? move.active : 0.04);
+    // 下劈不畫刀身的殘光
+    const cutting = !this.dead && !!a && !move.chop && a.t > move.hit - RONIN_SWING && a.t < move.hit + (move.rush ? move.active : 0.04);
     this.fx.update(dt, cutting, move?.penalty, this.enraged);
   }
 

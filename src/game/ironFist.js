@@ -17,8 +17,8 @@ const PROFILE = {
   attacks: { mercenary: true }, // 獵巫者對傭兵只是戒備，鐵拳看到就打
 };
 const PUNCHES = [
-  { damage: 65, pen: 5, width: 1.02, range: 1.72, knock: 6.8, stagger: 0.35 },
-  { damage: 65, pen: 5, width: 1.42, range: 1.85, knock: 7.5, stagger: 0.45, heavy: true },
+  { bash: true, damage: 65, pen: 5, width: 1.02, range: 1.72, knock: 6.8, stagger: 0.35 },
+  { bash: true, damage: 65, pen: 5, width: 1.42, range: 1.85, knock: 7.5, stagger: 0.45, heavy: true },
 ];
 const DASH = { windup: 0.27, speed: 13.2, seconds: 1.14, maxTurn: 0.24, turnRate: 0.56 };
 const GROUND_HIT = {

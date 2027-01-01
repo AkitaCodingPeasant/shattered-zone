@@ -10,6 +10,7 @@ import { COLLECTOR_CLIPS, clipDuration, collectorMotionAt, collectorStance, mixC
 import { Enemy } from './enemy.js';
 import { makeAimLine, muzzleOf } from './models.js';
 import { makeWarning } from './ronin.js';
+import { ENEMY_BLADE } from './meleeTrails.js';
 
 const FADE = 0.09;        // 兩個動作之間的銜接時間
 const SPARK_GAP = 0.05;   // 一次散彈只響一聲
@@ -321,7 +322,7 @@ export class Collector extends Enemy {
     if (a.t < move.hit) { raid.warnOfMelee(this, move, move.hit - a.t, a); return; }
     if (!a.struck) {
       a.struck = true;
-      if (move.arc) raid.effects.slash(a.anchor, this.yaw, move, 0xe8c890, 1);
+      raid.effects.slash(a.anchor, this.yaw, move, ENEMY_BLADE);
       raid.enemySound(this, 'swing');
     } else if (a.t >= move.hit + move.active) return;
     const from = a.anchor;
@@ -330,7 +331,7 @@ export class Collector extends Enemy {
         !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
       a.hits.add(t);
       const hit = raid.hitTarget(t, move.damage, this, from, { kind: 'melee', pen: move.pen });
-      raid.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
+      raid.showMeleeHit(t, Math.atan2(t.pos.x - from.x, t.pos.z - from.z), move, hit);
       if (!hit) continue;
       raid.enemySound(this, 'impact', t.pos);
       raid.knockFrom(t, t.pos.x - from.x, t.pos.z - from.z, move.knock);

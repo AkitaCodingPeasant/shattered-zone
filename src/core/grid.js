@@ -3,6 +3,13 @@ import { kitOpened } from '../data/medkits.js';
 
 const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
 
+/** 整理的順序：同類放一起，大的、貴的在前 */
+function sortOrder(a, b) {
+  const [aw, ah] = itemSize(a, false), [bw, bh] = itemSize(b, false);
+  const da = ITEMS[a.id], db = ITEMS[b.id];
+  return CAT_ORDER[da.cat] - CAT_ORDER[db.cat] || bw * bh - aw * ah || db.value - da.value || a.id.localeCompare(b.id);
+}
+
 /**
  * 格子物品欄（倉庫、口袋、背包內部、容器）。物品佔 itemSize(it) 格，位置記在物品上：
  *   it.x, it.y  左上角的格子；it.r = true 表示轉了 90°
@@ -190,11 +197,7 @@ export class Grid {
   sort() {
     const all = this.items.splice(0);
     const locked = all.filter((it) => it.lock || it.safe), list = all.filter((it) => !it.lock && !it.safe);
-    list.sort((a, b) => {
-      const [aw, ah] = itemSize(a, false), [bw, bh] = itemSize(b, false);
-      const da = ITEMS[a.id], db = ITEMS[b.id];
-      return CAT_ORDER[da.cat] - CAT_ORDER[db.cat] || bw * bh - aw * ah || db.value - da.value || a.id.localeCompare(b.id);
-    });
+    list.sort(sortOrder);
     // 先合併沒鎖定的堆疊，再放回鎖定的，找空位時避開它們
     const loose = list.filter((it) => {
       if (this.stack(it) <= 0) return false;
@@ -206,6 +209,27 @@ export class Grid {
       delete it.r;
       while (this.placeNew(it) > 0) this.h++; // 長到放得下為止，高的物品一次可能要多好幾列
     }
+  }
+
+  /**
+   * 只看某些物品時的排法：緊密排列、不旋轉，只供顯示，不改物品真正的位置。
+   * sources 是 [[欄位名稱, Grid, 所在的背包或容器]]（slots.js 的 nestedSources），所以也能列出容器裡面的。
+   * 回傳 { h 列數（至少 minH）, spots: Map(物品 → { x, y, src 所在欄位, idx 在那個欄位的格子序號, holder }) }，給 gridHTML 的 view 用
+   */
+  compact(sources, test, minH = 1) {
+    const used = new Set(), spots = new Map();
+    const found = sources.flatMap(([src, g, holder]) => g.items.filter((it) => !g.isHidden(it) && test(it)).map((it) => ({ it, src, idx: g.indexOf(it), holder })));
+    let rows = minH;
+    for (const { it, ...from } of found.sort((a, b) => sortOrder(a.it, b.it))) {
+      const [w, h] = this.size(it), cells = (i) => Array.from({ length: w * h }, (_, n) => i + (n % w) + Math.floor(n / w) * this.w);
+      let i = 0;
+      while (used.has(i) || (i % this.w) + w > this.w || cells(i).some((n) => used.has(n))) i++;
+      for (const n of cells(i)) used.add(n);
+      const y = Math.floor(i / this.w);
+      spots.set(it, { x: i % this.w, y, ...from });
+      rows = Math.max(rows, y + h);
+    }
+    return { h: rows, spots };
   }
 
   /** 整理大小固定的格子（容器）：太滿、重排反而放不下時維持原樣 */

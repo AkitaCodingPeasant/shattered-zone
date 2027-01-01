@@ -32,6 +32,12 @@ export function nestedSources(sources) {
     .map((it) => [`${src.startsWith('in.') ? src : `in.${src}`}/${g.indexOf(it)}`, innerGrid(it), it]))] : []));
 }
 
+/** 物品收在 sources 的哪個背包或容器裡（不必打開視窗）：{ src, idx, holder 所在的背包或容器 }，找不到 null */
+export function locateNested(it, sources) {
+  const hit = nestedSources(sources).find(([, g, holder]) => holder && g.has(it) && !g.isHidden(it));
+  return hit ? { src: hit[0], idx: hit[1].indexOf(it), holder: hit[2] } : null;
+}
+
 /** `in.…` 欄位名稱換回欄位；getList(src) 取得最外層的欄位。東西已經不在回傳 null */
 export function nestedList(src, getList) {
   const [base, ...path] = src.slice(3).split('/');
@@ -118,7 +124,7 @@ function swapGridPlan(from, fi, a, to, b) {
 /**
  * 規劃把 from 第 fi 格的物品移到 to 第 ti 格。可以的話回傳執行用的函式，不行回傳 null。
  * 格子欄位：ti 是物品左上角要放的格子；r 放下時的方向；over 是滑鼠指著的格子
- * （指著同種可堆疊的物品或用過的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
+ * （指著同種可堆疊的物品或沒滿的醫療包就合併，指著背包就放進背包裡，放不下時指著大小相同的物品就交換位置）。
  */
 export function planMove(from, fi, to, ti, { r, over, busy } = {}) {
   if (!from || !to || from.readonly || to.readonly || to.takeOnly) return null;

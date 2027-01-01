@@ -263,18 +263,22 @@ function refitAll(save) {
   if (full) stash.sort();
 }
 
-/** 武器改成內建刻印後沒有刻印槽：裝著的銀片退回倉庫 */
-function returnEngraves(save) {
+/** 武器的槽位取消後（改成內建刻印、拿掉槍機槽…）：還裝在上面的配件與銀片退回倉庫 */
+function returnMods(save) {
   const out = [];
   const visit = (list) => {
     for (const it of list || []) {
       if (!it) continue;
-      if (it.mods?.engrave && !weaponSlots(it.id).includes('engrave')) { out.push(it.mods.engrave); delete it.mods.engrave; }
+      for (const [slot, mod] of Object.entries(it.mods ?? {})) {
+        if (!mod || weaponSlots(it.id).includes(slot)) continue;
+        out.push(mod);
+        delete it.mods[slot];
+      }
       visit(it.contents);
     }
   };
   const lo = save.loadout;
-  for (const list of [save.stash, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), ...(save.mail || []).map((m) => m.items)]) visit(list);
+  for (const list of [save.stash, save.table, save.shipment, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), ...[...save.mail || [], ...save.claims || []].map((m) => m.items)]) visit(list);
   if (!out.length) return;
   const g = stashGrid(save); // 不整理倉庫，只找空位補進去
   for (const it of out) g.addGrow(it, 9999);
@@ -531,7 +535,7 @@ function parseSave(raw) {
         s.loadout.vault ||= makeItem('vault_iron');
       }
       splitCalibers(s);
-      returnEngraves(s);
+      returnMods(s);
       s.quests ||= {};
       s.mail ||= [];
       s.crafts ||= {};

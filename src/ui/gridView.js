@@ -16,24 +16,27 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   swap        (物品) => 是不是以物易物：是的話價格改成交換圖示（商人貨架）
  *   offer       (物品) => { ok, tag, why }：不能買的變暗，tag 標在左上角（商人貨架，見 core/progress.js）
  *   lock        true：標出固定（it.lock）與鎖定（it.safe）的物品（倉庫）
+ *   view        只看一部分物品（Grid.compact 的排法）：空格不是拖放目標，整塊的欄位名稱是 filter（放不進去），
+ *               物品仍帶真正所在的 data-src 與格子序號（收在容器裡的是 in.…），所以照樣能拿走、看詳情
  *   hot         true：標出快捷欄的數字鍵 it.hot（口袋、背包）
  */
 export function gridHTML(grid, src, opts = {}) {
-  const { w, h } = grid;
+  const { view } = opts, { w } = grid, h = view?.h ?? grid.h;
   const isActive = typeof opts.active === 'function' ? opts.active : (it) => it === opts.active;
   const { sections } = grid.opts;
   const usable = (x, y) => !sections || sections.some(([sx, sy, sw, sh]) => x >= sx && x < sx + sw && y >= sy && y < sy + sh);
   let html = '';
   for (let i = 0; i < w * h; i++) {
     if (!usable(i % w, Math.floor(i / w))) { html += `<div class="void" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`; continue; }
+    if (view) { html += `<div class="cell empty gbg" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`; continue; }
     const over = Math.floor(i / w) >= (grid.limit ?? Infinity) ? ' over' : ''; // 超出倉庫等級的列：只能拿走
     html += `<div class="cell empty gbg${over}" data-src="${src}" data-idx="${i}" style="grid-column:${(i % w) + 1};grid-row:${Math.floor(i / w) + 1}"></div>`;
   }
   for (const [x, y, sw, sh] of sections ?? []) html += `<div class="sect" style="grid-column:${x + 1}/span ${sw};grid-row:${y + 1}/span ${sh}"></div>`;
-  for (const it of grid.items) {
-    const [iw, ih] = grid.size(it);
-    const idx = it.y * w + it.x;
-    const place = `grid-column:${it.x + 1}/span ${iw};grid-row:${it.y + 1}/span ${ih};`;
+  for (const it of view ? view.spots.keys() : grid.items) {
+    const [iw, ih] = grid.size(it), spot = view?.spots.get(it), { x, y } = spot ?? it;
+    const idx = spot?.idx ?? it.y * w + it.x;
+    const place = `grid-column:${x + 1}/span ${iw};grid-row:${y + 1}/span ${ih};`;
     if (grid.isHidden(it)) {
       html += it === opts.searching
         ? `<div class="cell searching gi" data-src="${src}" data-idx="${idx}" style="${place}"><div class="nm">搜索中…</div><div class="search-bar"><i></i></div></div>`
@@ -42,9 +45,9 @@ export function gridHTML(grid, src, opts = {}) {
     }
     const offer = opts.offer?.(it);
     const cls = [isActive(it) ? 'active' : '', opts.lock && (it.safe ? 'pinned safe' : it.lock ? 'pinned' : ''), it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
-    html += itemCell(it, src, idx, { grid: { x: it.x, y: it.y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: offer?.why, hot: opts.hot && it.hot });
+    html += itemCell(it, spot?.src ?? src, idx, { grid: { x, y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: spot?.holder ? `在${ITEMS[spot.holder.id].name}裡` : offer?.why, hot: opts.hot && it.hot });
   }
-  return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
+  return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${view ? 'filter' : src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
 }
 
 /**

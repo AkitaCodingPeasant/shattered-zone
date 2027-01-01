@@ -127,9 +127,6 @@ export const ROOMS = {
   herbs: { from: 0, area: [[21, 28, 9, 6], [22, 27, 3, 1]], door: [23, 27], levels: HERB_ROOMS },
   workbench: { from: 0, area: [[13, 28, 8, 6]], door: [23, 27], levels: BENCH_ROOMS },
 };
-/** 哪些設施的擴建用得到這樣物品（名稱） */
-export const upgradesUsing = (id) => [['倉庫', STASH_LEVELS.map((l) => l.cost)], ...[...Object.values(ARMORY), ...Object.values(WORKSHOP)].map((a) => [a.name, a.costs])]
-  .filter(([, costs]) => costs.some((c) => c?.items?.some(([need]) => need === id))).map(([name]) => name);
 export const DOLL_SPOTS = [[24, 6], [26, 6], [28, 6]];
 export const DOLL_Y = 0.16;
 export const DOLL_YAW = 0.75;

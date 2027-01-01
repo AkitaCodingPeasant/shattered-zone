@@ -223,6 +223,7 @@ body:has(#name-box:not(.hidden)) #cinema-skip { visibility: hidden; }
 #runes, #runes .arms, #hotbar { display: flex; gap: 4px; }
 #runes { position: relative; }
 #runes .arms { position: absolute; right: calc(100% + 4px); }
+#runes:not(:has(> .rune)):has(+ #hotbar.hidden) .arms { position: static; } /* 沒有符文也沒有快捷欄時，招式自己置中 */
 .rune {
   position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070;
   border-radius: 3px; color: #8f968c; overflow: hidden; text-shadow: 0 1px 2px #000;
@@ -318,7 +319,8 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 #crosshair.target i { background: #ff5a4a; }   /* 準星在敵人上方：此時開火打中會爆擊 */
 #crosshair.crit i { background: #ffd34d; }     /* 剛爆擊 */
 #crosshair.drawn i { background: #7dff6a; }    /* 弓剛拉滿 */
-#crosshair.drawn { filter: drop-shadow(0 0 4px #6fe05a); }
+/* 光暈不能套在整個準星上：瞄準鏡壓暗鏡外的大陰影會跟著發光，把全畫面染綠 */
+#crosshair.drawn :is(i, .dot, .ring) { filter: drop-shadow(0 0 4px #6fe05a); }
 
 /* 快捷欄 4～9：戰局畫面下方、背包與倉庫共用 */
 .hot { position: relative; box-sizing: border-box; width: var(--hs); height: var(--hs); background: rgba(20,24,20,.85); border: 1px solid #556070; border-radius: 3px; }
@@ -354,7 +356,7 @@ button.dev { background: #2a3550; border-color: #4a6090; }
    倉庫與戰局背包依視窗放大到 62px，字不跟著變；兩個除數是最寬、最高的版面各有幾格 */
 @property --cs { syntax: '<length>'; inherits: true; initial-value: 54px; }
 :root { --item-size: 74px; --cs: 50px; }
-#stash { --cs: clamp(50px, round(down, min((100vw - 180px) / 24, (100vh - 330px) / 7.6) * .92, 1px), 57px); --stash-w: max(1560px, calc(var(--cs) * 24 + 124px)); }
+#stash { --cs: clamp(50px, round(down, min((100vw - 180px) / 24, (100vh - 330px) / 7.6) * .92, 1px), 57px); --stash-w: max(1560px, calc(var(--cs) * 24 + 140px)); }
 #inv { --cs: clamp(50px, round(down, min((100vw - 520px) / 20, (100vh - 270px) / 8.3) * .92, 1px), 57px); }
 @media (max-width: 1500px) { #inv { --cs: clamp(50px, round(down, min((100vw - 140px) / 20, (100vh - 270px) / 8.3) * .92, 1px), 57px); } } /* 搜刮時任務欄收起來 */
 .grid { display: grid; gap: 4px; margin-bottom: 10px; }
@@ -837,7 +839,8 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .cr-now button { padding: 4px 12px; font-size: 13px; }
 .cr-clock { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: #e8c470; }
 .cr-clock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.cr-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 0; }
+/* 詳情剛好放得下三格材料，其餘寬度都給配方列表 */
+.cr-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 10px; flex: 1; min-height: 0; }
 .cr-body.single { grid-template-columns: 1fr; }
 .cr-list, .cr-detail { display: flex; flex-direction: column; min-height: 0; padding: 12px; background: #171b17; border: 1px solid #2e342e; border-radius: 6px; box-sizing: border-box; }
 .cr-groups { flex: 1; min-height: 0; overflow-y: auto; }
@@ -881,6 +884,18 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #btn-table-return { margin-left: auto; }
 #btn-table-return { margin-left: auto; padding: 2px 10px; font-size: 13px; }
 #btn-table-close { padding: 2px 8px; }
+/* 倉庫的篩選：貼在格子左邊外側的一直排方形圖示。本身高度 0、不佔版面，格子的位置和其他分頁對齊；寬度要塞得進兩欄之間的空隙 */
+#stash-filter { --fs: clamp(30px, calc((100vh - 300px) / 13 - 2px), 36px); flex-shrink: 0; position: relative; z-index: 1; left: calc(-4px - var(--fs)); top: 2px; display: flex; flex-direction: column; gap: 2px; width: var(--fs); height: 0; }
+#stash-filter button { flex: 0 0 var(--fs); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--fs); height: var(--fs); min-height: 0; padding: 2px; background: #1a1f1a; border: 1px solid #343a34; color: #9aa39a; }
+#stash-filter .ic { width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: brightness(.8); pointer-events: none; }
+#stash-filter .ic.wide { transform: rotate(-35deg) scale(1.25); } /* 長武器斜放 */
+#stash-filter button:is(:hover, .vhover):enabled { background: #2a312a; color: #d8d2c0; }
+#stash-filter button.on { background: #2b2a1c; border-color: #d9a441; color: #ffd27a; }
+#stash-filter button:is(:hover, .vhover, .on):enabled .ic { filter: brightness(1.15); }
+#stash-filter button:disabled { cursor: default; }
+#stash-filter button:disabled .ic { filter: grayscale(1) brightness(.6); opacity: .45; }
+#btn-sort:disabled { opacity: .4; cursor: default; }
+#stash.shipping #stash-filter { display: none; }
 #stash-up { flex-shrink: 0; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 12px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-sizing: border-box; width: calc(var(--cs) * 12 + 22px); }
 #stash-up:not(:empty) { display: flex; }
 #stash-up:empty { display: none; }
@@ -897,7 +912,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .skill-card.locked:is(:hover, .vhover) { border-color: #3a403a; }
 #stash .money { text-align: right; font-size: 26px; color: #8fdf7a; font-weight: 700; }
 /* 所有分頁共用兩個固定寬度的欄位（12 格＋捲軸），切換分頁、我的倉庫／身上裝備時位置都不動 */
-.stash-cols { display: grid; grid-template-columns: repeat(2, minmax(0, calc(var(--cs) * 12 + 42px))); grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 32px; margin-top: 12px; width: 100%; max-width: var(--stash-w); align-self: center;
+.stash-cols { display: grid; grid-template-columns: repeat(2, minmax(0, calc(var(--cs) * 12 + 42px))); grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 48px; margin-top: 12px; width: 100%; max-width: var(--stash-w); align-self: center;
   flex: 1; min-height: 0; padding-bottom: 64px; /* 留給右下角的「準備」 */ }
 .stash-cols > section { display: flex; flex-direction: column; min-height: 0; }
 .stash-cols .stash-scroll { max-height: none; flex: 0 1 auto; min-height: 0; }
@@ -981,6 +996,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .fwin.box-win .igrid { margin: 10px 0 0; }
 .mp-stats { margin-top: 8px; display: grid; align-content: start; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mp-stats .st { display: flex; gap: 5px; align-items: baseline; border-bottom: 1px solid #252a25; padding: 1px 0; }
+.mp-stats .st.wide { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-end; }
 .mp-stats .st span { color: #9aa39a; flex: 1; }
 .mp-stats .st i { color: #777; font-style: normal; }
 /* 和身上的裝備對比（ui/compare.js） */
@@ -989,7 +1005,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .mp-vs b { color: #e8c470; }
 .mp-vs button { padding: 2px 8px; font-size: 12px; }
 .mp-vs button.on { background: #4a3d1c; border-color: #d9a441; color: #ffd27a; }
-.mp-stats .st b { white-space: nowrap; }
+.mp-stats .st b, .mp-stats .st.wide span { white-space: nowrap; }
 .mp-stats .st b.was { color: #8a8f88; font-weight: 400; }
 .mp-stats .flag { grid-column: 1 / -1; color: #e8c470; }
 .mod-panel .up { color: #7fd49a; }

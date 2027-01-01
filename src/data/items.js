@@ -3,8 +3,8 @@ import { hideEntries, randInt, pick } from '../core/util.js';
 import { RUNES, ENGRAVES, SUMMON_RUNES } from './runes.js';
 import { MODS, WEAPON_SLOTS, STAT_KEYS, FLAG_TEXT } from './mods.js';
 import { ARMOR } from './armor.js';
-import { repairCost, wornValue } from './durability.js';
-import { MELEE_ATTACKS } from './meleeAttacks.js';
+import { repair, repairCost, wornValue } from './durability.js';
+import { MELEE_ATTACKS, meleeAlt } from './meleeAttacks.js';
 import { WEAPON_VARIANTS } from './weaponVariants.js';
 import { DEV_KEY_IDS, KEYS } from './keys.js';
 import { JUNK } from './junk.js';
@@ -53,8 +53,9 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
  * 遠程共通：recoilV 後座力（公尺）：準星往遠離角色的方向移動，偏移由玩家用滑鼠修正
  * 物品：rarity 稀有度 1～6（見 RARITY）
  *   blessing 帶在身上就有的效果（game/sunSword.js）：hp 生命上限、heal 每次回復血量、mana 每次回復魔力、every 回復間隔秒數、move 移速倍率、stamina 奔跑不耗體力、freeSkill 位移技能沒有冷卻
+ * alt 副攻擊（Q），是 meleeStats.js 的一段招式。長槍類火器預設是 butt 槍托，配件可以改數值或換成別的；弩是 shove 推擊；近戰依 MELEE_ALT，裝了刻印就沒有
  * 共通：slot（main 主武器 / side 短武器）、ammo（口徑 = 預設彈藥的 id，見 ammo.js）、noise（聲音傳播距離，公尺）
- * 近戰：trail 揮砍軌跡的顏色（不填是白色）、pen 穿甲等級（對胸甲的抗刃）；遠程的穿甲由彈藥決定
+ * 近戰：trail 刀光的顏色（不填是淡藍白色）、pen 穿甲等級（對胸甲的抗近戰）；遠程的穿甲由彈藥決定
  * 瞄準（遠程）：aimView 瞄準時準星方向扇形的視野距離（公尺）、aimPush 瞄準時鏡頭往準星方向推多遠
  *   以下有預設值（WEAPON_DEFAULTS）：aimTime 進入瞄準秒數、aimMove 瞄準時移速倍率、aimCone 瞄準扇形半角（弧度）、
  *   hipSpread 腰射散佈倍率、move 持握時移速倍率、reticle 瞄準時的準心樣式（瞄具決定）
@@ -322,7 +323,10 @@ for (const d of Object.values(ITEMS)) {
   for (const [k, v] of Object.entries(WEAPON_DEFAULTS)) d.weapon[k] ??= v;
   d.weapon.aimView ??= BASE_VIEW;
   d.weapon.aimPush ??= 6;
+  if (d.weapon.kind === 'gun' && d.weapon.slot === 'main') d.weapon.alt ??= MELEE_ATTACKS.butt[0];
+  if (d.weapon.kind === 'xbow' && d.weapon.slot === 'main' && !d.fixedEngrave) d.weapon.alt ??= MELEE_ATTACKS.shove[0];
 }
+for (const [id, d] of Object.entries(ITEMS)) if (d.weapon?.kind === 'melee') d.weapon.alt = meleeAlt(id, d.weapon);
 
 // ---------- 配件（依 mods.js 自動產生 mod_xxx）----------
 for (const [k, m] of Object.entries(MODS)) ITEMS[`mod_${k}`] = { name: m.name, cat: 'mod', value: m.value, stack: 1, rarity: m.rarity, mod: k };
@@ -342,7 +346,7 @@ for (const id of DEV_SUMMON_IDS) {
 }
 
 // ---------- 尺寸 ----------
-const HEAVY_CLASS = 3; // 抗射或抗刃到這一級的胸甲佔 3×3，其他胸甲與衣服 2×3
+const HEAVY_CLASS = 3; // 抗射或抗近戰到這一級的胸甲佔 3×3，其他胸甲與衣服 2×3
 /** 沒列在 SIZES、也沒自己寫 size 的 */
 function defaultSize(d) {
   if (d.weapon) return [2, 1];
@@ -397,6 +401,7 @@ const SHOT_CACHE = new Map();
 /**
  * 武器數值 def 裝上彈藥 ammoId 後的射擊數值（傷害、彈丸數、散佈、穿甲 pen）。快取。
  * 密集霰彈：彈丸變多、每顆傷害變小，總傷害不變。
+ * blast：沒算彈藥的整發傷害（所有彈丸加總），決定槍聲的回音，換彈藥不會改變。
  */
 export function shotDef(def, ammoId) {
   const a = ammoOf(ammoId) || ammoOf(def.ammo);
@@ -407,6 +412,7 @@ export function shotDef(def, ammoId) {
   if (d) return d;
   d = { ...def, pen: a.pen, ammoId };
   const dmg = a.dmg ?? 1;
+  if (d.damage != null) d.blast = d.damage * (d.pellets || 1);
   if (d.damage != null) d.damage *= dmg;
   if (d.dmgMin != null) { d.dmgMin *= dmg; d.dmgMax *= dmg; }
   if (a.pellets && d.pellets) {
@@ -438,8 +444,8 @@ export const engraveFits = (engId, weaponId) => {
 /** 掉落表：[物品 id, 權重, 最小數量, 最大數量]；id 寫 'mod:<稀有度>' 是隨機一個該稀有度的配件，OWN_AMMO 是敵人自己武器的彈藥（ownAmmo）。箱子的在 containers.js，這裡是敵人身上的 */
 export const LOOT = {
   ...Object.fromEntries(Object.entries(CONTAINERS).map(([kind, c]) => [kind, { rolls: c.rolls, entries: c.loot }])),
-  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 9, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
-  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 15, 1, 1], ['kit_fine', 3, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
+  bandit: { rolls: [1, 3], entries: [['tobacco', 20, 1, 2], ['nails', 18, 1, 3], ['kit_basic', 4, 1, 1], ['kit_fine', 2, 1, 1], ['candles', 10, 1, 1], [OWN_AMMO, 12, 4, 10], ['pocketwatch', 3, 1, 1]] },
+  merc: { rolls: [2, 3], entries: [[OWN_AMMO, 40, 6, 14], ['kit_basic', 5, 1, 1], ['kit_fine', 5, 1, 1], ['leather', 15, 1, 2], ['pocketwatch', 5, 1, 1]] },
   captain: { rolls: [2, 4], entries: [['kit_fine', 14, 1, 1], ['letter', 12, 1, 1], ['ruby', 6, 1, 1], ['pocketwatch', 14, 1, 1], ['lamp', 10, 1, 1], ['smuggler_coin', 12, 1, 3], [OWN_AMMO, 15, 10, 20],
     ['potion_regen', 0.4, 1, 1], ['potion_iron', 0.4, 1, 1], ['potion_haste', 0.4, 1, 1], ['potion_focus', 0.4, 1, 1], ['potion_revive', 0.15, 1, 1]] },
 };
@@ -533,7 +539,7 @@ export function rollEnemyPack(tableId, packs = ENEMY_PACKS, swap = {}, own = (id
   for (const [id, p] of packs[tableId] || []) {
     if ((r -= p) < 0) {
       const it = makeItem(own(id));
-      it.contents = rollLoot(tableId, swap);
+      it.contents = rollWorn(LOOT[tableId], swap);
       return it;
     }
   }
@@ -557,6 +563,8 @@ export const usesText = (it) => {
 export const hasDur = (it) => { const d = ITEMS[it.id]; return !!d.armor || (!!d.weapon && !d.noWear); };
 /** 修滿要付的錢；不需要修、不能修、沒有耐久的是 0 */
 export const repairPrice = (it) => (hasDur(it) ? repairCost(it, ITEMS[it.id].value) : 0);
+/** 修理：補滿耐久、扣最大耐久，不收錢 */
+export const repairItem = (it) => repair(it, !!ITEMS[it.id].boss);
 /** 物品本身的價值：依耐久、鑰匙次數與醫療包剩餘耐久折價，不含配件與裡面的東西 */
 export const ownValue = (it) => Math.round(ITEMS[it.id].value * it.qty * usesLeft(it) * (hasDur(it) ? wornValue(it) : 1));
 
@@ -604,12 +612,15 @@ const FIELDS = {
 };
 // 修正 key → 近戰招式欄位
 const COMBO = { damage: 'damage', windup: 'windup', recover: 'recover', knock: 'knock', width: 'width', reach: 'range' };
+// 修正 key → 副攻擊欄位；butt 開頭的只對槍托有效，sweep 開頭的只對橫掃有效
+const ALT = { altKnock: 'knock', altStagger: 'stagger', altWindup: 'windup', altCool: 'cooldown', buttDamage: 'damage', buttPen: 'pen', sweepDamage: 'damage', sweepPen: 'pen' };
 const INT_FIELDS = { mag: 1, pellets: 1, burst: 1 }; // 整數，最少 1
 
-/** 近戰武器的所有招式：連段，加上奔跑中的突進 */
-const stepsOf = (d) => (d.cast ? [...d.combo, d.cast] : d.combo);
+/** 近戰武器的所有招式：連段、內建刻印的招式、受配件影響的副攻擊 */
+const stepsOf = (d) => [...d.combo, d.cast, d.alt?.fixed ? null : d.alt].filter(Boolean);
 
-function applyMod(d, m) {
+/** 套用一批配件：先乘完再加，結果才和安裝順序無關 */
+function applyMods(d, mods) {
   const step = (k, fn) => {
     if (!d.combo || !COMBO[k]) return;
     const f = COMBO[k];
@@ -626,10 +637,16 @@ function applyMod(d, m) {
       if (INT_FIELDS[f]) d[f] = Math.max(1, Math.round(d[f]));
     }
   };
-  for (const [k, v] of Object.entries(m.mul || {})) { field(k, (x) => x * v); step(k, (x) => x * v); }
-  for (const [k, v] of Object.entries(m.add || {})) { field(k, (x) => x + v); step(k, (x) => x + v); }
-  Object.assign(d.flags, m.flags);
-  if (m.reticle) d.reticle = m.reticle;
+  const alt = (k, fn) => {
+    if (!d.alt || !ALT[k] || ['butt', 'sweep'].some((g) => k.startsWith(g) && d.alt.glyph !== g)) return;
+    d.alt[ALT[k]] = fn(d.alt[ALT[k]]);
+  };
+  for (const m of mods) for (const [k, v] of Object.entries(m.mul || {})) for (const on of [field, step, alt]) on(k, (x) => x * v);
+  for (const m of mods) for (const [k, v] of Object.entries(m.add || {})) for (const on of [field, step, alt]) on(k, (x) => x + v);
+  for (const m of mods) {
+    Object.assign(d.flags, m.flags);
+    if (m.reticle) d.reticle = m.reticle;
+  }
 }
 
 const DEF_CACHE = new Map();
@@ -643,14 +660,20 @@ export function effectiveDef(item, preview = null) {
   if (item.mods) for (const [k, m] of Object.entries(item.mods)) if (m) ids[k] = m.id;
   if (preview) { if (preview.id) ids[preview.slot] = preview.id; else delete ids[preview.slot]; }
   const mods = Object.values(ids).map((id) => ITEMS[id].mod).filter(Boolean).map((k) => MODS[k]);
-  if (!mods.length) return base;
+  const engraved = !!ids.engrave && base.kind === 'melee' && !!base.alt; // 刻印取代副攻擊
+  if (!mods.length && !engraved) return base;
   const key = `${item.id}|${Object.keys(ids).sort().map((k) => ids[k]).join(',')}`;
   let d = DEF_CACHE.get(key);
   if (d) return d;
   d = { ...base, flags: {}, combo: base.combo && base.combo.map((s) => ({ ...s })) };
   if (base.cast) d.cast = { ...base.cast };
-  for (const m of mods) applyMod(d, m);
-  if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) s.bleed = true;
+  if (engraved) d.alt = undefined;
+  else if (base.alt) {
+    const swap = mods.find((m) => m.alt); // 先換招式，其他配件再改它的數值
+    d.alt = swap ? { ...MELEE_ATTACKS[swap.alt][0], damage: swap.altDamage } : { ...base.alt };
+  }
+  applyMods(d, mods);
+  if (d.flags.bleed && d.combo) for (const s of stepsOf(d)) if (s !== d.alt || s.heavy) s.bleed = true; // 踢擊、桿身橫掃不會割傷
   DEF_CACHE.set(key, d);
   return d;
 }
@@ -670,6 +693,10 @@ export function modEffects(id) {
     const s = STAT_KEYS[k];
     out.push({ text: `${s.name} ${v > 0 ? '+' : ''}${v}${s.unit || ''}`, sign: Math.sign(v) * s.good });
   }
+  if (m.alt) {
+    const s = MELEE_ATTACKS[m.alt][0];
+    out.push({ text: `Q 改為${s.name}：傷害 ${m.altDamage}、穿甲 ${s.pen}`, sign: 1 });
+  }
   for (const f of Object.keys(m.flags || {})) out.push({ text: FLAG_TEXT[f], sign: 1, flag: true });
   // 好的排前面
   return out.sort((a, b) => b.sign - a.sign);
@@ -685,7 +712,9 @@ export const slotsFor = (id) => (ITEMS[id].weapon.slot === 'side' ? [2] : [0, 1]
 
 /** 依掉落表骰物品。swap：{ 物品 id: 換成的 id }（difficulty.js 的 crateSwap） */
 export const rollLoot = (tableId, swap) => rollTable(LOOT[tableId], swap);
-/** 骰一張掉落表 { rolls, entries }（格式同 LOOT）。醫療包是用過的 */
+/** 同 rollTable，但醫療包是用過的：敵人身上帶的用這個 */
+export const rollWorn = (t, swap) => rollTable(t, swap).map(wearFoundKit);
+/** 骰一張掉落表 { rolls, entries }（格式同 LOOT） */
 export function rollTable(t, swap = {}) {
   const total = t.entries.reduce((s, e) => s + e[1], 0);
   const n = randInt(t.rolls[0], t.rolls[1]);
@@ -694,7 +723,7 @@ export function rollTable(t, swap = {}) {
     let r = Math.random() * total;
     for (const [id, w, min, max] of t.entries) {
       r -= w;
-      if (r <= 0) { out.push(wearFoundKit(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max)))); break; }
+      if (r <= 0) { out.push(makeItem(id.startsWith('mod:') ? pick(MODS_BY_RARITY[id.slice(4)]) : swap[id] ?? id, randInt(min, max))); break; }
     }
   }
   return out;

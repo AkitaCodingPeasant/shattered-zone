@@ -1,7 +1,7 @@
 /**
  * 男爵・巴斯蒂安的戰鬥數值。距離為公尺，時間為秒，角度為弧度；招式內的時間都從該招起手算起。
  *
- * PROFILE：Enemy 的兵種設定。guard 天生護甲：ranged 抗射、melee 抗刃（等級）、magic 抗魔（比例），不會壞、不分頭部。
+ * PROFILE：Enemy 的兵種設定。guard 天生護甲：ranged 抗射、melee 抗近戰（等級）、magic 抗魔（比例），不會壞、不分頭部。
  *   npcDealt、npcTaken：和玩家以外的角色交手時，造成與受到的傷害倍率（由 raid.applyDamage 套用）。
  *   attacks 陣營表之外額外主動攻擊的陣營，hatedBy 反過來看到他就會主動攻擊的陣營（和黑商是死敵）。
  * GUN：shot 每發子彈（damage 傷害、pen 穿甲、range 射程），mag 彈匣，low 剩幾發以下就準備換彈，spread 散佈。
@@ -60,13 +60,13 @@ export const BARON_VOLLEY = {
 
 const AXE = { pen: 4, turn: 6 };
 const SWEEP = { ...AXE, damage: 40, range: 3.2, arc: Math.PI * 0.9, knock: 6 };
-const CLEAVE = { ...AXE, damage: 55, range: 3.8, width: 1.3, knock: 7 };
-export const BARON_SWEEP = { ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, end: 0.83 };
+const CLEAVE = { ...AXE, chop: true, damage: 55, range: 3.8, width: 1.3, knock: 7 };
+export const BARON_SWEEP = { ...SWEEP, ready: 0.14, lock: 0.2, hit: 0.29, active: 0.14, end: 0.78 };
 export const BARON_HOP_SWEEP = {
-  ...SWEEP, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.14, jump: [0.25, 0.61], dist: 4, height: 0.4, lean: 0.6, end: 0.73,
+  ...SWEEP, ready: 0.14, lock: 0.2, hit: 0.29, active: 0.14, jump: [0.2, 0.56], dist: 4, height: 0.4, lean: 0.6, end: 0.68,
 };
-export const BARON_CLEAVE = { ...CLEAVE, ready: 0.26, lock: 0.34, hit: 0.45, active: 0.11, stuck: 0.6, step: 0.9, end: 1.35 };
-export const BARON_COMBO_CLEAVE = { ...CLEAVE, ready: 0.19, lock: 0.25, hit: 0.34, active: 0.1, step: 0.9, end: 0.54 };
+export const BARON_CLEAVE = { ...CLEAVE, ready: 0.21, lock: 0.29, hit: 0.4, active: 0.11, stuck: 0.6, step: 0.9, end: 1.3 };
+export const BARON_COMBO_CLEAVE = { ...CLEAVE, ready: 0.14, lock: 0.2, hit: 0.29, active: 0.1, step: 0.9, end: 0.49 };
 export const BARON_MELEE = { hop: 0.5, cleave: 0.4, cleaveCooldown: 4, front: 0.6 };
 export const BARON_RUSH = { range: 20, maxTime: 4, slideAt: 8, tooClose: 3, cleave: 0.5 };
 

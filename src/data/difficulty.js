@@ -28,6 +28,9 @@ const EARLY_PACKS = {
   captain: [['bag_courier', 0.2], ['bag_hunter', 0.2]],
 };
 
+/** 前期的箱子不出皮革藥包與軍醫藥箱，中期才出現 */
+const EARLY_KITS = { kit_leather: 'kit_fine', kit_chest: 'kit_fine' };
+
 const LEVELS = {
   // 新手圖（柳渡村）：近戰一半、武器普通、反應慢，盔甲 0～3 級
   1: { types: [['bandit', 30], ['swordsman', 20], ['musketeer', 20], ['crossbowman', 30]], maxWeaponRarity: 2, ap: 0, reaction: 1.2,
@@ -38,9 +41,9 @@ const LEVELS = {
     },
     packs: EARLY_PACKS,
     // 保險箱的名匠盔甲換成精工
-    crateSwap: { armor_plate: 'armor_vest', armor_cuirass: 'armor_scale', armor_silvermail: 'armor_scale', helm_great: 'helm_visor', helm_silver: 'helm_visor' } },
+    crateSwap: { ...EARLY_KITS, armor_plate: 'armor_vest', armor_cuirass: 'armor_scale', armor_silvermail: 'armor_scale', helm_great: 'helm_visor', helm_silver: 'helm_visor' } },
   // 新手關（城外夜路）：武器同柳渡村，反應和一般地圖一樣快；裝備與站位寫在 scriptedMaps.js
-  opening: { types: [['bandit', 30], ['swordsman', 20], ['musketeer', 20], ['crossbowman', 30]], maxWeaponRarity: 2, ap: 0, packs: EARLY_PACKS },
+  opening: { types: [['bandit', 30], ['swordsman', 20], ['musketeer', 20], ['crossbowman', 30]], maxWeaponRarity: 2, ap: 0, packs: EARLY_PACKS, crateSwap: EARLY_KITS },
   // 海崖港城：傭兵較常全裝
   2: { mercenaries: { light: 15, regular: 50, full: 35 },
     gear: {

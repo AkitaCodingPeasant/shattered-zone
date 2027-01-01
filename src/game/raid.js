@@ -6,15 +6,15 @@ import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { rollBossSite, simulationStart } from '../data/bossSites.js';
 import { BOSS_SQUADS } from '../data/windpassBosses.js';
 import { ENEMY_AUDIO, MAX_PAN, MIN_AUDIBLE_GAIN } from '../data/enemyAudio.js';
-import { MERCENARY_EVASION_REACTION_WINDOW } from '../data/mercenaryLoadout.js';
+import { MERCENARY_EVASION_REACTION_WINDOW, mercKitDrop } from '../data/mercenaryLoadout.js';
 import { difficultyOf } from '../data/difficulty.js';
 import { DEFAULT_MODE, gameMode } from '../data/gameModes.js';
 import { NEAR_SHOT_RANGE } from '../data/enemyField.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
 import { CRIT_MUL, ENEMY_CRIT_MUL, EXPOSE, HIT_RADIUS } from '../data/combatRules.js';
 import { RONIN_PARRY } from '../data/ronin.js';
-import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, rollLoot, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
-import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList } from '../core/slots.js';
+import { ITEMS, WEAPON_IDS, DEV_WEAPON_IDS, LOOT, rollLoot, rollWorn, rollBossDrops, rollEnemyPack, ownAmmo, BOSS_DROPS, SQUAD_DROPS, BOSS_LOOT_ROLLS, makeItem, fitsSlot, slotsFor, modSlotOf, modFits, weaponSlots, effectiveDef, packOf, boxOf, canUse } from '../data/items.js';
+import { canMoveItem, canWear, moveItem, planSplit, transfer, transferSplit, gridList, partPlace, slotIndexOf, weaponModList, itemDropTarget, packSlotList, nestedList, locateNested } from '../core/slots.js';
 import { AMMO_SLOT, ammoFits, unloadAmmo } from '../core/loadedAmmo.js';
 import { assignHot, hotKey, tidyHot } from '../core/hotbar.js';
 import { Carry, Grid, packGrid, boxGrid, packItems, holds, hiddenItem } from '../core/grid.js';
@@ -90,6 +90,7 @@ import { makeTruce } from './truce.js';
 import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
+import { ENEMY_BLADE } from './meleeTrails.js';
 import { makeWeaponMesh } from './models.js';
 import { buildProp } from './propArt.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
@@ -192,7 +193,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -260,7 +261,7 @@ export class Raid {
     this.indoorCells = info.indoor ? new Uint8Array(map.W * map.H).fill(1) : indoorCells(map); // 槍聲回音用
     this.falls = new Falls(this.world);
     this.paths = new PathQueue(this.world);
-    this.riverTime = this.world.buildMeshes(scene);
+    this.riverTime = this.world.buildMeshes(scene, mapMeshes); // mapMeshes：重新挑戰時沿用上一場的地圖模型（releaseMap）
     this.vision = new Vision(renderer, this.world, scene);
     this.vision.setLamps(sky.lamps);
     this.updateDaylight();
@@ -700,7 +701,7 @@ export class Raid {
     const pockets = new Grid(w, h, [], { only1x1: !e.isBoss });
     const gear = e.spawnGear;
     const swap = ownAmmo(e.weapon?.id);
-    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollLoot(e.t.loot, swap)).flat();
+    const items = gear ? gear.supplies : Array.from({ length: e.isBoss ? BOSS_LOOT_ROLLS : 1 }, () => rollWorn(LOOT[e.t.loot], swap)).flat();
     // haul 指定背什麼、裡面裝什麼 { id, items }（localEventKinds.js）
     e.pack = e.haul ? Object.assign(makeItem(e.haul.id), { contents: e.haul.items }) : gear ? gear.pack : e.isBoss ? null : rollEnemyPack(e.t.loot, this.difficulty.packs, swap, (id) => factionPack(e.faction, id));
     e.bag = new Carry(pockets, () => e.pack);
@@ -1402,8 +1403,8 @@ export class Raid {
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw, def.smoke);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
-    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音
-    const power = def.damage * (def.pellets || 1);
+    // 一發（含所有彈丸）打得越重，回音越明顯；80 傷害以下的槍只有短而小的回音。只看槍本身，不算彈藥的傷害倍率
+    const power = def.blast ?? def.damage * (def.pellets || 1);
     const echo = power < 80 ? 0.35 : Math.min(1, 0.4 + (power - 80) / 100);
     const loud = Math.min(1, (def.noise ?? 36) / 36); // 噪音低的槍（刺客長銃）聽起來也小聲
     if (isPlayer) {
@@ -1701,6 +1702,13 @@ export class Raid {
     this.playMelee(attacker, sound.layers, attacker.pos, 'meleeSwing');
   }
 
+  /** 近戰打到 t 的特效，接在 hitTarget() 之後呼叫。hit 是它的回傳值（false = 隔著掩體或高低差，無效），yaw 是攻擊方向 */
+  showMeleeHit(t, yaw, step, hit, side = 1) {
+    const pos = new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z);
+    if (hit) this.effects.meleeHit(pos, yaw, step, this.hitColor(false), { side, blocked: !!this.lastHit && !this.lastHit.pen });
+    else this.effects.impact(pos, GAP_COLOR);
+  }
+
   /**
    * 近戰判定：扇形（劍、刀）或直線貫穿（長槍）。回傳打中幾個人。
    * struck：突進每一幀都判定時，記錄已經打過的對手（Set），同一趟不重複打，揮砍的特效與聲音也只出一次
@@ -1713,7 +1721,7 @@ export class Raid {
     const side = stepIdx % 2 === 0 ? 1 : -1; // 與 poseWeapon 的揮砍方向一致
     const wdef = attacker.weapon && attacker.weapon.def;
     let blocked = false, pierced = false, struckPos = null;
-    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail ?? 0xffffff : 0xff6060, side);
+    if (fresh) this.effects.slash(attacker.pos, yaw, step, isPlayer ? wdef?.trail : ENEMY_BLADE, side);
     let hits = 0;
     for (const t of this.targetsFor(attacker)) {
       if (t.invuln || t.airborne || struck?.has(t)) continue; // 跳在空中的砍不到（子彈打得到）
@@ -1724,7 +1732,7 @@ export class Raid {
       struck?.add(t);
       if (t.evadeMelee?.(attacker)) continue;
       let dmg = step.damage * dmgMul;
-      const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0 };
+      const o = { kind: 'melee', pen: step.pen ?? wdef?.pen ?? 0, blunt: step.blunt };
       // 背刺：從背後出手，或對方還沒察覺（短刀背刺無視盔甲）
       if (isPlayer && backstabMul > 1 && !t.noBackstab) {
         const behind = Math.abs(angleDiff(t.yaw, Math.atan2(ax - t.pos.x, az - t.pos.z))) > 1.9;
@@ -1735,7 +1743,7 @@ export class Raid {
       }
       if (!this.hitTarget(t, dmg, attacker, attacker.pos, o)) {
         // 隔著掩體砍不痛（攻擊者離掩體超過一格才會發生，例如長槍隔著掩體刺）
-        this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), GAP_COLOR);
+        this.showMeleeHit(t, yaw, step, false);
         if (isPlayer) this.onGapBlocked();
         continue;
       }
@@ -1745,7 +1753,7 @@ export class Raid {
       const kx = dx || dirX, kz = dz || dirZ;
       if (t !== this.player) {
         if ((step.slam || step.dash) && t.isBoss) knock = Math.min(knock, BOSS_KNOCK);
-        if (!t.dead) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
+        if (!t.dead && !(step.alt && t.isBoss)) { addKnock(t, kx, kz, knock * (t.t.poise ?? 1)); t.stagger(stag); }
         if (step.slam && !t.isBoss && !t.dead) t.slam = { t: SLAM_TIME, stun: step.slam };
       } else if (t.alive) this.knockPlayer(kx, kz, knock, 0.15);
       // 配件：鋸齒刃命中造成流血（要打穿盔甲）
@@ -1753,7 +1761,7 @@ export class Raid {
       if (step.bleed && pen && t.status && t.alive) t.status.add('bleed', attacker);
       if (pen) pierced ||= !!this.lastHit.piece; else blocked = true;
       struckPos ??= t.pos;
-      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
+      this.showMeleeHit(t, Math.atan2(kx, kz), step, true, side);
       hits++;
     }
     // 沒有前搖可以提早播的攻擊（拳頭、槍托），在出手時才播揮砍聲
@@ -2147,7 +2155,7 @@ export class Raid {
   }
 
   /**
-   * 經過盔甲後造成傷害。o：kind 'ranged' / 'melee' / 'magic'、pen 穿甲等級、
+   * 經過盔甲後造成傷害。o：kind 'ranged' / 'melee' / 'magic'、pen 穿甲等級、blunt 鈍器、
    * crit 爆擊（遠程看頭盔）、ignoreArmor 無視盔甲（短刀背刺）。結果記在 this.lastHit = { dmg, pen, piece, broke }
    */
   applyDamage(t, dmg, attacker, o = {}) {
@@ -2160,8 +2168,8 @@ export class Raid {
     }
     const noArmor = this.arena?.setup.noArmor; // 競技場的裝甲無效模式
     const r = o.ignoreArmor || noArmor ? { dmg, pen: true, piece: null, broke: false }
-      : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0)
-        : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit);
+      : t.guard ? guardHit(t.guard, dmg, o.kind || 'ranged', o.pen ?? 0, o.blunt)
+        : armorHit(t.armor, dmg, o.kind || 'ranged', o.pen ?? 0, !!o.crit, o.blunt);
     if (t === this.player && !noArmor) r.dmg *= t.damageTaken;
     this.lastHit = r;
     // 任務的「用指定武器擊殺」：記下玩家最後一次用武器造成傷害的是哪把（魔法傷害不算武器）
@@ -2316,6 +2324,7 @@ export class Raid {
     killer?.squad?.onKill(e);
     killer?.reportKill?.(e);
     const items = [...(e.bag?.pockets.items ?? []), ...(e.unpackedLoot ?? [])];
+    if (e.spawnGear) items.push(...mercKitDrop([...items, ...(e.pack?.contents ?? [])]));
     let heldSlot = e.weapon ? slotsFor(e.weapon.id)[0] : null;
     const weapons = Array(SLOT_COUNT).fill(null);
     const armor = [e.armor[0] ?? null, e.armor[1] ?? null];
@@ -2759,7 +2768,10 @@ export class Raid {
     return null;
   }
 
-  /** 物品在哪一格：{ src, idx }（找不到 null） */
+  /** 候選配件的來源，裡面的背包與容器也算 */
+  nestRoots() { const p = this.player; return [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]; }
+
+  /** 物品在哪一格：{ src, idx }（找不到 null）；收在沒打開的容器裡時 src 是 in.…，另外帶 holder */
   locate(it) {
     if (!it) return null;
     for (const src of ['weapon', 'armor', 'rune', 'packslot', 'pocket', 'pack', 'vault', ...BODY_SLOTS, 'bodyPack', 'loot', 'bodyOverflow', ...this.ui.fw.wins.filter((w) => !w.host).map((w) => `open.${w.id}`)]) {
@@ -2768,7 +2780,7 @@ export class Raid {
       const i = l.grid ? (l.grid.isHidden(it) ? -1 : l.grid.indexOf(it)) : slotIndexOf(l, it, l.packSlot ? 1 : SLOT_COUNT);
       if (i >= 0) return { src, idx: i };
     }
-    return null;
+    return locateNested(it, this.nestRoots()); // 從候選配件打開的詳情：收在沒打開的容器裡
   }
 
   /** 屍體：先放背包、再放口袋，尺寸都固定；其他容器放不下時往下長，地面還會自動整理 */
@@ -3080,7 +3092,7 @@ export class Raid {
     const toVault = !boxOf(it) && boxGrid(this.player.vault)?.accepts(it) ? [{ act: 'vault', label: '放進鐵匣' }] : [];
     if (boxOf(it)) {
       // 鐵匣裡的容器拿不出來，只能打開
-    } else if (isLootSource(loc.src)) {
+    } else if (isLootSource(loc.src) || loc.src.startsWith('in.')) {
       if (d.weapon || d.armor || d.rune || packOf(it)) btns.push({ act: 'equip', label: packOf(it) ? '背上' : d.armor ? '穿上' : '裝備' });
       btns.push({ act: 'take', label: '拿取' }, ...toVault);
     } else if (loc.src === 'vault') {
@@ -3199,13 +3211,14 @@ export class Raid {
    * 預先編譯著色器：戰局中途才會出現的物件（特效、箭矢、撿到的武器）各放一個進場景，
    * 編譯完再收回，避免第一次開火、揮砍時才編譯而卡頓。
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
+   * onCompiled：編譯完、試畫之前呼叫，這時才能釋放上一場（太早放，共用的著色器要重編）。
    */
-  async prewarm() {
+  async prewarm(onCompiled = null) {
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
     const weaponIds = [...WEAPON_IDS, ...DEV_WEAPON_IDS];
-    this.effects.prewarm(weaponIds.flatMap((id) => [...ITEMS[id].weapon.combo ?? [], ITEMS[id].weapon.cast ?? []].flat()));
+    this.effects.prewarm(ITEMS.longsword.weapon.combo[0]);
     const samples = new THREE.Group();
     for (const k in PROJ) samples.add(new THREE.Mesh(PROJ[k].geo, PROJ[k].mat));
     for (const id of weaponIds) samples.add(makeWeaponMesh(id));
@@ -3230,6 +3243,7 @@ export class Raid {
     const restore = [];
     try {
       await r.compileAsync(this.scene, this.camera);
+      onCompiled?.();
       // 再真的畫一次：有些顯示卡驅動到第一次拿來畫才真正編譯完，戰鬥中第一次出現時會卡上百毫秒。
       // 暫時關掉視錐剔除、顯示所有隱藏物件（看不到的敵人、預警範圍、瞄準線），陰影與敵人輪廓也一起畫
       this.scene.traverse((o) => {
@@ -3281,9 +3295,21 @@ export class Raid {
     this.vision.resize();
   }
 
-  dispose() {
+  /** 戰局已經結束、先不釋放（重新挑戰）：放開 HUD，之後還是要呼叫 dispose() */
+  park() {
     this.cutscenes.abort();
     this.ui.unbind();
+  }
+
+  /** 交出地圖的模型，給同一張地圖的下一場用。之後這一場不能再畫 */
+  releaseMap() {
+    this.vision.cutaway.select(() => false);
+    return this.world.takeMeshes(this.scene);
+  }
+
+  dispose() {
+    this.cutscenes.abort();
+    if (this.ui.raid === this) this.ui.unbind(); // 下一場可能已經接上 HUD
     this.player.runes.dispose();
     this.ground.dispose();
     for (const view of this.groundSamples ?? []) view.dispose(); // 載入失敗時還沒有樣本

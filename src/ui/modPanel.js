@@ -2,7 +2,7 @@ import { ITEMS, BOSS_NAMES, CAT_COLOR, KIND_NAME, SLOT_NAME, effectiveDef, weapo
 import { fmt } from '../core/util.js';
 import { MOD_SLOTS, FLAG_TEXT } from '../data/mods.js';
 import { AMMO_SLOT, loadedAmmo } from '../core/loadedAmmo.js';
-import { afterText, compareHead, compareRow } from './compare.js';
+import { afterText, compareHead, compareRow, rowClass } from './compare.js';
 import { FIXED } from '../core/slots.js';
 import { itemCell, iconHTML, ammoTip, rarityColor, rarityPrefix, durLines } from './itemCell.js';
 
@@ -34,6 +34,15 @@ const AIM = [
   ['腰射散佈', (d) => d.hipSpread * 100, (v) => `${n0(v)}%`, -1],
 ];
 
+// 副攻擊。沒有的武器是 0，整列不顯示
+const ALT = [
+  ['副攻擊（Q）', (d) => d.alt?.damage ?? 0, (v, d) => (d.alt ? `${d.alt.name} ${n1(v)}・穿甲 ${d.alt.pen}・${d.alt.blunt ? '鈍器' : '利器'}` : '—'), 1],
+  ['副攻擊前搖', (d) => d.alt?.windup ?? 0, (v) => (v ? `${v.toFixed(2)}s` : '—'), -1],
+  ['副攻擊冷卻', (d) => d.alt?.cooldown ?? 0, (v, d) => (v ? `${n1(v)}s` : d.alt ? '無' : '—'), -1],
+  ['副攻擊擊退', (d) => d.alt?.knock ?? 0, (v) => (v ? `${n1(v)}m` : '—'), 1],
+];
+const OPTIONAL = new Set(['連發', '拉栓／上弦', ...ALT.map(([name]) => name)]); // 兩邊都沒有就不列
+
 /** 依武器種類列出要顯示的數值：[名稱, 取值, 格式, good(1 越大越好 / -1 越小越好 / 0 中性)] */
 function statDefs(kind) {
   const move = ['持握移速', (d) => (d.move ?? 1) * 100, (v) => `${n0(v)}%`, 1];
@@ -47,9 +56,9 @@ function statDefs(kind) {
       ['前搖', (d) => c0(d).windup, (v) => `${v.toFixed(2)}s`, -1],
       ['收招', (d) => c0(d).recover, (v) => `${v.toFixed(2)}s`, -1],
       ['擊退', (d) => c0(d).knock ?? (c0(d).heavy ? 1 : 0.5), (v) => `${n1(v)}m`, 1],
-      ['穿甲', (d) => d.pen ?? 0, (v, d) => `${n0(v)} 級`, 1],
+      ['穿甲', (d) => d.pen ?? 0, (v, d) => `${n0(v)} 級・${c0(d).blunt ? '鈍器' : '利器'}`, 1],
       ['背刺', (d) => d.backstab, (v, d) => `×${n1(v)}${d.backstabPierce ? '（無視盔甲）' : ''}`, 1],
-      noise, move,
+      noise, move, ...ALT,
     ];
   }
   if (kind === 'bow') {
@@ -75,7 +84,7 @@ function statDefs(kind) {
     ['拉栓／上弦', (d) => d.cycle || 0, (v) => (v ? `${n1(v)}s` : '—'), -1],
     ['換彈時間', (d) => d.reload, (v, d) => (d.reloadEach ? `每發 ${v.toFixed(2)}s` : `${n1(v)}s`), -1],
     ['後座', (d) => d.recoilV, (v) => n1(v), -1],
-    noise, move, ...AIM,
+    noise, move, ...AIM, ...ALT,
   ].filter(Boolean);
 }
 
@@ -88,9 +97,9 @@ function compareRows(cur, base) {
   return statDefs(cur.kind).map(([name, get, text, good]) => {
     const from = other.get(name);
     const b = get(cur), a = from ? from[1](base) : b;
-    if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
+    if (OPTIONAL.has(name) && !a && !b) return '';
     const to = text(b, cur), was = from ? from[2](a, base) : to;
-    const unlike = (name === '拉栓／上弦' && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
+    const unlike = (name !== '連發' && OPTIONAL.has(name) && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
     return compareRow(name, a, b, was, to, unlike ? 0 : good);
   }).join('');
 }
@@ -101,10 +110,10 @@ export function statsHTML(item, preview = null, vs = null) {
   const next = preview ? effectiveDef(item, preview) : cur;
   const rows = vs && !preview ? compareRows(cur, effectiveDef(vs)) : statDefs(cur.kind).map(([name, get, fmt, good]) => {
     const a = get(cur), b = get(next);
-    if ((name === '連發' || name === '拉栓／上弦') && !a && !b) return '';
+    if (OPTIONAL.has(name) && !a && !b) return '';
     const diff = Math.abs(b - a) > 1e-6;
     const cls = !diff ? '' : good === 0 ? 'mid' : (b > a) === (good > 0) ? 'up' : 'down';
-    return `<div class="st"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;
+    return `<div class="${rowClass(name)}"><span>${name}</span><b>${fmt(a, cur)}</b>${diff ? `<i>→</i><b class="${cls}">${afterText(fmt(a, cur), fmt(b, next))}</b>` : ''}</div>`;
   }).join('');
   const flags = Object.keys(next.flags || {}).map((f) => {
     const isNew = !(cur.flags && cur.flags[f]);

@@ -8,14 +8,14 @@
 export const MEDKITS = {
   kit_basic:   { name: '簡易布包', value: 200, rarity: 1, size: [1, 1], kit: { dur: 50, open: 1, rate: 25 } },
   kit_leather: { name: '皮革藥包', value: 1200, rarity: 2, size: [2, 1], kit: { dur: 450, open: 2.5, rate: 15 } },
-  kit_fine:    { name: '精製藥包', value: 900, rarity: 3, size: [1, 1], kit: { dur: 200, open: 2, rate: 15 } },
+  kit_fine:    { name: '精製藥包', value: 600, rarity: 3, size: [1, 1], kit: { dur: 200, open: 2, rate: 15 } },
   kit_roll:    { name: '戰地捲包', value: 3000, rarity: 3, size: [3, 1], kit: { dur: 500, open: 1.2, rate: 25 } },
   kit_chest:   { name: '軍醫藥箱', value: 4000, rarity: 4, size: [2, 2], kit: { dur: 1200, open: 3.5, rate: 15 } },
 };
 
 /** 止一次血扣的耐久 */
 export const BLEED_COST = 5;
-/** 撿到的醫療包都是用過的：剩下幾成（隨機） */
+/** 敵人身上的醫療包都是用過的：剩下幾成（隨機）。箱子裡的是全新的 */
 const FOUND_LEFT = [0.3, 1];
 
 /** 剩下多少耐久 */
@@ -24,8 +24,8 @@ export const kitLeft = (it) => it.left ?? MEDKITS[it.id].kit.dur;
 export const kitOpened = (it) => !!MEDKITS[it.id] && it.left != null;
 
 const kitFull = (it) => kitLeft(it) >= MEDKITS[it.id].kit.dur;
-/** a 的耐久能不能倒進 b：同一種、兩包都不是滿的 */
-export const kitsMerge = (a, b) => !!MEDKITS[a.id] && a.id === b.id && !kitFull(a) && !kitFull(b);
+/** a 的耐久能不能倒進 b：同一種，b 不是滿的（a 可以是全新的） */
+export const kitsMerge = (a, b) => !!MEDKITS[a.id] && a.id === b.id && !kitFull(b);
 /** 把 a 的耐久倒進 b，補到滿為止。a 用光了回傳 true，由呼叫的人拿掉；登記的數字鍵在 b 沒有登記時移過去 */
 export function mergeKits(a, b) {
   const all = kitLeft(a) + kitLeft(b), dur = MEDKITS[b.id].kit.dur;
@@ -36,7 +36,7 @@ export function mergeKits(a, b) {
   return true;
 }
 
-/** 掉落的醫療包變成用過的，直接改傳入的物品；其他物品不動 */
+/** 敵人帶的醫療包變成用過的，直接改傳入的物品；其他物品不動 */
 export function wearFoundKit(it) {
   if (!MEDKITS[it.id]) return it;
   const [a, b] = FOUND_LEFT;

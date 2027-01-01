@@ -46,7 +46,7 @@ const common = (list) => [...list].sort((a, b) => b[1] - a[1])[0][0];
 const TARGETS = [
   { name: '無甲 100 HP', hp: 100, body: null, head: null },
   { name: '全裝傭兵 抗射 6', hp: 110, body: 'armor_rampart', head: 'helm_rampart' },
-  { name: '全裝傭兵 抗刃 6', hp: 110, body: 'armor_bladebreak', head: 'helm_great' },
+  { name: '全裝傭兵 抗近戰 6', hp: 110, body: 'armor_bladebreak', head: 'helm_great' },
   ...Object.keys(ENEMY_ARMOR).map((k) => ({
     name: ENEMY_TYPES[k].name, hp: ENEMY_TYPES[k].hp, body: common(ENEMY_ARMOR[k].body), head: common(ENEMY_ARMOR[k].head),
   })),

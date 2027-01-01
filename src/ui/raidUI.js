@@ -183,7 +183,17 @@ export class RaidUI {
     document.body.classList.remove('in-raid');
   }
 
+  /** 左上角訊息。同樣的內容還在畫面上時不再加一則，只重新計時並移到最下面 */
   message(text, color = '#e8e8e8') {
+    const i = this.msgList.findIndex((m) => m.div.textContent === text);
+    if (i >= 0) {
+      const [m] = this.msgList.splice(i, 1);
+      m.t = 5;
+      m.div.style.color = color;
+      if (m.div !== this.el.msgs.lastChild) this.el.msgs.appendChild(m.div);
+      this.msgList.push(m);
+      return;
+    }
     const div = document.createElement('div');
     div.className = 'msg';
     div.style.color = color;
@@ -261,6 +271,13 @@ export class RaidUI {
       const flow = p.flow && p.flow.def === eng ? p.flow.t : 0;
       const cls = flow > 0 || p.spell || cw.melee?.cast ? 'active buff' : rb.mana < eng.mana ? 'nomana' : 'ready';
       arms.push(skillCell('Q', idOf(ENGRAVES, eng), eng.name, `engrave ${cls}`, { mana: eng.mana, left: flow }));
+    }
+    const alt = !eng && cw?.def.alt;
+    if (alt) {
+      // 沒有冷卻的（刺刀）只剩打完這一下的零頭，不顯示；別把槍留下的冷卻還是要顯示
+      const rest = alt.cooldown ? 0 : alt.windup + alt.recover;
+      const cd = cw.melee?.alt || p.altCooldown <= rest ? 0 : p.altCooldown;
+      arms.push(skillCell('Q', alt.glyph, alt.name, cw.melee?.alt ? 'active buff' : cd > 0 ? 'cooling' : 'ready', { left: cd }));
     }
     setMarkup(el.runes, `<div class="arms">${arms.join('')}</div>${runes.join('')}`);
     // 位移技能：每次一段，用掉的那段隨冷卻補滿，滿了才亮
@@ -544,6 +561,7 @@ export class RaidUI {
       const base = loc.src.split('.')[0];
       const where = base === 'weapon' ? SLOT_LABELS[loc.idx] : base === 'loot' ? loot.label
         : base === 'open' ? `${holds(p.vault, this.fw.get(loc.src.slice(5)).item) ? '貼身鐵匣' : loot.label}・${ITEMS[this.fw.get(loc.src.slice(5)).item.id].name}`
+        : base === 'in' ? `${WHERE[loc.src.slice(3).split('/')[0]]}・${ITEMS[loc.holder.id].name}`
         : base === 'bodyWeapon' ? `${loot.label}・${SLOT_LABELS[loc.idx]}`
         : base === 'bodyArmor' ? `${loot.label}・${ARMOR_SLOT_NAME[ARMOR_SLOTS[loc.idx]]}`
         : base === 'bodyOverflow' ? `${loot.label}・散落物品`
@@ -558,7 +576,7 @@ export class RaidUI {
         const slots = weaponSlots(it.id);
         win.modSel = clampModSel(win.modSel, it.id);
         const key = slots[win.modSel];
-        const candidates = editable && key ? modCandidates(it.id, key, [['pocket', p.pockets], ['pack', p.bag.pack], ['vault', boxGrid(p.vault)]]) : [];
+        const candidates = editable && key ? modCandidates(it.id, key, r.nestRoots()) : [];
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, vs, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }), () => reserveStats(win, key, candidates));
       } else if (box && !win.info) {

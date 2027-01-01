@@ -8,7 +8,7 @@ import { armorHit } from '../data/armor.js';
 import { STATUS } from '../data/status.js';
 import {
   AIM_MUL, BLOOM_MAX, BOW_COOL, CHAIN_AT, CRIT_MUL, HIP_MUL, HIT_RADIUS,
-  MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL, settleBloom,
+  MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL, hipAdd, settleBloom,
 } from '../data/combatRules.js';
 
 /** 打空後裝滿要幾秒（逐發裝填 = 每發秒數 × 彈匣） */
@@ -27,7 +27,7 @@ export function timeline(def, shot, n) {
     for (let i = 0; i < n; i++) {
       const s = def.combo[i % def.combo.length];
       t += s.windup;
-      out.push({ t, dmg: s.damage, pellets: 1, pen: s.pen ?? def.pen, spread: 0, bleed: !!s.bleed });
+      out.push({ t, dmg: s.damage, pellets: 1, pen: s.pen ?? def.pen, spread: 0, bleed: !!s.bleed, blunt: !!s.blunt });
       t += s.recover * (s.chainAt ?? CHAIN_AT);
     }
     return out;
@@ -65,7 +65,7 @@ function realSpread(def, { spread, bloom = 0 }, sit) {
   const pel = (def.pellets || 1) > 1;
   const mul = sit.aim ? (pel ? PELLET_AIM_MUL : AIM_MUL) : (pel ? PELLET_HIP_MUL : HIP_MUL);
   const own = sit.aim ? mul : mul * (def.hipSpread ?? 1); // 射擊擴散不乘 hipSpread
-  return (spread + (sit.moving ? (def.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0)) * own + bloom * mul;
+  return (spread + (sit.moving ? (def.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0)) * own + bloom * mul + (sit.aim ? 0 : hipAdd(def));
 }
 
 /** 準星對準時，一顆彈丸在距離 dist 打中人的機率（角度是兩個亂數相加的三角分佈，見 raid.js 的 fireHitscan） */
@@ -99,7 +99,7 @@ function kill(def, events, sit) {
     const crit = sit.crit && def.kind !== 'melee';
     const raw = e.dmg * e.pellets * hitChance(def, e, sit) * (crit ? CRIT_MUL : 1);
     if (raw > 0) {
-      const r = armorHit(armor, raw, def.kind === 'melee' ? 'melee' : 'ranged', e.pen, crit);
+      const r = armorHit(armor, raw, def.kind === 'melee' ? 'melee' : 'ranged', e.pen, crit, e.blunt);
       hp -= r.dmg;
       if (e.bleed && r.pen) {
         if (stacks.length >= bleed.max) stacks.shift();

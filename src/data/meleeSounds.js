@@ -7,7 +7,7 @@
  *   中頻（1kHz 附近）刻意留空，那裡太多就會變成「咻咻」聲。
  *   rise 幾秒到最響（出刀前這麼早開始播，最響時剛好打中）、dur 長度、edge 破空聲 [頻率, 音量]、
  *   body 低頻與高頻的主體 [[頻率, 音量], …]、punch 最響時的低音 [頻率, 音量]、ring 刀身餘音 [頻率下緣, 音量]（拳頭沒有）
- * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist
+ * STYLES：武器 id → 揮砍種類與命中種類。沒列到的近戰武器當成劍，不是近戰武器（拳頭、槍托）用 fist。ALT_STYLES：副攻擊的圖示 id（glyph）→ 同樣的兩種，沒列到的照武器
  */
 export const PLAYER_MELEE_VOLUME = 0.6;
 const SWING_LEVEL = 1; // 整體揮砍聲的大小，命中聲不受影響
@@ -25,7 +25,8 @@ const STYLES = {
   hatchet: ['sword', 'chop'], poleaxe: ['heavy', 'chop'], greatsword: ['heavy', 'chop'], sun_sword: ['heavy', 'chop'],
   warhammer: ['heavy', 'blunt'], gate_hammer: ['heavy', 'blunt'],
 };
-const styleOf = (weapon) => (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : ['fist', 'blunt']);
+const ALT_STYLES = { bayonet: STYLES.spear, kick: ['fist', 'blunt'], sweep: ['heavy', 'blunt'] };
+const styleOf = (weapon, step) => ALT_STYLES[step?.glyph] ?? (weapon?.kind === 'melee' ? STYLES[weapon.id] ?? ['sword', 'cut'] : ['fist', 'blunt']);
 
 function swing({ rise, dur, edge, body, punch, ring }, { stab, heavy }) {
   // 刺擊比較短、比較尖；重擊比較慢、比較低，低頻更大、拖得更久
@@ -47,7 +48,7 @@ function swing({ rise, dur, edge, body, punch, ring }, { stab, heavy }) {
 const cache = new Map();
 /** 揮砍聲：{ lead 要提早幾秒播, layers } */
 export function swingSound(weapon, step) {
-  const [kind] = styleOf(weapon), stab = !!step.width, heavy = !!step.heavy, key = `${kind}|${stab}|${heavy}`;
+  const [kind] = styleOf(weapon, step), stab = !!step.width, heavy = !!step.heavy, key = `${kind}|${stab}|${heavy}`;
   if (!cache.has(key)) cache.set(key, swing(SWINGS[kind], { stab, heavy }));
   return cache.get(key);
 }
@@ -105,7 +106,7 @@ export function groundLayers(weapon, step) {
 
 /** 命中聲。blocked：被盔甲擋下，pierced：打穿了盔甲 */
 export function hitLayers(weapon, step, { blocked, pierced }) {
-  const kind = styleOf(weapon)[1], type = step.width && kind !== 'blunt' ? 'stab' : kind;
+  const kind = styleOf(weapon, step)[1], type = step.width && kind !== 'blunt' ? 'stab' : kind;
   return (blocked ? ARMOR : pierced ? PIERCED : FLESH)[type];
 }
 

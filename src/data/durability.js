@@ -20,9 +20,9 @@ const WORN_SPREAD = 1.3, WORN_MELEE = 0.75;
 const JAM_PER_DAMAGE = 0.08 / 90, JAM_MAX = 0.1, JAM_BROKEN = 2;
 export const JAM_CLEAR = 1, JAM_SAFE = 3;
 
-/** 修理：費用＝物品價值 × 修復的比例 × REPAIR_COST；最大耐久少掉修復量的 REPAIR_LOSS */
+/** 修理：費用＝物品價值 × 修復的比例 × REPAIR_COST；最大耐久少掉修復量的 REPAIR_LOSS（relic 是 Boss 武器，壽命較短；Boss 盔甲照一般盔甲） */
 export const REPAIR_COST = 0.35;
-const REPAIR_LOSS = { weapon: 0.1, armor: 0.15 };
+const REPAIR_LOSS = { weapon: 0.1, relic: 0.25, armor: 0.15 };
 const SCRAP = 0.4; // 最大耐久剩原始的這個比例就不能再修
 
 /** 敵人掉落的武器是用過的：最大耐久是原始的幾成（隨機） */
@@ -55,9 +55,10 @@ export function repairCost(it, value) {
   const lost = maxDurOf(it) - durOf(it);
   return lost <= 0.5 || isScrap(it) ? 0 : Math.max(10, Math.round(value * (lost / baseDur(it)) * REPAIR_COST));
 }
-export function repair(it) {
+/** 修到滿。一般從 items.js 的 repairItem() 呼叫；relic：是不是 Boss 武器 */
+export function repair(it, relic) {
   const base = baseDur(it), max = maxDurOf(it);
-  const loss = (max - durOf(it)) * (ARMOR[it.id] ? REPAIR_LOSS.armor : REPAIR_LOSS.weapon);
+  const loss = (max - durOf(it)) * REPAIR_LOSS[ARMOR[it.id] ? 'armor' : relic ? 'relic' : 'weapon'];
   it.maxDur = Math.round(Math.max(base * SCRAP, max - loss) * 10) / 10;
   it.dur = it.maxDur;
 }

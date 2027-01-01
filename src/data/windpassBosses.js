@@ -11,7 +11,7 @@ export const HUNTER_PREFERRED_DISTANCE = 80;
 const buttstrokeBase = MELEE_ATTACKS.dagger[0];
 export const HUNTER_BUTTSTROKE = {
   ...buttstrokeBase,
-  name: '槍托推擊',
+  name: '槍托推擊', blunt: true,
   arc: Math.PI * 2 / 3, windup: 0.075, recover: 0.14,
   windupPose: { ...buttstrokeBase.windupPose, grip: [0.04, -0.07, -0.12], blade: [0.11, 1.93, -0.08] },
   impactPose: { ...buttstrokeBase.impactPose, grip: [-0.035, -0.06, 0.25], blade: [0.02, 2.65, 0.13] },

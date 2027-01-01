@@ -18,11 +18,11 @@
  *   motes 沿路飄散的光點：gap 每隔幾公尺一顆，size 大小，life 各自飄多久，drift 往四周飄的速度，rise 往上飄的速度。
  */
 export const STAG_PROFILE = {
-  hp: 240, speed: 4.2, run: 6.4, view: 34, fov: Math.PI * 0.8, reaction: 0.1, poise: 0.5, dmgMul: 1,
+  hp: 240, speed: 2.94, run: 4.48, view: 34, fov: Math.PI * 0.8, reaction: 0.1, poise: 0.5, dmgMul: 1,
   weapon: 'longbow', armor: ['tribe_hide', null], loot: 'captain',
 };
 
-export const STAG_AI = { near: 14, far: 22, glide: 4.2, turn: 9, flip: [0.9, 2], giveUp: 6, leash: 60 };
+export const STAG_AI = { near: 14, far: 22, glide: 2.94, turn: 9, flip: [0.9, 2], giveUp: 6, leash: 60 };
 
 export const STAG_SHOT = {
   ready: 40, draw: 0.6, lock: 0.1, slow: 0.75, gap: [0.6, 1], warn: 0.25,

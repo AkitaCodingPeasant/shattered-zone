@@ -4,7 +4,9 @@
  *   weapons  [主武器, 主武器, 副武器]，武器可以寫成 [物品 id, { 槽: 配件 id }]
  *   ammo     帶的彈藥，每種 70 發，合用的武器會先裝好
  *   armor    [胸甲, 頭盔]；runes 符文；skill 位移技能；pack 背包；medkits 精製藥包數量
+ * SIM_KIT 每一套（包含自己的裝備）都另外附一個的醫療包：id 物品、key 登記在快捷欄的哪個數字鍵
  */
+export const SIM_KIT = { id: 'kit_roll', key: 4 };
 export const LOADOUT_GROUPS = { normal: '一般', elite: '頂級' };
 
 const ELITE_SWORD = ['knightsword', { engrave: 'eng_wave', pommel: 'mod_lightgrip_4', blade: 'mod_serrated' }];

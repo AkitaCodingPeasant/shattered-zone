@@ -12,6 +12,7 @@ import { Enemy } from './enemy.js';
 import { makeAimLine, muzzleOf, tintAimLine } from './models.js';
 import { makeWarning } from './ronin.js';
 import { blendRoninPose, captureRoninPose } from './roninMotion.js';
+import { ENEMY_BLADE } from './meleeTrails.js';
 
 const TARGET_MARGIN = 0.2;  // 判定比地面預警多容許的身體寬度
 const VELOCITY_LAG = 0.08;  // 估計目標速度的平滑時間
@@ -460,7 +461,7 @@ export class Baron extends Enemy {
     else {
       if (!a.struck) {
         a.struck = true;
-        raid.effects.slash(a.anchor, this.yaw, move, 0xff6a5a, 1);
+        raid.effects.slash(a.anchor, this.yaw, move, ENEMY_BLADE);
         raid.enemySound(this, 'swing');
         if (a.kind === 'cleave' || a.kind === 'comboCleave') raid.enemySound(this, 'groundHit');
         this.strike(a, move);
@@ -500,7 +501,7 @@ export class Baron extends Enemy {
         !world.hasLOS(from.x, from.z, t.pos.x, t.pos.z, from.y)) continue;
       a.hits.add(t);
       const hit = raid.hitTarget(t, move.damage, this, from, { kind: 'melee', pen: move.pen });
-      raid.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), hit ? raid.hitColor(false) : 0x9a9a9a);
+      raid.showMeleeHit(t, Math.atan2(t.pos.x - from.x, t.pos.z - from.z), move, hit);
       if (!hit) continue;
       raid.enemySound(this, 'impact', t.pos);
       raid.knockFrom(t, t.pos.x - from.x, t.pos.z - from.z, move.knock);

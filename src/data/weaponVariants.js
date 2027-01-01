@@ -211,7 +211,7 @@ export const WEAPON_VARIANTS = {
   // 戰鎚：破甲與硬直強；距離短、不能刀返
   warhammer: {
     name: '戰鎚', base: 'longsword', cat: 'weapon', value: 4000, stack: 1, rarity: 3,
-    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 6, combo: MELEE_ATTACKS.warhammer },
+    weapon: { kind: 'melee', slot: 'main', noise: 5, backstab: 1.5, pen: 4, combo: MELEE_ATTACKS.warhammer },
   },
   // 轉管手槍：短武器連開五發；很散、裝填久
   pepperbox: {

@@ -28,7 +28,7 @@ import { KitUse, missingHp } from './kitUse.js';
 import { PotionUse } from './potionUse.js';
 import { RUNE_KEYS, ENGRAVE_KEY, ENGRAVES } from '../data/runes.js';
 import { BLADE_PARRY } from '../data/bladeParry.js';
-import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL } from '../data/combatRules.js';
+import { AIM_MUL, BOW_COOL, HIP_MUL, MOVE_SPREAD, MOVE_SPREAD_BOW, PELLET_AIM_MUL, PELLET_HIP_MUL, hipAdd } from '../data/combatRules.js';
 import { stepKnock, drawHeight } from '../core/util.js';
 
 const CAST_ANIM = 0.45; // 施放符文後左手前伸的動畫秒數
@@ -40,6 +40,8 @@ export const SLOT_COUNT = 3; // 0、1 主武器，2 短武器
 // 進入瞄準所需秒數、瞄準時移速倍率：武器的 aimTime、aimMove（瞄具會修正）
 const AIM_TIME = 0.18;      // 沒拿武器、近戰時收回瞄準的速度
 const AMMO_PICK_TIME = 5; // 彈藥清單沒有動作幾秒後收起
+const ALT_BUFFER = 0.35; // 翻滾、冷卻快好時按下副攻擊，幾秒內都算數
+const CANCEL_GUARD = 0.3; // 換彈、治療開始後幾秒內再按同一個鍵不算取消，免得連按時誤觸
 const FLOW_STEPS = new WeakMap(); // 連舞加強後的重擊招式（快取）
 
 export class Player {
@@ -56,6 +58,7 @@ export class Player {
     this.alive = true;
     this.moving = false;
     this.sprinting = false;
+    this.altReadyAt = 0;     // 副攻擊冷卻到什麼時候（raid.elapsed），換武器也沿用
     this.stamina = 1;        // 奔跑的體力 0～1
     this.winded = false;     // 跑到力竭：放開 Shift 並回復一些才能再跑
     this.moveX = 0;
@@ -294,7 +297,7 @@ export class Player {
       this.skillBuffer = 0;
     }
 
-    if (input.wasPressed('Mouse0') && !raid.invOpen) this.cancelAction(w);
+    if (input.wasPressed('Mouse0') && !raid.invOpen) this.stopFeeding(w);
 
     // ---- 位移技能（空白鍵）----
     if (input.wasPressed('Space') && !raid.invOpen && !this.parry) {
@@ -319,7 +322,7 @@ export class Player {
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
     this.moving = len > 0 && !this.skill.moving;
-    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast);
+    this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast && !w?.melee?.alt);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
       const steady = armorSteady(this.armor); // 風行者的披肩：瞄準、拉弓不減速
@@ -413,14 +416,18 @@ export class Player {
     }
     this.resumeReload(input, w);
     // 排除啞火被翻滾、換武器或治療打斷：動作結束後從頭再來
-    if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell) w.clearJam();
-    if (input.wasPressed('KeyR')) this.reload();
+    if (w.jammed && !w.clearing && !this.heal && !this.skill.active && !this.spell && !w.melee) w.clearJam();
+    if (input.wasPressed('KeyR')) {
+      if (!w.reloading) this.reload();
+      else if (!raid.invOpen) this.cancelReload(input, w); // 背包開著時 R 是旋轉物品
+    }
     this.updateAmmoPick(dt, input, w);
 
     const down = input.mouse.down && !this.holdFire;
     if (!down) { this.triggerReady = true; this.noAmmoWarned = false; }
     const free = !raid.invOpen && !this.heal && !this.skill.active && !this.spell;
     const can = free && !this.sprinting;
+    if (w.melee?.alt) { this.tickMelee(dt, w); return; } // 副攻擊中不能開火
 
     switch (w.kind) {
       case 'gun':
@@ -473,6 +480,7 @@ export class Player {
           if (this.triggerReady) { this.triggerReady = false; w.startMelee(); } // 點擊：開始或預約下一段
           else if (!w.melee) w.startMelee();                                     // 按住：自動繼續
           else if (w.melee.hit) w.melee.queued = true;
+          if (w.melee && this.engravePending > 0) w.melee.queued = false; // 按住攻擊時也讓 Q 插得進來
           if (fresh && w.melee) raid.onPlayerAttack(this.pos, this.yaw);        // 會翻滾的敵人可能閃開
         }
         this.tickMelee(dt, w);
@@ -499,7 +507,7 @@ export class Player {
       if (ev.lunge) this.raid.meleeLunge(this, true, yaw, ev.lunge, !!dash);
       if (ev.lunge && dash && Math.random() < 0.6) this.raid.effects.dust(this.pos);
       if (ev.strike) {
-        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), w.def.backstab, w.def.noise, ev.step, dash?.struck);
+        const hits = this.raid.meleeStrike(this, true, this.flowStep(ev.strike), yaw, wornMelee(w.item), ev.strike.alt ? ev.strike.backstab ?? 1 : w.def.backstab, ev.strike.noise ?? w.def.noise, ev.step, dash?.struck);
         if (hits) this.wearWeapon(w, hitWear(ev.strike.damage));
         if (dash && hits) dash.landed = true;
       }
@@ -561,7 +569,31 @@ export class Player {
     return e ? engraveOf(e.id) : null;
   }
 
+  /** 副攻擊還要冷卻幾秒 */
+  get altCooldown() { return Math.max(0, this.altReadyAt - this.raid.elapsed); }
+
+  updateAlt(dt, input, w) {
+    const raid = this.raid, { alt } = w.def;
+    if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
+      if (this.heal || this.sprinting || this.altCooldown > ALT_BUFFER) { if (!w.melee?.alt) playTone(300, 0.05, 0.05); } // 連按時，打到一半的不算按錯
+      else this.engravePending = ALT_BUFFER;
+    }
+    if (!(this.engravePending > 0)) return;
+    this.engravePending -= dt;
+    if (this.heal || this.sprinting) { this.engravePending = 0; return; }
+    if ((w.melee && !w.meleeCancelable) || w.burstLeft > 0 || this.altCooldown || this.skill.active || this.spell || this.runes.aiming) return;
+    this.engravePending = 0;
+    w.endMelee();
+    const resume = w.reloading ? { swapTo: w.swapTo } : w.resume; // 打斷換彈，打完從頭再裝
+    w.cancel();
+    w.resume = resume;
+    w.startAlt();
+    this.altReadyAt = raid.elapsed + alt.windup + alt.recover + alt.cooldown;
+    raid.onPlayerAttack(this.pos, this.yaw);
+  }
+
   updateEngrave(dt, input, w) {
+    if (w?.def.alt && !this.engrave) { this.updateAlt(dt, input, w); return; }
     const raid = this.raid;
     if (this.flow && (this.flow.t -= dt) <= 0) this.flow = null;
     if (input.wasPressed(ENGRAVE_KEY) && !raid.invOpen) {
@@ -687,7 +719,7 @@ export class Player {
     return d > 1.5 ? Math.atan2(aim.x - muzzle.x, aim.z - muzzle.z) : this.yaw;
   }
 
-  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
+  /** 目前實際散佈（弧度）：(武器散佈 + 移動懲罰) × 腰射／瞄準倍率 + 射擊擴散 + 火器腰射的固定散佈。射擊擴散不乘武器的 hipSpread，否則精準武器會放大十幾倍。準星間距也用這個值 */
   spreadOf(w) {
     if (!w || w.kind === 'melee') return w?.def.aimShot?.spread ?? 0;
     const pellets = (w.def.pellets || 1) > 1;
@@ -695,7 +727,7 @@ export class Player {
     const aim = pellets ? PELLET_AIM_MUL : AIM_MUL;
     const move = this.moving ? (w.kind === 'bow' ? MOVE_SPREAD_BOW : MOVE_SPREAD) : 0;
     const mul = (h) => h + (aim - h) * this.aimK;
-    return (w.spread * wornSpread(w.item) + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip);
+    return (w.spread * wornSpread(w.item) + move) * mul(hip * (w.def.hipSpread ?? 1)) + w.bloom * mul(hip) + hipAdd(w.def) * (1 - this.aimK);
   }
 
   /** 武器磨損 amount 點耐久；藏身處、模擬器與競技場不會磨損 */
@@ -792,7 +824,7 @@ export class Player {
 
   /** 位移技能打斷的換彈，動作結束後從頭再裝。這時按著攻擊而且還有子彈，就先開槍、不裝了 */
   resumeReload(input, w) {
-    if (!w.resume || this.skill.active) return;
+    if (!w.resume || this.skill.active || w.melee) return;
     const { swapTo } = w.resume;
     w.resume = null;
     if (input.mouse.down && !this.holdFire && this.triggerReady && w.mag > 0 && !this.raid.invOpen) return;
@@ -800,20 +832,29 @@ export class Player {
     else this.reload();
   }
 
-  /** 左鍵：取消治療或換彈。這一下要留給彈藥清單、符文瞄準的確認時不算 */
-  cancelAction(w) {
+  /** 左鍵：逐發裝填的槍已經有子彈，就停止裝填，同一下直接開槍。這一下要留給彈藥清單、符文瞄準的確認時不算 */
+  stopFeeding(w) {
     if (this.ammoPick || this.runes.aiming) return;
-    if (this.heal) { this.heal = null; this.raid.ui.invDirty = true; }
-    else if (w?.reloading) {
-      w.cancel();
-      if (w.def.reloadEach && w.mag > 0) return; // 逐發裝填：已經有子彈，同一下直接開槍
-    } else return;
-    this.holdFire = true; // 這一下只取消，不攻擊，也免得空槍馬上又開始換彈
+    if (w?.reloading && w.def.reloadEach && w.mag > 0) w.cancel();
+  }
+
+  /** 換彈中再按一次 R：取消 */
+  cancelReload(input, w) {
+    if (w.reloadElapsed < CANCEL_GUARD) return;
+    w.cancel();
+    if (input.mouse.down) this.holdFire = true; // 左鍵還按著的話，免得空槍馬上又開始換彈
+  }
+
+  /** 治療、喝藥中再按一次 H 或那件物品的快捷鍵：取消 */
+  cancelHeal() {
+    if (this.heal.t < CANCEL_GUARD) return;
+    this.heal = null;
+    this.raid.ui.invDirty = true;
   }
 
   reload() {
     const w = this.weapon;
-    if (!w || !w.usesMag || w.reloading || this.heal || (this.skill.active && !w.def.flags?.reloadMobile)) return;
+    if (!w || !w.usesMag || w.reloading || w.melee || this.heal || (this.skill.active && !w.def.flags?.reloadMobile)) return;
     if (w.mag >= w.def.mag) return;
     if (this.ammoFor(w) <= 0) {
       // 這種彈藥用完、彈匣也空了：自動換成背包裡的其他彈藥
@@ -838,6 +879,7 @@ export class Player {
   }
 
   quickHeal() {
+    if (this.heal) { this.cancelHeal(); return; }
     const kit = pickKit(this.bag.items(), missingHp(this));
     if (!kit) { this.raid.ui.message('沒有醫療用品', '#ff8a6a'); return; }
     this.useItem(kit);
@@ -846,7 +888,8 @@ export class Player {
   /** 使用登記在數字鍵 key 的那一件（core/hotbar.js） */
   useHot(key) {
     const it = this.bag.items().find((o) => o.hot === key);
-    if (it) this.useItem(it);
+    if (it && this.heal?.item === it) this.cancelHeal();
+    else if (it) this.useItem(it);
   }
 
   /** 使用身上的醫療包或藥水 item */

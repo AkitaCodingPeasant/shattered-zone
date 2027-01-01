@@ -62,5 +62,5 @@
 - 浪人的反握跑姿與四段連擊在 `src/game/roninMotion.js`。在「Boss 合覽」選「攻擊」可連續播放直劈、突刺、橫砍與副手三管連射，也可單選招式。三管火槍在 `src/game/models.js` 的 `makeTripleGun()`，槍管與火光共用 `TRIPLE_MUZZLES`。
 - 選「刀返」時，浪人甩刀後會把刀移向身側，副手抬起長槍型三管火槍連射三發。這段與攻擊連段共用架槍、連射及收槍動作。
 - 浪人出刀途中用左手槍管撥開子彈的動作是 `roninMotion.js` 的 `poseRoninGuard()`，疊在刀招姿勢上，只動左手與頭，依來彈方向分前、左、右、後四種架勢。突刺的刀橫在胸前，所以槍管壓低。
-- 戰局中的刀招由 `roninStrikeAt()` 依 `src/data/ronin.js` 的時間重排，從待機起手並在蓄力時停住。換動作時用 `blendRoninPose()` 銜接。刀光、星芒、裂痕與前衝殘影在 `src/game/roninEffects.js`，只影響畫面。
+- 戰局中的刀招由 `roninStrikeAt()` 依 `src/data/ronin.js` 的時間重排，從待機起手並在蓄力時停住。換動作時用 `blendRoninPose()` 銜接。星芒、裂痕、前衝殘影與刀光的點綴（`flourish()`）在 `src/game/roninEffects.js`，只影響畫面；刀光和其他人共用 `src/game/meleeTrails.js`，戰鬥與演出都由 `cut()`、`blade()` 出手。
 - 共用幾何、材質與貼圖標記 `userData.shared = true`，戰局結束時才會略過這些資源。角色受擊發光時會複製材質給該角色使用。涉及視野裁切的模型變更另見 [視野與顯示系統](vision.md)。

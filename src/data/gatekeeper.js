@@ -31,9 +31,9 @@ export const GATEKEEPER_HUNT = { field: 26, grace: 2, back: 1, giveUp: 20, escor
 
 export const GATEKEEPER_COMMAND = { hit: 1, lock: 0.25, end: 1.5, gap: 9.5, ripple: 0.05, hush: 1.5 };
 
-export const GATEKEEPER_CHARGE = { windup: 0.5, lock: 0.15, speed: 18, dist: 15, min: 3.5, max: 13, width: 1.5, damage: 55, pen: 5, knock: 9, end: 0.7, crash: 2.2, gap: 6 };
+export const GATEKEEPER_CHARGE = { bash: true, windup: 0.5, lock: 0.15, speed: 18, dist: 15, min: 3.5, max: 13, width: 1.5, damage: 55, pen: 5, knock: 9, end: 0.7, crash: 2.2, gap: 6 };
 
-export const GATEKEEPER_HAMMER = { hit: 0.35, active: 0.12, lock: 0.15, range: 3, arc: 2, lunge: 0.6, damage: 55, pen: 5, knock: 6, end: 1.2, miss: 1.3 };
+export const GATEKEEPER_HAMMER = { chop: true, hit: 0.35, active: 0.12, lock: 0.15, range: 3, arc: 2, lunge: 0.6, damage: 55, pen: 5, blunt: true, knock: 6, end: 1.2, miss: 1.3 };
 
 export const GATE_GUNNER = {
   name: '城堡火槍手', weapon: 'gate_musket', hp: 95, speed: 3.4, run: 4.6, view: 45, fov: Math.PI, reaction: 0.3, poise: 1,

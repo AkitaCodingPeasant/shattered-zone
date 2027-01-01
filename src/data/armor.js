@@ -3,13 +3,13 @@
  *
  * 三種抗性分開計算：
  *  ranged 抗射：對火器、弓弩，等級 0～6，和彈藥的穿甲等級比較
- *  melee  抗刃：對近戰，等級 0～6，和近戰武器的穿甲等級比較（頭盔沒有，近戰沒有爆擊）
- *         6 級只有神工盔甲有，而且抗射、抗刃只有一項到 6
+ *  melee  抗近戰：對近戰，等級 0～6，和近戰武器的穿甲等級比較（頭盔沒有，近戰沒有爆擊）
+ *         6 級只有神工盔甲有，而且抗射、抗近戰只有一項到 6
  *  magic  抗魔：對符文、刻印，百分比，胸甲＋頭盔相加（上限 MAGIC_CAP）；不扣耐久，壞了也有效
  *
  * 一般命中看胸甲，爆擊看頭盔；近戰只看胸甲。
- * 穿甲 ≥ 等級：全額傷害；差 1 級：×0.5；差 2 級以上：×0.2（沒打穿不會流血）。
- * 每次被打扣耐久：打穿扣得少、沒打穿扣得多；耐久歸零 = 壞掉，抗射、抗刃失效。
+ * 穿甲 ≥ 等級：全額傷害；差 1 級：×0.5；差 2 級以上：×0.2；鈍器是 ×0.75、×0.5（沒打穿不會流血）。
+ * 每次被打扣耐久：打穿扣得少、沒打穿扣得多；耐久歸零 = 壞掉，抗射、抗近戰失效。
  * 壞掉之前等級不變。每修一次最大耐久變少，能擋的次數跟著變少。修理與報廢見 durability.js。
  *
  *  dur：耐久；move：移速倍率（只影響走路、奔跑，不影響位移技能）；view：視野加減（公尺）
@@ -109,10 +109,13 @@ export const ARMOR = {
 // 耐久扣除：傷害 × 這個比例（打穿扣得少，沒打穿扣得多）
 const WEAR_PEN = 0.12, WEAR_BLOCK = 0.3;
 
-/** 穿甲 pen 對等級 cls 的傷害倍率 */
-export function penMul(pen, cls) {
+// 沒打穿時剩多少傷害：[差 1 級, 差 2 級以上]。鈍器隔著盔甲也會震傷
+const THROUGH = { sharp: [0.5, 0.2], blunt: [0.75, 0.5] };
+
+/** 穿甲 pen 對等級 cls 的傷害倍率；blunt：鈍器 */
+export function penMul(pen, cls, blunt = false) {
   const gap = cls - pen;
-  return gap <= 0 ? 1 : gap === 1 ? 0.5 : 0.2;
+  return gap <= 0 ? 1 : THROUGH[blunt ? 'blunt' : 'sharp'][gap === 1 ? 0 : 1];
 }
 
 /** 胸甲（物品或 null）算不算輕裝：沒穿，或移速倍率不低於 LIGHT_MOVE。目前只影響被射倒時會不會擊飛 */
@@ -134,10 +137,10 @@ export const isBroken = (item) => durOf(item) <= 0;
 
 /**
  * 計算一次命中經過盔甲後的結果，並扣耐久。
- *  armor：[胸甲, 頭盔]；kind：'ranged' / 'melee' / 'magic'；pen：穿甲等級；crit：爆擊（看頭盔）
+ *  armor：[胸甲, 頭盔]；kind：'ranged' / 'melee' / 'magic'；pen：穿甲等級；crit：爆擊（看頭盔）；blunt：鈍器
  * 回傳 { dmg, pen: 有沒有打穿, piece: 擋下的那件, broke: 這一下打壞了 }
  */
-export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
+export function armorHit(armor, dmg, kind, pen = 0, crit = false, blunt = false) {
   const out = { dmg, pen: true, piece: null, broke: false };
   if (!armor) return out;
   if (kind === 'magic') {
@@ -150,7 +153,7 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
   if (!d || isBroken(piece)) return out;
   const cls = kind === 'melee' ? d.melee : d.ranged;
   if (!cls) return out;
-  const mul = penMul(pen, cls);
+  const mul = penMul(pen, cls, blunt);
   out.piece = piece;
   out.pen = mul >= 1;
   out.dmg = dmg * mul;
@@ -160,9 +163,9 @@ export function armorHit(armor, dmg, kind, pen = 0, crit = false) {
 }
 
 /** 天生護甲 { ranged, melee, magic }（狂怒費里）：規則同盔甲，但不分部位、不扣耐久。回傳格式同 armorHit */
-export function guardHit(guard, dmg, kind, pen = 0) {
+export function guardHit(guard, dmg, kind, pen = 0, blunt = false) {
   if (kind === 'magic') return { dmg: dmg * (1 - guard.magic), pen: true, piece: null, broke: false };
-  const mul = penMul(pen, guard[kind]);
+  const mul = penMul(pen, guard[kind], blunt);
   return { dmg: dmg * mul, pen: mul >= 1, piece: null, broke: false };
 }
 

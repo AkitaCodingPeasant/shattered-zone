@@ -24,7 +24,9 @@ const DRAW_TIME = 0.12;      // 彈開的同時抬起左手的槍
 const FADE = 0.06;           // 換動作時銜接的時間
 const BLOOD = 0x7d0d14;
 
-const strike = (id) => ({ pose: (t) => roninStrikeAt(id, t), end: RONIN_MOVES[id].end, move: RONIN_MOVES[id], around: id === 'sweep' || id === 'riposte' });
+const strike = (id) => ({ pose: (t) => roninStrikeAt(id, Math.max(0, t - LATE)), end: RONIN_MOVES[id].end + LATE, move: RONIN_MOVES[id] });
+const LATE = 0.05;            // 刀招晚這麼久起手：分鏡的時間點是照命中時刻排的，比戰鬥中慢一點（秒）
+const CLOSE_LINE = 0.3;       // 斬痕與碎光的粗細，鏡頭近所以比戰鬥中細
 const FAINT_TRAIL = 0x2c3850; // 特寫時刀光調暗，才看得到後面的刀和箭
 
 /** 浪人可以在演出播放的動作（步驟 act 的 clip）。hold：播完停在最後的姿勢，直到換下一個動作 */
@@ -44,7 +46,7 @@ export class RoninStage {
   constructor(raid, char, view) {
     this.char = char;
     attachRoninGun(char);
-    this.fx = new RoninEffects({ scene: raid.scene, effects: raid.effects, world: raid.world, player: raid.player, view, shake: 0 }, char);
+    this.fx = new RoninEffects({ scene: raid.scene, effects: raid.effects, world: raid.world, player: raid.player, view, shake: 0 }, char, CLOSE_LINE);
     this.blood = this.makeBlood();
     this.clip = null;
     this.t = 0;
@@ -88,7 +90,7 @@ export class RoninStage {
       poseChibi(char, { time, moving: 0 });
       poseChibiFeet(char, 0, 0, 0, 0, null, motion);
       poseRonin(char, false, motion);
-      if (live.move) cutting = this.strike(live, before, t, pos, yaw);
+      if (live.move) cutting = this.strike(live, before - LATE, t - LATE, pos, yaw);
     } else poseRonin(char, moving && running, null);
     if (this.fade) {
       this.fade.t += dt;
@@ -101,15 +103,16 @@ export class RoninStage {
   }
 
   /** 招式的刀光與聲音。回傳刀是不是正在揮 */
-  strike({ move, around, bare }, before, t, pos, yaw) {
+  strike({ move, bare }, before, t, pos, yaw) {
     const { fx } = this, { hit, rush } = move, passed = (at) => before < at && t >= at;
     if (passed(move.ready)) fx.glint(false);
     if (passed(hit - 0.06)) playLayers(BOSS_SWING, SWING_VOLUME);
     if (rush) {
       if (passed(hit)) { fx.kick(pos); this.from = pos.clone(); }
       for (const k of [0, 1, 2]) if (passed(hit + rush.time * k / 3)) fx.afterimage();
-      if (passed(hit + rush.time)) fx.lance(this.from ?? pos, yaw, (this.from ?? pos).distanceTo(pos) + rush.blade, false);
-    } else if (passed(hit) && !bare) (around ? fx.sweep(pos, yaw) : fx.chop(pos, yaw));
+      if (passed(hit + rush.time)) fx.blade(this.from ?? pos, yaw, { range: (this.from ?? pos).distanceTo(pos) + rush.blade, width: move.width });
+    } else if (passed(hit) && !bare) fx.cut(pos, yaw, move);
+    if (move.chop && !bare) return false; // 下劈不畫刀身的殘光，只有特寫的 cleave 要
     return t > hit - RONIN_SWING && t < hit + (rush ? move.active : 0.04);
   }
 

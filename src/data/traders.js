@@ -42,7 +42,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 const GOODS_LEVEL = {
   bolt: 1,
   vault_brass: 2, box_silver: 2, box_packs: 2,
-  helm_circlet: 2, kit_fine: 2,
+  helm_circlet: 2, kit_fine: 1, kit_leather: 2, kit_chest: 3,
   boatgun: 2,
   mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
@@ -68,7 +68,7 @@ const SHELF_LEVEL = {
   },
   sai: {
     2: ['twinpistol', 'sawnoff', 'twinhandxbow', 'rune_reveal', 'bag_courier', 'merchant_scale',
-      'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
+      'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_ironbutt', 'mod_bayonet', 'mod_silencer', 'mod_firmgrip', 'mod_quickgrip', 'mod_ferrule', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
       'mod_lightlimb', 'mod_bigmag', 'mod_brassscope', 'mod_twinburst', 'mod_honed', 'mod_broadhead', 'mod_needlehead'],
     3: ['musket', 'carbine', 'doublebarrel', 'flintpistol', 'crossbow', 'handxbow', 'longsword', 'dagger'],
   },
@@ -109,8 +109,6 @@ export const BARTER = {
 };
 /** 商人 traderId 的 id 要用什麼換：[[物品 id, 數量]]；用錢買的回傳 null */
 export const barterOf = (traderId, id) => BARTER[traderId]?.[id]?.items ?? null;
-/** 這樣物品能不能拿去和某位商人交換 */
-export const usedInBarter = (id) => Object.values(BARTER).some((goods) => Object.values(goods).some((g) => g.items.some(([need]) => need === id)));
 
 /** 彈藥依穿甲 0～6 需要的信任等級；1 級只賣普通彈 */
 const AMMO_LEVEL = [2, 2, 1, 2, 3, 4, 4];
