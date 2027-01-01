@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playLayers } from '../core/audio.js';
 import { angleDiff, clamp } from '../core/util.js';
 import {
-  AIR_AI, AIR_BLINK, AIR_CHAIN, AIR_DODGE, AIR_DRINK, AIR_HITS, AIR_MANA, AIR_MOTES, AIR_PALM, AIR_PICK, AIR_PIERCE, AIR_PROFILE, AIR_SLASH, AIR_SPENT,
+  AIR_AI, AIR_BLINK, AIR_CHAIN, AIR_DODGE, AIR_DRINK, AIR_HITS, AIR_MANA, AIR_PALM, AIR_PICK, AIR_PIERCE, AIR_PROFILE, AIR_SLASH, AIR_SPENT,
 } from '../data/air.js';
 import { AIR_CUES } from '../data/airSounds.js';
 import { HIT_RADIUS } from '../data/combatRules.js';
@@ -346,7 +346,6 @@ export class Air extends ClipBoss {
     const fast = a && (a.kind.startsWith('blink') ? a.t < AIR_BLINK.time : a.cut && a.moved < a.reach);
     if (fast) this.fx.trail(this.fxAt, this.pos);
     this.fxAt.copy(this.pos);
-    if (!this.dead && !a?.exposed) this.fx.blade(a && !a.kind.startsWith('blink') ? AIR_MOTES.glow : AIR_MOTES.idle * this.mana / AIR_MANA.max, dt);
     this.fx.update(dt);
   }
   showWarning(a) {

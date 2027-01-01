@@ -5,7 +5,7 @@ import { moteTexture } from './effects.js';
 const _v = new THREE.Vector3();
 const jitter = (r) => (Math.random() * 2 - 1) * r;
 
-/** 艾爾身上飄散的魔力光點。全部共用一個 Points，只畫一次，滿了就從最舊的開始重用。只影響畫面。 */
+/** 艾爾施放技能後殘留的魔力光點。全部共用一個 Points，只畫一次，滿了就從最舊的開始重用。只影響畫面。 */
 export class AirMotes {
   constructor(scene, model) {
     const n = AIR_MOTES.max, geo = new THREE.BufferGeometry();
@@ -48,13 +48,6 @@ export class AirMotes {
       _v.lerpVectors(from, to, Math.random());
       this.emit(_v.x + jitter(0.25), _v.y + 0.15 + Math.random() * 1.3, _v.z + jitter(0.25));
     }
-  }
-
-  /** 從劍身飄出。rate 是每秒幾顆 */
-  blade(rate, dt) {
-    if (Math.random() >= rate * dt) return;
-    this.model.userData.blade.localToWorld(_v.set(jitter(0.05), 0, 0.35 + Math.random() * 1.1));
-    this.emit(_v.x, _v.y, _v.z);
   }
 
   update(dt) {
