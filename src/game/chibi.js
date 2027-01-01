@@ -813,7 +813,7 @@ export function poseChibi(char, st = {}) {
   if (bow) {
     hands.r = { p: poseBow(u, bow, W), w: 1, onWeapon: true };
   }
-  if (drinkW) { // 左手把瓶子舉到嘴邊，頭往後仰
+  if (drinkW) { // 左手把試管舉到嘴邊，頭往後仰
     const tip = smooth(seg(st.drink, 0.2, 0.45));
     hands.l = { p: new THREE.Vector3(-0.1, HEAD_Y - 0.12 + 0.07 * tip, HEAD_R + 0.17), w: drinkW };
     u.head.quaternion.multiply(_q.setFromEuler(_e.set(-0.32 * tip * drinkW, 0, 0, 'YXZ')));
@@ -880,12 +880,12 @@ export function poseChibi(char, st = {}) {
   }
 }
 
-/** 左手的藥水瓶，第一次喝才建。tip 是往嘴邊傾斜的程度 0～1 */
+/** 左手的藥水試管，第一次喝才建。tip 是往嘴邊傾斜的程度 0～1 */
 function showFlask(u, color, tip) {
   if (!u.flask) {
     u.flask = new THREE.Group();
-    u.flask.add(part(sphere(0.075, 14, 10), new THREE.MeshStandardMaterial({ roughness: 0.3 }), 0, 0, 0),
-      part(geo('flaskNeck', () => new THREE.CylinderGeometry(0.026, 0.03, 0.09, 10)), mat('flaskNeck', 0xdfe8ea, { r: 0.2 }), 0, 0.09, 0));
+    u.flask.add(part(geo('flaskTube', () => new THREE.CapsuleGeometry(0.036, 0.2, 6, 14)), new THREE.MeshStandardMaterial({ roughness: 0.3 }), 0, 0, 0),
+      part(geo('flaskNeck', () => new THREE.CylinderGeometry(0.04, 0.04, 0.07, 14)), mat('flaskNeck', 0xdfe8ea, { r: 0.2 }), 0, 0.135, 0));
     u.flask.position.set(0.05, 0.05, 0.02);
     u.hands.l.add(u.flask);
   }

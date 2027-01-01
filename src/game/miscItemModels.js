@@ -202,22 +202,37 @@ function redCross(g, M, s, at) {
   for (const [w, h] of [[s, s / 3], [s / 3, s]]) add(g, rbox(w, h, 0.03, 0.01), M.red, at);
 }
 
-/** 藥水瓶：瓶身自己畫，這裡加上瓶頸、瓶口與木塞。top 是瓶身頂端的高度 */
-function flaskNeck(g, M, top, r = 0.1, h = 0.18) {
-  add(g, cyl(r, h), M.edge, [0, top + h / 2, 0]);
-  add(g, ring(r + 0.02, 0.03), M.edge, [0, top + h, 0], [HALF]);
-  add(g, cyl(r * 0.85, 0.16, r), M.oak, [0, top + h + 0.09, 0]);
-}
 const liquids = {};
-/** 藥水的顏色，和喝下去的狀態相同 */
+/** 藥水的顏色：和喝下去的狀態同色相，壓深一點，隔著玻璃才看得清楚 */
 function liquid(status) {
   if (!liquids[status]) {
-    const { color } = STATUS[status];
-    liquids[status] = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.22 });
+    const color = new THREE.Color(STATUS[status].color);
+    color.lerp(color.clone().multiply(color), 0.9);
+    liquids[status] = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.15 });
     liquids[status].userData.shared = true;
   }
   return liquids[status];
 }
+/** 試管：細長的圓底玻璃管，裝著藥水、塞著軟木塞。直立，中心在管身中間；r 管身半徑、h 管身長 */
+function testTube(g, M, fill, r = 0.125, h = 1.2) {
+  const round = (w, top) => { // 圓底直筒的輪廓
+    const pts = [];
+    for (let i = 0; i <= 8; i++) { const a = HALF * i / 8; pts.push([w * Math.sin(a), r - h / 2 - w * Math.cos(a)]); }
+    return [...pts, [w, top]];
+  };
+  const level = h * 0.28;
+  add(g, lathe([...round(r * 0.84, level), [0, level]]), fill);
+  add(g, lathe(round(r, h / 2)), M.glass);
+  add(g, ring(r, r * 0.2), M.edge, [0, h / 2, 0], [HALF]);
+  add(g, cyl(r * 0.8, r * 1.5, r), M.oak, [0, h / 2 + r * 0.55, 0]);
+}
+/** 藥水圖示：斜放的試管，每種只差顏色 */
+const potionTube = (status) => (g, M) => {
+  const t = new THREE.Group();
+  testTube(t, M, liquid(status));
+  t.rotation.z = -0.6;
+  g.add(t);
+};
 
 const BUILDERS = {
   ...JUNK_BUILDERS,
@@ -289,45 +304,12 @@ const BUILDERS = {
     redCross(g, M, 0.4, [0, -0.2, 0.375]);
   },
 
-  // ---------- 藥水（瓶形各不相同） ----------
-  // 復生靈藥：金框圓瓶，正面鑲一顆紅寶石
-  potion_revive: (g, M) => {
-    add(g, ball(0.42), liquid('revive'), [0, -0.12, 0]);
-    add(g, ring(0.43, 0.04), M.gold, [0, -0.12, 0], [HALF]);
-    add(g, ring(0.43, 0.04), M.gold, [0, -0.12, 0]);
-    add(g, cyl(0.28, 0.1, 0.2), M.gold, [0, -0.54, 0]);
-    add(g, new THREE.OctahedronGeometry(0.13), M.ruby, [0, -0.12, 0.44]);
-    flaskNeck(g, M, 0.26);
-    add(g, ring(0.13, 0.035), M.gold, [0, 0.3, 0], [HALF]);
-  },
-  // 緩癒藥水：圓肩的高瓶，綁著麻繩
-  potion_regen: (g, M) => {
-    add(g, lathe([[0, -0.55], [0.28, -0.55], [0.32, -0.48], [0.32, 0.08], [0.22, 0.24], [0.1, 0.3]]), liquid('regen'));
-    add(g, rbox(0.34, 0.3, 0.03, 0.01), M.paper, [0, -0.2, 0.32]);
-    flaskNeck(g, M, 0.28);
-    add(g, ring(0.12, 0.03), M.twine, [0, 0.34, 0], [HALF]);
-  },
-  // 鐵膚藥水：方瓶，箍著兩條鐵帶
-  potion_iron: (g, M) => {
-    add(g, rbox(0.68, 0.74, 0.5, 0.08), liquid('ironskin'), [0, -0.17, 0]);
-    for (const y of [-0.4, 0.06]) add(g, rbox(0.73, 0.1, 0.55, 0.03), M.iron, [0, y, 0]);
-    flaskNeck(g, M, 0.2, 0.12);
-  },
-  // 疾行藥水：細長的瓶子，斜放
-  potion_haste: (g, M) => {
-    const t = new THREE.Group();
-    add(t, cyl(0.17, 0.86), liquid('haste'), [0, -0.14, 0]);
-    for (const y of [-0.55, 0.28]) add(t, cyl(0.185, 0.07), M.brass, [0, y, 0]);
-    flaskNeck(t, M, 0.3, 0.08);
-    t.rotation.z = -0.5;
-    g.add(t);
-  },
-  // 凝神藥水：錐形瓶
-  potion_focus: (g, M) => {
-    add(g, lathe([[0, -0.55], [0.42, -0.55], [0.45, -0.46], [0.1, 0.3]]), liquid('focus'));
-    add(g, ring(0.29, 0.03), M.steel, [0, -0.1, 0], [HALF]);
-    flaskNeck(g, M, 0.28);
-  },
+  // ---------- 藥水（同一種試管，只有顏色不同） ----------
+  potion_revive: potionTube('revive'),
+  potion_regen: potionTube('regen'),
+  potion_iron: potionTube('ironskin'),
+  potion_haste: potionTube('haste'),
+  potion_focus: potionTube('focus'),
 
   // ---------- 容器 ----------
   // 雜物箱：釘鐵邊的敞口木箱，裡面露出布捲、油燈和木料
@@ -345,16 +327,17 @@ const BUILDERS = {
     add(g, rbox(0.1, 0.7, 0.1, 0.01), M.pale, [0.42, 0.34, -0.15], [0.2, 0, -0.35]);
   },
 
-  // 藥水盒：掀蓋小木盒，露出三瓶藥水
+  // 藥水盒：掀蓋小木盒，露出三管藥水
   box_potion: (g, M) => {
     add(g, rbox(1, 0.42, 0.6, 0.04), M.walnut, [0, -0.25, 0]);
     add(g, rbox(0.9, 0.03, 0.5, 0.01), M.linen, [0, -0.03, 0]);
     add(g, rbox(1, 0.56, 0.1, 0.04), M.walnut, [0, 0.22, -0.32], [-0.2]);
     add(g, rbox(0.86, 0.42, 0.03, 0.01), M.linen, [0, 0.22, -0.26], [-0.2]);
     [-0.28, 0, 0.28].forEach((x, i) => {
-      add(g, cyl(0.11, 0.26, 0.1), i === 1 ? M.lens : M.potion, [x, 0.08, 0.02]);
-      add(g, cyl(0.045, 0.1), M.edge, [x, 0.25, 0.02]);
-      add(g, cyl(0.055, 0.07), M.oak, [x, 0.32, 0.02]);
+      const t = new THREE.Group();
+      testTube(t, M, liquid(['revive', 'focus', 'regen'][i]), 0.075, 0.5);
+      t.position.set(x, 0.14, 0.02);
+      g.add(t);
     });
     for (const x of [-0.45, 0.45]) add(g, rbox(0.12, 0.12, 0.64, 0.02), M.brass, [x, -0.42, 0]);
     add(g, rbox(0.16, 0.16, 0.04, 0.02), M.brass, [0, -0.16, 0.31]);
