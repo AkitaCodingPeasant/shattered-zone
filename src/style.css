@@ -1033,13 +1033,16 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #crosshair.reloading .rl { display: block !important; }
 
 /* ===== 盔甲 ===== */
-/* 血條下面一行三等分：位移技能、胸甲、頭盔，各是圖示加長條 */
+/* 血條下面一行：位移技能、胸甲、頭盔，三條一樣長。位移的圖示放在標籤欄，長條和上面的血條切齊 */
 #gear-row { grid-column: 2; display: flex; gap: 12px; height: 18px; color: #c4d0da; }
 #armor-hud { display: contents; }
 #skill-hud, #armor-hud .ap { flex: 1 1 0; display: flex; align-items: center; gap: 3px; }
+#armor-hud .ap { flex-basis: 22px; } /* 圖示占的寬度 */
 #gear-row .glyph { flex: none; width: 17px; height: 17px; margin-right: 2px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
 #gear-row .bar { flex: 1; height: 5px; }
 #gear-row .bar i { display: block; height: 100%; background: #8fb0c8; }
+#skill-hud { position: relative; }
+#skill-hud .glyph { position: absolute; right: calc(100% + 11px); margin: 0; }
 #skill-hud .bar i { background: #85857c; }
 #skill-hud .bar i.on { background: #f0eee4; }
 #armor-hud .ap.low .bar i { background: #e08a40; }
