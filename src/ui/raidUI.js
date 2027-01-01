@@ -183,7 +183,17 @@ export class RaidUI {
     document.body.classList.remove('in-raid');
   }
 
+  /** 左上角訊息。同樣的內容還在畫面上時不再加一則，只重新計時並移到最下面 */
   message(text, color = '#e8e8e8') {
+    const i = this.msgList.findIndex((m) => m.div.textContent === text);
+    if (i >= 0) {
+      const [m] = this.msgList.splice(i, 1);
+      m.t = 5;
+      m.div.style.color = color;
+      if (m.div !== this.el.msgs.lastChild) this.el.msgs.appendChild(m.div);
+      this.msgList.push(m);
+      return;
+    }
     const div = document.createElement('div');
     div.className = 'msg';
     div.style.color = color;
