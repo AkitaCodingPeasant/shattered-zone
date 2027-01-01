@@ -46,7 +46,17 @@ export const CRATES = [
   [336,173,"cupboard"], [325,138,"crate"], [325,155,"crate"], [408,125,"sack"], [370,134,"bureau"], [426,120,"cupboard"], [52,50,"crate"], [81,24,"sack"],
   [30,123,"sack"], [39,177,"crate"], [34,205,"barrel"], [81,134,"sack"], [80,243,"barrel"], [304,100,"crate"], [299,192,"sack"], [254,232,"crate"],
   [280,48,"toolbox"], [165,175,"wardrobe"], [155,173,"cupboard"], [231,191,"toolbox"], [247,191,"sack"], [413,172,"barrel"], [409,174,"sack"], [424,174,"crate"],
-  [91,48,"wardrobe"], [295,136,"wardrobe"], [359,219,"cupboard"],
+  [91,48,"wardrobe"], [295,136,"wardrobe"], [359,219,"cupboard"], [80,39,"toolbox"], [77,50,"crate"], [152,32,"sack"], [153,43,"crate"], [344,54,"sack"],
+  [352,64,"toolbox"], [206,30,"barrel"], [274,44,"toolbox"], [91,108,"sack"], [49,168,"barrel"], [37,124,"crate"], [49,113,"sack"], [125,93,"bureau"],
+  [115,93,"medical"], [135,135,"crate"], [140,135,"barrel"], [177,112,"cupboard"], [178,121,"barrel"], [136,159,"barrel"], [165,164,"sack"], [172,164,"barrel"],
+  [195,114,"barrel"], [245,86,"cupboard"], [267,86,"bureau"], [281,136,"crate"], [69,226,"sack"], [30,231,"barrel"], [126,231,"barrel"], [375,142,"wardrobe"],
+  [385,156,"crate"], [53,24,"sack"], [11,68,"crate"], [75,73,"barrel"], [126,17,"crate"], [122,53,"sack"], [194,46,"toolbox"], [197,61,"crate"],
+  [154,81,"sack"], [245,17,"crate"], [247,50,"toolbox"], [319,75,"crate"], [330,36,"sack"], [336,14,"crate"], [336,89,"barrel"], [390,15,"sack"],
+  [410,48,"crate"], [430,63,"crate"], [417,79,"barrel"], [12,106,"sack"], [11,158,"crate"], [113,156,"sack"], [97,187,"barrel"], [60,199,"sack"],
+  [11,227,"crate"], [93,201,"crate"], [140,209,"barrel"], [158,228,"crate"], [155,249,"barrel"], [228,238,"sack"], [243,261,"barrel"], [281,203,"crate"],
+  [275,249,"crate"], [327,202,"sack"], [343,255,"barrel"], [380,258,"crate"], [404,246,"sack"], [437,211,"crate"], [307,46,"crate"], [216,137,"sack"],
+  [216,165,"barrel"], [248,159,"sack"], [258,159,"crate"], [229,182,"barrel"], [349,213,"barrel"], [171,198,"barrel"], [171,207,"sack"], [288,247,"crate"],
+  [314,247,"sack"], [347,163,"ammo"], [424,181,"toolbox"],
 ];
 
 // [x, y, 'post'|'guard'?]：有填就優先生成；guard 另外帶一名衛兵隊長

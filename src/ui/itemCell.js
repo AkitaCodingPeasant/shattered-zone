@@ -49,6 +49,12 @@ export function durState(item) {
   return k <= 0 ? 'broken' : armor ? (k < 0.4 ? 'low' : '') : k < WORN_BAD ? 'bad' : k < WORN ? 'low' : '';
 }
 
+/** 耐久條的內容，全長是原始耐久：目前耐久、消耗掉的（露出底色），尾端灰色是修理也補不回來的 */
+export function durBar(item) {
+  const gone = Math.round((1 - maxDurOf(item) / baseDur(item)) * 100);
+  return `<i style="width:${Math.round(durK(item) * 100)}%"></i>${gone > 0 ? `<em style="width:${gone}%"></em>` : ''}`;
+}
+
 /** 耐久的說明（每行一筆） */
 export function durLines(item) {
   const d = ITEMS[item.id], dur = durOf(item), cost = repairPrice(item), lines = [`耐久 ${Math.ceil(dur)}/${Math.round(maxDurOf(item))}（原始 ${baseDur(item)}）`];
@@ -207,6 +213,6 @@ export function itemCell(item, src, idx, opts = {}) {
     ${opts.hot ? `<div class="hot-tag">${opts.hot}</div>` : ''}
     <div class="nm">${d.name}</div>
     ${badge ? `<div class="badge${opts.swap ? ' swap' : ''}">${badge}</div>` : ''}
-    ${dur != null ? `<div class="durbar ${worn}"><i style="width:${Math.round(dur * 100)}%"></i></div>` : ''}
+    ${dur != null ? `<div class="durbar ${worn}">${hasDur(item) ? durBar(item) : `<i style="width:${Math.round(dur * 100)}%"></i>`}</div>` : ''}
   </div>`;
 }

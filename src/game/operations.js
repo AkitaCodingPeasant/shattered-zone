@@ -229,8 +229,8 @@ export class OperationTracker {
   /** 小地圖要標的地點 { pos, r（公尺）}：目前階段的目的地；沒有行動時標觸發點 */
   zones() {
     const c = this.run?.c;
-    if (this.run) return c.pos ? [{ pos: c.pos, r: c.d.r * CELL }] : [];
-    return this.spots.filter((s) => s.revealed && !s.used).map(({ pos }) => ({ pos, r: 0 }));
+    if (this.run) return c.pos ? [{ pos: c.pos, r: c.d.r * CELL, name: this.run.s.op.name }] : [];
+    return this.spots.filter((s) => s.revealed && !s.used).map(({ pos, op }) => ({ pos, r: 0, name: op.name }));
   }
 
   /** HUD 的目前目標 { name, text, count 進度文字, left 剩餘秒數 } */

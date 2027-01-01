@@ -8,6 +8,7 @@ import { CONTAINERS } from '../data/containers.js';
  */
 const HALF = Math.PI / 2;
 const WOOD = 0x7a5637, WOOD_LIGHT = 0xa37a50, WOOD_DARK = 0x553a26, IRON = 0x353640, BRASS = 0xb98d46;
+const STONE = 0x9a9c98, STONE_DARK = 0x63665f;
 const LINEN = 0xb09a72, LINEN_DARK = 0x8d7852, ROPE = 0x6b5434;
 
 const box = (w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => [new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz];
@@ -125,6 +126,14 @@ const materials = () => (mats ||= Object.fromEntries([['normal', { color: 0xffff
 
 /** 屍體太多時代替屍體的遺物袋（raid.tidyBodies） */
 export const makeRemainsMesh = () => makeShape('remains', () => bag(0, 0, 0, 0.8));
+
+/** 玩家的墓碑（core/grave.js）：土堆前立一塊圓頂石碑，碑面刻一把劍 */
+export const makeGraveMesh = () => makeShape('grave', () => ({
+  body: [[new THREE.SphereGeometry(0.62, 12, 6, 0, Math.PI * 2, 0, HALF).scale(0.85, 0.3, 1.15), 0x5d4a36, 0, 0, 0.3],
+    box(0.96, 0.16, 0.42, STONE_DARK, 0, 0.08, -0.42), box(0.76, 0.8, 0.2, STONE, 0, 0.56, -0.42),
+    box(0.07, 0.5, 0.03, STONE_DARK, 0, 0.66, -0.31), box(0.3, 0.07, 0.03, STONE_DARK, 0, 0.78, -0.31)],
+  lid: [cyl(0.38, 0.38, 0.2, STONE, 0, 0.96, -0.42, HALF, 0, 20)],
+}));
 
 export const makeContainerMesh = (kind) => makeShape(kind, () => BUILD[kind](CONTAINERS[kind].size));
 

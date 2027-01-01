@@ -6,7 +6,7 @@
  *   end()       結束時的處理
  *   actions()   互動項目（格式見 interactions.js），沒有就不寫
  *   shows(e)    要不要替玩家描出 e 的紅色輪廓；credits(e, killer) 別人打倒的 e 算不算玩家的；onKill(e, killer) 有人倒下、屍體已經放好
- *   marks()     地圖標記（格式見 ui/raidMap.js 的 drawEvent）；text()、left() 右上角的說明與剩幾秒
+ *   marks()     地圖標記（格式見 ui/mapInk.js 的 event）；text()、left() 右上角的說明與剩幾秒
  */
 export class LocalKind {
   constructor(l, site, variant = {}) {

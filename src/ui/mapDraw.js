@@ -1,14 +1,16 @@
 import { TERRAIN } from '../data/map.js';
 import { isVoidFloor } from '../data/terrain.js';
 
+export const NAME_SIZE = 17; // 戰局大地圖的地名字級
+
 /** 地面顏色（依 floor 種類） */
 export const MAP_COLORS = ['#252826', '#4e4d4b', '#4b4439', '#343f32', '#594638', '#495a68', '#685240', '#2f5465', '#4c4846', '#424538', '#4a453f', '#6e6350', '#0b0e13'];
 
 /**
  * 畫整張地圖的俯視圖（小地圖底圖、出發前的地圖預覽共用）：地形、牆、高度明暗、崖邊、地區名稱。
- * map：buildMap() 的結果；s：每格幾像素（整數，格子之間才不會有接縫）。回傳 canvas。
+ * map：buildMap() 的結果；s：每格幾像素（整數，格子之間才不會有接縫）；names：要不要寫地區名稱。回傳 canvas。
  */
-export function drawMapBase(map, s = 2, { fontSize = 12 } = {}) {
+export function drawMapBase(map, s = 2, { names = true } = {}) {
   const W = map.W, H = map.H;
   const base = document.createElement('canvas');
   base.width = W * s; base.height = H * s;
@@ -44,8 +46,16 @@ export function drawMapBase(map, s = 2, { fontSize = 12 } = {}) {
     for (const [x, z, w, d] of platform.rects) c.strokeRect(x * s, z * s, w * s, d * s);
   }
   c.setLineDash([]);
+  if (names) drawDistricts(c, map, s);
+  return base;
+}
+
+/** 寫地區名稱。戰局地圖在標記畫完後才寫，路線才不會壓到字 */
+export function drawDistricts(c, map, s, fontSize = 12) {
   c.textAlign = 'center';
   c.font = `bold ${fontSize}px system-ui, sans-serif`;
+  c.textBaseline = 'alphabetic';
+  c.lineJoin = 'miter';
   c.lineWidth = Math.max(3, fontSize / 4);
   c.strokeStyle = '#20242a';
   c.fillStyle = '#ebdfca';
@@ -53,5 +63,4 @@ export function drawMapBase(map, s = 2, { fontSize = 12 } = {}) {
     c.strokeText(name, (x + 0.5) * s, (y + 0.5) * s);
     c.fillText(name, (x + 0.5) * s, (y + 0.5) * s);
   }
-  return base;
 }

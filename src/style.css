@@ -420,6 +420,8 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .cell .durbar.low i { background: #e0a040; }
 .cell .durbar.bad i { background: #ff6a5a; }
 .cell .durbar.broken { background: #6a2a24; }
+/* 修理也補不回來的耐久：靠右的灰色 */
+.durbar em, #armor-hud .bar em { position: absolute; right: 0; top: 0; height: 100%; background: #85857c; }
 /* 投保過的裝備：左下角一個「保」字 */
 .cell .ins-tag { position: absolute; left: 3px; bottom: 7px; padding: 0 3px; border-radius: 3px; background: rgba(12,15,12,.8); color: #9fd0a8; font-size: 10px; line-height: 13px; pointer-events: none; }
 /* 武器欄：橫長的格子（4 格寬），放得下長武器的圖 */
@@ -534,6 +536,9 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .raid-quest-total { display: flex; justify-content: space-between; }
 .inv-quest-content .q-objs { font-size: 13px; }
 .inv-quest-content .q-objs li { border-top: 1px solid #343b34; }
+.raid-quest-done { color: #8fdf7a; }
+.raid-quest-total span { font-weight: 700; }
+.raid-quest-total .dim { color: inherit; }
 .raid-quest-pending { display: block; font-size: 11px; text-align: right; }
 /* 窄畫面：搜刮欄開著時先收起任務，兩欄裝備才放得下 */
 @media (max-width: 1500px) { #inv-loot-col:not(.hidden) ~ .inv-quests { display: none; } }
@@ -1084,6 +1089,7 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 #skill-hud .glyph { position: absolute; right: calc(100% + 11px); margin: 0; }
 #skill-hud .bar i { background: #85857c; }
 #skill-hud .bar i.on { background: #f0eee4; }
+#armor-hud .bar { position: relative; }
 #armor-hud .ap.low .bar i { background: #e08a40; }
 #armor-hud .ap.broken { color: #ff6a5a; }
 #armor-hud .ap.none { opacity: .35; }

@@ -26,6 +26,7 @@ import { closeSplit, openSplit, splitOpen } from './splitBox.js';
  *          autoGrid(src) 是不是自動整理、不能自己排位置的格子, drop, dropOutside, discard, click, isOutside(el) }
  */
 const DRAG_DIST = 5; // 滑鼠移動超過這麼多像素才算拖曳
+const DOUBLE_MS = 500; // 雙擊的兩下最多隔多久
 const GAP = 2;       // .igrid 的格子間距（與 style.css 一致）
 const MARKS = ['drop-ok', 'drop-hover', 'drop-fit', 'drop-bad'];
 // 拖到格子裡的物品上會「互動」的種類（堆疊、放進背包、配件裝上武器），拖曳一開始就標出來
@@ -36,6 +37,7 @@ export class DragDrop {
     this.root = root;
     this.hooks = hooks;
     this.press = null;  // 按下左鍵的格子 { src, idx, x, y, cell, grab }
+    this.tapped = null; // 上一次點的格子 { src, idx, x, y, t }，用來判斷雙擊
     this.drag = null;   // 拖曳中 { src, idx, ghost, rot 方向, w, h 目前的格數, ox, oy 抓住的位置 }
     this.marked = [];   // 目前加了標記的元素
     this.at = null;     // 滑鼠在 root 裡最後的位置 [x, y]
@@ -53,18 +55,13 @@ export class DragDrop {
         const r = cell.getBoundingClientRect();
         grab = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
       }
-      this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell, grab, shift: e.shiftKey };
+      this.press = { src: cell.dataset.src, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY, cell, grab, shift: e.shiftKey, t: performance.now() };
     });
     root.addEventListener('mousedown', (e) => {
       const cell = e.button === 1 && e.target.closest('.cell[data-src]');
       if (!cell) return;
       e.preventDefault(); // 不要變成瀏覽器的自動捲動
       if (!this.drag) hooks.click('middle', cell.dataset.src, +cell.dataset.idx, cell);
-    });
-    root.addEventListener('dblclick', (e) => {
-      const cell = e.target.closest('.cell[data-src]');
-      // 可選的配件點一下就裝上了；按著 Shift、Alt 連點是在搬東西、換裝備
-      if (cell && cell.dataset.install == null && !e.shiftKey && !e.altKey && !splitOpen()) hooks.click('middle', cell.dataset.src, +cell.dataset.idx, cell);
     });
     root.addEventListener('contextmenu', (e) => {
       const cell = e.target.closest('.cell[data-src]');
@@ -254,20 +251,36 @@ export class DragDrop {
     this.marked = this.marked.filter((el) => MARKS.some((c) => el.classList.contains(c)));
   }
 
+  /**
+   * 點了一格：連點兩下是看詳情。不用瀏覽器的 dblclick：搜索中每搜出一件就重畫，格子換成新的元素，dblclick 就不會觸發。
+   * 可選的配件點一下就裝上了，按著 Shift 連點是在搬東西，都不算雙擊。
+   */
+  tap(p, cell) {
+    const last = this.tapped, { src, idx, x, y, t } = p;
+    this.tapped = null;
+    if (!p.shift && cell.dataset.install == null && !splitOpen()) {
+      if (last && last.src === src && last.idx === idx && t - last.t < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= DRAG_DIST) {
+        this.hooks.click('middle', src, idx, cell);
+        return;
+      }
+      this.tapped = { src, idx, x, y, t };
+    }
+    this.hooks.click(p.shift ? 'move' : 'primary', src, idx, cell);
+  }
+
   onUp(e) {
     if (e.button !== 0) return;
     const p = this.press;
     this.press = null;
     const d = this.drag;
     if (!d) {
-      const kind = p?.shift ? 'move' : 'primary';
       // 沒拖動：當成點擊（放開時還在同一格上）
-      if (p && p.cell.isConnected && p.cell.contains(e.target)) this.hooks.click(kind, p.src, p.idx, p.cell);
+      if (p && p.cell.isConnected && p.cell.contains(e.target)) this.tap(p, p.cell);
       else if (p) {
         // 按下後介面重畫過：用位置找回同一格
         const el = document.elementFromPoint(e.clientX, e.clientY);
         const cell = el && el.closest('.cell[data-src]');
-        if (cell && this.root.contains(cell) && cell.dataset.src === p.src && +cell.dataset.idx === p.idx) this.hooks.click(kind, p.src, p.idx, cell);
+        if (cell && this.root.contains(cell) && cell.dataset.src === p.src && +cell.dataset.idx === p.idx) this.tap(p, cell);
       }
       return;
     }

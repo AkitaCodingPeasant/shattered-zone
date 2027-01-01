@@ -1,6 +1,7 @@
 import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/armor.js';
 import { WORN, durK, jamChance, jamName } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
+import { gravePlace } from '../core/grave.js';
 import { modEffects, repairItem, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
@@ -1013,7 +1014,8 @@ export class StashScreen {
     const c = this.ctx(), items = this.carried(c);
     const old = c.weapons.filter((it) => it && hasDur(it) && durK(it) < WORN && jamChance(effectiveDef(it), it) > 0);
     const bare = insuranceOpen(c.save) ? items.filter((it) => premiumOf(it) > 0).length : 0;
-    return [...old.map((it) => `${ITEMS[it.id].name}太舊，可能${jamName(effectiveDef(it))}`), bare && `${bare} 件裝備沒有投保`].filter(Boolean);
+    const grave = gravePlace(c.save);
+    return [grave && `墓碑在${grave}，去其他地圖就會消失`, ...old.map((it) => `${ITEMS[it.id].name}太舊，可能${jamName(effectiveDef(it))}`), bare && `${bare} 件裝備沒有投保`].filter(Boolean);
   }
 
   /** 詳情面板的按鈕（依種類與所在位置） */

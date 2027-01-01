@@ -3,7 +3,7 @@ import { ITEMS, weaponSlots, packOf, boxOf, hasDur } from '../data/items.js';
 import { jamName } from '../data/durability.js';
 import { EXTRACT_TIME, TRANSIT_COLOR } from '../config.js';
 import { mapInfo } from '../data/map.js';
-import { itemCell, iconHTML, ammoTip, durState } from './itemCell.js';
+import { itemCell, iconHTML, ammoTip, durBar, durState } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
 import { modPanelHTML, reserveStats, statsHTML, clampModSel } from './modPanel.js';
 import { AMMO_SLOT, ammoChoices } from '../core/loadedAmmo.js';
@@ -26,7 +26,7 @@ import { hotbarHTML } from './hotbarView.js';
 import { glyph } from './skillGlyphs.js';
 import { keyNames } from '../game/keyUse.js';
 import { ENGRAVES, RUNE_KEY_NAMES, RUNES } from '../data/runes.js';
-import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME, durOf, maxDurOf } from '../data/armor.js';
+import { ARMOR, ARMOR_SLOTS, ARMOR_SLOT_NAME } from '../data/armor.js';
 
 /** 瞄準中的提示文字（依施放方式） */
 const AIM_HINT = {
@@ -300,7 +300,7 @@ export class RaidUI {
     setMarkup(el.armorHud, p.armor.map((it, i) => {
       const slot = ARMOR_SLOTS[i];
       if (!it) return `<span class="ap none">${glyph(slot)}</span>`;
-      return `<span class="ap ${durState(it)}" title="${ARMOR[it.id].name}">${glyph(slot)}<span class="bar"><i style="width:${Math.round(durOf(it) / maxDurOf(it) * 100)}%"></i></span></span>`;
+      return `<span class="ap ${durState(it)}" title="${ARMOR[it.id].name}">${glyph(slot)}<span class="bar">${durBar(it)}</span></span>`;
     }).join(''));
 
     // 武器
@@ -583,7 +583,7 @@ export class RaidUI {
         this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
-          : base === 'bodyPackSlot' ? '<p class="dim small">內容物在屍體的「背包」欄</p>'
+          : base === 'bodyPackSlot' ? `<p class="dim small">內容物在${loot.kind === 'grave' ? '墓碑' : '屍體'}的「背包」欄</p>`
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
         this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, flip: box }));
       }

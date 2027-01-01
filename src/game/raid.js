@@ -97,7 +97,8 @@ import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } fro
 import { RUNES } from '../data/runes.js';
 import { rollSpot } from '../data/groundLoot.js';
 import { CONTAINERS } from '../data/containers.js';
-import { makeContainerMesh, makeRemainsMesh, containerYaw, markSearched } from './containerArt.js';
+import { insuredParts } from '../core/insurance.js';
+import { makeContainerMesh, makeGraveMesh, makeRemainsMesh, containerYaw, markSearched } from './containerArt.js';
 import { wearDroppedWeapon } from '../data/durability.js';
 import { armorHit, guardHit, armorFits, armorIndex, armorAfterimage, wearDropped } from '../data/armor.js';
 
@@ -106,8 +107,10 @@ const CONTAINER_INFO = {
   ...CONTAINERS,
   body: { label: '屍體', reveal: 0.7, grid: [POCKETS, 1], bossGrid: [4, 3] },
   pile: { label: '地面物品', reveal: 0, grid: [8, 6] },
+  grave: { label: '墓碑', reveal: 0, grid: [POCKETS, 1] },
   cargo: { label: '貨車', reveal: 0.5, grid: [10, 6] },
 };
+const UNSEARCHED = ['pile', 'grave']; // 玩家自己的東西，不用搜
 const BODY_SLOTS = ['bodyWeapon', 'bodyArmor', 'bodyPackSlot'];
 const isLootSource = (src) => src === 'loot' || src === 'bodyPack' || src === 'bodyOverflow' || BODY_SLOTS.includes(src) || src.startsWith('open.');
 /** 下一件要揭示的物品：由上而下、由左而右 */
@@ -193,7 +196,7 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null, grave = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
     this.renderer = renderer;
@@ -417,7 +420,8 @@ export class Raid {
     this.truce = bossTest || event || arena ? null : makeTruce(this, info.garrisons);
     this.roused = new Set(); // 已經整個陣營與玩家為敵的（格森斯獵團），之後才進場的人也一樣
     this.reinforcements = bossTest || noEnemies || this.scripted ? null : new Reinforcements(this, { groups, squadCap: info.mercenaries?.[1] ?? 0 });
-    this.remains = []; // 換成遺物袋的屍體 [{ mesh, pos, found 玩家看過 }]
+    this.remains = []; // 換成遺物袋的屍體，以及玩家的墓碑 [{ mesh, pos, found 玩家看過 }]
+    this.grave = grave?.map === info.id ? this.placeGrave(grave) : null; // 上一局陣亡的墓碑（core/grave.js）
     this.summons = new BossSummons(this, BOSS_TYPES);
 
     this.effects = new Effects(scene, this.camera);
@@ -817,6 +821,20 @@ export class Raid {
     c.lift = spot.lift;
   }
 
+  /** 墓碑：死在走不到的地方（例如上鎖的房間裡）就移到最近走得到的位置。搜刮介面和屍體一樣，符文放在口袋 */
+  placeGrave({ pos, weapons, runes, armor, pockets, backpack }) {
+    const mesh = makeGraveMesh();
+    mesh.position.copy(this.world.reachableNear(this.spawnPos, new THREE.Vector3(...pos)));
+    freezeMatrices(mesh);
+    this.scene.add(mesh);
+    const c = this.addContainer('grave', mesh.position, [...pockets, ...runes.filter(Boolean)], undefined, mesh);
+    c.body = { weapons, heldSlot: null, armor, backpack };
+    c.bagged = true; // 外觀不跟著拿走的裝備變
+    this.remains.push({ mesh, pos: c.pos, found: true });
+    this.graveInsured = new Set(insuredParts(this.itemsIn(c)));
+    return c;
+  }
+
   addContainer(kind, pos, items, label, mesh, { bossBody = false, yaw = 0 } = {}) {
     const info = CONTAINER_INFO[kind];
     const [w, h] = bossBody ? info.bossGrid : info.grid;
@@ -831,8 +849,8 @@ export class Raid {
         overflow.addGrow(it);
       }
     }
-    // 背包的內容由 onEnemyKilled 標記。地面物品是玩家自己丟的，不用搜；其他容器的內容物要打開後逐一揭示
-    if (kind !== 'pile') for (const it of grid.items) it.hidden = true;
+    // 背包的內容由 onEnemyKilled 標記。地面物品與墓碑是玩家自己的，不用搜；其他容器的內容物要打開後逐一揭示
+    if (!UNSEARCHED.includes(kind)) for (const it of grid.items) it.hidden = true;
     if (overflow) for (const it of overflow.items) it.hidden = true;
     if (!mesh) {
       if (kind === 'pile') {
@@ -850,8 +868,8 @@ export class Raid {
       label: label || info.label,
       reveal: info.reveal,
       searchT: 0, // 目前這件物品的搜索進度（離開容器後保留）
-      searched: kind === 'pile',
-      walkable: kind === 'body' || kind === 'pile',
+      searched: UNSEARCHED.includes(kind),
+      walkable: kind === 'body' || UNSEARCHED.includes(kind),
     };
     this.containers.push(c);
     return c;
@@ -2216,6 +2234,9 @@ export class Raid {
     return MAX_PAN * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(Math.hypot(dx, dz), 4);
   }
 
+  /** 玩家的隊友：同隊、召喚的幫手、同行的熟人 */
+  isMate(actor) { return sameCombatSide(this.player, actor) || !!actor.squad?.joined; }
+
   /** 播放敵人聲音，方位提示和音效共用同一個衰減與可聽門檻。play 收到音量與左右方向 */
   enemySound(source, kind, origin = source.pos, play = null) {
     const watching = !!this.arena && !this.arena.active; // 競技場觀戰：player.pos 是鏡頭看的地方
@@ -2232,7 +2253,8 @@ export class Raid {
       const [frequency, duration, wave] = def.tone;
       playTone(frequency, duration, vol, wave);
     }
-    if (!watching) this.soundCues.add(source, origin, this.player.pos, strength);
+    // 隊友只出聲，不畫方位
+    if (!watching && !this.isMate(source)) this.soundCues.add(source, origin, this.player.pos, strength);
     return vol;
   }
 
@@ -2596,7 +2618,7 @@ export class Raid {
     }
     if (!this.nextSearchItem(c)) {
       c.searched = true;
-      if (searcher === this.player && c.kind !== 'pile' && !c.counted) { c.counted = true; this.achievements?.add('searches'); }
+      if (searcher === this.player && !UNSEARCHED.includes(c.kind) && !c.counted) { c.counted = true; this.achievements?.add('searches'); }
       markSearched(c.mesh);
       if (open) playTone(660, 0.08, 0.08, 'triangle');
     }
@@ -3157,8 +3179,11 @@ export class Raid {
   get wearsGear() { return !this.hideout && !this.arena && !this.bossTest && !this.event; }
 
   /** 地上、箱子裡和屍體上的東西：陣亡時從這裡找出玩家留下的投保裝備 */
-  get leftBehind() {
-    return this.containers.flatMap(({ grid, overflow, body }) => [...grid.items, ...(overflow?.items ?? []), ...(body ? [...body.weapons, ...body.armor, body.backpack] : [])]).filter(Boolean);
+  get leftBehind() { return this.containers.flatMap((c) => this.itemsIn(c)); }
+
+  /** 容器、屍體或墓碑裡最外層的東西 */
+  itemsIn({ grid, overflow, body }) {
+    return [...grid.items, ...(overflow?.items ?? []), ...(body ? [...body.weapons, ...body.armor, body.backpack] : [])].filter(Boolean);
   }
 
   dropPile() { return this.addContainer('pile', this.player.pos, []); }
@@ -3179,6 +3204,8 @@ export class Raid {
     for (const it of this.player.backpack?.contents ?? []) delete it.hidden;
     this.operations?.settle(outcome, exit); // 要在算任務進度之前
     const p = this.player;
+    // 投保的裝備還留在墓碑裡：上次陣亡時已經登記在找，不能再賠一次（core/insurance.js）
+    if (this.grave) for (const it of insuredParts(this.itemsIn(this.grave))) if (this.graveInsured.has(it)) it.ins = 'grave';
     this.onEnd({
       outcome,
       kills: this.kills,
@@ -3192,6 +3219,8 @@ export class Raid {
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
       dropped: outcome === 'extracted' ? [] : deepClone(this.leftBehind),
+      spot: { map: this.mapInfo.id, pos: p.pos.toArray() }, // 結束時的位置，陣亡就是墓碑的位置
+      graveLeft: this.grave && deepClone(this.itemsIn(this.grave)), // 墓碑剩下的東西，這局沒有墓碑是 null
       startValue: this.startValue,
       endValue: p.carriedValue(),
       place: [this.mapInfo.name, exit?.name].filter(Boolean).join('・'),

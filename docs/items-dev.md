@@ -13,6 +13,7 @@
 | 醫療包 | 耐久、速度、價格、掉落時剩幾成與舊存檔補償在 `src/data/medkits.js`，使用過程在 `src/game/kitUse.js`（玩家與敵人共用），動作與聲音的進度在 `src/data/bodySounds.js` 的 `KIT_POSE`。剩餘耐久存在物品實例的 `left`，全新的沒有這個欄位（箱子用 `rollTable()` 開出全新的，敵人身上的用 `rollWorn()`）；合併（`kitsMerge()`、`mergeKits()`，由 `planMove()` 呼叫）補滿的有，仍算用過。`Grid` 的 `count()`、`consume()` 不算用過的，交付任務只收沒用過的 |
 | 藥水 | 價格、喝的秒數與給的狀態在 `src/data/potions.js`，效果、持續時間與顏色在 `src/data/status.js`，喝的過程在 `src/game/potionUse.js`。外觀都是同一種試管，只差顏色（`miscItemModels.js` 的 `potionTube()`，新藥水照樣加一行）。動作在 `chibi.js` 的 `drink`，聲音是 `bodySounds.js` 的 `DRINK_CUES`。只有玩家會喝。新的數值修正要在實際使用處讀取 `status.mul()` |
 | 投保 | 保費、寄回局數與信件在 `src/data/insurance.js`，處理在 `src/core/insurance.js`。投保過的物品帶 `ins: true`，等待寄回的在 `save.claims`，由 `main.js` 的 `onRaidEnd()` 推進 |
+| 墓碑 | `src/core/grave.js`，存在 `save.grave`，由 `onRaidEnd()` 在陣亡時建立、下一局結束時刪除。戰局中是 `raid.grave`（容器種類 `grave`，用屍體的搜刮介面，敵人不會來搜），由 `raid.js` 的 `placeGrave()` 擺放。從墓碑拿走的投保裝備由 `insurance.js` 的 `settleGrave()` 取消寄回 |
 | 奧托的支援 | 條件、次數、內容與信件在 `src/data/aid.js`，處理在 `src/core/aid.js`，由 `main.js` 的 `onRaidEnd()` 在陣亡時呼叫。用過幾次存在 `save.aid`；支援品的實例帶 `aid: true`，不能賣、不能投保、不和一般物品堆疊 |
 | 藏身處的製作配方 | `src/data/recipes.js`，`level` 是設施要幾級才開放，升級配件的配方由 `mods.js` 自動產生。設施等級存在 `save.workshop`，由 `src/core/workshop.js` 處理。進度存在 `save.crafts`，由 `src/core/crafting.js` 處理，沒有 `minutes` 的配方立即完成；有的存剩餘秒數，`onRaidEnd()` 用戰局時間 `res.elapsed` 推進；介面是 `screens.js` 的 `craftHTML()` |
 | 調整武器數值 | 用[武器調整工具](development.md#武器調整工具)，或直接改 `items.js`、`weaponVariants.js`；近戰招式的數值在 `src/data/meleeStats.js` |

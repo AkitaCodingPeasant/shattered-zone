@@ -326,7 +326,7 @@ class Courier extends LocalKind {
   }
 
   end() { if (alive(this.group)) this.d.leave(this.group); }
-  marks() { return [{ type: 'route', points: this.route }, { type: 'wagon', pos: this.group?.rally ?? this.site }]; }
+  marks() { return [{ type: 'route', points: this.route }, { type: 'wagon', pos: this.group?.rally ?? this.site, who: this.faction }]; }
   text() { return `${FACTIONS[this.faction].name}的信差${this.restT > 0 ? '停下來休息' : '正在趕路'}`; }
 }
 
