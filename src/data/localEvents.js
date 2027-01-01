@@ -104,6 +104,8 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
 // ---------- 奧托的熟人 ----------
 /**
  * hp 每個熟人的生命（一般傭兵是抽體格）；feather 帽子上羽毛的顏色（和玩家的藍衣相近）；sizes 人數的權重 { 人數: 權重 }；moving 一開始就在趕路的機率
+ * arms 每個人帶什麼武器 { 人數: [第一人, 第二人, …] }：both 一把遠程加一把近戰、ranged 一定是遠程、null 隨機
+ * swap 帶兩把的人何時換手（公尺）：draw 對手靠這麼近就拔近戰武器、empty 沒子彈時放寬到這麼近、sheath 離這麼遠換回遠程；unseen 看不到對手幾秒就換回遠程、time 換好到能出手、lock 換過之後多久才能再換（秒）
  * heavy 其中一人穿 5 級甲的機率 [單人, 兩人以上]；time 沒有同行時待多久 [最短, 最長]
  * notice、forget 玩家走進這麼近他們會停下來、離開這麼遠才繼續做自己的事
  * patience 平時 [幾下]、交戰中 [幾下] 誤傷就翻臉，forgive 這麼久沒再打到就不計較；打死人一定翻臉
@@ -116,7 +118,10 @@ export const COURIER_BAG = { pack: 'bag_courier', table: { rolls: [2, 3], entrie
  *   stroll 玩家停下時在周圍閒晃：near 離玩家多遠 [近, 遠]、pause 走到之後停多久 [最短, 最長]、pace 走路速度的倍率；still 玩家停下多久才開始晃
  */
 export const FRIENDS = {
-  hp: 110, feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25], time: [360, 480], notice: 10, forget: 14,
+  hp: 110, feather: 0x3f93c4, sizes: { 1: 40, 2: 30, 3: 30 }, moving: 0.5, heavy: [0.1, 0.25],
+  arms: { 1: ['both'], 2: ['both', 'ranged'], 3: ['ranged', 'ranged', null] },
+  swap: { draw: 4.5, empty: 8, sheath: 10, unseen: 1.2, time: 0.35, lock: 0.8 },
+  time: [360, 480], notice: 10, forget: 14,
   patience: [2, 4], forgive: 20, shun: 5, share: 16,
   hunt: { chance: 0.5, range: 300, limit: 900, wait: 25, patience: 20, lost: 60, engage: 40, share: 0.1, loot: 6, lootLimit: 60 },
   evade: { skills: ['roll', 'dash', 'step'], early: 0.05, margin: 0.6, redGap: 0.4, redRun: 0.3 },
@@ -146,7 +151,7 @@ export const FRIEND_LINES = {
 
 /** 特殊事件模擬器的清單，格式見 eventSim.js */
 const start = (name, variant = {}) => ({ name, setup: { spawn: null, variant, clock: 12 } });
-const FRIEND_STARTS = [start('單人'), start('單人，穿 5 級甲', { heavy: true }), start('三人，正在趕路', { size: 3, moving: true, invite: false })];
+const FRIEND_STARTS = [start('單人'), start('單人，穿 5 級甲', { heavy: true }), start('兩人', { size: 2, invite: false }), start('三人，正在趕路', { size: 3, moving: true, invite: false })];
 const FRIEND_HUNTS = [start('單人，邀你打 Boss', { size: 1, invite: true }), start('三人，邀你打 Boss', { size: 3, invite: true })];
 FRIEND_STARTS.slice(0, 2).forEach((s) => Object.assign(s.setup.variant, { size: 1, invite: false }));
 export const localSimList = () => Object.entries(LOCAL_MAPS).flatMap(([map, { kinds, easy }]) => kinds.map((id) => ({

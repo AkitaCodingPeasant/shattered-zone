@@ -49,6 +49,7 @@ const GARRISON = [GATE_GUNNER.weapon, ...GATE_GUNNER.armor]; // 城堡守軍的�
 const ordinary = (id) => !ITEMS[id].boss && !GARRISON.includes(id);
 const weapons = WEAPON_IDS.filter((id) => ordinary(id) && RARITY_WEIGHT[rarityOf(ITEMS[id])]);
 const sidearms = weapons.filter((id) => ITEMS[id].weapon.slot === 'side');
+const isBlade = (id) => ITEMS[id].weapon.kind === 'melee';
 // 全裝傭兵有機會把其中一件換成神工盔甲
 const MASTER_ARMOR_CHANCE = 0.1;
 // 全裝傭兵的彈藥隨機抽一種，穿甲 6 的權重較低
@@ -86,21 +87,27 @@ const runes = Object.keys(ITEMS).filter((id) => ITEMS[id].rune && ordinary(id));
 // 全身 5 級甲：抗射剛好 5 級、紫色以下的胸甲與頭盔
 const heavyArmor = armor.map((ids) => ids.filter((id) => ITEMS[id].armor.ranged === 5 && rarityOf(ITEMS[id]) <= 4));
 
-/** weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人）。evasions：閃避手段從這裡抽 */
-export function rollMercenaryLoadout(weights, { heavy = false, evasions = ['roll'] } = {}) {
+/**
+ * weights：{ light, regular, full } 的權重。heavy：全裝，而且穿一整套 5 級甲（奧托的熟人）。evasions：閃避手段從這裡抽
+ * arms：'ranged' 一定拿遠程武器；'both' 再多帶一把近戰武器（回傳的 blade）；不填就隨機一把
+ */
+export function rollMercenaryLoadout(weights, { heavy = false, evasions = ['roll'], arms = null } = {}) {
   const { light: lightW, regular, full: fullW } = heavy ? { light: 0, regular: 0, full: 1 } : weights;
   const roll = Math.random() * (lightW + regular + fullW);
   const tier = roll < lightW ? 'light' : roll < lightW + regular ? 'regular' : 'full';
   const light = tier === 'light';
   const full = tier === 'full';
-  const weapon = pickWeapon(light ? sidearms : weapons);
-  const spare = full ? pickWeapon(sidearms.filter((id) => id !== weapon)) : null;
+  const pool = light ? sidearms : weapons;
+  const weapon = pickWeapon(arms ? pool.filter((id) => !isBlade(id)) : pool);
+  // 兩把不能都是副武器，屍體上只有一格放得下
+  const blade = arms === 'both' ? pickWeapon(weapons.filter((id) => isBlade(id) && !(sidearms.includes(id) && sidearms.includes(weapon)))) : null;
+  const spare = full && !blade ? pickWeapon(sidearms.filter((id) => id !== weapon)) : null;
   const packId = pick(light ? [null, 'bag_pouch'] : packs);
   const ammoGroup = ITEMS[weapon].weapon.ammo;
   const ammo = ammoGroup && (full ? pickAmmo(AMMO_GROUPS[ammoGroup]) : ammoGroup);
   const supplies = ammo ? [makeItem(ammo, Math.min(ITEMS[ammo].stack, Math.round(AMMO_WORTH / ITEMS[ammo].value)))] : [];
   supplies.push(...rollKits(tier));
-  if (full) supplies.push(makeItem(spare), makeItem(pick(runes)));
+  if (full) supplies.push(...(spare ? [makeItem(spare)] : []), makeItem(pick(runes)));
   const worn = light ? [null, null] : [pickArmor(armor[0]), pickArmor(full ? armor[1] : [null, ...armor[1]])];
   if (heavy) heavyArmor.forEach((ids, i) => { worn[i] = pick(ids); });
   else if (full && Math.random() < MASTER_ARMOR_CHANCE) {
@@ -108,7 +115,7 @@ export function rollMercenaryLoadout(weights, { heavy = false, evasions = ['roll
     worn[armorIndex(id)] = id;
   }
   return {
-    tier, weapon, ammo, supplies, evasion: pick(evasions),
+    tier, weapon, blade, ammo, supplies, evasion: pick(evasions),
     armor: worn,
     mods: light ? null : full ? 'all' : [0, 1], modGrades: 'elite',
     pack: packId ? makeItem(packId) : null,

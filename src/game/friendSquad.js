@@ -5,8 +5,9 @@ import { setChibiPack } from './chibi.js';
 import { rand } from '../core/util.js';
 import { Skill } from './skills.js';
 import { nearTriangle, redGround } from './groundWarnings.js';
-import { NORMAL_MODE } from './enemy.js';
+import { meleeHandling, NORMAL_MODE, rollWeapon } from './enemy.js';
 import { sameCombatSide } from './factions.js';
+import { MERCENARY_TIERS } from '../data/mercenaryLoadout.js';
 import { Mercenary, MercenarySquad } from './mercenaries.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -27,6 +28,50 @@ class Friend extends Mercenary {
     this.hardSkill = this.skill;     // 一般傭兵的次數與冷卻，翻臉後換回來
     this.skill = new Skill(this.skill.id);
     this.fleeing = null;             // 閃避還在冷卻，先用跑的 { x, z, until }
+  }
+
+  // ---------- 遠程與近戰兩把武器 ----------
+  /** 常換武器的人不合併模型 */
+  get mergesModel() { return !this.spareItem; }
+
+  /** 另外帶一把近戰武器：spareItem 是沒拿在手上的那一把，陣亡時一起掉落 */
+  carryBlade({ blade, mods, modGrades, tier }) {
+    const k = MERCENARY_TIERS[tier], { dmgMul, windupMul, attackGap } = meleeHandling(blade);
+    this.spareItem = rollWeapon(blade, mods, modGrades);
+    this.handlings = { gun: { dmgMul: this.t.dmgMul }, blade: { dmgMul, windupMul: windupMul * k.windup, attackGap: attackGap.map((t) => t * k.gap) } };
+    this.swapAt = this.unseenT = 0;
+  }
+
+  /** 對手貼近就換近戰，拉開或看不到人就換回遠程 */
+  chooseArm(dt) {
+    const { swap } = FRIENDS, foe = this.target, w = this.weapon;
+    this.unseenT = this.sees ? 0 : this.unseenT + dt;
+    if (this.raid.elapsed < this.swapAt || w.melee || this.skill.active || this.staggerT > 0 || this.field?.heal || this.field?.searching) return;
+    const fights = this.state === 'combat' && this.sees && foe?.alive, d = fights ? flat(foe.pos, this.pos) : Infinity;
+    if (this.isMelee) {
+      if (fights ? d > swap.sheath : this.unseenT > swap.unseen) this.swapArm();
+      return;
+    }
+    const empty = w.usesMag && w.mag <= 0;
+    if (d > (empty ? swap.empty : swap.draw) || this.mending) return;
+    const { world } = this.raid;
+    if (!world.bigGap(this.pos.y, foe.pos.y) && world.clearPath(this.pos, foe.pos, this.radius)) this.swapArm();
+  }
+
+  swapArm() {
+    const { time, lock } = FRIENDS.swap, held = this.weapon.item;
+    this.setLootWeapon(this.spareItem);
+    this.spareItem = held;
+    Object.assign(this.t, this.isMelee ? this.handlings.blade : this.handlings.gun);
+    this.quick = false;
+    this.attackGap = time;
+    this.swapAt = this.raid.elapsed + lock;
+    this.stopMoving();
+  }
+
+  update(dt) {
+    if (this.spareItem && this.alive && dt > 0) this.chooseArm(dt);
+    super.update(dt);
   }
 
   /** 對話人像（ui/speaker.js）用的模型：長相和身上的裝備都和本人一樣。裝備換了 portraitKey 就會變 */
@@ -254,6 +299,7 @@ export class FriendSquad extends MercenarySquad {
     const { raid, spawn, members } = this;
     const pos = members.length ? raid.world.randomFloorNear(spawn, 3) ?? spawn : spawn;
     const member = new Friend(raid, pos, this, { ...opts, hp: FRIENDS.hp, feather: FRIENDS.feather });
+    if (opts.gear.blade) member.carryBlade(opts.gear);
     members.push(member);
     return member;
   }
