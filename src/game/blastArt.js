@@ -13,6 +13,7 @@ const SCORCH_LIFE = 3;
 const EDGE = 1.15;                // 地面網格比爆炸半徑大多少
 const SOOT = 0x3b3530, SPARK = 0xffa63c;
 const SHELL_TRAIL = { color: 0xff8a3a, length: 2.4, width: 0.3, opacity: 0.8, fade: 0.25, motes: { gap: 0.5, size: 0.14, life: [0.2, 0.45], drift: 0.5, rise: 0.4 } };
+const SHELL_FIRE = { size: 0.3, height: 0.25 }; // size 火球是爆炸半徑的幾倍，height 離地多高
 const _at = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const NOISE3 = `
@@ -122,9 +123,8 @@ const ageUniform = (e, k) => {
   e.mat.uniformsNeedUpdate = true;
 };
 
-/** 在 at 爆炸，radius 是傷害半徑。ground 是地面高度，不填 = 在半空中，不留焦痕 */
-export function blast(effects, at, radius, ground = null) {
-  const size = Math.min(3, Math.max(0.7, radius * 0.6));
+/** 在 at 爆炸，radius 是傷害半徑。ground 是地面高度，不填 = 在半空中，不留焦痕。size 火球大小（公尺） */
+export function blast(effects, at, radius, ground = null, size = Math.min(3, Math.max(0.7, radius * 0.6))) {
   const fire = effects.spawn('blastFire', () => {
     const mat = new THREE.ShaderMaterial({ vertexShader: fireVertex, fragmentShader: fireFragment, transparent: true, depthWrite: false, uniforms: { age: { value: 0 }, size: { value: 1 }, seed: { value: 0 } } });
     const obj = new THREE.Mesh(fireGeo ??= fireGeometry(), mat);
@@ -157,6 +157,12 @@ export function blast(effects, at, radius, ground = null) {
   scorch.mat.uniforms.seed.value = Math.random() * 50;
   ageUniform(scorch, 1);
   rocks(effects, _at.set(at.x, ground, at.z), Math.min(radius, 3));
+}
+
+/** 砲彈的爆炸：火球小而貼近地面，主要看地上的震波與焦痕 */
+export function shellBlast(effects, at, radius, ground = null) {
+  const low = ground == null ? at : new THREE.Vector3(at.x, Math.min(at.y, ground + SHELL_FIRE.height), at.z);
+  blast(effects, low, radius, ground, radius * SHELL_FIRE.size);
 }
 
 /** 砲彈 shell（raid.projectiles 的一筆）後面拖著的火光 */

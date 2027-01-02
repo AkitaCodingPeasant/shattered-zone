@@ -92,7 +92,7 @@ import { makeTruce } from './truce.js';
 import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
-import { blast, shellTrail } from './blastArt.js';
+import { blast, shellBlast, shellTrail } from './blastArt.js';
 import { ENEMY_BLADE } from './meleeTrails.js';
 import { quake, wallCrash } from './quakeArt.js';
 import { makeWeaponMesh } from './models.js';
@@ -1535,7 +1535,7 @@ export class Raid {
     const { splash, shooter } = p, at = p.mesh.position.clone();
     if (!direct) { at.x -= p.dx * 0.3; at.y -= p.slope * 0.3; at.z -= p.dz * 0.3; } // 離開牆面，才不會被那道牆自己擋住
     const ground = this.world.walkHeightAt(at.x, at.z, at.y - 1);
-    blast(this.effects, at, splash.radius, at.y - ground < splash.radius ? ground : null);
+    shellBlast(this.effects, at, splash.radius, at.y - ground < splash.radius ? ground : null);
     const vol = p.isPlayer ? Math.max(0, 1 - at.distanceTo(this.player.pos) / 60) * 0.45 : 0;
     if (vol) shellBoom(vol);
     else if (!p.isPlayer) this.enemySound(shooter, 'gun', at, (v) => shellBoom(v * 0.7));
