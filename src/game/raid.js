@@ -92,6 +92,7 @@ import { makeTruce } from './truce.js';
 import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
+import { blast, shellTrail } from './blastArt.js';
 import { ENEMY_BLADE } from './meleeTrails.js';
 import { quake, wallCrash } from './quakeArt.js';
 import { makeWeaponMesh } from './models.js';
@@ -147,6 +148,8 @@ const PROJ = {
   cannonball: { geo: new THREE.SphereGeometry(0.17, 12, 9), mat: new THREE.MeshBasicMaterial({ color: 0xff8a3a }) },
 };
 for (const k in PROJ) { PROJ[k].geo.userData.shared = true; PROJ[k].mat.userData.shared = true; }
+/** 砲彈的爆炸聲：比炸彈短而輕 */
+const shellBoom = (vol) => { playTone(64, 0.32, vol * 0.6, 'sine'); playNoise({ vol: vol * 0.7, from: 1600, to: 110, dur: 0.4, type: 'lowpass' }); };
 const EVENT_END_TIME = 3; // 特殊事件模擬器：行動有結果後幾秒結算
 const STUCK_TIME = 4; // 插在牆上的箭停留秒數
 const CRIT_RADIUS = 0.6;  // 準星射線到角色身體軸線的距離（公尺）
@@ -1400,6 +1403,7 @@ export class Raid {
    * 玩家爆擊可以射穿矮掩體。實心牆、樓板與地形始終擋住彈道。
    */
   fireHitscan(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget = null, lockedSlope = null) {
+    if (def.speed) { this.fireShell(shooter, isPlayer, origin, yaw, spread, def, dmgMul, critTarget); return; }
     if (isPlayer && this.achievements) this.achievements.fired = true;
     shooter.exposedUntil = this.elapsed + EXPOSE.time;
     const checked = shooter.shotEvasionChecks ?? new Set();
@@ -1416,11 +1420,26 @@ export class Raid {
       const a = yaw + (Math.random() + Math.random() - 1) * spread;
       this.traceBullet({ shooter, origin, from: shooter.pos, isPlayer,
         dx: Math.sin(a), dz: Math.cos(a), slope, range: def.range,
-        damage: def.damage * dmgMul, pen: def.pen ?? 0, knock: def.knock, stagger: def.stagger, smash: def.smash, critTarget, checked, targets, parried: false, scatter: def.pellets > 1, color: def.color, smoke: def.smoke }, hitInfo);
+        damage: def.damage * dmgMul, pen: def.pen ?? 0, smash: def.smash, critTarget, checked, targets, parried: false, scatter: def.pellets > 1, color: def.color, smoke: def.smoke }, hitInfo);
     }
     if (hitInfo.crit) this.onCrit();
     else if (hitInfo.hit) this.hitSound(hitInfo.armor);
     else if (hitInfo.cover) this.onGapBlocked();
+    this.gunReport(shooter, isPlayer, origin, yaw, def);
+  }
+
+  /** 火器射出會飛行、命中就爆炸的砲彈（def.speed、def.splash）：巴爾薩的手砲 */
+  fireShell(shooter, isPlayer, origin, yaw, spread, def, dmgMul, crit) {
+    shooter.shotEvasionChecks = null;
+    this.fireProjectile(shooter, isPlayer, origin, yaw, spread, {
+      type: 'cannonball', damage: def.damage * dmgMul, pen: def.pen, blunt: def.blunt, speed: def.speed, range: def.range, smash: def.smash, fizzle: true,
+      splash: def.splash, knock: def.knock, stagger: def.stagger, crit, weaponId: shooter.weapon?.id, silent: true,
+    });
+    this.gunReport(shooter, isPlayer, origin, yaw, def);
+  }
+
+  /** 火器開火的火光、煙、槍聲與噪音 */
+  gunReport(shooter, isPlayer, origin, yaw, def) {
     this.effects.muzzle(origin, isPlayer);
     this.effects.smoke(origin, yaw, def.smoke);
     const tone = def.smash ? 0.55 : def.pellets > 1 ? 0.65 : 0.8;
@@ -1502,7 +1521,6 @@ export class Raid {
     if (hit) {
       const crit = hit === critTarget || (isPlayer && hit.brandT > 0);
       this.applyDamage(hit, damage * (crit ? (isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), shooter, { crit, kind: 'ranged', pen, attackFrom: from, weaponId: shot.weaponId });
-      if (shot.knock) this.cannonKnock(hit, dx, dz, shot.knock, shot.stagger);
       this.effects.impact(end, this.hitColor(crit));
       info.hit ||= isPlayer;
       info.crit ||= crit && isPlayer;
@@ -1510,6 +1528,31 @@ export class Raid {
     } else if (best < range) this.effects.impact(end, 0xc8b89a);
     this.warnNearbyOfShot(shooter, from, origin, dx, dz, slope, best, hit);
     if (!hit && behind) behind.onAttacked?.(shooter, true);
+  }
+
+  /** 砲彈 p 在目前位置爆炸，波及周圍；direct 是直接打中的人，已經算過傷害。自己人與射手不受傷，牆擋得住 */
+  explodeShell(p, direct = null) {
+    const { splash, shooter } = p, at = p.mesh.position.clone();
+    if (!direct) { at.x -= p.dx * 0.3; at.y -= p.slope * 0.3; at.z -= p.dz * 0.3; } // 離開牆面，才不會被那道牆自己擋住
+    const ground = this.world.walkHeightAt(at.x, at.z, at.y - 1);
+    blast(this.effects, at, splash.radius, at.y - ground < splash.radius ? ground : null);
+    const vol = p.isPlayer ? Math.max(0, 1 - at.distanceTo(this.player.pos) / 60) * 0.45 : 0;
+    if (vol) shellBoom(vol);
+    else if (!p.isPlayer) this.enemySound(shooter, 'gun', at, (v) => shellBoom(v * 0.7));
+    if (p.stray) return;
+    let pen = null;
+    for (const t of this.targetsFor(shooter, null)) {
+      if (t === direct || t.invuln || t.airborne) continue;
+      const dx = t.pos.x - at.x, dz = t.pos.z - at.z, d = Math.hypot(dx, dz);
+      if (d > splash.radius + t.radius || Math.abs(t.pos.y + 1 - at.y) > splash.radius + 0.8) continue;
+      if (!this.world.hasLOS(at.x, at.z, t.pos.x, t.pos.z, at.y - 1, t.pos.y)) continue;
+      const mul = splash.center + (splash.edge - splash.center) * Math.min(1, d / splash.radius);
+      this.applyDamage(t, p.damage * mul, shooter, { kind: p.kind, pen: p.pen, blunt: p.blunt, attackFrom: at, arms: p.arms, weaponId: p.weaponId });
+      pen ||= this.lastHit.pen;
+      if (splash.knock) this.cannonKnock(t, d > 0.05 ? dx : p.dx, d > 0.05 ? dz : p.dz, splash.knock, splash.stagger);
+      this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), this.hitColor(false));
+    }
+    if (p.isPlayer && !direct && pen != null) this.hitSound(!pen);
   }
 
   /** 巴爾薩的手砲打中人：擊退並硬直，強韌的敵人較輕，Boss 不受影響 */
@@ -1524,7 +1567,8 @@ export class Raid {
   /**
    * 弓弩與能量砲：實體飛行物，有飛行時間。opt 除了射擊數值還有：
    * kind 傷害種類（預設 'ranged'），aim 指定瞄準點（只用來算高低角度），sound [ENEMY_AUDIO 的種類, 播放函式]，
-   * fizzle 被刀返時直接消失、打到牆也不會插著，smash 轟穿矮掩體與窗戶（牆、樹照樣擋得住），strict 對方開火露頭也穿不過掩體。
+   * fizzle 被刀返時直接消失、打到牆也不會插著，smash 轟穿矮掩體與窗戶（牆、樹照樣擋得住），strict 對方開火露頭也穿不過掩體，
+   * blunt 鈍器，splash 命中、撞牆或飛到盡頭時爆炸（見 explodeShell），knock、stagger 直接打中的擊退與硬直，silent 發射聲由呼叫端播。
    */
   fireProjectile(shooter, isPlayer, origin, yaw, spread, opt) {
     if (isPlayer && this.achievements) this.achievements.fired = true;
@@ -1542,9 +1586,12 @@ export class Raid {
       x: origin.x, y: origin.y, z: origin.z, dx: Math.sin(a), dz: Math.cos(a),
       speed: opt.speed, range: opt.range, dist: 0, damage: opt.damage, pen: opt.pen ?? 0, isPlayer, shooter, mesh, arms: isPlayer ? null : armsName(shooter), crit: opt.crit || null,
       from: (opt.from ?? shooter.pos).clone(), slope, kind: opt.kind ?? 'ranged', fizzle: !!opt.fizzle, smash: !!opt.smash,
+      blunt: !!opt.blunt, splash: opt.splash ?? null, knock: opt.knock ?? 0, stagger: opt.stagger ?? 0, weaponId: opt.weaponId,
       lucky: !opt.strict && Math.random() < EXPOSE.pierce, overFor: null, // 穿得過掩體的箭，與它越過掩體要打的露頭對象
       evasionChecks: new Set(),
     });
+    if (opt.splash) shellTrail(this.effects, this.projectiles.at(-1));
+    if (opt.silent) return;
     const launch = SOUNDS[launchSound(opt.type, shooter.weapon?.def)];
     if (isPlayer) {
       playLayers(launch, PLAYER_LAUNCH_VOLUME * (opt.power ?? 1));
@@ -1605,6 +1652,7 @@ export class Raid {
       if (guard === 'block') {
         this.warnNearbyOfShot(p.shooter, p.from, p, p.dx, p.dz, p.slope, best, hit);
         this.effects.impact(new THREE.Vector3(p.x + p.dx * best, p.y + p.slope * best, p.z + p.dz * best), ARMOR_COLOR);
+        if (p.splash) { p.mesh.position.set(p.x + p.dx * best, p.y + p.slope * best, p.z + p.dz * best); this.explodeShell(p, hit); }
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
         continue;
@@ -1627,15 +1675,18 @@ export class Raid {
       p.mesh.position.set(p.x, p.y, p.z);
       if (hit) {
         const crit = hit === p.crit || (p.isPlayer && hit.brandT > 0);
-        this.applyDamage(hit, p.damage * (crit ? (p.isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, attackFrom: p.from, arms: p.arms });
+        this.applyDamage(hit, p.damage * (crit ? (p.isPlayer ? CRIT_MUL : ENEMY_CRIT_MUL) : 1), p.shooter, { crit, kind: p.kind, pen: p.pen, blunt: p.blunt, attackFrom: p.from, arms: p.arms, weaponId: p.weaponId });
         this.effects.impact(p.mesh.position, this.hitColor(crit));
         if (crit && p.isPlayer) this.onCrit();
         else if (p.isPlayer) this.hitSound(!this.lastHit.pen);
+        if (p.knock) this.cannonKnock(hit, p.dx, p.dz, p.knock, p.stagger);
+        if (p.splash) this.explodeShell(p, hit);
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       } else if (stopD < step) {
         // 插在牆或掩體上一段時間；能量砲直接消失
-        this.effects.impact(p.mesh.position, p.fizzle ? ENERGY_COLOR : 0xc8b89a);
+        if (p.splash) this.explodeShell(p);
+        else this.effects.impact(p.mesh.position, p.fizzle ? ENERGY_COLOR : 0xc8b89a);
         if (p.fizzle) this.scene.remove(p.mesh);
         else this.stuck.push({ mesh: p.mesh, t: STUCK_TIME });
         this.projectiles.splice(i, 1);
@@ -1652,6 +1703,7 @@ export class Raid {
           }
         }
       } else if (p.dist >= p.range - 1e-3) {
+        if (p.splash) this.explodeShell(p);
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       }
@@ -1814,7 +1866,7 @@ export class Raid {
       if (d > def.radius + t.radius || this.world.bigGap(pos.y, t.pos.y)) continue;
       if (def.blockWalls && !this.world.hasLOS(pos.x, pos.z, t.pos.x, t.pos.z, pos.y)) continue;
       const k = Math.min(1, d / def.radius);
-      this.applyDamage(t, def.dmgCenter + (def.dmgEdge - def.dmgCenter) * k, attacker, { kind: def.kind ?? 'magic', pen: def.pen });
+      this.applyDamage(t, def.dmgCenter + (def.dmgEdge - def.dmgCenter) * k, attacker, { kind: def.kind ?? 'magic', pen: def.pen, blunt: def.blunt });
       const kx = d > 0.05 ? dx : Math.sin(attacker.yaw), kz = d > 0.05 ? dz : Math.cos(attacker.yaw);
       if (t !== this.player) {
         if (!t.dead) { addKnock(t, kx, kz, def.knock * (t.t.poise ?? 1)); t.stagger(def.stagger); }
@@ -1822,7 +1874,7 @@ export class Raid {
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
       hits++;
     }
-    if (def.kind === 'ranged') this.effects.shockwave(pos, def.radius); // 砲彈與爆炸
+    if (def.kind === 'ranged') blast(this.effects, _v.set(pos.x, pos.y + 0.4, pos.z), def.radius, pos.y); // 炸彈
     else quake(this.effects, pos, def.radius, !isPlayer);
     if (isPlayer) {
       playLayers(GROUND.stomp, PLAYER_MELEE_VOLUME);

@@ -42,7 +42,7 @@ export function timeline(def, shot, n) {
   for (let i = 0; i < n; i++) {
     if (!burst && def.burst) burst = def.burst;
     const last = def.lastBurstPen && burst === 1 ? def.lastBurstPen : 0;
-    out.push({ t, dmg: shot.damage, pellets: shot.pellets || 1, pen: shot.pen + last, spread: shot.spread, bloom });
+    out.push({ t, dmg: shot.damage, pellets: shot.pellets || 1, pen: shot.pen + last, spread: shot.spread, bloom, blunt: !!shot.blunt });
     mag--;
     let wait = 60 / (def.rpm || 60);
     if (burst > 0) burst--;

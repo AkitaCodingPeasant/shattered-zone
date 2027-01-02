@@ -9,9 +9,10 @@
  * FOUNDER_FIRE：壓制開砲。raise 架砲到第一發，every 每發間隔，shots 一輪幾發，end 最後一發後的收招，turn 瞄準轉速，walk 邊走邊開砲的速度，
  *   warn 開火前多久紅線變粗（只是提示，方向仍跟著人），blind 目標消失多久後停火。
  * FOUNDER_SHOT：砲彈。直接對準目標，只補飛行時間內的位移，maxLead 是補位移時採用的目標速度上限。轟得穿矮掩體與窗戶（smash），牆和樹擋得住。
+ *   砲彈命中就爆炸，算鈍器（blunt）。splash 爆炸波及：radius 半徑，center、edge 中心與邊緣的傷害是砲彈傷害的幾倍。直接打中的人只吃砲彈傷害，不重複計算；牆擋得住。
  * FOUNDER_CHARGE：舉彈蓄力。hide 目標躲多久後開始，range 目標離多近才丟得到，arm 從這時起被打中會打斷，time 從開始到丟出，
  *   flight 飛行時間，arc 拋物線高度，end 丟出後的收招。
- * FOUNDER_BLAST：炸彈爆炸。範圍在開始蓄力時就定在目標腳下，不會再移動，牆擋不住。dmgCenter、dmgEdge 中心與邊緣的傷害。
+ * FOUNDER_BLAST：炸彈爆炸。範圍在開始蓄力時就定在目標腳下，不會再移動，牆擋不住。dmgCenter、dmgEdge 中心與邊緣的傷害，blunt 鈍器。
  * FOUNDER_STUN：炸彈在手上爆炸後的暈眩時間。
  */
 export const FOUNDER_PROFILE = {
@@ -24,10 +25,10 @@ export const FOUNDER_AI = { gap: [0.35, 0.6], turn: 6, keep: 12, close: 7, range
 
 export const FOUNDER_FIRE = { raise: 0.45, every: 0.6, shots: 4, end: 0.3, turn: 12, walk: 3, warn: 0.14, blind: 0.3 };
 
-export const FOUNDER_SHOT = { damage: 60, pen: 4, speed: 120, range: 50, spread: 0.004, maxLead: 7.6 };
+export const FOUNDER_SHOT = { damage: 60, pen: 4, speed: 120, range: 50, spread: 0.004, maxLead: 7.6, blunt: true, splash: { radius: 2, center: 0.6, edge: 0.3 } };
 
 export const FOUNDER_CHARGE = { hide: 1, range: 28, arm: 0.3, time: 1.2, flight: 0.7, arc: 5, end: 1.05 };
 
-export const FOUNDER_BLAST = { radius: 6, dmgCenter: 60, dmgEdge: 60, pen: 4, knock: 5, stagger: 0.4 };
+export const FOUNDER_BLAST = { radius: 6, dmgCenter: 60, dmgEdge: 60, pen: 4, blunt: true, knock: 5, stagger: 0.4 };
 
 export const FOUNDER_STUN = { time: 1.875 };

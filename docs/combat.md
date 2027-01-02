@@ -131,6 +131,7 @@ Q 是這把武器的特殊招式。放在主武器欄的火器預設都有槍托
 | 火器射線、箭矢、近戰與範圍效果 | `raid.js` 的 `fireHitscan()`、`traceBullet()`、`updateProjectiles()`、`meleeStrike()`、`groundImpact()` 等入口 |
 | 近戰刀光與命中特效 | 刀光的形狀與時間在 `src/game/meleeTrails.js`：每一招都在地上鋪一片柔邊的淡色，看得出大致攻擊範圍（`zone`），橫斬加 `arc`、突刺加 `thrust` 刀光；下劈（窄扇形的重擊）沒有刀光，只加一道 `ground` 地面波。由 `trailStyle()` 依招式決定。入口是 `effects.js` 的 `slash()` 與 `meleeHit()`（利器斬痕、鈍器震波、火花）。武器用 `trail` 欄位換顏色，敵人與 Boss 是紅色（`ENEMY_BLADE`），浪人是銀藍、懲罰招偏紅、強化後是黑色刀光配白刃口。Boss 招式用 `chop`、`bash` 指定下劈與盾擊，命中一律走 `raid.showMeleeHit()` |
 | 砸地、拳風與衝撞的外觀 | `src/game/quakeArt.js`：`quake()` 是裂痕、震波、碎石與塵土，由 `raid.groundImpact()` 呼叫（`kind: 'ranged'` 的爆炸除外），玩家金色、敵人紅色；`fistBlast()` 是招式標了 `fist` 的拳風；`chargeWave()`、`wallCrash()` 是鐵拳衝撞與蠻牛衝撞符文的氣浪與撞牆 |
+| 爆炸的外觀 | `src/game/blastArt.js`：`blast()` 是火球、黑煙、震波、焦痕與碎石，用在巴爾薩的炸彈與會爆炸的砲彈；`shellTrail()` 是砲彈後面的火光 |
 | 劍氣斬波的外觀 | `src/game/swordWave.js`：月牙、劍風、地面光、沿路殘影與撞牆光屑，兩側比判定寬度各多畫 0.25m。寬度與距離在 `src/data/runes.js` 的 `ENGRAVES.wave`，判定在 `raid.updateWaves()`（浪人的衝擊波共用）。浪人衝擊波的外觀另在 `src/game/groundWave.js`：流動紋路的著色器，平常銀藍、強化後黑身白刃 |
 | 刀返 | `src/data/bladeParry.js` 的數值，`Player` 管理起手和冷卻，`raid.js` 判定來彈和反彈，`src/game/chibi.js` 產生姿勢 |
 | 流血等狀態效果 | `src/data/status.js` 定義資料，`src/game/status.js` 的 `StatusEffects` 管理持續效果 |

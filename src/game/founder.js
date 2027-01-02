@@ -4,6 +4,7 @@ import { clamp, rand } from '../core/util.js';
 import {
   FOUNDER_AI, FOUNDER_BLAST, FOUNDER_CHARGE, FOUNDER_FIRE, FOUNDER_PROFILE, FOUNDER_SHOT, FOUNDER_STUN,
 } from '../data/founder.js';
+import { blast } from './blastArt.js';
 import { ClipBoss, flatDist, makeCircleWarning } from './clipBoss.js';
 import { bombModel } from './founderModel.js';
 import { dressFounder, FOUNDER_CLIPS, founderStance } from './founderMotion.js';
@@ -12,7 +13,6 @@ import { muzzleOf } from './models.js';
 const VELOCITY_LAG = 0.12; // 估計目標速度的平滑時間
 const TURN_GAP = 0.5;      // 走動時被擋住要換邊，至少隔多久才能再換，免得左右抖
 const HISS_GAP = 0.12;     // 引信聲每隔多久響一次
-const SMOKE = 0x57504a;
 const _v = new THREE.Vector3();
 const boom = (vol, pan) => { playShot(vol, 0.45, 1, pan); playTone(52, 0.5, vol * 0.5, 'sine'); playNoise({ vol: vol * 0.5, from: 1200, to: 90, dur: 0.6, type: 'lowpass' }); };
 const cannonShot = (vol, pan) => { playShot(vol, 0.55, 0.6, pan); playTone(78, 0.2, vol * 0.4, 'sine'); };
@@ -198,22 +198,10 @@ export class Founder extends ClipBoss {
       }
       f.mesh.removeFromParent();
       this.raid.disposeModel(f.mesh);
-      this.explode(f.to, FOUNDER_BLAST.radius);
+      this.raid.enemySound(this, 'gun', f.to, boom);
       this.raid.groundImpact(this, f.to, { ...FOUNDER_BLAST, kind: 'ranged' });
       return false;
     });
-  }
-
-  explode(at, radius) {
-    const { effects } = this.raid, low = new THREE.Vector3(at.x, at.y + 0.5, at.z);
-    effects.impact(low, 0xffb040);
-    effects.muzzle(low, false);
-    for (let i = 0; i < 9; i++) {
-      const angle = i * 2.4, r = Math.sqrt(i / 9) * radius * 0.75, spot = new THREE.Vector3(at.x + Math.sin(angle) * r, at.y + 0.4, at.z + Math.cos(angle) * r);
-      effects.smoke(spot, angle, i % 3 ? SMOKE : 0xe08a3c);
-      if (i % 2) effects.dust(spot);
-    }
-    this.raid.enemySound(this, 'gun', at, boom);
   }
 
   damage(amount, attacker, opts = {}) {
@@ -221,7 +209,9 @@ export class Founder extends ClipBoss {
     super.damage(amount, attacker, opts);
     if (this.dead || !armed || opts.dot || !(amount > 0)) return;
     this.play('stun', { exposed: true });
-    this.explode(new THREE.Vector3(this.pos.x, this.pos.y + 1.6, this.pos.z), 1.2);
+    const hand = new THREE.Vector3(this.pos.x, this.pos.y + 1.6, this.pos.z);
+    blast(this.raid.effects, hand, 1.8);
+    this.raid.enemySound(this, 'gun', hand, boom);
   }
 
   // ---------- 畫面 ----------

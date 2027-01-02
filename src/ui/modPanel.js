@@ -41,7 +41,7 @@ const ALT = [
   ['副攻擊冷卻', (d) => d.alt?.cooldown ?? 0, (v, d) => (v ? `${n1(v)}s` : d.alt ? '無' : '—'), -1],
   ['副攻擊擊退', (d) => d.alt?.knock ?? 0, (v) => (v ? `${n1(v)}m` : '—'), 1],
 ];
-const OPTIONAL = new Set(['連發', '拉栓／上弦', ...ALT.map(([name]) => name)]); // 兩邊都沒有就不列
+const OPTIONAL = new Set(['彈速', '爆炸半徑', '爆炸傷害', '連發', '拉栓／上弦', ...ALT.map(([name]) => name)]); // 兩邊都沒有就不列
 
 /** 依武器種類列出要顯示的數值：[名稱, 取值, 格式, good(1 越大越好 / -1 越小越好 / 0 中性)] */
 function statDefs(kind) {
@@ -74,7 +74,9 @@ function statDefs(kind) {
   }
   return [
     ['傷害', (d) => d.damage * (d.pellets || 1), (v, d) => (d.pellets > 1 ? `${n0(d.damage)}×${d.pellets}` : n0(d.damage)), 1],
-    kind === 'xbow' ? ['箭速', (d) => d.speed, (v) => `${n0(v)}m/s`, 1] : null,
+    kind === 'xbow' ? ['箭速', (d) => d.speed, (v) => `${n0(v)}m/s`, 1] : ['彈速', (d) => d.speed ?? 0, (v) => (v ? `${n0(v)}m/s` : '瞬間'), 1],
+    ['爆炸半徑', (d) => d.splash?.radius ?? 0, (v) => (v ? `${n1(v)}m` : '—'), 1],
+    ['爆炸傷害', (d) => (d.splash ? d.damage * d.splash.center : 0), (v, d) => (v ? `${n0(v)}～${n0(d.damage * d.splash.edge)}・鈍器` : '—'), 1],
     ['散佈', (d) => d.spread * DEG, (v) => `${v.toFixed(2)}°`, -1],
     ['射擊擴散', (d) => (d.bloom || 0) * DEG, (v) => `每發 +${v.toFixed(1)}°`, -1],
     ['射程', (d) => d.range, (v) => `${n0(v)}m`, 1],
@@ -99,7 +101,7 @@ function compareRows(cur, base) {
     const b = get(cur), a = from ? from[1](base) : b;
     if (OPTIONAL.has(name) && !a && !b) return '';
     const to = text(b, cur), was = from ? from[2](a, base) : to;
-    const unlike = (name !== '連發' && OPTIONAL.has(name) && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
+    const unlike = (!['連發', '爆炸半徑', '爆炸傷害'].includes(name) && OPTIONAL.has(name) && (!a || !b)) || (name === '換彈時間' && !base.reloadEach !== !cur.reloadEach);
     return compareRow(name, a, b, was, to, unlike ? 0 : good);
   }).join('');
 }

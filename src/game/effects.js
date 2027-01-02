@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { blast } from './blastArt.js';
+import { moteTexture } from './fxKit.js';
 import { groundWaveEcho } from './groundWave.js';
 import { fistBlast, prewarmQuake } from './quakeArt.js';
 import { waveEcho } from './swordWave.js';
@@ -164,20 +166,6 @@ const followArrow = (e, k, dt) => {
 
 // 魔法光點：一道軌跡的光點共用一個 Points，只畫一次。滿了就從最舊的開始重用
 const MOTES = 104;
-let moteMap;
-/** 圓形光點的貼圖：中間亮、往外淡出 */
-export function moteTexture() {
-  if (moteMap) return moteMap;
-  const n = 32, data = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) {
-    const r = Math.hypot((i % n + 0.5) / n * 2 - 1, (Math.floor(i / n) + 0.5) / n * 2 - 1);
-    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 1.5], i * 4);
-  }
-  const map = new THREE.DataTexture(data, n, n);
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return moteMap = map;
-}
 /** 沿著飛行物經過的路徑撒光點，各自飄散、變淡 */
 const driftMotes = (e, k, dt) => {
   const { arrow, motes, last } = e, { position, color } = e.obj.geometry.attributes, spread = () => (Math.random() - 0.5) * 2;
@@ -401,6 +389,14 @@ export class Effects {
     this.flashT = player ? 0.08 : 0.05;
   }
 
+  /** 爆炸的火光照亮四周 */
+  flare(pos, intensity, time) {
+    this.playerFlash = false;
+    this.flash.position.copy(pos);
+    this.flash.intensity = intensity;
+    this.flashT = time;
+  }
+
   /** 煙、塵共用的半透明圓球 */
   puff(color, opacity, life, tick) {
     const e = this.spawn('puff', () => {
@@ -528,7 +524,7 @@ export class Effects {
     e.obj.scale.setScalar(0.4);
   }
 
-  /** 擴張的震波圈＋一圈塵土（震地擊與鐵拳砸地另用 quakeArt.js） */
+  /** 擴張的震波圈＋一圈塵土（震地擊與鐵拳砸地另用 quakeArt.js，爆炸用 blastArt.js） */
   shockwave(pos, radius) {
     const e = this.spawn('ring', () => {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -574,6 +570,7 @@ export class Effects {
     waveEcho(this, 1, p, 0);
     groundWaveEcho(this, 1, p, 0);
     prewarmQuake(this, p);
+    blast(this, p, 1, p.y);
     this.meleeHit(p, 0, { blunt: true }, 0xffffff);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {

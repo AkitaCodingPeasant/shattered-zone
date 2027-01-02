@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { moteTexture } from './effects.js';
+import { moteTexture, OUTPUT, shaderMaterial } from './fxKit.js';
 import { NOISE } from './groundWave.js';
 
 /**
@@ -20,19 +20,6 @@ const FIST_HEIGHT = 0.95;
 const BLAST = { out: 0.07, life: 0.26, heavyLife: 0.34 };
 const _at = new THREE.Vector3(), _dir = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const CHARGE = { width: 1.7, length: 2.3, nose: 1.0, fade: 0.2, step: 0.8 };
-
-// 輸出預乘透明度：rgb 是疊加的光，a 是蓋掉背景的量
-function shaderMaterial(vertexShader, fragmentShader, uniforms) {
-  return new THREE.ShaderMaterial({
-    vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  });
-}
-const OUTPUT = `
-  gl_FragColor = vec4(light, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb, clamp(cover, 0.0, 1.0));`;
 
 // ---------- 砸地 ----------
 // 地面：position.xz 以傷害半徑為 1。塵土：uv.x 繞一圈、uv.y 由下到上，位置在頂點著色器跟著震波往外推
@@ -189,16 +176,17 @@ const driftDust = (e, k, dt) => {
   e.vel.multiplyScalar(1 - Math.min(0.5, dt * 3));
   e.obj.scale.setScalar(e.size * (0.5 + 1.1 * (1 - k * k)));
 };
-/** 一團柔邊的塵土，以 (vx, vz) 散開 */
-function dust(effects, x, y, z, vx, vz, size = 1.1) {
+/** 一團柔邊的塵土，以 (vx, vz) 散開。rise 每秒上升多少公尺 */
+export function softDust(effects, x, y, z, vx, vz, { size = 1.1, color = DUST, life = 0.5 + Math.random() * 0.4, rise = 0.3 + Math.random() * 0.5 } = {}) {
   const e = effects.spawn('softDust', () => {
-    const mat = new THREE.SpriteMaterial({ map: moteTexture(), color: DUST, transparent: true, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: moteTexture(), transparent: true, depthWrite: false });
     const obj = new THREE.Sprite(mat);
     obj.geometry.userData.shared = true; // 所有 Sprite 共用同一個網格
     return { obj, mat, vel: new THREE.Vector3() };
-  }, 0.5 + Math.random() * 0.4, 0.55, driftDust);
+  }, life, 0.55, driftDust);
+  e.mat.color.setHex(color);
   e.size = size * (0.75 + Math.random() * 0.5);
-  e.vel.set(vx, 0.3 + Math.random() * 0.5, vz);
+  e.vel.set(vx, rise, vz);
   e.obj.position.set(x, y + 0.2, z);
   driftDust(e, 1, 0);
 }
@@ -206,11 +194,12 @@ function dust(effects, x, y, z, vx, vz, size = 1.1) {
 function ringDust(effects, pos, radius, count, speed) {
   for (let i = 0; i < count; i++) {
     const a = (i + Math.random() * 0.7) / count * Math.PI * 2, v = speed * (0.6 + Math.random() * 0.6);
-    dust(effects, pos.x + Math.sin(a) * radius, pos.y || 0, pos.z + Math.cos(a) * radius, Math.sin(a) * v, Math.cos(a) * v);
+    softDust(effects, pos.x + Math.sin(a) * radius, pos.y || 0, pos.z + Math.cos(a) * radius, Math.sin(a) * v, Math.cos(a) * v);
   }
 }
 
-function rocks(effects, pos, radius) {
+/** 彈起再落下的碎石 */
+export function rocks(effects, pos, radius) {
   const e = effects.spawn('quakeRocks', () => {
     const mat = rockMaterial(), obj = new THREE.Mesh(rockGeo ??= rockGeometry(), mat);
     obj.frustumCulled = false; // 位置由著色器算，網格的外框不準
@@ -337,7 +326,7 @@ export function fistBlast(effects, pos, yaw, step, foe = true) {
   ring.vel.copy(ahead).multiplyScalar(3);
   for (const side of [-0.35, 0, 0.35]) {
     const a = yaw + side;
-    dust(effects, pos.x + Math.sin(a) * step.range * 0.7, pos.y || 0, pos.z + Math.cos(a) * step.range * 0.7, Math.sin(a) * 3, Math.cos(a) * 3);
+    softDust(effects, pos.x + Math.sin(a) * step.range * 0.7, pos.y || 0, pos.z + Math.cos(a) * step.range * 0.7, Math.sin(a) * 3, Math.cos(a) * 3);
   }
 }
 
@@ -355,7 +344,7 @@ const followCharge = (e, k, dt) => {
     if (e.run >= CHARGE.step && owner.mesh.visible) {
       e.run = 0;
       for (const side of [-0.4, 0.4]) {
-        dust(e.effects, x + dz * side, y, z - dx * side, dz * side * 4 - dx, -dx * side * 4 - dz);
+        softDust(e.effects, x + dz * side, y, z - dx * side, dz * side * 4 - dx, -dx * side * 4 - dz);
       }
     }
   }

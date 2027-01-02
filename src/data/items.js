@@ -41,6 +41,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
 /**
  * 武器 weapon 欄位依 kind 不同：
  *  gun（火器，瞬間命中）：damage, pellets, spread, range, mag, rpm, reload, bloom
+ *                     填了 speed 就改成會飛行的砲彈，splash 是命中後的爆炸 { radius 半徑, center、edge 中心與邊緣的傷害（武器傷害的倍率）, knock 擊退, stagger 硬直 }，blunt 鈍器
  *  xbow（弩，實體箭矢）：damage, speed, spread, range, mag, rpm, reload, bloom, auto
  *                     burst 每次扣扳機連發幾發、burstGap 連發間隔（rpm 則是每串之間的間隔）
  *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
@@ -122,8 +123,9 @@ export const ITEMS = {
   // Boss 遺物：巴爾薩的手砲。knock、stagger 命中時的擊退（公尺）與硬直（秒），Boss 不受影響；smash 轟穿矮掩體與窗戶
   founder_cannon: {
     name: '巴爾薩的手砲', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'founder',
-    desc: '砲彈打中敵人會擊退約 1.5 公尺並短暫硬直，還能轟穿矮掩體與窗戶。Boss 不會被擊退或硬直。',
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 80, pellets: 1, spread: 0.014, range: 40, mag: 3, rpm: 86, reload: 4.0, bloom: 0.081, recoilV: 2, noise: 44, aimView: 40, aimPush: 8, aimMove: 0.45, move: 0.92, knock: 1.5, stagger: 0.35, smash: true },
+    desc: '砲彈命中就爆炸，波及周圍 2 公尺的敵人。直接打中會擊退約 1.5 公尺並短暫硬直，還能轟穿矮掩體與窗戶。Boss 不會被擊退或硬直。',
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 80, pellets: 1, spread: 0.014, range: 40, mag: 3, rpm: 86, reload: 4.0, bloom: 0.081, recoilV: 2, noise: 44, aimView: 40, aimPush: 8, aimMove: 0.45, move: 0.92, knock: 1.5, stagger: 0.35, smash: true,
+      speed: 90, blunt: true, splash: { radius: 2, center: 0.6, edge: 0.3, knock: 0.8, stagger: 0.2 } },
   },
   // Boss 遺物：歐德的弩。放短武器欄的三發弩，短武器裡最強的一級，持續火力仍比不上主武器的弩
   collector_xbow: {
