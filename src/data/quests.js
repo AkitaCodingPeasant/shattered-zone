@@ -38,6 +38,7 @@ import { gunAmmo } from './ammo.js';
  *                 target：{ faction 陣營 id（factions.js）} 或 { boss Boss id }；不填 = 任何敵人
  *                 weapon：{ kind 武器種類 gun／bow／xbow／melee } 或 { id 武器 id }；不填 = 任何武器（符文、刻印的魔法傷害不算武器）
  *                 map：只算這張地圖（不填 = 任何地圖）
+ *                 bare：true = 進場時不能帶武器、盔甲、背包、符文與刻印（口袋和貼身鐵匣裡也不行），進場後撿到的可以用
  *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation 用）
  *   進度模式 mode（kill 用，預設 normal）：
  *     normal  一般：死了也算
@@ -642,6 +643,14 @@ export const QUESTS = [
     complete: ['「今天的煙是燻魚的味道。」', '「漁夫送了兩條過來。一條是你的，廚房吊著。」'],
     objectives: [{ type: 'kill', count: 6, target: { faction: 'wanderer' }, map: 'ferry' }],
     rewards: { money: 750, trust: TRUST_REWARD.minor },
+  },
+  {
+    id: 'otto_barehands', trader: 'otto', side: true, requires: 'otto_smoke', title: '兩手空空',
+    story: ['公會派帶刀的人走過柳渡村三趟，一個攔路的都沒遇到。隔天賣蛋的老人提著空籃子經過，連鞋子都被搶走了。'],
+    accept: ['「他們躲著帶武器的人，專挑兩手空空的。所以這一趟，你的東西都留在家裡。」', '「我知道這不像話。覺得不對就回來，路又不會跑。」'],
+    complete: ['「老人今天又去賣蛋了，鞋子是新的。」', '「現在他們看到空手的人，也會先想一想。」'],
+    objectives: [{ type: 'kill', count: 10, map: 'ferry', mode: 'raid', bare: true }],
+    rewards: { money: 2000, trust: TRUST_REWARD.minor },
   },
   {
     id: 'margot_outskirts', trader: 'margot', side: true, requires: 'margot_satchel', needsMap: 'harbor', title: '城外的規矩',

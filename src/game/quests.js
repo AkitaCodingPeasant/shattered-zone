@@ -61,7 +61,7 @@ export function objText(o) {
       const boss = o.target?.boss;
       const body = boss ? `${w}擊敗 ${targetText(o.target)}` : `${w}擊殺 ${targetText(o.target)} ×${o.count}`;
       const mode = MODE_NAME[o.mode || 'normal'];
-      return `${o.map ? `在${mapName(o.map)}` : ''}${body}${mode ? `（${mode}）` : ''}`;
+      return `${o.bare ? '不帶武器、盔甲、背包與符文進場，' : ''}${o.map ? `在${mapName(o.map)}` : ''}${body}${mode ? `（${mode}）` : ''}`;
     }
   }
   return '';
@@ -84,6 +84,13 @@ export function objBrief(o) {
 
 /** 目標全部達成、可以回報的任務，右下角通知的內容（ui/questToast.js） */
 export const readyToast = (q) => ({ head: '目標達成', title: q.title, sub: `回報${TRADER[q.trader].person}` });
+
+const GEAR = ['weapon', 'armor', 'pack', 'rune', 'engrave'];
+/** 這身行頭算不算空手進場（kill 目標的 bare）。要在發放保底短刀之前看 */
+export function isBare({ weapons, armor, runes, backpack, pockets, vault }) {
+  const deep = (it) => (it ? [it, ...(it.contents || []).flatMap(deep)] : []);
+  return ![...weapons, ...(armor || []), ...(runes || []), backpack, ...(pockets || []), vault].flatMap(deep).some((it) => GEAR.includes(ITEMS[it.id].cat));
+}
 
 /** 進度模式的補充說明（委託頁面用） */
 export const MODE_HINT = {
@@ -258,6 +265,7 @@ export class QuestTracker {
         const start = o.type === 'take' ? Number(taken) : o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
         if (o.type === 'take' && !taken && o.map === mapId) raid.placeQuestItem(o.item, o.spots);
         const t = { q, i, o, need, start, cur: start, done: start >= need, here: !o.map || o.map === mapId };
+        if (o.bare && t.here && !raid.bareEntry) { t.here = false; t.geared = true; } // 帶了裝備進場，這局不算
         if (o.type === 'operation') t.here = OPERATION[o.op].map === mapId;
         if (o.x != null && t.here) {
           t.pos = raid.world.cellCenter(o.x, o.y);
@@ -431,8 +439,8 @@ export class QuestTracker {
       return !maps.length || maps.includes(this.mapId);
     }).map(({ q, objectives }) => ({
       q,
-      objectives: objectives.map(({ o, cur, need, here }) => {
-        if (!fromStash(o)) return { o, cur, need, here };
+      objectives: objectives.map(({ o, cur, need, here, geared }) => {
+        if (!fromStash(o)) return { o, cur, need, here, geared };
         const stored = this.stash?.count(o.item) ?? 0;
         const carried = this.raid.player.bag.count(o.item);
         return { o, cur: Math.min(stored, need), need, here, stored, carried };
