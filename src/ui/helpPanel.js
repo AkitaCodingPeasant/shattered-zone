@@ -1,4 +1,4 @@
-import { SELL, SELL_FINE } from '../data/traders.js';
+import { SELL, SELL_GEAR } from '../data/traders.js';
 
 /**
  * 頁面右上角的 i 按鈕：按下打開說明，再按一次、點旁邊或按 Esc 關閉。
@@ -20,7 +20,7 @@ const PAGES = {
   },
   shop: {
     rows: [['右鍵貨架商品', '買進倉庫'], ['拖曳貨架商品', '買下，放在拖到的位置'], ['拖到貨架上', '出售'], ['再點一次商人', '切換交易與任務'], MOVE, ...ITEM],
-    notes: [`收購價是買價的 ${SELL * 100}%，名匠以上的武器 ${SELL_FINE * 100}%`],
+    notes: [`收購價是買價的 ${SELL * 100}%，武器、盔甲與背包 ${SELL_GEAR * 100}%`],
   },
   mail: { rows: [['Shift＋左鍵附件', '領取到倉庫'], ['拖曳附件', '領取到倉庫或身上'], ['雙擊', '詳情']], notes: ['附件拿出來後不能放回信件'] },
   craft: { rows: [MOVE, ...ITEM], notes: ['材料從倉庫扣除，倉庫容器裡的也算'] },

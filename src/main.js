@@ -5,6 +5,8 @@ import { Input } from './core/input.js';
 import { initAudio, playMusic, stopMusic } from './core/audio.js';
 import { loadSave, defaultSave, openSlot, peekSlot, slotInfo, currentSlot, stashGrid, writeSave, finishOpening, markOpeningSeen, openingLoadout } from './core/save.js';
 import { restock, openMap, mapOpen, grantProgress } from './core/progress.js';
+import { turnMarket } from './core/blackMarket.js';
+import { MIN_RAID } from './data/insurance.js';
 import { craftAt, tickCrafts } from './core/crafting.js';
 import { fileClaim, settleGrave, tickClaims } from './core/insurance.js';
 import { sendAid } from './core/aid.js';
@@ -578,6 +580,7 @@ function onRaidEnd(res) {
     save.clock = res.outcome === 'extracted' ? res.clock : Math.random() * 24; // 陣亡後不知道過了多久
     save.raidEvents = res.events ?? save.raidEvents; // 隨機事件跨局累積的時間
     restock(save);
+    if (res.elapsed >= MIN_RAID) turnMarket(save); // 不能靠一直進出戰局來換貨
     res.crafted = tickCrafts(save, res.elapsed);
     settleGrave(save, res.graveLeft);
     delete save.grave; // 只留一場

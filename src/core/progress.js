@@ -1,11 +1,11 @@
 import { DEFAULT_MAP, DEPLOY_MAPS, mapObjects } from '../data/map.js';
 import { QUESTS } from '../data/quests.js';
-import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
+import { TRADERS, TRADER, TRUST_STEPS, TRUST_MAPS, QUEST_GOODS, FIRST_TRADER, goodsLevel, stockLimit } from '../data/traders.js';
 import { DEFAULT_NAME, callName } from '../data/playerName.js';
 
 /**
  * 長期進度：地圖與商人的解鎖、商人信任、任務開放的貨、限量貨的已買數量。
- * 存在 save.progress = { maps: [地圖 id], met: [商人 id], trust: { 商人 id: 信任 }, goods: [物品 id], sold: { '商人 id.物品 id': 這一輪買了幾份 } }
+ * 存在 save.progress = { maps: [地圖 id], met: [商人 id], trust: { 商人 id: 信任 }, goods: [物品 id], sold: { '商人 id.物品 id': 這一輪買了幾份 }, market 黑市（blackMarket.js） }
  */
 export const freshProgress = () => ({ maps: [DEFAULT_MAP], met: [FIRST_TRADER], trust: {}, goods: [], sold: {} });
 
@@ -14,11 +14,15 @@ const addTo = (list, ids = []) => { for (const id of ids) if (!list.includes(id)
 export const mapOpen = (save, id) => save.progress.maps.includes(id);
 export const traderMet = (save, id) => save.progress.met.includes(id);
 
-/** 商人的信任：{ level 1～4, points 目前信任, next 下一級的門檻（滿級 null） } */
+/** 商人的信任：{ level 1～4, points 目前信任, next 下一級的門檻（滿級 null）, map 信任夠了但還要先開放的地圖 id（沒有是 null） } */
 export function trustOf(save, traderId) {
   const points = save.progress.trust[traderId] || 0;
-  const level = TRUST_STEPS.filter((n) => points >= n).length;
-  return { level, points, next: TRUST_STEPS[level] ?? null };
+  let level = 1, map = null;
+  while (level < TRUST_STEPS.length && points >= TRUST_STEPS[level] && !map) {
+    const need = TRUST_MAPS[level + 1];
+    if (need && !mapOpen(save, need)) map = need; else level++;
+  }
+  return { level, points, next: TRUST_STEPS[level] ?? null, map };
 }
 
 /** 商人說的話：{名字} 換成玩家的名字，{稱呼} 依信任等級換成那位商人的叫法 */
@@ -82,5 +86,6 @@ export function unlockAll(save) {
   addTo(save.progress.goods, QUEST_GOODS);
 }
 export function maxTrust(save) {
+  addTo(save.progress.maps, Object.values(TRUST_MAPS));
   for (const t of TRADERS) save.progress.trust[t.id] = Math.max(save.progress.trust[t.id] || 0, TRUST_STEPS.at(-1));
 }

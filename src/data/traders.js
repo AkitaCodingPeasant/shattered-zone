@@ -1,7 +1,8 @@
 /**
  * 商人：每個商人賣自己類別的貨，收購什麼都收，賣給誰價錢都一樣。
- *   買價 = 物品價值 × BUY_MUL。
- *   收購價 = 買價 × SELL；名匠以上的武器改乘 SELL_FINE，一般容器（貼身鐵匣除外）改乘 SELL_BOX。
+ *   買價 = 物品價值 × BUY_MUL；奧托賣的設施材料（MATERIALS）改乘 MATERIAL_MUL。
+ *   收購價 = 買價 × SELL；武器、盔甲、背包改乘 SELL_GEAR，一般容器（貼身鐵匣除外）改乘 SELL_BOX。
+ * 賽伊另外有黑市，貨與價格在 blackMarket.js；藍色配件和黑商的裝備只在那裡賣。
  * 以物易物（BARTER）：列在裡面的商品在那位商人那裡只能用雜物換，不收錢，每局 1 件；其他商人有賣的同款照樣用錢買。
  *   材料的總價要略高於商品的價值，不然換來轉賣會賺錢。
  * 物品歸哪個商人由 homeTrader() 依類別決定；彈藥跟著武器走。獵團的裝備（TRIBE_GOODS）不分類別都歸奧菲娜。
@@ -11,7 +12,7 @@
  * 不上架：Boss 遺物、6 級（傳世）、紫色配件、任務物品。noShop 不依類別上架，只有同陣營的商人會賣。QUEST_GOODS 例外。
  *
  * 開放條件（沒開放的貨不會出現在貨架上）：
- *   信任等級 1～4，門檻在 TRUST_STEPS。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外，以物易物的商品看 BARTER 的 level。
+ *   信任等級 1～4，門檻在 TRUST_STEPS，TRUST_MAPS 是另外要先開放的地圖。需要幾級由 goodsLevel() 依稀有度決定，GOODS_LEVEL 列出例外，以物易物的商品看 BARTER 的 level。
  *   SHELF_LEVEL 再依商人把貨往後挪，讓 1 級的貨架只有少數基本款；同一把武器在本行的商人那裡通常比較早開放。
  *   彈藥依穿甲等級，見 AMMO_LEVEL。任務獎勵的 goods 也能讓還不到等級的貨提早開放（鐵芯彈、錐頭弩矢）。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
@@ -26,16 +27,21 @@ import { FACTION_PACKS } from './factionPacks.js';
 
 export const BUY_MUL = 1.5;   // 買價倍率
 export const SELL = 0.5;       // 收購價是買價的幾成
-export const SELL_FINE = 0.33; // 名匠以上（稀有度 4+）的武器
+export const SELL_GEAR = 0.25; // 武器、盔甲、背包：敵人身上撿得到很多
 export const SELL_BOX = 0.13;  // 一般容器
+const MATERIAL_MUL = 3;        // 設施材料的買價倍率
+/** 奧托賣的設施材料 → 每局幾件 */
+const MATERIALS = { planks: 2, iron_bar: 2, hinges: 2, lamp: 1, distiller: 1, tool_drill: 1 };
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
 const AP_PEN = 5;
 const AMMO_PACKS = { 4: 5, 5: 1, 6: 1 }; // 穿甲 → 每局幾份（沒列的無限）
 const RARITY_STOCK = { 3: 2, 4: 1, 5: 1 };   // 稀有度 → 每局幾件（沒列的無限）
 
-export const TRUST_STEPS = [0, 200, 500, 900]; // 信任等級 1～4 需要的信任
-/** 給任務與特殊行動用的標準信任獎勵 */
-export const TRUST_REWARD = { quest: 50, major: 100, repeat: 20 };
+export const TRUST_STEPS = [0, 200, 700, 1500]; // 信任等級 1～4 需要的信任
+/** 信任等級 → 還要先開放的地圖 id */
+export const TRUST_MAPS = { 2: 'harbor' };
+/** 給任務與特殊行動用的標準信任獎勵；minor 給奧托的支線，他的委託特別多 */
+export const TRUST_REWARD = { quest: 50, major: 100, minor: 25, repeat: 20 };
 
 const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
@@ -44,12 +50,12 @@ const GOODS_LEVEL = {
   vault_brass: 2, box_silver: 2, box_packs: 2,
   helm_circlet: 2, kit_fine: 1, kit_leather: 2, kit_chest: 3,
   boatgun: 2,
-  mod_peepsight_3: 2, mod_ringsight_3: 2, mod_brassscope_3: 2, eng_wave: 2, rune_wall: 2,
+  eng_wave: 2, rune_wall: 2,
   bag_mid: 2, poleaxe: 2,
 };
 /**
  * 各商人延後開放的貨：商人 id → { 信任等級: [商品 id] }，蓋過上面的規則。
- * 瑪戈與賽伊的任務目前只夠升到 2 級，所以放 3 級的只能是別的商人也有賣的。
+ * 瑪戈與賽伊的任務目前只夠升到 2 級，獨賣品不要放 3 級。
  */
 const SHELF_LEVEL = {
   otto: {
@@ -67,10 +73,9 @@ const SHELF_LEVEL = {
     2: ['musket', 'carbine', 'sawnoff', 'twinpistol', 'fowler'],
   },
   sai: {
-    2: ['twinpistol', 'sawnoff', 'twinhandxbow', 'rune_reveal', 'bag_courier', 'merchant_scale',
+    2: ['rune_reveal',
       'mod_shortbarrel', 'mod_heavycharge', 'mod_heavystock', 'mod_ironbutt', 'mod_bayonet', 'mod_silencer', 'mod_firmgrip', 'mod_quickgrip', 'mod_ferrule', 'mod_flaremuzzle', 'mod_chokemuzzle', 'mod_hardstring', 'mod_steadyrest', 'mod_steellimb',
       'mod_lightlimb', 'mod_bigmag', 'mod_brassscope', 'mod_twinburst', 'mod_honed', 'mod_broadhead', 'mod_needlehead'],
-    3: ['musket', 'carbine', 'doublebarrel', 'flintpistol', 'crossbow', 'handxbow', 'longsword', 'dagger'],
   },
   urga: {
     2: ['longbow', 'birchbow', 'spear', 'longsword', 'dagger', 'skinner', 'pitchfork',
@@ -143,7 +148,7 @@ export const TRADERS = [
       '「聽見沒有？遠處那一聲，八成是我賣的。」', '「價錢好談，火種先放門外。」', '「{稱呼}！今天要響一點的，還是準一點的？」'],
   },
   {
-    id: 'sai', name: '黑市符文商', person: '賽伊', icon: 'rune_quake', factions: ['merchant'], desc: '符文、刻印、所有武器配件與黑商的裝備',
+    id: 'sai', name: '黑市符文商', person: '賽伊', icon: 'rune_quake', desc: '符文、刻印與武器配件，另有每局換貨的黑市',
     greetings: ['「先看錢，再看貨。」', '「別問來源，我也不問你的。」',
       '「有人跟著你嗎？……那就好。」', '「銀片擦乾淨再還我，指紋會說話。」', '「{稱呼}，今天有帶錢吧？」'],
   },
@@ -192,7 +197,7 @@ export const isFilled = (it) => !!it.contents?.length;
 export const canSell = (it) => !isFilled(it) && !it.aid && !ITEMS[it.id].quest && !ITEMS[it.id].devOnly;
 
 /** 收購 id 的倍率（乘在物品價值上） */
-const sellRate = (id) => BUY_MUL * (ITEMS[id].weapon && rarityOf(ITEMS[id]) >= 4 ? SELL_FINE : ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : SELL);
+const sellRate = (id) => BUY_MUL * (ITEMS[id].weapon || ITEMS[id].armor || ITEMS[id].pack ? SELL_GEAR : ITEMS[id].box && !ITEMS[id].box.vault ? SELL_BOX : SELL);
 
 /** 賣給商人的價格（武器配件各自算） */
 export function sellValue(it) {
@@ -204,6 +209,8 @@ export function sellValue(it) {
 
 function onShelf(id, traderId) {
   const d = ITEMS[id], rarity = rarityOf(d);
+  if (traderId === 'otto' && MATERIALS[id]) return true;
+  if (d.mod && rarity === 3 && !barterOf(traderId, id)) return false; // 藍色配件只在黑市
   if (d.boss || (d.noShop && !FACTION_GOODS[traderId].has(id)) || d.quest || d.cat === 'loot' || (d.box && !SHOP_BOXES.includes(id))) return false;
   return !!d.ammo || QUEST_GOODS.includes(id) || (rarity !== 6 && !(d.mod && rarity >= 4));
 }
@@ -219,6 +226,7 @@ export function goodsLevel(id, traderId) {
 /** 每局最多買幾份（無限回傳 Infinity） */
 export function stockLimit(id, traderId) {
   if (DEREK_GOODS[id] || barterOf(traderId, id)) return 1;
+  if (MATERIALS[id]) return MATERIALS[id];
   const { ammo } = ITEMS[id];
   if (ammo) return AMMO_PACKS[ammo.pen] ?? Infinity;
   return RARITY_STOCK[rarityOf(ITEMS[id])] ?? Infinity;
@@ -234,6 +242,7 @@ export function traderStock(traderId) {
       return { id, qty: a ? (a.pen >= AP_PEN ? AMMO_QTY_AP : AMMO_QTY) : 1 };
     });
 }
-export const buyPrice = (s) => Math.round(ITEMS[s.id].value * s.qty * BUY_MUL);
+/** 一份的價格；黑市的貨自己帶 price */
+export const buyPrice = (s) => s.price ?? Math.round(ITEMS[s.id].value * s.qty * (MATERIALS[s.id] ? MATERIAL_MUL : BUY_MUL));
 /** 買下來的物品實例 */
 export const buyItem = (s) => makeItem(s.id, s.qty);

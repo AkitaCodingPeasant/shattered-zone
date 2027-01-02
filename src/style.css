@@ -765,6 +765,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #stash:is(.logging, .mailing, .crafting, .armoring) #sec-trader, #stash:not(.logging) #sec-quests, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
 #stash.questing #shop-pane, #stash:not(.questing) #quest-pane { display: none !important; }
 #shop-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+#stash:not(.marketing) #market-bar { display: none; }
 /* 交易時貨架和右邊的倉庫／身上一樣高：兩邊的捲動區都撐滿欄高 */
 #stash.trading:not(.questing) #shop-grid, #stash.trading:not(.questing) #stash-grid { flex: 1 1 0; }
 .sub-tabs { display: inline-flex; gap: 4px; }
