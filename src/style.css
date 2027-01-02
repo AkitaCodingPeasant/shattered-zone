@@ -901,6 +901,8 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #sale-bar { flex-shrink: 0; font-weight: 700; display: flex; align-items: center; gap: 8px; height: 26px; margin: 2px 0 6px; }
 #sale-bar b { margin-right: auto; color: #e8c470; }
 #sale-bar button { font-weight: inherit; }
+#sale-bar #btn-sale:enabled { background: #3b6e45; border-color: #5aa26a; color: #e8e2d0; } /* 有東西可賣：和主要按鈕同色 */
+#sale-bar #btn-sale:is(:hover, .vhover):enabled { background: #4a8556; }
 #sale-bar button:disabled { opacity: .4; cursor: default; }
 #sale-grid { flex: 0 0 calc(var(--cs) * 3 + 8px); box-sizing: border-box; }
 #sale-grid .igrid { margin-bottom: 0; }
