@@ -329,8 +329,8 @@ const arenaHud = new ArenaHud({
 const modeFor = (sim, from) => (sim ? DEFAULT_MODE : TEST ? TEST.mode : from.mode);
 
 /** 預先編譯並畫好第一幀，進場才不會卡頓。title 要先關掉：它會釋放和戰局共用的材質，編好的著色器會跟著作廢，戰鬥中第一次用到就卡頓 */
-async function warmRaid(next, bag = true, onCompiled = null) {
-  await next.prewarm(onCompiled);
+async function warmRaid(next, bag = true) {
+  await next.prewarm();
   warmIcons();
   if (bag) { raidUI.renderInv(); await flushIcons(); } // 身上物品的圖示先畫好，第一次打開背包才不會停住
   raidUI.speaker.warm();
@@ -472,7 +472,9 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
     if (TEST?.scene && !sim) nextRaid.cutscenes.play(TEST.scene);
     if (hideout) playArrival(nextRaid);
     title.close();
-    await warmRaid(nextRaid, !watching, () => { old?.dispose(); old = null; });
+    await warmRaid(nextRaid, !watching);
+    old?.dispose(); // 全部畫過才放掉：陰影、遮罩等著色器要到真的畫才會接手，太早放會被刪掉再重編，卡上好幾秒
+    old = null;
     if (insured) raidUI.message('你沒有攜帶武器，已發放保底短刀', '#9fc8ff');
     enterRaid(nextRaid, watching);
     return true;

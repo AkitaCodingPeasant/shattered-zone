@@ -34,9 +34,21 @@ export function mapObjects(id) {
   };
 }
 
+let parsed = null; // 最近一次解析的地形 { layoutText, heightText, shape }，同一張地圖再玩一場不必重新解析
+
+/** 解析地形，回傳一份可以改動的副本。shape：剛解析好、不會再改的原稿，山與深淵的形狀用它當快取的鍵 */
+function terrainOf(layoutText, heightText) {
+  if (parsed?.layoutText !== layoutText || parsed.heightText !== heightText) {
+    parsed = { layoutText, heightText, shape: parseTerrain(layoutText, heightText) };
+  }
+  const { shape } = parsed, copy = { ...shape, shape };
+  for (const [key, value] of Object.entries(shape)) if (Array.isArray(value) || ArrayBuffer.isView(value)) copy[key] = value.slice();
+  return copy;
+}
+
 /** 用文字與物件組出地圖（遊戲、預覽器共用） */
 export function assembleMap(layoutText, heightText, objs, info = {}) {
-  const t = parseTerrain(layoutText, heightText);
+  const t = terrainOf(layoutText, heightText);
   const { props, crates } = placeObjects(t, objs.PROPS, objs.CRATES);
   const doors = placeDoors(t, objs.DOORS || []);
   const itemSpots = placeSpots(t, objs.ITEM_SPOTS || [], props);

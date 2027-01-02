@@ -3299,9 +3299,9 @@ export class Raid {
    * 預先編譯著色器：戰局中途才會出現的物件（特效、箭矢、撿到的武器）各放一個進場景，
    * 編譯完再收回，避免第一次開火、揮砍時才編譯而卡頓。
    * 著色器依渲染目標而不同，所以要在主場景的渲染目標下編譯。
-   * onCompiled：編譯完、試畫之前呼叫，這時才能釋放上一場（太早放，共用的著色器要重編）。
+   * 重新挑戰時，上一場要等這裡全部畫完才能釋放：陰影、遮罩等著色器到實際畫的時候才會接手，太早放會被刪掉再重編。
    */
-  async prewarm(onCompiled = null) {
+  async prewarm() {
     this.player.sun.prewarm(); // 要在編譯前決定好燈的數量
     // 描邊與半透明那兩輪也要有同樣的光。燈的數量每輪不同時，Three.js 每幀都會重新檢查所有敵人材質，很耗 CPU
     this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(OUTLINE_LAYER); o.layers.enable(CUT_LAYER); } });
@@ -3330,7 +3330,6 @@ export class Raid {
     const restore = [];
     try {
       await r.compileAsync(this.scene, this.camera);
-      onCompiled?.();
       // 再真的畫一次：有些顯示卡驅動到第一次拿來畫才真正編譯完，戰鬥中第一次出現時會卡上百毫秒。
       // 暫時關掉視錐剔除、顯示所有隱藏物件（看不到的敵人、預警範圍、瞄準線），陰影與敵人輪廓也一起畫
       this.scene.traverse((o) => {

@@ -7,6 +7,7 @@ import { LAMP_GLSL, makeLampMap } from './lampLight.js';
 import { placeMergedParts } from './chibiMerge.js';
 
 const BASE_RAYS = 360;      // 均勻射線（補足沒有牆角的方向）
+const MAX_LIT_WALLS = 16384; // 同時點亮（含正在淡出）的牆格上限。別開成整張地圖的格數，大地圖每場要多上傳 20 MB
 const MAX_RAYS = 24000;     // 均勻射線 + 牆邊頂點射線上限
 const CORNER_EPS = 1e-6;    // 頂點兩側偏移角度（弧度）。要夠小：貼牆斜看時，角度誤差會在牆面上放大很多倍
 // 視野距離由 update 的 sight 決定（見 Player.sight）：所有方向 base 公尺，瞄準扇形內 far 公尺
@@ -351,7 +352,7 @@ export class Vision {
       color: 0xffffff, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation,
     });
-    this.wallQuads = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL, CELL), wallMat, world.W * world.H);
+    this.wallQuads = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL, CELL), wallMat, Math.min(MAX_LIT_WALLS, world.W * world.H));
     this.wallQuads.setColorAt(0, new THREE.Color(0)); // 建立 instanceColor
     this.wallQuads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.wallQuads.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -803,6 +804,7 @@ ${PLATFORM_SIGHT}
       if (Math.abs(level[i] - target) < 0.01) level[i] = target;
       else this.wallsFading = true;
       if (level[i] === 0 && target === 0) { this.activeWalls.delete(i); continue; }
+      if (q === MAX_LIT_WALLS) continue;
       this._m.makeTranslation(((i % w.W) + 0.5) * CELL, (((i / w.W) | 0) + 0.5) * CELL, 0);
       this.wallQuads.setMatrixAt(q, this._m);
       this.wallQuads.setColorAt(q, this._c.setScalar(level[i]));
