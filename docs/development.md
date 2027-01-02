@@ -93,6 +93,10 @@
 
 `src/game/killCam.js`：停在自己身上、平移到擊殺者、跟拍，時間都在檔案開頭。平移到一半時 `player.pos` 會換成擊殺者的位置，視野與聲音才會跟過去。武器名稱由 `armsName()` 決定；新 Boss 的武器做在模型裡、又沒有對應遺物時，加進同檔的 `BUILT_IN` 或 `BOSS_ARMS`。
 
+## 卡頓記錄
+
+開發模式在戰局中遇到超過 100 毫秒的一幀，會把前後的操作、各段花的時間寫進專案根目錄的 `.hitches.jsonl`（每行一筆，只留最近 300 筆，不進 Git）。欄位說明在 `src/ui/hitchLog.js` 開頭，寫檔在 `tools/hitchLogServer.js`。`spent` 加起來遠小於 `ms` 時，時間花在等顯示卡或瀏覽器，不是遊戲的計算。剛進戰局的前幾秒常有和操作無關的停頓，判斷時先看 `elapsed`。
+
 ## 短配樂
 
 撤離成功、任務完成與藏身處設施升級的配樂是音檔 `src/assets/music/extract.mp3`、`quest.mp3`、`upgrade.mp3`，由 `python tools/music/stingers.py [extract|quest|upgrade]` 合成（樂器沿用 `tools/video/music/synth.py`；撤離配樂結尾的上膛聲由 `tools/music/gun.mjs` 從遊戲音效輸出），用 `src/core/audio.js` 的 `playMusic()` 播放，音量在同檔的 `MUSIC`。其他音效都在瀏覽器裡即時合成。

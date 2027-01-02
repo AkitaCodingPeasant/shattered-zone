@@ -883,4 +883,5 @@ if (import.meta.env.DEV) {
   };
   window.__mods = { ITEMS, Enemy };
   import('./ui/aiDebug.js').then((m) => m.initAiDebug(() => raid));
+  import('./ui/hitchLog.js').then((m) => m.initHitchLog(window.__game));
 }

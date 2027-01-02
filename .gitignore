@@ -1,4 +1,5 @@
 node_modules/
 dist/
 .video/
+.hitches.jsonl
 __pycache__/
