@@ -297,7 +297,7 @@
 | 守點隊伍（重兵駐守）的活動範圍 | `src/game/station.js` 與 `enemyStates.js` 的 `holdStation()`，盾兵在 `squadShield.js`；數值是 `src/data/raidEvents.js` 的 `GARRISON_POST`。`MarchGroup.station` 有值才會守點 |
 | 渡鴉：換武器、衝鋒、閃避與包抄 | `src/game/raven.js` 的 `Raven`（繼承 `Grunt`，用 `act()` 換掉交戰與追蹤），數值在 `src/data/raven.js`。登錄在 `BOSS_TYPES` 與 `PLACEABLE_BOSSES` 只是為了借用模擬器，它不是 Boss（`isBoss` 是 false）。模擬人數由 Boss 點的 `pickCount` 與 `members` 決定 |
 | Boss 競技場：隊伍、站位、小隊裝備、節奏 | 見 [Boss 競技場](#boss-競技場) |
-| 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理 |
+| 掃描與尋路 | `Enemy.scan()` 與 `canSee()` 找目標，`chase()` 和 `followPath()` 走路線。地形、走位和掩體由 `src/game/world.js` 處理。長路線在大地圖一條要 5～10 毫秒，戰鬥中會重複算的一律用 `raid.paths.request()` 排隊（一幀至少一條、時間用完就停），不要直接呼叫 `World.findPath()`；能直走的先用 `World.straightPath()` |
 
 普通敵人的狀態包括巡邏、警戒、交戰、搜索、躲掩體和逃跑。Boss 的行為分別在 `src/game/josh.js`、`ironFist.js`、`ronin.js`、`warden.js`、`baron.js`、`collector.js`、`duelist.js`、`founder.js`、`gatekeeper.js`、`listener.js`、`windpassBosses.js`，其中萊卡、巴爾薩、奧德溫、索爾坎與艾爾（`air.js`）共用 `clipBoss.js` 的骨架。跟著 Boss 走的手下用 `enemyGroup.js` 的 `escortGroup()`。出生點、生成機率、駐地（`garrison`）與模擬配置在各地圖 `objects.js` 的 `BOSS_SPAWNS`（格式見 `src/data/bossSites.js`），特殊小隊追擊距離在 `src/data/windpassBosses.js`。接上新角色的步驟見 [Boss 裝備說明](boss-gear.md#新增-boss-的入口)。
 

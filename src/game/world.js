@@ -54,7 +54,7 @@ const SURFACE_EPS = 0.006;
 const BODY_SIGHT_HEIGHTS = [1, 1.45, 0.45, 1.6];
 const MAX_STEP = 0.5; // 單次移動切成小段，避免一幀跨過崖邊
 // A* 最多展開幾個節點：超過就走向目前最接近目標的點（追擊、搜索不需要橫跨整張地圖的完整路徑）
-const PATH_NODE_LIMIT = 12000;
+export const PATH_NODE_LIMIT = 12000;
 
 /** 格子世界：碰撞、高度、射線、視線、尋路 */
 export class World {
@@ -131,8 +131,10 @@ export class World {
       const next = this.nav.next[(node - N) * 4 + d];
       return next >= 0 && next < N && this.solid[next] ? -1 : next;
     }
-    const link = this.nav.links.get(node * 4 + d);
-    if (link !== undefined) return link;
+    if (this.nav.linked[node]) {
+      const link = this.nav.links.get(node * 4 + d);
+      if (link !== undefined) return link;
+    }
     if (!this.map.passOrth[node * 4 + d]) return -1;
     return node + (d === 0 ? -this.W : d === 1 ? this.W : d === 2 ? -1 : 1);
   }
@@ -815,6 +817,14 @@ export class World {
     }
   }
 
+  /** 能直接走過去就回傳只有終點的路線，不行是 null。很快，不用排隊 */
+  straightPath(from, to, r = 0.45) {
+    const free = (node) => node >= 0 && !this.solid[node];
+    if (!free(this.navNode(from.x, from.z, from.y)) || !free(this.navNode(to.x, to.z, to.y))) return null;
+    const end = new THREE.Vector3(to.x, this.walkHeightAt(to.x, to.z, to.y), to.z);
+    return this.clearPath(from, end, r) ? [end] : null;
+  }
+
   /**
    * A*（8 方向、不切角）+ 路徑平滑，回傳世界座標點陣列（不含起點）。
    * from.y、to.y 分辨橋面與橋下，路線只在樓板接點上下橋。
@@ -829,9 +839,10 @@ export class World {
     let goal = this.navNode(to.x, to.z, to.y);
     const free = (node) => node >= 0 && !this.solid[node]; // 橋面節點不在 solid 裡，一律可站
     const goalPt = new THREE.Vector3(to.x, this.walkHeightAt(to.x, to.z, to.y), to.z);
-    if (!weights?.size && free(start) && free(goal) && this.clearPath(from, goalPt, r)) {
+    const straight = weights?.size ? null : this.straightPath(from, goalPt, r);
+    if (straight) {
       if (result) result.reached = true;
-      return [goalPt];
+      return straight;
     }
     let exactGoal = true;
     if (!free(goal)) {

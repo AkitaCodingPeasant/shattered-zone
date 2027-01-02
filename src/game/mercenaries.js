@@ -14,12 +14,14 @@ import { factionOf, sameCombatSide, WARY_RANGE } from './factions.js';
 import { SKILLS, Skill } from './skills.js';
 import { easySpeed, stalk, updateMercenaryPursuit } from './pursuit.js';
 import { SquadMood } from './squadMood.js';
+import { PATH_NODE_LIMIT } from './world.js';
 
 export const TEAM_LIMIT = 4;
 const TEAM_SPACING = 4;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const CONTACT_MEMORY = 3;
 const THINK_INTERVAL = 0.5;
+const EXIT_PATH_RADIUS = 0.45; // 估算到撤離點的路線時，角色的半徑
 const HUNT_FACTIONS = ['witch', 'raider', 'merchant', 'wanderer'];
 const WEAPON_PROFILE = { gun: 'musketeer', bow: 'crossbowman', xbow: 'crossbowman' };
 
@@ -429,11 +431,22 @@ export class Mercenary extends Enemy {
     this.repathT -= dt;
     if (this.repathT <= 0 && (!this.path.length || !this.travelGoal || this.travelGoal.distanceTo(goal.pos) > goal.radius)) {
       this.repathT = THINK_INTERVAL;
-      this.travelGoal = goal.pos.clone();
-      this.path = this.raid.world.findPath(this.pos, goal.pos, this.radius) || [];
-      if (!this.path.length && s.leader === this) s.blockedGoal(goal.pos);
+      this.findWay(goal.pos);
     }
     this.followPath(dt, s.withdrawing ? this.t.run : this.t.speed);
+  }
+
+  /** 找去 pos 的路。大地圖的長路線一條要算 10 毫秒以上，排隊算才不會整隊擠在同一幀 */
+  findWay(pos) {
+    const { paths } = this.raid;
+    if (paths.pending(this)) return;
+    const goal = pos.clone();
+    paths.request(this, this.pos, pos, this.radius, (path) => {
+      if (!this.alive || this.sees || this.state !== 'patrol') return;
+      this.travelGoal = goal;
+      this.path = path ?? [];
+      if (!this.path.length && this.squad.leader === this) this.squad.blockedGoal(pos);
+    }, null, PATH_NODE_LIMIT);
   }
 }
 
@@ -449,6 +462,7 @@ export class MercenarySquad {
     this.waypoints = waypoints;
     this.route = [];
     this.exit = null;
+    this.planning = null; // 正在規劃撤離，見 planExtraction()
     this.exits = exits;
     this.retreat = null;
     this.retreatSniper = null;
@@ -572,7 +586,7 @@ export class MercenarySquad {
       this.nextExitPlan = raid.elapsed + 20;
     }
     if (this.exit) return;
-    if (raid.elapsed >= this.nextExitPlan && this.planExtraction(alive)) return;
+    if (raid.elapsed >= this.nextExitPlan) this.planExtraction(alive);
 
     for (const [actor, contact] of this.contacts) {
       if (!actor.alive || raid.elapsed - contact.time > CONTACT_MEMORY) this.contacts.delete(actor);
@@ -680,33 +694,51 @@ export class MercenarySquad {
     }
   }
 
+  /**
+   * 時間快到了就挑最近的撤離點離開，挑好才設定 this.exit。
+   * 每個撤離點都要算一條橫跨地圖的路，所以排隊一條一條算；直線距離已經比找到的路還遠的就不用算。
+   */
   planExtraction(alive) {
     const raid = this.raid;
-    const from = this.leader.pos;
+    if (this.planning) return;
+    const from = this.leader.pos.clone();
     const speed = Math.min(...alive.map((m) => m.t.speed * m.moveMul));
     this.nextExitPlan = raid.elapsed + EXTRACT_TIME;
-    const exits = this.exits.filter((e) => !raid.events?.shutFor(e));
-    const beeline = Math.min(...exits.map((e) => e.pos.distanceTo(from)));
+    const beeline = (e) => e.pos.distanceTo(from);
+    const exits = this.exits.filter((e) => !raid.events?.shutFor(e)).sort((a, b) => beeline(a) - beeline(b));
     const map = raid.world;
-    if (!exits.length || this.timeLeft > Math.max(beeline * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return false;
+    if (!exits.length || this.timeLeft > Math.max(beeline(exits[0]) * 2, Math.hypot(map.W, map.H) * CELL) / speed + EXTRACT_TIME * 2) return;
+    const plan = this.planning = {};
     let best = null, distance = Infinity, complete = false;
-    for (const exit of exits) {
-      const path = raid.world.findPath(from, exit.pos) || [];
-      const end = path.at(-1) ?? from;
-      const reachesExit = raid.inExtractZone(end, exit);
-      if (!path.length && !reachesExit) continue;
-      // 長距離 A* 可能先回傳部分路線，隊伍走進下一區後會繼續尋路。
-      const length = distanceToPath(from, path) + (reachesExit ? 0 : end.distanceTo(exit.pos));
-      if ((reachesExit && !complete) || (reachesExit === complete && length < distance)) {
-        best = exit;
-        distance = length;
-        complete = reachesExit;
-      }
-    }
-    if (!best || this.timeLeft > distance / speed + EXTRACT_TIME * 2) return false;
-    this.exit = best;
-    for (const member of alive) member.rally();
-    return true;
+    const finish = () => {
+      if (this.planning !== plan) return; // 中途改變主意
+      this.planning = null;
+      if (!best || this.exit || !this.leader?.alive || raid.events?.shutFor(best)) return;
+      const spare = this.timeLeft - distance / speed - EXTRACT_TIME * 2;
+      // 還早：走遠了路會變長，所以剩下的時間過一半再看一次
+      if (spare > 0) { this.nextExitPlan = raid.elapsed + Math.max(EXTRACT_TIME, spare / 2); return; }
+      this.exit = best;
+      for (const member of this.members) if (member.alive) member.rally();
+    };
+    const next = () => {
+      const exit = exits.shift();
+      if (!exit || (complete && beeline(exit) - EXTRACT_RADIUS >= distance)) { finish(); return; }
+      raid.paths.request({}, from, exit.pos, EXIT_PATH_RADIUS, (found) => {
+        const path = found ?? [], end = path.at(-1) ?? from;
+        const reachesExit = raid.inExtractZone(end, exit);
+        if (path.length || reachesExit) {
+          // 長距離 A* 可能先回傳部分路線，隊伍走進下一區後會繼續尋路。
+          const length = distanceToPath(from, path) + (reachesExit ? 0 : end.distanceTo(exit.pos));
+          if ((reachesExit && !complete) || (reachesExit === complete && length < distance)) {
+            best = exit;
+            distance = length;
+            complete = reachesExit;
+          }
+        }
+        next();
+      }, null, PATH_NODE_LIMIT);
+    };
+    next();
   }
 
   destinationFor(member) {

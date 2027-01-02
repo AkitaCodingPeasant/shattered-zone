@@ -48,10 +48,11 @@ const STEPS = [['north', 0, -1], ['south', 0, 1], ['west', -1, 0], ['east', 1, 0
  *   nodes         Map<樓板, Map<地圖格, 節點>>
  *   next          每個橋面節點往四方向走到的節點（-1 = 欄杆）
  *   links         Map<地面格 × 4 + 方向, 節點>：從地面走上橋的接點；-1 = 同高但沒有接點，被欄杆擋住
+ *   linked        每個地面格有沒有 links：尋路每格要看八個方向，先看這個，不必每次查 Map
  */
 export function buildDeckNav(world) {
   const { W, solid } = world, N = solid.length;
-  const cells = [], decks = [], nodes = new Map(), links = new Map();
+  const cells = [], decks = [], nodes = new Map(), links = new Map(), linked = new Uint8Array(N);
   for (const deck of world.decks) {
     const own = new Map();
     nodes.set(deck, own);
@@ -77,9 +78,10 @@ export function buildDeckNav(world) {
       const joined = joinsGround(world, deck, (cx + dx + 0.5) * CELL, (cz + dz + 0.5) * CELL);
       if (joined) next[i * 4 + d] = other;
       links.set(other * 4 + (d ^ 1), joined ? N + i : -1);
+      linked[other] = 1;
     });
   });
-  return { cells, decks, nodes, next, links };
+  return { cells, decks, nodes, next, links, linked };
 }
 
 /** 半徑 radius 的圓在 (x, z) 是否完全由橋面與接點支撐 */

@@ -330,7 +330,7 @@ export class FriendSquad extends MercenarySquad {
     const p = this.raid.player;
     this.betrayed = true;
     this.joined = this.regrouping = false;
-    this.exit = null;
+    this.exit = this.planning = null;
     this.mode = 'camp';
     this.spotted.clear();
     for (const m of this.alive) {
