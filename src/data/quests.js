@@ -217,7 +217,7 @@ export const QUESTS = [
     complete: ['「七件。」', '「那三戶，正好七個人。」', '「信先放我這裡。山上我有認識的人，我來問。」'],
     give: [['q_askletter', 1]],
     objectives: [{
-      type: 'talk', npc: 'freightclerk', item: 'q_askletter', map: 'harbor', x: 599, y: 211, face: -Math.PI / 2, label: '貨運代辦', mark: 'show',
+      type: 'talk', npc: 'freightclerk', item: 'q_askletter', map: 'harbor', x: 600, y: 210, face: -Math.PI / 2, label: '貨運代辦', mark: 'show',
       lines: [
         '「收信？這裡只收貨。」',
         '「柳渡村來的……有，前幾天到的。七件。」',
