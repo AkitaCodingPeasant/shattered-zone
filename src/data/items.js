@@ -200,6 +200,7 @@ export const ITEMS = {
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
   eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, rarity: 3, engrave: 'wave' },
   eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
+  eng_breach: { name: '破陣刻印', cat: 'engrave', value: 1600, stack: 1, rarity: 3, engrave: 'breach' },
 
   // ---------- 醫療 ----------
   // （醫療包的耐久、速度與大小在 medkits.js，藥水在 potions.js）

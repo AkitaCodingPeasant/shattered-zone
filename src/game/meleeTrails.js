@@ -3,6 +3,7 @@ import * as THREE from 'three';
 /**
  * 近戰刀光的形狀與動態，由 Effects.slash() 使用。只影響畫面，判定範圍看 raid.meleeStrike()。
  *  arc    橫斬：腰部高度的弧形，從起手側掃到另一側
+ *  spin   旋斬：繞身體一整圈的弧形，掃得比橫斬久（破陣刻印）
  *  thrust 突刺：往前射出的尖銳光束
  *  ground 下劈落地：貼地往外推開的弧形波，寬度就是這一招的扇形
  *  zone   攻擊範圍：每一招都鋪在地上，淡淡一片、邊緣柔和，看得出大致的扇形或直線就好
@@ -13,6 +14,7 @@ import * as THREE from 'three';
  */
 export const TRAILS = {
   arc: { sweep: 0.08, fade: 0.17, thick: 0.42, opacity: 0.95 },
+  spin: { sweep: 0.2, fade: 0.2, thick: 0.42, opacity: 0.95 },
   thrust: { sweep: 0.06, fade: 0.17, thick: 0, opacity: 1 },
   ground: { sweep: 0.16, fade: 0.2, thick: 0.28, opacity: 0.9 },
   zone: { sweep: 0.08, fade: 0.24, thick: 0, opacity: 0.75 },

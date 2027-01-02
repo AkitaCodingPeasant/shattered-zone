@@ -33,7 +33,7 @@ export const GROUND_LOOT = {
     ['helm_circlet', 12], ['armor_robe', 12], ['ruby', 12], ['gold', 8],
   ] },
   contraband: { name: '私貨', entries: [
-    ['gold', 18], ['ruby', 24], ['duelpistol', 14], ['lightrifle', 12], ['mod:4', 14], ['eng_wave', 9], ['eng_flow', 9],
+    ['gold', 18], ['ruby', 24], ['duelpistol', 14], ['lightrifle', 12], ['mod:4', 14], ['eng_wave', 9], ['eng_flow', 9], ['eng_breach', 9],
   ] },
 };
 
