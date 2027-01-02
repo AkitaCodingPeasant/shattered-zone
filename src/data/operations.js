@@ -8,7 +8,7 @@ import { QUEST, objOpen } from './quests.js';
  *   id, name, map（地圖 id）
  *   quest     開放這個行動的任務 id：任務進行中（含 operation 目標，且目標已開放）或完成後開放。不填 = 隱藏行動，每局都能觸發
  *   testOnly  只在開發模式的試玩（/?test=<地圖>）出現
- *   items     行動開放、玩家手上沒有時，隨機擺在其中一個候選點的道具 [{ item, spots: [[x, y]…] }]
+ *   items     行動開放、玩家手上沒有時，隨機擺在其中一個候選點的道具 [{ item, spots: [[x, y]…], area 任務目標上寫的大概位置（不填 = 不寫） }]
  *   needs     前置條件，全部符合才能觸發：
  *               { item, count = 1, use }  身上有這件道具；use: true 觸發時用掉
  *               { door }                  這局已經打開這個名稱的門
@@ -32,7 +32,7 @@ export const OPERATIONS = [
   // ---------- 柳渡村：把自己寫進名冊，引徵收官歐德來收人 ----------
   {
     id: 'ferry_collector', name: '紅圈裡的名字', map: 'ferry', quest: 'margot_collector',
-    items: [{ item: 'q_seal', spots: [[165, 125], [170, 125], [177, 129], [126, 165], [129, 165], [236, 96], [236, 99]] }],
+    items: [{ item: 'q_seal', area: '酒館、雜貨鋪或禮拜堂', spots: [[165, 125], [170, 125], [177, 129], [126, 165], [129, 165], [236, 96], [236, 99]] }],
     needs: [{ item: 'q_seal', use: true }],
     trigger: { x: 263, y: 164, label: '村長家的徵稅名冊', text: '翻開徵稅名冊', mark: 'show' },
     brief: '在名冊寫下自己的名字，蓋上紅圈，再到禮拜堂敲鐘。徵收官歐德會帶兩名手下從渡口關卡過來收人，擊敗他。<br>敲鐘前還有時間準備。',

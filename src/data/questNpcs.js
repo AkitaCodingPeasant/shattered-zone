@@ -12,5 +12,8 @@ export const QUEST_NPCS = {
   lightkeeper: { name: '守燈人', look: { faction: 'wanderer', tunic: 0x3f5566, accent: 0x9a7a44, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, armor: [null, null] },
   wallguard: { name: '受傷的守軍', look: { faction: 'regular', tunic: 0x5d6470, skin: 1, hairStyle: 'cropped', hair: 1 }, armor: [null, null] },
   tribehunter: { name: '格森斯獵人', look: { faction: 'tribe', tunic: 0x4f5b38, skin: 2, hairStyle: 'tied', hair: 0 }, armor: [null, null] },
+  oldneighbour: { name: '隔壁的老婦人', look: { tunic: 0x59626b, accent: 0xb9ab8c, skin: 1, hairStyle: 'lowTied', hair: 4 }, armor: [null, null] },
+  freightclerk: { name: '貨運辦事員', look: { tunic: 0x4a5a4c, accent: 0xd6cdb4, skin: 0, hairStyle: 'sidePart', hair: 2 }, armor: [null, null] },
+  lodgehunter: { name: '守長屋的獵人', look: { faction: 'tribe', tunic: 0x54462f, skin: 1, hairStyle: 'shoulder', hair: 1 }, armor: [null, null] },
   farmmother: { name: '漁家的母親', look: { tunic: 0x7a4f45, accent: 0xd8c9a8, skin: 0, hairStyle: 'lowTied', hair: 5 }, armor: [null, null] },
 };

@@ -1,6 +1,6 @@
 import { armoryItems } from '../core/armory.js';
 import { CELL } from '../config.js';
-import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, TALK_RANGE, MODE_NAME, objNeed, fromStash, objOpen } from '../data/quests.js';
+import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, TALK_RANGE, MODE_NAME, objNeed, fromStash, objOpen, requiresOf } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { ITEMS, KIND_NAME, BOSS_NAMES, makeItem } from '../data/items.js';
 import { OPERATION, operationOpen } from '../data/operations.js';
@@ -45,11 +45,14 @@ export function objText(o) {
     case 'pay': return `支付 $${o.amount.toLocaleString()}`;
     case 'handover': return `上交 ${itemName(o.item)} ×${o.count}`;
     case 'retrieve': return `在${mapName(o.map)}找到${itemName(o.item)}並帶出來（${o.area}）`;
-    case 'talk': return `在${mapName(o.map)}的${o.label}和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
+    case 'talk': return `在${mapName(o.map)}的${o.label}${o.item ? `把${itemName(o.item)}交給${o.who ?? QUEST_NPCS[o.npc].name}` : `和${o.who ?? QUEST_NPCS[o.npc].name}說話`}`;
     case 'visit': return `在${mapName(o.map)}找到：${o.label}`;
     case 'plant': return `在${mapName(o.map)}的${o.label}${o.verb ?? '安裝'}${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
     case 'transit': return `從${mapName(o.map)}的「${o.exit}」前往${mapName(o.to)}`;
-    case 'operation': return `在${mapName(OPERATION[o.op].map)}完成特殊行動「${OPERATION[o.op].name}」`;
+    case 'operation': {
+      const { map, name, items = [] } = OPERATION[o.op], find = items.filter((x) => x.area).map((x) => `先在${x.area}找到${itemName(x.item)}`);
+      return `在${mapName(map)}完成特殊行動「${name}」${find.length ? `（${find.join('、')}）` : ''}`;
+    }
     case 'kill': {
       const w = o.weapon ? `用${o.weapon.id ? itemName(o.weapon.id) : KIND_NAME[o.weapon.kind]}` : '';
       const boss = o.target?.boss;
@@ -90,7 +93,7 @@ const rec = (save, id) => (save.quests ||= {})[id] || null;
 export function questStatus(save, q) {
   const r = rec(save, q.id);
   if (r) return r.state;
-  const ready = (!q.requires || rec(save, q.requires)?.state === 'done') && (!q.needsMap || mapOpen(save, q.needsMap));
+  const ready = requiresOf(q).every((id) => rec(save, id)?.state === 'done') && (!q.needsMap || mapOpen(save, q.needsMap));
   return ready ? 'available' : 'locked';
 }
 
@@ -193,7 +196,7 @@ export function lostQuestItems(save, q) {
   if (questStatus(save, q) !== 'active' || !q.give) return [];
   const prog = rec(save, q.id).prog;
   const left = (id) => q.objectives.filter((o, i) => (prog[i] || 0) < 1 &&
-    (o.type === 'plant' ? o.item === id : o.type === 'transit' && ITEMS[id].pass?.to === o.to)).length;
+    (o.type === 'plant' || o.type === 'talk' ? o.item === id : o.type === 'transit' && ITEMS[id].pass?.to === o.to)).length;
   return q.give.map(([id, n]) => [id, Math.min(n, left(id)) - ownedCount(save, id)]).filter(([, n]) => n > 0);
 }
 
@@ -370,8 +373,10 @@ export class QuestTracker {
     const { dialogue } = this.raid;
     const t = [...this.npcs.keys()].find((x) => !x.done && dialogue.inReach(x.pos));
     if (!t) return null;
-    const npc = this.npcs.get(t), { name } = npc;
-    return dialogue.opening({ ref: t, name, npc: t.o.npc, pos: t.pos, pages: t.o.lines, open: `和${name}說話`, done: () => {
+    const npc = this.npcs.get(t), { name } = npc, { player } = this.raid, { item } = t.o;
+    const ready = !item || player.bag.count(item) > 0;
+    return dialogue.opening({ ref: t, ok: ready, note: ready ? '' : missingNote(player, item) || '身上沒有要交的物品', name, npc: t.o.npc, pos: t.pos, pages: t.o.lines, open: `和${name}說話`, done: () => {
+      if (item) player.bag.consume(item, 1);
       this.progress(t, 1);
       this.raid.cutscenes.emit('talk', { quest: t.q.id, goal: t.i }, { npc });
     } });
