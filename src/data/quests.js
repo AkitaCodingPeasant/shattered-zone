@@ -39,7 +39,7 @@ import { gunAmmo } from './ammo.js';
  *                 weapon：{ kind 武器種類 gun／bow／xbow／melee } 或 { id 武器 id }；不填 = 任何武器（符文、刻印的魔法傷害不算武器）
  *                 map：只算這張地圖（不填 = 任何地圖）
  *                 bare：true = 進場時不能帶武器、盔甲、背包、符文與刻印（口袋和貼身鐵匣裡也不行），進場後撿到的可以用
- *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation 用）
+ *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation、retrieve 用；retrieve 的道具到那時才出現）
  *   進度模式 mode（kill 用，預設 normal）：
  *     normal  一般：死了也算
  *     raid    單局並撤離：同一局達成並成功撤離才算，否則下一局從 0 開始
@@ -634,6 +634,22 @@ export const QUESTS = [
     complete: ['「門縫伸得出去，外面的人伸不進來。」', '「昨晚有人來敲門，看見這個就走了。一滴血都沒流。」'],
     objectives: [{ type: 'custom', kind: 'melee', stats: [['reach', 'min', 4], ['windup', 'max', 0.3]], mods: 2 }],
     rewards: { money: 4000, trust: TRUST_REWARD.minor },
+  },
+  // ---------- 彩蛋：致敬《逃離塔科夫》的青銅懷錶（宿舍找鑰匙 → 開車門 → 帶出懷錶）----------
+  {
+    id: 'merrick_watch', trader: 'merrick', side: true, requires: 'merrick_mix', title: '青銅懷錶',
+    story: [
+      '替博爾明運火藥的車夫，在渡口關卡被扣了車。他把祖父留下的青銅懷錶忘在車上，人是逃出來了，車鑰匙還在外套口袋裡。',
+      '外套掛在兵舍。守軍嫌它暖和，一直沒有丟。',
+    ],
+    accept: ['「馬車不要了，火藥也不要了！他只要那只錶。」', '「別笑！為了一只懷錶回不來的人，比你想的還多！」'],
+    complete: ['「就是這只！鏈子也在！他剛才抱著我哭了。」', '「他說要再跑一趟把馬車也牽回來。……我把他的鞋子藏起來了。」'],
+    objectives: [
+      { type: 'take', item: 'q_wagonkey', map: 'ferry', area: '渡口關卡的兵舍', spots: [[337, 166], [345, 166], [349, 168], [340, 168]] },
+      { type: 'plant', after: 0, item: 'q_wagonkey', map: 'ferry', x: 386, y: 174, r: 3, label: '稅務堡南邊的馬車', mark: 'near', time: 3, verb: '插入' },
+      { type: 'retrieve', after: 1, item: 'q_bronzewatch', map: 'ferry', area: '稅務堡南邊的馬車旁', spots: [[386, 176], [384, 176], [388, 176]] },
+    ],
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   // ---------- 支線：清剿（第二批）----------
   {

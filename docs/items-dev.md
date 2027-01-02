@@ -35,7 +35,7 @@
 | 稀有度 | 物品定義的 `rarity`（1～6，任務物品不填；5 神工是最強，6 傳世只代表特殊）。武器價值的基準寫在 `items.js` 的 `RARITY`。配件倍率在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
 | 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，`give` 給任務物品會附重寄，給一般武器則送給玩家、不重寄，順序與報酬用 `/quests.html` 檢查。前置任務可以填好幾個，要全部完成才開放。改槍委託用 `custom` 目標，條件寫在 `src/data/customOrders.js`，要確定裝得出來、而且原廠武器過不了。先拿再放的任務用 `take` 接 `plant`（`after` 指向 `take`，`item` 相同）。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
 | 特殊行動 | `src/data/operations.js`，見 [特殊行動設計](special-operations.md#開發入口) |
-| 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve`（帶出去）或 `take`（拿到後用 `plant` 放到別處）列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
+| 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve`（帶出去，填 `after` 的話前一個目標達成後才出現）或 `take`（拿到後用 `plant` 放到別處）列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
 | 任務 NPC | 外觀在 `src/data/questNpcs.js`，位置與台詞在任務的 `talk` 目標，模型在 `src/game/questNpc.js`，對話時左下方的人像在 `src/ui/speaker.js`（戰局裡的角色用話題的 `person` 和他的 `makePortrait()`，見奧托的熟人），嗓音在 `src/data/voices.js`。不放進 `raid.enemies`，所以敵人看不到、子彈也打不到 |
 | 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Dev 軍械庫的發放清單在 `src/ui/screens.js` |
 

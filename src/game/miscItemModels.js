@@ -868,6 +868,25 @@ const BUILDERS = {
     return tilt(g, 0.25, 0.35);
   },
   // 鐵匣蓋：方形鐵板，四角鉚釘，中間一個鎖孔
+  q_wagonkey: (g, M) => {
+    add(g, rbox(0.14, 0.4, 0.05, 0.02), M.leather, [0.2, 0.3, -0.06], [0, 0, 0.5]);
+    return keyShape(g, M, M.iron, [0.3, 0.18, 0.3], 'horseshoe');
+  },
+  // 青銅懷錶：比一般懷錶厚，錶圈一圈刻度，短針長針，長鏈子垂到下面
+  q_bronzewatch: (g, M) => {
+    add(g, cyl(0.37, 0.14, 0.37, 40), M.bronze, [], [HALF]);
+    add(g, ring(0.34, 0.05), M.bronze, [0, 0, 0.07]);
+    add(g, new THREE.CircleGeometry(0.3, 40), M.paper, [0, 0, 0.085]);
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      add(g, rbox(0.018, i % 3 ? 0.04 : 0.08, 0.01, 0.003), M.dark, [Math.sin(a) * 0.24, Math.cos(a) * 0.24, 0.092], [0, 0, -a]);
+    }
+    add(g, rbox(0.03, 0.15, 0.01, 0.003), M.dark, [0.055, 0.04, 0.1], [0, 0, -0.95]);
+    add(g, rbox(0.02, 0.21, 0.01, 0.003), M.dark, [-0.05, 0.085, 0.104], [0, 0, 0.5]);
+    add(g, cyl(0.05, 0.12), M.bronze, [0, 0.44]);
+    add(g, ring(0.09, 0.024), M.bronze, [0, 0.56]);
+    for (let i = 0; i < 11; i++) add(g, ring(0.048, 0.015), M.bronze, [0.12 + Math.sin(i * 0.3) * 0.42, 0.58 - i * 0.1, 0], [0, i % 2 ? 1.1 : 0.2, -0.3 - i * 0.12]);
+  },
   q_boxlid: (g, M) => {
     add(g, slab([[-0.44, -0.34], [0.44, -0.34], [0.44, 0.34], [-0.44, 0.34]], 0.09, { holes: [[0, -0.06, 0.09]] }), M.iron);
     for (const y of [-0.3, 0.3]) add(g, rbox(0.9, 0.07, 0.12, 0.01), M.steel, [0, y, 0]);

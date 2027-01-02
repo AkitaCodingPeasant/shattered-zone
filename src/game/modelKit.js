@@ -94,6 +94,7 @@ export function mats() {
     potion: m(0xb8101f, 0.35, 0, null, glow(0x700810, 0.4)),
     glass: m(0xcfe6ea, 0.08, 0, null, { transparent: true, opacity: 0.3, depthWrite: false }),
     lens: m(0x6fb8dc, 0.1, 0.2, null, glow(0x1c5878, 0.6)),
+    bronze: m(0xa8693a, 0.38, 0.5),
     ruby: m(0xb80a28, 0.25, 0.35, null, { flatShading: true, ...glow(0x60000f, 0.35) }),
     rubyEdge: m(0xff8a98, 0.4, 0, null, glow(0xff5068, 0.5)),
     flame: m(0xffc04a, 0.6, 0, null, glow(0xff9a20, 1.1)),

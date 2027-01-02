@@ -243,6 +243,7 @@ export class QuestTracker {
     this.saved = quests || {};
     this.mapId = mapId;
     this.stash = stash;
+    this.owned = owned;
     this.active = [];
     this.objs = [];
     this.plantAt = null; // 目前站在哪個安裝地點：{ t, hasItem }
@@ -257,8 +258,9 @@ export class QuestTracker {
         if (o.type === 'pay') return { o, cur: 0, need, here: true }; // 回倉庫才付
         if (fromStash(o)) {
           const here = !o.map || o.map === mapId;
-          if (o.type === 'retrieve' && here && owned(o.item) < need) raid.placeQuestItem(o.item, o.spots);
-          return { o, need, here, most: null }; // most：這局身上最多帶過幾件，null = 還沒數過
+          const open = objOpen(o, (j) => (st.prog?.[j] || 0) >= objNeed(q.objectives[j]));
+          if (o.type === 'retrieve' && here && open && owned(o.item) < need) raid.placeQuestItem(o.item, o.spots);
+          return { o, need, here, open, most: null }; // most：這局身上最多帶過幾件，null = 還沒數過
         }
         if (o.type === 'custom') return { o, cur: stash && orderItem(o, stash) ? 1 : 0, need, here: true }; // 回倉庫才交
         const taken = o.type === 'take' && takeDone(q, st.prog, o.item, owned(o.item));
@@ -300,6 +302,15 @@ export class QuestTracker {
     }
   }
 
+  /** 目標 t 達成後才開放的帶出道具，這時擺出來 */
+  openFinds(t) {
+    for (const x of this.active.find(({ q }) => q === t.q).objectives) {
+      if (x.o.type !== 'retrieve' || x.o.after !== t.i) continue;
+      x.open = true;
+      if (x.here && this.owned(x.o.item) < x.need) this.raid.placeQuestItem(x.o.item, x.o.spots);
+    }
+  }
+
   /** 這局有沒有要追蹤的東西（HUD 用） */
   get any() { return this.objs.some((t) => t.here && !t.done); }
 
@@ -312,6 +323,7 @@ export class QuestTracker {
     if (t.cur >= t.need) {
       t.done = true;
       this.placeNpcs(true);
+      this.openFinds(t);
     }
     if (t.done && this.ready(t.q)) {
       this.announced.add(t.q.id);
@@ -423,7 +435,7 @@ export class QuestTracker {
   /** HUD 的任務清單：這張地圖相關、還沒完成的目標 */
   lines() {
     const finds = this.active.flatMap(({ q, objectives }) => objectives
-      .filter(({ o, need, here }) => o.type === 'retrieve' && here && (this.stash?.count(o.item) ?? 0) < need)
+      .filter(({ o, need, here, open }) => o.type === 'retrieve' && here && open && (this.stash?.count(o.item) ?? 0) < need)
       .map(({ o, need }) => {
         const carried = Math.min(need, this.raid.player.bag.count(o.item));
         return { title: q.title, text: carried >= need ? `帶著${itemName(o.item)}撤離` : objText(o), cur: carried, need, done: carried >= need };

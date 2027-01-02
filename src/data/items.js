@@ -236,6 +236,8 @@ export const ITEMS = {
   q_flowers: { name: '一束白花', cat: 'quest', quest: true, value: 0, stack: 1, desc: '用麻繩綁著的野花，還沒有謝。' },
   q_coinbag: { name: '一袋銀幣', cat: 'quest', quest: true, value: 0, stack: 1, desc: '袋口綁得很緊，旁邊掛著一張算過三次的紙條。' },
   q_blastcharge: { name: '開山炸藥', cat: 'quest', quest: true, value: 0, stack: 1, desc: '三支綁在一起，引信剪得有點短。' },
+  q_wagonkey: { name: '馬車鑰匙', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '鐵鑰匙，繫著一小段韁繩。' },
+  q_bronzewatch: { name: '青銅懷錶', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '青銅錶殼磨得發亮，鏈子一節都沒少。' },
   q_boxlid:  { name: '鐵匣蓋', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '邊緣磨得很平，中間留了一個裝鎖的洞。' },
   q_lockplan: { name: '鎖圖', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '畫滿尺寸的圖紙，角落簽了名字。' },
   q_armypowder: { name: '軍用火藥', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '帆布小包，蓋著正規軍的戳記。' },
