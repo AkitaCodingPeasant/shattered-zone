@@ -527,10 +527,10 @@ export const QUESTS = [
     id: 'otto_doctor', trader: 'otto', side: true, requires: 'otto_ship', title: '不收診金的醫生',
     story: ['港城有個船醫，水手沒錢也照看。他的藥櫃已經空了。'],
     accept: ['「診所在船員街附近。」', '「放下就走，別讓他付錢。他會硬塞。」'],
-    complete: ['「放好了？嗯。」', '「他以前替公會的人縫過傷口。沒收錢。」'],
+    complete: ['「他還是塞了東西給你？硫磺，他拿來治疥瘡的。收著吧。」', '「他以前替公會的人縫過傷口。沒收錢。」'],
     give: [['q_herbs', 1]],
     objectives: [{ type: 'plant', item: 'q_herbs', map: 'harbor', x: 459, y: 170, r: 3, label: '船醫診所', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 1000, trust: TRUST_REWARD.minor },
+    rewards: { money: 1000, items: [['sulfur', 3]], trust: TRUST_REWARD.minor },   // 剛好夠交主線「配料」：硫磺很難湊（一般箱子裡只有彈藥箱會出）
   },
   {
     id: 'merrick_fireworks', trader: 'merrick', side: true, requires: 'merrick_mix', title: '試吃的攤位',
