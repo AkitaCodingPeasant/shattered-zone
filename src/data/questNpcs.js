@@ -10,4 +10,7 @@ export const QUEST_NPCS = {
   merrick: { name: '博爾明', look: { tunic: 0xb8742e, accent: 0x2f5f78, skin: 2, hairStyle: 'tousled', hair: 2 }, armor: ['armor_leather', null] },
   sai: { name: '賽伊', trader: 'sai' },
   lightkeeper: { name: '守燈人', look: { faction: 'wanderer', tunic: 0x3f5566, accent: 0x9a7a44, skin: 1, hairStyle: 'hoodTousled', hair: 4 }, armor: [null, null] },
+  wallguard: { name: '受傷的守軍', look: { faction: 'regular', tunic: 0x5d6470, skin: 1, hairStyle: 'cropped', hair: 1 }, armor: [null, null] },
+  tribehunter: { name: '格森斯獵人', look: { faction: 'tribe', tunic: 0x4f5b38, skin: 2, hairStyle: 'tied', hair: 0 }, armor: [null, null] },
+  farmmother: { name: '漁家的母親', look: { tunic: 0x7a4f45, accent: 0xd8c9a8, skin: 0, hairStyle: 'lowTied', hair: 5 }, armor: [null, null] },
 };

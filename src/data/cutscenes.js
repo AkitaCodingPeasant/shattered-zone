@@ -14,7 +14,7 @@
  *               { type: 'entrance', boss }                走進 Boss 點的 entrance 範圍，Boss 與手下（members 依序是 m0、m1…）都能入鏡，播完才開打
  *               { type: 'extract', map, exit（名稱）, quest }  撤離倒數結束，播完才結算。quest：正要從這裡完成轉移目標的任務
  *   name      特殊事件模擬器裡顯示的名稱
- *   sim       單獨播放時的安排 { map 不填 = 觸發時機的地圖, player: [x, y] 玩家站的格子, boss: [x, y] Boss 出現的格子（on 是 boss 時要填） }
+ *   sim       單獨播放時的安排 { map 不填 = 觸發時機的地圖, player: [x, y] 玩家站的格子, clock 幾點（不填 = 地圖自己的光線）, boss: [x, y] Boss 出現的格子（on 是 boss 時要填） }
  *   once      true = 這個存檔看過一次就不再播
  *   again     另一段演出的 id：那一段看過之後才會播這一段（完整版只播一次，之後改播短版）
  *   solid     true = 牆不會變半透明。鏡頭都在室內拍時用，要自己確認鏡頭沒有進到牆裡
@@ -30,6 +30,7 @@
  *               不必宣告就能用的本人：player 玩家、boss 觸發演出的 Boss、npc 觸發演出的 NPC。演完回到原本的位置與姿勢
  *   props     道具演員 { 代號: { kind, at, face, hide } }：kind 是地圖道具（propArt.js 有貼圖的那些），或演出專用的 'boat' 渡船、'ship' 有篷頂的接應船（act 的 lamp: false 熄燈，篷頂下的人用 ride 站在 1.75 公尺高，才露得出船舷）、'lantern' 提燈、'factory' 一出現就在燃燒的工廠、'citywall' 會炸開的城牆與兩座城樓、'gust' 夾著碎石的塵浪（往 face 吹，at 是被掃過的地方）、
  *               'doorframe' 門框、'door' 門板（原點在鉸鏈）、'daylight' 門外的光、'trunk' 裝備箱、'ledger' 登記簿、'bolt' 弩箭（scale 放大幾倍；鏡頭 0.5 公尺內的東西會被切掉，要拍大特寫就放大它）
+ *               'flag' 插在地上的軍旗（faction 填陣營，用 act 的 fall 倒下）、'chip' 平放的符文銀片
  *               寫 weapon 代替 kind 就是被打飛的武器：{ weapon 物品 id, at 插在哪, face 握把歪向哪邊, tilt 歪幾度, hide }
  *   beams     光柱 { 代號: { at, radius, height, color } }，一開始看不到，用步驟的 beam 調亮
  *   steps     依序進行的步驟。同一步的動作同時開始，移動與鏡頭會延續到後面的步驟
@@ -268,6 +269,13 @@ export const CUTSCENES = [
       { act: { merrick: { gesture: null } }, move: { merrick: { to: [373.9, 246.2], speed: 1.3, face: -90 } }, line: { name: '博爾明', text: '「我叫博爾明，賣火器的。敢從柳渡村搭船過來的人，我喜歡。」', time: 3.6, over: true }, wait: 1.7,
         camera: [{ at: 'merrick', follow: true, zoom: 0.1, yaw: -60, pitch: 2, lift: 0.9, fov: 36, sway: 0.7 }, { at: 'merrick', follow: true, zoom: 0.085, yaw: -70, pitch: 1, lift: 1.1, fov: 36, time: 1.7, ease: 'linear', sway: 0.7 }] },
       { act: { merrick: { gesture: 'proud' } }, camera: [{ at: [372.9, 246.2], zoom: 0.13, yaw: 2, pitch: 3, lift: 0.95, fov: 36 }, { at: [372.9, 246.2], zoom: 0.115, yaw: -4, pitch: 3, lift: 0.95, fov: 36, time: 1.9, ease: 'linear' }], wait: 1.9 },
+      // 壓低聲音，提醒別惹黑商
+      { act: { merrick: { gesture: 'halt', face: -84 } }, line: { name: '博爾明', text: '「在港城做生意，記住一件事：別跟黑商作對！」', time: 3.4, over: true }, sound: 'cloth', wait: 3.2,
+        camera: [{ at: 'merrick', zoom: 0.1, yaw: -44, pitch: 1, lift: 1.1, fov: 34, sway: 0.5 }, { at: 'merrick', zoom: 0.078, yaw: -54, pitch: 1, lift: 1.2, fov: 34, time: 3, ease: 'linear', sway: 0.5 }] },
+      { act: { merrick: { gesture: null, face: -76 } }, line: { name: '博爾明', text: '「得罪軍隊，塞點錢就好。黑商可不收道歉。」', time: 3.4, over: true }, wait: 3.2,
+        camera: [{ at: [373.2, 246.2], zoom: 0.12, yaw: 30, pitch: 4, lift: 1, fov: 42 }, { at: [373.2, 246.2], zoom: 0.105, yaw: 18, pitch: 4, lift: 1, fov: 42, time: 3.2, ease: 'linear' }] },
+      { act: { merrick: { gesture: 'proud' } }, line: { name: '博爾明', text: '「我？我跟他們處得很好。我從來不問他們買去做什麼！」', time: 3.8, over: true }, wait: 3.5,
+        camera: [{ at: 'merrick', zoom: 0.09, yaw: -66, pitch: 0, lift: 1.15, fov: 34, sway: 0.5 }, { at: 'merrick', zoom: 0.078, yaw: -74, pitch: 0, lift: 1.2, fov: 34, time: 3.4, ease: 'linear', sway: 0.5 }] },
       { act: { merrick: { gesture: 'welcome', face: -64 } }, line: { name: '博爾明', text: '「想賺錢就來找我。我這裡缺腿，不缺錢！」', time: 3, over: true }, wait: 2.3,
         camera: [{ at: 'merrick', zoom: 0.095, yaw: -42, pitch: 0, lift: 1.1, fov: 32, sway: 0.5 }, { at: 'merrick', zoom: 0.07, yaw: -50, pitch: 0, lift: 1.25, fov: 32, time: 2.3, ease: 'linear', sway: 0.5 }] },
       { fade: { to: 1, time: 0.7 }, wait: 0.8 },
@@ -335,6 +343,13 @@ export const CUTSCENES = [
         camera: [{ at: [4.55, 11.5], zoom: 0.082, yaw: 6, pitch: 12, lift: 0.85, fov: 40, roll: 4 }, { at: [4.55, 11.5], zoom: 0.07, yaw: 2, pitch: 14, lift: 0.85, fov: 40, roll: 0, time: 0.9, ease: 'out' }], line: { name: '奧托', text: '「鐵釘和皮革，補門板用的。柳渡村撿得到。」', time: 2.6, over: true }, wait: 1.1 },
       { camera: [{ at: 'player', zoom: 0.08, yaw: 26, pitch: 2, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.07, yaw: 32, pitch: 2, lift: 1.08, fov: 34, time: 1.5, ease: 'linear', sway: 0.7 }], wait: 0.9 },
       { act: { otto: { gesture: 'rest' } }, sound: 'cloth', wait: 0.6 },
+      // 收好委託單，奧托才交代路上的人
+      { act: { player: { at: [3.9, 11.9], face: 74 }, otto: { at: [5.1, 11.6], face: -76 } }, line: { name: '奧托', text: '「路上會搶人的是劫掠民。他們不會先跟你講話。」', time: 3.4, over: true },
+        camera: [{ at: 'otto', zoom: 0.095, yaw: -44, pitch: 3, lift: 1.05, fov: 34, sway: 0.5 }, { at: 'otto', zoom: 0.082, yaw: -52, pitch: 3, lift: 1.05, fov: 34, time: 3.2, ease: 'linear', sway: 0.5 }], wait: 3.2 },
+      { line: { name: '奧托', text: '「翻垃圾的是拾荒者，膽子小，別把他們逼急了。」', time: 3.4, over: true },
+        camera: [{ at: 'player', zoom: 0.085, yaw: 44, pitch: 2, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.075, yaw: 50, pitch: 2, lift: 1.08, fov: 34, time: 3, ease: 'linear', sway: 0.7 }], wait: 3.2 },
+      { line: { name: '奧托', text: '「傭兵和你一樣，收錢辦事。別以為同行就會放過你。」', time: 3.6, over: true },
+        camera: [{ at: [4.5, 11.75], zoom: 0.125, yaw: -4, pitch: 9, lift: 0.95, fov: 40 }, { at: [4.5, 11.75], zoom: 0.11, yaw: 4, pitch: 8, lift: 0.95, fov: 40, time: 3.4, ease: 'linear' }], wait: 3.3 },
       // 推開門，光照進來
       { act: { player: { at: [4.35, 11.2], face: 180 }, otto: { at: [5.05, 12.4], face: -150 }, day: { hide: false }, door: { face: -91, time: 1.3 } }, sound: ['latch', 'creak'], light: { color: 0xffe9c0, power: 1.55, time: 1.3 }, line: { name: '奧托', text: '「封了三個月，昨晚連城牆都倒了。現在有錢也出不去。」', time: 3.8, over: true },
         camera: [{ at: [4.5, 10.8], zoom: 0.17, yaw: -9, pitch: 7, lift: 1, fov: 48 }, { at: [4.5, 10.8], zoom: 0.145, yaw: -7, pitch: 5, lift: 1.05, fov: 48, time: 3.6, ease: 'linear' }], wait: 2.2 },
@@ -342,6 +357,191 @@ export const CUTSCENES = [
       // 奧托看著他的背影
       { act: { player: { hide: true }, otto: { face: -165 } }, line: { name: '奧托', text: '「你還欠我房錢，別死在外面。」', time: 2.4, over: true }, camera: [{ at: 'otto', zoom: 0.085, yaw: -150, pitch: 3, lift: 1.05, fov: 32, sway: 0.5 }, { at: 'otto', zoom: 0.075, yaw: -156, pitch: 3, lift: 1.05, fov: 32, time: 2, ease: 'linear', sway: 0.5 }], wait: 1.8 },
       { fade: { to: 1, color: '#fff6e0', time: 0.8 }, wait: 1 },
+    ],
+  },
+  // ---------- 商人登門拜訪（data/visits.js）：進門 → 回憶畫面 → 道別，由 main.js 接續播放 ----------
+  {
+    // 撤離回來，瑪戈已經在地下室等著
+    id: 'margot_visit', name: '瑪戈來訪（一）・地下室', sim: { map: 'hideout', player: [17, 23] },
+    actors: { margot: { trader: 'margot', at: [17.2, 16.7], face: 0 } },
+    steps: [
+      { fade: { to: 1 }, wear: { weapon: false }, light: { color: 0xffc890, power: 0.5 }, act: { player: { at: [4.6, 12.4], face: 0 } }, sound: ['latch', 'creak'], wait: 0.9 },
+      // 貼地跟拍走下階梯
+      { fade: { to: 0, time: 0.5 }, act: { player: { at: [5.6, 13.6], face: 90 } }, move: { player: { to: [13.2, 14.6], speed: 2.2 } },
+        camera: [{ at: 'player', follow: true, zoom: 0.14, yaw: 60, pitch: 3, lift: 0.7, fov: 46, sway: 0.8 }, { at: 'player', follow: true, zoom: 0.13, yaw: 84, pitch: 4, lift: 0.95, fov: 46, time: 2.6, ease: 'linear', sway: 0.8 }], wait: 2.2 },
+      // 越過玩家的肩膀：桌後站著一個人
+      { move: { player: null }, act: { player: { at: [13.2, 15], face: 70 } }, shake: 0.12, sound: 'lamp', light: { color: 0xffd8a8, power: 0.85, time: 0.3 },
+        camera: [{ at: [14.6, 16.3], zoom: 0.18, yaw: -96, pitch: 7, lift: 1.1, fov: 44 }, { at: [15.2, 16.3], zoom: 0.155, yaw: -92, pitch: 6, lift: 1.1, fov: 42, time: 1.6, ease: 'linear' }], wait: 1.3 },
+      { act: { margot: { face: -50 } }, line: { name: '瑪戈', text: '「奧托讓我下來的。你的門鎖該換了。」', time: 3, over: true },
+        camera: [{ at: 'margot', zoom: 0.1, yaw: -38, pitch: 2, lift: 1.1, fov: 34, sway: 0.5 }, { at: 'margot', zoom: 0.085, yaw: -46, pitch: 2, lift: 1.15, fov: 34, time: 2.8, ease: 'linear', sway: 0.5 }], wait: 2.5 },
+      { camera: [{ at: 'player', zoom: 0.08, yaw: 60, pitch: 1, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.07, yaw: 68, pitch: 1, lift: 1.08, fov: 34, time: 1.2, ease: 'linear', sway: 0.7 }], wait: 1 },
+      // 她低頭看桌上的地圖
+      { act: { margot: { face: 0 }, player: { hide: true } }, line: { name: '瑪戈', text: '「替人跑腿，總該知道自己夾在誰中間。」', time: 3.2, over: true },
+        camera: [{ at: 'margot', zoom: 0.15, yaw: 14, pitch: 14, lift: 0.95, fov: 42 }, { at: 'margot', zoom: 0.105, yaw: 4, pitch: 9, lift: 1.1, fov: 38, time: 3, ease: 'linear' }], wait: 2.6 },
+      { fade: { to: 1, time: 0.6 }, wait: 0.7 },
+    ],
+  },
+  {
+    // 帝國的槍列 → 格森斯的弓手 → 荒地上的衝突 → 兩面旗倒在一起 → 獵巫者押人走過街上
+    id: 'margot_war', name: '瑪戈來訪（二）・兩國', empty: true, noBodies: true, sim: { map: 'siege', player: [180, 57], clock: 10 },
+    props: { flagE: { kind: 'flag', faction: 'regular', at: [190.6, 54.2], face: -90 }, flagT: { kind: 'flag', faction: 'tribe', at: [51, 33], face: -90 } },
+    actors: {
+      e0: { faction: 'regular', armor: ['army_infantry', 'helm_iron'], weapon: 'musket', at: [188.8, 55.00], face: -90 },
+      e1: { faction: 'regular', armor: ['army_infantry', 'helm_iron'], weapon: 'musket', at: [189.5, 56.12], face: -90 },
+      e2: { faction: 'regular', armor: ['army_infantry', 'helm_iron'], weapon: 'musket', at: [188.8, 57.24], face: -90 },
+      e3: { faction: 'regular', armor: ['army_infantry', 'army_helm'], weapon: 'musket', at: [189.5, 58.36], face: -90 },
+      e4: { faction: 'regular', armor: ['army_infantry', 'helm_iron'], weapon: 'musket', at: [188.8, 59.48], face: -90 },
+      e5: { faction: 'regular', armor: ['army_infantry', 'helm_iron'], weapon: 'musket', at: [189.5, 60.60], face: -90 },
+      t0: { faction: 'tribe', armor: ['tribe_hide', 'tribe_hat'], weapon: 'birchbow', at: [50, 34.5], face: -90 },
+      t1: { faction: 'tribe', armor: ['tribe_bone', 'tribe_horn'], weapon: 'longbow', at: [49.3, 36], face: -90 },
+      t2: { faction: 'tribe', armor: ['tribe_hide', 'tribe_hat'], weapon: 'longbow', at: [50.2, 37.6], face: -90 },
+      t3: { faction: 'tribe', armor: ['tribe_warden', 'tribe_antler'], weapon: 'longbow', at: [49, 39.2], face: -90 },
+      t4: { faction: 'tribe', armor: ['tribe_bone', 'tribe_horn'], weapon: 'birchbow', at: [50.3, 40.8], face: -90 },
+      t5: { faction: 'tribe', armor: ['tribe_hide', 'tribe_hat'], weapon: 'birchbow', at: [49.5, 42.4], face: -90 },
+      // 街上：兩名獵巫者、被帶走的人、路邊的住戶
+      w0: { faction: 'witch', armor: ['witch_cuirass', 'witch_tricorn'], weapon: 'musket', at: [247.2, 82], face: 180, hide: true },
+      w1: { faction: 'witch', armor: ['witch_coat', 'witch_tricorn'], weapon: 'longsword', at: [249.2, 82.6], face: 180, hide: true },
+      taken: { look: { faction: 'wanderer', tunic: 0x8b8171, accent: 0x5d5548, skin: 0, hairStyle: 'tousled', hair: 1 }, at: [248.2, 80.4], face: 180, hide: true },
+      local: { look: { faction: 'wanderer', tunic: 0x5f6f62, accent: 0x8a6a3a, skin: 1, hairStyle: 'shoulder', hair: 2 }, at: [244.6, 73], face: 70, hide: true },
+    },
+    steps: [
+      { fade: { to: 1 }, act: { player: { hide: true } }, wait: 0.2 },
+      // 沿著槍列滑過去
+      { fade: { to: 0, time: 0.6 }, sound: 'march', line: { name: '瑪戈', text: '「西邊是曼斯頓帝國。帝王要土地，貴族要錢，士兵只想回家。」', time: 5.6, over: true },
+        camera: [{ at: [188.6, 55.8], zoom: 0.13, yaw: -62, pitch: 3, lift: 1.05, fov: 40 }, { at: [188.6, 59.6], zoom: 0.13, yaw: -72, pitch: 3, lift: 1.05, fov: 40, time: 3, ease: 'linear' }], wait: 2.8 },
+      { act: { e0: { aim: true }, e1: { aim: true }, e2: { aim: true }, e3: { aim: true }, e4: { aim: true }, e5: { aim: true } }, sound: 'cock',
+        camera: [{ at: [188.8, 58], zoom: 0.24, yaw: -124, pitch: 5, lift: 1.3, fov: 46, roll: 3 }, { at: [188.8, 58], zoom: 0.21, yaw: -112, pitch: 4, lift: 1.3, fov: 46, roll: 0, time: 2.8, ease: 'linear' }], wait: 2.9 },
+      // 林邊的弓手
+      { line: { name: '瑪戈', text: '「東邊是格森斯。十幾個部落，誰也不服誰，只有對付帝國時站在一起。」', time: 6, over: true },
+        camera: [{ at: [49.4, 42], zoom: 0.14, yaw: -52, pitch: 4, lift: 1, fov: 42 }, { at: [49.4, 37.4], zoom: 0.13, yaw: -66, pitch: 3, lift: 1.05, fov: 42, time: 3.2, ease: 'linear' }], wait: 3.1 },
+      { act: { t0: { aim: true }, t1: { aim: true }, t2: { aim: true }, t3: { aim: true }, t4: { aim: true }, t5: { aim: true } },
+        camera: [{ at: 't3', zoom: 0.1, yaw: -36, pitch: 0, lift: 1.15, fov: 36, roll: -4 }, { at: 't3', zoom: 0.085, yaw: -44, pitch: 0, lift: 1.15, fov: 36, roll: 0, time: 2.8, ease: 'linear' }], wait: 2.9 },
+      // 荒地：槍聲先響，箭再落下來
+      { act: {
+          e0: { at: [97, 53.6], face: 90, aim: true }, e1: { at: [96.2, 54.9], face: 90, aim: true }, e2: { at: [97, 56.2], face: 90, aim: true }, e3: { at: [96.4, 57.5], face: 90, aim: true }, e4: { at: [99, 55.4], face: 90, weapon: 'greatsword', aim: false }, e5: { at: [99, 57.2], face: 90, weapon: 'spear', aim: false },
+          t0: { at: [114, 53.4], face: -90, aim: true }, t1: { at: [114.8, 54.8], face: -90, aim: true }, t2: { at: [114, 56.3], face: -90, aim: true }, t3: { at: [114.6, 57.7], face: -90, aim: true }, t4: { at: [112, 55.2], face: -90, weapon: 'leafspear', aim: false }, t5: { at: [112, 57], face: -90, weapon: 'hatchet', aim: false },
+          flagE: { at: [95, 55.6], face: 90 }, flagT: { at: [116.4, 55.6], face: -90 } },
+        line: { name: '瑪戈', text: '「沒有人宣戰。他們管這叫『邊境衝突』，死的人不用算進帳裡。」', time: 5.8, over: true },
+        camera: [{ at: [105.5, 55.6], zoom: 0.62, yaw: 0, pitch: 11, lift: 1, fov: 46 }, { at: [105.5, 55.6], zoom: 0.54, yaw: 0, pitch: 9, lift: 1, fov: 46, time: 2.6, ease: 'linear' }],
+        cues: [
+          [0.7, { shot: [{ from: 'e0', to: [113, 54, 1] }, { from: 'e2', to: [113, 56, 1] }] }], [0.85, { shot: [{ from: 'e1', to: [116, 55, 1.4] }] }], [1, { shot: [{ from: 'e3', to: [114.6, 57.7, 1] }], act: { t3: { fall: { kind: 'back', seed: 11 } } }, shake: 0.2 }],
+          [1.25, { sound: 'xbow', shot: [{ from: 't0', to: [97, 53.6, 1], bolt: true }, { from: 't2', to: [96, 57, 1], bolt: true }], act: { e0: { fall: { kind: 'back', seed: 5 } } } }],
+          [1.5, { sound: 'xbow', shot: [{ from: 't1', to: [95, 55, 1], bolt: true }] }], [2.3, {}],
+        ] },
+      // 衝上去，在中間撞在一起
+      { move: { e4: { to: [104.8, 55.4], run: true }, e5: { to: [104.9, 57.2], run: true }, t4: { to: [106.2, 55.4], run: true }, t5: { to: [106.2, 57.2], run: true } }, sound: 'boots',
+        camera: [{ at: 'e4', follow: true, zoom: 0.16, yaw: 20, pitch: 3, lift: 0.9, fov: 46, roll: -4, sway: 2 }, { at: 'e4', follow: true, zoom: 0.15, yaw: -8, pitch: 3, lift: 0.9, fov: 46, roll: 0, time: 1.1, ease: 'linear', sway: 2 }], wait: 1 },
+      { act: { e4: { swing: { index: 0 } }, t5: { swing: { index: 0 } } }, camera: [{ at: [105.5, 56.2], zoom: 0.2, yaw: 24, pitch: 5, lift: 0.9, fov: 42, roll: 4, sway: 1.6 }, { at: [105.5, 56.2], zoom: 0.17, yaw: 10, pitch: 5, lift: 0.9, fov: 42, roll: 0, time: 2.2, ease: 'linear', sway: 1.6 }],
+        cues: [[0.35, { clash: [[105.5, 55.4, 1.1]], shake: 0.3 }], [0.5, { clash: [[105.6, 57.2, 0.9]], act: { t4: { swing: { index: 0 } } } }], [0.95, { sound: 'cut', act: { e4: { fall: { kind: 'back', seed: 21 } } } }], [1.15, { sound: 'cut', act: { t5: { fall: { kind: 'front', seed: 9 } } } }], [1.9, {}]] },
+      // 煙散去：兩面旗倒在一起
+      { fade: { to: 1, time: 0.25 }, wait: 0.3 },
+      { act: {
+          flagE: { at: [104, 58.6], face: 84 }, flagT: { at: [107, 58], face: -96 },
+          e0: { hide: true }, e1: { hide: true }, e2: { hide: true }, e3: { hide: true }, e5: { hide: true }, t0: { hide: true }, t1: { hide: true }, t2: { hide: true }, t3: { hide: true }, t4: { hide: true } },
+        fade: { to: 0, time: 0.5 }, light: { color: 0xffc9a0, power: 0.8 }, smoke: [[102.6, 55.4], [108.4, 55.8]],
+        camera: [{ at: [105.5, 57.6], zoom: 0.26, yaw: 14, pitch: 16, lift: 1.2, fov: 42 }, { at: [105.5, 58], zoom: 0.18, yaw: 4, pitch: 46, lift: 0.3, fov: 42, time: 4.4 }], wait: 0.9 },
+      { act: { flagE: { fall: { tilt: 86, time: 1.1 } }, flagT: { fall: { tilt: 84, time: 1.2, delay: 0.5 } } }, line: { name: '瑪戈', text: '「四百年前，這兩邊還是盟友。」', time: 3.2, over: true },
+        cues: [[1.1, { sound: ['cloth', 'book'] }], [1.7, { sound: ['cloth', 'book'] }], [3.1, {}]] },
+      { fade: { to: 1, time: 0.3 }, wait: 0.4 },
+      // 街上：獵巫者帶走一個人，路邊的住戶把臉轉開
+      { act: { e4: { hide: true }, t5: { hide: true }, flagE: { hide: true }, flagT: { hide: true }, w0: { hide: false }, w1: { hide: false }, taken: { hide: false }, local: { hide: false } }, light: { time: 0 },
+        move: { taken: { to: [248.2, 66], speed: 1.35 }, w0: { to: [247.2, 67.6], speed: 1.35 }, w1: { to: [249.2, 68.2], speed: 1.35 } }, fade: { to: 0, time: 0.4 },
+        line: { name: '瑪戈', text: '「至於我們獵巫公會，只管抓魔術師。在帝國，會魔術就是死罪。」', time: 6, over: true },
+        camera: [{ at: 'taken', follow: true, zoom: 0.15, yaw: 160, pitch: 4, lift: 1, fov: 38, sway: 0.6 }, { at: 'taken', follow: true, zoom: 0.125, yaw: 170, pitch: 3, lift: 1.05, fov: 38, time: 3, ease: 'linear', sway: 0.6 }], wait: 3 },
+      { camera: [{ at: 'local', zoom: 0.11, yaw: 42, pitch: 2, lift: 1.05, fov: 36 }, { at: 'local', zoom: 0.1, yaw: 36, pitch: 2, lift: 1.05, fov: 36, time: 2.8, ease: 'linear' }], cues: [[1, { act: { local: { face: -60 } } }], [1.5, {}]] },
+      { camera: [{ at: [248.2, 72], zoom: 0.42, yaw: 0, pitch: 16, lift: 0.8, fov: 42 }, { at: [248.2, 70], zoom: 0.5, yaw: 0, pitch: 20, lift: 0.8, fov: 42, time: 2.2, ease: 'linear' }], wait: 1.5 },
+      { fade: { to: 1, time: 0.6 }, wait: 0.7 },
+    ],
+  },
+  {
+    id: 'margot_leave', name: '瑪戈來訪（三）・委託', sim: { map: 'hideout', player: [17, 23] },
+    actors: { margot: { trader: 'margot', at: [17.2, 16.7], face: 0 } },
+    steps: [
+      { fade: { to: 1 }, wear: { weapon: false }, act: { player: { at: [13.2, 15], face: 70 }, margot: { face: -50 } }, wait: 0.2 },
+      { fade: { to: 0, time: 0.5 }, line: { name: '瑪戈', text: '「我要找回一樣東西。你不多問，所以我來找你。」', time: 4, over: true },
+        camera: [{ at: 'margot', zoom: 0.095, yaw: -64, pitch: 2, lift: 1.12, fov: 34, sway: 0.5 }, { at: 'margot', zoom: 0.08, yaw: -54, pitch: 2, lift: 1.15, fov: 34, time: 2.4, ease: 'linear', sway: 0.5 }], wait: 2.3 },
+      { camera: [{ at: 'player', zoom: 0.08, yaw: 56, pitch: 1, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.07, yaw: 62, pitch: 1, lift: 1.08, fov: 34, time: 1.7, ease: 'linear', sway: 0.7 }], wait: 1.6 },
+      // 走過玩家身邊，往階梯去
+      { act: { margot: { at: [15.6, 14.4] } }, move: { margot: { to: [6, 13.6], speed: 1.9 } }, line: { name: '瑪戈', text: '「信的事先跟奧托說一聲，再上來找我。」', time: 3.2, over: true },
+        camera: [{ at: [12.8, 14.9], zoom: 0.195, yaw: 115, pitch: 5, lift: 1, fov: 46 }, { at: [12.2, 14.8], zoom: 0.19, yaw: 112, pitch: 6, lift: 1, fov: 46, time: 3, ease: 'linear' }],
+        cues: [[1.1, { act: { player: { face: -70 } } }], [3.2, {}]] },
+      { act: { margot: { hide: true }, player: { at: [17, 23], face: -50 } }, sound: ['creak', 'latch'], camera: [{ at: [15.4, 21.6], zoom: 0.42, yaw: 20, pitch: 38, lift: 0.8, fov: 46 }, { zoom: 0.8, yaw: 0, pitch: 46, time: 1.5 }], wait: 1.5 },
+    ],
+  },
+  {
+    // 燈自己滅了，再亮起來時角落站著一個人
+    id: 'sai_visit', name: '賽伊來訪（一）・熄燈', sim: { map: 'hideout', player: [17, 23] },
+    actors: { sai: { trader: 'sai', at: [21.6, 20.4], face: -76, hide: true } },
+    steps: [
+      { fade: { to: 1 }, wear: { weapon: false }, act: { player: { at: [13.4, 21.6], face: 30 } }, wait: 0.3 },
+      { fade: { to: 0, time: 0.6 }, move: { player: { to: [16.4, 21.4], speed: 1.5, face: 180 } },
+        camera: [{ at: 'player', follow: true, zoom: 0.2, yaw: 18, pitch: 9, lift: 0.9, fov: 42 }, { at: 'player', follow: true, zoom: 0.17, yaw: 30, pitch: 7, lift: 0.95, fov: 42, time: 2.4, ease: 'linear' }], wait: 2.2 },
+      { sound: 'flick', light: { color: 0x6a86c8, power: 0.1, time: 0.12 }, wait: 1.1 },
+      { sound: 'cloth', act: { player: { face: 84 } }, wait: 0.5 },
+      { act: { sai: { hide: false } }, sound: 'lamp', shake: 0.15, light: { time: 0.18 },
+        camera: [{ at: 'player', zoom: 0.16, yaw: -104, pitch: 7, lift: 1.15, fov: 48 }, { at: ['player', 1.5, 0], zoom: 0.14, yaw: -100, pitch: 6, lift: 1.15, fov: 44, time: 1.2, ease: 'out' }], wait: 1 },
+      { line: { name: '賽伊', text: '「別喊。你見過我，只是說好當作沒見過。」', time: 3.6, over: true },
+        camera: [{ at: 'sai', zoom: 0.1, yaw: -58, pitch: 1, lift: 1, fov: 34, sway: 0.5 }, { at: 'sai', zoom: 0.082, yaw: -66, pitch: 1, lift: 1.03, fov: 34, time: 3.4, ease: 'linear', sway: 0.5 }], wait: 3.2 },
+      { line: { name: '賽伊', text: '「你替我們送過東西。有些事，先知道比較好。」', time: 3.4, over: true },
+        camera: [{ at: 'player', zoom: 0.085, yaw: 62, pitch: 1, lift: 1.08, fov: 34, sway: 0.7 }, { at: 'player', zoom: 0.075, yaw: 68, pitch: 1, lift: 1.08, fov: 34, time: 1.5, ease: 'linear', sway: 0.7 }], wait: 1.4 },
+      { move: { sai: { to: [19.8, 20.8], speed: 1.1, face: -80 } }, camera: [{ at: 'sai', follow: true, zoom: 0.14, yaw: -40, pitch: 3, lift: 0.9, fov: 38 }, { at: 'sai', follow: true, zoom: 0.11, yaw: -52, pitch: 3, lift: 1, fov: 38, time: 2, ease: 'linear' }], wait: 1.8 },
+      { fade: { to: 1, time: 0.6 }, wait: 0.7 },
+    ],
+  },
+  {
+    // 夜裡的碼頭交貨 → 屋裡有人用魔術點燈 → 獵巫者破門 → 巷子裡的符文銀片
+    id: 'sai_night', name: '賽伊來訪（二）・黑商與魔術師', empty: true, noBodies: true, sim: { map: 'harbor', player: [168, 274], clock: 23 },
+    props: {
+      ship: { kind: 'ship', at: [166, 287, -0.35], face: 90 }, dock: { kind: 'lantern', at: [167.1, 279.6, 0.16] }, goods: { kind: 'loosecrates', at: [169.4, 280.6], face: 20 },
+      lamp: { kind: 'lantern', at: [480.2, 168.4, 1.02], hide: true },
+    },
+    actors: {
+      m0: { faction: 'merchant', armor: ['armor_scale', 'merchant_hat'], at: [168.6, 279.2], face: 90 }, m1: { faction: 'merchant', armor: ['merchant_padded', 'merchant_scale'], at: [171, 279.2], face: -90 },
+      m2: { faction: 'merchant', armor: ['merchant_padded', 'merchant_hat'], at: [163, 279.8], face: 90 }, m3: { faction: 'merchant', armor: ['armor_vest', 'merchant_visor'], weapon: 'repeater', at: [165.6, 277.6], face: 200 },
+      mage: { look: { faction: 'wanderer', tunic: 0x6b5f7a, accent: 0xa08a5a, skin: 1, hairStyle: 'shoulder', hair: 2 }, at: [480.2, 170.2], face: 180 },
+      w0: { faction: 'witch', armor: ['witch_cuirass', 'witch_tricorn'], weapon: 'musket', at: [480.4, 181.4], face: 180 }, w1: { faction: 'witch', armor: ['witch_coat', 'witch_helm'], weapon: 'longsword', at: [481.6, 182.4], face: 180 },
+      sai: { trader: 'sai', at: [472.4, 178.6], face: 20 },
+    },
+    steps: [
+      { fade: { to: 1 }, act: { player: { hide: true }, lamp: { lamp: false } }, wait: 0.2 },
+      { fade: { to: 0, time: 0.7 }, sound: 'water', move: { m2: { to: [167.2, 278.4], speed: 1.3, face: 60 } }, line: { name: '賽伊', text: '「黑商不是幫派。只是一群不問來源的人，剛好都記得誰欠錢。」', time: 6, over: true },
+        camera: [{ at: [169.4, 279.4], zoom: 0.32, yaw: 160, pitch: 9, lift: 1, fov: 44 }, { at: [169.4, 279.4], zoom: 0.25, yaw: 172, pitch: 6, lift: 1, fov: 44, time: 3.2, ease: 'linear' }], wait: 3 },
+      // 點頭成交，沒有人說話
+      { move: { m0: { to: [169.3, 279.2], speed: 1, face: 90 }, m1: { to: [170.4, 279.2], speed: 1, face: -90 } }, sound: 'cloth',
+        camera: [{ at: [169.9, 279.2], zoom: 0.1, yaw: 150, pitch: 3, lift: 0.95, fov: 38 }, { at: [169.9, 279.2], zoom: 0.09, yaw: 158, pitch: 3, lift: 0.98, fov: 38, time: 2.8, ease: 'linear' }], wait: 2.9 },
+      { fade: { to: 1, time: 0.3 }, wait: 0.35 },
+      // 屋裡：伸手，燈自己亮起來
+      { act: { lamp: { hide: false } }, fade: { to: 0, time: 0.5 }, line: { name: '賽伊', text: '「有些人天生會魔術。大多數只拿來點燈、取水。」', time: 4.8, over: true },
+        camera: [{ at: [480.2, 169.2], zoom: 0.15, yaw: 128, pitch: 8, lift: 1, fov: 40 }, { at: [480.2, 169.2], zoom: 0.12, yaw: 140, pitch: 6, lift: 1, fov: 40, time: 4.4, ease: 'linear' }],
+        cues: [[1, { act: { mage: { signal: true } } }], [1.7, { act: { lamp: { lamp: true } }, sound: 'lamp', light: { color: 0xffd6a0, power: 1.35, time: 0.4 } }], [2.6, { act: { mage: { signal: false } } }], [4, {}]] },
+      // 街上的人看見窗裡的光
+      { act: { mage: { face: 0 } }, move: { w0: { to: [480.4, 176], speed: 2.6 }, w1: { to: [481.5, 176.8], speed: 2.6 } }, sound: 'march', light: { time: 0 }, line: { name: '賽伊', text: '「被看見一次，就沒有下一次。」', time: 3.6, over: true },
+        camera: [{ at: [480.8, 177.4], zoom: 0.26, yaw: 14, pitch: 7, lift: 1, fov: 44 }, { at: [480.8, 176], zoom: 0.21, yaw: 4, pitch: 5, lift: 1, fov: 44, time: 2, ease: 'linear' }], wait: 1.9 },
+      { act: { w0: { at: [480.5, 174.6], face: 180 }, w1: { at: [481.3, 175.6], face: 180 } }, move: { w0: { to: [480.5, 172.6], run: true }, w1: { to: [481.4, 173.6], run: true }, mage: { to: [479.4, 166.8], speed: 2.4, face: 20, back: true } }, sound: ['slam', 'creak'], shake: 0.5, light: { color: 0xffd6a0, power: 1.2 },
+        camera: [{ at: 'mage', follow: true, zoom: 0.11, yaw: 20, pitch: 2, lift: 1, fov: 42, roll: 4, sway: 1.6 }, { at: 'mage', follow: true, zoom: 0.095, yaw: 14, pitch: 2, lift: 1.02, fov: 42, roll: 0, time: 0.9, ease: 'out', sway: 1.6 }], wait: 0.9 },
+      { act: { w0: { aim: true } }, camera: [{ at: 'w0', zoom: 0.1, yaw: 166, pitch: -2, lift: 1.05, fov: 40, roll: -4 }, { at: 'w0', zoom: 0.09, yaw: 172, pitch: -2, lift: 1.08, fov: 40, roll: 0, time: 0.7, ease: 'out' }], wait: 0.55 },
+      { act: { lamp: { lamp: false } }, sound: 'flick', light: { color: 0x6a86c8, power: 0.05, time: 0.08 }, wait: 0.5 },
+      { fade: { to: 1, time: 0.2 }, sound: 'heart', wait: 1.2 },
+      // 巷子裡：賽伊掌上的銀片發著光
+      { light: { time: 0 }, fade: { to: 0, time: 0.6 }, line: { name: '賽伊', text: '「符文不挑人，誰都能用。所以有人怕，也有人買。」', time: 5, over: true },
+        camera: [{ at: ['sai', 0.25, 0.3], zoom: 0.05, yaw: 24, pitch: 8, lift: 0.82, fov: 32 }, { at: 'sai', zoom: 0.1, yaw: 30, pitch: 3, lift: 1, fov: 34, time: 4.6 }], wait: 4.6 },
+      { fade: { to: 1, time: 0.6 }, wait: 0.7 },
+    ],
+  },
+  {
+    // 放下一枚銀片，燈一暗人就不見了
+    id: 'sai_leave', name: '賽伊來訪（三）・見面禮', sim: { map: 'hideout', player: [17, 23] },
+    props: { chip: { kind: 'chip', at: [16.5, 18.6, 0.9], face: 20, hide: true } },
+    actors: { sai: { trader: 'sai', at: [16.9, 16.7], face: 0 } },
+    steps: [
+      { fade: { to: 1 }, wear: { weapon: false }, act: { player: { at: [16.4, 21.4], face: 180 } }, wait: 0.2 },
+      { act: { chip: { hide: false } }, sound: 'latch', fade: { to: 0, time: 0.5 }, line: { name: '賽伊', text: '「這個算見面禮。下次要付錢。」', time: 3.2, over: true },
+        camera: [{ at: 'sai', zoom: 0.11, yaw: 12, pitch: 8, lift: 1, fov: 36, sway: 0.5 }, { at: 'sai', zoom: 0.095, yaw: 4, pitch: 6, lift: 1, fov: 36, time: 3, ease: 'linear', sway: 0.5 }], wait: 2.8 },
+      { sound: 'flick', light: { color: 0x6a86c8, power: 0.1, time: 0.12 }, wait: 0.9 },
+      { act: { sai: { hide: true } }, sound: 'lamp', light: { time: 0.2 },
+        camera: [{ at: 'player', zoom: 0.17, yaw: -12, pitch: 14, lift: 1.1, fov: 46 }, { at: 'player', zoom: 0.16, yaw: -6, pitch: 12, lift: 1.1, fov: 46, time: 1.5, ease: 'linear' }], wait: 1.4 },
+      { camera: [{ at: [16.5, 18.6, 0.9], zoom: 0.045, yaw: 10, pitch: 48, lift: 0, fov: 34 }, { at: [16.5, 18.6, 0.9], zoom: 0.032, yaw: 2, pitch: 56, lift: 0, fov: 34, time: 2 }], wait: 2 },
+      { act: { player: { at: [17, 23], face: -50 } }, camera: [{ at: [15.4, 21.6], zoom: 0.42, yaw: 20, pitch: 38, lift: 0.8, fov: 46 }, { zoom: 0.8, yaw: 0, pitch: 46, time: 1.5 }], wait: 1.5 },
     ],
   },
   // ---------- 柳渡村：特殊行動「紅圈裡的名字」----------

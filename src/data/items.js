@@ -224,6 +224,7 @@ export const ITEMS = {
   q_powder:  { name: '火藥樣品', cat: 'quest', quest: true, value: 0, stack: 1, desc: '小紙筒，封口蓋著帆船印。' },
   q_nameplate: { name: '公會登記牌', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '木牌上燒著名字，邊緣燻黑了。' },
   q_letters: { name: '一捆信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '寄往斷風山驛的信，最早的一封是兩個月前。' },
+  q_borderletter: { name: '母親的信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '信封摺得很整齊，收件人只寫了一個小名。' },
   q_herbs: { name: '一箱藥材', cat: 'quest', quest: true, value: 0, stack: 1, desc: '曬乾的草藥和幾瓶藥水。箱子上沒有寫寄件人。' },
   q_fireworks: { name: '一箱樣品煙火', cat: 'quest', quest: true, value: 0, stack: 1, desc: '貼著紙條：「免費！請離爐子遠一點！」' },
   q_gunlocks: { name: '一箱槍機', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '零件全用油紙包著，沒有人拆過。' },

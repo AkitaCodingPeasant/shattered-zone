@@ -1513,11 +1513,30 @@ function buildShip() {
   return root;
 }
 
-const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, campfire: buildCampfire, wagon: () => buildWagon() };
+/** 插在地上的軍旗：陣營的顏色與徽記，旗面朝 +z。原點在旗桿底部，往前或往後傾就是倒下 */
+function buildFlag(faction) {
+  const root = new THREE.Group();
+  const pole = new THREE.Mesh(merge([
+    mapTo(new THREE.CylinderGeometry(0.035, 0.045, 3.1, 7).translate(0, 1.55, 0), 'beam'), box('beam', [1.25, 0.06, 0.06], [0, 2.86, 0.03]),
+    mapTo(new THREE.ConeGeometry(0.07, 0.22, 6).translate(0, 3.2, 0), 'iron'),
+  ]), propMaterial());
+  const sheet = new THREE.PlaneGeometry(1.15, 1.45, 8, 6), { position } = sheet.attributes;
+  for (let k = 0; k < position.count; k++) { // 越往下皺褶越明顯
+    const x = position.getX(k), down = 0.725 - position.getY(k);
+    position.setZ(k, Math.sin(x * 7 + down * 2) * 0.05 * down);
+  }
+  sheet.computeVertexNormals();
+  const cloth = new THREE.Mesh(sheet.translate(0, 2.12, 0.075), clothMaterial(faction));
+  for (const m of [pole, cloth]) m.castShadow = m.receiveShadow = true;
+  root.add(pole, cloth);
+  return root;
+}
 
-/** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z） */
-export function buildProp(kind) {
-  if (STAGE_BUILDS[kind]) return STAGE_BUILDS[kind]();
+const STAGE_BUILDS = { ship: buildShip, lantern: () => buildLantern(), daylight: buildDaylight, ledger: buildLedger, campfire: buildCampfire, wagon: () => buildWagon(), flag: buildFlag };
+
+/** 演出用：單獨一件道具，朝向 +z（馬車的車頭轉到 +z）。faction：軍旗是哪個陣營的 */
+export function buildProp(kind, faction) {
+  if (STAGE_BUILDS[kind]) return STAGE_BUILDS[kind](faction);
   const geometry = (STAGE_MODELS[kind] ?? MODELS[kind])();
   const mesh = new THREE.Mesh(geometry, propMaterial());
   mesh.castShadow = mesh.receiveShadow = true;

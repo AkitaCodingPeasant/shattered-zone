@@ -128,7 +128,7 @@ export const QUESTS = [
     rewards: { money: 3000, items: [['ball', 40]], trust: TRUST_REWARD.quest },
   },
   {
-    id: 'margot_satchel', trader: 'margot', requires: 'otto_ship', title: '被搶的公文袋',
+    id: 'margot_satchel', trader: 'margot', requires: 'otto_kiln', title: '被搶的公文袋',
     story: [
       '瑪戈的信差在柳渡村被劫掠民攔下，人逃了，公文袋沒帶走。',
       '她請過附近的獵巫部隊幫忙，三支隊伍都說這不歸他們管。',
@@ -330,6 +330,55 @@ export const QUESTS = [
       lines: ['「我親眼看到的！三更半夜，窗戶是亮的！」', '「哪個正常人半夜不睡覺？……我不算，我守燈。」', '「他還欠我兩條魚。這也要寫進去。」'],
     }],
     rewards: { money: 2000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'margot_accounts', trader: 'margot', side: true, requires: 'margot_satchel', title: '兩份證詞',
+    story: [
+      '城牆倒塌的原因，瑪戈問了十一個人，得到十一種說法。',
+      '還有兩個人躲在柳渡村養傷，沒有人去問過：一個是城牆上的守軍，一個是格森斯的獵人。',
+    ],
+    accept: ['「一個住車馬驛，一個躲在北邊的獵人小屋。別讓他們知道對方也在村裡。」', '「照他們說的記，不用幫他們圓。」'],
+    complete: ['「兩個人都很肯定，兩個人都沒看見。」', '「我把兩份釘在一起。哪天有人想看，就會一起看到。」'],
+    objectives: [
+      {
+        type: 'talk', npc: 'wallguard', map: 'ferry', x: 300, y: 133, face: -Math.PI / 2, label: '車馬驛的守軍', mark: 'show',
+        lines: [
+          '「我那晚在城牆上守夜。腳底下震了一下，再醒來，人已經在牆外了。」',
+          '「一定是格森斯的人。除了他們，誰會動我們的牆？」',
+          '「……你問我有沒有看到？沒有。天那麼黑，誰看得到。」',
+        ],
+      },
+      {
+        type: 'talk', npc: 'tribehunter', map: 'ferry', x: 156, y: 37, face: 0, label: '小屋裡的獵人', mark: 'show',
+        lines: [
+          '「城牆？我們連那道牆有幾扇門都不知道，怎麼弄倒它？」',
+          '「是帝國人自己弄的。倒了牆，他們才有理由派兵進來。」',
+          '「……我沒看到。但是大家都這麼說。」',
+          '「老人唱的歌裡，四百年前兩邊是一起打仗的。現在沒人敢唱第二段。」',
+        ],
+      },
+    ],
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'otto_borderletter', trader: 'otto', side: true, requires: 'otto_minecart', title: '隔著邊界的信',
+    story: ['南河岸有位母親，女兒嫁給了格森斯的獵人，住在山上的冬營。', '邊界封了以後，她寫了一封信，在公會櫃檯前站了很久才放下。'],
+    accept: ['「送到獵團冬營，放在長屋門口。你不動手，他們也不會。」', '「回來以後去南河岸跟她說一聲。她不會問，但她在等。」'],
+    complete: ['「她來過櫃檯，把信錢放下就走了。我說不用，她沒理我。」', '「下一封，她說等天暖了再寄。」'],
+    give: [['q_borderletter', 1]],
+    objectives: [
+      { type: 'plant', item: 'q_borderletter', map: 'windpass', x: 504, y: 43, r: 3, label: '獵團冬營的長屋門口', mark: 'show', time: 2, verb: '放下' },
+      {
+        type: 'talk', npc: 'farmmother', after: 0, map: 'ferry', x: 130, y: 224, face: -Math.PI / 2, label: '南河岸漁屋', mark: 'show',
+        lines: [
+          '「放到了？……那就好。」',
+          '「她嫁過去那年，兩邊的人還一起喝酒。新郎帶來一整頭鹿，村長醉了三天。」',
+          '「山上冷不冷？」',
+          '「冷啊。那她應該記得穿我織的那件。」',
+        ],
+      },
+    ],
+    rewards: { money: 3500, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_debt', trader: 'merrick', side: true, requires: 'merrick_double', title: '賒帳的買家',

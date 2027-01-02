@@ -19,6 +19,7 @@ import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, o
 import { Enemy } from './game/enemy.js';
 import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
+import { dueVisit, VISIT } from './data/visits.js';
 import { HIDEOUT_MAP, ROOMS } from './data/hideout.js';
 import { roomLevels } from './core/workshop.js';
 import { armoryItems } from './core/armory.js';
@@ -34,6 +35,7 @@ import { recordBoss } from './core/bossRecords.js';
 import { bindEventSimulator } from './ui/eventSimulator.js';
 import { ArenaScreen, ArenaHud } from './ui/arena.js';
 import { recoverKept, returnPasses } from './core/passes.js';
+import { sendMail } from './core/mail.js';
 import { giveSunSword } from './core/devGift.js';
 import { MirrorScreen } from './ui/mirror.js';
 import { nameDialogOpen } from './ui/nameDialog.js';
@@ -129,13 +131,38 @@ function hideoutKit() {
 // ---- 序章（save.intro，見 core/save.js）----
 const FIRST_QUEST = 'otto_register', FIRST_MAP = 'ferry';
 
-/** 第一次進藏身處：奧托給裝備、登記名字。中途離開的話下次再播 */
+/** 進藏身處時要播的演出：第一次是奧托給裝備、登記名字，之後是商人登門拜訪。中途離開的話下次再播 */
 function playArrival(hideoutRaid) {
+  if (save.visit) { playVisit(hideoutRaid); return; }
   if (save.intro?.next !== 'arrival') return;
   const target = save;
   hideoutRaid.cutscenes.play('hideout_arrival', { worn: save.intro.worn, name: save.name, named: (name) => { target.name = name; giveSunSword(target); } }, () => {
     target.intro = { next: 'departure' };
     if (save === target) writeSave(save);
+  });
+}
+
+/** 商人登門（save.visit，見 data/visits.js）：進門 → 換到別張地圖播回憶畫面 → 回藏身處道別。跳過任何一段就直接結束 */
+let visitBack = false; // 回憶畫面播完，正要回藏身處道別
+function playVisit(hideoutRaid) {
+  const target = save, from = save.visit, { scenes: [enter, memory, leave], gift } = VISIT[from], { cutscenes } = hideoutRaid;
+  const end = () => {
+    delete target.visit;
+    target.seenScenes = [...new Set([...target.seenScenes, leave])];
+    if (gift) sendMail(target, { from, title: gift.title, text: gift.text, items: gift.items.map(([id, n]) => makeItem(id, n)) });
+    if (save === target) writeSave(save);
+  };
+  const back = visitBack;
+  visitBack = false;
+  if (back) { cutscenes.play(leave, {}, end); return; }
+  cutscenes.play(enter, {}, () => {
+    if (cutscenes.skipped) { end(); return; }
+    playScene(memory, (skipped) => {
+      if (skipped) end(); else visitBack = true;
+      raidUI.cinema.hold('#000');
+      state = 'scene'; // 還是 'raid' 的話 goHideout() 不會動作
+      goHideout();
+    });
   });
 }
 
@@ -505,20 +532,20 @@ function onOpeningEnd(res) {
   showScreen('result');
 }
 
-/** 戰局結束後接著播別張地圖的演出（用演出的 sim 安排），載入時蓋黑。播完、放棄或載入失敗都執行 then */
+/** 接著播別張地圖的演出（用演出的 sim 安排），載入時蓋黑。播完、放棄或載入失敗都執行 then(有沒有跳過) */
 async function playScene(id, then) {
   closeRaid();
   state = 'scene';
   raidUI.cinema.hold('#000');
-  const { map, player } = CUTSCENE[id].sim;
-  if (!await deploy(null, { event: { kind: 'scene', id, map, spawn: player, then } })) then();
+  const { map, player, clock } = CUTSCENE[id].sim;
+  if (!await deploy(null, { event: { kind: 'scene', id, map, clock, spawn: player, then } })) then(true);
 }
 
 /** 單獨播放的演出結束：特殊事件模擬器回設定畫面，任務的演出接著做 then */
 function endScene() {
-  const { then = goEventSimulator } = raid.event;
+  const { then = goEventSimulator } = raid.event, skipped = raid.cutscenes.skipped || raid.cutscenes.active;
   closeRaid();
-  then();
+  then(skipped);
 }
 
 function onRaidEnd(res) {
@@ -555,6 +582,7 @@ function onRaidEnd(res) {
       addCounts(save, { extract: 1, earned: gain });
       save.loadout = carriedOut(res);
       res.claimed = fileClaim(save, res); // 留在戰局裡的投保裝備
+      save.visit ??= dueVisit(save)?.id; // 下一次進藏身處時有人來
       if (res.to) {
         const known = openQuests(save);
         res.opened = !mapOpen(save, res.to);

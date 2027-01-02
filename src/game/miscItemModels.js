@@ -749,6 +749,14 @@ const BUILDERS = {
     add(g, cyl(0.08, 0.03), M.red, [-0.24, -0.14, 0.16], [Math.PI / 2, 0, 0]);
     return tilt(g, 0.2, 0.4);
   },
+  // 母親的信：單獨一封，綁著麻繩，紅色封蠟
+  q_borderletter: (g, M) => {
+    add(g, rbox(0.94, 0.62, 0.05, 0.01), M.paper);
+    for (const s of [-1, 1]) add(g, rbox(0.54, 0.02, 0.01, 0.003), M.paperEdge, [s * 0.23, 0.14, 0.028], [0, 0, s * 0.62]);
+    add(g, rbox(0.045, 0.66, 0.08, 0.01), M.twine, [0.27, 0, 0]);
+    add(g, cyl(0.085, 0.03), M.red, [0, -0.02, 0.035], [Math.PI / 2, 0, 0]);
+    return tilt(g, 0.2, 0.4);
+  },
   // 一箱槍機：敞開的小木箱，油紙裡露出幾支槍機
   q_gunlocks: (g, M) => {
     add(g, rbox(0.96, 0.08, 0.62, 0.02), M.wood, [0, -0.2, 0]);
