@@ -10,6 +10,7 @@ export const EXTRACT_MIN_TRAVEL = 120; // 從出生點到候選撤離點的最�
 export const BOSS_MIN_SPAWN = 45;   // Boss 地點離玩家出生點至少多遠（公尺），太近的這局不抽
 export const POCKETS = 4;         // 口袋：4 個 1×1 的格子
 export const STASH_W = 12;        // 倉庫與商人貨架寬（格）；倉庫的高度看等級，見 data/hideout.js 的 STASH_LEVELS
+export const SALE_ROWS = 3;        // 商人交易頁的待售區最少幾列
 export const TABLE_GRID = { w: 8, minH: 4, spare: 3 }; // 倉庫的暫存：寬、最少幾列、最下面的東西底下固定留幾列空的（列數跟著內容增減，沒有上限）
 export const SHIP_GRID = [5, 5];   // 轉移撤離點的託運格（寬、高）
 export const START_MONEY = 1500;
