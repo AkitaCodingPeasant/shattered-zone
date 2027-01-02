@@ -765,7 +765,8 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #stash:is(.logging, .mailing, .crafting, .armoring) #sec-trader, #stash:not(.logging) #sec-quests, #stash:not(.armoring) #sec-armory, #stash:not(.mailing) #sec-mail, #stash:not(.crafting) #sec-craft { display: none !important; }
 #stash.questing #shop-pane, #stash:not(.questing) #quest-pane { display: none !important; }
 #shop-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-#stash:not(.marketing) #market-bar { display: none; }
+#stash:not(.marketing) #btn-market { display: none !important; }
+#btn-market { margin-left: auto; flex-shrink: 0; }
 /* 交易時貨架和右邊的倉庫／身上一樣高：兩邊的捲動區都撐滿欄高 */
 #stash.trading:not(.questing) #shop-grid, #stash.trading:not(.questing) #stash-grid { flex: 1 1 0; }
 .sub-tabs { display: inline-flex; gap: 4px; }
@@ -883,7 +884,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 .cr-needs { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #c87a6a; }
 .cr-needs .ok { color: #8fdf7a; }
 /* 商人名稱（和子分頁同一行，高度和右邊倉庫的標題一樣）與寒暄 */
-#sec-trader > h3 { display: flex; align-items: center; gap: 12px; }
+#sec-trader > h3 { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 #trader-name { color: #e8c470; }
 .trader-say { position: relative; margin: 0 0 10px; padding: 8px 12px; background: #20261f; border: 1px solid #3a3528; border-radius: 6px; line-height: 1.5; color: #e8e2d0; }
 /* 拖曳中能出售：整個貨架亮綠框呼吸，指著時加亮 */
@@ -896,6 +897,7 @@ body:has(#arena-hud:not(.hidden)) #msgs { top: 84px; }
 #shop-grid .badge { color: #e8d48a; }
 #shop-grid .badge.swap { color: #8fd0c8; line-height: 0; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
 /* 待售區：固定露出 3 列，放東西進去時貨架不會跳動 */
+:is(#sec-trader > h3, #sale-bar) { box-sizing: border-box; width: calc(var(--cs) * 12 + 24px); } /* 右緣對齊貨架最右邊的格子，不含捲軸 */
 #sale-bar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
 #sale-bar b { margin-right: auto; color: #e8c470; }
 #sale-bar button { padding: 4px 14px; font-size: 13px; }
