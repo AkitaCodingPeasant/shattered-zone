@@ -443,12 +443,10 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .cell.skill-cell:is(:hover, .vhover) { border-color: #6fb3ff; }
 .cell.skill-cell .nm { color: #cfe6ff; font-weight: 600; }
 .cell.skill-cell .key { align-self: flex-end; font-size: 10px; border: 1px solid #6a8aa8; border-radius: 3px; padding: 0 4px; color: #9fc4e8; }
-/* 上交目標：數量、交付按鈕、交付格 */
+/* 上交目標：可交付／尚須交付的數量、交付按鈕、交付格 */
 .q-objs li.q-give { flex-wrap: wrap; align-items: center; }
 .q-give > span:first-child { flex: 1 1 auto; }
-.q-objs .q-count { color: #9aa39a; font-size: 12px; white-space: nowrap; }
-.q-objs .q-count b { margin: 0; font-size: 14px; }
-.q-objs .q-count.ok b { color: #8fdf7a; }
+.q-objs .q-give b.ok { color: #8fdf7a; }
 .q-give button { padding: 3px 14px; font-size: 13px; background: #3b6e45; border-color: #5aa26a; }
 .q-give button:is(:hover, .vhover):enabled { background: #4a8556; }
 .q-give button:disabled { background: #1e231e; border-color: #3a403a; opacity: .5; cursor: default; }

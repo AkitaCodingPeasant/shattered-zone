@@ -1515,7 +1515,7 @@ export class StashScreen {
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
       if (turnsIn(o) && status !== 'done') {
-        const given = givenOf(save, q, i), left = need - given, on = status === 'active' && left > 0;
+        const left = need - givenOf(save, q, i), on = status === 'active' && left > 0;
         if (!left) return `<li class="ok"><span>${objText(o)}</span><b>✔</b></li>`;
         const have = Math.min(left, giveCount(save, o, stash)), slots = on && picksGear(o) ? this.giveSlots(c, q, i).slots : null;
         const picked = slots?.filter(Boolean) ?? [], parts = o.type !== 'custom' && picked.some((it) => modCount(it));
@@ -1523,7 +1523,7 @@ export class StashScreen {
         if (parts) withParts = true;
         const ready = slots ? picked.length : have;
         return `<li class="q-give"><span>${objText(o)}${o.item && ITEMS[o.item].kit ? '<span class="q-hint">只收沒用過的</span>' : ''}</span>
-          <span class="q-count">須交付 <b>${need}</b></span><span class="q-count">已交付 <b>${given}</b></span><span class="q-count ${have ? 'ok' : ''}">可交付 <b>${have}</b></span>
+          <b class="${have >= left ? 'ok' : ''}">${have}/${left}</b>
           ${on ? `<button data-give="${i}"${ready ? '' : ' disabled'}>${parts ? '連同配件交付' : '交付'}</button>` : ''}
           ${slots ? `<div class="q-slots">${slots.map((it, n) => itemCell(it, `give.${i}`, n, { emptyLabel: '選擇', cls: this.picking?.i === i && this.picking.slot === n ? 'active' : '' })).join('')}</div>` : ''}</li>`;
       }
