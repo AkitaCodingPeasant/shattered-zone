@@ -114,6 +114,8 @@ hideEntries(RUNES, (r) => r.bossSummon); // 召喚是開發者用的：RUNES[id]
  *
  * wave 劍氣：前搖後朝滑鼠方向揮出一道貫穿的斬波。牆擋得住、掩體擋不住，只打同一高度（差不到兩層）。
  * flow 連舞：dur 秒內，每次揮砍打出後隔 delay 秒，自動再補一道相同的藍色斬擊，傷害是原本的 echo 倍，沒有擊退和硬直。
+ * breach 破陣：前搖後沿鎖定的方向在 rush 秒內衝 range 公尺，路上的人往前撞退 shove 公尺、硬直 shoveStagger 秒，沒有傷害；
+ *   停下時旋斬一圈（radius 半徑，damage、knock、stagger 是旋斬的），spin 是轉一圈的秒數，包含在 recover 收招裡。
  * fixed：武器內建（物品的 fixedEngrave），沒有對應的銀片，拆不下來也拿不到。
  */
 export const ENGRAVES = {
@@ -131,6 +133,16 @@ export const ENGRAVES = {
     desc: '6 秒內，每次揮砍後 0.15 秒會再補上一道相同的藍色斬擊，傷害為原本的 35%，沒有擊退和硬直。',
     mana: 40,
     dur: 6, delay: 0.15, echo: 0.35,
+  },
+  breach: {
+    name: '破陣', weapons: ['longsword'],
+    desc: '往前衝刺 6 公尺，把路上的敵人往前撞退約 3.5 公尺，再於停下的位置揮劍旋斬一圈，半徑 3.2 公尺（傷害 55、擊退）。撞到牆或掩體會提早旋斬，旋斬牆擋得住，掩體擋不住。',
+    mana: 45,
+    range: 6, rush: 0.35,
+    shove: 3.5, shoveStagger: 0.6,
+    radius: 3.2, damage: 55, knock: 1, stagger: 0.4,
+    windup: 0.15, spin: 0.2, recover: 0.45,
+    noise: 8,
   },
   // 焚風的弩內建（fixed：沒有對應的銀片，拆不下來也拿不到）
   scout: {

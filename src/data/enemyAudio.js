@@ -23,6 +23,12 @@ export const ENEMY_AUDIO = {
   handling: { range: 24, volume: 0.48 }, // 換彈、拉栓，聲音在 weaponSounds.js
   search: { range: 16, volume: 0.22 }, // 依容器材質不同，聲音在 bodySounds.js
   heal: { range: 16, volume: 0.25 }, // 依治療物品不同，聲音在 bodySounds.js
+  // 艾爾，聲音在 airSounds.js
+  airBlink: { range: 48, volume: 0.42 },
+  airStep: { range: 20, volume: 0.25 },
+  airBurst: { range: 55, volume: 0.5 },
+  airPierce: { range: 90, volume: 0.55 },
+  airDrink: { range: 30, volume: 0.45 },
   armorBreak: { range: 32, volume: 0.1, tone: [260, 0.12, 'sawtooth'] },
 };
 

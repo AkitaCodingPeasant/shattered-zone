@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { ECHO_BLADE } from './meleeTrails.js';
+import { breachLocked, breachPose, breachRushing, breachTurn, startBreach, updateBreach } from './breach.js';
 import { ITEMS, itemValue, fitsSlot, slotsFor, engraveOf, fixedEngraveOf, modFits, modSlotOf, BASE_VIEW, AMMO_GROUPS, makeItem, hasDur } from '../data/items.js';
 import { armorMove, armorView, armorSkillCd, armorPoise, armorReload, armorReloadGuard, armorStamina, armorSteady, armorBloom, durOf } from '../data/armor.js';
 import { durK, hitWear, jamChance, shotWear, wornMelee, wornSpread } from '../data/durability.js';
@@ -88,7 +89,7 @@ export class Player {
     this.skill = new Skill(skillId);
     this.runes = new RuneBracelet(this, raid, loadout.runes || []);
     this.holdFire = false;   // 符文施放用掉的左鍵：放開前不開火
-    this.spell = null;       // 施放中的刻印動作（劍氣）{ def, t, fired, s }
+    this.spell = null;       // 施放中的刻印動作：劍氣 { def, t, fired, s }，破陣見 breach.js
     this.fan = null;         // 進行中的扇射（fanShot.js）
     this.flow = null;        // 連舞 { def, t 剩餘秒數 }
     this.echo = null;        // 連舞等著補上的斬擊 { t 剩餘秒數, w 武器, args }
@@ -322,7 +323,7 @@ export class Player {
     // ---- 一般移動 ----
     const walkX = this.pos.x, walkZ = this.pos.z;
     // 收招硬直只限制攻擊，不限制移動，翻滾結束可立即接著走
-    this.moving = len > 0 && !this.skill.moving;
+    this.moving = len > 0 && !this.skill.moving && !breachRushing(this.spell);
     this.updateSprint(dt, this.moving && !this.heal && !this.aiming && !w?.melee?.cast && !w?.melee?.alt);
     if (this.moving) {
       let speed = (this.sprinting ? PLAYER.sprint : PLAYER.speed) * this.armorMove * this.sun.move;
@@ -341,8 +342,9 @@ export class Player {
     const stepX = this.pos.x - walkX, stepZ = this.pos.z - walkZ;
     if (stepX || stepZ) raid.achievements?.add('walk', Math.hypot(stepX, stepZ));
 
-    // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣），只有長矛突進會鎖住方向 ----
+    // ---- 瞄準：永遠面向滑鼠（位移技能中也一樣），只有長矛突進與破陣會鎖住方向 ----
     if (w?.dashing) this.yaw = w.melee.dash.dir;
+    else if (breachLocked(this.spell)) this.yaw = this.spell.dir;
     else {
       const aim = this.parry ? raid.parryAim : raid.aimPoint;
       this.yaw = Math.atan2(aim.x - this.pos.x, aim.z - this.pos.z);
@@ -617,9 +619,10 @@ export class Player {
         this.castEngrave(def, w);
       }
     }
-    // 劍氣：前搖 → 揮出斬波 → 收招
     const sp = this.spell;
-    if (sp) {
+    if (sp?.def === ENGRAVES.breach) {
+      if (!updateBreach(raid, this, sp, dt)) this.spell = null;
+    } else if (sp) { // 劍氣：前搖 → 揮出斬波 → 收招
       sp.t += dt;
       if (!sp.fired && sp.t >= sp.def.windup) {
         sp.fired = true;
@@ -637,6 +640,10 @@ export class Player {
       const heavy = w.def.combo[w.def.combo.length - 1];
       this.spell = { def, t: 0, fired: false, s: { ...heavy, windup: def.windup, recover: def.recover } };
       playWhoosh(0.3);
+    } else if (def === ENGRAVES.breach) {
+      this.spell = startBreach(def, this.yaw);
+      this.sprinting = false;
+      raid.onPlayerAttack(this.pos, this.yaw);
     } else if (def === ENGRAVES.scout) {
       raid.scout.fire(this, raid.aimPoint, def);
       playTone(880, 0.08, 0.06, 'triangle');
@@ -941,12 +948,12 @@ export class Player {
     const u = this.mesh.userData;
     if (leapY != null) this.drawY = leapY;
     this.mesh.position.set(this.pos.x, leapY ?? drawHeight(this, dt), this.pos.z);
-    this.mesh.rotation.y = this.yaw; // 永遠面向滑鼠
+    this.mesh.rotation.y = this.yaw + breachTurn(this.spell); // 永遠面向滑鼠，破陣旋斬時轉一圈
     // ---- 動作（雙手、武器） ----
     const w = this.weapon;
     const sp = this.spell;
     const moving = !!(stepX || stepZ);
-    const melee = sp
+    const melee = sp?.def === ENGRAVES.breach ? breachPose(sp) : sp
       // 劍氣也沿用這把武器的最後一招，節奏由符文決定。
       ? (sp.t < sp.s.windup
         ? { phase: 'windup', k: sp.t / sp.s.windup, step: 2, s: sp.s }

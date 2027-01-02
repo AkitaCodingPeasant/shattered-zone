@@ -19,7 +19,7 @@
  */
 
 /** 可以放在地圖上的 Boss */
-export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper', 'stagArcher', 'raven', 'whiteRaven'];
+export const PLACEABLE_BOSSES = ['ironFist', 'josh', 'hunter', 'leon', 'ronin', 'warden', 'baron', 'collector', 'duelist', 'listener', 'founder', 'ferryKnight', 'gatekeeper', 'stagArcher', 'raven', 'whiteRaven', 'air'];
 
 /** 開放給玩家的 Boss：Boss 挑戰與競技場的名單，也是 Boss 挑戰的排列順序。新 Boss 做完才加進來，其他的只在開發版選得到 */
 export const CHALLENGE_BOSSES = ['ferryKnight', 'collector', 'josh', 'ironFist', 'founder', 'gatekeeper', 'hunter', 'leon', 'stagArcher', 'warden', 'ronin', 'baron'];

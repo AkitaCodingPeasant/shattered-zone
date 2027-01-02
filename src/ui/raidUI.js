@@ -498,7 +498,7 @@ export class RaidUI {
   renderInv() {
     const r = this.raid;
     if (!r) return;
-    const p = r.player;
+    const p = r.player, { needs } = r;
     const el = this.el;
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
@@ -506,23 +506,23 @@ export class RaidUI {
     el.invWeapons.innerHTML = weaponCells(p.weapons, 'weapon', p.cur, act);
     el.invArmor.innerHTML = armorCells(p.armor, p.backpack, 'armor', 'packslot', act);
     el.invRunes.innerHTML = p.runes.slots.map((it, i) => itemCell(it, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(it) })).join('');
-    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { active: open, hot: true });
+    el.invPockets.innerHTML = gridHTML(p.pockets, 'pocket', { needs, active: open, hot: true });
     const pack = p.bag.pack;
     const worn = r.wornSearch(); // 身上沒搜完的背包：眼前的容器搜完才輪到
-    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    el.invBag.innerHTML = pack ? gridHTML(pack, 'pack', { needs, active: open, hot: true, revealed: r.revealedItem, searching: worn }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     el.invBagInfo.textContent = pack ? `${ITEMS[p.backpack.id].name} ${pack.usedCells()}/${pack.cells}${worn ? '（搜索中…）' : ''}` : '';
     const vault = boxGrid(p.vault);
-    el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
+    el.invVault.innerHTML = vault ? gridHTML(vault, 'vault', { needs, active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     el.invVaultInfo.textContent = vault ? `${ITEMS[p.vault.id].name} ${vault.usedCells()}/${vault.w * vault.h}` : '';
     el.invValue.textContent = `攜帶價值 $${p.carriedValue().toLocaleString()}`;
     const loot = r.lootTarget;
     el.invLootCol.classList.toggle('hidden', !loot);
-    let searchOpts = { active: open };
+    let searchOpts = { needs, active: open };
     if (loot) {
       const searching = r.nextSearchItem(loot);
       el.invLootTitle.textContent = !searching && loot.searched ? loot.label : `${loot.label}（搜索中…）`;
       // 還沒搜到的物品顯示成「?」，正在搜的那件顯示進度
-      searchOpts = { active: open, revealed: r.revealedItem, searching };
+      searchOpts = { needs, active: open, revealed: r.revealedItem, searching };
       const contents = gridHTML(loot.grid, 'loot', searchOpts);
       const body = loot.body;
       const bodyPack = r.invList('bodyPack')?.grid;
@@ -580,12 +580,12 @@ export class RaidUI {
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, detachable, sel: win.modSel, candidates, buttons, vs, modSrc: `mod.${win.id}`,
           loadable: base === 'weapon', loadHint: '裝備到身上才能裝填', ammoChoices: ammoChoices(it, [['pocket', p.pockets], ['pack', p.bag.pack]]) }), () => reserveStats(win, key, candidates));
       } else if (box && !win.info) {
-        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
+        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { needs: r.needs, active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === p.backpack ? '<p class="dim small">內容物在左邊的「背包」欄</p>'
           : base === 'bodyPackSlot' ? `<p class="dim small">內容物在${loot.kind === 'grave' ? '墓碑' : '屍體'}的「背包」欄</p>`
           : packOf(it) && (base === 'loot' || base === 'bodyOverflow') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, searchOpts) : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, flip: box }));
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner, vs, needs: r.needs, flip: box }));
       }
       if (boxOf(it) && !win.fitted) { win.fitted = true; this.fw.fit(win); } // 鐵匣在畫面下方，視窗要拉回畫面內
       win.previewKey = '';

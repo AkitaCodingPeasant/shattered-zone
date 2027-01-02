@@ -11,7 +11,8 @@ import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf,
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, neededItems, handCount, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
+import { neededItems } from '../game/needs.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, recipeOpen, hasNeeds, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -490,7 +491,7 @@ export class StashScreen {
     const win = this.tableWin;
     win.el.classList.toggle('hidden', !this.tableShown);
     if (!this.tableShown) return;
-    $('table-grid').innerHTML = gridHTML(c.table, 'table', { active: (it) => this.fw.has(it) });
+    $('table-grid').innerHTML = gridHTML(c.table, 'table', { needs: this.needs, active: (it) => this.fw.has(it) });
     $('btn-table-return').disabled = c.table.isEmpty();
     if (win.x == null) {
       const col = document.querySelector('.stash-cols').getBoundingClientRect();
@@ -1210,7 +1211,7 @@ export class StashScreen {
     $('trader-sub').innerHTML = [['shop', '交易', 0], ['quest', '任務', ready(t.id)]]
       .map(([k, n, r]) => `<button data-sub="${k}" class="${this.sub === k ? 'on' : ''}">${n}${badge(r)}</button>`).join('');
     if (this.sub === 'quest') { this.renderQuests(c, t); return; }
-    $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
+    $('shop-grid').innerHTML = gridHTML(this.shopGrid(c, t.id), 'shop', { needs: this.needs, active: (it) => this.fw.has(it), price: (it) => buyPrice(STOCK_OF.get(it)), swap: (it) => !!this.swapOf(it), offer: (it) => this.offer(c, it) });
   }
 
   /** 重畫製作欄。同一個設施的配方清單留在原本的捲動位置 */
@@ -1393,7 +1394,7 @@ export class StashScreen {
     $('mail-view').hidden = false;
     $('mail-view').innerHTML = `<h4>${m.title}</h4><div class="dim small">寄件人：${fromName(m.from)}</div>
       <p class="mail-text">${m.text}</p>
-      ${m.items.length ? `${gridHTML(mailGrid(m), 'mail', { active: (it) => this.fw.has(it) })}<div class="btns"><button data-mact="take" class="primary">全部領取到倉庫</button></div>`
+      ${m.items.length ? `${gridHTML(mailGrid(m), 'mail', { needs: this.needs, active: (it) => this.fw.has(it) })}<div class="btns"><button data-mact="take" class="primary">全部領取到倉庫</button></div>`
         : '<p class="dim small">附件已全部領取。</p><div class="btns"><button data-mact="delete">刪除這封信</button></div>'}`;
   }
 
@@ -1407,7 +1408,6 @@ export class StashScreen {
 
   /** 詳情視窗：物品已經不在（賣掉、丟掉）的關掉，其他重畫內容 */
   renderWins(c) {
-    const needed = neededItems(c.save);
     for (const win of [...this.fw.wins]) {
       if (win.host) {
         const at = partPlace(win);
@@ -1437,14 +1437,13 @@ export class StashScreen {
         this.fw.setContent(win, modPanelHTML({ item: it, where, editable, sel: win.modSel, candidates, buttons, vs, inner: swapHTML, modSrc: `mod.${win.id}`,
           ammoChoices: ammoChoices(it, this.ammoSources(c)) }), () => reserveStats(win, key, candidates));
       } else if (openable && !win.info) {
-        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { active: (x) => this.fw.has(x) }));
+        this.fw.setContent(win, boxHTML(it, boxGrid(it), `open.${win.id}`, { needs: this.needs, active: (x) => this.fw.has(x) }));
       } else {
         const inner = packOf(it) && it === c.save.loadout.backpack ? '<p class="dim small">內容物在「背包」欄</p>'
           : it === c.save.loadout.vault ? '<p class="dim small">內容物在「貼身鐵匣」欄</p>'
           : packOf(it) && base === 'shop' ? packPreviewHTML(packGrid(it))
-          : packOf(it) && (loc.src === 'stash' && !this.shipTo || base === 'doll') ? packInnerHTML(it, packGrid(it), `open.${win.id}`)
-          : needed.has(it.id) ? `<p class="dim small">任務「${needed.get(it.id)}」要用</p>` : '';
-        this.fw.setContent(win, detailHTML(it, { where, buttons, inner: inner + swapHTML, vs, flip: openable }));
+          : packOf(it) && (loc.src === 'stash' && !this.shipTo || base === 'doll') ? packInnerHTML(it, packGrid(it), `open.${win.id}`, { needs: this.needs }) : '';
+        this.fw.setContent(win, detailHTML(it, { where, buttons, inner: inner + swapHTML, vs, needs: this.needs, flip: openable }));
       }
       if (loc.src === 'stash' && !this.shipTo) {
         win.el.querySelector('.mp-x').insertAdjacentHTML('beforebegin', `<button class="mp-lock${it.lock ? ' on' : ''}" data-act="lock" title="整理時不會移動它（指著物品按 P）">${it.lock ? '已固定' : '固定'}</button><button class="mp-lock${it.safe ? ' on' : ''}" data-act="safe" title="不能移動、出售、使用（指著物品按 L）">${it.safe ? '已鎖定' : '鎖定'}</button>`);
@@ -1457,12 +1456,13 @@ export class StashScreen {
   render() {
     const c = this.ctx();
     const save = c.save;
+    this.needs = neededItems(save);
     const open = (it) => this.fw.has(it);
     const act = (it) => (it && open(it) ? 'active' : '');
     $('stash-money').textContent = `$${fmt(save.money)}`;
     const filter = this.shipTo ? 'all' : this.filter;
     const sources = this.shipTo ? [] : nestedSources([['stash', c.stash]]);
-    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { active: open, lock: true, view: filter === 'all' ? null : c.stash.compact(sources, inFilter(filter), SHOP_MIN_ROWS) });
+    $('stash-grid').innerHTML = gridHTML(c.stash, 'stash', { needs: this.needs, active: open, lock: true, view: filter === 'all' ? null : c.stash.compact(sources, inFilter(filter), SHOP_MIN_ROWS) });
     $('stash-filter').innerHTML = Object.entries(FILTERS).map(([id, { name, icon }]) => `<button data-filter="${id}" title="${name}" aria-label="${name}" class="${id === filter ? 'on' : ''}"${id === 'all' || id === filter || sources.some(([, g]) => g.items.some(inFilter(id))) ? '' : ' disabled'}>${icon ? iconHTML({ id: icon }, { cls: id === 'weapon' ? 'ic wide' : 'ic' }) : ALL_ICON}</button>`).join('');
     $('btn-sort').disabled = filter !== 'all';
     $('btn-table').hidden = !!this.shipTo;
@@ -1479,11 +1479,11 @@ export class StashScreen {
       + itemCell(save.loadout.vault, 'vaultslot', 0, { emptyLabel: '鐵匣', cls: act(save.loadout.vault) });
     $('load-runes').innerHTML = c.runes.map((r, i) => itemCell(r, 'rune', i, { emptyLabel: `符文 ${RUNE_KEY_NAMES[i]}`, cls: act(r) })).join('')
       + `<div class="cell skill-cell" data-skillpick="1" title="點擊切換位移技能"><div class="nm">${SKILLS[save.skill].name}</div><span class="key">空白鍵</span></div>`;
-    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { active: open, hot: true });
+    $('load-pockets').innerHTML = gridHTML(c.pockets, 'pocket', { needs: this.needs, active: open, hot: true });
     const pack = c.carry.pack;
-    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { active: open, hot: true }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
+    $('load-bag').innerHTML = pack ? gridHTML(pack, 'pack', { needs: this.needs, active: open, hot: true }) : '<p class="dim small">沒有背包：只有口袋能放東西</p>';
     const vault = boxGrid(save.loadout.vault);
-    $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
+    $('load-vault').innerHTML = vault ? gridHTML(vault, 'vault', { needs: this.needs, active: open }) : '<p class="dim small">沒有裝備鐵匣</p>';
     $('load-vault-count').textContent = vault ? `${vault.usedCells()}/${vault.w * vault.h}` : '';
     $('load-count').textContent = pack ? `${pack.usedCells()}/${pack.cells}` : '';
     $('skill-select').innerHTML = SKILL_IDS.map((id) => `

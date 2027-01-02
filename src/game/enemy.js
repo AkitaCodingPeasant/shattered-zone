@@ -106,7 +106,7 @@ export const ENEMY_TYPES = {
 const _flee = new THREE.Vector3();
 
 /** 近戰武器的傷害倍率、前搖與出手間隔看武器：副武器欄的短兵用 bandit，其餘用 swordsman */
-function meleeHandling(id) {
+export function meleeHandling(id) {
   const { dmgMul, windupMul, attackGap } = ENEMY_TYPES[ITEMS[id].weapon.slot === 'side' ? 'bandit' : 'swordsman'];
   return { dmgMul, windupMul, attackGap };
 }
@@ -129,7 +129,7 @@ export function enemyProfile(typeId, faction, { maxWeaponRarity = Infinity, ap, 
 const NO_DAMAGE_MODS = ['windlassxbow'];
 
 /** 敵人的武器：依 range 隨機裝上配件（刻印也算，但敵人不會施放）；grades 是 ENEMY_MOD_GRADES 的 key */
-function rollWeapon(id, range, grades = 'soldier') {
+export function rollWeapon(id, range, grades = 'soldier') {
   const item = makeItem(id);
   if (!range) return item;
   const slots = shuffle([...weaponSlots(id)]);

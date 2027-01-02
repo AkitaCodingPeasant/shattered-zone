@@ -200,6 +200,7 @@ export const ITEMS = {
   // ---------- 刻印銀片（engrave 指向 runes.js 的 ENGRAVES，插在近戰武器的刻印槽）----------
   eng_wave: { name: '劍氣刻印', cat: 'engrave', value: 1500, stack: 1, rarity: 3, engrave: 'wave' },
   eng_flow: { name: '連舞刻印', cat: 'engrave', value: 1400, stack: 1, rarity: 3, engrave: 'flow' },
+  eng_breach: { name: '破陣刻印', cat: 'engrave', value: 1600, stack: 1, rarity: 3, engrave: 'breach' },
 
   // ---------- 醫療 ----------
   // （醫療包的耐久、速度與大小在 medkits.js，藥水在 potions.js）
@@ -223,6 +224,7 @@ export const ITEMS = {
   q_powder:  { name: '火藥樣品', cat: 'quest', quest: true, value: 0, stack: 1, desc: '小紙筒，封口蓋著帆船印。' },
   q_nameplate: { name: '公會登記牌', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '木牌上燒著名字，邊緣燻黑了。' },
   q_letters: { name: '一捆信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '寄往斷風山驛的信，最早的一封是兩個月前。' },
+  q_borderletter: { name: '母親的信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '信封摺得很整齊，收件人只寫了一個小名。' },
   q_herbs: { name: '一箱藥材', cat: 'quest', quest: true, value: 0, stack: 1, desc: '曬乾的草藥和幾瓶藥水。箱子上沒有寫寄件人。' },
   q_fireworks: { name: '一箱樣品煙火', cat: 'quest', quest: true, value: 0, stack: 1, desc: '貼著紙條：「免費！請離爐子遠一點！」' },
   q_gunlocks: { name: '一箱槍機', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '零件全用油紙包著，沒有人拆過。' },
@@ -475,6 +477,7 @@ export const BOSS_NAMES = {
   duelist: '決鬥者萊卡', apothecary: '藥劑師賀朗特', listener: '聽風者索爾坎', founder: '鑄砲匠巴爾薩',
   ferryKnight: '蒼鷺・艾德蒙', gatekeeper: '鐵閘・奧德溫',
   stagArcher: '風行者・凱隆',
+  air: '艾爾',
   whiteRaven: '白渡鴉',
   raven: '渡鴉', // 精銳部隊，不是 Boss，只借用模擬器與出現點
   josh: '賞金獵人賈許', ironFist: '鐵拳克西桑特', hunter: '狙擊手杭特', leon: '焚風里昂', ronin: '浪人利西昂',

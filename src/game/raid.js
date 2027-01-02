@@ -45,6 +45,7 @@ import { Ronin } from './ronin.js';
 import { Warden } from './warden.js';
 import { Baron } from './baron.js';
 import { Collector } from './collector.js';
+import { Air } from './air.js';
 import { Duelist } from './duelist.js';
 import { StagArcher } from './stagArcher.js';
 import { Founder } from './founder.js';
@@ -134,7 +135,7 @@ const GROUP_SPREAD = 4;      // 同群成員離生成點多遠（公尺）
 const ALLY_RANGE = 16;       // 同陣營互相支援的距離
 const BOSS_TYPES = { ironFist: IronFist, josh: Josh, hunter: Hunter, leon: Leon, ronin: Ronin, warden: Warden, baron: Baron, collector: Collector,
   duelist: Duelist, listener: Listener, founder: Founder, ferryKnight: FerryKnight, gatekeeper: Gatekeeper, raven: Raven, whiteRaven: WhiteRaven,
-  stagArcher: StagArcher };
+  stagArcher: StagArcher, air: Air };
 
 // 箭矢、弩矢、費里的能量砲、索爾坎的投矛與巴爾薩的砲彈（共用幾何與材質）
 const PROJ = {
@@ -195,9 +196,10 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null, grave = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null, grave = null, needs = null }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
+    this.needs = needs; // 有用途的物品（game/needs.js 的 neededItems），背包介面加藍框用；出發後不會變
     this.renderer = renderer;
     this.input = input;
     this.ui = ui;
@@ -3180,7 +3182,7 @@ export class Raid {
   /** 武器會不會磨損：藏身處、模擬器與競技場不會 */
   get wearsGear() { return !this.hideout && !this.arena && !this.bossTest && !this.event; }
 
-  /** 地上、箱子裡和屍體上的東西：陣亡時從這裡找出玩家留下的投保裝備 */
+  /** 地上、箱子裡和屍體上的東西：戰局結束時從這裡找出玩家留下的投保裝備 */
   get leftBehind() { return this.containers.flatMap((c) => this.itemsIn(c)); }
 
   /** 容器、屍體或墓碑裡最外層的東西 */
@@ -3220,7 +3222,7 @@ export class Raid {
       vault: deepClone(p.vault), // 貼身鐵匣：陣亡也保留
       runes: deepClone(p.runes.slots),
       armor: deepClone(p.armor),
-      dropped: outcome === 'extracted' ? [] : deepClone(this.leftBehind),
+      dropped: deepClone(this.leftBehind),
       spot: { map: this.mapInfo.id, pos: p.pos.toArray() }, // 結束時的位置，陣亡就是墓碑的位置
       graveLeft: this.grave && deepClone(this.itemsIn(this.grave)), // 墓碑剩下的東西，這局沒有墓碑是 null
       startValue: this.startValue,

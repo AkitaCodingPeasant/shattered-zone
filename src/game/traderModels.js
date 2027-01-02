@@ -574,6 +574,17 @@ const GESTURES = {
   },
 };
 
+/** 演出用：平放在桌上的符文銀片，刻紋發著藍光。原點在銀片底面 */
+export function makeStageChip() {
+  const chip = runeChip(1, 1.7), glow = material(0xa8d8ff, 0.3);
+  glow.emissive.setHex(0x2f8cff);
+  glow.emissiveIntensity = 1.4;
+  chip.traverse((o) => { if (o.material === runeGlow) o.material = glow; });
+  chip.rotation.x = -Math.PI / 2;
+  chip.position.y = 0.02;
+  return group(chip);
+}
+
 /** 只在演出裡拿出來的東西 */
 const STAGE_ITEMS = ['lantern', 'order', 'pass'];
 /** 演出指定的姿勢（步驟 act 的 gesture）：show 是手上拿的東西，pose 走路時也照用 */

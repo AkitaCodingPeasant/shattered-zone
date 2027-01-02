@@ -142,7 +142,7 @@ export function describeItem(item) {
     lines.push(`耐久 ${usesText(item)}`, `打開 ${d.kit.open} 秒｜每秒回復 ${d.kit.rate} HP`, `可以止血（扣 ${BLEED_COST} 耐久）`);
   }
   if (d.potion) lines.push(STATUS[d.potion.status].desc, `${d.potion.drink} 秒喝完`);
-  if (item.ins) lines.push('已投保：陣亡弄丟會找回來');
+  if (item.ins) lines.push('已投保：弄丟會找回來');
   if (item.aid) lines.push('公會支援品：不能賣、不能投保');
   if (d.desc) lines.push(d.desc);
   if (d.blessing) lines.push(`帶在身上時：生命上限 ${d.blessing.hp}｜每 ${d.blessing.every} 秒回復 ${d.blessing.heal} HP、${d.blessing.mana} 魔力｜移動速度 +${Math.round((d.blessing.move - 1) * 100)}%${d.blessing.stamina ? '｜奔跑不耗體力' : ''}${d.blessing.freeSkill ? '｜位移技能沒有冷卻' : ''}`);

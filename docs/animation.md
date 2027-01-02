@@ -27,7 +27,7 @@
 
 ## 角色預覽與資源
 
-- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫、風行者・凱隆與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵、風行者・凱隆和商人有自己的分類，其他 Boss 都在合覽看。
+- 角色預覽的「Boss 合覽」並排顯示賈許、鐵拳、杭特、焚風里昂、浪人利西昂、狂怒費里、男爵巴斯蒂安、徵收官歐德、決鬥者萊卡、藥劑師賀朗特、聽風者索爾坎、鑄砲匠巴爾薩、蒼鷺・艾德蒙、鐵閘・奧德溫、風行者・凱隆、艾爾與鳳凰騎士三人。雙擊角色可拉近檢視。只有帶小隊的 Boss（焚風里昂、蒼鷺・艾德蒙、鐵閘・奧德溫）、渡鴉與白渡鴉、男爵、風行者・凱隆、艾爾和商人有自己的分類，其他 Boss 都在合覽看。
 - 「Boss 陣容」選「商人」可看奧托、瑪戈、博爾明、賽伊、奧菲娜和德里克，只有待機、走路、巡邏、跑步，另有「遞出證件」（奧托是委託單、德里克是通行證）。德里克的代號是 `derek`；他的低束髮 `lowTied` 是角色專用，不會出現在玩家的鏡子裡。模型與待機姿勢在 `src/game/traderModels.js`：`LOOKS` 是體型與配色，`GESTURES` 是各自的待機動作。戰局的任務 NPC 外觀在 `src/data/questNpcs.js`：填 `trader` 就用商人模型（目前只有賽伊），其他人仍用 `look`。
 - 黑商的陣營標誌是霧灰油布短披、垂在胸前的灰圍巾與腰間點亮的油燈，穿盔甲、戴頭盔都留著；沒戴頭盔時露出頭髮與臉。黑商的頭盔後頸都垂著油布、配琥珀色，劫掠民的頭盔都綁橘頭巾。油布配色 `OILCLOTH` 與油燈 `makeOilLamp()` 在 `src/game/clothes.js`，賽伊共用同一套，但他的油燈是熄的。陣營的衣服色 `color` 與腰帶色 `accent` 在 `src/game/factions.js`。
 - 其他陣營的標誌：獵巫者是深紅披風與四芒星銀扣，披風跟著胸甲等級變華麗（`makeWitchCape()`：1 級以下短披風、2 級長披風、3 級銀滾邊與背後橫銀帶、4 級加肩披與背後銀星、5 級更長並加黑寬邊、立領與銀鍊；等級看抗射，隊長至少 3 級），平常不戴帽子，2 級頭盔是紅邊三角帽（瑪戈戴同一款）；劫掠民是整圈毛皮，鐵鏽橘頭巾；拾荒者是背上的鋪蓋捲，破邊草帽；曼斯頓正規軍是暗磚紅與鐵灰雙色的披肩與背後布條，寬帽舌的軍帽。正規軍在海崖港城的指定據點出現；3 級步兵甲是紅鐵雙色棉裙與交叉皮帶，4 級紅纓軍盔的帽舌輪廓和軍帽相同。
@@ -41,6 +41,7 @@
 
 - 徵收官歐德的外觀與大盾在 `src/game/collectorModel.js`，招式影格在 `collectorMotion.js`，數值在 `src/data/collector.js`，戰鬥行為在 `collector.js`。在 Boss 合覽選「攻擊」或「裝填」可播放。演出借用有專屬姿勢的 Boss 時，會呼叫模型的 `userData.ownPose`。
 - 萊卡、賀朗特與索爾坎的外觀在 `src/game/duelistModel.js`、`apothecaryModel.js`、`listenerModel.js`，影格在同名的 `…Motion.js`，數值在 `src/data/` 的同名檔案。賀朗特不在本作當 Boss，模型與動作留給劇情過場。三人共用 `bossClips.js` 的影格格式與擺姿勢函式。在 Boss 合覽選「攻擊」可播放全部或單一招式。
+- 艾爾（程式代號 `air`）的戰鬥見[敵人與小隊](enemy-ai.md)。外觀在 `src/game/airModel.js`，`setAirMana()` 控制掌心、劍身與腳下衝擊環的藍光；影格在 `airMotion.js`，凌亂側分是 `chibiHair.js` 的 `sweptMessy`，白髮另外在 `forelock()`，兩邊要用同一條分線；頭頂高度與兩側寬度由 `shapeSwept()` 一起調整。披風、魔力的光與小管藥水由同檔的 `poseAir()` 依動作和時間決定，時間讀 `src/data/air.js`。招式有瞬斬、折光連斬、掌前衝擊、貫穿衝擊、三個方向的踏空閃避、喝藥水與魔力見底。Boss 陣容選「艾爾」可看三個角度，按「攻擊」播放全部或單一招式；預覽裡不會真的位移。
 - 鑄砲匠巴爾薩的模型在 `src/game/founderModel.js`，`setFounderProps()` 控制砲管與炸彈的熱度、炸彈在背上或手上、大笑和焦黑的臉。壓制、蓄力、暈眩的姿勢在 `founderMotion.js`，時間讀 `src/data/founder.js`。在 Boss 合覽查看。
 - 城堡守將鐵閘・奧德溫（程式代號 `gatekeeper`）的模型在 `src/game/gatekeeperModel.js`，`setGatekeeperRage()` 控制追擊時眼縫的紅光。招式影格在 `gatekeeperMotion.js`，時間讀 `src/data/gatekeeper.js`；`stand` 是只給入場演出用的站姿。火槍手的模型在 `gateGunnerModel.js`，和他共用材質與鐵閘紋章，動作沿用一般小人；半身甲與寬簷盔就是真的盔甲物品（`gate_coat`、`gate_helm`），護腕與護脛用胸甲外觀的 `cuff`、`greave` 掛在手腳上。Boss 陣容選「鐵閘・奧德溫與火槍手」查看外觀。
 - 風行者・凱隆（獵團弓手）在 `src/game/stagArcherModel.js`。鹿角從額頭長出，根部位置是 `ANTLER_ROOT`；專屬長髮是 `chibiHair.js` 的 `antlered`，在角根分成內外兩道繞過去，移動鹿角時兩邊要一起改。他的弓是 `weaponArt.js` 的 `still_bow`，和遺物「風行長弓」是同一個模型；短披肩由 `mantle()` 建立，遺物「風行者的披肩」共用。箭後面的綠色軌跡是 `effects.js` 的 `arrowTrail()`。

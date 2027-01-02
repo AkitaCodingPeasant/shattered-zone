@@ -1,5 +1,6 @@
 import { ITEMS, itemValue, packOf } from '../data/items.js';
 import { fmt } from '../core/util.js';
+import { needsOf } from '../game/needs.js';
 import { gearCompareHTML } from './compare.js';
 import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
 
@@ -18,6 +19,7 @@ import { itemCell, describeItem, iconHTML, rarityColor } from './itemCell.js';
  *   lock        true：標出固定（it.lock）與鎖定（it.safe）的物品（倉庫）
  *   view        只看一部分物品（Grid.compact 的排法）：空格不是拖放目標，整塊的欄位名稱是 filter（放不進去），
  *               物品仍帶真正所在的 data-src 與格子序號（收在容器裡的是 in.…），所以照樣能拿走、看詳情
+ *   needs       目前有用途的物品（game/needs.js 的 neededItems）：加藍框
  *   hot         true：標出快捷欄的數字鍵 it.hot（口袋、背包）
  */
 export function gridHTML(grid, src, opts = {}) {
@@ -44,7 +46,7 @@ export function gridHTML(grid, src, opts = {}) {
       continue;
     }
     const offer = opts.offer?.(it);
-    const cls = [isActive(it) ? 'active' : '', opts.lock && (it.safe ? 'pinned safe' : it.lock ? 'pinned' : ''), it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : ''].join(' ');
+    const cls = [isActive(it) ? 'active' : '', opts.lock && (it.safe ? 'pinned safe' : it.lock ? 'pinned' : ''), it === opts.revealed ? 'revealed' : '', offer && !offer.ok ? 'locked' : '', needsOf(opts.needs, it) ? 'wanted' : ''].join(' ');
     html += itemCell(it, spot?.src ?? src, idx, { grid: { x, y, w: iw, h: ih }, cls, price: opts.price ? opts.price(it) : undefined, swap: opts.swap?.(it), tag: offer?.tag, note: spot?.holder ? `在${ITEMS[spot.holder.id].name}裡` : offer?.why, hot: opts.hot && it.hot });
   }
   return `<div class="igrid${grid.opts.count ? ' count' : ''}" data-src="${view ? 'filter' : src}" data-w="${w}" data-h="${h}" style="--w:${w};--h:${h}">${html}</div>`;
@@ -53,10 +55,11 @@ export function gridHTML(grid, src, opts = {}) {
 /**
  * 非武器物品的詳情面板（武器用 modPanel）。
  * where：所在位置；buttons：[{ act, label, cls? }]；inner：額外的 HTML（例如背包內容）；
- * vs：對比（compare.js 的 compareOf）；flip：標題列多一個切換回格子的按鈕（容器）
+ * needs：目前有用途的物品（game/needs.js 的 neededItems），列出這件用在哪裡；vs：對比（compare.js 的 compareOf）；flip：標題列多一個切換回格子的按鈕（容器）
  */
-export function detailHTML(item, { where, buttons, inner = '', flip = false, vs = null }) {
+export function detailHTML(item, { where, buttons, inner = '', flip = false, vs = null, needs = null }) {
   const { d, lines, kind, relic } = describeItem(item);
+  const uses = needsOf(needs, item);
   return `
     <div class="mp-head">
       <b class="${d.boss ? 'relic' : ''}"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</b><span class="dim">${kind}・${where}</span>
@@ -65,6 +68,7 @@ export function detailHTML(item, { where, buttons, inner = '', flip = false, vs 
     ${iconHTML(item, { cls: 'dt-icon' })}
     ${relic ? `<div class="dt-relic">★ ${relic}</div>` : ''}
     <div class="dt-lines">${lines.map((l) => `<div>${l}</div>`).join('')}</div>
+    ${uses ? `<div class="dt-needs"><h4>需要用到</h4>${uses.map((u) => `<div><span>${u.text}</span><b>×${u.n}</b></div>`).join('')}</div>` : ''}
     ${gearCompareHTML(item, vs)}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${item.qty > 1 ? `（×${item.qty}）` : ''}</div>
     ${inner}

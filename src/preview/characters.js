@@ -23,6 +23,7 @@ import { poseWardenRun } from '../game/wardenModel.js';
 import { BARON_CLIPS, baronPreviewAt, poseBaron } from '../game/baronMotion.js';
 import { COLLECTOR_CLIPS, collectorPreviewAt, collectorStance, poseCollector } from '../game/collectorMotion.js';
 import { applyPose, previewClips } from '../game/bossClips.js';
+import { AIR_CLIPS, airStance, poseAir } from '../game/airMotion.js';
 import { DUELIST_CLIPS, duelistStance } from '../game/duelistMotion.js';
 import { APOTHECARY_CLIPS, apothecaryStance, holdsFlask } from '../game/apothecaryMotion.js';
 import { FOUNDER_CLIPS, founderStance, poseFounder } from '../game/founderMotion.js';
@@ -469,6 +470,15 @@ function buildLayout() {
       });
       place(makeActor({ faction: 'player', armor: ['stag_mantle', null], weaponId: 'still_bow' }), views.length * DX, 0);
       layoutGroup.add(label('玩家穿戴遺物', views.length * DX, 1.35, 0.25, '#a9cdb0'));
+    } else if (ui.bossLineup === 'air') {
+      const views = [['正面', 0], ['側面', Math.PI * 0.45], ['背面', Math.PI]];
+      cols = views.length;
+      views.forEach(([name, yaw], c) => {
+        const a = makeActor({ boss: 'air' });
+        a.yawOffset = yaw;
+        place(a, c * DX, 0);
+        layoutGroup.add(label(c ? name : bossInfo('air').name, c * DX, 1.5, 0.25, bossInfo('air').color));
+      });
     } else if (ui.bossLineup === 'baron') {
       cols = 1;
       addBoss('baron', 0, 0, 2.05);
@@ -628,6 +638,7 @@ function collectorMotionFor([selected, clip], st, gait) {
 
 // 用影格動作的 Boss：攻擊鈕播單招或全部，其他按鈕看站姿與走跑。
 const CLIP_BOSSES = {
+  air: { clips: AIR_CLIPS, stance: airStance, pose: poseAir },
   duelist: { clips: DUELIST_CLIPS, stance: duelistStance },
   apothecary: { clips: APOTHECARY_CLIPS, stance: apothecaryStance },
   listener: { clips: LISTENER_CLIPS, stance: listenerStance },

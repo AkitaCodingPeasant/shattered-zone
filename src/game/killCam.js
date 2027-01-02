@@ -13,7 +13,7 @@ const SKIP_KEYS = ['Space', 'KeyE', 'Mouse0'];
 /** 不是物品的 Boss 武器 */
 const BOSS_ARMS = { baron_halberd: '腥紅斧槍', ronin_katana: '武士刀', rune_gun: '符文銃', still_bow: '風行長弓' };
 /** 武器直接做在模型裡、也沒有對應遺物的 Boss */
-const BUILT_IN = { duelist: '決鬥劍', listener: '投矛' };
+const BUILT_IN = { duelist: '決鬥劍', listener: '投矛', air: '大劍' };
 const BARE = '徒手';
 
 /** 角色手上拿的武器叫什麼。外觀代號優先，才會是 Boss 自己的武器而不是底下借用的那把 */

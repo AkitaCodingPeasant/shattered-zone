@@ -18,7 +18,7 @@ import { makeBossModel, makeRaven } from './bossModels.js';
 import { poseRavenCape, RAVEN_HAIR } from './ravenModel.js';
 import { makeRise, riseEyes } from './riseMotion.js';
 import { aimPoint, RoninStage, StageBlade, StageBolt, stageBlood, stageClash, stageShot, StageSwing } from './stageFight.js';
-import { makeTraderModel, poseTrader } from './traderModels.js';
+import { makeStageChip, makeTraderModel, poseTrader } from './traderModels.js';
 import { makeVisClip } from './vision.js';
 import { CityWall, Factory, Gust } from './wallBlast.js';
 import { DEFAULT_NAME } from '../data/playerName.js';
@@ -290,9 +290,9 @@ class Actor {
 
 /** 演出用的道具：馬車、箱子、牆塊、小船。直線移動，可以傾倒或沉下去 */
 class PropActor {
-  constructor(raid, { kind, at, face = 0, hide }, pos) {
+  constructor(raid, { kind, at, face = 0, hide, faction }, pos) {
     this.raid = raid;
-    this.mesh = buildProp(kind);
+    this.mesh = kind === 'chip' ? makeStageChip() : buildProp(kind, faction);
     this.pos = pos;
     this.lift = at[2] ?? 0;
     this.yaw = rad(face);
@@ -387,6 +387,7 @@ export class Cutscenes {
     this.shown = 0;  // 演出畫過幾幀（到 SHOWN_FRAMES 為止）
     this.held = [];  // 等畫面出來才執行的聲音與字幕（見 whenShown）
     this.cur = null;
+    this.skipped = false; // 上一段（或正在收尾的這段）是不是被跳過的
     this.actors = new Map();
     this.beams = new Map();
     this.clock = 0;      // 累計演出時間，讓水面在暫停時繼續流動
@@ -841,6 +842,7 @@ export class Cutscenes {
   /** 演完：鏡頭回到玩家身上。跳過或畫面已經全黑／全白就直接切回去 */
   leave(skipped) {
     const { cur } = this;
+    this.skipped = skipped;
     if (skipped) cur.unasked = cur.scene.steps.slice(cur.i + 1).some((s) => s.ask); // 跳過也要問名字
     this.say(null);
     cur.focus = null;

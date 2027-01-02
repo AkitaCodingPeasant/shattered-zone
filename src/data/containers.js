@@ -75,7 +75,7 @@ export const CONTAINERS = {
     ['hornknife', 4, 1, 1], ['birchbow', 4, 1, 1], ['leafspear', 3, 1, 1], ['windlassxbow', 3, 1, 1], ['birchgun', 3, 1, 1], ['antlerbow', 1, 1, 1],
     ['volleygun', 3, 1, 1], ['rapier', 3, 1, 1], ['warhammer', 3, 1, 1], ['pepperbox', 3, 1, 1], ['assassinxbow', 3, 1, 1], ['wallgun', 1, 1, 1],
     ['deerrifle', 1, 1, 1], ['lightrifle', 1, 1, 1], ['duelpistol', 1, 1, 1], ['heavyxbow', 1, 1, 1],
-    ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1],
+    ['eng_wave', 2, 1, 1], ['eng_flow', 2, 1, 1], ['eng_breach', 2, 1, 1],
     ['mod:2', 10, 1, 1], ['mod:3', 4, 1, 1], ['springs', 6, 1, 2], ['smuggler_coin', 8, 1, 3],
   ] },
   runebox: { label: '符文匣', short: '符', reveal: 1.0, grid: [3, 3], size: [0.85, 0.75, 0.7], foot: ['x'], rolls: [1, 2], loot: [
