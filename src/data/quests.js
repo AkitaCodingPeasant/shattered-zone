@@ -7,7 +7,7 @@ import { gunAmmo } from './ammo.js';
  *
  * 欄位：
  *   trader    委託的商人 id（traders.js）
- *   requires  前置任務 id（完成後才能接；null = 一開始就能接）
+ *   requires  前置任務 id（完成後才能接；null = 一開始就能接；陣列 = 每一個都要完成）
  *   needsMap  這張地圖開放後才能接（地圖 id，可和 requires 並用；不填 = 不限）
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落。story、accept、complete 可以寫 {名字}、{稱呼}（playerName.js）
@@ -24,7 +24,7 @@ import { gunAmmo } from './ammo.js';
  *                 其中一個候選點（格；可以在桌面上）。交付時從倉庫或身上扣。area 是說明文字裡的大概區域，候選點不會標在地圖上。
  *                 道具要設 noVault（items.js）。陣亡弄丟了，下一局會再出現
  *     talk      和任務 NPC 說話 { map, x, y, face 面向（弧度，0 = 南、π/2 = 東）, npc（questNpcs.js 的代號）, who 說明裡的稱呼（不填 = 名字）,
- *                 label, mark, lines: [台詞…] }：靠近按 E 逐句往下，說完才算；走遠或受傷會中斷，要重新說。
+ *                 label, mark, item 要交給對方的任務物品（不填 = 只說話，說完就消耗掉）, lines: [台詞…] }：靠近按 E 逐句往下，說完才算；走遠或受傷會中斷，要重新說。
  *                 NPC 只有玩家看得到，不會受傷、不擋路也不擋子彈，目標開放時才出現
  *     visit     到達地點 { map, x, y, r 半徑（格）, label, mark }
  *     plant     到地點安裝物品 { map, x, y, r, label, mark, item, time 按住 E 幾秒, verb 動詞（不填 = 安裝） }：安裝後物品消耗掉
@@ -170,6 +170,136 @@ export const QUESTS = [
     rewards: { money: 4000, items: [['rune_echo', 1]], trust: TRUST_REWARD.quest, meets: ['sai'] },
   },
 
+  {
+    id: 'otto_minecart', trader: 'otto', requires: 'otto_ship', needsMap: 'harbor', title: '山上的回信',
+    story: [
+      '公會在斷風山驛有間驛站，山路封了以後，兩個月沒有回信。',
+      '港城的車夫說，城外礦場還有礦車進山，運礦石，也順便載人。',
+    ],
+    accept: ['「出港城往西北走，到礦場的山口。跟車夫報公會的名字，他會載你。」', '「山上比港城難應付。裝備不夠，就先別去。」'],
+    complete: ['「路是通的。那信就能照送了。」', '「車夫說，驛站的人上個月還拿兩袋馬鈴薯跟他換煤。還會討價還價，就是沒事。」'],
+    objectives: [{ type: 'transit', map: 'harbor', exit: '往山驛的礦車道', to: 'windpass' }],
+    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+  },
+
+  // ---------- 主線：三條同時進行，各自走完後由「交貨夜」匯合（還沒做，見 docs/story.md）----------
+  // 路（奧托）
+  {
+    id: 'otto_chairs', trader: 'otto', requires: 'otto_planks', title: '空椅子',
+    story: ['送藥的車夫又跑了一趟柳渡村，三包藥原封不動帶了回來。', '上次去，還有人在門口留下一籃蛋。'],
+    accept: ['「三戶都沒人應門。車夫說，窗子裡的桌椅還擺得好好的。」', '「去看一眼。人要是搬走了，我就把門牌劃掉。」'],
+    complete: ['「出得去的人，總會寫信回來。全村的信都是我在收。」', '「一封都沒有。」', '「門牌先不劃。」'],
+    objectives: [
+      { type: 'visit', map: 'ferry', x: 56, y: 166, r: 4, label: '西田農舍', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 169, y: 172, r: 3, label: '連棟民宅', mark: 'show' },
+      { type: 'visit', map: 'ferry', x: 201, y: 204, r: 4, label: '水磨坊', mark: 'show' },
+      {
+        type: 'talk', npc: 'oldneighbour', map: 'ferry', x: 159, y: 171, face: 0, label: '連棟民宅西側', mark: 'show',
+        lines: [
+          '「找隔壁的？別敲了。一家人都走了，夜裡走的。」',
+          '「他們交了申請，要出去的那種。沒幾天就有人來接，還有馬車坐呢。」',
+          '「西田那家也是，磨坊那個也是。運氣真好。」',
+          '「磨坊那個走了可惜。大旱那年，溪都見底了，就他家的磨照樣轉。」',
+          '「……就是走得急。湯還在桌上，是我幫他們倒掉的。」',
+        ],
+      },
+    ],
+    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'otto_recipient', trader: 'otto', requires: 'otto_chairs', title: '收件人',
+    story: ['三戶人離開前，都在公會留了轉信地址。奧托對了一遍，三張寫的是同一個門牌。'],
+    accept: ['「在港城，叫貨運代辦。三戶人總不會擠在同一間屋子裡。」', '「這封信隨便寫的，裡面只問一句平安。看誰來收。」'],
+    complete: ['「七件。」', '「那三戶，正好七個人。」', '「信先放我這裡。山上我有認識的人，我來問。」'],
+    give: [['q_askletter', 1]],
+    objectives: [{
+      type: 'talk', npc: 'freightclerk', item: 'q_askletter', map: 'harbor', x: 599, y: 211, face: -Math.PI / 2, label: '貨運代辦', mark: 'show',
+      lines: [
+        '「收信？這裡只收貨。」',
+        '「柳渡村來的……有，前幾天到的。七件。」',
+        '「沒在港城停，換了馬就往山上去了。」',
+        '「我只管件數。單子上沒有別的欄位。」',
+      ],
+    }],
+    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'otto_mountain', trader: 'otto', requires: ['otto_recipient', 'otto_minecart'], title: '山裡的收件人',
+    story: ['驛站回信了。那幾天有蓋著布的馬車經過，沒有停，一路往獵團的地盤去。'],
+    accept: ['「驛站的人只看到車過去。再往裡走，就要問獵團了。」', '「信交給守長屋的獵人。我替他寄過幾次東西。」', '「別動手。他們不收帝國人的信，但會收我的。」'],
+    complete: ['「所以門會開，只是不為我們開。」', '「有人手上有真的通行證。」', '「哪天你弄到一張，先拿來給我看。」'],
+    give: [['q_huntletter', 1]],
+    objectives: [{
+      type: 'talk', npc: 'lodgehunter', item: 'q_huntletter', map: 'windpass', x: 507, y: 38, face: 0, label: '獵團冬營長屋', mark: 'show',
+      lines: [
+        '「櫃檯那個老頭的信？……拿來。」',
+        '「蓋布的車，看過三次，都往舊關去。」',
+        '「舊關封著，連我們都過不去。他們的車一到，門就開了。」',
+        '「進去的時候很重，出來的時候很輕。」',
+        '「首領不見外人。你回去吧。」',
+      ],
+    }],
+    rewards: { money: 6000, trust: TRUST_REWARD.major },
+  },
+  // 人（瑪戈）
+  {
+    id: 'margot_passes', trader: 'margot', requires: 'margot_satchel', title: '假通行證',
+    story: ['公文袋找回來以後，瑪戈把三個月的報告重讀了一遍。', '其中兩份各附了一張沒收來的通行證，編號一模一樣。'],
+    accept: ['「印是對的，紙也是對的。但同一個編號，不該有兩張。」', '「證件是渡口關卡發的。我去問過，他們說這不歸我管。」', '「每發一張都要留存根。替我拿回來。」'],
+    complete: ['「存根上只有一張。另一張是假的，蓋的卻是真的印。」', '「所以做假證的人不在外面，就坐在關卡裡。」', '「想買一張離開的話，先別急。你分不出來，我也分不出來。」'],
+    objectives: [{ type: 'retrieve', item: 'q_stubs', map: 'ferry', area: '渡口關卡稅務堡的檔案室', spots: [[372, 140], [369, 140], [374, 136], [381, 137]] }],
+    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'margot_hush', trader: 'margot', requires: 'margot_passes', title: '封口費',
+    story: ['瑪戈查了關卡書記官的薪水。他一個月領四十，上個月卻買了一匹馬。'],
+    accept: ['「錢不是關卡給的。有人每個月送到溪東貨棧，他自己去拿。」', '「收錢就要簽收。把付款單拿回來。」'],
+    complete: ['「證件的錢，我料到了。最後這筆不是。」', '「河灣，四個人。沒有報告，也沒有人報案。」', '「……你認得這個日期。」', '「我不問。哪天你想說，再來找我。」'],
+    objectives: [{ type: 'retrieve', item: 'q_payslip', map: 'ferry', area: '柳渡上村的溪東貨棧', spots: [[222, 132], [225, 130], [219, 136], [227, 133]] }],
+    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'margot_collector', trader: 'margot', requires: 'margot_hush', title: '買路錢',
+    story: ['收申請的人叫歐德，稅務堡的徵收官。有些名字他會畫上紅圈，親自去接。'],
+    accept: [
+      '「申請書的最後一欄，你念給我聽。」',
+      '「『會施術者優先放行，據實填寫，概不追究。』……公會沒有這種規定。」',
+      '「填了『會』的人，名字就會被圈起來。你去圈一個自己的，他就會來。」',
+      '「我沒有人手可以派。你可以不去。」',
+    ],
+    complete: ['「公會抓到魔術師，從來不留活口。這不光彩，但這是規矩。」', '「他們卻要活的。」', '「{名字}。名冊上有你的名字了，我這裡也有。」'],
+    objectives: [{ type: 'operation', op: 'ferry_collector' }],
+    rewards: { money: 6000, trust: TRUST_REWARD.major },
+  },
+  // 貨（博爾明、賽伊）
+  {
+    id: 'merrick_forty', trader: 'merrick', requires: 'merrick_guest', title: '不是我的貨',
+    story: ['裝貨區的人來收倉租，一收就是四十箱。', '博爾明說，他這輩子沒租過那麼多。'],
+    accept: ['「四十箱！蓋的還是我的印！我有四十箱貨的話，早就賣掉了！」', '「去貨棚撕一張標籤回來。我倒要看看，是誰冒充我！」'],
+    complete: ['「假的！船帆畫反了，這船開得出去才有鬼！」', '「底下還貼著一張……圓圈裡一支往下的箭。沒見過這家商號。」', '「倉租我先付了。……別這樣看我，做生意總有這種事。」'],
+    objectives: [{ type: 'retrieve', item: 'q_tag', map: 'harbor', area: '裝貨區的三座貨棚', spots: [[581, 285], [586, 288], [585, 314], [578, 315], [583, 334], [587, 336]] }],
+    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'sai_unsigned', trader: 'sai', requires: 'merrick_forty', title: '沒有署名的銀片',
+    story: ['博爾明把標籤上的記號描了一份，到處問人。賽伊看了一眼，就把紙燒了。'],
+    accept: ['「這個記號，我見過一次。」', '「造船廠的木工房，有人寄賣一枚銀片。一直沒人買，因為沒人看得懂。」', '「拿來給我。路上別給人看。」'],
+    complete: ['「刻得太深，銀片承受不住。這只是拿來練習的。」', '「銀很粗，不是港城的。山上的礦才出這種。」', '「這刻工……像我哥哥。他失蹤很久了。」', '「別告訴博爾明。他會拿去當招牌。」'],
+    objectives: [{ type: 'retrieve', item: 'q_token', map: 'harbor', area: '倉庫與造船廠的木工房', spots: [[373, 245], [374, 248], [378, 247]] }],
+    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+  },
+  {
+    id: 'sai_ore', trader: 'sai', requires: ['sai_unsigned', 'otto_minecart'], title: '礦石的去向',
+    story: ['有輛礦車翻在山驛的路邊，車上的粗銀撒了一地，好幾天了，沒有人撿。'],
+    accept: ['「沒有人撿，是因為他們知道那是誰的。」', '「車身上有編號，記下來。」', '「再去港城的裝貨區，找同一個編號。」'],
+    complete: ['「同一個編號。銀從山上下來，進了貨棚，就沒有再出來。」', '「四十箱，不是要賣的。是在等人來拿。」', '「哪天來拿，我會打聽到。」', '「到時候我也去。」'],
+    objectives: [
+      { type: 'visit', map: 'windpass', x: 333, y: 353, r: 4, label: '翻覆的礦車', mark: 'show' },
+      { type: 'visit', after: 0, map: 'harbor', x: 585, y: 334, r: 3, label: '編號相同的貨箱', mark: 'show' },
+    ],
+    rewards: { money: 7000, trust: TRUST_REWARD.major },
+  },
+
   // ---------- 支線 ----------
   {
     id: 'otto_rent', trader: 'otto', side: true, requires: 'otto_register', title: '房錢',
@@ -194,17 +324,6 @@ export const QUESTS = [
     complete: ['「橋上沒人收錢了。報告我照實寫：來歷不明，已排除。」', '「村民以為是公會派人來管的。……就讓他們這樣想吧。」'],
     objectives: [{ type: 'kill', count: 4, target: { faction: 'witch' }, map: 'ferry' }],
     rewards: { money: 2500, items: [['bolt', 40]], trust: TRUST_REWARD.quest },
-  },
-  {
-    id: 'otto_minecart', trader: 'otto', side: true, requires: 'otto_ship', needsMap: 'harbor', title: '山上的回信',
-    story: [
-      '公會在斷風山驛有間驛站，山路封了以後，兩個月沒有回信。',
-      '港城的車夫說，城外礦場還有礦車進山，運礦石，也順便載人。',
-    ],
-    accept: ['「出港城往西北走，到礦場的山口。跟車夫報公會的名字，他會載你。」', '「山上比港城難應付。裝備不夠，就先別去。」'],
-    complete: ['「路是通的。那信就能照送了。」', '「車夫說，驛站的人上個月還拿兩袋馬鈴薯跟他換煤。還會討價還價，就是沒事。」'],
-    objectives: [{ type: 'transit', map: 'harbor', exit: '往山驛的礦車道', to: 'windpass' }],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_demo', trader: 'merrick', side: true, requires: 'otto_ship', title: '現場示範',
@@ -481,6 +600,9 @@ export const QUESTS = [
   },
 ];
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+
+/** 前置任務的 id 清單 */
+export const requiresOf = (q) => [q.requires ?? []].flat();
 
 /** 目標需要的數量（地點、道具、對話 = 1） */
 export const objNeed = (o) => (o.type === 'pay' ? o.amount : o.type === 'kill' || o.type === 'handover' ? o.count : 1);

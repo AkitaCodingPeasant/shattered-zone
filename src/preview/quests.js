@@ -1,4 +1,4 @@
-import { QUESTS, QUEST } from '../data/quests.js';
+import { QUESTS, QUEST, requiresOf } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { OPERATION } from '../data/operations.js';
 import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER } from '../data/traders.js';
@@ -25,17 +25,27 @@ const sum = (list, f) => list.reduce((n, x) => n + (f(x) || 0), 0);
 const problems = [];
 /** 從第一個任務到 q 的前置任務（含 q） */
 function chainOf(q) {
-  const chain = [];
-  for (let x = q; x; x = QUEST[x.requires]) {
-    if (chain.includes(x)) { problems.push(`「${q.title}」的前置任務繞成一圈`); break; }
-    chain.unshift(x);
-    if (x.requires && !QUEST[x.requires]) problems.push(`「${x.title}」的前置任務 ${x.requires} 不存在`);
-  }
+  const chain = [], path = [];
+  const add = (x) => {
+    if (path.includes(x)) { problems.push(`「${q.title}」的前置任務繞成一圈`); return; }
+    if (chain.includes(x)) return;
+    path.push(x);
+    for (const id of requiresOf(x)) {
+      if (QUEST[id]) add(QUEST[id]);
+      else if (x === q) problems.push(`「${x.title}」的前置任務 ${id} 不存在`);
+    }
+    path.pop();
+    chain.push(x);
+  };
+  add(q);
   return chain;
 }
 const CHAIN = Object.fromEntries(QUESTS.map((q) => [q.id, chainOf(q)]));
-const stepOf = (q) => CHAIN[q.id].length;
-const nextOf = (q) => QUESTS.filter((x) => x.requires === q.id);
+/** 第幾步：有好幾個前置時算最長的那條 */
+const STEP = {};
+for (const q of Object.values(CHAIN).flat()) STEP[q.id] ??= 1 + Math.max(0, ...requiresOf(q).map((id) => STEP[id] ?? 0));
+const stepOf = (q) => STEP[q.id];
+const nextOf = (q) => QUESTS.filter((x) => requiresOf(x).includes(q.id));
 const levelOf = (trust) => TRUST_STEPS.filter((n) => trust >= n).length;
 const lineTag = (q) => `<span class="tag ${q.side ? '' : 'main'}">${q.side ? '支線' : '主線'}</span>`;
 /** 依步驟排序，同一步主線在前 */
@@ -137,10 +147,10 @@ function drawLines() {
   svg.setAttribute('height', flow.scrollHeight);
   const card = (id) => flow.querySelector(`[data-quest="${id}"]`);
   const hot = new Set(CHAIN[state.id].map((q) => q.id));
-  svg.innerHTML = QUESTS.filter((q) => QUEST[q.requires])
-    .sort((a, b) => hot.has(a.id) - hot.has(b.id) || !!b.side - !!a.side) // 亮的、主線畫在上面
-    .map((q) => {
-      const a = card(q.requires), b = card(q.id);
+  svg.innerHTML = QUESTS.flatMap((q) => requiresOf(q).filter((id) => QUEST[id]).map((from) => ({ q, from })))
+    .sort(({ q: a }, { q: b }) => hot.has(a.id) - hot.has(b.id) || !!b.side - !!a.side) // 亮的、主線畫在上面
+    .map(({ q, from }) => {
+      const a = card(from), b = card(q.id);
       const x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + 22, x2 = b.offsetLeft, y2 = b.offsetTop + 22, mid = (x1 + x2) / 2;
       return `<path class="${q.side ? '' : 'main'} ${hot.has(q.id) ? 'hot' : ''}" d="M${x1} ${y1}H${mid}V${y2}H${x2}M${x2 - 6} ${y2 - 5}L${x2 - 1} ${y2}L${x2 - 6} ${y2 + 5}"/>`;
     }).join('');
@@ -152,7 +162,7 @@ function renderList() {
     ORDERED.map((q) => {
       const rw = q.rewards || {};
       return `<tr data-quest="${q.id}"><td class="nw">${stepOf(q)} ${lineTag(q)}</td><td class="nw"><button class="link" data-quest="${q.id}">${esc(q.title)}</button></td><td class="nw">${TRADER[q.trader].person}</td>
-        <td class="nw">${esc(QUEST[q.requires]?.title ?? '—')}</td><td class="nw">${PLACES[q.id].map((id) => esc(placeName(id))).join('<br>')}</td><td><ul>${q.objectives.map((o) => `<li>${esc(objText(o))}</li>`).join('')}</ul></td>
+        <td class="nw">${requiresOf(q).map((id) => esc(QUEST[id]?.title ?? id)).join('<br>') || '—'}</td><td class="nw">${PLACES[q.id].map((id) => esc(placeName(id))).join('<br>')}</td><td><ul>${q.objectives.map((o) => `<li>${esc(objText(o))}</li>`).join('')}</ul></td>
         <td class="r money">${rw.money ? money(rw.money) : '—'}</td><td class="r trust">${rw.trust ? `+${rw.trust}` : '—'}</td>
         <td><span class="rw">${(rw.items || []).map(itemHTML).join('')}${opensOf(rw).map((t) => `<span class="open">${esc(t)}</span>`).join('')}</span></td></tr>`;
     }).join('')}</tbody></table><p id="empty" class="dim">這個地點還沒有任務。</p>`;
@@ -186,7 +196,7 @@ function renderDetail(q) {
     ${lineTag(q)} <span class="dim">第 ${stepOf(q)} 步・${t.person}（${t.name}）</span>
     <h2>${esc(q.title)}</h2>
     <h3>順序</h3>
-    <p>前置：${q.requires ? QUEST[q.requires] ? questLinks([QUEST[q.requires]]) : `<span class="bad">${esc(q.requires)}（不存在）</span>` : '無，一開始就能接'}</p>
+    <p>前置：${requiresOf(q).map((id) => (QUEST[id] ? questLinks([QUEST[id]]) : `<span class="bad">${esc(id)}（不存在）</span>`)).join('、') || '無，一開始就能接'}</p>
     <p>接著開放：${next.length ? questLinks(next) : '沒有後續任務'}</p>
     <h3>目標</h3><ul>${q.objectives.map((o) => goalHTML(q, o)).join('')}</ul>
     ${q.give ? `<h3>接受時寄出的任務物品</h3><div class="rw">${q.give.map(itemHTML).join('')}</div>` : ''}

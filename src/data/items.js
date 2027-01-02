@@ -215,7 +215,7 @@ export const ITEMS = {
   // noVault：接了任務才會在戰局裡出現、要帶出來的道具，不能放進貼身鐵匣；弄丟了下一局會再出現（見 data/quests.js 的 retrieve）
   q_ledger:  { name: '徵稅名冊', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '柳渡村的戶口與稅額。有些名字旁邊畫了紅圈。' },
   q_waybill: { name: '押運單', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '渡口關卡開出的單子，貨物欄只寫了件數與重量。' },
-  q_tag:     { name: '掉包的貨箱標籤', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '兩張標籤疊在一起，上面那張蓋著博爾明商會的假印。' },
+  q_tag:     { name: '貨箱標籤', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '兩張標籤疊在一起，上面那張蓋著博爾明商會的印。' },
   q_seal:    { name: '稅務所的印', cat: 'quest', quest: true, value: 0, stack: 1, desc: '蓋下去是一個紅圈。印泥還沒乾。' },
   q_token:   { name: '沒有署名的銀片', cat: 'quest', quest: true, value: 0, stack: 1, desc: '符文工匠都會在背面刻上名號，這一片被磨平了。' },
 
@@ -225,6 +225,10 @@ export const ITEMS = {
   q_nameplate: { name: '公會登記牌', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '木牌上燒著名字，邊緣燻黑了。' },
   q_letters: { name: '一捆信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '寄往斷風山驛的信，最早的一封是兩個月前。' },
   q_borderletter: { name: '母親的信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '信封摺得很整齊，收件人只寫了一個小名。' },
+  q_askletter: { name: '奧托的問候信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '收件人寫了三個名字，地址只有一個。' },
+  q_huntletter: { name: '給獵人的信', cat: 'quest', quest: true, value: 0, stack: 1, desc: '信封上畫了一片葉子，沒有寫字。' },
+  q_stubs:   { name: '發證存根', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '一疊裁下來的紙邊，每張都有編號，沒有一個重複。' },
+  q_payslip: { name: '付款單', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '大多是每月一筆，註明「證件」。最後一筆日期不同，寫著「河灣，四人，結清」。' },
   q_herbs: { name: '一箱藥材', cat: 'quest', quest: true, value: 0, stack: 1, desc: '曬乾的草藥和幾瓶藥水。箱子上沒有寫寄件人。' },
   q_fireworks: { name: '一箱樣品煙火', cat: 'quest', quest: true, value: 0, stack: 1, desc: '貼著紙條：「免費！請離爐子遠一點！」' },
   q_gunlocks: { name: '一箱槍機', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '零件全用油紙包著，沒有人拆過。' },
