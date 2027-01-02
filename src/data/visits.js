@@ -3,6 +3,7 @@
  *
  * 欄位：
  *   id      記在 save.visit（等著播的拜訪）
+ *   name    特殊事件模擬器清單上的名稱，三段連著播
  *   quest   這個任務的進度到了才會來
  *   goal    目標序號（從 0 起）：那個目標達成就算；不填 = 任務要交付完
  *   unless  已經接過這個任務就不來了（舊存檔早就過了這一段）
@@ -10,8 +11,8 @@
  *   gift    看完後寄到信箱的東西 { title 信件標題, text 內文, items: [[物品 id, 數量]] }
  */
 export const VISITS = [
-  { id: 'margot', quest: 'otto_kiln', goal: 0, unless: 'margot_satchel', scenes: ['margot_visit', 'margot_war', 'margot_leave'] },
-  { id: 'sai', quest: 'merrick_guest', scenes: ['sai_visit', 'sai_night', 'sai_leave'],
+  { id: 'margot', name: '瑪戈來訪', quest: 'otto_kiln', goal: 0, unless: 'margot_satchel', scenes: ['margot_visit', 'margot_war', 'margot_leave'] },
+  { id: 'sai', name: '賽伊來訪', quest: 'merrick_guest', scenes: ['sai_visit', 'sai_night', 'sai_leave'],
     gift: { title: '桌上的銀片', text: '「下次要付錢。」', items: [['rune_reveal', 1]] } },
 ];
 export const VISIT = Object.fromEntries(VISITS.map((v) => [v.id, v]));

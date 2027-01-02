@@ -517,7 +517,8 @@ export const CUTSCENES = [
       // 街上的人看見窗裡的光
       { act: { mage: { face: 0 } }, move: { w0: { to: [480.4, 176], speed: 2.6 }, w1: { to: [481.5, 176.8], speed: 2.6 } }, sound: 'march', light: { time: 0 }, line: { name: '賽伊', text: '「被看見一次，就沒有下一次。」', time: 3.6, over: true },
         camera: [{ at: [480.8, 177.4], zoom: 0.26, yaw: 14, pitch: 7, lift: 1, fov: 44 }, { at: [480.8, 176], zoom: 0.21, yaw: 4, pitch: 5, lift: 1, fov: 44, time: 2, ease: 'linear' }], wait: 1.9 },
-      { act: { w0: { at: [480.5, 174.6], face: 180 }, w1: { at: [481.3, 175.6], face: 180 } }, move: { w0: { to: [480.5, 172.6], run: true }, w1: { to: [481.4, 173.6], run: true }, mage: { to: [479.4, 166.8], speed: 2.4, face: 20, back: true } }, sound: ['slam', 'creak'], shake: 0.5, light: { color: 0xffd6a0, power: 1.2 },
+      // 破門，他往後退，被桌子擋住
+      { act: { w0: { at: [480.5, 174.8], face: 180 }, w1: { at: [481.3, 175.8], face: 180 }, mage: { at: [480, 171.2], face: 8 } }, move: { w0: { to: [480.5, 173.2], run: true }, w1: { to: [481.5, 173.6], run: true }, mage: { to: [479.9, 169.25], speed: 2.4, face: 8, back: true } }, sound: ['slam', 'creak'], shake: 0.5, light: { color: 0xffd6a0, power: 1.2 },
         camera: [{ at: 'mage', follow: true, zoom: 0.11, yaw: 20, pitch: 2, lift: 1, fov: 42, roll: 4, sway: 1.6 }, { at: 'mage', follow: true, zoom: 0.095, yaw: 14, pitch: 2, lift: 1.02, fov: 42, roll: 0, time: 0.9, ease: 'out', sway: 1.6 }], wait: 0.9 },
       { act: { w0: { aim: true } }, camera: [{ at: 'w0', zoom: 0.1, yaw: 166, pitch: -2, lift: 1.05, fov: 40, roll: -4 }, { at: 'w0', zoom: 0.09, yaw: 172, pitch: -2, lift: 1.08, fov: 40, roll: 0, time: 0.7, ease: 'out' }], wait: 0.55 },
       { act: { lamp: { lamp: false } }, sound: 'flick', light: { color: 0x6a86c8, power: 0.05, time: 0.08 }, wait: 0.5 },

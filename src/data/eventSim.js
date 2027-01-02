@@ -2,6 +2,7 @@ import { CUTSCENES } from './cutscenes.js';
 import { OPERATIONS, OPERATION } from './operations.js';
 import { localSimList } from './localEvents.js';
 import { eventSimList } from './raidEvents.js';
+import { VISITS } from './visits.js';
 
 /**
  * 模擬器的移動工具（game/simTravel.js）。距離是公尺
@@ -37,6 +38,17 @@ function stageSpawn(op, stage) {
   return at ?? [op.trigger.x, op.trigger.y];
 }
 
+/** 單獨播放的演出；商人來訪的三段合成一項，chain 是連著播的演出 id */
+const sceneItem = (s, name = s.name ?? s.id, chain = null) => ({
+  kind: 'scene', id: s.id, name: name + sample(s), map: s.sim?.map ?? s.on?.map ?? OPERATION[s.on?.op]?.map, note: `${chain ? '三段連著播' : '只播這一段'}，播完或按住空白鍵跳過後回到這裡。`,
+  starts: [{ name: '從頭播放', setup: { spawn: s.sim?.player ?? null, chain } }],
+});
+const sceneList = () => CUTSCENES.flatMap((s) => {
+  const visit = VISITS.find((v) => v.scenes.includes(s.id));
+  if (!visit) return sceneItem(s);
+  return visit.scenes[0] === s.id ? sceneItem(s, visit.name, visit.scenes) : [];
+});
+
 /** 模擬器的類型與各自的清單，byMap = 先選地點再選事件；stageText(階段) 回傳階段的目標文字。每個起點的 setup 交給 Raid 的 event */
 export function eventGroups(stageText) {
   return [
@@ -52,9 +64,6 @@ export function eventGroups(stageText) {
         ...op.stages.map((s, i) => ({ name: `第 ${i + 1} 階段：${s.text ?? stageText(s)}`, setup: { spawn: stageSpawn(op, i), stage: i } })),
       ],
     })) },
-    { name: '演出', events: CUTSCENES.map((s) => ({
-      kind: 'scene', id: s.id, name: (s.name ?? s.id) + sample(s), map: s.sim?.map ?? s.on?.map ?? OPERATION[s.on?.op]?.map, note: '只播這一段，播完或按住空白鍵跳過後回到這裡。',
-      starts: [{ name: '從頭播放', setup: { spawn: s.sim?.player ?? null } }],
-    })) },
+    { name: '演出', events: sceneList() },
   ].map((g) => ({ ...g, events: g.events.filter((e) => e.map) })).filter((g) => g.events.length);
 }

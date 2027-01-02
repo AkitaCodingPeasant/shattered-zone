@@ -536,11 +536,16 @@ function onOpeningEnd(res) {
 
 /** 接著播別張地圖的演出（用演出的 sim 安排），載入時蓋黑。播完、放棄或載入失敗都執行 then(有沒有跳過) */
 async function playScene(id, then) {
-  closeRaid();
+  if (raid) closeRaid();
   state = 'scene';
   raidUI.cinema.hold('#000');
   const { map, player, clock } = CUTSCENE[id].sim;
   if (!await deploy(null, { event: { kind: 'scene', id, map, clock, spawn: player, then } })) then(true);
+}
+
+/** 特殊事件模擬器：連著播幾段演出，不寫存檔。跳過任何一段就回設定畫面 */
+function playChain([id, ...rest]) {
+  playScene(id, (skipped) => { if (rest.length && !skipped) playChain(rest); else goEventSimulator(); });
 }
 
 /** 單獨播放的演出結束：特殊事件模擬器回設定畫面，任務的演出接著做 then */
@@ -705,7 +710,7 @@ document.getElementById('btn-boss-sim').addEventListener('click', goBossSimulato
 document.getElementById('btn-arena').addEventListener('click', goArena);
 document.getElementById('btn-achievements').addEventListener('click', goAchievements);
 document.getElementById('btn-event-sim').addEventListener('click', goEventSimulator);
-bindEventSimulator((event) => deploy(null, { event }), goMenu);
+bindEventSimulator((event) => (event.chain ? playChain(event.chain) : deploy(null, { event })), goMenu);
 document.getElementById('result-btns').addEventListener('click', stopMusic);
 document.getElementById('btn-result-ok').addEventListener('click', (e) => {
   if (resultFromOpening) deploy(null, { opening: true, button: e.currentTarget });
