@@ -251,11 +251,11 @@ export const QUESTS = [
     rewards: { money: 4000, trust: TRUST_REWARD.quest },
   },
   {
-    id: 'margot_hush', trader: 'margot', requires: 'margot_passes', title: '封口費',
+    id: 'margot_hush', trader: 'margot', requires: 'margot_passes', needsMap: 'harbor', title: '封口費',
     story: ['瑪戈查了關卡書記官的薪水。他一個月領四十，上個月卻買了一匹馬。'],
-    accept: ['「錢不是關卡給的。有人每個月送到溪東貨棧，他自己去拿。」', '「收錢就要簽收。把付款單拿回來。」'],
+    accept: ['「錢不是關卡給的。他每個月搭船去一趟港城，到碼頭管理所領。」', '「收錢就要簽收。把付款單拿回來。」'],
     complete: ['「證件的錢，我料到了。最後這筆不是。」', '「河灣，四個人。沒有報告，也沒有人報案。」', '「……你認得這個日期。」', '「我不問。哪天你想說，再來找我。」'],
-    objectives: [{ type: 'retrieve', item: 'q_payslip', map: 'ferry', area: '柳渡上村的溪東貨棧', spots: [[222, 132], [225, 130], [219, 136], [227, 133]] }],
+    objectives: [{ type: 'retrieve', item: 'q_payslip', map: 'harbor', area: '南岸倉庫街的碼頭管理所', spots: [[336, 324], [333, 325], [342, 325], [344, 328]] }],
     rewards: { money: 4000, trust: TRUST_REWARD.quest },
   },
   {
