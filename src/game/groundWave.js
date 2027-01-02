@@ -15,6 +15,15 @@ const ECHO = { gap: 0.7, life: 0.3, opacity: 0.28 }; // 沿路的殘影
 const SCAR = { length: 1.5, width: 0.13, life: 0.55 }; // 地面的刀痕，強化後底下多一道黑邊
 const SPARK = 0xbfe0ff, DARK = 0x060606;
 
+/** 雜訊函式，quakeArt.js 也用 */
+export const NOISE = `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}`;
+
 const vertexShader = `
 attribute float flat01;
 varying vec2 vUv;
@@ -30,12 +39,7 @@ const fragmentShader = `
 uniform float fade, time, ink, seed;
 varying vec2 vUv;
 varying float vFlat;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+${NOISE}
 void main() {
   float u = vUv.x, v = vUv.y;
   float ends = 1.0 - smoothstep(0.72, 1.0, abs(u));

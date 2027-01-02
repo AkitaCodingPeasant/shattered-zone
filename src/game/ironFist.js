@@ -8,6 +8,7 @@ import {
   IRON_FIST_ATTACKS, IRON_FIST_STUN_DURATION, IRON_FIST_TAKEOFF, ironFistAttackTime, ironFistFrame, ironFistStunMotionAt,
 } from './ironFistMotion.js';
 import { makeMeleeShape } from './models.js';
+import { chargeWave, takeoffDust, wallCrash } from './quakeArt.js';
 import { advanceQuakeLeap, startQuakeLeap } from './runes.js';
 
 const PROFILE = {
@@ -17,8 +18,8 @@ const PROFILE = {
   attacks: { mercenary: true }, // 獵巫者對傭兵只是戒備，鐵拳看到就打
 };
 const PUNCHES = [
-  { bash: true, damage: 65, pen: 5, width: 1.02, range: 1.72, knock: 6.8, stagger: 0.35 },
-  { bash: true, damage: 65, pen: 5, width: 1.42, range: 1.85, knock: 7.5, stagger: 0.45, heavy: true },
+  { bash: true, fist: true, damage: 65, pen: 5, width: 1.02, range: 1.72, knock: 6.8, stagger: 0.35 },
+  { bash: true, fist: true, damage: 65, pen: 5, width: 1.42, range: 1.85, knock: 7.5, stagger: 0.45, heavy: true },
 ];
 const DASH = { windup: 0.27, speed: 13.2, seconds: 1.14, maxTurn: 0.24, turnRate: 0.56 };
 const GROUND_HIT = {
@@ -136,7 +137,8 @@ export class IronFist extends Enemy {
     a.t += dt;
     if (a.kind === 'dashWindup') {
       if (a.t >= DASH.windup) {
-        this.attack = { kind: 'dash', t: 0, heading: a.heading };
+        const dash = this.attack = { kind: 'dash', t: 0, heading: a.heading };
+        chargeWave(this.raid.effects, this, () => this.attack === dash && !this.dead);
         this.raid.enemySound(this, 'rush');
       }
       return;
@@ -152,7 +154,10 @@ export class IronFist extends Enemy {
     }
     if (a.kind === 'leap') {
       const takeoff = IRON_FIST_TAKEOFF;
-      if (!this.leap && oldT <= takeoff && a.t >= takeoff) this.leap = startQuakeLeap(world, this.pos, a.to, RUNES.quake);
+      if (!this.leap && oldT <= takeoff && a.t >= takeoff) {
+        this.leap = startQuakeLeap(world, this.pos, a.to, RUNES.quake);
+        takeoffDust(this.raid.effects, this.pos);
+      }
       if (this.leap) {
         this.jumpY = advanceQuakeLeap(world, this, this.leap, a.t - Math.max(oldT, takeoff));
         if (this.jumpY == null) {
@@ -182,7 +187,7 @@ export class IronFist extends Enemy {
       this.endAttack(0.38);
       this.staggerT = IRON_FIST_STUN_DURATION;
       this.wallStunUntil = this.raid.elapsed + IRON_FIST_STUN_DURATION;
-      this.raid.effects.dust(this.pos);
+      wallCrash(this.raid.effects, this.pos, this.yaw);
       this.raid.enemySound(this, 'impact');
     } else if (target?.alive && Math.hypot(this.pos.x - target.pos.x, this.pos.z - target.pos.z) < 1.48 &&
       !world.bigGap(this.pos.y, target.pos.y) && world.hasLOS(this.pos.x, this.pos.z, target.pos.x, target.pos.z, this.pos.y)) {

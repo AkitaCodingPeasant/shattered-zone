@@ -3,6 +3,7 @@ import { RUNES, MANA, RUNE_SLOTS } from '../data/runes.js';
 import { ITEMS } from '../data/items.js';
 import { CELL } from '../config.js';
 import { turnToward } from '../core/util.js';
+import { chargeWave, takeoffDust } from './quakeArt.js';
 
 /**
  * 符文手環：3 格符文銀片（Z／X／C）、魔力、各格冷卻、施放瞄準與震地擊的跳躍。
@@ -220,6 +221,7 @@ export class RuneBracelet {
     switch (def.type) {
       case 'leap':
         this.leap = startQuakeLeap(w, o, to, def);
+        takeoffDust(this.raid.effects, o);
         break;
       case 'blink':
         this.raid.blink(this.owner, to, def);
@@ -271,13 +273,13 @@ export class RuneBracelet {
     const C = this.charge, def = C.def, o = this.owner, raid = this.raid;
     C.t += dt;
     if (C.t < def.windup) return;
+    if (!C.wave) { C.wave = true; chargeWave(raid.effects, o, () => this.charge === C && o.alive, false); }
     const aim = raid.rawAim;
     if (aim) C.heading = turnToward(C.heading, Math.atan2(aim.x - o.pos.x, aim.z - o.pos.z), def.turnRate * dt);
     const step = Math.min(def.speed * dt, def.range - C.dist);
     const dx = Math.sin(C.heading), dz = Math.cos(C.heading);
     const wall = raid.world.move(o.pos, dx * step, dz * step, o.radius, true);
     C.dist += step;
-    if (Math.random() < 0.5) raid.effects.dust(o.pos);
     if (raid.chargeHit(o, dx, dz, def)) this.charge = null;
     else if (wall) {
       this.charge = null;

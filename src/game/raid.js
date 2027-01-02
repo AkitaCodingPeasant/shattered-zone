@@ -93,6 +93,7 @@ import { Reinforcements, inGarrison } from './reinforcements.js';
 import { BODY_LIMIT } from '../data/reinforcements.js';
 import { DAWN, LIGHTS, SKY_SHIFT, lightAt, passTime } from '../data/dayCycle.js';
 import { ENEMY_BLADE } from './meleeTrails.js';
+import { quake, wallCrash } from './quakeArt.js';
 import { makeWeaponMesh } from './models.js';
 import { buildCargoWagon, buildProp } from './propArt.js';
 import { makeChibi, poseChibi, setChibiArmor, setChibiPack, setChibiWeapon } from './chibi.js';
@@ -1821,7 +1822,8 @@ export class Raid {
       this.effects.impact(new THREE.Vector3(t.pos.x, t.pos.y + 1.1, t.pos.z), 0xd03030);
       hits++;
     }
-    this.effects.shockwave(pos, def.radius);
+    if (def.kind === 'ranged') this.effects.shockwave(pos, def.radius); // 砲彈與爆炸
+    else quake(this.effects, pos, def.radius, !isPlayer);
     if (isPlayer) {
       playLayers(GROUND.stomp, PLAYER_MELEE_VOLUME);
       this.shake = Math.min(this.shake + (hits ? 0.7 : 0.5), 1);
@@ -2057,7 +2059,7 @@ export class Raid {
   /** 蠻牛衝撞撞牆：自己暈眩 */
   chargeStun(owner, def) {
     owner.stunT = def.stun;
-    this.effects.dust(owner.pos);
+    wallCrash(this.effects, owner.pos, owner.yaw);
     if (owner === this.player) {
       playTone(94, 0.18, 0.3, 'triangle');
       this.shake = Math.min(this.shake + 0.4, 0.8);

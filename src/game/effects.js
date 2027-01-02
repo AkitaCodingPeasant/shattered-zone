@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { groundWaveEcho } from './groundWave.js';
+import { fistBlast, prewarmQuake } from './quakeArt.js';
 import { waveEcho } from './swordWave.js';
 import { makeTrail, spreadOf, startTrail, trailLife, trailStyle, TRAILS, updateTrail } from './meleeTrails.js';
 
@@ -211,7 +212,7 @@ const fadeCut = (e, k) => {
   e.to.copy(e.at).addScaledVector(e.along, half);
   faceStreak(e, e.width * k);
 };
-const _spray = new THREE.Vector3();
+const _spray = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * 子彈路徑的閃光與煙痕、命中、槍口閃光、火藥白煙、近戰刀光與斬痕。
@@ -437,12 +438,14 @@ export class Effects {
   /**
    * 近戰出手：地上鋪出攻擊範圍，橫斬與突刺加上刀光（見 meleeTrails.js）。
    * side 與 poseWeapon 一致（1 = 從 +x 掃向 -x）。下劈沒有刀光，落地推出一道地面波並揚起塵土。
+   * step.fist（鐵拳的拳頭）改成往前衝的拳風。
    * ink：黑色刀光，只剩刃口是白的（浪人強化後）。沒有指定 color 時範圍也是黑的。
    */
   slash(pos, yaw, step, tint = null, side = 1, ink = false) {
     const color = tint ?? (ink ? 0xffffff : BLADE_COLOR);
     const chop = trailStyle(step) === 'chop', style = chop ? 'ground' : trailStyle(step);
     this.trail('zone', pos, yaw, step, color, side, ink && tint === null);
+    if (step.fist) { fistBlast(this, pos, yaw, step); return; }
     if (ink) this.trail(style, pos, yaw, step, color, side, true);
     this.trail(style, pos, yaw, step, color, side, false, ink);
     if (!chop) return;
@@ -479,6 +482,20 @@ export class Effects {
     e.vel.set((Math.random() - 0.5) * 0.8, 0.9 + Math.random() * 0.9, (Math.random() - 0.5) * 0.8);
   }
 
+  /** 立起來的氣環，中心在 at、面向 normal（單位向量），擴開的方式由 tick 決定 */
+  airRing(at, normal, radius, color, tick) {
+    const e = this.spawn('airRing', () => {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      return { obj: new THREE.Mesh(ringGeo, mat), mat, vel: new THREE.Vector3() };
+    }, 0.24, 0.55, tick);
+    e.radius = radius;
+    e.mat.color.setHex(color);
+    e.obj.position.copy(at);
+    e.obj.quaternion.setFromUnitVectors(UP, normal);
+    e.obj.scale.setScalar(radius * 0.35);
+    return e;
+  }
+
   /**
    * 近戰命中：利器在目標身上留一道斬痕（突刺順著刺的方向），鈍器與盾擊、拳頭（bash）是一圈震波，橘色與 color 兩色的火花往攻擊方向噴。
    * yaw 是攻擊方向，side 是揮刀方向。沒打穿盔甲（blocked）時火花是淡黃與淡藍，而且往回彈。
@@ -511,7 +528,7 @@ export class Effects {
     e.obj.scale.setScalar(0.4);
   }
 
-  /** 震地擊落地：擴張的震波圈＋一圈塵土 */
+  /** 擴張的震波圈＋一圈塵土（震地擊與鐵拳砸地另用 quakeArt.js） */
   shockwave(pos, radius) {
     const e = this.spawn('ring', () => {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -556,6 +573,7 @@ export class Effects {
     this.slash(p, 0, step);
     waveEcho(this, 1, p, 0);
     groundWaveEcho(this, 1, p, 0);
+    prewarmQuake(this, p);
     this.meleeHit(p, 0, { blunt: true }, 0xffffff);
     // 沒有法線的幾何要另一組著色器：浪人的星芒與地面裂痕等
     this.spawn('bare', () => {
