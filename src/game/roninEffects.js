@@ -26,19 +26,6 @@ function coloredGeometry(positions, colors, index) {
   return geometry;
 }
 
-/** 兩端收尖的弧形刀光。at(角度, 半徑) 決定弧面方向，照揮刀順序排列以便逐步顯示。 */
-function crescent(from, to, radius, thickness, at) {
-  const steps = 32, positions = [], colors = [], index = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, angle = from + (to - from) * t;
-    const width = thickness * Math.sin(Math.PI * t) ** 0.7 + 0.01;
-    positions.push(...at(angle, radius), ...at(angle, radius - width));
-    colors.push(...EDGE, 1, ...GLOW, 0);
-    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  }
-  return coloredGeometry(positions, colors, index);
-}
-
 const SHAPES = {
   // 四角星芒
   glint: () => {
@@ -63,11 +50,6 @@ const SHAPES = {
     return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   },
 };
-
-// 衝擊波：貼地的弧形波前，加上中央豎起的刀氣。各道波共用幾何，材質各自淡出。
-const waveFront = crescent(-1.15, 1.15, 1, 0.5, (a, r) => [Math.sin(a) * r * 0.85, 0, (Math.cos(a) * r - 1) * 1.1]);
-const waveFin = crescent(-0.1, 1.9, 1.15, 0.6, (a, r) => [0, Math.max(0, Math.sin(a) * r), Math.cos(a) * r - 1.15]);
-waveFront.userData.shared = waveFin.userData.shared = true;
 
 const twinkle = (e, k) => {
   e.obj.scale.setScalar((0.5 + Math.sin(Math.PI * k) * 0.8) * e.size);
@@ -226,23 +208,6 @@ export class RoninEffects {
     }
     const near = 1 - Math.hypot(raid.player.pos.x - pos.x, raid.player.pos.z - pos.z) / 9;
     if (near > 0) raid.shake = Math.min(raid.shake + 0.45 * near, 1);
-  }
-
-  /** 一道衝擊波的網格，以及前進時沿路揚塵的回呼。 */
-  groundWave() {
-    const mesh = new THREE.Mesh(waveFront, lightMaterial({ vertexColors: true }));
-    const fin = new THREE.Mesh(waveFin, mesh.material);
-    fin.renderOrder = 8;
-    mesh.add(fin);
-    let next = 0.4;
-    return {
-      mesh,
-      onMove: (wave) => {
-        if (wave.dist < next) return;
-        next = wave.dist + 0.8;
-        this.raid.effects.dust({ x: wave.x + (Math.random() - 0.5) * 0.9, y: wave.y, z: wave.z + (Math.random() - 0.5) * 0.9 });
-      },
-    };
   }
 
   /** 刀光之外的點綴。from 是招式原點，move 要有 range 和 arc 或 width */
