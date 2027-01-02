@@ -15,5 +15,8 @@ export const QUEST_NPCS = {
   oldneighbour: { name: '隔壁的老婦人', look: { tunic: 0x59626b, accent: 0xb9ab8c, skin: 1, hairStyle: 'lowTied', hair: 4 }, armor: [null, null] },
   freightclerk: { name: '貨運辦事員', look: { tunic: 0x4a5a4c, accent: 0xd6cdb4, skin: 0, hairStyle: 'sidePart', hair: 2 }, armor: [null, null] },
   lodgehunter: { name: '守長屋的獵人', look: { faction: 'tribe', tunic: 0x54462f, skin: 1, hairStyle: 'shoulder', hair: 1 }, armor: [null, null] },
+  fishhusband: { name: '漁村的男人', look: { tunic: 0x46606b, accent: 0xb89b6a, skin: 2, hairStyle: 'tousled', hair: 1 }, armor: [null, null] },
+  fieldhand: { name: '佃農', look: { tunic: 0x6f6a3c, accent: 0xcdb98a, skin: 2, hairStyle: 'cropped', hair: 2 }, armor: [null, null] },
+  dojokeeper: { name: '守道場的老人', look: { tunic: 0x3f434d, accent: 0xa9a294, skin: 1, hairStyle: 'tied', hair: 4 }, armor: [null, null] },
   farmmother: { name: '漁家的母親', look: { tunic: 0x7a4f45, accent: 0xd8c9a8, skin: 0, hairStyle: 'lowTied', hair: 5 }, armor: [null, null] },
 };

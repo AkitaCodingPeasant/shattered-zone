@@ -13,8 +13,9 @@ import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf,
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, orderItem, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
 import { neededItems } from '../game/needs.js';
+import { builtName } from '../data/customOrders.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, recipeOpen, hasNeeds, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -94,6 +95,8 @@ const inFilter = (id) => (it) => { const { cat, holdAs } = ITEMS[it.id], { cats 
 const FILTER_TEXT = '篩選中只能拿出，不能放入倉庫';
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
+/** 改槍委託會交出哪一把 */
+const orderHint = (it) => (it ? `會交出${builtName(it)}` : '從倉庫扣除，鎖定或投保的不算');
 const itemsText = (list) => list.map(([id, n]) => `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`).join('、');
 
 export function showScreen(name) {
@@ -1386,7 +1389,7 @@ export class StashScreen {
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
       const cur = status === 'done' ? need : status === 'active' || fromStash(o) || o.type === 'pay' ? objProgress(save, q, i, stash) : 0;
-      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個${ITEMS[o.item].kit ? '沒用過的' : ''}）`) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
+      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個${ITEMS[o.item].kit ? '沒用過的' : ''}${hasDur({ id: o.item }) ? '，鎖定或投保的不算' : ''}）`) : '', o.type === 'custom' && status !== 'done' ? orderHint(orderItem(o, stash)) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
         <b>${cur >= need ? '✔' : o.type === 'pay' ? `$${fmt(cur)}/$${fmt(need)}` : `${cur}/${need}`}</b></li>`;
     }).join('');

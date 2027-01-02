@@ -5,6 +5,7 @@ import { TRADERS, TRADER, TRUST_STEPS, QUEST_GOODS, FIRST_TRADER } from '../data
 import { ITEMS, BOSS_NAMES } from '../data/items.js';
 import { BOSS_SPAWNS } from '../data/bossSpawns.js';
 import { DEPLOY_MAPS, DEFAULT_MAP, mapInfo } from '../data/map.js';
+import { orderText } from '../data/customOrders.js';
 import { objText, MODE_HINT } from '../game/quests.js';
 import { iconURL } from '../ui/itemIcons.js';
 
@@ -131,6 +132,8 @@ function shortGoal(o) {
   switch (o.type) {
     case 'handover': return `上交${ITEMS[o.item].name} ×${o.count}`;
     case 'retrieve': return `帶出${ITEMS[o.item].name}`;
+    case 'custom': return `改${orderText(o)}`;
+    case 'take': return `拿到${ITEMS[o.item].name}`;
     case 'talk': return `和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
     case 'visit': return `到${o.label}`;
     case 'plant': return `${o.verb ?? '安裝'}${ITEMS[o.item].name}`;
@@ -177,7 +180,7 @@ function goalHTML(q, o) {
   const extra = [];
   if (o.after != null) extra.push(`完成「${esc(shortGoal(q.objectives[o.after]))}」後開放`);
   if (MODE_HINT[o.mode]) extra.push(MODE_HINT[o.mode]);
-  if (o.type === 'retrieve') extra.push(`隨機出現在 ${o.spots.length} 個候選點之一：${o.spots.map(([x, y]) => mapLink(o.map, x, y, `${x},${y}`)).join(' ')}`);
+  if (o.spots) extra.push(`隨機出現在 ${o.spots.length} 個候選點之一：${o.spots.map(([x, y]) => mapLink(o.map, x, y, `${x},${y}`)).join(' ')}`);
   else if (o.x != null) extra.push(mapLink(o.map, o.x, o.y, '在地圖上看位置'));
   if (o.target?.boss && !o.map) extra.push(`出現地點：${bossMaps(o.target.boss).map((id) => mapInfo(id).name).join('、') || '還沒有正式出現點'}`);
   if (o.type === 'operation') {

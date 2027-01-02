@@ -171,6 +171,10 @@ class StashGrid extends Grid {
 
   /** 倉庫裡所有容器的格子（含鐵匣裡的容器） */
   boxes(items = this.items) { return items.map(boxGrid).filter(Boolean).flatMap((g) => [g, ...this.boxes(g.items)]); }
+  /** 倉庫與容器裡的每一件 */
+  allItems() { return [this, ...this.boxes()].flatMap((g) => g.items); }
+  /** 從倉庫或容器裡拿走這一件 */
+  takeOut(it) { return [this, ...this.boxes()].some((g) => g.remove(it)); }
   count(id) { return this.boxes().reduce((s, g) => s + g.count(id), super.count(id)); }
   consume(id, n) {
     let got = super.consume(id, n);
