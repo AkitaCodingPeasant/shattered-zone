@@ -24,7 +24,7 @@ export const CONTAINERS = {
     ['lamp', 4, 1, 1], ['helm_leather', 2, 1, 1], ['armor_leather', 1.5, 1, 1], ['bag_pouch', 2, 1, 1],
   ] },
   barrel: { label: '木桶', short: '桶', reveal: 0.4, grid: [4, 4], size: [1.7, 1.0, 0.85], foot: ['xx'], rolls: [2, 4], loot: [
-    ['salt', 24, 1, 4], ['rope', 10, 1, 2], ['chain', 5, 1, 1], ['spirits', 20, 1, 1], ['lamp_oil', 18, 1, 1], ['nails', 10, 2, 5], ['saltpeter', 6, 1, 2], ['powder_keg', 2, 1, 1], ['kit_basic', 2, 1, 1], ['kit_fine', 1, 1, 1],
+    ['salt', 24, 1, 4], ['rope', 10, 1, 2], ['chain', 5, 1, 1], ['spirits', 20, 1, 1], ['lamp_oil', 18, 1, 1], ['nails', 10, 2, 5], ['saltpeter', 6, 1, 2], ['sulfur', 3, 1, 1], ['powder_keg', 2, 1, 1], ['kit_basic', 2, 1, 1], ['kit_fine', 1, 1, 1],
   ] },
   sack: { label: '麻布袋堆', short: '袋', reveal: 0.4, grid: [4, 4], size: [1.6, 0.75, 0.9], foot: ['xx'], rolls: [2, 4], loot: [
     ['herbs', 24, 1, 4], ['tobacco', 22, 1, 3], ['salt', 16, 1, 3], ['leather', 12, 1, 3], ['cloth_bolt', 8, 1, 1], ['arrow', 6, 6, 14], ['kit_basic', 2.5, 1, 1], ['kit_fine', 1.5, 1, 1], ['bag_pouch', 2.5, 1, 1],

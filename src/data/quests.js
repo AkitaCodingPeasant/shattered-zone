@@ -124,7 +124,7 @@ export const QUESTS = [
     story: ['博爾明的火藥都是從島上運來的。海路一封，庫存只剩下幾桶，他打算自己配。'],
     accept: ['「硫磺、硝石，再加木炭。就這三樣，我家鄉的小孩都會背！」', '「這裡的人半年前還沒見過火藥呢。現在人人都想要一把槍。」'],
     complete: ['「成色不錯！來，退後兩步。……再退兩步。」', '「沒炸。很好，可以賣了。」'],
-    objectives: [{ type: 'handover', item: 'sulfur', count: 3 }, { type: 'handover', item: 'saltpeter', count: 3 }],
+    objectives: [{ type: 'handover', item: 'sulfur', count: 2 }, { type: 'handover', item: 'saltpeter', count: 3 }],
     rewards: { money: 1500, items: [['ball', 40]], trust: TRUST_REWARD.quest },
   },
   {
@@ -530,7 +530,7 @@ export const QUESTS = [
     complete: ['「他還是塞了東西給你？硫磺，他拿來治疥瘡的。收著吧。」', '「他以前替公會的人縫過傷口。沒收錢。」'],
     give: [['q_herbs', 1]],
     objectives: [{ type: 'plant', item: 'q_herbs', map: 'harbor', x: 459, y: 170, r: 3, label: '船醫診所', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 1000, items: [['sulfur', 3]], trust: TRUST_REWARD.minor },   // 剛好夠交主線「配料」：硫磺很難湊（一般箱子裡只有彈藥箱會出）
+    rewards: { money: 1000, items: [['sulfur', 3]], trust: TRUST_REWARD.minor },   // 夠交主線「配料」，避免卡關
   },
   {
     id: 'merrick_fireworks', trader: 'merrick', side: true, requires: 'merrick_mix', title: '試吃的攤位',
