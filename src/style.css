@@ -1004,7 +1004,8 @@ body.dragging-item, body.dragging-item .cell { cursor: grabbing !important; }
 .dt-lines { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
 .dt-lines div { border-bottom: 1px solid #252a25; padding-bottom: 2px; }
 .dt-needs h4 { margin: 8px 0 2px; color: #86aec9; }
-.dt-needs div { display: flex; justify-content: space-between; gap: 12px; line-height: 1.5; }
+.dt-needs h4 span { color: #d8d3c0; font-weight: 400; font-variant-numeric: tabular-nums; }
+.dt-needs :is(h4, div) { display: flex; justify-content: space-between; gap: 12px; line-height: 1.5; }
 .dt-needs b { color: #86aec9; font-variant-numeric: tabular-nums; }
 .dt-value { margin-top: 8px; color: #9aa39a; }
 .dt-value b { color: #8fdf7a; }

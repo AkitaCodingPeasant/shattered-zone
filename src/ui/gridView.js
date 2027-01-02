@@ -59,7 +59,7 @@ export function gridHTML(grid, src, opts = {}) {
  */
 export function detailHTML(item, { where, buttons, inner = '', flip = false, vs = null, needs = null }) {
   const { d, lines, kind, relic } = describeItem(item);
-  const uses = needsOf(needs, item);
+  const need = needsOf(needs, item);
   return `
     <div class="mp-head">
       <b class="${d.boss ? 'relic' : ''}"${rarityColor(d) ? ` style="color:${rarityColor(d)}"` : ''}>${d.name}</b><span class="dim">${kind}・${where}</span>
@@ -68,7 +68,7 @@ export function detailHTML(item, { where, buttons, inner = '', flip = false, vs 
     ${iconHTML(item, { cls: 'dt-icon' })}
     ${relic ? `<div class="dt-relic">★ ${relic}</div>` : ''}
     <div class="dt-lines">${lines.map((l) => `<div>${l}</div>`).join('')}</div>
-    ${uses ? `<div class="dt-needs"><h4>需要用到</h4>${uses.map((u) => `<div><span>${u.text}</span><b>×${u.n}</b></div>`).join('')}</div>` : ''}
+    ${need ? `<div class="dt-needs"><h4>需要用到<span>倉庫有 ${need.stored}</span></h4>${need.uses.map((u) => `<div><span>${u.text}</span><b>×${u.n}</b></div>`).join('')}</div>` : ''}
     ${gearCompareHTML(item, vs)}
     <div class="dt-value">價值 <b>$${fmt(itemValue(item))}</b>${item.qty > 1 ? `（×${item.qty}）` : ''}</div>
     ${inner}

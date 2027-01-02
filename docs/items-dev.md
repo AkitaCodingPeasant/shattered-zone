@@ -48,7 +48,7 @@
 - 倉庫的篩選種類在 `src/ui/screens.js` 的 `FILTERS`，比對物品的 `cat` 或 `holdAs`，圖示用 `icon` 指定的物品；新增 `cat` 時要歸進其中一種。篩選後的排法只供顯示（`Grid.compact()`），物品格仍帶真正的欄位與格子序號，收在容器裡的欄位名稱是 `in.stash/…`。玩家動手把東西收進倉庫的新操作要走 `StashScreen.putStash()`，篩選中才擋得住。
 - 倉庫的暫存欄位是 `save.table`（`save.js` 的 `tableGrid()`），只在倉庫畫面開著時有東西：離開前要通過 `StashScreen.tableEmpty()`，中途關掉遊戲則在讀檔時送回倉庫。快捷欄的數字鍵記在物品上（`it.hot`），規則在 `src/core/hotbar.js`；新的可使用物品要讓 `canHotkey()` 認得，並在 `Player.useHot()` 接上使用動作。
 - `src/ui/itemCell.js` 提供物品格與詳情說明。`itemIcons.js` 離屏算出每種物品的 3D 圖示並快取；介面一律用 `iconHTML()`，沒畫過的會排隊、每幀畫一點再補上，不要在介面裡直接呼叫會停住畫面的 `iconURL()`。`floatWin.js` 管理最多三個可拖曳的詳情視窗，內容用 `setContent()` 更新。`itemViewer.js` 是詳情視窗裡可旋轉的 3D 檢視，和圖示共用離屏渲染器。`gridView.js`、`modPanel.js` 與 `dragdrop.js` 管理欄位、改裝和拖放。
-- 物品格的藍框與詳情頁的「需要用到」讀 `src/game/needs.js` 的 `neededItems(save)`（任務要交的物品與各設施下一級的材料），畫面把它當 `needs` 傳給 `gridHTML()` 與 `detailHTML()`。戰局用出發時算好的 `raid.needs`。新增會升級的設施時，把它加進 `nextUpgrades()`
+- 物品格的藍框與詳情頁的「需要用到」讀 `src/game/needs.js` 的 `neededItems(save)`（任務要交的物品與各設施下一級的材料，以及倉庫裡的數量），畫面把它當 `needs` 傳給 `gridHTML()` 與 `detailHTML()`。戰局用出發時算好的 `raid.needs`。新增會升級的設施時，把它加進 `nextUpgrades()`
 
 - 倉庫的列數固定，滿了就放不下。玩家的操作用 `stash.add()`，整份放不放得下先問 `canAdd()`；非玩家操作送回來的東西用 `save.js` 的 `stashOrMail()`，放不下會寄到信箱。倉庫的 `addGrow()` 會無視等級，只給舊存檔轉換與 Dev 按鈕用。
 - 改了物品、背包、容器或武器架的尺寸，要把 `save.js` 的 `SIZE_VERSION` 加 1，舊存檔才會重排（`refitAll()`）。背包格數改變時，`factionPacks.js` 的 `STEPS` 與 `mercenaryTempers.js` 的 `cells` 也要一起看。背包最寬 6 格，介面的欄寬照這個留。
