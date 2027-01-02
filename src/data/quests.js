@@ -12,7 +12,7 @@ import { gunAmmo } from './ammo.js';
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落。story、accept、complete 可以寫 {名字}、{稱呼}（playerName.js）
  *   accept / complete  接受、交付時商人說的話（兩三句）
- *   give      接受時寄到信箱的物品 [[物品 id, 數量]]。任務物品遺失了可以在委託頁面重寄；一般物品（測試用的武器、彈藥）就是送玩家的，不重寄。通行證（items.js 的 pass）配合 transit 目標
+ *   give      接受時寄到信箱的物品 [[物品 id, 數量]]。任務物品弄丟了，戰局結束時自動補回倉庫；一般物品（測試用的武器、彈藥）就是送玩家的，不補。通行證（items.js 的 pass）配合 transit 目標
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
  *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS，或讓看信任等級的貨提早開放）,
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
@@ -337,7 +337,7 @@ export const QUESTS = [
     objectives: [{ type: 'kill', count: 6, weapon: { kind: 'gun' }, map: 'harbor', mode: 'raid' }],
     rewards: { money: 1750, trust: TRUST_REWARD.quest, goods: gunAmmo('_ap') },
   },
-  // ---------- 支線：測試武器（give 的武器做完就送玩家，弄丟不重寄，所以只用委託人信任 1、2 級就有賣的）----------
+  // ---------- 支線：測試武器（give 的武器做完就送玩家，弄丟不補，所以只用委託人信任 1、2 級就有賣的）----------
   {
     id: 'otto_rentgun', trader: 'otto', side: true, requires: 'otto_register', title: '抵房錢的火槍',
     story: ['有個房客付不出房錢，把一把火槍留在櫃檯上就走了。'],

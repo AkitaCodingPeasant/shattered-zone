@@ -8,15 +8,15 @@ import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
 import { sendMail } from '../core/mail.js';
-import { returnPasses } from '../core/passes.js';
-import { pocketGrid } from '../core/save.js';
+import { RETURN_LETTER, pull, returnPasses } from '../core/passes.js';
+import { pocketGrid, stashOrMail } from '../core/save.js';
 import { innerGrid } from '../core/grid.js';
 import { grantProgress, mapOpen, openMap, speech, traderMet } from '../core/progress.js';
 import { FACTIONS } from './factions.js';
 import { QuestNpc } from './questNpc.js';
 
 /**
- * 任務的存檔操作（接受、交付、重寄任務物品）與戰局中的進度追蹤（QuestTracker）。
+ * 任務的存檔操作（接受、交付、補回任務物品）與戰局中的進度追蹤（QuestTracker）。
  * 任務資料與欄位說明在 data/quests.js；存檔：save.quests[id] = { state, prog }。
  */
 
@@ -215,8 +215,8 @@ export function ownedCount(save, id) {
   return all.reduce((s, it) => s + (it.id === id ? it.qty : 0), 0);
 }
 
-/** 遺失了、需要重寄的任務物品 [[id, 數量]]（還有沒完成的目標要用到才算） */
-export function lostQuestItems(save, q) {
+/** 遺失了的任務物品 [[id, 數量]]（還有沒完成的目標要用到才算） */
+function lostQuestItems(save, q) {
   if (questStatus(save, q) !== 'active' || !q.give) return [];
   const prog = rec(save, q.id).prog;
   const left = (id) => q.objectives.filter((o, i) => (prog[i] || 0) < 1 &&
@@ -224,11 +224,14 @@ export function lostQuestItems(save, q) {
   return q.give.map(([id, n]) => [id, Math.min(n, left(id)) - ownedCount(save, id)]).filter(([, n]) => n > 0);
 }
 
-export function resendQuestItems(save, q) {
-  const lost = lostQuestItems(save, q);
-  if (!lost.length) return false;
-  sendMail(save, { from: q.trader, title: `重新寄送：${q.title}`, text: `${TRADER[q.trader].person}：「又弄丟了？這次收好。」`, items: makeAll(lost) });
-  return true;
+/** 弄丟的任務物品直接補回倉庫，放不下的寄到信箱；墓碑裡的同款拿掉，才不會撿到兩份。回傳補回的物品 */
+export function returnQuestItems(save) {
+  const items = makeAll(QUESTS.flatMap((q) => lostQuestItems(save, q)));
+  if (!items.length) return items;
+  const back = new Set(items.map((it) => ITEMS[it.id])), { grave } = save;
+  for (const list of [grave?.pockets, grave?.backpack?.contents]) pull(list, (d) => back.has(d));
+  stashOrMail(save, items, RETURN_LETTER);
+  return items;
 }
 
 // ---------- 戰局中的追蹤 ----------

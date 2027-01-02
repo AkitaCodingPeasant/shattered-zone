@@ -13,7 +13,7 @@ import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf,
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, orderItem, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, orderItem, acceptQuest, completeQuest, forceQuest, handCount, MODE_HINT } from '../game/quests.js';
 import { neededItems } from '../game/needs.js';
 import { builtName } from '../data/customOrders.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
@@ -1162,7 +1162,7 @@ export class StashScreen {
     el.hidden = !lines.length;
   }
 
-  /** 任務按鈕：accept 接受 / complete 交付 / force 強制交付（Dev） / resend 重寄任務物品 */
+  /** 任務按鈕：accept 接受 / complete 交付 / force 強制交付（Dev） */
   questAction(c, act) {
     const q = QUEST[this.qsel[this.qkey]];
     if (!q) return;
@@ -1173,7 +1173,7 @@ export class StashScreen {
       if (!(act === 'force' ? forceQuest : completeQuest)(c.save, q, c.stash)) { this.flash('目標還沒達成'); return; }
       this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
       questToast({ head: '任務完成', title: q.title });
-    } else if (act === 'resend' && resendQuestItems(c.save, q)) this.flash('任務物品已重新寄到信箱');
+    }
   }
 
   /** 信件按鈕：take 全部領取到倉庫 / delete 刪除（附件領完才能刪） */
@@ -1400,11 +1400,9 @@ export class StashScreen {
       ...[rw.trust && `${TRADER[q.trader].person}的信任 +${rw.trust}`, ...(rw.goods || []).map((id) => `開放購買：${ITEMS[id].name}`),
         ...(rw.meets || []).map((id) => `認識商人：${TRADER[id].person}`), ...(rw.maps || []).map((id) => `開放地圖：${mapInfo(id).name}`)]
         .filter(Boolean).map((text) => `<span>${text}</span>`)].join('');
-    const lost = status === 'active' ? lostQuestItems(save, q) : [];
     const btns = status === 'available' ? '<button data-qact="accept" class="primary">接受委託</button>'
       : status === 'active' ? `<button data-qact="complete" class="${canComplete(save, q, stash) ? 'primary' : 'dim'}">交付任務</button>`
         + (DEV_TOOLS && save.devForce ? '<button data-qact="force" class="dev">強制交付</button>' : '')
-        + (lost.length ? `<button data-qact="resend">重新寄送 ${itemsText(lost)}</button>` : '')
       : '';
     return `<div class="q-list">${rows}</div>
       <div class="q-detail">

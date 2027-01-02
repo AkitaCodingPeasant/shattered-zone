@@ -17,7 +17,7 @@ import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
 import { freshEventClock } from './game/raidEvents.js';
-import { acceptQuest, applyQuestResult, arrivalScene, canComplete, isBare, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
+import { acceptQuest, applyQuestResult, arrivalScene, canComplete, isBare, ownedCount, openQuests, questStatus, readyToast, returnQuestItems } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { neededItems } from './game/needs.js';
 import { QUEST, QUESTS } from './data/quests.js';
@@ -114,10 +114,16 @@ const stash = new StashScreen(() => save, (s) => { save = s; }, () => departHide
 
 const mirror = new MirrorScreen(() => save, () => goHideout(), input);
 
+/** 託運的東西送進倉庫，再補回弄丟的任務物品（戰局結束時已經補過，這裡處理以前就弄丟的） */
+function settleStash() {
+  const shipped = deliverShipment(save);
+  if (returnQuestItems(save).length || shipped) writeSave(save);
+}
+
 function goStash() {
   state = 'stash';
   stash.closeShipping();
-  if (deliverShipment(save)) writeSave(save); // 託運到一半改回倉庫，或關掉遊戲再進來
+  settleStash(); // 託運到一半改回倉庫，或關掉遊戲再進來
   showScreen('stash');
   stash.render();
 }
@@ -189,7 +195,7 @@ async function departHideout() {
 /** 藏身處：還開著就換上目前的裝備回到原地，沒有就載入。倉庫或工作室的等級變了要重新載入，玩家一律站到那間的門口，才不會卡進新家具。載入失敗時改開倉庫 */
 async function goHideout(button = document.getElementById('btn-hideout')) {
   if (state === 'raid' || button.disabled) return;
-  if (deliverShipment(save)) writeSave(save);
+  settleStash();
   stash.leave();
   const levels = roomLevels(save), rebuilt = raid?.hideout && Object.keys(ROOMS).find((id) => raid.hideout.rooms[id] !== levels[id]);
   if (raid?.hideout && !rebuilt) {
@@ -613,6 +619,8 @@ function onRaidEnd(res) {
       save.loadout = { weapons: [null, null, null], runes: [null, null, null], armor: [null, null], pockets: [], backpack: null, vault: res.vault };
       res.aid = sendAid(save); // 要等身上的東西清掉才判斷
     }
+    const returned = returnQuestItems(save); // 要等身上的東西與墓碑更新完
+    if (res.kept) res.kept.push(...returned);
     for (const q of ready()) if (!known.has(q.id)) toasts.push(readyToast(q)); // 帶出來的任務道具也算，要等身上的東西更新完
     writeSave(save);
   }
