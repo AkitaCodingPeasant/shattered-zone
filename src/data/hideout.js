@@ -12,7 +12,7 @@
  * DUMMY_STATS 假人頭上的統計：
  *   reset 多久沒被打就歸零（秒，裝填、上弦時不倒數）；hurt 被打中後搖晃多久（秒）
  * ARMORY 軍械廳的兩個設施（存在 save.armory，由 core/armory.js 處理）：
- *   name；costs 升到 1、2、3 級的費用，付了立即完成
+ *   name；costs 升到 1、2、3 級的費用，付了立即完成；費用裡的 stash 是倉庫要先到幾級（不填＝不限）
  *   dolls 更衣廳每升一級多一個假人；rack 武器架的 sizes 是 1、2、3 級的牆面格數 [寬, 高]
  * WORKSHOP 工作室的兩組設施，各自從 0 級升到 3 級（存在 save.workshop，由 core/workshop.js 處理）：name；costs 升到 1、2、3 級的費用。每一級開放的配方在 recipes.js
  * STASH_LEVELS 倉庫 1 級起每一級的 { rows 幾列, cost 升到這一級的費用 }，寬度固定是 config.js 的 STASH_W；目前等級存在 save.stashLevel，由 core/stashSize.js 處理
@@ -58,10 +58,10 @@ export const ARMORY = {
     { money: 12000, items: [['cloth_bolt', 4], ['rope', 4], ['lamp', 2]] },
     { money: 60000 },
   ] },
-  rack: { name: '武器架', sizes: [[10, 8], [10, 10], [10, 12]], costs: [
-    { money: 4000, items: [['hinges', 2], ['leather', 3], ['nails', 5]] },
-    { money: 18000, items: [['iron_bar', 3], ['hinges', 4], ['tool_drill', 1]] },
-    { money: 50000, items: [['chain', 4], ['gears', 2], ['toolkit', 1]] },
+  rack: { name: '武器架', sizes: [[10, 4], [10, 8], [10, 12]], costs: [
+    { stash: 2, money: 15000, items: [['iron_bar', 2], ['hinges', 4], ['leather', 6], ['tool_drill', 1]] },
+    { stash: 3, money: 45000, items: [['chain', 4], ['iron_bar', 4], ['toolkit', 1]] },
+    { stash: 4, money: 100000, items: [['chain', 6], ['gears', 4], ['toolkit', 2]] },
   ] },
 };
 export const WORKSHOP = {
@@ -79,9 +79,9 @@ export const WORKSHOP = {
 export const STASH_LEVELS = [
   { rows: 16 },
   { rows: 22, cost: { items: [['planks', 1], ['nails', 8], ['rope', 2]] } },
-  { rows: 30, cost: { money: 8000, items: [['planks', 2], ['iron_bar', 3], ['hinges', 4], ['rope', 3]] } },
-  { rows: 42, cost: { money: 25000, items: [['bricks', 6], ['iron_bar', 4], ['gears', 2], ['toolkit', 1]] } },
-  { rows: 60, cost: { money: 80000, items: [['bricks', 10], ['lock_core', 4], ['toolkit', 2], ['mithril_bar', 1]] } },
+  { rows: 30, cost: { money: 25000, items: [['planks', 4], ['iron_bar', 6], ['hinges', 8], ['toolkit', 1]] } },
+  { rows: 42, cost: { money: 80000, items: [['bricks', 10], ['iron_bar', 8], ['gears', 4], ['lock_core', 2], ['toolkit', 2]] } },
+  { rows: 60, cost: { money: 250000, items: [['bricks', 16], ['lock_core', 6], ['toolkit', 3], ['mithril_bar', 2]] } },
 ];
 const STASH_ROOMS = [
   { floor: 'r', props: [

@@ -34,7 +34,7 @@ import { canPay, payCost } from '../core/costs.js';
 import { nextStash, stashRows, upgradeStash } from '../core/stashSize.js';
 import { ARMORY, STASH_LEVELS, WORKSHOP } from '../data/hideout.js';
 import { upgradeWorkshop, workshopCost } from '../core/workshop.js';
-import { DOLL_PACK, armoryItems, dollList, rackGrid, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
+import { DOLL_PACK, armoryItems, dollList, rackGrid, stashReady, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
 import { fmt } from '../core/util.js';
 import { itemCell, iconHTML, rarityColor, describeItem } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -404,9 +404,9 @@ export class StashScreen {
     this.flash(upgradeStash(c.save, c.stash) ? `倉庫擴建到 ${c.save.stashLevel} 級` : '材料或資金不足');
   }
 
-  /** 費用清單：錢與材料，夠的綠色、不夠的紅色 */
-  costHTML(c, { money, items = [] }) {
-    return `<div class="cr-needs">${money ? `<span class="${c.save.money >= money ? 'ok' : ''}">$${fmt(money)}</span>` : ''}${items.map(([id, n]) => {
+  /** 費用清單：倉庫等級、錢與材料，夠的綠色、不夠的紅色 */
+  costHTML(c, { stash, money, items = [] }) {
+    return `<div class="cr-needs">${stash ? `<span class="${stashReady(c.save, { stash }) ? 'ok' : ''}">倉庫 ${stash} 級</span>` : ''}${money ? `<span class="${c.save.money >= money ? 'ok' : ''}">$${fmt(money)}</span>` : ''}${items.map(([id, n]) => {
       const have = c.stash.count(id);
       return `<span class="${have >= n ? 'ok' : ''}">${ITEMS[id].name} ${Math.min(have, n)}/${n}</span>`;
     }).join('')}</div>`;
@@ -437,7 +437,8 @@ export class StashScreen {
 
   /** 升級更衣廳（dolls）或武器架（rack） */
   upgrade(c, id) {
-    const { name } = ARMORY[id];
+    const { name } = ARMORY[id], cost = upgradeCost(c.save, id);
+    if (cost && !stashReady(c.save, cost)) { this.flash(`倉庫要先升到 ${cost.stash} 級`); return; }
     this.flash(upgradeArmory(c.save, id, c.stash) ? `${name}升到 ${c.save.armory.level[id]} 級` : '材料或資金不足');
   }
 
@@ -1318,7 +1319,7 @@ export class StashScreen {
     const head = (id) => {
       const cost = upgradeCost(c.save, id), level = armory.level[id];
       return `<div class="ar-head"><b>${ARMORY[id].name}</b><span class="dim small">${level ? `${level} 級` : '還沒擴建'}</span>
-        ${cost == null ? '' : `<button data-upgrade="${id}" class="${canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}：${id === 'dolls' ? `${level + 1} 個假人` : `${ARMORY.rack.sizes[level].join('×')} 格`}</button>`}</div>${cost ? `<div class="ar-cost">${this.costHTML(c, cost)}</div>` : ''}`;
+        ${cost == null ? '' : `<button data-upgrade="${id}" class="${stashReady(c.save, cost) && canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}：${id === 'dolls' ? `${level + 1} 個假人` : `${ARMORY.rack.sizes[level].join('×')} 格`}</button>`}</div>${cost ? `<div class="ar-cost">${this.costHTML(c, cost)}</div>` : ''}`;
     };
     const dolls = armory.dolls.map((_, n) => {
       const l = dollList(c.save, n);

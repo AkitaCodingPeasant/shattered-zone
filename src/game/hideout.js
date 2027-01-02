@@ -103,7 +103,7 @@ export class Hideout {
 
   noteOf(s) {
     if (s.use === 'craft') return this.craftNote(s.id);
-    if (s.use === 'armory') return this.armory.level[s.id] ? `${this.armory.level[s.id]} 級` : '還沒擴建，可以升級';
+    if (s.use === 'armory') return this.armory.level[s.id] ? `${this.armory.level[s.id]} 級` : '還沒擴建';
     if (s.use === 'trophies') return `已達成 ${this.trophyWall.done} 項`;
     if (s.use === 'mode') return `目前是${this.modeName()}`;
     return s.note;

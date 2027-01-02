@@ -1,4 +1,4 @@
-import { armoryItems, freshArmory, rackGrid } from './armory.js';
+import { armoryItems, convertRack, freshArmory, rackGrid } from './armory.js';
 import { freshWorkshop } from './workshop.js';
 import { convertCrafts } from './crafting.js';
 import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
@@ -546,6 +546,7 @@ function parseSave(raw) {
       s.crafts ||= {};
       convertCrafts(s);
       s.armory ||= freshArmory();
+      convertRack(s.armory);
       s.workshop ||= freshWorkshop();
       s.clock ??= START_CLOCK;
       s.mode = gameMode(s.mode).id;
