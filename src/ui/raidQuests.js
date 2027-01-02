@@ -1,5 +1,4 @@
 import { fromStash } from '../data/quests.js';
-import { ITEMS } from '../data/items.js';
 import { MODE_HINT, objText } from '../game/quests.js';
 
 const TYPES = [
@@ -23,10 +22,10 @@ const tally = (objectives) => {
 };
 const EMPTY = '<p class="dim">這張地圖沒有進行中的任務。</p>';
 
-function objectiveRow({ o, cur, need, here, geared, stored, carried }, title) {
+function objectiveRow({ o, cur, need, here, geared, given, stored, carried }, title) {
   const pending = cur >= need && o.mode === 'raid';
-  const location = fromStash(o) && (o.type === 'handover' || stored || carried) ? `倉庫 ${stored} 個・身上 ${carried} 個（${ITEMS[o.item].quest ? '撤離後就能交付' : '上交時從倉庫扣除'}）`
-    : o.type === 'pay' ? '回倉庫後支付' : o.type === 'custom' ? '上交時從倉庫扣除'
+  const location = fromStash(o) && (o.type === 'handover' || stored || carried) ? `${given ? `已交付 ${given} 個・` : ''}倉庫 ${stored} 個・身上 ${carried} 個`
+    : o.type === 'pay' ? '回倉庫後支付'
     : geared ? '這局帶了裝備進場，不算'
     : here === false ? '目標位於其他地圖' : '';
   const hint = [location, MODE_HINT[o.mode]].filter(Boolean).join('。');

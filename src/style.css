@@ -443,6 +443,39 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .cell.skill-cell:is(:hover, .vhover) { border-color: #6fb3ff; }
 .cell.skill-cell .nm { color: #cfe6ff; font-weight: 600; }
 .cell.skill-cell .key { align-self: flex-end; font-size: 10px; border: 1px solid #6a8aa8; border-radius: 3px; padding: 0 4px; color: #9fc4e8; }
+/* 交付視窗：上緣固定，展開裝備清單時格子不會移位 */
+#give-pop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.5); }
+.gp-box { position: absolute; top: 12vh; left: 50%; translate: -50% 0; box-sizing: border-box; display: flex; flex-direction: column; width: 560px; max-height: 76vh; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
+.gp-head { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid #3a3528; background: #20261f; }
+.gp-head b { color: #e8c470; font-size: 17px; }
+.gp-head button { margin-left: auto; padding: 2px 8px; }
+.gp-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 14px; }
+.gp-obj { padding: 10px 0; }
+.gp-obj + .gp-obj { border-top: 1px solid #2e342e; }
+.gp-line { display: flex; align-items: center; gap: 10px; }
+.gp-line > span { flex: 1; }
+.gp-line > b { min-width: 3em; text-align: center; color: #e8c470; white-space: nowrap; }
+.gp-line > b.ok { color: #8fdf7a; }
+.gp-line > .cell { flex: 0 0 54px; width: 54px; height: 54px; aspect-ratio: auto; }
+.gp-line > .cell .nm { display: none; }
+.gp-line > button { width: 32px; height: 32px; padding: 0; }
+#give-pop button:disabled { opacity: .4; cursor: default; }
+.gp-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gp-slots .cell { width: 112px; height: 66px; aspect-ratio: auto; cursor: pointer; }
+.gp-list { margin-top: 8px; padding: 4px; border: 1px solid #3a403a; border-radius: 4px; }
+.gp-foot { padding: 12px 14px; border-top: 1px solid #3a3528; text-align: right; }
+.gp-row { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.gp-row:is(:hover, .vhover) { background: #232923; }
+.gp-row.on { border-color: #d9a441; background: #262b20; }
+.gp-row.no { cursor: default; }
+.gp-row.no > :not(button, .gp-text), .gp-row.no b { opacity: .45; }
+.gp-row .cell { flex: 0 0 92px; width: 92px; height: 58px; aspect-ratio: auto; }
+.gp-row .cell .nm { display: none; }
+.gp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: #9aa39a; font-size: 12px; }
+.gp-text b { color: #e8e2d0; font-size: 14px; }
+.gp-parts { color: #8fd0c8; }
+.gp-why { color: #e8b070; }
+.gp-row button { flex-shrink: 0; padding: 3px 10px; font-size: 12px; }
 #skill-pop { position: fixed; z-index: 60; background: #171b17; border: 1px solid #4f7fa8; border-radius: 6px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
 /* 準備鈕（右下角常駐）與選地圖視窗 */
 #btn-ready { position: fixed; right: 28px; bottom: 20px; z-index: 40; font-size: 20px; padding: 12px 44px; letter-spacing: 4px; }
