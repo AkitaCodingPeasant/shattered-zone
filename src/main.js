@@ -17,6 +17,7 @@ import { Raid } from './game/raid.js';
 import { freshEventClock } from './game/raidEvents.js';
 import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
+import { neededItems } from './game/needs.js';
 import { QUEST, QUESTS } from './data/quests.js';
 import { CUTSCENE } from './data/cutscenes.js';
 import { dueVisit, VISIT } from './data/visits.js';
@@ -443,6 +444,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       quests: practice ? null : deepClone(save.quests || {}),
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
+      needs: practice ? null : neededItems(save),
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id) + graveCount(save.grave, to ?? save.map, id)),
       grave: practice ? null : deepClone(save.grave),
       testContent: !!TEST || !!event,
