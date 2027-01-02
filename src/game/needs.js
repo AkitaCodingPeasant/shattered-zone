@@ -5,6 +5,7 @@ import { kitOpened } from '../data/medkits.js';
 import { upgradeCost } from '../core/armory.js';
 import { workshopCost } from '../core/workshop.js';
 import { nextStash } from '../core/stashSize.js';
+import { stashGrid } from '../core/save.js';
 import { traderMet } from '../core/progress.js';
 import { questStatus } from './quests.js';
 
@@ -19,13 +20,17 @@ function nextUpgrades(save) {
 }
 
 /**
- * 目前哪些物品有用途：物品 id → [{ text 用在哪裡, n 要幾個 }]。
+ * 目前哪些物品有用途：物品 id → { uses: [{ text 用在哪裡, n 要幾個 }], stored 倉庫裡有幾個 }。
+ * stored 和交付、升級扣料的算法相同：含容器裡的，不含鎖定的。
  * 包含看得到、還沒交付的任務（進行中、可以接的）要交的物品，以及各設施下一級的材料。
  * 物品格的藍框與詳情頁的「需要用到」都讀這一份（ui/gridView.js）。
  */
 export function neededItems(save) {
-  const needs = new Map();
-  const add = (id, text, n) => needs.set(id, [...needs.get(id) ?? [], { text, n }]);
+  const needs = new Map(), stash = stashGrid(save);
+  const add = (id, text, n) => {
+    if (!needs.has(id)) needs.set(id, { uses: [], stored: stash.count(id) });
+    needs.get(id).uses.push({ text, n });
+  };
   for (const q of QUESTS) {
     if (!traderMet(save, q.trader) || !['active', 'available'].includes(questStatus(save, q))) continue;
     for (const o of q.objectives) {
@@ -38,5 +43,5 @@ export function neededItems(save) {
   return needs;
 }
 
-/** 這件物品的用途清單，沒有用途回傳 null。用過的醫療包不能交付，不算 */
+/** 這件物品的用途 { uses, stored }，沒有用途回傳 null。用過的醫療包不能交付，不算 */
 export const needsOf = (needs, item) => (kitOpened(item) ? null : needs?.get(item.id) ?? null);

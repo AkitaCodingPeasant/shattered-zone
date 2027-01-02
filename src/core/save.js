@@ -1,7 +1,7 @@
 import { armoryItems, convertRack, freshArmory, rackGrid } from './armory.js';
 import { freshWorkshop } from './workshop.js';
 import { convertCrafts } from './crafting.js';
-import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
+import { START_MONEY, STASH_W, POCKETS, TABLE_GRID, SALE_ROWS } from '../config.js';
 import { ITEMS, makeItem, itemSize, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, ARMOR_IDS, BOSS_DROPS, AMMO_GROUPS, weaponSlots, slotsFor } from '../data/items.js';
 import { gunAmmo } from '../data/ammo.js';
 import { Grid, boxGrid, innerGrid, packGrid, packItems } from './grid.js';
@@ -216,6 +216,28 @@ function settleTable(save) {
   delete save.table;
 }
 
+/**
+ * 商人交易頁的待售區：選好要賣的東西，一次賣掉。存在 save.sale，只在交易頁開著時有東西，離開就放回倉庫（returnSale）。
+ * 列數跟著內容增減，沒有上限；放進去用 addGrow。
+ */
+export function saleGrid(save) {
+  const grid = new Grid(STASH_W, SALE_ROWS, save.sale ||= []);
+  grid.h = Math.max(SALE_ROWS, ...grid.items.map((it) => it.y + grid.size(it)[1]));
+  return grid;
+}
+
+/** 沒賣掉的放回倉庫，放不下寄到信箱。homes：物品 → 原本在倉庫的位置 { x, y, r }，還空著就放回那裡 */
+export function returnSale(save, homes = null) {
+  const g = stashGrid(save);
+  const rest = (save.sale ?? []).splice(0).filter((it) => {
+    const at = homes?.get(it);
+    if (!at || !g.fits(it, at.x, at.y, !!at.r)) return true;
+    g.place(it, at.x, at.y, !!at.r);
+    return false;
+  });
+  stashOrMail(save, rest, { title: '待售的東西放不下', text: '倉庫滿了，沒賣掉的東西先放在這裡。' });
+}
+
 /** 口袋格子（直接包住 loadout.pockets） */
 export const pocketGrid = (items) => new Grid(POCKETS, 1, items, { only1x1: true });
 
@@ -255,7 +277,7 @@ function refitAll(save) {
     }
   };
   rest.push(...refitGrid(pocketGrid(lo.pockets)), ...refitGrid(rackGrid(save)));
-  inside([lo.backpack, lo.vault, save.grave?.backpack, ...armoryItems(save), ...save.stash, ...(save.table ?? [])]);
+  inside([lo.backpack, lo.vault, save.grave?.backpack, ...armoryItems(save), ...save.stash, ...(save.table ?? []), ...(save.sale ?? [])]);
   for (const m of save.mail) {
     const g = mailGrid(m);
     for (const it of refitGrid(g)) g.addGrow(it, 9999);
@@ -283,7 +305,7 @@ function returnMods(save) {
     }
   };
   const lo = save.loadout;
-  for (const list of [save.stash, save.table, save.shipment, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), graveItems(save.grave), ...[...save.mail || [], ...save.claims || []].map((m) => m.items)]) visit(list);
+  for (const list of [save.stash, save.table, save.sale, save.shipment, lo.weapons, lo.pockets, [lo.backpack, lo.vault], armoryItems(save), graveItems(save.grave), ...[...save.mail || [], ...save.claims || []].map((m) => m.items)]) visit(list);
   if (!out.length) return;
   const g = stashGrid(save); // 不整理倉庫，只找空位補進去
   for (const it of out) g.addGrow(it, 9999);
@@ -561,6 +583,8 @@ function parseSave(raw) {
       s.seenScenes ||= [];
       delete s.hotbar; // 以前的快捷欄記物品種類，現在記在物品上（it.hot）
       settleTable(s);
+      returnSale(s); // 上次在交易頁中途關掉遊戲
+      delete s.sale;
       loadAchievements(s);
       if (!s.opening && s.intro?.next !== 'arrival') s.name ||= DEFAULT_NAME; // 還沒播到登記名字的序章就先空著
       return s;

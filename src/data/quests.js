@@ -12,7 +12,7 @@ import { gunAmmo } from './ammo.js';
  *   side      true = 支線（不填 = 主線）。只給任務線檢視（/quests.html）分類，不影響遊戲
  *   story     委託頁面的劇情段落。story、accept、complete 可以寫 {名字}、{稱呼}（playerName.js）
  *   accept / complete  接受、交付時商人說的話（兩三句）
- *   give      接受時寄到信箱的物品 [[物品 id, 數量]]。任務物品遺失了可以在委託頁面重寄；一般物品（測試用的武器、彈藥）就是送玩家的，不重寄。通行證（items.js 的 pass）配合 transit 目標
+ *   give      接受時寄到信箱的物品 [[物品 id, 數量]]。任務物品弄丟了，戰局結束時自動補回倉庫；一般物品（測試用的武器、彈藥）就是送玩家的，不補。通行證（items.js 的 pass）配合 transit 目標
  *   rewards   { money 直接入帳, items 寄到信箱 [[物品 id, 數量]],
  *               trust 委託商人的信任（標準值見 traders.js 的 TRUST_REWARD）, goods 開放的貨 [物品 id]（traders.js 的 QUEST_GOODS，或讓看信任等級的貨提早開放）,
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
@@ -39,7 +39,7 @@ import { gunAmmo } from './ammo.js';
  *                 weapon：{ kind 武器種類 gun／bow／xbow／melee } 或 { id 武器 id }；不填 = 任何武器（符文、刻印的魔法傷害不算武器）
  *                 map：只算這張地圖（不填 = 任何地圖）
  *                 bare：true = 進場時不能帶武器、盔甲、背包、符文與刻印（口袋和貼身鐵匣裡也不行），進場後撿到的可以用
- *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation 用）
+ *   after     目標序號（從 0 起）：那個目標達成後，這個目標才開放（visit、plant、talk、operation、retrieve 用；retrieve 的道具到那時才出現）
  *   進度模式 mode（kill 用，預設 normal）：
  *     normal  一般：死了也算
  *     raid    單局並撤離：同一局達成並成功撤離才算，否則下一局從 0 開始
@@ -217,7 +217,7 @@ export const QUESTS = [
     complete: ['「七件。」', '「那三戶，正好七個人。」', '「信先放我這裡。山上我有認識的人，我來問。」'],
     give: [['q_askletter', 1]],
     objectives: [{
-      type: 'talk', npc: 'freightclerk', item: 'q_askletter', map: 'harbor', x: 599, y: 211, face: -Math.PI / 2, label: '貨運代辦', mark: 'show',
+      type: 'talk', npc: 'freightclerk', item: 'q_askletter', map: 'harbor', x: 600, y: 210, face: -Math.PI / 2, label: '貨運代辦', mark: 'show',
       lines: [
         '「收信？這裡只收貨。」',
         '「柳渡村來的……有，前幾天到的。七件。」',
@@ -337,7 +337,7 @@ export const QUESTS = [
     objectives: [{ type: 'kill', count: 6, weapon: { kind: 'gun' }, map: 'harbor', mode: 'raid' }],
     rewards: { money: 1750, trust: TRUST_REWARD.quest, goods: gunAmmo('_ap') },
   },
-  // ---------- 支線：測試武器（give 的武器做完就送玩家，弄丟不重寄，所以只用委託人信任 1、2 級就有賣的）----------
+  // ---------- 支線：測試武器（give 的武器做完就送玩家，弄丟不補，所以只用委託人信任 1、2 級就有賣的）----------
   {
     id: 'otto_rentgun', trader: 'otto', side: true, requires: 'otto_register', title: '抵房錢的火槍',
     story: ['有個房客付不出房錢，把一把火槍留在櫃檯上就走了。'],
@@ -634,6 +634,22 @@ export const QUESTS = [
     complete: ['「門縫伸得出去，外面的人伸不進來。」', '「昨晚有人來敲門，看見這個就走了。一滴血都沒流。」'],
     objectives: [{ type: 'custom', kind: 'melee', stats: [['reach', 'min', 4], ['windup', 'max', 0.3]], mods: 2 }],
     rewards: { money: 4000, trust: TRUST_REWARD.minor },
+  },
+  // ---------- 彩蛋：致敬《逃離塔科夫》的青銅懷錶（宿舍找鑰匙 → 開車門 → 帶出懷錶）----------
+  {
+    id: 'merrick_watch', trader: 'merrick', side: true, requires: 'merrick_mix', title: '青銅懷錶',
+    story: [
+      '替博爾明運火藥的車夫，在渡口關卡被扣了車。他把祖父留下的青銅懷錶忘在車上，人是逃出來了，車鑰匙還在外套口袋裡。',
+      '外套掛在兵舍。守軍嫌它暖和，一直沒有丟。',
+    ],
+    accept: ['「馬車不要了，火藥也不要了！他只要那只錶。」', '「別笑！為了一只懷錶回不來的人，比你想的還多！」'],
+    complete: ['「就是這只！鏈子也在！他剛才抱著我哭了。」', '「他說要再跑一趟把馬車也牽回來。……我把他的鞋子藏起來了。」'],
+    objectives: [
+      { type: 'take', item: 'q_wagonkey', map: 'ferry', area: '渡口關卡的兵舍', spots: [[337, 166], [345, 166], [349, 168], [340, 168]] },
+      { type: 'plant', after: 0, item: 'q_wagonkey', map: 'ferry', x: 386, y: 174, r: 3, label: '稅務堡南邊的馬車', mark: 'near', time: 3, verb: '插入' },
+      { type: 'retrieve', after: 1, item: 'q_bronzewatch', map: 'ferry', area: '稅務堡南邊的馬車旁', spots: [[386, 176], [384, 176], [388, 176]] },
+    ],
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   // ---------- 支線：清剿（第二批）----------
   {

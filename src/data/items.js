@@ -41,6 +41,7 @@ export const rarityOf = (d) => d.rarity ?? (d.ammo ? PEN_RARITY[d.ammo.pen] : nu
 /**
  * 武器 weapon 欄位依 kind 不同：
  *  gun（火器，瞬間命中）：damage, pellets, spread, range, mag, rpm, reload, bloom
+ *                     填了 speed 就改成會飛行的砲彈，splash 是命中後的爆炸 { radius 半徑, center、edge 中心與邊緣的傷害（武器傷害的倍率）, knock 擊退, stagger 硬直 }，blunt 鈍器
  *  xbow（弩，實體箭矢）：damage, speed, spread, range, mag, rpm, reload, bloom, auto
  *                     burst 每次扣扳機連發幾發、burstGap 連發間隔（rpm 則是每串之間的間隔）
  *  bow（弓，蓄力）：draw 拉滿秒數, dmgMin/dmgMax, speedMin/speedMax, spreadMin/spreadMax, range
@@ -122,8 +123,9 @@ export const ITEMS = {
   // Boss 遺物：巴爾薩的手砲。knock、stagger 命中時的擊退（公尺）與硬直（秒），Boss 不受影響；smash 轟穿矮掩體與窗戶
   founder_cannon: {
     name: '巴爾薩的手砲', base: 'musket', cat: 'weapon', value: 14000, stack: 1, rarity: 6, boss: 'founder',
-    desc: '砲彈打中敵人會擊退約 1.5 公尺並短暫硬直，還能轟穿矮掩體與窗戶。Boss 不會被擊退或硬直。',
-    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 80, pellets: 1, spread: 0.014, range: 40, mag: 3, rpm: 86, reload: 4.0, bloom: 0.081, recoilV: 2, noise: 44, aimView: 40, aimPush: 8, aimMove: 0.45, move: 0.92, knock: 1.5, stagger: 0.35, smash: true },
+    desc: '砲彈命中就爆炸，波及周圍 2 公尺的敵人。直接打中會擊退約 1.5 公尺並短暫硬直，還能轟穿矮掩體與窗戶。Boss 不會被擊退或硬直。',
+    weapon: { kind: 'gun', slot: 'main', ammo: 'ball', damage: 80, pellets: 1, spread: 0.014, range: 40, mag: 3, rpm: 86, reload: 4.0, bloom: 0.081, recoilV: 2, noise: 44, aimView: 40, aimPush: 8, aimMove: 0.45, move: 0.92, knock: 1.5, stagger: 0.35, smash: true,
+      speed: 90, blunt: true, splash: { radius: 2, center: 0.6, edge: 0.3, knock: 0.8, stagger: 0.2 } },
   },
   // Boss 遺物：歐德的弩。放短武器欄的三發弩，短武器裡最強的一級，持續火力仍比不上主武器的弩
   collector_xbow: {
@@ -211,7 +213,7 @@ export const ITEMS = {
   // （雜物的清單、大小與說明在 junk.js）
   ...Object.fromEntries(Object.entries(JUNK).map(([id, d]) => [id, { cat: 'loot', ...d }])),
 
-  // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，遺失可重寄）----------
+  // ---------- 任務物品（quest：不能賣給商人、商人不賣；任務委託人寄到信箱，弄丟會補回倉庫）----------
   // noVault：接了任務才會在戰局裡出現、要帶出來的道具，不能放進貼身鐵匣；弄丟了下一局會再出現（見 data/quests.js 的 retrieve）
   q_ledger:  { name: '徵稅名冊', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '柳渡村的戶口與稅額。有些名字旁邊畫了紅圈。' },
   q_waybill: { name: '押運單', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '渡口關卡開出的單子，貨物欄只寫了件數與重量。' },
@@ -236,6 +238,8 @@ export const ITEMS = {
   q_flowers: { name: '一束白花', cat: 'quest', quest: true, value: 0, stack: 1, desc: '用麻繩綁著的野花，還沒有謝。' },
   q_coinbag: { name: '一袋銀幣', cat: 'quest', quest: true, value: 0, stack: 1, desc: '袋口綁得很緊，旁邊掛著一張算過三次的紙條。' },
   q_blastcharge: { name: '開山炸藥', cat: 'quest', quest: true, value: 0, stack: 1, desc: '三支綁在一起，引信剪得有點短。' },
+  q_wagonkey: { name: '馬車鑰匙', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '鐵鑰匙，繫著一小段韁繩。' },
+  q_bronzewatch: { name: '青銅懷錶', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '青銅錶殼磨得發亮，鏈子一節都沒少。' },
   q_boxlid:  { name: '鐵匣蓋', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '邊緣磨得很平，中間留了一個裝鎖的洞。' },
   q_lockplan: { name: '鎖圖', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '畫滿尺寸的圖紙，角落簽了名字。' },
   q_armypowder: { name: '軍用火藥', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '帆布小包，蓋著正規軍的戳記。' },

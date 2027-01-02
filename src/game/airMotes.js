@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AIR_MOTES } from '../data/air.js';
-import { moteTexture } from './effects.js';
+import { moteTexture } from './fxKit.js';
 
 const _v = new THREE.Vector3();
 const jitter = (r) => (Math.random() * 2 - 1) * r;

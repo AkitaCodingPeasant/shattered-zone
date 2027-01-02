@@ -1,6 +1,6 @@
-"""短配樂：撤離成功（extract）與任務完成（quest），以魯特琴撥弦為主，全部合成、不用取樣。
-撤離成功加馬蹄節拍與遊戲裡的上膛聲，任務完成加手鼓。
-用法：python tools/music/stingers.py [extract|quest]，輸出到 src/assets/music/（需要 numpy、scipy、ffmpeg；extract 另需 node 與 Chrome）。
+"""短配樂：撤離成功（extract）、任務完成（quest）與藏身處設施升級（upgrade），以魯特琴撥弦為主，全部合成、不用取樣。
+撤離成功加馬蹄節拍與遊戲裡的上膛聲，任務完成加手鼓，設施升級前面是敲釘與放木板的聲音。
+用法：python tools/music/stingers.py [extract|quest|upgrade]，輸出到 src/assets/music/（需要 numpy、scipy、ffmpeg；extract 另需 node 與 Chrome）。
 撥弦用亂數起音，改了樂譜重新輸出後要再聽一次。"""
 import subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -41,8 +41,8 @@ class Mix:
     def strum(self, notes, t, gap=.028):
         for k, m in enumerate(notes): self.add(lute(m, 2.7, .5), t + k * gap, .55 + .05 * k, -.3 + .1 * k, .35)
 
-    def save(self, name, fade=1.2, hi=None):
-        """hi：整段只留這個頻率（Hz）以下，讓音色變悶"""
+    def save(self, name, fade=1.2, hi=None, T=T):
+        """T：長度（秒，最多 5）；hi：整段只留這個頻率（Hz）以下，讓音色變悶"""
         t = tt(4.5); n = 2 ** int(np.ceil(np.log2(len(self.dry) + len(t)))); x = self.dry.copy()
         for c in (0, 1):
             ir = filt(noise(t), 160, 3800) * np.exp(-t * 2.6) * np.minimum(1, t / .015); ir /= np.sqrt((ir ** 2).sum())
@@ -65,6 +65,22 @@ def hoof(r, f, d=.15):
     x += .12 * filt(noise(t), 2200, 6500) * np.exp(-t * 220)
     x += 1.1 * (np.sin(2 * np.pi * (75 * t + 60 * (1 - np.exp(-t * 45)) / 45)) * np.exp(-t * 30) + filt(noise(t), 80, 700) * np.exp(-t * 45) * .7)
     return x * np.minimum(1, t / .001) * np.minimum(1, (d - t) / .03)
+
+
+def knock(r, f, d=.22):
+    """鐵鎚敲木板：木頭的悶響用窄頻噪音，加一點接觸聲與鐵釘聲。f 是木頭的音高，r 是亂數"""
+    t = tt(d); f *= r.uniform(.96, 1.04)
+    x = 1.2 * np.sin(2 * np.pi * (f * .5 * t + 25 * (1 - np.exp(-t * 50)) / 50)) * np.exp(-t * 32)
+    for k, q, g in ((1, 38, 1.5), (2.3, 60, 1.1), (4.1, 90, .8)): x += g * filt(noise(t), f * k * .85, f * k * 1.15) * np.exp(-t * q)
+    x += .5 * filt(noise(t), 1500, 5000) * np.exp(-t * 260) + .25 * filt(noise(t), 2600, 4200) * np.exp(-t * 55)
+    x *= np.minimum(1, t / .0008) * np.minimum(1, (d - t) / .03); return x / np.abs(x).max()
+
+
+def thud(d=.5):
+    """厚木板放到定位"""
+    t = tt(d); x = 1.7 * np.sin(2 * np.pi * (62 * t + 50 * (1 - np.exp(-t * 35)) / 35)) * np.exp(-t * 12)
+    x += 1.6 * filt(noise(t), 90, 650) * np.exp(-t * 26) + .4 * filt(noise(t), 900, 3000) * np.exp(-t * 90)
+    x *= np.minimum(1, t / .001) * np.minimum(1, (d - t) / .05); return x / np.abs(x).max()
 
 
 def gun_sounds(*names):
@@ -101,6 +117,15 @@ def quest():
     s.save('quest', hi=650)
 
 
+def upgrade():
+    """敲三下釘子、木板落定，隔一拍（0.45 秒，和第三下到木板的間隔相同）撥一個明亮的 D 大調和弦"""
+    s = Mix(); r = np.random.default_rng(7)
+    for t, f, g in ((.02, 200, .7), (.27, 215, .85), (.5, 235, 1)): s.add(knock(r, f), t, g, -.1, .12)
+    s.add(thud(), .95, 1.15, 0, .12)
+    s.strum((38, 45, 50, 57, 62, 66), 1.4); s.add(lute(69, 2, .45), 1.88, .4, .15, .45)
+    s.save('upgrade', fade=1, T=3.7)
+
+
 if __name__ == '__main__':
-    todo = {'extract': extract, 'quest': quest}
+    todo = {'extract': extract, 'quest': quest, 'upgrade': upgrade}
     for name in sys.argv[1:] or todo: todo[name]()

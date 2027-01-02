@@ -39,7 +39,8 @@ const FOOT_LEVELS = 2, TIER_LEVELS = 2, SLOPE = 0.9, FRONT_SLOPE = 0.65, PEAK_LE
 
 /** 回傳 { at(x, y)：山頂高度（不是高山則為 NaN）, rise(x, y)：比山腳高幾公尺 }，座標可超出地圖 MOUNTAIN_PAD 格 */
 export function mountainSurface(map) {
-  if (mountainSurfaces.has(map)) return mountainSurfaces.get(map);
+  const key = map.shape ?? map; // 同一張地圖每場共用（map.js 的 terrainOf）
+  if (mountainSurfaces.has(key)) return mountainSurfaces.get(key);
   const P = MOUNTAIN_PAD, { W, H, wallStyle, wallType } = map, GW = W + P * 2, GH = H + P * 2, N = GW * GH;
   const inside = new Uint8Array(N), foot = new Int32Array(N).fill(-1), queue = [];
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
@@ -116,7 +117,7 @@ export function mountainSurface(map) {
     at: (x, y) => { const k = index(x, y); return k < 0 ? NaN : tops[k] * LEVEL_H; },
     rise: (x, y) => { const k = index(x, y); return (tops[k] - base[k]) * LEVEL_H; },
   };
-  mountainSurfaces.set(map, surface);
+  mountainSurfaces.set(key, surface);
   return surface;
 }
 

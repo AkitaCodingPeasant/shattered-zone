@@ -36,7 +36,11 @@ export class RaidMap {
 
   /** 地圖本身變了（例如門打開）：重畫底圖 */
   refresh() {
-    this.miniBase = drawMapBase(this.raid.world.map, MINI_SCALE, { names: false });
+    // Boss 挑戰重打時沿用上一場的小地圖底圖，門的開關不同才重畫
+    const { bossTest, mapInfo, world: { map } } = this.raid;
+    const key = bossTest ? [mapInfo.id, ...map.doors.map((d) => +!!d.open)].join() : null;
+    if (!key || key !== this.miniKey) this.miniBase = drawMapBase(map, MINI_SCALE, { names: false });
+    this.miniKey = key;
     this.fullBase = null; // 打開大地圖時才畫
   }
 

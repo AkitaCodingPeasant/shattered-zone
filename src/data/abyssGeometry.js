@@ -39,8 +39,9 @@ function bridgeSpans(map) {
  * span(i) 是不是跨在深淵上的橋面
  */
 export function abyssSurface(map) {
-  if (surfaces.has(map)) return surfaces.get(map);
-  if (!map.floor.includes(TERRAIN.abyss)) { surfaces.set(map, null); return null; }
+  const key = map.shape ?? map; // 同一張地圖每場共用（map.js 的 terrainOf）
+  if (surfaces.has(key)) return surfaces.get(key);
+  if (!map.floor.includes(TERRAIN.abyss)) { surfaces.set(key, null); return null; }
   const P = MOUNTAIN_PAD, { W, H, floor, wallType, wallStyle } = map, GW = W + P * 2, GH = H + P * 2, N = GW * GH;
   const spans = bridgeSpans(map), cell = new Int32Array(N);
   const inside = new Uint8Array(N), banks = [], holes = [];
@@ -125,6 +126,6 @@ export function abyssSurface(map) {
     edge: get((k) => (inside[k] && bank[k] >= 0 ? dist(k, bank[k]) : 0)),
     span: (i) => spans[i] === 1,
   };
-  surfaces.set(map, surface);
+  surfaces.set(key, surface);
   return surface;
 }
