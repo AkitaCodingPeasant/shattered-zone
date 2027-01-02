@@ -1,6 +1,6 @@
 /**
  * 商人：每個商人賣自己類別的貨，收購什麼都收，賣給誰價錢都一樣。
- *   買價 = 物品價值 × BUY_MUL；奧托賣的設施材料（MATERIALS）改乘 MATERIAL_MUL。
+ *   買價 = 物品價值 × BUY_MUL；奧托賣的設施材料（MATERIALS）改乘 MATERIAL_MUL。FIXED_PRICE 列的貨直接定價，收購價仍照物品價值算。
  *   收購價 = 買價 × SELL；武器、盔甲、背包改乘 SELL_GEAR，一般容器（貼身鐵匣除外）改乘 SELL_BOX。
  * 賽伊另外有黑市，貨與價格在 blackMarket.js；藍色配件和黑商的裝備只在那裡賣。
  * 以物易物（BARTER）：列在裡面的商品在那位商人那裡只能用雜物換，不收錢，每局 1 件；其他商人有賣的同款照樣用錢買。
@@ -16,7 +16,7 @@
  *   SHELF_LEVEL 再依商人把貨往後挪，讓 1 級的貨架只有少數基本款；同一把武器在本行的商人那裡通常比較早開放。
  *   彈藥依穿甲等級，見 AMMO_LEVEL。任務獎勵的 goods 也能讓還不到等級的貨提早開放（鐵芯彈、錐頭弩矢）。
  *   QUEST_GOODS：不看等級，完成指定任務才開放（quests.js 的 rewards.goods）。
- * 限量（stockLimit，每打完一局補滿）：以物易物與德里克的貨 1、精工 2、名匠與神工 1、穿甲 4 以上的彈藥見 AMMO_PACKS，其他無限。
+ * 限量（stockLimit，每打完一局補滿）：以物易物、德里克與 FIXED_PRICE 的貨 1、精工 2、名匠與神工 1、穿甲 4 以上的彈藥見 AMMO_PACKS，其他無限。
  * 玩家目前的信任、開放與已買數量存在存檔，由 core/progress.js 處理。
  */
 import { ITEMS, makeItem, ownValue, rarityOf } from './items.js';
@@ -30,6 +30,8 @@ export const SELL = 0.5;       // 收購價是買價的幾成
 export const SELL_GEAR = 0.25; // 武器、盔甲、背包：敵人身上撿得到很多
 export const SELL_BOX = 0.13;  // 一般容器
 const MATERIAL_MUL = 3;        // 設施材料的買價倍率
+/** 直接定價的貨：物品 id → 買價 */
+const FIXED_PRICE = { box_junk: 100000 };
 /** 奧托賣的設施材料 → 每局幾件 */
 const MATERIALS = { planks: 2, iron_bar: 2, hinges: 2, lamp: 1, distiller: 1, tool_drill: 1 };
 const AMMO_QTY = 20, AMMO_QTY_AP = 10; // 一份彈藥幾發（穿甲 AP_PEN 以上用後者）
@@ -47,7 +49,7 @@ const RARITY_LEVEL = { 1: 1, 2: 1, 3: 3, 4: 4, 5: 4 };
 /** 不照稀有度的等級：第一批精工提早到 2 級；鐵頭弩矢是弩的基本彈藥，1 級就賣 */
 const GOODS_LEVEL = {
   bolt: 1,
-  vault_brass: 2, box_silver: 2, box_packs: 2,
+  box_junk: 2, vault_brass: 2, box_silver: 2, box_packs: 2,
   helm_circlet: 2, kit_fine: 1, kit_leather: 2, kit_chest: 3,
   boatgun: 2,
   eng_wave: 2, rune_wall: 2,
@@ -91,7 +93,6 @@ const SHOP_BOXES = ['box_junk', 'vault_tin', 'vault_brass'];
 export const BARTER = {
   otto: {
     bag_basket: { level: 1, items: [['leather', 6], ['cloth_bolt', 1]] },
-    box_junk: { level: 2, items: [['smuggler_coin', 30], ['gold', 3], ['toolkit', 4]] },
   },
   margot: {
     armor_chain: { level: 1, items: [['chain', 4], ['iron_bar', 1], ['tool_tongs', 1]] },
@@ -225,7 +226,7 @@ export function goodsLevel(id, traderId) {
 
 /** 每局最多買幾份（無限回傳 Infinity） */
 export function stockLimit(id, traderId) {
-  if (DEREK_GOODS[id] || barterOf(traderId, id)) return 1;
+  if (DEREK_GOODS[id] || FIXED_PRICE[id] || barterOf(traderId, id)) return 1;
   if (MATERIALS[id]) return MATERIALS[id];
   const { ammo } = ITEMS[id];
   if (ammo) return AMMO_PACKS[ammo.pen] ?? Infinity;
@@ -243,6 +244,6 @@ export function traderStock(traderId) {
     });
 }
 /** 一份的價格；黑市的貨自己帶 price */
-export const buyPrice = (s) => s.price ?? Math.round(ITEMS[s.id].value * s.qty * (MATERIALS[s.id] ? MATERIAL_MUL : BUY_MUL));
+export const buyPrice = (s) => s.price ?? FIXED_PRICE[s.id] ?? Math.round(ITEMS[s.id].value * s.qty * (MATERIALS[s.id] ? MATERIAL_MUL : BUY_MUL));
 /** 買下來的物品實例 */
 export const buyItem = (s) => makeItem(s.id, s.qty);
