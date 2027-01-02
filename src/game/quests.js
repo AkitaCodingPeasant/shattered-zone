@@ -173,20 +173,20 @@ export function autoGear(choices, o, n) {
   return ok.filter((it) => !it.ins && !modCount(it)).slice(0, n);
 }
 
-/** 交出目標 i 還缺的東西，有多少交多少。gear：玩家選的武器、盔甲（不給就用自動填的）。回傳交了幾個 */
-export function giveItems(save, q, i, stash, gear = null) {
+/** 交出目標 i 還缺的東西，有多少交多少。pick：玩家選的武器、盔甲（不給就用自動填的），其他物品是最多交幾個。回傳交了幾個 */
+export function giveItems(save, q, i, stash, pick = null) {
   const o = q.objectives[i], r = rec(save, q.id), left = objNeed(o) - givenOf(save, q, i);
   if (r?.state !== 'active' || !turnsIn(o) || left <= 0) return 0;
   const choices = giveChoices(save, o, stash);
   let n = 0;
   if (picksGear(o)) {
-    for (const it of [...new Set(gear ?? autoGear(choices, o, left))].slice(0, left)) {
+    for (const it of [...new Set(pick ?? autoGear(choices, o, left))].slice(0, left)) {
       const x = choices.find((y) => y.it === it && !y.why);
       if (x?.g.remove(it)) n++;
     }
   } else {
     for (const { it, g } of choices) {
-      const k = Math.min(it.qty, left - n);
+      const k = Math.min(it.qty, Math.min(left, pick ?? left) - n);
       n += k;
       if (k === it.qty) g.remove(it); else it.qty -= k;
     }

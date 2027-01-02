@@ -141,8 +141,7 @@ export class StashScreen {
     this.logSort = 'default'; // 任務分頁的排序（QUEST_SORTS）
     this.qsel = {};       // 各任務列表（qkey）選中的任務 id
     this.mailSel = null;  // 選中的信件 id
-    this.picks = new Map(); // 交付格：`任務 id.目標序號` → 玩家選的武器、盔甲，null 是取消選擇，沒有值的自動填
-    this.picking = null;  // 正在替哪個交付格選東西：{ i 目標序號, slot }
+    this.giving = null;   // 交付視窗：{ id 任務, pick 目標序號 → 交付格的武器盔甲（null 是取消選擇，沒有值的自動填）或其他物品的數量, at 正在選的格子 { i, slot } }
     this.expanding = false; // 倉庫的擴建面板開著
     this.tabling = false;   // 暫存視窗開著
     this.filter = 'all';    // 倉庫只顯示哪一種（FILTERS）
@@ -173,8 +172,6 @@ export class StashScreen {
       if (qr) { this.qsel[this.qkey] = qr.dataset.quest; if (this.tab === 'quest') this.greetFor = null; this.render(); return; }
       const qa = e.target.closest('[data-qact]');
       if (qa) { this.mutate((c) => this.questAction(c, qa.dataset.qact)); return; }
-      const gv = e.target.closest('[data-give]');
-      if (gv) { this.mutate((c) => this.give(c, +gv.dataset.give)); return; }
       const cr = e.target.closest('[data-craft]');
       if (cr) { this.mutate((c) => this.craftAction(c, RECIPE[cr.dataset.craft])); return; }
       const rc = e.target.closest('[data-recipe]');
@@ -201,15 +198,18 @@ export class StashScreen {
       if (ma) this.mutate((c) => this.mailAction(c, ma.dataset.mact));
     });
 
-    // 選交付裝備的清單：點一列就選，點旁邊關掉
+    // 交付視窗：調數量、在清單選裝備、確認；點旁邊關掉
     $('give-pop').addEventListener('click', (e) => {
-      const row = e.target.closest('[data-pick]');
-      if (!row) return;
-      const { it } = this.pickList[+row.dataset.pick];
-      if (e.target.closest('[data-look]')) this.mutate((c) => this.openDetail(c, it));
-      else if (!row.classList.contains('no')) this.choose(it);
+      if (e.target === e.currentTarget || e.target.closest('[data-gclose]')) { this.closeGive(); return; }
+      const step = e.target.closest('[data-step]'), row = e.target.closest('[data-pick]');
+      if (e.target.closest('[data-gok]')) this.mutate((c) => this.give(c));
+      else if (step) { const i = +step.dataset.i; this.giving.pick[i] = this.giveQty(this.ctx(), QUEST[this.giving.id], i) + +step.dataset.step; this.render(); }
+      else if (row) {
+        const { it } = this.pickList[+row.dataset.pick];
+        if (e.target.closest('[data-look]')) this.mutate((c) => this.openDetail(c, it));
+        else if (!row.classList.contains('no')) this.choose(it);
+      }
     });
-    document.addEventListener('pointerdown', (e) => { if (this.picking && !e.target.closest('#give-pop, .fwin')) this.closePick(); }, true);
 
     // 製作分頁的配方與材料：雙擊、中鍵看詳情
     const viewSample = (e) => {
@@ -234,7 +234,7 @@ export class StashScreen {
         const win = this.fw.winOf(cell);
         if (kind === 'middle') { if (win && /^(mod|ammo)\./.test(src)) this.fw.openPart(win.item, src.startsWith('mod.') ? idx : AMMO_SLOT); else this.mutate((c) => this.action(c, 'detail', src, idx)); }
         else if (kind === 'primary' && cell.dataset.install != null) this.mutate((c) => this.install(c, src, idx, cell.dataset.install === AMMO_SLOT ? AMMO_SLOT : +cell.dataset.install, win));
-        else if (kind === 'primary' && src.startsWith('give.')) { this.picking = { i: +src.slice(5), slot: idx }; this.render(); }
+        else if (kind === 'primary' && src.startsWith('give.')) { const { at } = this.giving, i = +src.slice(5); this.giving.at = at?.i === i && at.slot === idx ? null : { i, slot: idx }; this.render(); }
         else if (kind === 'primary' && src.startsWith('mod.') && win) { win.modSel = idx; this.render(); }
         else if (src.startsWith(`${AMMO_SLOT}.`) && win) {
           if (kind === 'primary') { win.modSel = AMMO_SLOT; this.render(); } else this.mutate((c) => this.unload(c, win.item));
@@ -492,7 +492,7 @@ export class StashScreen {
     const pop = $('skill-pop'), more = $('more-pop').classList;
     if (this.choosingMap) this.closeDeploy();
     else if (this.help.close()) { /* 先關說明 */ }
-    else if (this.picking) this.closePick();
+    else if (this.giving) this.closeGive();
     else if (!more.contains('hidden')) more.add('hidden');
     else if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
     else if (!this.shipTo && this.tableEmpty()) this.onHideout();
@@ -568,7 +568,7 @@ export class StashScreen {
     this.dd.cancel();
     this.fw.closeAll();
     this.help.close();
-    this.closePick();
+    this.closeGive();
     this.filter = 'all';
     $('skill-pop').classList.add('hidden');
     $('more-pop').classList.add('hidden');
@@ -587,8 +587,7 @@ export class StashScreen {
     this.logSort = 'default';
     this.qsel = {};
     this.mailSel = this.greetFor = null;
-    this.picks.clear();
-    this.closePick();
+    this.closeGive();
     $('skill-pop').classList.add('hidden');
   }
 
@@ -1236,49 +1235,95 @@ export class StashScreen {
   /** 目標 i 的交付格：slots 每格會交出的武器或盔甲（沒有是 null），choices 可以選的。其他物品沒有格子 */
   giveSlots(c, q, i) {
     const o = q.objectives[i], left = objNeed(o) - givenOf(c.save, q, i), choices = left ? giveChoices(c.save, o, c.stash) : [];
-    const mine = this.picks.get(`${q.id}.${i}`) ?? [], ok = new Set(choices.filter((x) => !x.why).map((x) => x.it));
+    const mine = this.giving?.pick[i] ?? [], ok = new Set(choices.filter((x) => !x.why).map((x) => x.it));
     const auto = autoGear(choices, o, left).filter((it) => !mine.includes(it));
     return { choices, slots: Array.from({ length: left }, (_, n) => (mine[n] === null ? null : ok.has(mine[n]) ? mine[n] : auto.shift() ?? null)) };
   }
 
+  /** 目標 i（雜物、任務道具）這次要交幾個，預設能交的全部 */
+  giveQty(c, q, i) {
+    const o = q.objectives[i], max = Math.min(objNeed(o) - givenOf(c.save, q, i), giveCount(c.save, o, c.stash));
+    return Math.max(0, Math.min(max, this.giving?.pick[i] ?? max));
+  }
+
   /** 在清單選了 it：放進正在選的格子，已經在別格就對調，再選一次是取消 */
   choose(it) {
-    const c = this.ctx(), q = QUEST[this.qsel[this.qkey]], { i, slot } = this.picking;
-    const { slots } = this.giveSlots(c, q, i), at = slots.indexOf(it), next = slots.map((x) => x ?? undefined);
-    if (at === slot) next[slot] = null;
-    else { if (at >= 0) next[at] = next[slot]; next[slot] = it; }
-    this.picks.set(`${q.id}.${i}`, next);
-    this.closePick();
+    const c = this.ctx(), { pick, at: { i, slot } } = this.giving;
+    const { slots } = this.giveSlots(c, QUEST[this.giving.id], i), from = slots.indexOf(it), next = slots.map((x) => x ?? undefined);
+    if (from === slot) next[slot] = null;
+    else { if (from >= 0) next[from] = next[slot]; next[slot] = it; }
+    pick[i] = next;
+    this.giving.at = null;
     this.render();
   }
 
-  closePick() {
-    this.picking = null;
+  closeGive() {
+    this.giving = null;
     $('give-pop').classList.add('hidden');
   }
 
-  /** 交出目標 i 目前能交的，不必一次交齊 */
-  give(c, i) {
-    const q = QUEST[this.qsel[this.qkey]], o = q?.objectives[i];
-    if (o && giveItems(c.save, q, i, c.stash, picksGear(o) ? this.giveSlots(c, q, i).slots.filter(Boolean) : null)) this.picks.delete(`${q.id}.${i}`);
+  /** 照目前選的會交出什麼：rows 還沒交完的目標 { i, o, left, n 這次交幾個, slots, choices }，all 交完任務就能完成 */
+  givePlan(c, q) {
+    const rows = q.objectives.flatMap((o, i) => {
+      const left = objNeed(o) - givenOf(c.save, q, i);
+      if (!turnsIn(o) || !left) return [];
+      if (!picksGear(o)) return [{ i, o, left, n: this.giveQty(c, q, i) }];
+      const gear = this.giveSlots(c, q, i);
+      return [{ i, o, left, n: gear.slots.filter(Boolean).length, ...gear }];
+    });
+    return { rows, all: canComplete(c.save, q, c.stash) && rows.every((r) => r.n === r.left) };
   }
 
-  /** 選交付裝備的清單，開在那一格旁邊 */
-  renderPick(c) {
+  /** 交出選好的東西；這次交完就完成任務 */
+  give(c) {
+    const q = QUEST[this.qsel[this.qkey]], { rows, all } = this.givePlan(c, q);
+    const picks = Object.fromEntries(rows.map((r) => [r.i, r.slots?.filter(Boolean) ?? r.n]));
+    this.closeGive();
+    if (all) { if (completeQuest(c.save, q, c.stash, picks)) this.questDone(c, q); } else for (const r of rows) giveItems(c.save, q, r.i, c.stash, picks[r.i]);
+  }
+
+  /** 按下「交付」：有東西要挑就開視窗（武器都不符合時也開，看得到原因），只有任務道具或不用交東西的直接交付 */
+  openGive(c, q) {
+    const { rows, all } = this.givePlan(c, q);
+    if (!all && !rows.some((r) => giveChoices(c.save, r.o, c.stash).length)) this.flash('目標還沒達成');
+    else if (rows.some((r) => !ITEMS[r.o.item]?.quest)) this.giving = { id: q.id, pick: {}, at: null };
+    else this.give(c);
+  }
+
+  questDone(c, q) {
+    this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
+    questToast({ head: '任務完成', title: q.title });
+  }
+
+  /** 交付視窗 */
+  renderGive(c) {
     const pop = $('give-pop'), q = QUEST[this.qsel[this.qkey]];
-    const cell = this.picking && document.querySelector(`#stash [data-src="give.${this.picking.i}"][data-idx="${this.picking.slot}"]`);
-    if (!cell) { this.closePick(); return; }
-    const { choices, slots } = this.giveSlots(c, q, this.picking.i), now = slots[this.picking.slot];
+    if (!this.giving) return;
+    if (this.giving.id !== q?.id || (this.tab !== 'quest' && (!this.trader || this.sub !== 'quest'))) { this.closeGive(); return; }
+    const { rows, all } = this.givePlan(c, q), { at } = this.giving, top = pop.querySelector('.gp-body')?.scrollTop ?? 0;
+    const withParts = rows.some((r) => r.o.type !== 'custom' && r.slots?.some((it) => modCount(it)));
+    const step = (r, d, off) => `<button data-step="${d}" data-i="${r.i}" aria-label="${d < 0 ? '少一個' : '多一個'}"${off ? ' disabled' : ''}>${d < 0 ? '−' : '＋'}</button>`;
+    const stock = (r) => Math.min(r.left, giveCount(c.save, r.o, c.stash));
+    pop.innerHTML = `<div class="gp-box boxed"><div class="gp-head"><b>${q.title}</b><button data-gclose="1" aria-label="關閉">✕</button></div>
+      <div class="gp-body">${rows.map((r) => (r.slots
+        ? `<div class="gp-obj"><div class="gp-line"><span>${objText(r.o)}</span><b class="${r.n === r.left ? 'ok' : ''}">${r.n}/${r.left}</b></div>
+          <div class="gp-slots">${r.slots.map((it, n) => itemCell(it, `give.${r.i}`, n, { emptyLabel: '選擇', cls: at?.i === r.i && at.slot === n ? 'active' : '' })).join('')}</div>${at?.i === r.i ? this.pickHTML(r) : ''}</div>`
+        : `<div class="gp-obj gp-line">${itemCell(makeItem(r.o.item), 'sample', r.i, { noBadge: true })}<span>${ITEMS[r.o.item].name}</span>${step(r, -1, r.n <= 0)}<b class="${r.n === r.left ? 'ok' : ''}">${r.n}/${r.left}</b>${step(r, 1, r.n >= stock(r))}</div>`)).join('')}</div>
+      <div class="gp-foot"><button data-gok="1" class="${all ? 'primary' : ''}"${rows.some((r) => r.n) ? '' : ' disabled'}>${withParts ? '連同配件' : ''}交付${all ? '並完成任務' : ''}</button></div></div>`;
+    pop.classList.remove('hidden');
+    pop.querySelector('.gp-body').scrollTop = top;
+    if (at) pop.querySelector('.gp-list')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** 交付視窗裡可以放進這一格的裝備清單 */
+  pickHTML({ choices, slots }) {
+    const now = slots[this.giving.at.slot];
     this.pickList = choices;
-    pop.innerHTML = choices.map(({ it, src, holder, why }, n) => {
+    return `<div class="gp-list">${choices.map(({ it, src, holder, why }, n) => {
       const parts = [...partNames(it), ...Object.values(it.mods ?? {}).filter((m) => m && !ITEMS[m.id].mod).map((m) => ITEMS[m.id].name)].join('、');
       const where = WHERE[src.replace('in.', '').split('/')[0]] + (holder ? `・${ITEMS[holder.id].name}` : '');
       return `<div class="gp-row ${why ? 'no' : it === now ? 'on' : ''}" data-pick="${n}">${itemCell(it, 'pick', n)}<div class="gp-text"><b>${ITEMS[it.id].name}</b>${parts ? `<span class="gp-parts">${parts}</span>` : ''}<span>${where}・耐久 ${Math.round(durK(it) * 100)}%・$${fmt(itemValue(it))}${slots.includes(it) && it !== now ? '・已在其他格' : ''}</span>${why ? `<span class="gp-why">${why}</span>` : ''}</div><button data-look="1">詳情</button></div>`;
-    }).join('') || '<p class="dim">沒有可以交的裝備</p>';
-    pop.classList.remove('hidden');
-    const r = cell.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right + 8))}px`;
-    pop.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, r.top))}px`;
+    }).join('') || '<p class="dim">沒有可以交的裝備</p>'}</div>`;
   }
 
   /** 任務按鈕：accept 接受 / complete 交付 / force 強制交付（Dev） */
@@ -1288,12 +1333,8 @@ export class StashScreen {
     if (act === 'accept' && acceptQuest(c.save, q)) {
       this.say(q.accept.map((p) => speech(c.save, q.trader, p)));
       this.flash(q.give ? `接受任務「${q.title}」，物品已寄到信箱` : `接受任務「${q.title}」`);
-    } else if (act === 'complete' || act === 'force') {
-      const gear = Object.fromEntries(q.objectives.flatMap((o, i) => (picksGear(o) ? [[i, this.giveSlots(c, q, i).slots.filter(Boolean)]] : [])));
-      if (!(act === 'force' ? forceQuest(c.save, q, c.stash) : completeQuest(c.save, q, c.stash, gear))) { this.flash(canComplete(c.save, q, c.stash) ? '還沒選好要交的裝備' : '目標還沒達成'); return; }
-      this.say(q.complete.map((p) => speech(c.save, q.trader, p)));
-      questToast({ head: '任務完成', title: q.title });
-    }
+    } else if (act === 'complete') this.openGive(c, q);
+    else if (act === 'force' && forceQuest(c.save, q, c.stash)) this.questDone(c, q);
   }
 
   /** 信件按鈕：take 全部領取到倉庫 / delete 刪除（附件領完才能刪） */
@@ -1511,21 +1552,13 @@ export class StashScreen {
       </div>`).join('');
     if (recap) return `<div class="q-list">${rows}</div>${this.recapHTML(save, sel.q)}`;
     const { q, status } = sel;
-    let short = false, withParts = false; // 有裝備還沒選；選到裝了配件的
+    let some = false; // 有東西可以先交，或有同類的武器可以看差在哪裡
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
       if (turnsIn(o) && status !== 'done') {
-        const left = need - givenOf(save, q, i), on = status === 'active' && left > 0;
-        if (!left) return `<li class="ok"><span>${objText(o)}</span><b>✔</b></li>`;
-        const have = Math.min(left, giveCount(save, o, stash)), slots = on && picksGear(o) ? this.giveSlots(c, q, i).slots : null;
-        const picked = slots?.filter(Boolean) ?? [], parts = o.type !== 'custom' && picked.some((it) => modCount(it));
-        if (slots && picked.length < left) short = true;
-        if (parts) withParts = true;
-        const ready = slots ? picked.length : have;
-        return `<li class="q-give"><span>${objText(o)}${o.item && ITEMS[o.item].kit ? '<span class="q-hint">只收沒用過的</span>' : ''}</span>
-          <b class="${have >= left ? 'ok' : ''}">${have}/${left}</b>
-          ${on ? `<button data-give="${i}"${ready ? '' : ' disabled'}>${parts ? '連同配件交付' : '交付'}</button>` : ''}
-          ${slots ? `<div class="q-slots">${slots.map((it, n) => itemCell(it, `give.${i}`, n, { emptyLabel: '選擇', cls: this.picking?.i === i && this.picking.slot === n ? 'active' : '' })).join('')}</div>` : ''}</li>`;
+        const left = need - givenOf(save, q, i), have = Math.min(left, giveCount(save, o, stash));
+        if (have || (left && giveChoices(save, o, stash).length)) some = true;
+        return `<li class="${have >= left ? 'ok' : ''}"><span>${objText(o)}${o.item && ITEMS[o.item].kit ? '<span class="q-hint">只收沒用過的</span>' : ''}</span><b>${left ? `${have}/${left}` : '✔'}</b></li>`;
       }
       const cur = status === 'done' ? need : status === 'active' || o.type === 'pay' ? objProgress(save, q, i, stash) : 0;
       const hint = MODE_HINT[o.mode];
@@ -1539,7 +1572,7 @@ export class StashScreen {
         ...(rw.meets || []).map((id) => `認識商人：${TRADER[id].person}`), ...(rw.maps || []).map((id) => `開放地圖：${mapInfo(id).name}`)]
         .filter(Boolean).map((text) => `<span>${text}</span>`)].join('');
     const btns = status === 'available' ? '<button data-qact="accept" class="primary">接受委託</button>'
-      : status === 'active' ? `<button data-qact="complete" class="${!short && canComplete(save, q, stash) ? 'primary' : 'dim'}">${withParts ? '連同配件交付任務' : '交付任務'}</button>`
+      : status === 'active' ? `<button data-qact="complete" class="${canComplete(save, q, stash) ? 'primary' : some ? '' : 'dim'}">交付</button>`
         + (DEV_TOOLS && save.devForce ? '<button data-qact="force" class="dev">強制交付</button>' : '')
       : '';
     return `<div class="q-list">${rows}</div>
@@ -1669,7 +1702,7 @@ export class StashScreen {
     $('load-care').innerHTML = this.careHTML(c);
     this.renderTabs(c);
     this.renderWins(c);
-    this.renderPick(c);
+    this.renderGive(c);
     this.dd.refresh();
   }
 }

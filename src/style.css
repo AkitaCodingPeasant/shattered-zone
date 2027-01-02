@@ -443,16 +443,27 @@ button.dev { background: #2a3550; border-color: #4a6090; }
 .cell.skill-cell:is(:hover, .vhover) { border-color: #6fb3ff; }
 .cell.skill-cell .nm { color: #cfe6ff; font-weight: 600; }
 .cell.skill-cell .key { align-self: flex-end; font-size: 10px; border: 1px solid #6a8aa8; border-radius: 3px; padding: 0 4px; color: #9fc4e8; }
-/* 上交目標：可交付／尚須交付的數量、交付按鈕、交付格 */
-.q-objs li.q-give { flex-wrap: wrap; align-items: center; }
-.q-give > span:first-child { flex: 1 1 auto; }
-.q-objs .q-give b.ok { color: #8fdf7a; }
-.q-give button { padding: 3px 14px; font-size: 13px; background: #3b6e45; border-color: #5aa26a; }
-.q-give button:is(:hover, .vhover):enabled { background: #4a8556; }
-.q-give button:disabled { background: #1e231e; border-color: #3a403a; opacity: .5; cursor: default; }
-.q-slots { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-.q-slots .cell { width: 112px; height: 66px; aspect-ratio: auto; cursor: pointer; }
-#give-pop { position: fixed; z-index: 9; box-sizing: border-box; width: 430px; max-height: min(560px, 70vh); overflow: auto; padding: 8px; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
+/* 交付視窗：上緣固定，展開裝備清單時格子不會移位 */
+#give-pop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.5); }
+.gp-box { position: absolute; top: 12vh; left: 50%; translate: -50% 0; box-sizing: border-box; display: flex; flex-direction: column; width: 560px; max-height: 76vh; background: #171b17; border: 1px solid #4a4028; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.65); }
+.gp-head { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid #3a3528; background: #20261f; }
+.gp-head b { color: #e8c470; font-size: 17px; }
+.gp-head button { margin-left: auto; padding: 2px 8px; }
+.gp-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 14px; }
+.gp-obj { padding: 10px 0; }
+.gp-obj + .gp-obj { border-top: 1px solid #2e342e; }
+.gp-line { display: flex; align-items: center; gap: 10px; }
+.gp-line > span { flex: 1; }
+.gp-line > b { min-width: 3em; text-align: center; color: #e8c470; white-space: nowrap; }
+.gp-line > b.ok { color: #8fdf7a; }
+.gp-line > .cell { flex: 0 0 54px; width: 54px; height: 54px; aspect-ratio: auto; }
+.gp-line > .cell .nm { display: none; }
+.gp-line > button { width: 32px; height: 32px; padding: 0; }
+#give-pop button:disabled { opacity: .4; cursor: default; }
+.gp-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gp-slots .cell { width: 112px; height: 66px; aspect-ratio: auto; cursor: pointer; }
+.gp-list { margin-top: 8px; padding: 4px; border: 1px solid #3a403a; border-radius: 4px; }
+.gp-foot { padding: 12px 14px; border-top: 1px solid #3a3528; text-align: right; }
 .gp-row { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .gp-row:is(:hover, .vhover) { background: #232923; }
 .gp-row.on { border-color: #d9a441; background: #262b20; }
