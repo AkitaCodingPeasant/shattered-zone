@@ -59,7 +59,7 @@ export const QUESTS = [
     accept: ['「順路就好，不急。」', '「鐵釘和皮革，放進倉庫再跟我說。」'],
     complete: ['「數量對。門板今天就能修好。」', '「還走得回來，看來那間房沒租錯人。」'],
     objectives: [{ type: 'handover', item: 'nails', count: 3 }, { type: 'handover', item: 'leather', count: 2 }],
-    rewards: { money: 1000, items: [['kit_basic', 2]], trust: TRUST_REWARD.quest },
+    rewards: { money: 500, items: [['kit_basic', 2]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_road', trader: 'otto', requires: 'otto_register', title: '送貨的路',
@@ -67,7 +67,7 @@ export const QUESTS = [
     accept: ['「公會不選邊，但貨要送得到。」', '「劫掠民多半是逃兵，還有田被燒掉的人。我知道他們餓，村裡的人也餓。」'],
     complete: ['「車過去了，沒人攔。」', '「封鎖以前，那條路連小孩都敢走。」'],
     objectives: [{ type: 'kill', count: 5, target: { faction: 'raider' }, map: 'ferry' }],
-    rewards: { money: 1500, items: [['kit_fine', 1]], trust: TRUST_REWARD.quest },
+    rewards: { money: 750, items: [['kit_fine', 1]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_doors', trader: 'otto', requires: 'otto_road', title: '挨家挨戶',
@@ -80,7 +80,7 @@ export const QUESTS = [
       { type: 'plant', item: 'q_medpack', map: 'ferry', x: 168, y: 178, r: 3, label: '連棟民宅門口', mark: 'show', time: 2, verb: '放下' },
       { type: 'plant', item: 'q_medpack', map: 'ferry', x: 199, y: 210, r: 3, label: '水磨坊門口', mark: 'show', time: 2, verb: '放下' },
     ],
-    rewards: { money: 2000, items: [['bag_hunter', 1]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, items: [['bag_hunter', 1]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_kiln', trader: 'otto', requires: 'otto_doors', title: '炭窯的客人',
@@ -97,7 +97,7 @@ export const QUESTS = [
         '「回去跟奧托說信收到了。之後有事，我會直接找你。」',
       ],
     }],
-    rewards: { money: 1500, trust: TRUST_REWARD.quest, meets: ['margot'] },
+    rewards: { money: 750, trust: TRUST_REWARD.quest, meets: ['margot'] },
   },
   {
     id: 'otto_ship', trader: 'otto', requires: 'otto_kiln', title: '遲到的船',
@@ -109,7 +109,7 @@ export const QUESTS = [
     complete: ['「鹽到了，藥也到了。村裡這個月過得去。」', '「博爾明話很多，不過帳算得清楚。這種人可以做生意。」'],
     give: [['pass_ship', 1]],
     objectives: [{ type: 'transit', map: 'ferry', exit: '往港城的貨船', to: 'harbor', arrival: 'meet_merrick' }],
-    rewards: { money: 2500, trust: TRUST_REWARD.quest, meets: ['merrick'] },
+    rewards: { money: 1250, trust: TRUST_REWARD.quest, meets: ['merrick'] },
   },
   {
     id: 'otto_planks', trader: 'otto', requires: 'otto_ship', title: '修船的料',
@@ -117,7 +117,7 @@ export const QUESTS = [
     accept: ['「木板補船底，燈油給夜裡掛的燈。」', '「船夫不收錢。這年頭，錢補不了洞。」'],
     complete: ['「夠了。他說兩天就能補好。」', '「船上有你的位子。不過關卡的人只認證件，下次要自己想辦法過去。」'],
     objectives: [{ type: 'handover', item: 'planks', count: 2 }, { type: 'handover', item: 'lamp_oil', count: 2 }],
-    rewards: { money: 1500, trust: TRUST_REWARD.quest },
+    rewards: { money: 750, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_mix', trader: 'merrick', requires: 'otto_ship', title: '配料',
@@ -125,7 +125,7 @@ export const QUESTS = [
     accept: ['「硫磺、硝石，再加木炭。就這三樣，我家鄉的小孩都會背！」', '「這裡的人半年前還沒見過火藥呢。現在人人都想要一把槍。」'],
     complete: ['「成色不錯！來，退後兩步。……再退兩步。」', '「沒炸。很好，可以賣了。」'],
     objectives: [{ type: 'handover', item: 'sulfur', count: 3 }, { type: 'handover', item: 'saltpeter', count: 3 }],
-    rewards: { money: 3000, items: [['ball', 40]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, items: [['ball', 40]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_satchel', trader: 'margot', requires: 'otto_kiln', title: '被搶的公文袋',
@@ -137,7 +137,7 @@ export const QUESTS = [
     complete: ['「一張都沒少，只是沾了酒。」', '「城牆倒了以後，每支部隊收到的命令都不一樣。我連蠟燭都得自己買。」'],
     objectives: [{ type: 'retrieve', item: 'q_satchel', map: 'ferry', area: '柳渡下村的酒館、鐵匠鋪或雜貨鋪',
       spots: [[165, 125], [170, 125], [177, 129], [126, 165], [129, 165], [131, 131], [146, 131]] }],
-    rewards: { money: 2500, items: [['helm_iron', 1]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, items: [['helm_iron', 1]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_sample', trader: 'merrick', requires: 'merrick_mix', title: '樣品',
@@ -146,7 +146,7 @@ export const QUESTS = [
     complete: ['「退回來了？還附了一張紙條？」', '「『我打了四十年的犁，不打這個。』……唉，老人家。」', '「算了，紙條我留著。字寫得挺好看的。」'],
     give: [['q_powder', 1]],
     objectives: [{ type: 'plant', item: 'q_powder', map: 'ferry', x: 131, y: 138, r: 3, label: '鐵匠鋪門口', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1750, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_guest', trader: 'merrick', requires: 'merrick_sample', title: '不留名的客人',
@@ -167,7 +167,7 @@ export const QUESTS = [
         ],
       },
     ],
-    rewards: { money: 4000, items: [['rune_echo', 1]], trust: TRUST_REWARD.quest, meets: ['sai'] },
+    rewards: { money: 2000, items: [['rune_echo', 1]], trust: TRUST_REWARD.quest, meets: ['sai'] },
   },
 
   {
@@ -179,7 +179,7 @@ export const QUESTS = [
     accept: ['「出港城往西北走，到礦場的山口。跟車夫報公會的名字，他會載你。」', '「山上比港城難應付。裝備不夠，就先別去。」'],
     complete: ['「路是通的。那信就能照送了。」', '「車夫說，驛站的人上個月還拿兩袋馬鈴薯跟他換煤。還會討價還價，就是沒事。」'],
     objectives: [{ type: 'transit', map: 'harbor', exit: '往山驛的礦車道', to: 'windpass' }],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
 
   // ---------- 主線：三條同時進行，各自走完後由「交貨夜」匯合（還沒做，見 docs/story.md）----------
@@ -204,7 +204,7 @@ export const QUESTS = [
         ],
       },
     ],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_recipient', trader: 'otto', requires: 'otto_chairs', title: '收件人',
@@ -221,7 +221,7 @@ export const QUESTS = [
         '「我只管件數。單子上沒有別的欄位。」',
       ],
     }],
-    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_mountain', trader: 'otto', requires: ['otto_recipient', 'otto_minecart'], title: '山裡的收件人',
@@ -239,7 +239,7 @@ export const QUESTS = [
         '「首領不見外人。你回去吧。」',
       ],
     }],
-    rewards: { money: 6000, trust: TRUST_REWARD.major },
+    rewards: { money: 3000, trust: TRUST_REWARD.major },
   },
   // 人（瑪戈）
   {
@@ -248,7 +248,7 @@ export const QUESTS = [
     accept: ['「印是對的，紙也是對的。但同一個編號，不該有兩張。」', '「證件是渡口關卡發的。我去問過，他們說這不歸我管。」', '「每發一張都要留存根。替我拿回來。」'],
     complete: ['「存根上只有一張。另一張是假的，蓋的卻是真的印。」', '「所以做假證的人不在外面，就坐在關卡裡。」', '「想買一張離開的話，先別急。你分不出來，我也分不出來。」'],
     objectives: [{ type: 'retrieve', item: 'q_stubs', map: 'ferry', area: '渡口關卡稅務堡的檔案室', spots: [[372, 140], [369, 140], [374, 136], [381, 137]] }],
-    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_hush', trader: 'margot', requires: 'margot_passes', needsMap: 'harbor', title: '封口費',
@@ -256,7 +256,7 @@ export const QUESTS = [
     accept: ['「錢不是關卡給的。他每個月搭船去一趟港城，到碼頭管理所領。」', '「收錢就要簽收。把付款單拿回來。」'],
     complete: ['「證件的錢，我料到了。最後這筆不是。」', '「河灣，四個人。沒有報告，也沒有人報案。」', '「……你認得這個日期。」', '「我不問。哪天你想說，再來找我。」'],
     objectives: [{ type: 'retrieve', item: 'q_payslip', map: 'harbor', area: '南岸倉庫街的碼頭管理所', spots: [[336, 324], [333, 325], [342, 325], [344, 328]] }],
-    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_collector', trader: 'margot', requires: 'margot_hush', title: '買路錢',
@@ -269,7 +269,7 @@ export const QUESTS = [
     ],
     complete: ['「公會抓到魔術師，從來不留活口。這不光彩，但這是規矩。」', '「他們卻要活的。」', '「{名字}。名冊上有你的名字了，我這裡也有。」'],
     objectives: [{ type: 'operation', op: 'ferry_collector' }],
-    rewards: { money: 6000, trust: TRUST_REWARD.major },
+    rewards: { money: 3000, trust: TRUST_REWARD.major },
   },
   // 貨（博爾明、賽伊）
   {
@@ -278,7 +278,7 @@ export const QUESTS = [
     accept: ['「四十箱！蓋的還是我的印！我有四十箱貨的話，早就賣掉了！」', '「去貨棚撕一張標籤回來。我倒要看看，是誰冒充我！」'],
     complete: ['「假的！船帆畫反了，這船開得出去才有鬼！」', '「底下還貼著一張……圓圈裡一支往下的箭。沒見過這家商號。」', '「倉租我先付了。……別這樣看我，做生意總有這種事。」'],
     objectives: [{ type: 'retrieve', item: 'q_tag', map: 'harbor', area: '裝貨區的三座貨棚', spots: [[581, 285], [586, 288], [585, 314], [578, 315], [583, 334], [587, 336]] }],
-    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'sai_unsigned', trader: 'sai', requires: 'merrick_forty', title: '沒有署名的銀片',
@@ -286,7 +286,7 @@ export const QUESTS = [
     accept: ['「這個記號，我見過一次。」', '「造船廠的木工房，有人寄賣一枚銀片。一直沒人買，因為沒人看得懂。」', '「拿來給我。路上別給人看。」'],
     complete: ['「刻得太深，銀片承受不住。這只是拿來練習的。」', '「銀很粗，不是港城的。山上的礦才出這種。」', '「這刻工……像我哥哥。他失蹤很久了。」', '「別告訴博爾明。他會拿去當招牌。」'],
     objectives: [{ type: 'retrieve', item: 'q_token', map: 'harbor', area: '倉庫與造船廠的木工房', spots: [[373, 245], [374, 248], [378, 247]] }],
-    rewards: { money: 4000, trust: TRUST_REWARD.quest },
+    rewards: { money: 2000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'sai_ore', trader: 'sai', requires: ['sai_unsigned', 'otto_minecart'], title: '礦石的去向',
@@ -297,7 +297,7 @@ export const QUESTS = [
       { type: 'visit', map: 'windpass', x: 333, y: 353, r: 4, label: '翻覆的礦車', mark: 'show' },
       { type: 'visit', after: 0, map: 'harbor', x: 585, y: 334, r: 3, label: '編號相同的貨箱', mark: 'show' },
     ],
-    rewards: { money: 7000, trust: TRUST_REWARD.major },
+    rewards: { money: 3500, trust: TRUST_REWARD.major },
   },
 
   // ---------- 支線 ----------
@@ -307,7 +307,7 @@ export const QUESTS = [
     accept: ['「不急。但帳不會自己變少。」'],
     complete: ['「清了。這是收據。」', '「欠錢會還的人，在這裡不多。」'],
     objectives: [{ type: 'pay', amount: 5000 }],
-    rewards: { trust: TRUST_REWARD.major },
+    rewards: { trust: TRUST_REWARD.minor },
   },
   {
     id: 'otto_medicine', trader: 'otto', side: true, requires: 'otto_register', title: '常備藥',
@@ -315,7 +315,7 @@ export const QUESTS = [
     accept: ['「布包和精製藥包，要沒拆過的。不急，但也別太久。」'],
     complete: ['「夠用一陣子了。」', '「這筆不記在公會帳上。你也別說出去。」'],
     objectives: [{ type: 'handover', item: 'kit_basic', count: 3 }, { type: 'handover', item: 'kit_fine', count: 1 }],
-    rewards: { money: 1200, trust: TRUST_REWARD.quest },
+    rewards: { money: 600, trust: TRUST_REWARD.minor },
   },
   {
     id: 'margot_cleanup', trader: 'margot', side: true, requires: 'margot_satchel', title: '清理門戶',
@@ -323,7 +323,7 @@ export const QUESTS = [
     accept: ['「我沒有權力撤他們，也沒有權力抓他們。我只有一點經費。」', '「先說清楚，其他獵巫者看到你動手，不會管你是替誰做的。」'],
     complete: ['「橋上沒人收錢了。報告我照實寫：來歷不明，已排除。」', '「村民以為是公會派人來管的。……就讓他們這樣想吧。」'],
     objectives: [{ type: 'kill', count: 4, target: { faction: 'witch' }, map: 'ferry' }],
-    rewards: { money: 2500, items: [['bolt', 40]], trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, items: [['bolt', 40]], trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_demo', trader: 'merrick', side: true, requires: 'otto_ship', title: '現場示範',
@@ -331,7 +331,7 @@ export const QUESTS = [
     accept: ['「六聲，六個，然後走著離開港城。」', '「一定要走著離開！客人會盯著看。」'],
     complete: ['「你聽見了嗎？今天早上門口排了隊！」', '「鐵芯彈本來不賣外人的。你算自己人。」'],
     objectives: [{ type: 'kill', count: 6, weapon: { kind: 'gun' }, map: 'harbor', mode: 'raid' }],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest, goods: gunAmmo('_ap') },
+    rewards: { money: 1750, trust: TRUST_REWARD.quest, goods: gunAmmo('_ap') },
   },
   // ---------- 支線：測試武器（give 的武器做完就送玩家，弄丟不重寄，所以只用委託人信任 1、2 級就有賣的）----------
   {
@@ -341,7 +341,7 @@ export const QUESTS = [
     complete: ['「會響？那就記一個月。」', '「槍你留著。公會的牆上不掛這種東西。」'],
     give: [['militiagun', 1], ['ball', 40]],
     objectives: [{ type: 'kill', count: 4, weapon: { id: 'militiagun' }, map: 'ferry' }],
-    rewards: { money: 1000, trust: TRUST_REWARD.quest },
+    rewards: { money: 500, trust: TRUST_REWARD.minor },
   },
   {
     id: 'otto_pitchfork', trader: 'otto', side: true, requires: 'otto_register', title: '巡守隊的草叉',
@@ -350,7 +350,7 @@ export const QUESTS = [
     complete: ['「夠用，但要靠得很近。……我會叫他們守在門後就好。」', '「草叉上的血擦一下，他們明天還要叉草。」'],
     give: [['pitchfork', 1]],
     objectives: [{ type: 'kill', count: 3, target: { faction: 'raider' }, weapon: { id: 'pitchfork' }, map: 'ferry' }],
-    rewards: { money: 1000, trust: TRUST_REWARD.quest },
+    rewards: { money: 500, trust: TRUST_REWARD.minor },
   },
   {
     id: 'merrick_double', trader: 'merrick', side: true, requires: 'otto_ship', title: '雙管的脾氣',
@@ -359,7 +359,7 @@ export const QUESTS = [
     complete: ['「手還在？兩隻都在？太好了！」', '「我這就去寫牌子：『傭兵親自試用，手腳齊全』。」'],
     give: [['doublebarrel', 1], ['shot', 40]],
     objectives: [{ type: 'kill', count: 6, weapon: { id: 'doublebarrel' }, map: 'harbor' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'merrick_boatgun', trader: 'merrick', side: true, requires: 'merrick_double', title: '甲板上的老傢伙',
@@ -368,7 +368,7 @@ export const QUESTS = [
     complete: ['「陸地上也乾淨！哈！」', '「我第一次出海時，船長就是拿這種槍開飯的。全船沒有人敢遲到。」'],
     give: [['boatgun', 1], ['shot', 40]],
     objectives: [{ type: 'kill', count: 8, weapon: { id: 'boatgun' }, map: 'harbor', mode: 'raid' }],
-    rewards: { money: 2500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_evidence', trader: 'margot', side: true, requires: 'otto_ship', title: '證物櫃裡的弩',
@@ -377,7 +377,7 @@ export const QUESTS = [
     complete: ['「比我想的危險。我會寫進去。」', '「照規定要銷毀。……表格上只問有沒有離開證物櫃，它離開了。」'],
     give: [['twinhandxbow', 1], ['bolt', 40]],
     objectives: [{ type: 'kill', count: 5, target: { faction: 'raider' }, weapon: { id: 'twinhandxbow' }, map: 'harbor' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest, goods: ['bolt_bodkin'] },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest, goods: ['bolt_bodkin'] },
   },
   {
     id: 'sai_quiet', trader: 'sai', side: true, requires: 'merrick_guest', title: '安靜的東西',
@@ -386,7 +386,7 @@ export const QUESTS = [
     complete: ['「三個，沒有人喊出聲。」', '「留著吧。我不收用過的東西。」'],
     give: [['stiletto', 1]],
     objectives: [{ type: 'kill', count: 3, target: { faction: 'witch' }, weapon: { id: 'stiletto' }, map: 'harbor' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest },
   },
   // ---------- 支線：清剿 ----------
   {
@@ -395,7 +395,7 @@ export const QUESTS = [
     accept: ['「馬車上山是滿的，下山是空的。中間那段路，有人替我們卸貨。」', '「他們沒付運費。」'],
     complete: ['「今天的車滿著上去，也滿著下來。」', '「下來的是要搬走的人。山上能住的地方越來越少了。」'],
     objectives: [{ type: 'kill', count: 8, target: { faction: 'raider' }, map: 'windpass' }],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1750, trust: TRUST_REWARD.minor },
   },
   {
     id: 'merrick_queue', trader: 'merrick', side: true, requires: 'otto_ship', title: '排隊的規矩',
@@ -403,7 +403,7 @@ export const QUESTS = [
     accept: ['「客人排隊排到一半，被搶了！錢還沒到我手上，就被搶了！」', '「我不在乎他們搶誰，等我收完錢再搶啊！」'],
     complete: ['「今天隊伍排到街角，一個也沒少！」', '「我本來想賣槍給他們自保。後來想想，那隊伍就不用排了。」'],
     objectives: [{ type: 'kill', count: 8, target: { faction: 'raider' }, map: 'harbor' }],
-    rewards: { money: 2500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_stalls', trader: 'margot', side: true, requires: 'margot_cleanup', title: '沒有執照的攤子',
@@ -411,7 +411,7 @@ export const QUESTS = [
     accept: ['「符文買賣是重罪。買的人只是想治病、想點燈，賣的人很清楚自己在賣什麼。」', '「我只管賣的人。」'],
     complete: ['「攤子收了。過幾天，會在另一條街再擺出來。」', '「你沒有問我為什麼還要抓。謝謝。」'],
     objectives: [{ type: 'kill', count: 6, target: { faction: 'merchant' }, map: 'harbor' }],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   {
     id: 'sai_patrol', trader: 'sai', side: true, requires: 'merrick_guest', title: '多出來的巡邏',
@@ -419,7 +419,7 @@ export const QUESTS = [
     accept: ['「城堡那邊的巡邏多了一班。客人不敢上門。」', '「不用全部。少一班就好。」'],
     complete: ['「客人回來了。」', '「他們很快會補人。沒關係，我只需要這幾天。」'],
     objectives: [{ type: 'kill', count: 6, target: { faction: 'witch' }, map: 'harbor' }],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   // ---------- 支線：跑腿 ----------
   {
@@ -428,7 +428,7 @@ export const QUESTS = [
     accept: ['「他去伐木場找活，十二天了。登記牌應該還在他身上。」', '「人不用帶回來。牌子要。」'],
     complete: ['「……是他。」', '「名字我會劃掉。床位空出來了，明天就有人來問。」'],
     objectives: [{ type: 'retrieve', item: 'q_nameplate', map: 'ferry', area: '燒毀伐木場', spots: [[279, 50], [293, 46], [306, 52], [304, 61], [275, 61]] }],
-    rewards: { money: 1500, trust: TRUST_REWARD.quest },
+    rewards: { money: 750, trust: TRUST_REWARD.minor },
   },
   {
     id: 'otto_letters', trader: 'otto', side: true, requires: 'otto_minecart', title: '驛站的信',
@@ -437,7 +437,7 @@ export const QUESTS = [
     complete: ['「收到了？那今晚山上會有很多人睡不著。」', '「也有幾封不會有人領。那些先放著。」'],
     give: [['q_letters', 1]],
     objectives: [{ type: 'plant', item: 'q_letters', map: 'windpass', x: 223, y: 153, r: 3, label: '驛館大廳', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1750, trust: TRUST_REWARD.minor },
   },
   {
     id: 'margot_witness', trader: 'margot', side: true, requires: 'otto_ship', title: '守燈人的證詞',
@@ -448,7 +448,7 @@ export const QUESTS = [
       type: 'talk', npc: 'lightkeeper', map: 'harbor', x: 645, y: 357, face: 0, label: '燈塔村守燈人家', mark: 'show',
       lines: ['「我親眼看到的！三更半夜，窗戶是亮的！」', '「哪個正常人半夜不睡覺？……我不算，我守燈。」', '「他還欠我兩條魚。這也要寫進去。」'],
     }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'margot_accounts', trader: 'margot', side: true, requires: 'margot_satchel', title: '兩份證詞',
@@ -477,7 +477,7 @@ export const QUESTS = [
         ],
       },
     ],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_borderletter', trader: 'otto', side: true, requires: 'otto_minecart', title: '隔著邊界的信',
@@ -497,7 +497,7 @@ export const QUESTS = [
         ],
       },
     ],
-    rewards: { money: 3500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1750, trust: TRUST_REWARD.minor },
   },
   {
     id: 'merrick_debt', trader: 'merrick', side: true, requires: 'merrick_double', title: '賒帳的買家',
@@ -505,7 +505,7 @@ export const QUESTS = [
     accept: ['「他說先拿貨，月底付錢。現在月底了，他說他是劫掠民！」', '「我哪知道啊！他穿得很體面！」'],
     complete: ['「一個零件都沒少！看來他們不會裝。」', '「下次我會問清楚職業。……算了，問了就沒生意了。」'],
     objectives: [{ type: 'retrieve', item: 'q_gunlocks', map: 'harbor', area: '木料場的鋸木棚或帳房', spots: [[345, 355], [356, 351], [378, 355], [380, 351]] }],
-    rewards: { money: 2500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, trust: TRUST_REWARD.quest },
   },
   {
     id: 'sai_blank', trader: 'sai', side: true, requires: 'merrick_guest', title: '空白的銀片',
@@ -513,7 +513,7 @@ export const QUESTS = [
     accept: ['「刻了字，它是符文。沒刻字，它只是銀。」', '「我買的是銀。你也只賣過銀。記住這句話。」'],
     complete: ['「純度夠。」', '「銀記得住刻上去的東西，鐵不行。所以他們查銀匠，不查鐵匠。」'],
     objectives: [{ type: 'handover', item: 'blank_silver', count: 3 }],
-    rewards: { money: 2500, trust: TRUST_REWARD.quest },
+    rewards: { money: 1250, trust: TRUST_REWARD.quest },
   },
   {
     id: 'sai_pawn', trader: 'sai', side: true, requires: 'merrick_guest', title: '當鋪的櫃子',
@@ -521,7 +521,7 @@ export const QUESTS = [
     accept: ['「有位客人把我的貨拿去抵押。當鋪以為那是首飾。」', '「趁他們還沒問懂的人，拿回來。」'],
     complete: ['「沒有被碰過。很好。」', '「客人那邊不用擔心。他以後買不到東西了，就這樣而已。」'],
     objectives: [{ type: 'retrieve', item: 'q_pawn', map: 'harbor', area: '外港街的當鋪', spots: [[534, 186], [540, 187], [537, 191], [541, 192]] }],
-    rewards: { money: 3000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1500, trust: TRUST_REWARD.quest },
   },
   {
     id: 'otto_doctor', trader: 'otto', side: true, requires: 'otto_ship', title: '不收診金的醫生',
@@ -530,7 +530,7 @@ export const QUESTS = [
     complete: ['「放好了？嗯。」', '「他以前替公會的人縫過傷口。沒收錢。」'],
     give: [['q_herbs', 1]],
     objectives: [{ type: 'plant', item: 'q_herbs', map: 'harbor', x: 459, y: 170, r: 3, label: '船醫診所', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.minor },
   },
   {
     id: 'merrick_fireworks', trader: 'merrick', side: true, requires: 'merrick_mix', title: '試吃的攤位',
@@ -539,7 +539,7 @@ export const QUESTS = [
     complete: ['「昨晚整條河都是亮的！」', '「今天有三個人來問價。其中一個是來罵人的，也算客人！」'],
     give: [['q_fireworks', 1]],
     objectives: [{ type: 'plant', item: 'q_fireworks', map: 'harbor', x: 431, y: 307, r: 3, label: '水上市集', mark: 'show', time: 2, verb: '放下' }],
-    rewards: { money: 2000, trust: TRUST_REWARD.quest },
+    rewards: { money: 1000, trust: TRUST_REWARD.quest },
   },
   // 挑戰野外 Boss：台詞只寫擊敗、不寫死亡（docs/story.md「Boss 的劇情寫法」）
   {
@@ -548,7 +548,7 @@ export const QUESTS = [
     accept: ['「他只認紙，不認人！」', '「長矛衝過來時別站在正前方。我的夥計試過了。」'],
     complete: ['「趁他養傷，我連裝了兩船！」', '「他還會回來站崗的。這種人，躺不住。」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'ferryKnight' }, map: 'ferry' }],
-    rewards: { money: 4000, trust: TRUST_REWARD.major },
+    rewards: { money: 2000, trust: TRUST_REWARD.major },
   },
   {
     id: 'merrick_plate', trader: 'merrick', side: true, requires: 'merrick_double', title: '打不穿的板甲',
@@ -556,7 +556,7 @@ export const QUESTS = [
     accept: ['「不是槍的問題！是距離、角度，還有……好吧，也許是槍的問題。」', '「你去試試，回來告訴我實話！」'],
     complete: ['「倒了？真的倒了？」', '「我要把這句寫在招牌上！」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'ironFist' }, map: 'harbor' }],
-    rewards: { money: 6000, trust: TRUST_REWARD.major },
+    rewards: { money: 3000, trust: TRUST_REWARD.major },
   },
   {
     id: 'sai_colleague', trader: 'sai', side: true, requires: 'merrick_guest', title: '同行',
@@ -564,7 +564,7 @@ export const QUESTS = [
     accept: ['「他收錢找人，你收錢跑腿。算同行。」', '「請他休息幾天就好。」'],
     complete: ['「街上安靜了。」', '「他沒問是誰請你的？……很專業。」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'josh' }, map: 'harbor' }],
-    rewards: { money: 6000, trust: TRUST_REWARD.major },
+    rewards: { money: 3000, trust: TRUST_REWARD.major },
   },
   {
     id: 'merrick_founder', trader: 'merrick', side: true, requires: 'merrick_plate', title: '老師傅的脾氣',
@@ -572,7 +572,7 @@ export const QUESTS = [
     accept: ['「他說，打得贏他的人才有資格談價錢！」', '「我不行。但我有你啊！」'],
     complete: ['「他答應見我了！」', '「然後說我的火藥像麵粉。……這是好的開始！」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'founder' }, map: 'harbor' }],
-    rewards: { money: 6000, trust: TRUST_REWARD.major },
+    rewards: { money: 3000, trust: TRUST_REWARD.major },
   },
   {
     id: 'otto_highslope', trader: 'otto', side: true, requires: 'otto_minecart', title: '高坡上的槍聲',
@@ -580,7 +580,7 @@ export const QUESTS = [
     accept: ['「聽見槍聲就太遲了。先找掩護。」', '「打不過就回來。房間還在。」'],
     complete: ['「高坡能走了。」', '「……下次出門前，先把那個彈孔補好。」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'hunter' }, map: 'windpass' }],
-    rewards: { money: 7000, trust: TRUST_REWARD.major },
+    rewards: { money: 3500, trust: TRUST_REWARD.major },
   },
   {
     id: 'sai_gate', trader: 'sai', side: true, requires: 'sai_colleague', title: '管門的人',
@@ -588,7 +588,7 @@ export const QUESTS = [
     accept: ['「他站在中庭，帶著六把火槍。你走進去，他才會出來。」', '「他舉起鎚子的時候，別待在槍口看得見的地方。」'],
     complete: ['「門開了一個下午。夠了。」', '「客人很滿意。他不知道我走的是大門。」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'gatekeeper' }, map: 'harbor' }],
-    rewards: { money: 8000, trust: TRUST_REWARD.major },
+    rewards: { money: 4000, trust: TRUST_REWARD.major },
   },
   {
     id: 'otto_fortress', trader: 'otto', side: true, requires: 'otto_highslope', title: '要塞不借道',
@@ -596,7 +596,7 @@ export const QUESTS = [
     accept: ['「他們六個人。想辦法一次只遇上一個。」', '「有個弩手會繞到你背後。別只看前面。」'],
     complete: ['「今早有車隊從要塞底下過，沒人攔。」', '「他們養好傷就會回來。能走一天是一天。」'],
     objectives: [{ type: 'kill', count: 1, target: { boss: 'leon' }, map: 'windpass' }],
-    rewards: { money: 9000, trust: TRUST_REWARD.major },
+    rewards: { money: 4500, trust: TRUST_REWARD.major },
   },
 ];
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
