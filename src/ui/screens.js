@@ -2,6 +2,7 @@ import { ARMOR_SLOT_NAME, ARMOR_SLOTS, armorFits, armorIndex } from '../data/arm
 import { WORN, durK, jamChance, jamName } from '../data/durability.js';
 import { insuranceOpen, insure, premiumOf } from '../core/insurance.js';
 import { gravePlace } from '../core/grave.js';
+import { playMusic } from '../core/audio.js';
 import { modEffects, repairItem, ITEMS, makeItem, itemValue, packOf, boxOf, isVault, WEAPON_IDS, DEV_WEAPON_IDS, AMMO_IDS, ARMOR_IDS, RUNE_ITEM_IDS, ENGRAVE_ITEM_IDS, MOD_ITEM_IDS, DEV_SUMMON_IDS, KEY_ITEM_IDS, slotsFor, fitsSlot, modFits, modSlotOf, weaponSlots, effectiveDef, hasDur, repairPrice } from '../data/items.js';
 import { MEDKITS, kitOpened } from '../data/medkits.js';
 import { POTIONS } from '../data/potions.js';
@@ -401,7 +402,9 @@ export class StashScreen {
 
   /** 倉庫升一級 */
   expandStash(c) {
-    this.flash(upgradeStash(c.save, c.stash) ? `倉庫擴建到 ${c.save.stashLevel} 級` : '材料或資金不足');
+    if (!upgradeStash(c.save, c.stash)) { this.flash('材料或資金不足'); return; }
+    playMusic('upgrade');
+    this.flash(`倉庫擴建到 ${c.save.stashLevel} 級`);
   }
 
   /** 費用清單：倉庫等級、錢與材料，夠的綠色、不夠的紅色 */
@@ -439,11 +442,17 @@ export class StashScreen {
   upgrade(c, id) {
     const { name } = ARMORY[id], cost = upgradeCost(c.save, id);
     if (cost && !stashReady(c.save, cost)) { this.flash(`倉庫要先升到 ${cost.stash} 級`); return; }
-    this.flash(upgradeArmory(c.save, id, c.stash) ? `${name}升到 ${c.save.armory.level[id]} 級` : '材料或資金不足');
+    if (!upgradeArmory(c.save, id, c.stash)) { this.flash('材料或資金不足'); return; }
+    playMusic('upgrade');
+    this.flash(`${name}升到 ${c.save.armory.level[id]} 級`);
   }
 
   /** 升級藥草台（herbs）或工作台（workbench） */
-  upgradeStation(c, id) { if (upgradeWorkshop(c.save, id, c.stash)) this.craft.up = false; }
+  upgradeStation(c, id) {
+    if (!upgradeWorkshop(c.save, id, c.stash)) return;
+    playMusic('upgrade');
+    this.craft.up = false;
+  }
 
   /** 軍械廳分頁打開時按 Shift＋左鍵：武器掛上武器架，盔甲、背包穿到有空位的假人身上。放不下回傳 false，不是這些東西回傳 null */
   toArmory(c, l, idx) {

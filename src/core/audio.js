@@ -1,6 +1,7 @@
 // 以 WebAudio 合成音效；只有撤離與任務完成的短配樂用音檔
 import extractUrl from '../assets/music/extract.mp3';
 import questUrl from '../assets/music/quest.mp3';
+import upgradeUrl from '../assets/music/upgrade.mp3';
 import { settings, onSetting } from './settings.js';
 
 let ctx = null;
@@ -335,6 +336,7 @@ export function playBlip({ dur, pitch, wave }, volume = 0.12, at = 0) {
 const MUSIC = {
   extract: { url: extractUrl, vol: 0.95 }, // 撤離成功
   quest: { url: questUrl, vol: 0.45 },    // 任務完成
+  upgrade: { url: upgradeUrl, vol: 0.6 }, // 藏身處設施升級
 };
 let playing = null; // 正在播的那段 { src, gain, end }
 

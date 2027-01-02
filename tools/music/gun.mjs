@@ -9,7 +9,7 @@ import { SOUNDS } from '../../src/data/weaponSounds.js';
 const [out, ...names] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 // 單獨載入 audio.js：拿掉匯入與配樂載入，只留合成的部分
-const code = "const settings = { volume: 1 }, onSetting = () => {}, extractUrl = '', questUrl = '';\n"
+const code = "const settings = { volume: 1 }, onSetting = () => {}, extractUrl = '', questUrl = '', upgradeUrl = '';\n"
   + readFileSync(new URL('../../src/core/audio.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^ {4}loadMusic\(\);$/m, '');
 const src = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 const b = await launch(400, 300);
