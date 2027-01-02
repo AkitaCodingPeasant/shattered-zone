@@ -196,9 +196,10 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 export class Raid {
-  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null, grave = null, needs = null }) {
+  constructor({ renderer, loadout, input, ui, onEnd, mapId, spawnAt, bossTest = null, event = null, quests = null, questStash = null, questOwned, testContent = false, hints = [], onHint = null, seenScenes = [], tips = [], hideout = null, arena = null, look = null, clock = null, eventClock = null, mode = DEFAULT_MODE, achievements = null, mapMeshes = null, grave = null, needs = null, bareEntry = false }) {
     const info = (this.mapInfo = mapInfo(mapId));
     const ENEMY_COUNT = info.enemyCount;
+    this.bareEntry = bareEntry; // 空手進場（game/quests.js 的 isBare），任務用
     this.needs = needs; // 有用途的物品（game/needs.js 的 neededItems），背包介面加藍框用；出發後不會變
     this.renderer = renderer;
     this.input = input;

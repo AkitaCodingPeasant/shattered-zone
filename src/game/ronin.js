@@ -12,6 +12,7 @@ import { makeAimLine } from './models.js';
 import {
   attachRoninGun, blendRoninPose, captureRoninPose, poseRonin, poseRoninDraw, poseRoninGuard, RONIN_SWING, roninSnipeAt, roninStrikeAt, roninVolleyAt,
 } from './roninMotion.js';
+import { makeGroundWave } from './groundWave.js';
 import { RoninEffects } from './roninEffects.js';
 
 const TARGET_MARGIN = 0.2; // 判定比地面預警多容許的身體寬度
@@ -579,8 +580,8 @@ export class Ronin extends Enemy {
       const heading = yaw + angle;
       // 貼著牆時波會從牆後冒出來，直接不放這一道。
       if (raid.world.rayDist(pos.x, pos.z, Math.sin(heading), Math.cos(heading), start, pos.y) < start) continue;
-      const { mesh, onMove } = this.fx.groundWave();
-      raid.launchWave(this, RONIN_WAVE, heading, mesh, { start, hit: a.hits, lift: 0.12, onMove });
+      const { mesh, ...look } = makeGroundWave(raid.effects, RONIN_WAVE.width, heading, this.enraged);
+      raid.launchWave(this, RONIN_WAVE, heading, mesh, { start, hit: a.hits, lift: 0.12, ...look });
     }
     raid.enemySound(this, 'rush');
   }

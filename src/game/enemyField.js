@@ -140,6 +140,19 @@ export class EnemyFieldActions {
     return true;
   }
 
+  /** 屍體上有沒有比身上好的武器或盔甲 */
+  upgradesFrom(c) {
+    const e = this.enemy, body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
+    return !!body && (bestWeaponSlot(e, body) >= 0 ||
+      (e.f.upgrades && body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i]))));
+  }
+
+  /** 有沒有東西可以裝走，或更大的背包 */
+  hasUseful(c) { return hasSupplies(c) || (this.enemy.swapsPack && biggerPack(this.enemy, c)); }
+
+  /** 還打算去搜 c：沒搜過，而且有想要的東西 */
+  wants(c) { return !this.checked.has(c) && (this.upgradesFrom(c) || this.hasUseful(c)); }
+
   findLoot() {
     const e = this.enemy;
     let best = null, bestPriority = -1, bestDistance = Infinity;
@@ -147,10 +160,8 @@ export class EnemyFieldActions {
       if (c.kind === 'pile' || c.kind === 'grave' || c.lock || c.guard?.(e) || this.checked.has(c)) continue;
       const distance = c.pos.distanceTo(e.pos);
       if (distance > e.view || (e.squad && !e.squad.allowsLoot(e, c)) || (e.group && !e.group.allowsLoot(e, c))) continue;
-      const body = e.faction === 'wanderer' || e.f.upgrades ? c.body : null;
-      const upgrade = body && (bestWeaponSlot(e, body) >= 0 ||
-        (e.f.upgrades && body.armor.some((item, i) => armorScore(item) > armorScore(e.armor[i]))));
-      if (!upgrade && !hasSupplies(c) && !(e.swapsPack && biggerPack(e, c))) continue;
+      const upgrade = this.upgradesFrom(c);
+      if (!upgrade && !this.hasUseful(c)) continue;
       const priority = upgrade ? 1 : 0;
       if (priority < bestPriority || (priority === bestPriority && distance >= bestDistance)) continue;
       if (!e.raid.world.hasSightLOS(e.pos.x, e.pos.z, c.pos.x, c.pos.z, e.pos.y)) continue;

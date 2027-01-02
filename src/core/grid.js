@@ -1,4 +1,4 @@
-import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, packSections, boxOf, isVault } from '../data/items.js';
+import { ITEMS, CAT_ORDER, itemValue, itemSize, packOf, packSections, boxOf, isVault, hasDur, modCount, ownValue } from '../data/items.js';
 import { kitOpened } from '../data/medkits.js';
 
 const VAULT_BANS = ['weapon', 'armor', 'pack']; // 貼身鐵匣放不下的種類
@@ -170,15 +170,19 @@ export class Grid {
     return left;
   }
 
-  /** 有幾個能拿去用、交付或交換；用過的醫療包不算 */
-  count(id) { return this.items.reduce((s, it) => s + (it.id === id && !it.safe && !kitOpened(it) && !this.isHidden(it) ? it.qty : 0), 0); }
+  /** 能不能拿去用、交付或交換：鎖定的、用過的醫療包、投保的武器與盔甲不行 */
+  usable(it) { return !it.safe && !kitOpened(it) && !this.isHidden(it) && !(it.ins && hasDur(it)); }
 
-  /** 消耗指定數量（哪些能用同 count），回傳實際消耗量 */
+  /** 有幾個能用（見 usable） */
+  count(id) { return this.items.reduce((s, it) => s + (it.id === id && this.usable(it) ? it.qty : 0), 0); }
+
+  /** 消耗指定數量，回傳實際消耗量。武器與盔甲先拿沒改裝、最舊的 */
   consume(id, n) {
     let left = n;
-    for (const s of [...this.items].reverse()) {
+    const list = this.items.filter((it) => it.id === id && this.usable(it)).reverse();
+    if (hasDur({ id })) list.sort((a, b) => modCount(a) - modCount(b) || ownValue(a) - ownValue(b));
+    for (const s of list) {
       if (left <= 0) break;
-      if (s.id !== id || s.safe || kitOpened(s) || this.isHidden(s)) continue;
       const take = Math.min(left, s.qty);
       s.qty -= take;
       left -= take;

@@ -13,8 +13,9 @@ import { traderMet, speech, mapOpen, mapUnlockText, trustOf, goodsOpen, offerOf,
 import { QUEST, objNeed, fromStash } from '../data/quests.js';
 import { mainTag } from './raidQuests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
-import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
+import { allQuests, traderQuests, questMaps, objProgress, objText, canComplete, orderItem, acceptQuest, completeQuest, forceQuest, lostQuestItems, resendQuestItems, handCount, MODE_HINT } from '../game/quests.js';
 import { neededItems } from '../game/needs.js';
+import { builtName } from '../data/customOrders.js';
 import { RECIPES, RECIPE, CRAFT_STATIONS } from '../data/recipes.js';
 import { craftAt, craftDone, recipeOpen, hasNeeds, canCraft, startCraft, collectCraft, finishedCrafts } from '../core/crafting.js';
 import { mailGrid, unreadMail } from '../core/mail.js';
@@ -33,7 +34,7 @@ import { canPay, payCost } from '../core/costs.js';
 import { nextStash, stashRows, upgradeStash } from '../core/stashSize.js';
 import { ARMORY, STASH_LEVELS, WORKSHOP } from '../data/hideout.js';
 import { upgradeWorkshop, workshopCost } from '../core/workshop.js';
-import { DOLL_PACK, armoryItems, dollList, rackGrid, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
+import { DOLL_PACK, armoryItems, dollList, rackGrid, stashReady, swapDoll, upgradeArmory, upgradeCost } from '../core/armory.js';
 import { fmt } from '../core/util.js';
 import { itemCell, iconHTML, rarityColor, describeItem } from './itemCell.js';
 import { DragDrop } from './dragdrop.js';
@@ -94,6 +95,8 @@ const inFilter = (id) => (it) => { const { cat, holdAs } = ITEMS[it.id], { cats 
 const FILTER_TEXT = '篩選中只能拿出，不能放入倉庫';
 const QUEST_STATE = { active: '進行中', available: '可接受', done: '已完成' };
 const fromName = (from) => (TRADER[from] ? `${TRADER[from].person}（${TRADER[from].name}）` : '系統');
+/** 改槍委託會交出哪一把 */
+const orderHint = (it) => (it ? `會交出${builtName(it)}` : '從倉庫扣除，鎖定或投保的不算');
 const itemsText = (list) => list.map(([id, n]) => `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''}`).join('、');
 
 export function showScreen(name) {
@@ -401,9 +404,9 @@ export class StashScreen {
     this.flash(upgradeStash(c.save, c.stash) ? `倉庫擴建到 ${c.save.stashLevel} 級` : '材料或資金不足');
   }
 
-  /** 費用清單：錢與材料，夠的綠色、不夠的紅色 */
-  costHTML(c, { money, items = [] }) {
-    return `<div class="cr-needs">${money ? `<span class="${c.save.money >= money ? 'ok' : ''}">$${fmt(money)}</span>` : ''}${items.map(([id, n]) => {
+  /** 費用清單：倉庫等級、錢與材料，夠的綠色、不夠的紅色 */
+  costHTML(c, { stash, money, items = [] }) {
+    return `<div class="cr-needs">${stash ? `<span class="${stashReady(c.save, { stash }) ? 'ok' : ''}">倉庫 ${stash} 級</span>` : ''}${money ? `<span class="${c.save.money >= money ? 'ok' : ''}">$${fmt(money)}</span>` : ''}${items.map(([id, n]) => {
       const have = c.stash.count(id);
       return `<span class="${have >= n ? 'ok' : ''}">${ITEMS[id].name} ${Math.min(have, n)}/${n}</span>`;
     }).join('')}</div>`;
@@ -434,7 +437,8 @@ export class StashScreen {
 
   /** 升級更衣廳（dolls）或武器架（rack） */
   upgrade(c, id) {
-    const { name } = ARMORY[id];
+    const { name } = ARMORY[id], cost = upgradeCost(c.save, id);
+    if (cost && !stashReady(c.save, cost)) { this.flash(`倉庫要先升到 ${cost.stash} 級`); return; }
     this.flash(upgradeArmory(c.save, id, c.stash) ? `${name}升到 ${c.save.armory.level[id]} 級` : '材料或資金不足');
   }
 
@@ -1315,7 +1319,7 @@ export class StashScreen {
     const head = (id) => {
       const cost = upgradeCost(c.save, id), level = armory.level[id];
       return `<div class="ar-head"><b>${ARMORY[id].name}</b><span class="dim small">${level ? `${level} 級` : '還沒擴建'}</span>
-        ${cost == null ? '' : `<button data-upgrade="${id}" class="${canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}：${id === 'dolls' ? `${level + 1} 個假人` : `${ARMORY.rack.sizes[level].join('×')} 格`}</button>`}</div>${cost ? `<div class="ar-cost">${this.costHTML(c, cost)}</div>` : ''}`;
+        ${cost == null ? '' : `<button data-upgrade="${id}" class="${stashReady(c.save, cost) && canPay(c.save, c.stash, cost) ? 'primary' : 'dim'}">${level ? '升級' : '擴建'}：${id === 'dolls' ? `${level + 1} 個假人` : `${ARMORY.rack.sizes[level].join('×')} 格`}</button>`}</div>${cost ? `<div class="ar-cost">${this.costHTML(c, cost)}</div>` : ''}`;
     };
     const dolls = armory.dolls.map((_, n) => {
       const l = dollList(c.save, n);
@@ -1386,7 +1390,7 @@ export class StashScreen {
     const objs = q.objectives.map((o, i) => {
       const need = objNeed(o);
       const cur = status === 'done' ? need : status === 'active' || fromStash(o) || o.type === 'pay' ? objProgress(save, q, i, stash) : 0;
-      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個${ITEMS[o.item].kit ? '沒用過的' : ''}）`) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
+      const hint = [fromStash(o) && status !== 'done' ? (ITEMS[o.item].quest ? `放在倉庫或帶在身上都能交付（目前有 ${handCount(save, o.item, stash)} 個）` : `從倉庫扣除（倉庫裡有 ${stash.count(o.item)} 個${ITEMS[o.item].kit ? '沒用過的' : ''}${hasDur({ id: o.item }) ? '，鎖定或投保的不算' : ''}）`) : '', o.type === 'custom' && status !== 'done' ? orderHint(orderItem(o, stash)) : '', MODE_HINT[o.mode]].filter(Boolean).join('；');
       return `<li class="${cur >= need ? 'ok' : ''}"><span>${objText(o)}${hint ? `<span class="q-hint">${hint}</span>` : ''}</span>
         <b>${cur >= need ? '✔' : o.type === 'pay' ? `$${fmt(cur)}/$${fmt(need)}` : `${cur}/${need}`}</b></li>`;
     }).join('');

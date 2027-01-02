@@ -6,6 +6,8 @@ const TYPES = [
   ['pay', '付錢'],
   ['handover', '上交物品'],
   ['retrieve', '帶出道具'],
+  ['custom', '改裝武器'],
+  ['take', '拿取道具'],
   ['talk', '對話'],
   ['visit', '到達地點'],
   ['plant', '安裝物品'],
@@ -21,10 +23,11 @@ const tally = (objectives) => {
 };
 const EMPTY = '<p class="dim">這張地圖沒有進行中的任務。</p>';
 
-function objectiveRow({ o, cur, need, here, stored, carried }, title) {
+function objectiveRow({ o, cur, need, here, geared, stored, carried }, title) {
   const pending = cur >= need && o.mode === 'raid';
   const location = fromStash(o) && (o.type === 'handover' || stored || carried) ? `倉庫 ${stored} 個・身上 ${carried} 個（${ITEMS[o.item].quest ? '撤離後就能交付' : '上交時從倉庫扣除'}）`
-    : o.type === 'pay' ? '回倉庫後支付'
+    : o.type === 'pay' ? '回倉庫後支付' : o.type === 'custom' ? '上交時從倉庫扣除'
+    : geared ? '這局帶了裝備進場，不算'
     : here === false ? '目標位於其他地圖' : '';
   const hint = [location, MODE_HINT[o.mode]].filter(Boolean).join('。');
   return `<li class="${completed({ o, cur, need }) ? 'ok' : ''}">

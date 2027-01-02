@@ -235,23 +235,39 @@ export class Friends extends LocalKind {
     this.awayT = 0;
     squad.mode = 'escort';
     squad.joined = true;
+    this.claims = []; // 他打倒、還沒搜的屍體 { c, friend, t 已經留了多久 }
   }
 
   updateEscort(dt) {
     const { squad } = this;
     this.escortT -= dt;
-    this.awayT = this.playerGap > ESCORT.lost ? this.awayT + dt : 0;
+    this.updateClaims(dt);
+    // 正在繞路找玩家就不算跟丟
+    if (this.playerGap <= ESCORT.lost) this.awayT = 0;
+    else if (!squad.regrouping) this.awayT += dt;
     if (this.awayT > ESCORT.patience) { this.d.msg(`${squad.leader.nick}跟丟了你，自己走了`, 'end'); return true; }
     if (this.escortT > 0 || (squad.fighting && this.escortT > -PARTING)) return false;
     this.d.msg(`${squad.leader.nick}：我就送到這裡，保重！`, 'end');
     return true;
   }
 
-  /** 他打倒的人讓他先搜：直到他死了、背包滿了或離開 */
+  /** 他打倒的人讓他先搜：直到他搜完、沒有想要的、遲遲沒去搜、死了、背包滿了或離開 */
   claim(c, friend) {
     const { squad } = this;
     c.claim = squad;
-    c.guard = (who) => (who?.squad !== squad && this.phase === 'escort' && squad.joined && friend.alive && !friend.full ? `${friend.nick}打倒的，讓他先搜` : '');
+    c.guard = (who) => (c.claim === squad && who?.squad !== squad && this.phase === 'escort' && squad.joined && friend.alive && !friend.full ? `${friend.nick}打倒的，讓他先搜` : '');
+    this.claims.push({ c, friend, t: 0 });
+  }
+
+  updateClaims(dt) {
+    const { squad } = this;
+    this.claims = this.claims.filter((o) => {
+      const { field } = o.friend, busy = squad.fighting || field.heal || field.target;
+      if (!busy) o.t += dt;
+      if (!squad.regrouping && o.t < ESCORT.claim && (field.target === o.c || field.wants(o.c))) return true;
+      o.c.claim = null;
+      return false;
+    });
   }
 
   end() {
@@ -334,7 +350,7 @@ export class Friends extends LocalKind {
     const { squad } = this;
     if (!this.ready) return '帽子上插著藍羽毛';
     if (squad.betrayed) return '他們和你翻臉了';
-    if (this.phase === 'escort') return this.awayT ? '你離太遠了，他快跟丟了' : `${squad.leader.nick}和你同行`;
+    if (this.phase === 'escort') return squad.regrouping ? `${squad.leader.nick}正避開敵人，繞路來找你` : this.awayT ? '你離太遠了，他快跟丟了' : `${squad.leader.nick}和你同行`;
     if (this.phase === 'hunt') {
       if (this.tale === 'loot') return '他們正在搜 Boss';
       if (!this.together) return `他們自己去打${this.bossName()}`;

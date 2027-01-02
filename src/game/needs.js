@@ -1,5 +1,6 @@
 import { ARMORY, WORKSHOP } from '../data/hideout.js';
 import { QUESTS, fromStash, objNeed } from '../data/quests.js';
+import { partItems } from '../data/customOrders.js';
 import { kitOpened } from '../data/medkits.js';
 import { upgradeCost } from '../core/armory.js';
 import { workshopCost } from '../core/workshop.js';
@@ -27,7 +28,11 @@ export function neededItems(save) {
   const add = (id, text, n) => needs.set(id, [...needs.get(id) ?? [], { text, n }]);
   for (const q of QUESTS) {
     if (!traderMet(save, q.trader) || !['active', 'available'].includes(questStatus(save, q))) continue;
-    for (const o of q.objectives) if (fromStash(o)) add(o.item, `任務「${q.title}」`, objNeed(o));
+    for (const o of q.objectives) {
+      const text = `任務「${q.title}」`;
+      if (fromStash(o)) add(o.item, text, objNeed(o));
+      if (o.type === 'custom') for (const id of [o.weapon, ...(o.parts ?? []).flatMap(partItems)].filter(Boolean)) add(id, text, 1);
+    }
   }
   for (const { text, cost } of nextUpgrades(save)) for (const [id, n] of cost.items ?? []) add(id, text, n);
   return needs;

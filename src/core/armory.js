@@ -6,17 +6,28 @@ import { payCost } from './costs.js';
 
 /**
  * 藏身處的軍械廳（data/hideout.js 的 ARMORY）。存在 save.armory：
- *   level { dolls, rack } 0～3 級；dolls [{ armor: [胸甲, 頭盔], backpack }] 每個假人身上的裝備；rack 武器架上的武器（帶 x、y、r）
+ *   level { dolls, rack } 0～3 級；dolls [{ armor: [胸甲, 頭盔], backpack }] 每個假人身上的裝備；rack 武器架上的武器（帶 x、y、r）；
+ *   rackV 武器架分級的版本（convertRack）
  */
-export const freshArmory = () => ({ level: { dolls: 0, rack: 0 }, dolls: [], rack: [] });
+export const freshArmory = () => ({ level: { dolls: 0, rack: 0 }, dolls: [], rack: [], rackV: 2 });
 
-/** 下一級的費用 { money, items }，滿級回傳 null */
+/** 舊存檔的武器架三級是 10×8、10×10、10×12：換成格數不會變少的新等級 */
+export function convertRack(armory) {
+  if (armory.rackV === 2) return;
+  armory.rackV = 2;
+  armory.level.rack = [0, 2, 3, 3][armory.level.rack];
+}
+
+/** 下一級的費用 { money, items, stash }，滿級回傳 null */
 export const upgradeCost = (save, id) => ARMORY[id].costs[save.armory.level[id]] ?? null;
 
-/** 付費用升一級，材料從倉庫 stash 扣；滿級或付不起回傳 false */
+/** 倉庫等級夠不夠升這一級 */
+export const stashReady = (save, { stash = 1 }) => (save.stashLevel ?? 1) >= stash;
+
+/** 付費用升一級，材料從倉庫 stash 扣；滿級、倉庫等級不夠或付不起回傳 false */
 export function upgradeArmory(save, id, stash) {
   const cost = upgradeCost(save, id);
-  if (!cost || !payCost(save, stash, cost)) return false;
+  if (!cost || !stashReady(save, cost) || !payCost(save, stash, cost)) return false;
   save.armory.level[id]++;
   if (id === 'dolls') save.armory.dolls.push({ armor: [null, null], backpack: null });
   return true;

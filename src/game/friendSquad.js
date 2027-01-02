@@ -253,7 +253,7 @@ class Friend extends Mercenary {
   doPatrol(dt) {
     const order = this.sees ? null : this.squad.orderFor(this);
     if (!order) return;
-    const { pos, stop = 1.5, go = stop, speed = this.t.speed, look, direct, repath = REPATH } = order;
+    const { pos, stop = 1.5, go = stop, speed = this.t.speed, look, direct, repath = REPATH, weights } = order;
     if (direct) { this.walkTo(dt, pos); return; }
     const moving = this.path.length > 0;
     if (!pos || flat(pos, this.pos) <= (moving ? stop : go)) {
@@ -263,10 +263,10 @@ class Friend extends Mercenary {
       return;
     }
     this.repathT -= dt;
-    if (this.repathT <= 0 && (!moving || !this.travelGoal || flat(this.travelGoal, pos) > 1.5)) {
+    if (this.repathT <= 0 && (!moving || weights || !this.travelGoal || flat(this.travelGoal, pos) > 1.5)) {
       this.repathT = repath;
       this.travelGoal = pos.clone();
-      this.path = this.raid.world.findPath(this.pos, pos, this.radius) || [];
+      this.path = this.raid.world.findPath(this.pos, pos, this.radius, { weights: weights?.() }) || [];
       if (!this.path.length) this.squad.blocked(this);
     }
     this.followPath(dt, speed);
@@ -278,6 +278,7 @@ class Friend extends Mercenary {
  *   camp   原地休息；walk 走向 goal；meet 玩家在旁邊，停下來
  *   lead   帶玩家去打 Boss（goal）；hold 停下來等玩家；fight 開打；loot 領隊去搜 Boss（goal）
  *   escort 跟著玩家；leave 走去撤離點
+ * regrouping：同行時玩家避戰走遠了，他放下對手、避開敵人繞路去會合。
  * joined：正和玩家一起行動，會共享視野、幫玩家打在打的對手。
  */
 export class FriendSquad extends MercenarySquad {
@@ -293,6 +294,11 @@ export class FriendSquad extends MercenarySquad {
     this.strikes = [];
     this.stuck = 0;           // 連續幾次走不到目的地
     this.nextLook = 0;
+    this.regrouping = false;
+    this.attackedAt = -Infinity;  // 玩家最後一次攻擊的時間
+    this.regroupAt = 0;           // 到這個時間才可以（再）避戰
+    this.dangers = new Map();     // 看過的敵人 → 最後看到的位置，繞路時避開
+    this.spared = new WeakMap();  // 避戰時放過的人 → 那時玩家對他造成的傷害，玩家再打他才又算敵人
   }
 
   recruit(opts) {
@@ -305,7 +311,7 @@ export class FriendSquad extends MercenarySquad {
   }
 
   get alive() { return this.members.filter((m) => m.alive); }
-  get withdrawing() { return !!this.exit && !this.betrayed && !this.foes.size; }
+  get withdrawing() { return !this.betrayed && (this.regrouping || (!!this.exit && !this.foes.size)); }
   /** 手上正忙著打，或還在找人 */
   get fighting() { return this.members.some((m) => m.alive && (m.sees || !m.resting)); }
 
@@ -323,7 +329,7 @@ export class FriendSquad extends MercenarySquad {
     if (this.betrayed) return;
     const p = this.raid.player;
     this.betrayed = true;
-    this.joined = false;
+    this.joined = this.regrouping = false;
     this.exit = null;
     this.mode = 'camp';
     this.spotted.clear();
@@ -369,11 +375,11 @@ export class FriendSquad extends MercenarySquad {
   update(dt) {
     super.update(dt);
     const { raid } = this;
-    if (this.mode === 'escort' && dt > 0) this.watchPlayer(dt);
+    if (this.mode === 'escort' && dt > 0) { this.watchPlayer(dt); this.checkRegroup(); }
     if (!this.leader || raid.elapsed < this.nextLook) return;
     this.nextLook = raid.elapsed + THINK;
     if (this.betrayed) return;
-    this.findFoes();
+    if (!this.regrouping) this.findFoes();
     if (this.mode === 'leave') {
       // 離開途中只管眼前的，追遠了就算了
       for (const o of this.foes) if (flat(o.pos, this.leader.pos) > THREAT_RANGE) this.foes.delete(o);
@@ -389,8 +395,50 @@ export class FriendSquad extends MercenarySquad {
     for (const o of raid.enemies) {
       if (!o.alive || o.squad === this || this.foes.has(o) || flat(o.pos, leader.pos) > THREAT_RANGE) continue;
       const { target } = o, aims = o.sees && target?.alive && o.hostileTo(target);
-      if ((aims && (target.squad === this || (helps && target === p))) || (joined && o.fromPlayer > 0 && flat(o.pos, p.pos) < THREAT_RANGE)) this.foes.add(o);
+      if ((aims && (target.squad === this || (helps && target === p))) || (joined && o.fromPlayer > (this.spared.get(o) ?? 0) && flat(o.pos, p.pos) < THREAT_RANGE)) this.foes.add(o);
     }
+  }
+
+  // ---------- 避戰會合 ----------
+  /** 同行時每一幀：玩家一陣子沒攻擊又走遠了，就放下對手去找他 */
+  checkRegroup() {
+    const { raid, leader: m } = this, p = raid.player, now = raid.elapsed, { calm, far, near } = FRIENDS.escort.regroup;
+    if (raid.isExposed(p) || p.weapon?.melee) this.attackedAt = now;
+    if (!m || this.betrayed) return;
+    const gap = flat(m.pos, p.pos);
+    if (this.regrouping) {
+      this.noteDangers(m);
+      if (gap < near || !p.alive) this.regrouping = false;
+    } else if (p.alive && this.fighting && gap > far && now - this.attackedAt > calm && now >= this.regroupAt) this.breakOff(m);
+  }
+
+  breakOff(m) {
+    this.dangers.clear();
+    for (const o of this.foes) this.dangers.set(o, o.pos.clone());
+    this.noteDangers(m);
+    for (const o of this.raid.enemies) if (o.fromPlayer > 0) this.spared.set(o, o.fromPlayer);
+    this.foes.clear();
+    this.rivals.clear();
+    this.regrouping = true;
+    this.stuck = 0;
+    m.grudge.clear();
+    m.rally();
+  }
+
+  /** 看得到的敵人記下現在的位置，看不到的留著最後看到的位置 */
+  noteDangers(m) {
+    const now = this.raid.elapsed;
+    if (now < (this.nextNote ?? 0)) return;
+    this.nextNote = now + THINK;
+    for (const o of this.dangers.keys()) if (!o.alive) this.dangers.delete(o);
+    for (const o of this.raid.enemies) if (o.alive && o.squad !== this && o.hostileTo(m) && m.canSee(o)) this.dangers.set(o, o.pos.clone());
+  }
+
+  /** 敵人附近的路比較貴，找路時會繞開 */
+  dangerWeights() {
+    const { world } = this.raid, weights = new Map();
+    for (const pos of this.dangers.values()) for (const [r, cost] of FRIENDS.escort.regroup.danger) world.pathWeights(pos, [pos], r, cost, weights);
+    return weights;
   }
 
   /** 玩家在 FRIENDS.share 公尺內、中間沒有牆的隊員，把看得到的人告訴玩家 */
@@ -432,6 +480,7 @@ export class FriendSquad extends MercenarySquad {
     const { raid, pace } = this, { world } = raid, player = raid.player.pos, { beside, stroll } = FRIENDS.escort;
     const gap = flat(player, m.pos), hurry = gap > 8 || (m.running && gap > 5);
     const open = (pos) => { pos.y = world.walkHeightAt(pos.x, pos.z, player.y); return world.standable(pos, m.radius) && world.clearPath(player, pos, m.radius); };
+    if (this.regrouping) return { pos: player, stop: 2, speed: m.t.run, repath: FRIENDS.escort.regroup.repath, weights: () => this.dangerWeights() };
     if (!pace) return null;
     if (pace.idle < stroll.still) {
       m.stroll = null;
@@ -462,12 +511,18 @@ export class FriendSquad extends MercenarySquad {
     return { pos: m.stroll.pos, stop: 0.5, speed: m.t.speed * stroll.pace, look: m.stroll.look };
   }
 
-  blocked(member) { if (member === this.leader) this.stuck++; }
+  blocked(member) {
+    if (member !== this.leader) return;
+    this.stuck++;
+    if (!this.regrouping || this.stuck < 3) return;
+    this.regrouping = false; // 走不到玩家身邊：先照常應戰，等一下再試
+    this.regroupAt = this.raid.elapsed + FRIENDS.escort.regroup.retry;
+  }
 
   /** 告別，走去撤離點 */
   depart() {
     this.mode = 'leave';
-    this.joined = false;
+    this.joined = this.regrouping = false;
     this.goal = null;
     this.spotted.clear();
     this.leaveAt = this.raid.elapsed;

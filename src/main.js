@@ -17,7 +17,7 @@ import { makeItem, ITEMS } from './data/items.js';
 import { deepClone } from './core/util.js';
 import { Raid } from './game/raid.js';
 import { freshEventClock } from './game/raidEvents.js';
-import { acceptQuest, applyQuestResult, arrivalScene, canComplete, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
+import { acceptQuest, applyQuestResult, arrivalScene, canComplete, isBare, ownedCount, openQuests, questStatus, readyToast } from './game/quests.js';
 import { Enemy } from './game/enemy.js';
 import { neededItems } from './game/needs.js';
 import { QUEST, QUESTS } from './data/quests.js';
@@ -438,6 +438,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       : sim ? simulatorLoadout((bossTest ?? event).loadoutId, save)
       : useTestKit ? mapTestLoadout(TEST.map) : { ...deepClone(save.loadout), skill: save.skill };
     const insured = !hideout && event?.kind !== 'scene' && !loadout.weapons.some(Boolean);
+    const bareEntry = isBare(loadout);
     if (insured) loadout.weapons[2] = makeItem('dagger');
     mapMeshes = old?.releaseMap() ?? null;
     nextRaid = opening ? makeOpening(save) : new Raid({
@@ -447,6 +448,7 @@ async function deploy(bossTest = null, { opening = false, event = null, arena = 
       achievements: practice ? null : { counts: () => save.achievements.counts, onProgress: (delta) => { addCounts(save, delta); writeSave(save); } },
       questStash: practice ? null : stashGrid(save),
       needs: practice ? null : neededItems(save),
+      bareEntry,
       questOwned: (id) => (TEST || event ? 0 : ownedCount(save, id) + graveCount(save.grave, to ?? save.map, id)),
       grave: practice ? null : deepClone(save.grave),
       testContent: !!TEST || !!event,

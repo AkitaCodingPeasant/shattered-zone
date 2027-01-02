@@ -3,6 +3,7 @@ import { CELL } from '../config.js';
 import { QUESTS, QUEST, QUEST_NEAR, PLANT_TIME, TALK_RANGE, MODE_NAME, objNeed, fromStash, objOpen, requiresOf } from '../data/quests.js';
 import { QUEST_NPCS } from '../data/questNpcs.js';
 import { ITEMS, KIND_NAME, BOSS_NAMES, makeItem } from '../data/items.js';
+import { orderText, pickOrder } from '../data/customOrders.js';
 import { OPERATION, operationOpen } from '../data/operations.js';
 import { TRADER } from '../data/traders.js';
 import { mapInfo } from '../data/map.js';
@@ -45,6 +46,8 @@ export function objText(o) {
     case 'pay': return `支付 $${o.amount.toLocaleString()}`;
     case 'handover': return `上交 ${itemName(o.item)} ×${o.count}`;
     case 'retrieve': return `在${mapName(o.map)}找到${itemName(o.item)}並帶出來（${o.area}）`;
+    case 'custom': return `上交改好的${orderText(o)}`;
+    case 'take': return `在${mapName(o.map)}拿到${itemName(o.item)}（${o.area}）`;
     case 'talk': return `在${mapName(o.map)}的${o.label}${o.item ? `把${itemName(o.item)}交給${o.who ?? QUEST_NPCS[o.npc].name}` : `和${o.who ?? QUEST_NPCS[o.npc].name}說話`}`;
     case 'visit': return `在${mapName(o.map)}找到：${o.label}`;
     case 'plant': return `在${mapName(o.map)}的${o.label}${o.verb ?? '安裝'}${itemName(o.item)}（按住 E ${o.time ?? PLANT_TIME} 秒）`;
@@ -58,7 +61,7 @@ export function objText(o) {
       const boss = o.target?.boss;
       const body = boss ? `${w}擊敗 ${targetText(o.target)}` : `${w}擊殺 ${targetText(o.target)} ×${o.count}`;
       const mode = MODE_NAME[o.mode || 'normal'];
-      return `${o.map ? `在${mapName(o.map)}` : ''}${body}${mode ? `（${mode}）` : ''}`;
+      return `${o.bare ? '不帶武器、盔甲、背包與符文進場，' : ''}${o.map ? `在${mapName(o.map)}` : ''}${body}${mode ? `（${mode}）` : ''}`;
     }
   }
   return '';
@@ -70,6 +73,8 @@ export function objBrief(o) {
     case 'handover': case 'retrieve': return itemName(o.item);
     case 'talk': return `和${o.who ?? QUEST_NPCS[o.npc].name}說話`;
     case 'visit': return o.label;
+    case 'custom': return '上交改好的武器';
+    case 'take': return `拿到${itemName(o.item)}`;
     case 'plant': return `${o.verb ?? '安裝'}${itemName(o.item)}`;
     case 'operation': return OPERATION[o.op].name;
     case 'kill': return `${o.target?.boss ? '擊敗' : '擊殺'}${targetText(o.target)}`;
@@ -79,6 +84,13 @@ export function objBrief(o) {
 
 /** 目標全部達成、可以回報的任務，右下角通知的內容（ui/questToast.js） */
 export const readyToast = (q) => ({ head: '目標達成', title: q.title, sub: `回報${TRADER[q.trader].person}` });
+
+const GEAR = ['weapon', 'armor', 'pack', 'rune', 'engrave'];
+/** 這身行頭算不算空手進場（kill 目標的 bare）。要在發放保底短刀之前看 */
+export function isBare({ weapons, armor, runes, backpack, pockets, vault }) {
+  const deep = (it) => (it ? [it, ...(it.contents || []).flatMap(deep)] : []);
+  return ![...weapons, ...(armor || []), ...(runes || []), backpack, ...(pockets || []), vault].flatMap(deep).some((it) => GEAR.includes(ITEMS[it.id].cat));
+}
 
 /** 進度模式的補充說明（委託頁面用） */
 export const MODE_HINT = {
@@ -128,9 +140,17 @@ function handStores(save, id, stash) {
 /** 可以拿來交付的物品 id 有幾個 */
 export const handCount = (save, id, stash) => handStores(save, id, stash).reduce((s, g) => s + g.count(id), 0);
 
+/** 改槍委託會交出倉庫裡的哪一把，沒有符合的是 null */
+export const orderItem = (o, stash) => pickOrder(stash.allItems(), o);
+
+/** 拿取道具的目標：道具已經放到定點，或還在手上才算；弄丟了要重新拿。owned 是手上有幾件 */
+const takeDone = (q, prog, item, owned) => owned > 0 || q.objectives.some((x, j) => x.type === 'plant' && x.item === item && prog?.[j] >= 1);
+
 /** 目標目前的進度（上交物品、帶出道具看手上有幾個） */
 export function objProgress(save, q, i, stash) {
   const o = q.objectives[i];
+  if (o.type === 'custom') return orderItem(o, stash) ? 1 : 0;
+  if (o.type === 'take') return takeDone(q, rec(save, q.id)?.prog, o.item, ownedCount(save, o.item)) ? 1 : 0;
   if (o.type === 'pay') return Math.min(o.amount, save.money);
   if (fromStash(o)) return Math.min(objNeed(o), handCount(save, o.item, stash));
   return Math.min(objNeed(o), rec(save, q.id)?.prog?.[i] || 0);
@@ -159,6 +179,10 @@ export function completeQuest(save, q, stash, force = false) {
     if (fromStash(o)) {
       let left = objNeed(o);
       for (const g of handStores(save, o.item, stash)) if (left > 0) left -= g.consume(o.item, left);
+    }
+    if (o.type === 'custom') {
+      const it = orderItem(o, stash);
+      if (it) stash.takeOut(it);
     }
     if (o.type === 'pay') save.money = Math.max(0, save.money - o.amount); // 強制交付時可能不夠付
   }
@@ -236,8 +260,12 @@ export class QuestTracker {
           if (o.type === 'retrieve' && here && owned(o.item) < need) raid.placeQuestItem(o.item, o.spots);
           return { o, need, here, most: null }; // most：這局身上最多帶過幾件，null = 還沒數過
         }
-        const start = o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
+        if (o.type === 'custom') return { o, cur: stash && orderItem(o, stash) ? 1 : 0, need, here: true }; // 回倉庫才交
+        const taken = o.type === 'take' && takeDone(q, st.prog, o.item, owned(o.item));
+        const start = o.type === 'take' ? Number(taken) : o.mode === 'raid' ? 0 : Math.min(need, st.prog?.[i] || 0);
+        if (o.type === 'take' && !taken && o.map === mapId) raid.placeQuestItem(o.item, o.spots);
         const t = { q, i, o, need, start, cur: start, done: start >= need, here: !o.map || o.map === mapId };
+        if (o.bare && t.here && !raid.bareEntry) { t.here = false; t.geared = true; } // 帶了裝備進場，這局不算
         if (o.type === 'operation') t.here = OPERATION[o.op].map === mapId;
         if (o.x != null && t.here) {
           t.pos = raid.world.cellCenter(o.x, o.y);
@@ -297,11 +325,13 @@ export class QuestTracker {
   /** 任務 q 的目標是不是都達成、可以直接回去回報了（要活著撤離才算的還不算） */
   ready(q) {
     return this.active.find((x) => x.q === q).objectives.every(({ o, need, done }) => (o.type === 'pay' ? false
+      : o.type === 'custom' ? !!(this.stash && orderItem(o, this.stash))
       : fromStash(o) ? (this.stash?.count(o.item) ?? 0) >= need : done && o.mode !== 'raid'));
   }
 
   /** 撿到要上交或帶出來的物品也算推進。丟掉再撿不重複提示 */
   checkCarried() {
+    for (const t of this.objs) if (t.o.type === 'take' && !t.done && this.raid.player.bag.count(t.o.item)) this.progress(t, 1);
     for (const { q, objectives } of this.active) for (const x of objectives) {
       if (!fromStash(x.o) || !x.here) continue;
       const n = this.raid.player.bag.count(x.o.item), stored = this.stash?.count(x.o.item) ?? 0;
@@ -409,8 +439,8 @@ export class QuestTracker {
       return !maps.length || maps.includes(this.mapId);
     }).map(({ q, objectives }) => ({
       q,
-      objectives: objectives.map(({ o, cur, need, here }) => {
-        if (!fromStash(o)) return { o, cur, need, here };
+      objectives: objectives.map(({ o, cur, need, here, geared }) => {
+        if (!fromStash(o)) return { o, cur, need, here, geared };
         const stored = this.stash?.count(o.item) ?? 0;
         const carried = this.raid.player.bag.count(o.item);
         return { o, cur: Math.min(stored, need), need, here, stored, carried };

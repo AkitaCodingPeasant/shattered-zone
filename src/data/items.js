@@ -233,6 +233,13 @@ export const ITEMS = {
   q_fireworks: { name: '一箱樣品煙火', cat: 'quest', quest: true, value: 0, stack: 1, desc: '貼著紙條：「免費！請離爐子遠一點！」' },
   q_gunlocks: { name: '一箱槍機', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '零件全用油紙包著，沒有人拆過。' },
   q_pawn:    { name: '抵押的銀片', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '背面貼著當鋪的標籤：銀飾，三百。' },
+  q_flowers: { name: '一束白花', cat: 'quest', quest: true, value: 0, stack: 1, desc: '用麻繩綁著的野花，還沒有謝。' },
+  q_coinbag: { name: '一袋銀幣', cat: 'quest', quest: true, value: 0, stack: 1, desc: '袋口綁得很緊，旁邊掛著一張算過三次的紙條。' },
+  q_blastcharge: { name: '開山炸藥', cat: 'quest', quest: true, value: 0, stack: 1, desc: '三支綁在一起，引信剪得有點短。' },
+  q_boxlid:  { name: '鐵匣蓋', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '邊緣磨得很平，中間留了一個裝鎖的洞。' },
+  q_lockplan: { name: '鎖圖', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '畫滿尺寸的圖紙，角落簽了名字。' },
+  q_armypowder: { name: '軍用火藥', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '帆布小包，蓋著正規軍的戳記。' },
+  q_painting: { name: '禮拜堂的畫', cat: 'quest', quest: true, noVault: true, value: 0, stack: 1, desc: '畫框背面簽了十幾個名字，筆跡都不一樣。' },
   q_box:     { name: '封好的木盒', cat: 'quest', quest: true, value: 0, stack: 1, desc: '不重，搖起來有金屬聲。' },
 
   // keepOnDeath：陣亡時回到倉庫，不會遺失

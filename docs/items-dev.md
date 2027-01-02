@@ -26,16 +26,16 @@
 | 商人貨架、買價、收購價 | `src/data/traders.js` 的 `homeTrader()`（只決定貨架）、`BUY_MUL`、`SELL`、`SELL_GEAR`、`SELL_BOX`；奧托賣的設施材料是 `MATERIALS`。貨架依物品類型與上架條件產生，再加上商人 `factions` 那些陣營的武器、盔甲與背包（`factionWeapons.js`、`factionArmor.js`、`factionPacks.js`） |
 | 黑市 | 貨池、件數、價格倍率與刷新費用在 `src/data/blackMarket.js`，進貨與購買在 `src/core/blackMarket.js`，存在 `save.progress.market`。打完一局由 `onRaidEnd()` 呼叫 `turnMarket()`；介面是 `screens.js` 的 `marketGrid()` |
 | 以物易物 | `src/data/traders.js` 的 `BARTER`：商人、商品、信任等級與材料。材料總價要略高於商品價值，不然換來轉賣會賺錢 |
-| 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`、`WORKSHOP`，費用寫成 `{ money, items }`，付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
+| 倉庫大小、藏身處設施的擴建費用 | `src/data/hideout.js` 的 `STASH_LEVELS`、`ARMORY`、`WORKSHOP`，費用寫成 `{ money, items }`（`ARMORY` 可以加 `stash`，倉庫要先到幾級），付款在 `src/core/costs.js`。倉庫等級存在 `save.stashLevel` |
 | 新容器 | `items.js` 加上 `box: { size, cats }`（內部格數、裝得下的 `cat` 或 `holdAs`；`holdAs` 讓雜物另外算成一種收納類別，例如密函是 `doc`；容器也能這樣放進別的容器，鑰匙串是 `keyring`），`count: true` 是算件數的容器（行囊箱、帽子架、衣櫃；後兩個用 `devOnly`、`noShop`、`noVault` 限定開發版，盔甲的 `holdAs` 是部位 `head`、`body`）：每件不論大小只佔一格，`size` 是位子的排法。在 `SIZES` 設定外觀格數，圖示加在 `miscItemModels.js`。要上架就加進 `traders.js` 的 `SHOP_BOXES`（試玩版只有雜物箱、錫匣、黃銅匣）。`vault: true` 是貼身鐵匣，不填 `cats`，禁放的種類在 `grid.js` 的 `VAULT_BANS`；外觀小於鐵匣內部的一般容器可以直接收進鐵匣。內部格子由 `src/core/grid.js` 的 `boxGrid()` 建立 |
 | 新鑰匙、銀片憑證 | `src/data/keys.js` 的 `KEYS`，圖示加在 `miscItemModels.js`（`keyShape()` 的握柄外形在 `KEY_BOWS`，每把一種；憑證用 `tokenPlate()`）。`uses` 是可用次數，物品實例的 `uses` 記剩餘次數。鑰匙不上架，取得方式要另外設定：Boss 必掉加在 `items.js` 的 `BOSS_SURE_DROPS`，某個範圍的箱子低機率開出用 `maps/index.js` 的 `crateFinds`，某個兵種額外掉落用 `enemyFinds`（地圖改尺寸或搬動建築時範圍要手動更新）。上鎖的箱子與門放在地圖的 `objects.js`，見 [地圖與編輯工具](maps.md#開發入口) |
 | 直接擺在地上或桌上的物品 | 隨機表在 `src/data/groundLoot.js` 的 `GROUND_LOOT`，位置與機率在地圖 `objects.js` 的 `ITEM_SPOTS`，畫面在 `src/game/groundItems.js`。模型和物品格圖示共用 `src/game/itemModel.js`。新模型用了沒出現過的材質組合（雙面、透明、貼圖、平面著色等）時，要在同檔的 `MATERIAL_SAMPLES` 補一件，否則第一次丟到地上會因編譯著色器而卡頓 |
 | 新的互動行為 | `src/game/interactions.js` 的 `collect()` 加上一項（欄位見檔頭），按鍵、滾輪選擇、按住進度與提示都由它處理 |
 | 開發者物品 | 定義填 `devOnly: true`（召喚護符、聖劍、試驗鑰匙、帽子架與衣櫃）。`ITEMS[id]` 拿得到，但 `Object.keys(ITEMS)` 和所有 `*_IDS` 清單都列不出來，抽裝備、掉落與上架不用自己排除；開發工具要用就指名 `DEV_ITEM_IDS`、`DEV_WEAPON_IDS`、`DEV_SUMMON_IDS`、`DEV_KEY_IDS`。`npm run build` 會先跑 `tools/check-dev-items.mjs`，這些物品寫在名單以外的檔案（掉落表、地圖等）就停止建置，發布也會跟著失敗 |
 | 稀有度 | 物品定義的 `rarity`（1～6，任務物品不填；5 神工是最強，6 傳世只代表特殊）。武器價值的基準寫在 `items.js` 的 `RARITY`。配件倍率在 `src/data/mods.js`，敵人配件的機率在 `ENEMY_MOD_GRADES`，掉落表用 `mod:<稀有度>` 抽配件 |
-| 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，`give` 給任務物品會附重寄，給一般武器則送給玩家、不重寄，順序與報酬用 `/quests.html` 檢查。前置任務可以填好幾個，要全部完成才開放。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
+| 新任務 | `src/data/quests.js` 加上委託與報酬。支線填 `side: true`，`give` 給任務物品會附重寄，給一般武器則送給玩家、不重寄，順序與報酬用 `/quests.html` 檢查。前置任務可以填好幾個，要全部完成才開放。改槍委託用 `custom` 目標，條件寫在 `src/data/customOrders.js`，要確定裝得出來、而且原廠武器過不了。先拿再放的任務用 `take` 接 `plant`（`after` 指向 `take`，`item` 相同）。新的目標類型在 `src/game/quests.js` 的 `QuestTracker` 和 `objText()` 處理，戰局任務頁的分類在 `src/ui/raidQuests.js` 的 `TYPES` |
 | 特殊行動 | `src/data/operations.js`，見 [特殊行動設計](special-operations.md#開發入口) |
-| 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve` 列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
+| 任務道具（要帶出來的） | `items.js` 加 `cat: 'quest', quest: true, noVault: true` 的物品與圖示模型，任務目標用 `retrieve`（帶出去）或 `take`（拿到後用 `plant` 放到別處）列出候選點。`raid.placeQuestItem()` 開局時擺出來 |
 | 任務 NPC | 外觀在 `src/data/questNpcs.js`，位置與台詞在任務的 `talk` 目標，模型在 `src/game/questNpc.js`，對話時左下方的人像在 `src/ui/speaker.js`（戰局裡的角色用話題的 `person` 和他的 `makePortrait()`，見奧托的熟人），嗓音在 `src/data/voices.js`。不放進 `raid.enemies`，所以敵人看不到、子彈也打不到 |
 | 舊存檔補發 | `src/core/save.js` 的 `loadSave()`，參考一次性遷移旗標 `gotRunesV2`。Dev 軍械庫的發放清單在 `src/ui/screens.js` |
 

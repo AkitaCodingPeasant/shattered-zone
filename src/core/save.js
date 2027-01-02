@@ -1,4 +1,4 @@
-import { armoryItems, freshArmory, rackGrid } from './armory.js';
+import { armoryItems, convertRack, freshArmory, rackGrid } from './armory.js';
 import { freshWorkshop } from './workshop.js';
 import { convertCrafts } from './crafting.js';
 import { START_MONEY, STASH_W, POCKETS, TABLE_GRID } from '../config.js';
@@ -171,6 +171,10 @@ class StashGrid extends Grid {
 
   /** 倉庫裡所有容器的格子（含鐵匣裡的容器） */
   boxes(items = this.items) { return items.map(boxGrid).filter(Boolean).flatMap((g) => [g, ...this.boxes(g.items)]); }
+  /** 倉庫與容器裡的每一件 */
+  allItems() { return [this, ...this.boxes()].flatMap((g) => g.items); }
+  /** 從倉庫或容器裡拿走這一件 */
+  takeOut(it) { return [this, ...this.boxes()].some((g) => g.remove(it)); }
   count(id) { return this.boxes().reduce((s, g) => s + g.count(id), super.count(id)); }
   consume(id, n) {
     let got = super.consume(id, n);
@@ -542,6 +546,7 @@ function parseSave(raw) {
       s.crafts ||= {};
       convertCrafts(s);
       s.armory ||= freshArmory();
+      convertRack(s.armory);
       s.workshop ||= freshWorkshop();
       s.clock ??= START_CLOCK;
       s.mode = gameMode(s.mode).id;
