@@ -290,6 +290,7 @@ export class QuestTracker {
     this.saved = quests || {};
     this.mapId = mapId;
     this.stash = stash;
+    this.storedOf = new Map(); // 目標 → 倉庫裡能交的數量，見 stored()
     this.owned = owned;
     this.active = [];
     this.objs = [];
@@ -330,8 +331,11 @@ export class QuestTracker {
     this.placeNpcs();
   }
 
-  /** 倉庫裡有幾個可以交給目標 o */
-  stored(o) { return countIn(stashStores(this.stash), o); }
+  /** 倉庫裡有幾個可以交給目標 o。戰局中倉庫不會變，每個目標只數一次：要翻遍所有容器，每 0.25 秒重數會拖慢戰鬥 */
+  stored(o) {
+    if (!this.storedOf.has(o)) this.storedOf.set(o, countIn(this.stores ??= stashStores(this.stash), o));
+    return this.storedOf.get(o);
+  }
 
   /** 開放條件（after）達成了沒 */
   isOpen(t) { return objOpen(t.o, (i) => this.objs.some((x) => x.q === t.q && x.i === i && x.done)); }

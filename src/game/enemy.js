@@ -27,6 +27,7 @@ import { makeVisClip } from './vision.js';
 import { skipHiddenMatrices } from './matrices.js';
 import { unmergeChibi } from './chibiMerge.js';
 import { HAIR_STYLES } from './chibiHair.js';
+import { PATH_NODE_LIMIT } from './world.js';
 import { FACTIONS, factionOf, sameCombatSide, WARY_WATCH, WARY_RANGE, WARY_WARN, STRAY_PROVOKE } from './factions.js';
 
 /**
@@ -1098,14 +1099,30 @@ export class Enemy {
     if (this.searchT <= 0) { this.state = 'patrol'; this.path = []; this.idleT = rand(1, 3); }
   }
 
+  /** 走向 target。能直走就直走，要繞路的排隊計算。回傳 true = 到了，或沒有路 */
   chase(dt, target, speed) {
+    const { paths, world, elapsed } = this.raid;
+    this.chaseAt = elapsed;
     this.repathT -= dt;
-    if (this.repathT <= 0 || !this.path.length) {
-      this.repathT = rand(0.35, 0.55); // 錯開重新尋路的時間，避免多個敵人擠在同一幀
-      this.path = this.raid.world.findPath(this.pos, target) || [];
+    if (this.noWay) {
+      this.noWay = false;
       if (!this.path.length) return true;
     }
-    return this.followPath(dt, speed);
+    if ((this.repathT <= 0 || !this.path.length) && !paths.pending(this)) {
+      this.repathT = rand(0.35, 0.55); // 錯開重新尋路的時間，避免多個敵人擠在同一幀
+      const straight = world.straightPath(this.pos, target);
+      if (straight) this.path = straight;
+      else {
+        const queued = paths.request(this, this.pos, target, 0.45, (path, reached) => {
+          if (this.dead || this.raid.elapsed - this.chaseAt > 0.1) return; // 已經改做別的事
+          this.path = path ?? [];
+          this.noWay = !this.path.length;
+          if (!reached) this.repathT = rand(1.2, 1.8); // 太遠或走不到：先走算好的這段，不用一直重算
+        }, null, PATH_NODE_LIMIT);
+        if (!queued && !this.path.length) return true;
+      }
+    }
+    return !!this.path.length && this.followPath(dt, speed);
   }
 
   followPath(dt, speed, arrival = 0.35) {
