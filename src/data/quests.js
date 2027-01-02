@@ -18,12 +18,12 @@ import { gunAmmo } from './ammo.js';
  *               meets 認識的商人 [商人 id], maps 開放的地圖 [地圖 id] }
  *               會開放地圖或商人的任務，目標只能在已經開放的地圖（或同一個任務的 transit 會開放的地圖），也不要求打 Boss
  *   objectives 目標清單，type：
- *     handover  上交物品 { item, count }：交付時從倉庫扣（不看身上、不看倉庫裡背包的內容）。任務道具（items.js 的 quest）放在身上也能交付
+ *     handover  上交物品 { item, count }：從倉庫、口袋、背包、貼身鐵匣扣，連同裡面的容器與背包，可以分次交。武器與盔甲由玩家在交付格選
  *     pay       付錢 { amount }：交付時從帳上扣
  *     retrieve  帶出道具 { item, map, spots: [[x, y]…], area }：任務進行中、手上還沒有這件道具時，進戰局才隨機出現在
  *                 其中一個候選點（格；可以在桌面上）。交付時從倉庫或身上扣。area 是說明文字裡的大概區域，候選點不會標在地圖上。
  *                 道具要設 noVault（items.js）。陣亡弄丟了，下一局會再出現
- *     custom    上交自己改好的武器 { weapon, parts, kind, slot, stats, mods, ban }，條件的寫法見 customOrders.js。只看倉庫（含容器），連同配件交出去
+ *     custom    上交自己改好的武器 { weapon, parts, kind, slot, stats, mods, ban }，條件的寫法見 customOrders.js。找的地方和 handover 相同，連同配件交出去
  *     take      在戰局裡拿到道具 { item, map, spots, area }：擺法和 retrieve 相同，拿到就算。後面接 plant（填 after 與同一個 item）放到別的地方，
  *                 可以分兩局、跨地圖；還沒放好就弄丟，道具會回到原本的地方。道具要設 noVault
  *     talk      和任務 NPC 說話 { map, x, y, face 面向（弧度，0 = 南、π/2 = 東）, npc（questNpcs.js 的代號）, who 說明裡的稱呼（不填 = 名字）,

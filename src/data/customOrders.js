@@ -1,4 +1,4 @@
-import { ITEMS, KIND_NAME, SLOT_NAME, effectiveDef, itemValue } from './items.js';
+import { ITEMS, KIND_NAME, SLOT_NAME, effectiveDef } from './items.js';
 import { MODS, MOD_SLOTS } from './mods.js';
 
 /**
@@ -39,21 +39,29 @@ const partName = (key) => ITEMS[`mod_${key}`].name;
 /** 配件代號 → 各稀有度的物品 id */
 export const partItems = (key) => Object.keys(ITEMS).filter((id) => ITEMS[id].mod && baseOf(id) === key);
 
-export function meetsOrder(item, o) {
-  const { weapon: d, boss } = ITEMS[item.id];
-  if (!d || boss || (o.weapon && item.id !== o.weapon) || (o.kind && d.kind !== o.kind) || (o.slot && d.slot !== o.slot)) return false;
-  const parts = partIds(item);
-  if (parts.length < (o.mods ?? 0) || (o.ban ?? []).some((slot) => item.mods?.[slot])) return false;
-  if (!(o.parts ?? []).every((key) => parts.some((id) => baseOf(id) === key))) return false;
-  const def = o.stats && effectiveDef(item);
-  return (o.stats ?? []).every(([key, side, limit]) => { const v = STATS[key].get(def); return side === 'min' ? v >= limit : v <= limit; });
+/** 是不是委託要的那一類武器（型號、種類、欄位），不看改裝 */
+export function orderKind(item, o) {
+  const { weapon: d } = ITEMS[item.id];
+  return !!d && (!o.weapon || item.id === o.weapon) && (!o.kind || d.kind === o.kind) && (!o.slot || d.slot === o.slot);
 }
 
-/** items 裡符合委託、最不值錢的那一把；鎖定、投保、公會支援品不算。沒有就是 null */
-export const pickOrder = (items, o) => items.filter((it) => !it.safe && !it.ins && !it.aid && meetsOrder(it, o)).sort((a, b) => itemValue(a) - itemValue(b))[0] ?? null;
+/** 這把武器哪裡不符合委託 [文字]；全部符合是空的。先用 orderKind 確認種類 */
+export function orderFaults(item, o) {
+  if (ITEMS[item.id].boss) return ['Boss 遺物不收'];
+  const parts = partIds(item), def = o.stats && effectiveDef(item);
+  return [
+    ...(o.parts ?? []).filter((key) => !parts.some((id) => baseOf(id) === key)).map((key) => `缺${partName(key)}`),
+    ...(o.stats ?? []).map(([key, side, limit]) => {
+      const { name, get, unit = '' } = STATS[key], v = get(def);
+      return (side === 'min' ? v >= limit : v <= limit) ? '' : `${name} ${v}${unit}（${side === 'min' ? '至少' : '最多'} ${limit}${unit}）`;
+    }),
+    parts.length < (o.mods ?? 0) && `配件 ${parts.length} 個（至少 ${o.mods} 個）`,
+    ...(o.ban ?? []).filter((slot) => item.mods?.[slot]).map((slot) => `不能裝${MOD_SLOTS[slot]}`),
+  ].filter(Boolean);
+}
 
-/** 「燧發長槍＋長槍管、照門」 */
-export const builtName = (item) => [ITEMS[item.id].name, partIds(item).map((id) => ITEMS[id].name).join('、')].filter(Boolean).join('＋');
+/** 裝在上面的配件名稱（不含刻印） */
+export const partNames = (item) => partIds(item).map((id) => ITEMS[id].name);
 
 /** 委託要的東西，例如「弩（傷害至少 54、彈匣至少 6）」 */
 export function orderText(o) {
